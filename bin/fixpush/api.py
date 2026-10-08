@@ -1,6 +1,6 @@
-"""The Auto-push feature: once every finding of your PR's private review is settled, pr-watch tells your session to
-push the fixes its own way, and checks the push (README.md beside it: what it takes, what it gives, the file it owns).
-It hooks nothing: the offer (bin/pushfixes.py), the push seen (bin/pushseen.py), the threads' turn
+"""The Auto-push feature: once every finding of your PR's private review is settled, pr-watch tells your session to push
+the fixes, folded into the PR's one commit, and checks the push (README.md beside it: what it takes, what it gives, the
+file it owns). It hooks nothing: the offer (bin/pushfixes.py), the push seen (bin/pushseen.py), the threads' turn
 (bin/threadcarry.py), the card and the title's Enable Auto-push (dashboard/mine.py) and its switch
 (dashboard/minethread.py) call these."""
 import sys
@@ -11,6 +11,7 @@ from fixpush import record, words  # noqa: E402
 read, of, change, offered, on, stamp, drop = (record.read, record.of, record.change, record.offered, record.on,
                                            record.stamp, record.drop)
 offer, replies, pushed, held, READY = words.offer, words.replies, words.pushed, words.held, words.READY
+ONE_COMMIT, THREADS = words.ONE_COMMIT, words.THREADS   # how a fix is pushed; what your session does with the threads
 SAID = "config changed: auto_push of {repo} #{pr}: {old} → {new} ({by})"   # settings.log: the Activity panel's
 ENABLE_OFF = "Push is off, in My PRs' flow under its title"   # why a PR's Auto-push does not turn while it is off
 

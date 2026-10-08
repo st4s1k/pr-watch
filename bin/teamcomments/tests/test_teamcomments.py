@@ -1,6 +1,6 @@
 """The teammates' comments feature alone, on the test kit: the read after each check (only a PR whose updated time
-moved; an open thread by another login kept with its place and text, one by you or resolved left out, your reply last
-"answered"; who asks for changes), the card's part with your marks, the status menu's address, and what your session
+moved; a thread by another login kept with its place and text, one by you left out, one resolved shown resolved, your
+reply last "answered"; who asks for changes), the card's part with your marks, the status menu's address, and what your session
 is told (each comment once). Seconds: no install, no dashboard, no Chrome."""
 import json
 import os
@@ -68,44 +68,51 @@ class TeamComments(unittest.TestCase):
                          [("lena", "Wrap it in a transaction.", "https://github.com/acme/api/pull/12#discussion_r1")])
         self.assertIn("number=12", self.reads(kit)[0])
 
-    def test_one_you_opened_or_one_resolved_does_not_show(self):
+    def test_one_you_opened_does_not_show_and_one_resolved_shows_resolved(self):
+        """Item: "a resolved thread shows as resolved": muted (answered), not counted, told to nobody."""
         kit = self.kit(pr(thread("T1", said(1, "me", "Note to self")),
                           thread("T2", said(2, "lena", "x"), resolved=True),
                           thread("T3", said(3, "Lena", "Rename it."), outdated=True)))
         self.cards(kit)
         self.check(kit)
-        self.assertEqual([(t["id"], t["outdated"]) for t in self.card(kit)["threads"]], [("T3", True)])
+        self.assertEqual([(t["id"], t["resolved"], t["answered"], t["outdated"]) for t in self.card(kit)["threads"]],
+                         [("T2", True, True, False), ("T3", False, False, True)])
+        self.assertEqual([one["id"] for one in api.take(kit.state_dir, "api", 12)], [3],
+                         "a resolved one is told nothing")
+        self.assertEqual(api.flow(kit.state_dir, "api", 12, "h1")["waiting"], ["c3"], "nothing waits on a resolved one")
 
-    def test_a_thread_resolved_on_github_leaves_the_card_once_the_pr_moved(self):
+    def test_a_thread_resolved_on_github_shows_resolved_once_the_pr_moved(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
         self.cards(kit)
         self.check(kit)
         kit.github.answers[READ] = pr(thread("T1", said(1, "lena", "x"), resolved=True))
         self.cards(kit, updated="2026-10-07T15:30:00Z")
         self.check(kit)
-        self.assertIsNone(self.card(kit))
+        [shown] = self.card(kit)["threads"]
+        self.assertEqual((shown["resolved"], shown["answered"]), (True, True), "on the card as resolved, not counted")
 
     def test_your_reply_last_is_answered_and_waits_for_them(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "Why?"), said(2, "me", "Because of the retry."))))
         self.cards(kit)
         self.check(kit)
-        self.assertTrue(self.card(kit)["threads"][0]["answered"])
+        [shown] = self.card(kit)["threads"]
+        self.assertEqual((shown["answered"], shown["replied"], shown["resolved"]), (True, True, False))
         self.assertEqual(api.take(kit.state_dir, "api", 12), [], "an answered thread is told nothing")
 
-    def test_a_thread_resolved_without_the_pr_moving_leaves_within_10_min(self):
+    def test_a_thread_resolved_without_the_pr_moving_shows_resolved_within_10_min(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
         self.cards(kit)
         self.check(kit)
         kit.github.answers[READ] = pr(thread("T1", said(1, "lena", "x"), resolved=True))
         kit.clock.move(minutes=9)
         self.check(kit)
-        self.assertIsNotNone(self.card(kit), "GitHub's updated time does not count a resolve")
+        self.assertFalse(self.card(kit)["threads"][0]["resolved"], "GitHub's updated time does not count a resolve")
         kit.clock.move(minutes=1)
         self.check(kit)
-        self.assertIsNone(self.card(kit))
+        self.assertTrue(self.card(kit)["threads"][0]["resolved"])
         kit.clock.move(minutes=30)
         self.check(kit)
-        self.assertEqual(len(self.reads(kit)), 2, "nothing open: quiet again")
+        self.assertEqual(len(self.reads(kit)), 2, "only resolved threads: nothing open, quiet again")
 
     def test_a_quiet_pr_is_not_read_again(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
@@ -219,7 +226,7 @@ class TeamComments(unittest.TestCase):
         kit.github.answers[READ] = pr(thread("T2", said(9, "sam", "z")))
         self.cards(kit, updated="2026-10-07T15:10:00Z")
         self.check(kit)
-        self.assertEqual(api.words(kit.state_dir), {}, "a thread resolved on GitHub loses its word")
+        self.assertEqual(api.words(kit.state_dir), {}, "a thread gone from GitHub loses its word")
 
     def test_your_call_is_a_call_and_auto_push_waits_for_every_open_comment(self):
         """"your call" is amber "needs your call" like a finding's (bin/needsyou.py takes calls()); Auto-push waits
@@ -314,6 +321,44 @@ class TeamComments(unittest.TestCase):
         [again] = api.take(kit.state_dir, "api", 12)
         self.assertEqual((again["id"], again["label"]), (1, "c1"))
         self.assertEqual(api.take(kit.state_dir, "api", 12), [], "once")
+
+    def test_a_reply_of_yours_on_github_takes_the_draft_and_post_away(self):
+        """Item: "a reply of yours in the thread marks the comment answered (its draft and Post go)": your session
+        replied on GitHub its own way; the draft it gave pr-watch is not posted on top of it."""
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
+        self.cards(kit)
+        self.check(kit)
+        self.said_by_session(kit, "T1", "fixed", reply="Moved it.")
+        self.assertFalse(self.card(kit)["threads"][0]["replied"], "no reply of yours yet: the draft keeps Post")
+        kit.github.answers[READ] = pr(thread("T1", said(1, "lena", "x"), said(2, "me", "Moved it, see 4a1b2c3.")))
+        self.cards(kit, updated="2026-10-07T15:10:00Z")
+        self.check(kit)
+        [shown] = self.card(kit)["threads"]
+        self.assertEqual((shown["replied"], shown["answered"]), (True, True))
+        status, answer = kit.routes()[("POST", api.POST)]({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir)
+        self.assertEqual((status, answer["message"]), (409, "api#12: nothing to post on c1: a reply of yours is there "
+                                                             "already"))
+        self.assertEqual([words for _, words, _ in kit.github.calls if "query=" + post.REPLY in words], [])
+
+    def test_a_resolved_thread_gets_no_post_and_pr_watch_never_resolves_one(self):
+        """Item: "PR Watch itself still never resolves a thread": no resolve call anywhere in the feature, and
+        nothing is posted to a thread resolved on GitHub."""
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x"), resolved=True), thread("T2", said(2, "sam", "y"))))
+        self.cards(kit)
+        self.check(kit)
+        self.said_by_session(kit, "T1", "not changed", reply="It stays.")
+        self.said_by_session(kit, "T2", "not changed", reply="It stays too.")
+        handler = kit.routes()[("POST", api.POST)]
+        self.assertEqual(handler({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir),
+                         (409, {"ok": False, "message": "api#12: nothing to post on c1: it is resolved on GitHub"}))
+        self.assertEqual(handler({"repo": "api", "pr": 12, "id": "T2"}, kit.state_dir)[0], 200)
+        resolves = [words for _, words, _ in kit.github.calls if any("resolveReviewThread" in one for one in words)]
+        self.assertEqual(resolves, [], "pr-watch sends no resolve call")
+        folder = os.path.join(REPO, "bin", "teamcomments")
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(".py"):
+                with open(os.path.join(folder, name)) as source:
+                    self.assertNotIn("resolveReviewThread", source.read(), name)
 
     def test_a_post_github_refuses_can_be_posted_again(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))

@@ -40,6 +40,8 @@ On a phone the flow stacks, one step per row.
   is off, but while a Review now's review waits or runs.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
+- A PR of yours keeps one commit. With more, an amber line under the byline says so: *"2 commits: fold them into
+  one"*. PR Watch adds no commit to a PR of yours.
 - Your PRs merged within the last day wait in **Merged**, the last group, folded: violet, *"merged 14:41 by sam"*,
   with **×** and **Delete remote branch** as on [a merged PR](../cards/README.md#a-merged-pr). No private review.
 
@@ -124,13 +126,13 @@ On a phone the flow stacks, one step per row.
 
 ## Your teammates' comments
 
-- Each review thread a teammate started on a PR of yours, open on GitHub, is a finding of its own group, **From
+- Each review thread a teammate started on a PR of yours is a finding of its own group, **From
   reviewers**, under the private review's: *"from lena"*, its place (*"src/db.py:42"*) opening the thread on GitHub,
   *"outdated"* when GitHub says so, its comments (the last 3; older ones fold, *"2 earlier"*), **Copy as prompt** and
   a status menu (**Open**, **Done**, **Not relevant**, **Left as is**) that marks it here only: nothing changes on
   GitHub. One you started yourself does not show.
 - Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
-  GitHub: it leaves the card within 10 minutes.
+  GitHub: *"resolved"* within 10 minutes, muted, not counted.
 - The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks
   it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"reviewing:
   …"*) is no change request.
@@ -146,16 +148,19 @@ On a phone the flow stacks, one step per row.
 - A comment left to you is settled by you: mark it in its status menu, post a reply, or answer it on GitHub; or tell
   your session what to do, and its next word replaces the call. A teammate's comment your session had not seen when
   it spoke opens the comment again, and it waits for your session's next word.
-- The reply your session drafted waits under its comment with **Post** (for a fix, once the fix is pushed): one click
-  posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on, your session posts a fix's
-  reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies <repo> <pr>`); a *"not
-  changed"* reply goes up only on your click. Off, nothing is posted without that click. Neither PR Watch nor your
-  session ever resolves a teammate's thread. A post that timed out may
-  have landed: it is not posted again until the next read settles it (your reply there, or **Post** comes back).
+- A reply your session drafted (its `--reply`, optional) waits under its comment with **Post** (for a fix, once the
+  fix is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on,
+  your session posts a fix's reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies
+  <repo> <pr>`); a *"not changed"* reply goes up only on your click. A reply of yours in the thread on GitHub, or the
+  thread resolved, takes the draft and **Post** away. A post that timed out may have landed: it is not posted again
+  until the next read settles it (your reply there, or **Post** comes back).
+- After the push, your session follows its own rules, as PR Watch's messages ask: it replies, resolves the threads
+  that are fixed, and keeps open, with a reply saying why, the ones it disagrees with or that wait on something. PR
+  Watch itself never resolves a thread.
 - The stage line's **Result** counts the open comments: *"4 from reviewers"*, amber, or *"1 finding · 4 from
   reviewers"*; never *"Nothing open"* while one is.
 - Read at each check, only for a PR whose updated time moved on GitHub (a quiet PR costs no read), and every 10 minutes
-  for one with an open comment or a change request: GitHub's updated time does not count a resolve.
+  for one with a comment not resolved or a change request: GitHub's updated time does not count a resolve.
 
 ## Findings reach your session by themselves, PR by PR
 
@@ -243,13 +248,15 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   it, and your session is told.
 - **Auto-push.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled, and
   every teammate's open comment (your session said it fixed, read by the review since, or not changed), your session
-  is told once to push the fixes the way it pushes in this repo, once its tests pass: its own rules for the commit,
-  the push and any PR comment. The message names each fix in a few words, and no commit message or git command.
+  is told once to push the fixes once its tests pass, folded into the PR's one commit and force-pushed with a lease
+  on the old head, not added as a second commit; any PR comment follows its own rules. The message names each fix in
+  a few words, and no commit message or git command.
   PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
   as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. Under
   the findings: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
   branch, or has changes the review did not read (put them away and your session is told). After the push, your
-  session posts its replies to the comments it fixed. Off: the fixes stay staged for your push.
+  session posts its replies to the comments it fixed and settles their threads by its own rules. Off: the fixes stay
+  staged for your push, into the PR's one commit.
 - **Push**, the flow's step after Fix (Enable Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
   (*"all agreed · ready to push"*), and your session is not told to push. On again, each card's Auto-push is as you

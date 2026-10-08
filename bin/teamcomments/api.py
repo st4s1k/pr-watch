@@ -12,6 +12,7 @@ from teamcomments import cards, marks, post, read, routes, said, settled, told  
 FOLDER, MARK, MARKS, POST = read.FOLDER, routes.MARK, marks.MARKS, routes.POST
 STATES, FIXED, CALL, UNCHANGED = said.STATES, said.FIXED, said.CALL, said.UNCHANGED   # your session's word
 label, place, named = read.label, read.place, read.named   # a thread's short name, its place, the thread a name names
+unresolved = read.unresolved                           # GitHub has the thread open
 newest = read.newest                                   # its newest teammate's comment: what a word has seen
 card = cards.card                                      # (state_dir, repo name, number) -> the card's part, or None
 take = told.take                                       # (state_dir, repo name, number, ready) -> the ones to tell

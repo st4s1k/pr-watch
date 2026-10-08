@@ -3,8 +3,8 @@
 // on) gets its own Auto-fix switch (bin/autofix.py, off by default). A PR's Auto-fix on sends its open findings to its ticket's Claude
 // session now (bin/ticketsession.py), then each new wave by itself, to fix them, run the repo's tests and stage the change; off stops
 // that, so you read a wave and mark what you do not want first. Beside it, while it is on, Auto-push
-// (bin/pushfixes.py, on by default): once every finding is settled the session is told to push them its own way, and
-// pushLine() says the push under the findings ("pushed 4a1b2c3 · fixes f1, f3", or why not); off, the fixes stay
+// (bin/pushfixes.py, on by default): once every finding is settled the session is told to push them in the PR's one
+// commit, and pushLine() says the push under the findings ("pushed 4a1b2c3 · fixes f1, f3", or why not); off, the fixes stay
 // staged for your push. Push, after Fix in the flow (auto_push.on, on by default, greyed while Fix is off): off,
 // no card shows its Auto-push and the fixes stay staged; on again, each PR's is as it was left. A card's foot leaves
 // an empty span from slot(). The page's state, act, esc and when.

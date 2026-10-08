@@ -3,7 +3,8 @@
 A teammate's open comment on a PR of yours shows on its My PRs card as a finding of its own group, "From reviewers":
 "from <login>", its path:line (a link to the thread on GitHub), its comments (the last 3, older folded), "outdated"
 when GitHub says so, Copy as prompt and a status menu that marks it here only. Your reply last: "answered, waits for
-<login>", muted, not counted. Resolved on GitHub: it leaves the card (within 10 min). A change request turns the card
+<login>", muted, not counted, its draft and Post gone. Resolved on GitHub: "resolved" (within 10 min), muted, not
+counted, nothing waits on it and nothing more is posted to it. A change request turns the card
 amber, "Changes requested by <login>", until that reviewer approves or dismisses. With the PR's Auto-fix on, each new
 comment goes to the session on the PR's ticket once one can take it (`bin/teamcarry.py`), named by its label (`c812`:
 the id of the comment that opened the thread).
@@ -13,15 +14,17 @@ Each comment then takes a finding's settle flow. The session says what it did wi
 (`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green; "fixed, pushed
 4a1b2c3" once the push Auto-push asked for carried it, "· replied" once its reply is up), "your call" (amber: the card needs your call, `bin/needsyou.py`), "not changed",
 each with why. A fix goes to the review as "fixed locally", so it reads the local work again; Auto-push waits for every
-open comment as for every finding (`bin/pushready.py`). The reply the session drafted shows under the comment with
-Post (for a fix, once it is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With
+open comment as for every finding (`bin/pushready.py`). The reply the session drafted (`--reply` is optional) shows
+under the comment with Post (for a fix, once it is pushed) until a reply of yours is in the thread on GitHub: one click
+posts it there in your name, once. The messages ask your session, after the push, to reply, resolve the threads that
+are fixed and keep open, with a reply saying why, the ones it disagrees with or that wait on something. With
 Auto-push on, your session posts a fix's reply itself after that push, by the same path (`bin/postreplies.py`); a
 "not changed" reply goes up only on your Post. A post that may have landed (a timeout) is not posted again until the next read shows it
 is not there. A teammate's comment the session had not seen when it spoke makes the word (and a post) no longer hold:
 the comment is open and waits for a new word. The review is asked to read a fix once per head it is at
 (`bin/teamcarry.py` ask_review()), so a word said while it was behind goes once it reaches the PR's head. A PR told its
 comments before the session had this command is told its open ones once more (told.py's WORDS). pr-watch never
-resolves a teammate's thread.
+resolves a thread; your session follows its own rules.
 
 ## What it takes
 
@@ -40,12 +43,13 @@ resolves a teammate's thread.
 | Name | What it does |
 |---|---|
 | `register` | hooks `check` and `routes` |
-| `card(state_dir, repo, number, found=None, marked=None, words=None)` | the card's part: `{"threads", "changesRequested"}` or None; each thread with its `mark`, your session's word while it holds (`said`) and `answered` (also once its reply is posted) (cards.py) |
+| `card(state_dir, repo, number, found=None, marked=None, words=None)` | the card's part: `{"threads", "changesRequested"}` or None; each thread with its `mark`, your session's word while it holds (`said`), `replied` (your reply is its last on GitHub) and `answered` (also once resolved, or its reply posted) (cards.py) |
 | `take(state_dir, repo, number, ready)` | the comments to tell your session now, marked told: each one once; none while `ready()` says nobody can take them (told.py) |
 | `MARK`, `MARKS` | the status menu's address, `POST /api/teamcomments/mark` `{"repo", "pr", "id", "mark"}`, and its words |
 | `POST` | Post's address, `POST /api/teamcomments/post` `{"repo", "pr", "id"}`: the draft posted once (post.py) |
 | `found`, `marked`, `words` | the read, your marks and your session's words, read once for every card |
 | `label`, `place`, `named` | a thread's short name (`c812`), its place (`src/db.py:42`), the thread a label names |
+| `unresolved` | GitHub has the thread open |
 | `STATES`, `FIXED`, `CALL`, `UNCHANGED`, `say(state_dir, key, thread id, state, why, reply, at, head)` | your session's words; its word kept, with the PR's head (said.py) |
 | `flow(state_dir, repo, number, head, since)` | `{"calls", "waiting", "fixed", "unread"}`: what Auto-push waits for (settled.py) |
 | `calls(state_dir, repo, number)` | the comments left to you, as `bin/needsyou.py` lists a call |
@@ -57,8 +61,9 @@ resolves a teammate's thread.
 ## The files it owns
 
 - `<state_dir>/team-comments/read.json`: the check's read, written whole: `{"<repo>#<n>": {updatedAt, readAt,
-  changesRequested, threads: [{id, path, line, outdated, url, by, answered, comments: [{id, by, at, text, url,
-  mine}]}]}}`. Only threads open on GitHub whose first comment is not yours; a PR of yours no longer open goes.
+  changesRequested, threads: [{id, path, line, outdated, url, by, answered, resolved, comments: [{id, by, at, text,
+  url, mine}]}]}}`. Only threads whose first comment is not yours, resolved ones too; a PR of yours no longer open
+  goes.
 - `<state_dir>/team-comments/marks.json` (and its `.lock`): `{"<repo>#<n>": {thread id: mark}}`, written by the
   dashboard; a thread or PR no longer read loses its marks at the next check.
 - `<state_dir>/team-comments/told.json` (and its `.lock`): `{"<repo>#<n>": {"ids": [comment ids told], "words": 2}}`.
@@ -71,7 +76,7 @@ resolves a teammate's thread.
 ## How it reads GitHub
 
 After each check, for each PR of yours whose `updatedAt` moved since its last read (or never read), and every 10 min
-for one with an open thread or a change request (GitHub's `updatedAt` does not count a resolve): one GraphQL read of
+for one with a thread not resolved or a change request (GitHub's `updatedAt` does not count a resolve): one GraphQL read of
 its last 100 reviews and its review threads (100 per page, 10 pages at most), each thread's first 50 comments. A
 reviewer asks for changes while their last approval, change request or dismissal is a change request; a pr-review
 lock or the old guard's hold says nothing. A repo the check did not read well keeps its PRs as last read; a read that

@@ -1,10 +1,9 @@
-"""Where each teammate's comment on a PR of yours stands, as a finding's settle does, from the read, your marks and
-your session's words (no file of its own). An open one (not answered on GitHub, its reply not posted, not marked on
-the card) is settled once your session said it fixed or not changed; "your call" waits for you (bin/needsyou.py),
-one with no word waits for your session. A word (and its post) holds only while no teammate's comment came that the
-session had not seen: then the comment is open and waits for a new word. Auto-push (bin/pushready.py) pushes once
-nothing waits, and only a fix the review read: one said fixed after the review last read your local work waits for
-that read."""
+"""Where each teammate's comment on a PR of yours stands, as a finding's settle does, from the read, your marks and your
+session's words (no file of its own). An open one (not resolved or answered on GitHub, its reply not posted, not marked
+on the card) is settled once your session said it fixed or not changed; "your call" waits for you (bin/needsyou.py), one
+with no word waits for your session. A word (and its post) holds only while no teammate's comment came that the session
+had not seen: then the comment is open and waits for a new word. Auto-push (bin/pushready.py) pushes once nothing waits,
+and only a fix the review read: one said fixed after the review last read your local work waits for that read."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -28,9 +27,9 @@ def threads(state_dir, repo_name, number):
 
 
 def is_open(thread, mark, word):
-    """True while the comment needs someone: not answered on GitHub, its reply not posted, not marked. word: one that
-    holds (current())."""
-    return not (thread.get("answered") or word.get("posted") or mark)
+    """True while the comment needs someone: not resolved or answered on GitHub, its reply not posted, not marked.
+    word: one that holds (current())."""
+    return read.unresolved(thread) and not (thread.get("answered") or word.get("posted") or mark)
 
 
 def waits(thread, mark, word):

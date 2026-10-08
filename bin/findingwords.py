@@ -3,11 +3,18 @@
 (bin/devtell.py): each by its id, in the words of Copy as prompt (what is wrong and a suggested fix, never a step).
 The id lets your session answer one finding (bin/threadreply.py), and the card show the answer under it. The PR's own
 Auto-fix (bin/autofix.py) says what that session does with them, and whether pr-watch tells it by itself."""
+import os
+import sys
 
-# how a fix ends: staged for your user's push, or (the PR's Auto-push on) pushed by your session once all is settled
-ENDS = {False: "never commit, never push.",
-        True: "do not commit or push yet: once every finding is settled, pr-watch tells you to push them, the way you "
-              "push in this repo."}
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fixpush import api as fixpush  # noqa: E402
+
+# how a fix ends: staged for your user's push, or (the PR's Auto-push on) pushed by your session once all is settled;
+# either way into the PR's one commit
+ENDS = {False: "leave the push to your user. " + fixpush.ONE_COMMIT,
+        True: "do not commit or push yet: once every finding is settled, pr-watch tells you to push them. "
+              + fixpush.ONE_COMMIT}
 ASK = {False: "Auto-fix is off: list these findings to your user, one line each, and change nothing until they say.",
        True: "Auto-fix is on: for each finding, take the review's fix, or answer with a better one or with evidence "
              "(read the code, run the tests, read the ticket and the reference repos first if you need to); the better "

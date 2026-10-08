@@ -1,11 +1,12 @@
 """Post on a teammate's comment on its My PRs card: the reply your session drafted (said.py), posted on GitHub in your
 name as a reply in the comment's thread, exactly as drafted and once (claimed under said.json's lock before the call).
-One GraphQL write, never tried again once it reached GitHub (core/github.py). A call that never reached GitHub, or
-that GitHub refused, gives the draft back for another Post; one that may have landed (it timed out after it was sent)
-keeps it posted, so a second click never posts it twice, until the next read shows whether it landed (said.landed():
-not there, Post comes back). Nothing is posted without your click, except, with Auto-push on, the reply to a comment
-the push your session was told to make fixed: your session posts it by this same path (bin/postreplies.py). pr-watch
-never resolves the thread."""
+One GraphQL write, never tried again once it reached GitHub (core/github.py). A call that never reached GitHub, or that
+GitHub refused, gives the draft back for another Post; one that may have landed (it timed out after it was sent) keeps
+it posted, so a second click never posts it twice, until the next read shows whether it landed (said.landed(): not
+there, Post comes back). A draft keeps Post only until a reply of yours shows in the thread on GitHub, or the thread is
+resolved there: then nothing is posted. Nothing is posted without your click, except, with Auto-push on, the reply to a
+comment the push your session was told to make fixed: your session posts it by this same path (bin/postreplies.py).
+pr-watch never resolves the thread."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -30,6 +31,10 @@ def post(host, state_dir, key, thread, by="your Post"):
     repo = next((entry for entry in host.config().get("repos") or [] if entry["name"] == name), None)
     if not repo:
         return 404, {"ok": False, "message": f"{key}: its repo is no longer watched"}
+    if thread.get("answered") or not read.unresolved(thread):
+        return 409, {"ok": False, "message": f"{key}: nothing to post on {read.label(thread)}: "
+                                             + ("it is resolved on GitHub" if thread.get("resolved")
+                                                else "a reply of yours is there already")}
     draft = said.claim(state_dir, key, thread["id"], host.clock().strftime(clock.STAMP))
     if not draft:
         return 409, {"ok": False, "message": f"{key}: nothing to post on {read.label(thread)}: no reply drafted, or "

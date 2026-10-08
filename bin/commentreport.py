@@ -6,14 +6,14 @@ about the comment asks:
     pr-watch-ctl.sh comment …                    the same, as the messages pr-watch sends to your session say it
 
 fixed: changed in your checkout and staged, not committed or pushed yet; your call: only your user can decide it, say
-why; not changed: say why. --reply: your reply to the teammate, a draft: your user's Post on the My PRs card posts it
-on GitHub, or, for a fix with the PR's Auto-push on, your session once its push is seen (bin/postreplies.py). The
-word shows under the comment on its card, and "your call" needs your user's call (bin/needsyou.py: the card, Needs
-you, the menu bar, one notification). A fix goes to the review as "fixed locally" (bin/teamcarry.py ask_review():
-now, or once the review is at the PR's head), so it reads your local work again: your session is told to push it
-with the findings' fixes once everything is settled (bin/pushready.py). Run in a window pr-watch started (a
-review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or a word it does
-not know.
+why; not changed: say why. --reply (optional): your reply to the teammate, shown under the comment until a reply of
+yours is on GitHub: your user's Post on the My PRs card posts it there, or, for a fix with the PR's Auto-push on, your
+session once its push is seen (bin/postreplies.py). The word shows under the comment on its card, and "your call" needs
+your user's call (bin/needsyou.py: the card, Needs you, the menu bar, one notification). A fix goes to the review as
+"fixed locally" (bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads your local
+work again: your session is told to push it with the findings' fixes once everything is settled (bin/pushready.py). Run
+in a window pr-watch started (a review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or
+a word it does not know.
 """
 import os
 import sys
@@ -57,8 +57,9 @@ def report(config, repo_name, number, name, state, why, reply="", now=None):
     record = teamcomments.found(state_dir).get(key)
     found = teamcomments.named(record, name)
     if not found:
-        known = ", ".join(teamcomments.label(one) for one in (record or {}).get("threads") or [])
-        return 1, f"{repo_name} #{number}: no open teammate's comment {name}; its open ones: {known or 'none'}"
+        known = ", ".join(teamcomments.label(one) + ("" if teamcomments.unresolved(one) else " (resolved)")
+                          for one in (record or {}).get("threads") or [])
+        return 1, f"{repo_name} #{number}: no teammate's comment {name}; its comments: {known or 'none'}"
     label, review, who = teamcomments.label(found), selfreview.read(config, repo_name, number), \
         devtell.who(config, repo_name, number)
     teamcomments.say(state_dir, key, found["id"], state, " ".join(why.split()), reply.strip(),

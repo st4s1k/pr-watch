@@ -438,7 +438,8 @@ def checks(fields, expr):
 def head_checks(data, full, number):
     """A PR's checks, as statusCheckRollup { contexts } lists them: "checks" {"<head sha>": [nodes]} when the fixture
     has them, else one CheckRun per workflow of "runs" for that head, its newest run (isRequired: the run's "required",
-    true when missing) and the PR's own "statusCheckRollup" items (isRequired: theirs, false when missing)."""
+    true when missing) and the PR's own "statusCheckRollup" items (isRequired: theirs, false when missing); with its
+    commits' totalCount, the PR's "commitCount" (1 when missing)."""
     pr = pr_object(data, full, number)
     head = pr.get("headRefOid", "")
     nodes = data.get("checks", {}).get(head)
@@ -449,7 +450,8 @@ def head_checks(data, full, number):
                   "isRequired": run.get("required", True)}
                  for name, run in {run["name"]: run for run in reversed(data.get("runs", {}).get(head, []))}.items()]
         nodes += [dict({"isRequired": False}, **item) for item in pr.get("statusCheckRollup") or []]
-    return {"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}}
+    return {"commits": {"totalCount": pr.get("commitCount", 1),
+                        "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}}
 
 
 def write(method, path, fields, stdin, expr):

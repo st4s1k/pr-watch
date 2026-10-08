@@ -537,7 +537,7 @@ shipped is in `CHANGELOG.md`.
   switch moves), then each new wave of that PR by itself; under the switch the card says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
   fixes them in your checkout, runs the repo's tests, stages the change (git add), says so to the review with the
   staged diff, and stops: no commit, no push of its own; once everything is settled, the PR's Auto-push (on by
-  default, beside its Auto-fix) tells the session to push them its own way (below), off they stay staged for you. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
+  default, beside its Auto-fix) tells the session to push them in the PR's one commit (below), off they stay staged for you. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
   message and no hook line ("Auto-fix off for this PR: nothing is sent by itself" on its telling line), so you read a
   wave and mark what you do not want first; Send to my session on the card is yours and still tells the session on the
   branch, which lists the findings and asks you before it changes anything. Not in the menu-bar panel, not on the phone.
@@ -651,8 +651,9 @@ shipped is in `CHANGELOG.md`.
   its Auto-push (beside it, on by default, per PR: `<state_dir>/fixpush.json`, bin/fixpush/; each flip a
   settings.log line) lets your session push the settled fixes. Once every finding is settled (fixed and checked by the
   review on the staged change, or agreed not a problem, none gone to you), pr-watch tells your session once per work
-  the review read to push the fixes the way it pushes in this repo, once the tests it ran for them pass: its own rules
-  for the commit, the push and any PR comment (bin/pushfixes.py). The message names each finding and comment (f1,
+  the review read to push the fixes once the tests it ran for them pass, folded into the PR's one commit and
+  force-pushed with a lease on the old head, not added as a second commit; its own rules write the commit message and
+  any PR comment (bin/pushfixes.py; "A PR of yours keeps one commit", below). The message names each finding and comment (f1,
   c812) with its few words, and no commit message and no git command; the code never names a skill or a commit style.
   pr-watch never commits or pushes. A push whose `git diff <reviewed head> <new head>` has the patch id the review read
   counts as reviewed before the push, whatever the commits: a new commit on top, or the PR's commit amended with the
@@ -921,12 +922,13 @@ shipped is in `CHANGELOG.md`.
   spoiler instead of Details and add a space after the red cross"; an example built to it was accepted ("lgtm").
 - **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
   whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
-  request (GitHub's updated time does not count a resolve), one GraphQL read of its open review threads and its last
-  reviews (bin/teamcomments/, a feature hooked to the check; `<state_dir>/team-comments/`). Each thread GitHub has
-  open whose first comment is not yours is a finding of its own group, "From reviewers", under the private review's:
+  request (GitHub's updated time does not count a resolve), one GraphQL read of its review threads and its last
+  reviews (bin/teamcomments/, a feature hooked to the check; `<state_dir>/team-comments/`). Each thread whose first
+  comment is not yours is a finding of its own group, "From reviewers", under the private review's:
   "from <login>", path:line opening the thread, its comments (the last 3, older folded), "outdated" when GitHub says
   so, Copy as prompt, and the status menu (Open, Done, Not relevant, Left as is), which marks it here only. Your reply
-  last: "answered, waits for <login>", muted and not counted; resolved on GitHub, it leaves the card. The card's word
+  last: "answered, waits for <login>", muted and not counted; resolved on GitHub, "resolved", muted and not counted
+  (2026-10-08: it shows as resolved, no longer leaves the card). The card's word
   counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
   requested by <login>" until that reviewer approves or dismisses (a pr-review lock or the old guard's hold is none:
   core/reviewbody.py, moved out of prwatch.py for it). Copy all as prompt takes them with their URL and
@@ -945,14 +947,16 @@ shipped is in `CHANGELOG.md`.
   session drafted shows under its comment with Post (a fix's once the fix is pushed): one click posts it on GitHub in
   your name, in the comment's thread, once (one that timed out may have landed: not posted again until the next read
   shows it is not there), and the comment counts as answered at once; nothing else is posted without that click (a
-  fix's reply with Auto-push on: below), and neither your session nor pr-watch resolves a teammate's thread. Comments told before the command existed are told once more. The stage line's Result counts the
+  fix's reply with Auto-push on: below). pr-watch never resolves a thread; your session follows its own rules. Comments
+  told before the command existed are told once more. The stage line's Result counts the
   open comments ("4 from reviewers", amber; "1 finding · 4 from reviewers"), never "Nothing open" while one is. The
   page grows by about 8 KB for it (its component and its gallery states), and by about 6 KB more for the words, the
   draft and Post: tests/architecture.json's dashboard_bytes raised. With Auto-push on, once the push your session was
   told to make is seen, your session is told to post its drafted replies to the comments that push fixed, with one
   command, `pr-watch-ctl.sh post-replies <repo> <pr>` (bin/postreplies.py), by Post's path (once, the timed-out
   guard, answered at once); the line reads "fixed, pushed 4a1b2c3 · replied". A "not changed" reply keeps Post: a no
-  to a teammate goes out only on your click. Off: Post as before. Nobody resolves a thread.
+  to a teammate goes out only on your click. Off: Post as before. pr-watch never resolves a thread; your session
+  follows its own rules ("A PR of yours keeps one commit", below).
   Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knew only its
   private review's findings), then "and yes queue comment fixing" to these three lines: a teammate's open comment on
   your PR shows on its My PRs card as a finding; with Auto-fix on, a new comment is sent to the session on your branch,
@@ -965,6 +969,26 @@ shipped is in `CHANGELOG.md`.
   GitHub. Then "ok" to: each comment takes the settle flow of a finding; Auto-push counts comments, then each drafted
   reply shows under its comment with a Post button (one click posts it in your name; nothing is posted without it);
   the stage line's Result counts them.
+- **A PR of yours keeps one commit, and your session replies to and resolves review comments by its own rules.**
+  Every pr-watch message that speaks of a push says a fix is folded into the PR's one commit and force-pushed with a
+  lease on the old head, not added as a second commit (bin/fixpush/words.py ONE_COMMIT: the findings' message, a
+  teammate's comment's and Auto-push's offer); nothing pr-watch does adds a commit to a PR of yours. A PR of yours with
+  more than one commit says so on its card, an amber line under the byline: "2 commits: fold them into one" (the
+  commits' totalCount, read with the PR's checks only when its head moved: bin/minecommits.py, ui/onecommit/). A
+  teammate's comment's message says what the comment is and asks what was done (the `comment` command stays,
+  `--reply` optional); it no longer says "never commit, never push", "the reply is a draft" or "never answer or
+  resolve". After the push your session replies, resolves the threads that are fixed, and keeps open, with a reply
+  saying why, the ones it disagrees with or that wait on something (THREADS; Auto-push's message after the push says
+  the same). The card reads GitHub: a reply of yours last in the thread marks the comment answered, its draft and Post
+  gone (a Post on it is refused); a thread resolved on GitHub stays on the card as "resolved", muted, not counted,
+  told to nobody, nothing posted to it. pr-watch itself never resolves a thread. The page grows by about 1.6 KB (the
+  line's component, the resolved state and its gallery state, the tour's words): tests/architecture.json's
+  dashboard_bytes raised.
+  Why: the maintainer (2026-10-08), on a session that replied to and resolved a PR's threads against PR Watch's
+  message: "what's up with those discrepancies", then asked PR Watch to learn from the maintainer's own delivery
+  rules, "also 1 commit per PR, not a new commit per fix", and "queue 123" to: PR Watch follows your rule, shows what
+  happened on GitHub, never resolves itself. It replaces "neither your session nor pr-watch resolves
+  a teammate's thread" and Auto-push's "your own rules for the commit".
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, on the card's edge and in a
   word on its first line. The ones that need you come first and open; the rest are one line. A click on the first

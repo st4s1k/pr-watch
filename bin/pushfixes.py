@@ -1,13 +1,14 @@
-"""Auto-push (bin/fixpush/): once every finding of your PR's private review is settled (fixed and checked by the
-review on the staged change, or agreed not a problem) and every teammate's open comment too (your session said it
-fixed, the review read since, or not changed: bin/pushready.py), with Enable Auto-push and the PR's Auto-fix and
-Auto-push on, pr-watch tells your session once per work the review read to push the fixes the way it pushes in this
-repo (offer(), from the threads' turn: bin/threadcarry.py; ready() and hint(), at its prompt: bin/threadhint.py).
-Its own rules make the commit, the push and any PR comment: the message names each fix with its few words, and no
-commit message and no git command. pr-watch never commits or pushes; it checks the push (bin/pushseen.py). Your
-session is not told, and the card says why (it needs your call), while your checkout is not on the PR's branch or its
-change over the head reviewed is not the one the review read; once it is clear, the hold goes and your session is
-told. Once told, the checkout is your session's: nothing holds it any more."""
+"""Auto-push (bin/fixpush/): once every finding of your PR's private review is settled (fixed and checked by the review
+on the staged change, or agreed not a problem) and every teammate's open comment too (your session said it fixed, the
+review read since, or not changed: bin/pushready.py), with Enable Auto-push and the PR's Auto-fix and Auto-push on,
+pr-watch tells your session once per work the review read to push the fixes, folded into the PR's one commit and
+force-pushed with a lease on the old head, not added as a second commit (offer(), from the threads' turn:
+bin/threadcarry.py; ready() and hint(), at its prompt: bin/threadhint.py). Its own rules write the commit message and
+any PR comment: the message names each fix with its few words, and no commit message and no git command. pr-watch never
+commits or pushes; it checks the push (bin/pushseen.py). Your session is not told, and the card says why (it needs your
+call), while your checkout is not on the PR's branch or its change over the head reviewed is not the one the review
+read; once it is clear, the hold goes and your session is told. Once told, the checkout is your session's: nothing holds
+it any more."""
 import os
 import sys
 import traceback

@@ -6,12 +6,14 @@ check of the watcher, written whole to <state_dir>/team-comments/read.json:
                               "threads": [thread, …] in GitHub's order}}
 
     thread:  {"id" (GitHub's node id), "path", "line", "outdated", "url" (its first comment), "by" (who opened it),
-              "answered" (your reply is its last), "comments": [{"id", "by", "at", "text", "url", "mine"}, …]}
+              "answered" (your reply is its last), "resolved" (GitHub has it resolved), "comments": [{"id", "by",
+              "at", "text", "url", "mine"}, …]}
 
 Your PRs and their updated time come from the cards the check read (<state_dir>/dashboard-cards.json,
 bin/cardread.py): a PR whose time did not move costs no read, unless it has something open (a thread, a change
-request), read again every AGAIN s (GitHub's updated time does not count a resolve or a dismissal). Only threads GitHub
-has open whose first comment is not yours; a resolved one leaves. A pr-review lock or the old Stale-main guard's hold
+request), read again every AGAIN s (GitHub's updated time does not count a resolve or a dismissal). Only threads whose
+first comment is not yours; a resolved one stays, marked resolved (its card shows it so, and nothing waits on it). A
+pr-review lock or the old Stale-main guard's hold
 (core.reviewbody) is no change request. A repo the check did not read well keeps its PRs as last read; a PR of yours
 no longer open goes. A read that fails keeps what was read before (read again at the next check); the failure is one
 record in the Errors panel, unless the check's own chip says it (not logged in, the rate limit, GitHub down, out of
@@ -81,13 +83,18 @@ def comment(node, me):
 
 
 def thread(node, me):
-    """One review thread as the card shows it, or None: resolved, empty, or opened by you."""
+    """One review thread as the card shows it, or None: empty, or opened by you."""
     comments = [comment(one, me) for one in ((node.get("comments") or {}).get("nodes") or []) if one]
-    if node.get("isResolved") or not comments or comments[0]["mine"]:
+    if not comments or comments[0]["mine"]:
         return None
     return {"id": node.get("id"), "path": node.get("path"), "line": node.get("line") or node.get("originalLine"),
             "outdated": bool(node.get("isOutdated")), "url": comments[0]["url"], "by": comments[0]["by"],
-            "answered": comments[-1]["mine"], "comments": comments}
+            "answered": comments[-1]["mine"], "resolved": bool(node.get("isResolved")), "comments": comments}
+
+
+def unresolved(thread):
+    """True while GitHub has the thread open (not resolved)."""
+    return not thread.get("resolved")
 
 
 def label(thread):
@@ -141,10 +148,10 @@ def one(host, repo, pr, at):
 
 def due(last, pr, at):
     """True when the PR is to be read: never read, its updated time moved (or the cards do not say it), or it has
-    something open that was read AGAIN s ago or more."""
+    something open (a thread not resolved, a change request) that was read AGAIN s ago or more."""
     if not last or not pr.get("updatedAt") or last.get("updatedAt") != pr["updatedAt"]:
         return True
-    if not (last.get("threads") or last.get("changesRequested")):
+    if not (any(unresolved(thread) for thread in last.get("threads") or []) or last.get("changesRequested")):
         return False
     try:
         return (clock.parse_stamp(at) - clock.parse_stamp(last["readAt"])).total_seconds() >= AGAIN

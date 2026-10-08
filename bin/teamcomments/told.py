@@ -3,7 +3,8 @@ is told once, <state_dir>/team-comments/told.json:
 
     {"<repo name>#<number>": {"ids": [the comments told, by GitHub's id], "words": WORDS}}
 
-What is told: a comment not yours in a thread still open, not answered by you and not marked on the card. Taking them
+What is told: a comment not yours in a thread GitHub has open (not resolved), not answered by you and not marked on
+the card. Taking them
 marks them told, under the file's lock: two turns at once never tell one twice. A PR told in older words (no
 "words", or another) is told its open comments once more: before WORDS your session never heard the command that says
 what it did with each, and Auto-push waits for that word. The check drops the PRs no longer read."""
@@ -22,12 +23,12 @@ def path(state_dir):
 
 
 def untold(record, marked, ids):
-    """[comment] to tell of one PR's record: in each thread open, not answered and not marked, the comments not yours
+    """[comment] to tell of one PR's record: in each thread not resolved, answered or marked, the comments not yours
     and not told yet, each with its thread's place ("path", "line", "outdated"), its "label" (read.label(): your
     session's word names it) and "opens" (it opened the thread)."""
     found = []
     for thread in (record or {}).get("threads") or []:
-        if thread.get("answered") or marked.get(thread["id"]):
+        if not read.unresolved(thread) or thread.get("answered") or marked.get(thread["id"]):
             continue
         for at, comment in enumerate(thread.get("comments") or []):
             if not comment.get("mine") and comment.get("id") not in ids:

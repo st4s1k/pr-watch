@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR of yours keeps one commit, and your session replies to and resolves review comments by your rules
+- **Changed** Your session now hears one rule for every fix. A fix goes into the PR's one commit and is
+  force-pushed with a lease on the old head, never added as a second commit.
+- **Added** A PR of yours with more than one commit says so on its My PRs card, in amber:
+  "2 commits: fold them into one". PR Watch reads the count with the PR's checks, at no extra call.
+- **Changed** A teammate's comment no longer comes with "never commit, never push" or "never answer or resolve".
+  After the push, your session replies and resolves the threads that are fixed. It keeps open, with a reply that
+  says why, the ones it disagrees with or that wait on something. `--reply` on `pr-watch-ctl.sh comment` is
+  optional now. PR Watch itself never resolves a thread.
+- **Fixed** A reply of yours on GitHub now takes the draft and its Post off the comment. So Post can no longer add
+  a second reply. A thread resolved on GitHub stays on the card as "resolved", muted and not counted.
+
 ## v1.110.1 · 2026-10-08
 
 ### The old `push-fixes` command is gone

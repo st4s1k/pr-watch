@@ -9,7 +9,8 @@ Each goes through Post's path (bin/teamcomments/post.py): once, in your user's n
 thread; one that timed out is not posted again until the next read shows it did not land; the comment counts as
 answered at once. Only the replies of comments said fixed whose fix that push carried: a "not changed" reply waits for
 your user's Post on the card. It refuses while Push in My PRs' flow, the PR's Auto-fix or its Auto-push is off (Post
-is your user's then), and in a window pr-watch started (a review's). pr-watch and your session never resolve a thread.
+is your user's then), and in a window pr-watch started (a review's). pr-watch never resolves a thread; your session
+follows its own rules.
 Exit 1 when one was not posted.
 """
 import os

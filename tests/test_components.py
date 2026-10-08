@@ -610,6 +610,41 @@ class Components(unittest.TestCase):
                          ["Nothing open", "green", None], "answered ones are not open")
         self.assertEqual(page.errors(), [])
 
+    def test_a_resolved_thread_says_resolved_a_reply_on_github_takes_the_draft_and_two_commits_say_so(self):
+        """Item: "A PR of yours keeps one commit, and your session replies to and resolves review comments by your
+        rules". The card reads GitHub: a thread resolved there says "resolved", muted, not counted; a reply of yours
+        there takes the draft and its Post away. A PR of yours with more than one commit says "2 commits: fold them
+        into one"; one commit, or a count not read yet, says nothing."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        said = lambda n, by, mine=False: {"id": n, "by": by, "at": "2026-10-07T14:05:00Z", "text": f"Comment {n}.",  # noqa: E731
+                                          "url": f"https://github.com/acme/api/pull/1#discussion_r{n}", "mine": mine}
+        word = {"state": "fixed", "why": "inside the transaction now", "reply": "Moved it.", "at": "2026-10-07T15:00:00Z",
+                "pushed": "4a1b2c3d"}
+        base = {"path": "src/db.py", "line": 42, "outdated": False, "url": "https://github.com/acme/api/pull/1#discussion_r1",
+                "by": "lena", "mark": None, "said": word}
+        resolved = dict(base, id="T1", answered=True, resolved=True, comments=[said(1, "lena")])
+        replied = dict(base, id="T2", answered=True, replied=True, comments=[said(2, "lena"), said(3, "me", True)])
+        waiting = dict(base, id="T3", answered=False, comments=[said(4, "lena")])
+        page.js("""window.setMine = more => { const one = state.myPrs[0];
+            state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, commits: 1,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; 0""")
+        team = {"fromReviewers": {"threads": [resolved, replied, waiting], "changesRequested": []}}
+        rows = ("[...document.querySelectorAll('.minecard .findings.fromreviewers .finding')].map(f => [f.classList.contains('marked'),"
+                " (f.querySelector('.tanswered') || {}).textContent || null, !!f.querySelector('.tdraft'),"
+                " !!f.querySelector('[data-teampost]')])")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {rows}"), [
+            [True, "resolved", False, False], [True, "answered, waits for lena", False, False], [False, None, True, True]],
+            "resolved and replied: muted, no draft, no Post; the one still waiting keeps its Post")
+        self.assertEqual(page.js("mineState(state.myPrs[0]).word"), "1 finding", "only the waiting one counts")
+        line = "(document.querySelector('.minecard .onecommit') || {}).textContent || null"
+        self.assertEqual(page.js(f"setMine({json.dumps(dict(team, commits=2))}), {line}"), "2 commits: fold them into one")
+        self.assertIsNone(page.js(f"setMine({json.dumps(team)}), {line}"), "one commit: no line")
+        self.assertIsNone(page.js(f"setMine({json.dumps(dict(team, commits=None))}), {line}"), "not read yet: no line")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the

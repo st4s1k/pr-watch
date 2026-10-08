@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.2 · 2026-10-08
 
 ### A failing-check pass may read its PR's branches and checks, and Errors names the pass
 - **Fixed** A failing-check pass can now read its PR's base branch, head, merge state and checks. Before, its

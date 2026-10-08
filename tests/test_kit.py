@@ -99,8 +99,8 @@ class TheKit(unittest.TestCase):
         self.assertIs(kit.plug(Feature), kit)
         self.assertEqual(seen, [kit])
         kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
-        self.assertEqual(kit.messages, [{"text": f"checked {AT}", "url": None, "group": None, "subtitle": None,
-                                         "critical": True, "at": None}])
+        self.assertEqual(kit.messages, [{"text": f"checked {AT}", "url": None, "card": None, "group": None,
+                                         "subtitle": None, "critical": True, "at": None}])
         self.assertEqual(kit.config(), {"title": "PR watch", "state_dir": kit.state_dir, "notifications": False})
         self.assertEqual(kit.github.gh("github.com", "pr", "view", "77"), {"number": 77})
         kit.log(kit.state_dir, "web PR 77: approved")

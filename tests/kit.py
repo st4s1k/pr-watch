@@ -49,10 +49,11 @@ class Kit(host.Host):
             feature.register(self)
         return self
 
-    def told(self, config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None):
+    def told(self, config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None,
+             card=None):
         """The host's notify: kept, never shown. The rule (shut down, the hours, the switch) is the top's."""
-        self.messages.append({"text": text, "url": url, "group": group, "subtitle": subtitle, "critical": critical,
-                              "at": at})
+        self.messages.append({"text": text, "url": url, "card": card, "group": group, "subtitle": subtitle,
+                              "critical": critical, "at": at})
         return "kit"
 
     def taken(self, kind, *args, **fields):

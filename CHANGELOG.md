@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A notification opens its PR's card in the app, not GitHub
+- **Changed** A click on a PR's notification now opens its card in PR Watch, not the PR on GitHub. The page goes
+  to the PR's tab, scrolls to the card, opens its fold and lights it for a moment. So you see the verdict, the open
+  findings and **Approve** first. **Open on GitHub** stays on the card.
+- **Changed** A notification for one of your PRs opens its card on **My PRs**. A merged PR lights its line in
+  **Merged**. A notification for an error or an update still opens what it names.
+- **Added** A PR that is no longer open gets one line on its tab: "api #209 is no longer open.", with
+  **Open on GitHub ↗**. The line goes when you choose another tab.
+- **Changed** Without the app, `terminal-notifier` opens the running dashboard at the card. While no dashboard
+  runs, the click still opens GitHub.
+
 ### A review's window waits until it answers your session
 
 - **Fixed** A review's window no longer closes while your session waits for its answer. Before, it closed after

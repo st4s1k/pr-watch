@@ -234,6 +234,8 @@ class ThePush(Base):
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
         self.assertEqual(len(self.notified()), 1, "one notification, not one per turn")
         self.assertTrue(self.notified()[0].startswith("api #199 needs your call: not pushed: changes"))
+        with open(self.notes) as log:                    # a click opens your PR's card on My PRs
+            self.assertEqual(json.loads(log.readline())["card"], "my-prs/api/199")
         pushed = {"number": 199, "head": "8" * 40, "title": "pushed since"}   # another size: the cards are read again
         prwatch.write_json(cardread.path(self.config), {"fetchedAt": None, "repos": {"api": {"prs": [], "mine": [pushed]}}})
         self.assertEqual(needsyou.count(self.config), 0, "a push since: the review is of an older head, as on the card")

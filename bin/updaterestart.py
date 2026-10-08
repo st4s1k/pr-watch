@@ -9,15 +9,13 @@ release renamed was "No module named 'talkcarry'" two minutes after the update, 
 - the review timer (`background.py timer`) runs nothing between its turns: before each one it starts again on new
   code (codeswap.turns).
 """
-import json
 import os
 import signal
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import prwatch  # noqa: E402
-
-RUN_FILE = ".dashboard.json"                           # <state_dir>/.dashboard.json: the dashboard that runs, its code
+from core.pagelink import RUN_FILE, run_file  # noqa: E402,F401: newcode.py and server.py read them here
 SIGNAL = signal.SIGUSR1                                # to the dashboard: the code on disk changed, restart on it
 
 
@@ -50,12 +48,3 @@ def tell_dashboard(state_dir, code, repo=prwatch.REPO_DIR):
     except OSError:                                    # gone meanwhile: its successor starts on the new code
         return None
     return pid
-
-
-def run_file(path):
-    """The run file's {pid, url, port, token, repo, code}; {} when there is none or it does not read."""
-    try:
-        with open(path) as run:
-            return json.load(run)
-    except (OSError, ValueError):
-        return {}

@@ -7315,12 +7315,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('#lineList .lfoot')].map(e => e.textContent)"), ["4 of 10 passes today"])
         # a click: its card, on this tab when it shows here, else on its own tab
         page.click('#lineList [data-line="1"]')
-        self.assertEqual(page.wait("document.querySelector('#pr-web-81.flash') && tab"), "all", "All shows it: no tab change")
+        self.assertEqual(page.wait("document.querySelector('#pr-web-81.lit') && tab"), "all", "All shows it: no tab change")
         page.js("chooseTab('web'); 0")
         page.click('#lineList [data-line="2"]')
-        self.assertEqual(page.wait("document.querySelector('#pr-api-215.flash') && tab"), "api")
+        self.assertEqual(page.wait("document.querySelector('#pr-api-215.lit') && tab"), "api")
         page.click('#lineList [data-line="4"]')
-        self.assertEqual(page.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "a private one: My PRs")
+        self.assertEqual(page.wait("document.querySelector('#mine-api-199.lit') && tab"), ":mine", "a private one: My PRs")
         self.assertEqual(page.js("location.hash"), "#my-prs")
         page.js("chooseTab('all'); 0")
         # the other reasons, in the card's words
@@ -7354,10 +7354,67 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / ')"), "Nothing queued / Nothing queued", "never hidden: each queue says so")
         self.assertEqual(page.errors(), [])
         mine = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('.minecard')")
-        self.assertEqual(mine.wait("document.querySelector('#mine-api-199.flash') && tab"), ":mine", "the panel's link to a private one")
+        self.assertEqual(mine.wait("document.querySelector('#mine-api-199.lit') && tab"), ":mine", "the panel's link to a private one")
         self.assertFalse(mine.js("mineState(state.myPrs.find(p => p.number === 199)).needs"), "one the rule folds")
         self.assertTrue(mine.js("document.getElementById('mine-api-199').classList.contains('open')"), "the link opens it, queued or not")
         self.assertEqual(mine.errors(), [])
+
+    def test_a_notifications_link_opens_its_card_lit_and_a_pr_no_longer_open_says_so_with_its_github_link(self):
+        """A PR notification's click opens the page at #api/215 (bin/core/pagelink.py): its repo's tab, the card
+        scrolled to and lit, also through a redraw, a closed fold opened; one of yours goes to My PRs, a merged one
+        lights its Merged line (yours on My PRs); one no longer listed gets one line with its GitHub link, once cards
+        read after the click are drawn and no check runs, until you choose another tab (ui/cardfocus/)."""
+        page = self.page(f"{self.url}#api/215")
+        self.assertEqual(page.wait("document.querySelector('#pr-api-215.lit') && tab"), "api")
+        self.assertIn("0px 0px 0px 1.5px inset", page.js("getComputedStyle(document.getElementById('pr-api-215')).boxShadow"),
+                      "lit: a blue edge")
+        self.assertEqual(page.js("[document.querySelectorAll('.cardgone').length, cardWanted]"), [0, None])
+        page.js("window.plainLoad = load; load = async () => {}; render(); 0")   # a redraw; no read from here on
+        self.assertTrue(page.js("document.getElementById('pr-api-215').classList.contains('lit')"), "lit through a redraw")
+        self.assertTrue(page.wait("!document.getElementById('pr-api-215').classList.contains('lit')", timeout=10), "for a moment")
+        go = "(hash => { history.replaceState(null, '', hash); dispatchEvent(new HashChangeEvent('hashchange')); return 0; })"
+        in_view = "(r => r.top >= 0 && r.bottom <= innerHeight)(document.getElementById('pr-api-215').getBoundingClientRect())"
+        page.js("document.body.style.paddingBottom = '4000px'; scrollTo(0, document.body.scrollHeight); 0")
+        self.assertFalse(page.js(in_view), "scrolled away first")
+        page.js(f"{go}('#api/215')")
+        self.assertEqual(page.wait("document.querySelector('#pr-api-215.lit') && tab"), "api")
+        self.assertTrue(page.js(in_view), "scrolled to")
+        page.js("state.repos.find(r => r.name === 'api').prs.find(p => p.number === 215).turn = 'done'; quietOpen = false;"
+                f" {go}('#api/215')")
+        self.assertTrue(page.wait("!!document.querySelector('details.quiet[open] #pr-api-215.lit')"), "its fold opens")
+        self.assertFalse(page.js("state.repos.find(r => r.name === 'api').prs.some(p => p.number === 199)"), "not theirs")
+        page.js(f"{go}('#api/199')")                       # one of yours, named as the review's notes name it
+        self.assertEqual(page.wait("document.querySelector('#mine-api-199.lit') && tab"), ":mine", "on My PRs")
+        self.assertEqual(page.js("location.hash"), "#my-prs")
+        page.js("state.merged = {keep: 86400, mine: [], prs: [mergedUi.fixture({number: 4100, url:"
+                f" 'https://github.com/acme/api/pull/4100', mergedAt: new Date().toISOString()}})]}}; {go}('#api/4100')")
+        self.assertEqual(page.wait("document.querySelector('#merged-api-4100.lit') && tab"), "api", "its Merged line")
+        self.assertEqual(page.js("document.querySelectorAll('.cardgone').length"), 0)
+        page.js("state.myPrs = state.myPrs.filter(p => p.number !== 199); state.merged.mine = [mergedUi.fixture({mine: true,"
+                " author: 'me', number: 199, url: 'https://github.com/acme/api/pull/199', mergedAt: new Date().toISOString()})];"
+                f" {go}('#api/199')")
+        self.assertEqual(page.wait("document.querySelector('#merged-api-199.lit') && tab"), ":mine", "your merged one")
+        page.js(f"{go}('#api/4242')")
+        self.assertEqual(page.js("[document.querySelectorAll('.cardgone').length, tab, cardWanted && cardWanted.pr]"),
+                         [0, "api", 4242], "no read since the click: the cards drawn may be older than it")
+        page.js("load = plainLoad; load(); 0")             # a read after the click
+        page.wait("drawnRead > cardWanted.made")
+        self.assertEqual(page.js("state.watcher.checking = true; render(); document.querySelectorAll('.cardgone').length"), 0,
+                         "a check runs: its cards may still bring it")
+        page.js("state.watcher.checking = false; render(); 0")
+        line = "(e => e && [e.textContent, e.querySelector('a') && e.querySelector('a').href])(document.querySelector('.cardgone'))"
+        github = page.js("state.repos.find(r => r.name === 'api').url.replace(/\\/pulls$/, '/pull/4242')")
+        self.assertTrue(github.endswith("/acme/api/pull/4242"), github)
+        self.assertEqual(page.wait(line), ["api #4242 is no longer open. Open on GitHub ↗", github])
+        self.assertEqual(page.js("document.querySelector('#prs').firstElementChild.classList.contains('cardgone') && tab"), "api",
+                         "on top of its tab")
+        page.js("render(); 0")
+        self.assertEqual(page.js("document.querySelectorAll('.cardgone').length"), 1, "each draw: one line, until it shows")
+        page.js("chooseTab('web'); 0")
+        self.assertEqual(page.js("[document.querySelectorAll('.cardgone').length, cardWanted]"), [0, None], "another tab")
+        page.js("chooseTab('api'); 0")
+        self.assertEqual(page.js("document.querySelectorAll('.cardgone').length"), 0, "not again")
+        self.assertEqual(page.errors(), [])
 
     def paused_row_and_busy_question(self, page):
         """Item: "Moving a PR to the front of a full queue pauses a running review and starts it" (bin/pausepass.py,
@@ -7557,7 +7614,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[sent.length, document.querySelectorAll('.dragging').length, queueDragging]"), [0, 0, False])
         # the handle opens no card; Reset posts reset
         page.js("location.hash = ''; document.querySelector('#lineList [data-qkey=\"web#81\"] .grip').click(); 0")
-        self.assertEqual(page.js("[location.hash, flashWanted]"), ["", None], "the handle is not a link to its card")
+        self.assertEqual(page.js("[location.hash, cardWanted]"), ["", None], "the handle is not a link to its card")
         page.click("#lineReset")
         page.wait("sent.length === 1")
         self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "reset": True})

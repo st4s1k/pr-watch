@@ -94,7 +94,7 @@ from datetime import date, timedelta, timezone
 sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
 # Core and the features (ARCHITECTURE.md): what moved out of this module, under its old names, so every caller and
 # test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
-from core import github  # noqa: E402
+from core import github, pagelink  # noqa: E402
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
 from core.files import sweep_temp, write_json, write_text  # noqa: E402,F401
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
@@ -1715,12 +1715,10 @@ def example_hosts():
 # ---------- notifications ----------
 
 def notifier():
-    """terminal-notifier when installed (a click opens the PR), else None (osascript)."""
+    """terminal-notifier when installed (a click opens the PR's card), else None (osascript)."""
     found = shutil.which("terminal-notifier")
-    if found:
+    if found or os.environ.get("PR_WATCH_NO_SYSTEM_NOTIFIER") == "1":
         return found
-    if os.environ.get("PR_WATCH_NO_SYSTEM_NOTIFIER") == "1":
-        return None
     for folder in ("/opt/homebrew/bin", "/usr/local/bin"):   # launchd's PATH may not have it
         path = os.path.join(folder, "terminal-notifier")
         if os.access(path, os.X_OK):
@@ -1756,27 +1754,29 @@ NOTIFY_SOURCE = "notifications"                        # the Errors panel's sour
 APP_OFF = "notifications for PR Watch are off: turn them on in System Settings → Notifications → PR Watch"
 
 
-def notify(config, text, url=None, group=None, subtitle=None):
+def notify(config, text, url=None, group=None, subtitle=None, card=None):
     """One macOS notification. In an app install the app posts it in its own name, once macOS asked; else
-    terminal-notifier. With either, a click opens `url`, and a newer one with the same `group` replaces the older;
-    otherwise osascript (a click opens Script Editor). Returns the sender used, or "off": the person turned the
-    app's notifications off, so no other sender shows it either."""
+    terminal-notifier. A click opens `card`, a PR's card in the dashboard (core/pagelink.py: the app's window there,
+    else the running page), else `url`; a newer one with the same `group` replaces the older; otherwise osascript (a
+    click opens Script Editor). Returns the sender used, or "off": the person turned the app's notifications off, so
+    no other sender shows it either."""
     title = config.get("title") or DEFAULTS["title"]
     log = os.environ.get("PR_WATCH_NOTIFIER_LOG")
     if log:
         with open(log, "a") as out:
-            out.write(json.dumps({"title": title, "text": text, "url": url, "group": group,
+            out.write(json.dumps({"title": title, "text": text, "url": url, "card": card, "group": group,
                                   "subtitle": subtitle}) + "\n")
         return "log"
     senders = []
     app = app_notifier()
     if app:
-        senders.append(("app", [app, "--notify", "--title", title, "--message", text,
-                                *given(("--subtitle", subtitle), ("--url", url), ("--group", group))]))
+        senders.append(("app", [app, "--notify", "--title", title, "--message", text, *given(
+            ("--subtitle", subtitle), ("--url", url), ("--card", card), ("--group", group))]))
     tool = notifier()
     if tool:
+        page = card and pagelink.address(config.get("state_dir") or "", card, dashboard_pids)
         senders.append(("terminal-notifier", [tool, "-title", title, "-message", text,
-                                              *given(("-subtitle", subtitle), ("-open", url), ("-group", group))]))
+                                              *given(("-subtitle", subtitle), ("-open", page or url), ("-group", group))]))
     failures = []
     for name, command in senders:
         done = outside(command, timeout=20)
@@ -2089,14 +2089,14 @@ def kept_answers(host, args):
     return ghreads.conditional(host, args)
 
 
-def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None):
+def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None, card=None):
     """The host's notify: one notification by the rule every part keeps. None while shut down; with the
     Notifications switch off, or outside the working hours at `at` (now when None), only a critical one."""
     if off_state(dict(config, state_dir=state_dir or config["state_dir"])):
         return None
     if not critical and (not notifications_on(config, state_dir) or after_hours(config, at)):
         return None
-    return notify(config, text, url=url, group=group, subtitle=subtitle)
+    return notify(config, text, url=url, group=group, subtitle=subtitle, card=card)
 
 
 github.KEPT = kept_answers

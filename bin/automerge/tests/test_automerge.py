@@ -107,8 +107,9 @@ class Merge(unittest.TestCase):
                          "never --admin, never --auto: the repo's branch rules decide")
         self.assertEqual(lines, ["api PR 73: merged #73 · rebase"])
         self.assertEqual(kit.lines, ["api PR 73: merged #73 · rebase"], "one line in actions.log: Activity")
-        self.assertEqual([(m["text"], m["url"]) for m in kit.messages],
-                         [("api: merged #73 · rebase", "https://github.com/acme/api/pull/73")], "one notification")
+        self.assertEqual([(m["text"], m["url"], m["card"]) for m in kit.messages],
+                         [("api: merged #73 · rebase", "https://github.com/acme/api/pull/73", "my-prs/api/73")],
+                         "one notification; a click opens your PR's Merged card on My PRs")
         self.assertEqual(self.tries(kit)["api#73"], {"head": HEAD, "merged": NOW, "method": "rebase", "at": NOW})
         self.run_once(kit, ready())
         self.assertEqual(len(self.merges(kit)), 1, "merged once: a later check (its list not read yet) asks nothing")

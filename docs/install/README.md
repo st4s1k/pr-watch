@@ -145,7 +145,7 @@ The setup page checks all of this for you. For reference:
 | **GitHub CLI** `gh` | all GitHub calls | `brew install gh`, or <https://cli.github.com> |
 | **gh logged in** to every host you watch | reading PRs, posting reviews | `gh auth login --hostname <host>` |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
-| terminal-notifier *(optional)* | a click on a notification opens the PR | `brew install terminal-notifier` |
+| terminal-notifier *(optional)* | a click on a notification opens the PR's card in the dashboard (the PR on GitHub while the dashboard is not running) | `brew install terminal-notifier` |
 | Jira API token *(optional)* | the `jira-ticket` skill | `./install.sh --jira` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |

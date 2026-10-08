@@ -18,10 +18,10 @@ POINTS = {                                             # each hook point: when i
 
 class Host:
     """The hook points, and core's services: clock() -> now (a datetime); config() -> the settings (a dict);
-    notify(config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None) -> one
-    notification by the rule every part keeps (none while shut down; only a critical one with the Notifications
-    switch off or outside the working hours at `at`); github: gh and gh_text (core/github.py); log(state_dir, line)
-    -> one line in actions.log."""
+    notify(config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None, card=None) ->
+    one notification by the rule every part keeps (none while shut down; only a critical one with the Notifications
+    switch off or outside the working hours at `at`; a click opens `card`, core/pagelink.py, else `url`); github: gh
+    and gh_text (core/github.py); log(state_dir, line) -> one line in actions.log."""
 
     def __init__(self, clock, config, notify, github, log):
         self.clock, self.config, self.notify, self.github, self.log = clock, config, notify, github, log

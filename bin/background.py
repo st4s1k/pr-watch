@@ -164,6 +164,7 @@ from netpause import api as netpause  # noqa: E402
 import passcard  # noqa: E402
 import passfound  # noqa: E402
 import passloop  # noqa: E402
+from passnotes import tell  # noqa: E402  (what a turn said, told; other modules call it as background.tell)
 import pausepass  # noqa: E402
 import preparing  # noqa: E402
 import presence  # noqa: E402
@@ -1527,20 +1528,6 @@ def revive_timer(config):
                    "check started it again", fix_hint="Nothing to do; when it comes back, send the support bundle.",
                    state_dir=config["state_dir"])
     return line
-
-
-def tell(config, said):
-    """What tick() or settle() said: each line in actions.log, each note a notification (a click opens the PR). What
-    failed is in errors.log already (prwatch.report, where it was found), and an error there was announced by
-    report() itself: its line has no note, so it is not said twice."""
-    quiet = not prwatch.notifications_on(config) or prwatch.after_hours(config)   # none outside the working hours
-    for line, note in said:
-        prwatch.log_action(config["state_dir"], line)
-        found = prwatch.PR_LINE.match(line)
-        if note and found and not quiet:
-            repo = next((entry for entry in config["repos"] if entry["name"] == found.group("name")), None)
-            prwatch.notify(config, note, url=prwatch.pr_url(repo, int(found.group("number"))) if repo else None,
-                           group=f"{found.group('name')}#{found.group('number')}", subtitle="Background review")
 
 
 # ---------- a closed session, opened again (Open terminal on a card whose window closed) ----------

@@ -32,6 +32,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/queuestart/queuestart.js", "ui/queuerow/queuerow.js",
          "ui/sessionline/sessionline.js", "ui/floatmenu/floatmenu.js", "ui/cardbar/cardbar.js",
          "ui/cardsteps/cardsteps.js", "ui/stageline/stageline.js", "ui/recency/recency.js", "ui/needsyou/needsyou.js",
+         "ui/cardfocus/cardfocus.js",
          "ui/tourspot/tourspot.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
@@ -48,7 +49,8 @@ UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css"
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
-          "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css")
+          "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
+          "ui/cardfocus/cardfocus.css")
 COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints
 

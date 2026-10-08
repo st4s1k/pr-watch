@@ -3,7 +3,8 @@
 // starts again (first the commit the doctor names); the maintainer's stop or an empty queue is no trouble; a failed
 // release, fixed and cut again in its lane; a Check stuck at 4 h, its hung process ended by the doctor, else the lane
 // restarted with its build shipped first (its STOP file kept), one doctor only though ps's time moves; a 4th in 12 h
-// left for the maintainer; the usage limit is no try; a step by hand holds the doctor back; a lane gone with no word
+// left for the maintainer; a build whose session's steps go on is no hang, its steps stopped it is; the usage limit
+// is no try; a step by hand holds the doctor back; a lane gone with no word
 // starts again (never one turned off, nor one the maintainer stopped, whatever came after); its code changing starts
 // the watchdog again; Stop ends it. What a lane's trouble is: trouble.test.mjs. The bash side:
 // devboard/tests/test_restart.py. Run by node's own test runner (devboard/check.sh runner):
@@ -12,7 +13,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { doctorPrompt } from '../doctor.ts'
 import { lookOnce, watch } from '../watchdog.ts'
-import { ago, NOW, proc, watchWorld } from './watchkit.mjs'
+import { ago, NOW, proc, step, watchWorld } from './watchkit.mjs'
 
 const NICE = 'nice -n 10 caffeinate -i'
 
@@ -248,4 +249,41 @@ test("the doctor's task names the trouble, the log's end, the runner's code, whe
   assert.ok(task.includes('Read /t/README.md, /t/run-queue.sh (its commands run in node: /t/runner/ts/)'))
   assert.ok(task.includes('/t/runner/queue-add.py --force doctor-<name>') && task.includes("/t/work.md's"))
   assert.ok(task.endsWith('or FAILED doctor · <why, for the maintainer>.'))
+})
+
+test("a build whose session's steps go on is no hang, though its lane wrote no line for 18 min; its steps stopped, it is",
+  async () => {
+    const building = { alive: ['pr-watch-queue'], panes: { 'pr-watch-queue': ['100'] },
+      procs: [proc('100', '1', 600, 'bash /t/run-queue.sh loop'), proc('101', '100', 600, 'node /t/runner/ts/cli.mjs loop'),
+        proc('102', '101', 18, '/usr/bin/python3 /t/runner/live.py /t/sessions/1-build.txt build'),
+        proc('103', '101', 18, 'claude -p # Who does what')],
+      lines: [ago(400, 'start: A.'), ago(394, '  build session: READY abc1234 A.'), ago(18, 'start: B.')] }
+    const live = (minutes) => ({ '/t/sessions/1-build.txt': `${step(18, 'start  build session')}\n${step(minutes, 'agent  Review')}\n` })
+    const w = watchWorld({ ...building, steps: live(1) })
+    assert.equal(await lookOnce(w), false)
+    assert.deepEqual([w.tasks, w.said], [[], []])
+    const hung = watchWorld({ ...building, steps: live(18), results: [{ result: 'READY - doctor · ended the hung test' }] })
+    assert.equal(await lookOnce(hung), true)
+    assert.ok(hung.prompts[0].includes("the runner's Build is stuck: it runs 18 min (usually 6 min), no new line or step from it"))
+  })
+
+test('a build whose steps went on after its doctor gets a doctor again when they stop again; never a restart', async () => {
+  const building = { alive: ['pr-watch-queue'], panes: { 'pr-watch-queue': ['100'] },
+    procs: [proc('100', '1', 600, 'bash /t/run-queue.sh loop'), proc('101', '100', 600, 'node /t/runner/ts/cli.mjs loop'),
+      proc('102', '101', 40, '/usr/bin/python3 /t/runner/live.py /t/sessions/1-build.txt build'),
+      proc('103', '101', 40, 'claude -p # Who does what')],
+    lines: [ago(400, 'start: A.'), ago(394, '  build session: READY abc1234 A.'), ago(40, 'start: B.')] }
+  const live = (minutes) => ({ '/t/sessions/1-build.txt': `${step(40, 'start  build session')}\n${step(minutes, 'run    tests')}\n` })
+  const steps = live(20)
+  const helps = () => {                             // it ended the hung test: the build goes on
+    steps['/t/sessions/1-build.txt'] = live(0)['/t/sessions/1-build.txt']
+    return { result: 'READY - doctor · ended the hung test' }
+  }
+  const w = watchWorld({ ...building, steps, results: [helps, helps] })
+  assert.equal(await lookOnce(w), true)
+  assert.ok(w.prompts[0].includes(`no new line or step from it since ${step(20, '').trim()}.`))
+  assert.equal(await lookOnce(w), false)            // its steps go on
+  steps['/t/sessions/1-build.txt'] = live(20)['/t/sessions/1-build.txt']   // they stop again
+  assert.equal(await lookOnce(w), true)
+  assert.deepEqual([w.tasks, w.killed], [['doctor', 'doctor'], []])
 })

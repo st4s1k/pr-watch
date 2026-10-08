@@ -1,5 +1,6 @@
 // A stage or a session is stuck (the maintainer, 2026-10-08: "yes" to a step far past its usual time showing as
-// stuck): it runs past three times its usual time, at least 10 min, and its lane wrote no line for that long either.
+// stuck): it runs past three times its usual time, at least 10 min, and its lane wrote no line for that long either,
+// nor its Claude session a line in its <answer>.live.
 // One rule for the watchdog (runner/ts/trouble.ts), which acts on it, and the In flight cards, which show it amber.
 // What each stage usually takes comes from the last ships and builds in queue.log. Pure, no $.
 import { median, round, secondsBetween, stamp } from './clock.ts'
@@ -7,6 +8,7 @@ import { buildMinutes, medians, PUSHED } from './shipping.ts'
 
 export const TIMES = 3                              // past three times its usual time
 export const LEAST = 10                             // and at least 10 min
+const AHEAD = 5 * 60000                             // a step up to 5 min after now is today's, written as it was read
 
 // Minutes after which a stage that usually takes <usual> minutes is stuck
 export const stuckAfter = (usual: number) => Math.max(LEAST, TIMES * usual)
@@ -32,7 +34,36 @@ export function lastAt(lines: string[]) {
   return null
 }
 
-// Stuck: running since <since> past its usual time, the lane quiet as long (its newest line at <last>)
+// The newest of a stage's signs of life (its lane's newest line, its session's newest step); null when none
+export const newest = (...at: (Date | null | undefined)[]) =>
+  at.reduce<Date | null>((a, b) => (b && (!a || b > a) ? b : a), null)
+
+// A session's newest step, as live.py writes its steps (<answer>.live: "15:54 run    devboard/check.sh"): that time
+// today, or yesterday when it is over 5 min later than <now> (a step written while the read ran is today's); null when
+// it has none
+export function lastStep(steps: string[], now: Date): Date | null {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const m = /^(\d\d):(\d\d) /.exec(steps[i]!)
+    if (!m) continue
+    const at = (back: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, +m[1]!, +m[2]!)
+    return at(0).getTime() > now.getTime() + AHEAD ? at(1) : at(0)
+  }
+  return null
+}
+
+// Each session's newest step in a lane, by its label (live.py's: build, fix, rebase, triage). A build that reviews
+// its diff, a new step every minute, is no hang, though its lane writes no line (three false alarms on 2026-10-08)
+export type Steps = Map<string, Date | null>
+
+// Of a lane's sessions (each its label and its steps), the newest step of each label
+export function stepsBy(sessions: { label: string; steps: string[] }[], now: Date): Steps {
+  const by: Steps = new Map()
+  for (const s of sessions) by.set(s.label, newest(by.get(s.label), lastStep(s.steps, now)))
+  return by
+}
+
+// Stuck: running since <since> past its usual time, quiet as long: no new line from its lane, no new step from its
+// session (its newest sign of life at <last>)
 export const stuck = (now: Date, since: Date, last: Date | null, usual: number) =>
   secondsBetween(last && last > since ? last : since, now) / 60 >= stuckAfter(usual)
 
@@ -74,9 +105,12 @@ export function usuals(lines: string[]): Usual {
     Release: release }
 }
 
-// A ship's stage: since when, its usual minutes, whether it is a Claude session (a fix, a rebase: it waits while the
-// sessions are held) and whether it began with the ship itself (its time from ps, a second off at each look)
-export type Running = { stage: 'Check' | 'Push' | 'Release'; since: Date; usual: number; session?: boolean; first?: boolean }
+// A ship's stage: since when, its usual minutes, the Claude session it is (a fix, a rebase: it waits while the
+// sessions are held; its steps are its signs of life) and whether it began with the ship itself (its time from ps, a
+// second off at each look)
+export type Running = {
+  stage: 'Check' | 'Push' | 'Release'; since: Date; usual: number; session?: 'fix' | 'rebase'; first?: boolean
+}
 
 // The stage a ship that runs since <start> is in, from its lane's lines since then: its check (a fix session after a
 // check that failed), its push (a rebase session after a clash), its release; null while it waits on purpose (GitHub
@@ -87,9 +121,9 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
   for (const l of lines) {
     const at = stamp(l)
     if (!at || at.getTime() < from) continue
-    if (/  \w{7} does not parse/.test(l)) r = { stage: 'Check', since: at, usual: u.Fix, session: true }
+    if (/  \w{7} does not parse/.test(l)) r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
     else if (/  fix session: /.test(l)) r = { stage: 'Check', since: at, usual: u.Check }
-    else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: true }
+    else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
     else if (/  \w{7} parses|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
     else if (PUSHED.test(l)) r = { stage: 'Release', since: at, usual: u.Release }
     else if (/  push failed \(GitHub|the usage limit stopped the fix session/.test(l)) r = null
@@ -100,7 +134,7 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
 // A ship's stage that waits on purpose, not stuck: a Claude session while the sessions are held (a Pause, the
 // network down), a push or a release while the other runner holds the ship lock (<theirs>)
 export const waits = (r: Running, held: boolean, theirs: boolean) =>
-  (r.session && held) || (theirs && r.stage !== 'Check')
+  (!!r.session && held) || (theirs && r.stage !== 'Check')
 
 // The watchdog gave up on that lane's stuck stage: its newest stuck line says "left for the maintainer"
 export function gaveUp(log: string[], name: string) {

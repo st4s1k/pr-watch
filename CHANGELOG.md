@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The picker's menu is back in the components gallery
+- **Fixed** Nothing changes for you: the menu under the picker worked on the dashboard and the panel.
+  `test_a_working_hours_time_steps_its_hour_or_its_minutes_with_the_arrows` failed since v1.108.0 with a `TypeError`.
+- **Fixed** That release named a helper in the menu's code `part`. It hid the shared `part()` that puts each component
+  in the gallery, so the menu had no `draw`. The helper is now `caretPart`.
+- **Fixed** In the gallery the menu has the panel's 280 px size again, with nothing cut. The dashboard's larger size now
+  applies only under the control bar's picker (`#everyMenu`).
+- **Changed** The gallery test now checks that every component named with `part("…")` shows in the gallery.
+
 ## v1.122.7 · 2026-10-08
 
 ### The Jira skill's new script leaves no cache folder in the app

@@ -1,6 +1,7 @@
 /* The picker's menu (ui/pickmenu/pickmenu.js). The panel's: 280 px, right-aligned under the joined shape; every list on
-   one line. The dashboard's (body:not(.panel)): the same a size up, under the control bar's picker. Flat selectors: the
-   app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+   one line. The dashboard's (body:not(.panel) #everyMenu): the same a size up, under the control bar's picker. The
+   gallery's frame shows the panel's, the size that can cut. Flat selectors: the app's lowest macOS (13.0) has no CSS
+   nesting before Safari 16.5 */
 @layer components {
   body.panel #everyMenu { left: auto; right: 10px; top: calc(100% - 2px); width: 280px; box-sizing: border-box; padding: 9px 12px 10px;
     border-radius: var(--radius-m); }
@@ -23,16 +24,18 @@
   .pm-list button.sel { background: var(--hl-bg); color: var(--hl); font-weight: 650; }
 
   body:not(.panel) #everyMenu { width: max-content; max-width: calc(100vw - 16px); padding: 12px 16px; border-radius: var(--radius-m); }
-  body:not(.panel) .pm-hours { gap: 10px; min-height: 28px; font-size: 12px; }
-  body:not(.panel) .pm-hours .switch { margin: 0; } body:not(.panel) .pm-hours .switch .track { transform: none; }
-  body:not(.panel) .pm-times { gap: 8px; margin-left: 24px; }
-  body:not(.panel) .pm input.pm-time { width: 58px; padding: 4px 0; border-radius: 7px; font-size: 13px; }
-  body:not(.panel) .pm-off { font-size: 12px; margin-top: 4px; }
-  body:not(.panel) .pm-sep { margin: 12px 0 6px; box-shadow: -16px 0 0 var(--line), 16px 0 0 var(--line); }
-  body:not(.panel) .pm-head { margin: 8px 0 4px; font-size: 12px; }
-  body:not(.panel) .pm-list > span[role=menu] { gap: 2px; margin-left: -8px; }
-  body:not(.panel) .pm-list button { padding: 4px 8px; border-radius: 6px; font-size: 13px; }
-  body:not(.panel) .pm-list .dur { margin-left: 8px; padding: 3px 8px; border-radius: 7px; font-size: 13px; }
-  body:not(.panel) .pm-list .dur u { font-size: 11.5px; }
-  body:not(.panel) .pm-list .dur input { width: 18px; } body:not(.panel) .pm-list .dur input.dur-m { width: 22px; }
+  body:not(.panel) #everyMenu .pm-hours { gap: 10px; min-height: 28px; font-size: 12px; }
+  body:not(.panel) #everyMenu .pm-hours .switch { margin: 0; }
+  body:not(.panel) #everyMenu .pm-hours .switch .track { transform: none; }
+  body:not(.panel) #everyMenu .pm-times { gap: 8px; margin-left: 24px; }
+  body:not(.panel) #everyMenu .pm input.pm-time { width: 58px; padding: 4px 0; border-radius: 7px; font-size: 13px; }
+  body:not(.panel) #everyMenu .pm-off { font-size: 12px; margin-top: 4px; }
+  body:not(.panel) #everyMenu .pm-sep { margin: 12px 0 6px; box-shadow: -16px 0 0 var(--line), 16px 0 0 var(--line); }
+  body:not(.panel) #everyMenu .pm-head { margin: 8px 0 4px; font-size: 12px; }
+  body:not(.panel) #everyMenu .pm-list > span[role=menu] { gap: 2px; margin-left: -8px; }
+  body:not(.panel) #everyMenu .pm-list button { padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+  body:not(.panel) #everyMenu .pm-list .dur { margin-left: 8px; padding: 3px 8px; border-radius: 7px; font-size: 13px; }
+  body:not(.panel) #everyMenu .pm-list .dur u { font-size: 11.5px; }
+  body:not(.panel) #everyMenu .pm-list .dur input { width: 18px; }
+  body:not(.panel) #everyMenu .pm-list .dur input.dur-m { width: 22px; }
 }

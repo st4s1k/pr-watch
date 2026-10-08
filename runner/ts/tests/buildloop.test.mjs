@@ -1,8 +1,9 @@
 // The feature and bug runners' loop (runner/ts/buildloop.ts) on a made-up world: an item built, shipped beside the next
 // build, the next one built on it; the queue empty, STOP, the usage gate, an empty Bugs list; two parks in a row, a ship
-// that failed, an item that does not move; the replay onto a fixed item before, a park when it does not replay; WAITING,
-// the usage limit, the network, a build that did not finish; a commit shipped first; the build prompt word for word;
-// the queue change on main before its build, after the item being shipped, its inbox files taken only then.
+// that failed, an item that does not move, one built in parts; the replay onto a fixed item before, a park when it does
+// not replay; WAITING, the usage limit, the network, a build that did not finish; a commit shipped first; the build
+// prompt word for word; the queue change on main before its build, after the item being shipped, its inbox files taken
+// only then.
 // The bash side: devboard/tests/test_buildloop.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -14,10 +15,10 @@ import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
 const STOP = '/s/STOP'
 const DEV = '/w/pr-watch-dev'
 
-// A made-up runner: the first item of each pass (none left: STOP comes), each session's end, each ship's answer, the
-// gate's answers, the lines the next apply prints (its commit: q-<base>, one WORK.md-only commit), each queue push's
-// sha on main (none left: the sha it was handed); a session with stop: true presses STOP as it ends. What it did in
-// w.steps, said in w.said, slept in w.slept (seconds in all)
+// A made-up runner: the first item of each pass (its title, or [title, body, its Next line]; none left: STOP comes),
+// each session's end, each ship's answer, the gate's answers, the lines the next apply prints (its commit: q-<base>,
+// one WORK.md-only commit), each queue push's sha on main (none left: the sha it was handed); a session with stop: true
+// presses STOP as it ends. What it did in w.steps, said in w.said, slept in w.slept (seconds in all)
 function world({ items = [], sessions = [], ships = [], gates = [], lane = '', inbox = [], queuePushes = [] } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
@@ -50,7 +51,9 @@ function world({ items = [], sessions = [], ships = [], gates = [], lane = '', i
     workAt: () => {
       const item = items.shift()
       if (item === undefined) w.stopping = true
-      return item ? `## ${w.list} (in order)\n\n1. **${item}** *(S · bug)* x\n` : ''
+      const [title, body, next] = Array.isArray(item) ? item : [item, 'x', '']
+      const doing = next ? `## In progress\n\nNext: ${next}\n\n` : ''
+      return title ? `${doing}## ${w.list} (in order)\n\n1. **${title}** *(S · bug)* ${body}\n` : ''
     },
     idle: () => w.idling,
     setIdle: (on) => {
@@ -134,6 +137,25 @@ test('an item that does not move: built twice, then stopping', async () => {
   assert.equal(await buildLoop(w, ''), 'stopping')
   assert.equal(w.said.at(-1), 'no progress on "A." twice: stopping')
   assert.equal(w.steps.filter((s) => s === 'session build').length, 2)
+})
+
+test('an item built in parts, its title the same: "Part N built" in it or its next part named: never stops', async () => {
+  const parts = [['A.', 'Five parts.', 'A., part 1'], ['A.', 'Five parts. Part 1 built.', 'A., part 2'],
+    ['A.', 'Five parts. Part 1 built. Part 2 built.', 'A., part 3'],   // parts 3 and 4 name only the next part
+    ['A.', 'Five parts. Part 1 built. Part 2 built.', 'A., part 4'],
+    ['A.', 'Five parts. Part 1 built. Part 2 built.', 'A., part 5']]
+  const w = world({ items: [...parts, ''], sessions: parts.map((_, n) => ready(`a${n}`)) })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(w.steps.filter((s) => s === 'session build').length, 5)
+  assert.ok(!w.said.some((l) => l.startsWith('no progress')))
+})
+
+test('an item whose text changed once, then stays: built twice more, then stopping', async () => {
+  const w = world({ items: [['A.', 'x'], ['A.', 'x Part 1 built.'], ['A.', 'x Part 1 built.'], ['A.', 'x Part 1 built.']],
+    sessions: [ready('a1'), ready('a2'), ready('a3')] })
+  assert.equal(await buildLoop(w, ''), 'stopping')
+  assert.equal(w.said.at(-1), 'no progress on "A." twice: stopping')
+  assert.equal(w.steps.filter((s) => s === 'session build').length, 3)
 })
 
 test('the item before got a fix: the next one is replayed onto it; one that does not replay is parked, the queue goes on', async () => {

@@ -58,8 +58,11 @@ and never start anything with run_in_background.
    Run `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-dev --changelog <file> --remove "<item title>." --in-progress
    "<one line: the next item>"`; it sets only your runner's line of "## In progress" ("Next:", or "Next bug:" for
    the bug runner) and keeps the other. It refuses a section with an untagged line or a sentence over 25 words (the
-   skill's check.py), and names the lines. Fix the file and run it again. Add a DECISIONS.md rule if one was
-   settled. Commit everything as ONE commit (message plain, no attribution) on your branch. Do not push.
+   skill's check.py), and names the lines. Fix the file and run it again. An item built in parts stays in its list
+   until its last part: no `--remove`; write "Part N built <date>: <what>" in its own text, and `--in-progress` names
+   the next part. The runner counts an item's builds by its text and that line: when neither changes, it stops as "no
+   progress". Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message plain, no
+   attribution) on your branch. Do not push.
 6. Keep usage low: read only the parts of big files you need; no long explorations.
 7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
    with the fake gh in sandboxes, no company or personal strings in tracked files.

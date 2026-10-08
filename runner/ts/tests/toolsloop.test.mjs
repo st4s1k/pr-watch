@@ -1,8 +1,8 @@
 // The tools runner's loop (runner/ts/toolsloop.ts) on a made-up world: STOP-tools ends it at its top; an item built in a
 // fresh worktree on its own branch, then landed (toolsland.ts); a parked item's branch name never taken again; a
 // session that asks or did not finish parks; one cut off is built afresh later, not a try; no worktree stops; an empty
-// queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move; work.md
-// groomed before each item; a STOP-tools while paused ends it before its item. The bash side:
+// queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move, one
+// built in parts; work.md groomed before each item; a STOP-tools while paused ends it before its item. The bash side:
 // devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -118,6 +118,15 @@ test('an item that does not move: built twice, then stopping', async () => {
   w.sessions = [{ result: 'PARKED x' }, { result: 'PARKED x' }]
   assert.equal(await toolsLoop(w), 'stopping')
   assert.equal(w.said.at(-1), `no progress on "${ITEM}" twice: stopping`)
+})
+
+test('an item built in parts: its title the same, its text changed at each build: never stops', async () => {
+  const w = toolsKit()
+  w.items = [1, 2, 3, 4].map((n) => ({ title: ITEM, text: `${ITEM} Part ${n - 1} built.` }))
+  w.sessions = [1, 2, 3, 4].map(() => ({ result: 'PARKED x' }))
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.equal(w.steps.filter((s) => s === 'session build').length, 4)
+  assert.ok(!w.said.some((l) => l.startsWith('no progress')))
 })
 
 test("work.md groomed: each move said, committed; never over an edit or a merge; a failed commit restores it", () => {

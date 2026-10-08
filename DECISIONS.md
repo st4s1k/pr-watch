@@ -276,7 +276,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   real workspace does, so its session names end "-invoices". The pr-watch config is read through jira-ticket's
   `config.sh` (open-channel's gave the same values), so deleting the open-channel skill breaks nothing here.
   ticket-workflow: the `CHANNEL-*.md` row left "What the ticket board reads", and steps 6 and 11 no longer offer a
-  channel file.
+  channel file. Then, in pr-watch-dev's words, the rule on private review findings: they live on the My PRs page,
+  reach the session only with the PR's Auto-fix on or Send to my session, are answered with `pr-watch-ctl.sh reply`,
+  and the self-review file's `head` must match before a review is called clear. pr-watch-dev removed the open-channel
+  skill itself (no longer shipped since v1.91.0).
 - **0.28.0 the board is calmer** (the maintainer: "I want this prettier, more modern, better UI/UX", shown a preview
   page drawn by the board's own layout code, then "keep all four"): four changes.
   1. Next comes first: its card sits right under the story, no longer fifth.

@@ -373,3 +373,7 @@ Follow-ups on ship (memory): comments-rule-on-ship (drop ticket-workflow's "repl
 writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.108.0 is out), skill-taken-on-ship.
 
 - 03:55: font settled, Ubuntu Sans (spec 26e0aac, file and licence in specs/fonts/). Open questions listed to the maintainer: tests by builders, the 5-hour-window wording, the menu-bar panel look, Quit asks, the empty Why, layouts.
+- 04:10: fonts settled: Ubuntu Sans titles, Noto Sans text ("noto it is"); spec updated, files with Cyrillic and both
+  licences in specs/fonts/. Still open for the maintainer: the four move-outs (wait for builders' tests, or build
+  with the tests job as the net), the "% of a 5-hour window" wording, Quit always asks, the empty Why, layouts,
+  team-lead view. Answered tonight: keep testing later; the menu-bar panel keeps its accepted look.

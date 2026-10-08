@@ -19,6 +19,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
   (trouble.ts, hang.ts) takes the Mac's sleep out of a stage's run time and quiet time, for every lane. A stage is
   stuck only after 3 times its usual time awake. Test: a suite 52 min old with 48 min of sleep is not stuck; the same
   suite with no sleep is.
+- **The tests job's 8 bug items a run count only new ones.** *(S · bug)* queueBugs (runner/ts/bugitems.ts) stops at
+  the 8th failed test, and a test already queued takes one of the 8. The list comes in the same order each run, so
+  the first 8 failures stay in front until they are fixed, and the ones after them are never queued. Example: the
+  check for personal or company words failed in every suite from v1.112.0 to v1.115.0 and was never queued (a doctor
+  queued it by hand on 2026-10-08). Expected: a test already queued is said and takes no place; the run stops after
+  8 new items. Test: 12 failures, the first 6 already queued: the other 6 are queued.
 
 ## Done
 

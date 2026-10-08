@@ -237,8 +237,8 @@ def watch(repo, reported):
             notify(text, url=number and prwatch.pr_url(repo, number), card=number and pagelink.card(repo["name"], number),
                    group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
             # a background pass, now or when the working hours start; any other decision (over the size, the daily
-            # limit, automatic review off) takes a waiting PR off the queue (its repo off: a Review now stays in line)
-            if AUTO["background"] and number and decision != "notify only (repo off)":
+            # limit) takes a waiting PR off the queue (Only when you ask, a switch's or a rule's: a Review now stays)
+            if AUTO["background"] and number and decision not in {f"notify only ({why})" for why in prwatch.ASKED}:
                 WAITS.append((repo, number, prwatch.lines_in(line),
                               "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None, line))
     if first_time and fresh:

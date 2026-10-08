@@ -41,8 +41,16 @@ See [How team presets work](#how-team-presets-work) below.
 ### Rules
 
 For PRs you may not approve, or authors whose PRs you do not review, e.g. another team's PRs in a shared repo. A
-rule on a repo, an author (a login or a group) or both sets **what a review may do** (Full review, Comments only,
-Not reviewed), the approval (auto or manual), the conflict suggestions (on or off) and the failing checks'
+rule on a repo, an author (a login or a group) or both answers one question, **how these PRs are reviewed**:
+
+| Answer | What happens |
+|---|---|
+| Full review | PR Watch starts a review by itself: comments, the short lock while it reviews, and its verdict. |
+| Comments only | The same, but it leaves only comments: never an approval or a change request. |
+| Only when you ask | No review starts by itself; Review now runs a full one. Under a switch off it runs at the level the switch gives when on, so Comments only stays Comments only. |
+| Not reviewed | Never, not even Review now; the PR shows folded under Not reviewed. A switch off changes nothing here. |
+
+A rule may also set the approval (auto or manual), the conflict suggestions (on or off) and the failing checks'
 investigation (on or off).
 
 **The most specific rule wins.** The rules sit in four groups, the most specific on top:
@@ -51,8 +59,8 @@ investigation (on or off).
 |---|---|---|
 | Repo + author | a rule on a repo and a login, then on a repo and a group | everything below |
 | Authors | a rule on a login, then on a group | Each repo and Everyone |
-| Each repo | each repo's Auto review switch, then a rule on a repo | Everyone |
-| Everyone | the Automatic review switch and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
+| Each repo | a rule on a repo, then each repo's Auto review switch, last | Everyone |
+| Everyone | one line: the Automatic review switch and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
 
 A login's rule beats a group's, wherever it sits. Within one kind the higher rule wins: drag it by its grip (or Alt+↑
 and Alt+↓ on the grip). A rule never moves into another group; a drop there is refused, in red, with the reason. To
@@ -61,15 +69,18 @@ make a rule more or less specific, change its repo or its author: it moves to it
 **Each rule reads as a sentence**, its words are its dropdowns: "In auth, PRs by dotnet get Comments only · conflicts
 default (on)". A setting the rule leaves alone reads "default (…)", muted, with the value the rules below give; its
 hover says where that comes from. The approval shows only where a review can approve; Not reviewed reads "… are Not
-reviewed" and sets nothing more. × removes a rule; **+ Add rule** adds one under the list, where it waits until it
+reviewed" and sets nothing more; Only when you ask reads "… are reviewed only when you ask". × removes a rule; **+ Add rule** adds one under the list, where it waits until it
 names a repo or an author.
 
-**The switches are built-in rules**, with a lock: they cannot be removed or dragged. Each repo's Auto review sits in
-Each repo, the Automatic review switch and the settings in Reviews in Everyone. Changing one here flips its switch,
-and the other way round: it is one setting. As they are rules, a more specific rule wins over them too: with
-platform's Auto review off, "In platform, PRs by mobile get Full review" still reviews mobile's PRs there by
-themselves. With Automatic review off, only the PRs a more specific rule gives a review level are reviewed by
-themselves. To stop every review, use Shut down or Manual.
+**The switches are the defaults: the lowest line of their kind**, with a lock: they cannot be removed or dragged.
+Each repo's Auto review is the last line of Each repo: on, "In platform, PRs get Full review"; off, "In trading, PRs
+are reviewed only when you ask". The Automatic review switch and the settings in Reviews are one line, the very last
+of Everyone: "PRs get Full review · approval manual · …"; picking Only when you ask there turns the switch off.
+Changing one here flips its switch, and the other way round: it is one setting. Every rule you write wins over them:
+with platform's Auto review off, "In platform, PRs by anyone get Full review" still reviews its PRs by themselves;
+with it on, "In platform, PRs by anyone are Not reviewed" stops them. A locked line that never decides says so in
+amber: "the rule above wins for every platform PR". While Automatic review is off, the repos' switches are greyed
+and every PR no rule answers is reviewed only when you ask. To stop every review, use Shut down or Manual.
 
 **A check reads the rules as you edit them**, and says what it finds under each, in amber; it never blocks Save:
 
@@ -83,8 +94,7 @@ Plain grey under a rule: "wins over … for …", the rule it overrides and for 
 
 **Effective settings**, under the rules: what each PR gets, repos down and authors across (each group with rules, a
 login named in a rule or in two such groups, and anyone else). Full review is green, Comments only blue; grey are Not
-reviewed, Review now only (its repo's Auto review is off: only Review now reviews it) and Notify only (Automatic review
-is off: not even Review now). Pointing at a cell, or focusing it, names the rule that
+reviewed and Only when you ask. Pointing at a cell, or focusing it, names the rule that
 decided it and why it won. It follows your edits before you save.
 
 Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?, suggest_conflicts?,

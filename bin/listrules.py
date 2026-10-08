@@ -34,7 +34,7 @@ ROW_RULES = {
     "rule_both": {"rule": "rule {}: a login or a group, not both"},
     "rule_group": {"rule": "rule {}: no group named {}"},
     "rule_login": {"match": LOGIN_OK.pattern, "rule": "rule {}: not a GitHub login: {}"},
-    "rule_level": {"rule": "rule {}: Full review, Comments only or Not reviewed"},
+    "rule_level": {"rule": "rule {}: Full review, Comments only, Only when you ask or Not reviewed"},
     "rule_sets": {"keys": prwatch.RULE_KEYS, "rule": "rule {}: set what it changes (review level, approval or conflicts)"},
     "rule_where": {"keys": ("repo", "author", "group"),
                    "rule": "rule {}: pick a repo, a login or a group (for everyone, use the settings above)"},

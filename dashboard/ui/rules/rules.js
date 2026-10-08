@@ -2,8 +2,9 @@
 // repo, Everyone: RULE_PAGE.groups, from bin/rulemodel.py), the higher winning within one; inside a group, a zone per
 // kind (a login's above a group's). Each rule reads as a sentence whose words are its dropdowns (ui/wordpick/); a new
 // rule, on no repo and no author yet, waits under the list and moves to the top of its group once its words name one.
-// config.json keeps the rules lowest first: lines() reads them back in that order. The built-in rules (the switches,
-// Settings › Reviews) are ui/rulebuiltin's part of this file: drawn by builtins(). esc: common.js ----------
+// Each rule answers one question, how its PRs are reviewed (RULE_PAGE.levels: four answers). config.json keeps the
+// rules lowest first: lines() reads them back in that order. The built-in rules (the switches, Settings › Reviews)
+// are ui/rulebuiltin's, the lowest line of their group. esc: common.js ----------
 const RULE_PAGE = /*{{RULE_PAGE}}*/{};                 // bin/rulemodel.py PAGE, as served
 const rulesList = (() => {
   const ICON = {
@@ -14,6 +15,9 @@ const rulesList = (() => {
   };
   const SWITCHES = Object.keys(RULE_PAGE.words || {});   // auto_approve, suggest_conflicts, investigate_checks
   const LEVEL = Object.fromEntries(RULE_PAGE.levels || []);
+  const LEVELS = (RULE_PAGE.levels || []).map(([value, name]) => [value, name, (RULE_PAGE.said || {})[value]]);   // the
+  // four answers as a word's choices: [value, its name in the menu, its word in the sentence where that differs]
+  const verb = level => (RULE_PAGE.verbs || {})[level] || "get";   // "are" Not reviewed, "are reviewed" only when you ask
 
   // how specific a rule is, as prsettings.rule_rank: a repo 1, a group 2, a login 3, a repo and a group 4, a repo and a login 5
   function rank(repo, who, groups) {
@@ -39,18 +43,18 @@ const rulesList = (() => {
       + `<span class="rr-s"><span class="rr-in">In ${wordPick.select({q: "repo", value: "", choices: [], label: "Repo", empty: "any", none: "any repo",
         attrs: ` data-given="${esc(rule.repo || "")}" data-meant="${esc(kept && kept.value === (rule.repo || "") ? kept.repo : "")}"`})}, </span>`
       + `PRs by ${wordPick.text({q: "who", value: who, placeholder: "anyone", label: "Author: a login or a group; empty for anyone", list: "ruleAuthors"})} `
-      + `<span class="rr-verb">${level === "none" ? "are" : "get"}</span> `
-      + wordPick.select({q: "review_level", value: level, label: "What a review may do",
-        choices: [["", dflt("review_level", defaults.review_level)], ...(RULE_PAGE.levels || [])]})
+      + `<span class="rr-verb">${verb(level)}</span> `
+      + wordPick.select({q: "review_level", value: level, label: "How these PRs are reviewed",
+        choices: [["", dflt("review_level", defaults.review_level)], ...LEVELS]})
       + SWITCHES.map(key => `<span class="rr-opt" data-opt="${key}"> · ${esc(RULE_PAGE.words[key][0])} ${pick(key, tri(key))}</span>`).join("")
       + `<span class="rr-found"></span></span>`
       + `<button type="button" class="rr-x" data-drop aria-label="Remove this rule" title="Remove this rule">${ICON.x}</button></div>`;
   }
 
-  // what a row shows for its level: "are" for Not reviewed, the approval only where a review can approve
+  // what a row shows for its answer: its verb, the approval only where a review can approve
   function shape(line) {
     const level = line.querySelector('[data-q="review_level"]').value;
-    line.querySelector(".rr-verb").textContent = level === "none" ? "are" : "get";
+    line.querySelector(".rr-verb").textContent = verb(level);
     line.querySelectorAll(".rr-opt").forEach(opt => {
       opt.hidden = level === "none" || opt.dataset.opt === "auto_approve" && level === "comments";
     });
@@ -72,11 +76,11 @@ const rulesList = (() => {
   function header() {
     return `<div class="rr-head"><div class="rr-title">Rules</div><div class="rr-help">${esc(RULE_PAGE.help || "")}</div></div>`;
   }
-  function groupsHtml(fixed) {                          // fixed: {key: the built-in rows' HTML} of Each repo and Everyone
+  function groupsHtml(fixed) {                          // fixed: {key: the built-in rows' HTML} of Each repo and Everyone, last
     return (RULE_PAGE.groups || []).map(g => `<div class="rr-grp" data-grp="${g.key}"><div class="rr-gh"><span class="rr-gt">${esc(g.title)}</span>`
       + `<span class="rr-gs">${esc(g.line)}</span></div>`
-      + `<div class="rr-fixed" data-fixed="${g.key}">${fixed[g.key] || ""}</div>`
-      + g.ranks.filter(r => r > 0).map(r => `<div class="rr-zone" data-rank="${r}"></div>`).join("") + `</div>`).join("");
+      + g.ranks.filter(r => r > 0).map(r => `<div class="rr-zone" data-rank="${r}"></div>`).join("")
+      + `<div class="rr-fixed" data-fixed="${g.key}">${fixed[g.key] || ""}</div></div>`).join("");
   }
 
   // the whole list: rules in config order (lowest first), each row placed at the top of its zone as it comes; fallback:
@@ -147,27 +151,37 @@ const rulesList = (() => {
     sent.forEach(line => line.isConnected && wordPick.sync(line));
   }
 
-  const REPOS = ["api", "auth", "platform"].map(name => ({repo: "acme/" + name, name, host: "github.com"}));
-  const RULES = [{repo: "platform", review_level: "none"}, {group: "mobile", review_level: "full"},   // lowest first
-    {group: "dotnet", review_level: "comments"}, {repo: "platform", group: "mobile", review_level: "full"},
-    {repo: "auth", group: "dotnet", review_level: "comments"}];
-  const BUILTIN = {auto: true, review_level: "full", auto_approve: false, suggest_conflicts: true, investigate_checks: true,
-    repos: REPOS.map(r => ({repo: r.repo, name: r.name, on: true, off: false}))};
-  const draw = (el, {refused}) => {
-    el.innerHTML = `<div class="field rulesf">${field({rules: RULES, groups: {dotnet: ["d1"], mobile: ["b1"]}, errors: {}, meant: [],
-      fixed: ruleBuiltin.rows(BUILTIN), fallback: BUILTIN})}<button type="button" class="rr-add">+ Add rule</button></div>`;
-    ruleRepo.follow(el.querySelectorAll('[data-q="repo"]'), REPOS);
+  const repos = names => names.map(name => ({repo: "acme/" + name, name, host: "github.com"}));
+  const SHOWN = {   // a gallery state's repos (those off), rules (lowest first) and what the check says of the switches
+    mixed: {repos: repos(["api", "auth", "platform"]), off: [], told: null,
+      rules: [{repo: "platform", review_level: "none"}, {group: "mobile", review_level: "full"},
+        {group: "dotnet", review_level: "comments"}, {repo: "platform", group: "mobile", review_level: "full"},
+        {repo: "auth", group: "dotnet", review_level: "comments"}]},
+    switches: {repos: repos(["billing", "ops", "platform", "trading"]), off: ["trading"],   // mockups/rules-defaults A
+      rules: [{repo: "platform", review_level: "none"}, {repo: "ops", review_level: "none"}],
+      told: {repos: {ops: {on: "full", note: "the rule above wins for every ops PR"},
+        platform: {on: "full", note: "the rule above wins for every platform PR"}}}},
+  };
+  const draw = (el, {refused, shown = "mixed"}) => {
+    const {repos: watched, off, rules, told} = SHOWN[shown];
+    const builtin = {auto: true, review_level: "full", auto_approve: false, suggest_conflicts: true, investigate_checks: true,
+      repos: watched.map(r => ({repo: r.repo, name: r.name, on: !off.includes(r.name), off: false}))};
+    ruleBuiltin.noted(told);
+    el.innerHTML = `<div class="field rulesf">${field({rules, groups: {dotnet: ["d1"], mobile: ["b1"]}, errors: {}, meant: [],
+      fixed: ruleBuiltin.rows(builtin), fallback: builtin})}<button type="button" class="rr-add">+ Add rule</button></div>`;
+    ruleRepo.follow(el.querySelectorAll('[data-q="repo"]'), watched);
     lines(el).forEach(shape);
-    found({rules: RULES.map((rule, i) => ({defaults: {}, findings: i === 3                 // what the check says of them
+    found({rules: rules.map((rule, i) => ({defaults: {}, findings: shown === "mixed" && i === 3   // what the check says of them
       ? [{kind: "wins", text: 'wins over "In platform, PRs by anyone are Not reviewed" for mobile'}] : []}))}, lines(el));
     if (refused) {                                      // a rule of Authors held over Each repo, as ui/ruledrag/ shows it
       const line = el.querySelector('[data-rank="2"] .ruleline:last-child');
       line.classList.add("lifted");
       line.insertAdjacentHTML("beforeend", `<div class="rr-err">${esc(RULE_PAGE.refused["2>1"])}</div>`);
-      el.querySelector('[data-fixed="repo"]').insertAdjacentHTML("beforebegin", '<div class="rr-drop">can\'t drop here</div>');
+      el.querySelector('[data-grp="repo"] .rr-zone').insertAdjacentHTML("beforebegin", '<div class="rr-drop">can\'t drop here</div>');
     }
     wordPick.sync(el);
   };
-  return Object.assign(part("rules", {draw, frame: "panel", states: {"the mockup's rules": {}, "a drag refused": {refused: true}}}),
-    {ICON, row, shape, ruleOf, field, lines, shown, place, found});
+  return Object.assign(part("rules", {draw, frame: "panel", states: {"the mockup's rules": {}, "a drag refused": {refused: true},
+    "the switches last, one never deciding": {shown: "switches"}}}),
+    {ICON, LEVELS, verb, row, shape, ruleOf, field, lines, shown, place, found});
 })();

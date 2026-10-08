@@ -104,8 +104,8 @@ from core.log import log_action, one_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
                              is_lock)
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
-from prsettings import (LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
-                        SWITCH_WORDS, anyone_on, auto_off, pr_settings, rule_rank, rule_repo)
+from prsettings import (EVERYONE_LEVELS, LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
+                        ASKED, SWITCH_WORDS, anyone_on, auto_off, pr_settings, rule_rank, rule_repo)
 import runlocks, switches  # noqa: E402,E401
 import automerge.api as automerge_api, errors.api as errors_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
@@ -162,7 +162,7 @@ DEFAULTS = {
     "auto_review": {},
     "errors": {},
     "repos": [],
-    "review_level": "full",                             # what a review may do: LEVELS; rules may set it per repo, author
+    "review_level": "full",                             # what a review may do: EVERYONE_LEVELS; rules: LEVELS
     "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
     "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflicts.py)
     "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)
@@ -1862,12 +1862,12 @@ def working_hours(config, now=None):
             "active": active, "text": text}
 
 
-def review_decision(config, repo, lines, done_today=None, now=None, hours=True, author=None):
+def review_decision(config, repo, lines, done_today=None, now=None, hours=True, author=None, asked=False):
     """(auto, text) for one event of a PR by `author`: ("auto") or ("notify only (<reason>)"). Nothing is counted
-    here. The switches are rules (auto_off()): "off" or "repo off" when one decides. hours False: a Review now, which
-    the working hours never hold."""
+    here. Only when you ask (auto_off()): "off", "repo off" or "rule", whichever says it, but `asked` (a Review now).
+    hours False: whatever the hour, as a Review now, which the working hours never hold."""
     settings = config["auto_review"]
-    off = auto_off(config, repo, author)
+    off = "" if asked else auto_off(config, repo, author)
     if off:
         return False, f"notify only ({off})"
     window = working_hours(config, now)

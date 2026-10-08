@@ -364,13 +364,15 @@ shipped is in `CHANGELOG.md`.
   the queue". "Line" stays only for a line of text. The decisions above keep the words as they were said.
   Why: the maintainer: "in line should be queued", then "gotta replace line with queue i think everywhere for
   consistency".
-- **A pass starts only if its switches say so at that moment; Review now starts also with its repo's Auto review
-  off.** The start step reads config.json again just before a pass starts, the watcher when it writes an event
+- **A pass starts only if its switches say so at that moment; Review now starts also with a switch off.** The start
+  step reads config.json again just before a pass starts, the watcher when it writes an event
   line; switching Auto review off (a repo's, My PRs', or all) takes those PRs off the line at once, never a running
-  pass. Only automatic review off stops a Review now. Each settings.log line names who wrote it and the old → new
+  pass. Each settings.log line names who wrote it and the old → new
   value. The switches are rules (next to "Settings resolve per repo and author"), judged for each PR's author
   (`bin/autotakes.py`: the queue entry's author, else the cards' `authors.json`): a switch off leaves the PRs a more
-  specific rule turns back on, in line and starting.
+  specific rule turns back on, in line and starting. Since 2026-10-08 the Automatic review switch off is Only when you
+  ask for everyone: a Review now runs with it off too (`background.active(asked=True)`); Not reviewed and Shut down
+  still stop one.
   Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off: the
   check had read the settings before); the repo switch is for the passes that start by themselves, a Review now is
   asked for.
@@ -1496,12 +1498,20 @@ shipped is in `CHANGELOG.md`.
 - **Settings resolve per repo and author; the first is what a review may do.** Rules on a repo, an author (a login
   or a named group) or both set a PR's settings; the most specific wins: a repo and a login, a repo and a group, a
   login, a group, a repo, then everyone (`prsettings.rule_rank`); of two of the same kind the later in config.json,
-  which Settings shows higher. The switches are rules: each repo's Auto review off is that repo's built-in rule, the
-  Automatic review switch the rule for everyone, so a more specific rule that gives a review level turns automatic
-  review back on for its PRs (no hard stop above the rules; Shut down or Manual stop every review). The review level: Full review, Comments only (the short "reviewing" lock
-  while the pass runs, then comments and a closing comment; never an approval or a change request: end-pass refuses
-  them), Not reviewed (no pass, no card in Your turn, shown folded, never hidden). Team presets carry the groups and
-  rules.
+  which Settings shows higher. Each rule answers one question, how these PRs are reviewed, with four answers: Full
+  review (PR Watch starts it by itself), Comments only (the short "reviewing" lock while the pass runs, then comments
+  and a closing comment; never an approval or a change request: end-pass refuses them), Only when you ask (no
+  automatic pass; Review now runs a Full review, or under a switch's the level that switch gives when on, so Comments
+  only stays Comments only: `pass_level`) and Not reviewed (no pass, not even Review now, no card in Your turn, shown
+  folded, never hidden; a switch off over it changes nothing). Whether automatic review takes a PR follows from the answer
+  that wins (`AUTO`). The switches are the defaults, the lowest rule of their kind: a repo's Auto review is that repo's
+  built-in rule, below every rule on that repo (off: Only when you ask), so your rules on that repo win, on or off;
+  the Automatic review switch and the settings in Reviews are the Everyone rule, the very last (off: Only when you
+  ask, so Review now runs while it is off). While it is off a repo's own answer that starts reviews gives way to it, as
+  the repos' switches are greyed. In config.json `ask` is a rule's (or a repo's) `review_level`; a repo's
+  `auto_review: false` and `auto_review.enabled: false` read as `ask`, so an old config resolves as before but for a
+  repo rule over its own switch. No hard stop above the rules; Shut down or Manual stop every review. Team presets
+  carry the groups and rules.
   Why: the maintainer: "I can't approve their PRs cause I'm a java dev, pr watch can still review them, so we need
   to be able to configure what actions are possible per person, or list of people" (a pass approved another team's
   PR in a shared repo), then "this should be a situation of configs per repo & author, to generalize"; it replaces
@@ -1512,13 +1522,20 @@ shipped is in `CHANGELOG.md`.
   specific on top with the higher winning everywhere; the switches as rules: "the toggle is just a heuristic, a
   shortcut, and those rules could be undeletable, hardwired into the rule set", "that's exactly why I steered you in
   this direction" (a repo's off overridden by a repo + author rule) and "I don't want to worry about global rules when
-  I set a specific rule".
+  I set a specific rule". Then (2026-10-08), on a repo's "Auto review on" locked above "PRs by anyone are Not
+  reviewed" on that repo: "which takes priority", "the rule groups are inverted, shouldn't it be consistent?", "how do
+  I know the difference between autoreview off and ... are not reviewed", "and the locked rules will be at the bottom
+  at lower priority?", then "ok" to mockups/rules-defaults A (the word a plain select, as every rule word).
 - **The rules are four groups, checked as they are edited, with the effective settings under them.** Repo + author,
   Authors, Each repo, Everyone, the most specific on top, each with its line and a dot on a rail; a login's zone above
   a group's. A rule is a sentence whose words are its dropdowns (`ui/wordpick/`), dragged by its grip only within its
   kind: a drop elsewhere is refused in red with its reason (`rulemodel.refused`), and a rule changes group only by its
-  words, landing at the top. The built-in rules (a lock, no ×, the switch's place on the right) are bound to their
-  switches both ways. The check (`bin/rulemodel.py`, `POST /api/rules/check`, the one resolution in
+  words, landing at the top. The built-in rules (a lock, no ×, "Repos switch on/off" or "Automatic review switch ·
+  Settings › Reviews" on the right) are the lowest line of their group, bound to their switches both ways: a repo's
+  reads "In ops, PRs get Full review" or "In trading, PRs are reviewed only when you ask", Everyone's one line "PRs get
+  Full review · approval manual · …" (its Only when you ask is the Automatic review switch off). One that never
+  decides says so in amber ("the rule above wins for every ops PR": `rulemodel.lost`). The fourth answer, the notes
+  and their gallery state add about 4 KB to the page: tests/architecture.json's dashboard_bytes raised. The check (`bin/rulemodel.py`, `POST /api/rules/check`, the one resolution in
   `prsettings.matching`) finds never applies, disagrees with, changes nothing (amber, never blocking Save) and "wins
   over" (grey); the grid shows every repo × author cell, its deciding rule on hover. The page grows by about 43 KB
   (the components, their style and gallery states): tests/architecture.json's dashboard_bytes raised. Looks:

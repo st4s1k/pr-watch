@@ -3,10 +3,10 @@
 // (POST /api/rules/check: bin/rulemodel.py). Hovering or focusing a cell names the rule that decided and why it won.
 // The approval is said once in the key when it is the same in every Full review cell, else in each. esc: common.js ----------
 const ruleGrid = (() => {
-  const LOOK = {full: "full", comments: "com", none: "off"};
+  const LOOK = {full: "full", comments: "com", ask: "off", none: "off"};
 
   function cellHtml(cell, approve) {
-    const look = cell.level !== "none" && !cell.auto ? "off" : LOOK[cell.level];
+    const look = LOOK[cell.level];
     const text = cell.text + (cell.level === "full" && cell.auto && !approve ? ` · ${cell.approve ? "auto" : "manual"} approve` : "");
     return `<td class="c ${look}" tabindex="0" data-tip="${esc(JSON.stringify([cell.text, cell.where, cell.decided, cell.over || ""]))}">${esc(text)}</td>`;
   }
@@ -19,8 +19,8 @@ const ruleGrid = (() => {
       + `${c.count ? ` <i>${c.count}</i>` : ""}</th>`).join("");
     const rows = grid.repos.map((repo, i) => `<tr><th>${esc(repo)}</th>${grid.cells[i].map(cell => cellHtml(cell, grid.approve)).join("")}</tr>`).join("");
     const used = new Set(grid.cells.flat().map(cell => cell.text));
-    const keys = [["full", "Full review"], ["com", "Comments only"], ["off", "Not reviewed"], ["off", "Review now only"], ["off", "Notify only"]]
-      .filter(([, text], at) => at < 3 || used.has(text))   // the switches' two: only where a cell says them
+    const keys = [["full", "Full review"], ["com", "Comments only"], ["off", "Not reviewed"], ["off", "Only when you ask"]]
+      .filter(([, text], at) => at < 3 || used.has(text))   // the switches' answer: only where a cell says it
       .map(([look, text]) => `<span class="k ${look}">${text}</span>`).join("");
     return title + `<div class="g-wrap"><table class="eg"><tr><th></th>${head}</tr>${rows}</table></div>`
       + `<div class="g-key">${keys}${grid.approve ? `<span class="k2">approval: ${grid.approve} everywhere</span>` : ""}</div>`;
@@ -59,10 +59,10 @@ const ruleGrid = (() => {
     cells: ["api", "auth", "platform"].map(repo => [
       cell("comments", "Comments only", `for dotnet in ${repo}`, "decided by: PRs by dotnet get Comments only",
         repo === "platform" ? 'it wins over "In platform, PRs by anyone are Not reviewed": an author\'s rule wins over a repo\'s' : null),
-      cell("full", "Full review", `for mobile in ${repo}`, "decided by: Reviews are Full review · approval manual", null),
+      cell("full", "Full review", `for mobile in ${repo}`, "decided by: PRs get Full review · approval manual", null),
       repo === "platform" ? cell("none", "Not reviewed", "for anyone else in platform", "decided by: In platform, PRs by anyone are Not reviewed", null)
-        : repo === "auth" ? cell("full", "Review now only", "for anyone else in auth", "decided by: In auth, Auto review off",
-          'it wins over "Automatic review is on": a repo\'s rule wins over Everyone\'s rule', false)
-          : cell("full", "Full review", `for anyone else in ${repo}`, "decided by: Reviews are Full review · approval manual", null)])};
+        : repo === "auth" ? cell("ask", "Only when you ask", "for anyone else in auth", "decided by: In auth, PRs are reviewed only when you ask",
+          'it wins over "PRs get Full review · approval manual": a repo\'s rule wins over Everyone\'s rule', false)
+          : cell("full", "Full review", `for anyone else in ${repo}`, "decided by: PRs get Full review · approval manual", null)])};
   return Object.assign(part("rulegrid", {draw, frame: "panel", states: {"the mockup's rules": {grid: MOCKUP}}}), {html, draw});
 })();

@@ -4,14 +4,16 @@
 // value reads muted ("default (manual)"), or muted and italic ("any repo"). text(): the same look for a word you type
 // (a login or a group), its width following what it holds. esc: common.js ----------
 const wordPick = (() => {
-  // choices: [[value, label]]; empty: the look of the value "" ("dflt" muted, "any" muted and italic); none: the word
-  // for "" when its option's label is longer ("any repo" for "Any repo"); attrs: more of the select's attributes
+  // choices: [[value, label, word?]]: word, what the sentence shows for it where that is not its label in the menu
+  // ("only when you ask" for "Only when you ask"); empty: the look of the value "" ("dflt" muted, "any" muted and
+  // italic); none: the word for "" when its option's label is longer ("any repo" for "Any repo"); attrs: more of the
+  // select's attributes
   function select({q, value, choices, label, empty = "dflt", none = "", attrs = ""}) {
     const now = choices.find(([v]) => v === value) || choices[0] || ["", ""];   // none yet: another part draws them
     return `<span class="wp${now[0] === "" ? " " + empty : ""}" data-empty="${empty}"${none ? ` data-none="${esc(none)}"` : ""}>`
-      + `<span class="wp-w" aria-hidden="true">${esc(now[0] === "" && none ? none : now[1])}</span>`
+      + `<span class="wp-w" aria-hidden="true">${esc(now[0] === "" && none ? none : now[2] || now[1])}</span>`
       + `<select ${q ? `data-q="${esc(q)}" ` : ""}aria-label="${esc(label)}"${attrs}>`
-      + choices.map(([v, name]) => `<option value="${esc(v)}"${v === now[0] ? " selected" : ""}>${esc(name)}</option>`).join("")
+      + choices.map(([v, name, word]) => `<option value="${esc(v)}"${word ? ` data-word="${esc(word)}"` : ""}${v === now[0] ? " selected" : ""}>${esc(name)}</option>`).join("")
       + `</select></span>`;
   }
 
@@ -31,7 +33,7 @@ const wordPick = (() => {
       const control = word.querySelector("select, input"), empty = control.value === "";
       if (control.tagName === "SELECT") {
         const chosen = control.selectedOptions[0];
-        word.querySelector(".wp-w").textContent = empty && word.dataset.none ? word.dataset.none : chosen ? chosen.text : "";
+        word.querySelector(".wp-w").textContent = empty && word.dataset.none ? word.dataset.none : chosen ? chosen.dataset.word || chosen.text : "";
       } else word.querySelector(".wp-w").textContent = control.value || control.placeholder;
       word.classList.toggle(word.dataset.empty, empty);
       word.classList.toggle("off", control.disabled);

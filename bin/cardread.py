@@ -23,6 +23,7 @@ import behind  # noqa: E402
 import minechecks  # noqa: E402
 import minecommits  # noqa: E402
 import prwatch  # noqa: E402
+import pulse.api as pulse_api  # noqa: E402
 
 FILE = "dashboard-cards.json"
 LIST_FIELDS = ("number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName,"
@@ -259,8 +260,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              "reviewDecision": pr.get("reviewDecision") or None, "fork": bool(pr.get("isCrossRepository")),
              "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt"), "checksKey": minechecks.key(pr)}
             for pr in listed if pr["author"]["login"] == repo["me"]]
-    asked = {pr["number"]: pool.submit(reviews_of, repo, pr["number"], 60)
-             for pr in others if pr["number"] not in reviewed}
+    asked = {number: pool.submit(reviews_of, repo, number, 60)   # yours too: who reviewed them (the pulse)
+             for number in [pr["number"] for pr in others + mine] if number not in reviewed}
     last = minechecks.kept((before or {}).get("mine"))  # your PRs' checks: read again only when they moved
     counted = minecommits.kept((before or {}).get("mine"))   # and their commits, only at a head not counted yet
     numbers = [pr["number"] for pr in others] + list(dict.fromkeys(minechecks.wanted(mine, last)
@@ -280,9 +281,13 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
     parts = {number: node for part in checks for number, node in part.result().items()}
     ci = {number: ci_of(contexts(node)) for number, node in parts.items()}
     prs = []
+
+    def reviews_for(number):
+        return reviewed[number] if number in reviewed else asked[number].result()
+
     for pr in others:
         url = pr["url"]
-        reviews = reviewed[pr["number"]] if pr["number"] in reviewed else asked[pr["number"]].result()
+        reviews = reviews_for(pr["number"])
         facts = review_facts(repo, pr["number"], reviews or [], url, locks.get(pr["number"]))
         prs.append(dict(facts, **{
             "number": pr["number"], "title": pr["title"], "author": pr["author"]["login"], "url": url,
@@ -290,13 +295,18 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
             "lines": pr["additions"] + pr["deletions"], "head": pr["headRefOid"][:7], "base": pr["baseRefName"],
             "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
             "ci": ci[pr["number"]], "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
-            "waitingForReview": why.get(str(pr["number"])), "defaultBranch": branch, "updatedAt": pr.get("updatedAt")}))
+            "waitingForReview": why.get(str(pr["number"])), "defaultBranch": branch, "updatedAt": pr.get("updatedAt"),
+            "verdicts": pulse_api.verdicts(reviews, pr["author"]["login"])}))
     for pr in mine:
         lacked = lacks[pr["number"]].result() if pr["number"] in lacks else {}
         pr["behindMain"] = behind.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))
         pr["compared"] = behind.compared(repo["repo"], pr["head"], lacked.get("tip"))
         pr["ci"] = minechecks.ci(pr, ci, last)
         pr["commits"] = minecommits.of(pr, parts, counted)
+        try:                                           # who reviewed it, for the pulse only: a failed read is none
+            pr["verdicts"] = pulse_api.verdicts(reviews_for(pr["number"]), repo["me"])
+        except Exception:
+            pr["verdicts"] = {}
     return {"name": repo["name"], "repo": repo["repo"], "host": host, "url": f"https://{host}/{repo['repo']}/pulls",
             "branch": branch, "main": main[:7], "prs": prs, "mine": mine, "error": None, "stale": False,
             "readFrom": read_from, "fetchedAt": stamp()}

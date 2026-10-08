@@ -1,0 +1,65 @@
+# pulse
+
+A log of what moved, for the pulse page: at each check of the watcher, each move it finds since the last check is one
+line of `<state_dir>/pulse.log`. Moves: a PR new, pushed, reviewed, approved, merged or closed, its checks gone red,
+or green again after red. Others' PRs and yours alike. Kept 14 days. Nothing on the page shows it yet: the pulse page
+will read it through `summary`.
+
+A file of its own, not `events.log`: several parts read `events.log`, and no line here may start a review. A line's
+time is when a check saw the move, not when it happened on GitHub.
+
+## What it takes
+
+- From core: `core.files` (files written whole), `core.clock` (stamps), `core.log` (`one_line`), `core.reviewbody`
+  (a pr-review lock and the old guard's hold are no review).
+- From the host: `check` (after each check of the watcher), `github.gh` (the read of a gone PR's fate), `report` /
+  `recovered` (the Errors panel).
+- The cards the check wrote, `<state_dir>/dashboard-cards.json` (`bin/cardread.py`), with `verdicts` on each PR card,
+  yours too: the cards' read keeps them with this feature's `verdicts`.
+
+## What it gives
+
+| Name | What it does |
+|---|---|
+| `register` | hooks `check` |
+| `verdicts(reviews, author)` | `{login: {"approved" or "reviewed": {commit, at}}}`: each person's latest review of each kind, the commit it was given on and when (`reviews.py`); the cards keep it with each PR |
+| `summary(state_dir, since, now)` | `{"counts": {kind: lines since since}, "today": [today's lines, newest first]}`; `since` None: since the day began |
+| `LOG`, `FOLDER` | its log's name and its folder in the state folder |
+
+## The files it owns
+
+- `<state_dir>/pulse.log`: one JSON line per move, oldest first, `{at, repo, pr, kind, who, mine, check}`. `kind`:
+  `new`, `pushed`, `reviewed`, `approved`, `merged`, `closed`, `red`, `green`. `who`: the login that moved (the
+  author for new and pushed, the reviewer, who merged or closed); none for red and green. `mine`: the PR is yours.
+  `check`: the failing check's name, on red only. Lines older than 14 days go.
+- `<state_dir>/pulse/seen.json`: what the last check saw, written whole: `{"<repo>": {"prs": {"<number>": {head,
+  author, mine, ci, verdicts, and missedAt for one the list missed}}, "gone": {"<number>": the same and goneAt}}}`.
+
+## How it finds a move
+
+It compares the cards this check wrote with `seen.json`:
+
+- A PR not seen before is new; a new head is a push; a new commit under a person's latest approval or review is an
+  approval or a review. Two reviews of one kind on one commit are one move. A dismissed review leaves an older one
+  listed: an older one never takes the kept one's place, so it is no move.
+- `red`: its checks settle red (a required check fails). `green`: they settle green after red. Running, amber and
+  no checks leave them as they were.
+- A PR gone from the list: one read of its fate (`repos/<repo>/issues/<n>`: merged, who closed it), 20 per check at
+  most. Merged or closed is one line. Still open is none: the list missed it (a list at its limit leaves the oldest
+  out), so it is kept as listed and is no new PR when it is back; while the list misses it, it is read again once a
+  day (`missedAt`). A read that fails is tried at each check for a day; a PR listed again meanwhile is no new PR
+  either.
+- A repo it has not seen yet (the first check, a repo just added) writes no line. A repo whose read failed keeps
+  what was seen: no PR of it reads as gone.
+- `seen.json` is written before the lines: a move is never written twice, after a restart neither.
+
+## Its parts
+
+| File | Job |
+|---|---|
+| `api.py` | the names others may use, `register` |
+| `record.py` | the check's turn: the cards and `seen.json` compared, the lines written |
+| `moves.py` | what moved in one repo between two checks |
+| `fate.py` | a gone PR's fate: merged, closed or still open |
+| `reviews.py` | who reviewed a PR (`verdicts`) |
+| `logfile.py` | `pulse.log`: its lines added, read, kept 14 days, and `summary` |

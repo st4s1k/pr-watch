@@ -2040,3 +2040,9 @@ shipped is in `CHANGELOG.md`.
   "newest first". It replaces "new lines followed" (newest at the bottom) in "The logs are one sheet of the dashboard".
   Why: the maintainer (2026-10-07): "in logs view everything should be newest on top", then "queue it, consistency and
   predictibility".
+- **What moved goes to pulse.log, a log of its own; events.log stays as it is.** At each check the pulse writes each
+  move since the last check once: a PR new, pushed, reviewed, approved, merged or closed, its checks red or green
+  again, yours too. One JSON line each, kept 14 days (bin/pulse/). No line there can start a review: several parts
+  read events.log.
+  Why: events.log misses merges, approvals with no text, closed PRs, checks going green and your own PRs, so the
+  pulse page the maintainer chose (2026-10-08: "B, I want main's CI") cannot be built from it.

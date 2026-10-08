@@ -453,14 +453,16 @@ rules on its repo and its author, set in ⚙ Settings → Rules:
 |---|---|
 | **Full review** (default) | Comments, the short "reviewing" lock, and its verdict |
 | **Comments only** | The review holds the merge while it runs (its lock, with its progress), then leaves only comments and a closing comment ("Reviewed: 2 comments, nothing blocking from me"): never an approval or a change request |
-| **Not reviewed** | No pass, no Your turn card, no notification; the PR shows folded under **Not reviewed** |
+| **Only when you ask** | No pass starts by itself; **Review now** runs a full review. A repo's Auto review off says this for its PRs, Automatic review off for every PR no rule answers; then Review now runs at the level the switch gives when on |
+| **Not reviewed** | No pass, not even Review now, no Your turn card, no notification; the PR shows folded under **Not reviewed** |
 | **Auto approve** / **manual approve** (manual by default) | Auto: a review that finds nothing outstanding approves. Manual: it says "Reviewed: nothing outstanding, ready for approval", and the card waits under **Ready for your approval** with **Approve** |
 
 - **Most specific wins**: a rule on a repo and a login, then on a repo and a group, then on a login, then on a group,
   then on a repo, then the global settings (`review_level`, `auto_approve`). Of two rules of the same kind, the higher
   one in Settings' list (the later in `config.json`).
-- **The switches are rules too**: a repo's Auto review off is a rule on that repo, the Automatic review switch the
-  rule for everyone. A more specific rule that gives a review level turns automatic review on for its PRs there.
+- **The switches are the lowest rule of their kind**: a repo's Auto review is the last rule on that repo (off: Only
+  when you ask), the Automatic review switch the rule for everyone, the very last. Any rule you write wins over them,
+  on or off: "In platform, PRs by anyone get Full review" reviews platform's PRs by themselves with its switch off.
 - **An author** is a login, or a **group**: a named list of logins, used in any rule. Settings checks the rules as you
   edit them: one that never applies, disagrees with another or changes nothing says so, and a grid shows what each PR
   gets ([Repos & rules](../configuration/repos-and-rules/README.md#rules)).

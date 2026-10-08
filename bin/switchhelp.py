@@ -22,8 +22,8 @@ SWITCHES = (
     ("auto_review", "Automatic review", "auto_review.enabled",
      "Claude reviews new PRs and new pushes by itself, in the repos whose own Auto review is on: its comments on "
      "others' PRs go to GitHub, your own PRs get a private review on My PRs. It uses your Claude plan.",
-     "You only get notified, and no review starts by itself (no usage), but for the authors a rule in Settings turns "
-     "on. A review already running finishes."),
+     "PRs are reviewed only when you ask: no review starts by itself (no usage), and Review now still runs one. A rule "
+     "in Settings that gives Full review or Comments only still starts its PRs. A review already running finishes."),
     ("notifications", "Notifications", "notifications",
      "A macOS notification for each new PR event and each error.",
      "None, but a critical error still notifies."),
@@ -51,7 +51,8 @@ SWITCHES = (
      "Nothing is merged by itself; you merge on GitHub."),
     ("repo_auto_review", "Auto review for this repo", True,
      "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
-     "This repo's PRs only notify you, but for the authors a more specific rule turns on; Review now still starts one."),
+     "This repo's PRs are reviewed only when you ask: Review now still starts one. A rule you write on this repo wins "
+     "over its switch."),
     ("pr_auto_fix", "Auto-fix for this PR", False,
      "The PR's ticket's Claude session is told each open finding and fixes it in your checkout: it runs the "
      "tests and stages the change; with Auto-push on, it pushes once all is settled.",

@@ -1,9 +1,10 @@
 """A switch turned off takes the PRs it stops off the review queue at once (<state_dir>/background/queue.json,
 bin/background.py), called by prwatch.save_config with the config keys a save turned off: automatic review (every
-one it decides: none a more specific rule turns back on), a repo's Auto review (that repo's, but the ones asked for
-with Review now: you asked, they still start) and My PRs' Auto review (bin/minereview.py: the private reviews in line
-by themselves). A running pass is left alone. One actions.log line per PR. since(): since when settings.log says a
-switch is off, for the line of a PR that does not start (bin/background.py)."""
+one it decides: none a more specific rule turns back on), a repo's Auto review (that repo's) and, for both, not the
+ones asked for with Review now (you asked: off is Only when you ask, they still start), and My PRs' Auto review
+(bin/minereview.py: the private reviews in line by themselves). A running pass is left alone. One actions.log line
+per PR. since(): since when settings.log says a switch is off, for the line of a PR that does not start
+(bin/background.py)."""
 import fcntl
 import json
 import os

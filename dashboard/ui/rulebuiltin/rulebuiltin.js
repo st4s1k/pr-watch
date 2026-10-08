@@ -1,15 +1,22 @@
-// ---------- Settings → Rules, the built-in rules: the dashboard's switches and Settings › Reviews as rules that cannot
-// be removed or dragged (a lock, no ×, where the switch lives on the right). Each word is bound to its switch or field
-// in the form: a pick here flips it there and the other way round, as both are one setting (Save writes it). Each
-// repo: its Auto review (its line in Repos); Everyone: Automatic review, then what a review may do. esc: common.js;
-// rulesList.ICON: ui/rules/ ----------
+// ---------- Settings → Rules, the built-in rules: the dashboard's switches and Settings › Reviews as the lowest rule
+// of their kind, that cannot be removed or dragged (a lock, no ×, where the switch lives on the right). Each answers
+// the one question every rule does, how these PRs are reviewed: a repo's at the bottom of Each repo ("In trading, PRs
+// are reviewed only when you ask" while its Auto review is off), Everyone's the very last (the Automatic review switch
+// and Settings › Reviews: off is Only when you ask). Each word is bound to its switch or field in the form: a pick
+// here flips it there and the other way round, as both are one setting (Save writes it). One that never decides says
+// so in amber, from the check (noted()). esc: common.js; rulesList: ui/rules/ ----------
 const ruleBuiltin = (() => {
-  const ONOFF = [["on", "on"], ["off", "off"]];
+  const ASK = "ask";
   const FIELDS = {auto: "f_auto_review_enabled", review_level: "f_review_level", auto_approve: "f_auto_approve",
     suggest_conflicts: "f_suggest_conflicts", investigate_checks: "f_investigate_checks"};
+  let told = {repos: {}, everyone: {}}, drawn = null;   // the check's last word on them (bin/rulemodel.py builtins());
+                                                        // the last redraw()'s arguments, noted() draws with them
 
-  function fixed(body, source) {
-    return `<div class="rr-row fixed">${rulesList.ICON.lock}<span class="rr-s">${body}</span><span class="rr-src">${esc(source)}</span></div>`;
+  const answer = level => rulesList.LEVELS.find(([value]) => value === level) || [level, level];   // a word's choice
+  const asked = level => level === "none" ? "none" : ASK;   // a switch off: Only when you ask, but where PRs are Not reviewed
+  function fixed(body, note, source) {
+    return `<div class="rr-row fixed">${rulesList.ICON.lock}<span class="rr-s">${body}${note ? `<span class="rr-lost">${esc(note)}</span>` : ""}</span>`
+      + `<span class="rr-src">${esc(source)}</span></div>`;
   }
   function word(bound, value, choices, label, off) {
     return wordPick.select({value, choices, label, attrs: ` data-b="${esc(bound)}"${off ? " disabled" : ""}`});
@@ -18,14 +25,20 @@ const ruleBuiltin = (() => {
   // state: {auto, review_level, auto_approve, suggest_conflicts, investigate_checks, repos: [{repo, name, on, off}]}
   // (off: its switch is greyed, as while Automatic review is off for all) -> {repo, everyone}: the rows' HTML
   function rows(state) {
-    const words = RULE_PAGE.words;
+    const words = RULE_PAGE.words, everyone = state.auto ? state.review_level : asked(state.review_level);
+    const repo = r => {
+      const its = told.repos[r.name] || {}, given = its.on || everyone, level = r.on ? given : asked(given);
+      return fixed(`In <b>${esc(r.name)}</b>, PRs <span class="rr-verb">${rulesList.verb(level)}</span> `
+        + word("repo:" + r.repo, r.on ? "on" : "off", [["on", ...answer(given).slice(1)], ["off", ...answer(asked(given)).slice(1)]],
+          `How ${r.name}'s PRs are reviewed: its Auto review`, r.off), its.note, `Repos switch ${r.on ? "on" : "off"}`);
+    };
     return {
-      repo: state.repos.map(r => fixed(`In <b>${esc(r.name)}</b>, Auto review `
-        + word("repo:" + r.repo, r.on ? "on" : "off", ONOFF, `Auto review in ${r.name}`, r.off), "Repos switch")).join(""),
-      everyone: fixed(`Automatic review is ${word("auto", state.auto ? "on" : "off", ONOFF, "Automatic review")}`, "Automatic review switch")
-        + fixed(`Reviews are ${word("review_level", state.review_level, RULE_PAGE.levels, "What a review may do")}`
-          + Object.keys(words).map(key => `<span class="rr-opt"> · ${esc(words[key][0])} `   // wraps with its word
-            + word(key, state[key] ? "on" : "off", [["on", words[key][1]], ["off", words[key][2]]], words[key][3]) + "</span>").join(""), "Settings › Reviews"),
+      repo: state.repos.map(repo).join(""),
+      everyone: fixed(`PRs <span class="rr-verb">${rulesList.verb(everyone)}</span> `
+        + word("level", everyone, rulesList.LEVELS, "How PRs are reviewed")
+        + Object.keys(words).map(key => `<span class="rr-opt"> · ${esc(words[key][0])} `   // wraps with its word
+          + word(key, state[key] ? "on" : "off", [["on", words[key][1]], ["off", words[key][2]]], words[key][3]) + "</span>").join(""),
+        (told.everyone || {}).note, "Automatic review switch · Settings › Reviews"),
     };
   }
 
@@ -43,19 +56,31 @@ const ruleBuiltin = (() => {
       })};
   }
 
-  // a pick on a built-in word: its switch or field takes it, and tells the form as a click there would
+  // a switch or field takes a value, and tells the form as a click there would (change: its own listeners)
+  function set(control, value) {
+    if (!control) return;
+    if (control.type === "checkbox") control.checked = value; else control.value = value;
+    ["change", "input"].forEach(type => control.dispatchEvent(new Event(type, {bubbles: true})));
+  }
+
+  // a pick on a built-in word: its switch or field takes it. Everyone's answer: Only when you ask turns Automatic
+  // review off (and a review may do a Full review, as Not reviewed stays Not reviewed with the switch off); another
+  // turns it on and is what a review may do
   function pick(select, lines) {
     const bound = select.dataset.b, value = select.value;
-    const control = bound.startsWith("repo:")
-      ? (lines().find(line => line.dataset.repo === bound.slice(5)) || {querySelector: () => null}).querySelector('[data-r="auto_review"]')
-      : document.getElementById(FIELDS[bound]);
-    if (!control) return;
-    if (control.type === "checkbox") control.checked = value === "on"; else control.value = value;
-    ["change", "input"].forEach(type => control.dispatchEvent(new Event(type, {bubbles: true})));   // change: its own
+    if (bound.startsWith("repo:")) {
+      const line = lines().find(row => row.dataset.repo === bound.slice(5));
+      set(line && line.querySelector('[data-r="auto_review"]'), value === "on");
+    } else if (bound === "level") {
+      const level = document.getElementById(FIELDS.review_level);
+      if (value !== ASK || level && level.value === "none") set(level, value === ASK ? "full" : value);
+      set(document.getElementById(FIELDS.auto), value !== ASK);
+    } else set(document.getElementById(FIELDS[bound]), value === "on");
   }
 
   // the built-in rows drawn again from the form as it is now (a switch flipped there, a repo added or renamed)
   function redraw(root, lines, fallback) {
+    drawn = [root, lines, fallback];
     const html = rows(read(lines, fallback));
     Object.entries(html).forEach(([key, text]) => {
       const box = root.querySelector(`[data-fixed="${key}"]`);
@@ -66,5 +91,11 @@ const ruleBuiltin = (() => {
     });
   }
 
-  return {rows, read, pick, redraw};
+  // what the check says of them: each repo's answer while on, and the note of one that never decides, drawn at once
+  function noted(builtins) {
+    told = {repos: {}, everyone: {}, ...(builtins || {})};
+    if (drawn && drawn[0].isConnected) redraw(...drawn);
+  }
+
+  return {rows, read, pick, redraw, noted};
 })();

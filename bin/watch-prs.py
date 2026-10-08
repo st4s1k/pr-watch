@@ -657,7 +657,7 @@ def start_pass(config, repo, number, session, whole=False):
         return REFUSED
     author = (pr.get("author") or {}).get("login")
     settings = prwatch.pr_settings(config, repo, author)
-    level = settings["review_level"]
+    level = settings["pass_level"]                     # Only when you ask: the level a Review now runs at
     if level == "none":
         print(f"refused: {what} is by {author}, whose PRs are not reviewed here "
               f"({settings['why']['review_level']}: Not reviewed): no pass on it")
@@ -734,7 +734,7 @@ def start_pass(config, repo, number, session, whole=False):
 
 def verdict_line(settings):
     """What a pass of this level may end with, for start-pass's output (the skill follows it)."""
-    if settings["review_level"] == "comments":
+    if settings["pass_level"] == "comments":
         return ("Comments only: post findings in COMMENT reviews, never a REQUEST_CHANGES of your own (the lock is "
                 "pr-watch's) or APPROVE; end with end-pass --verdict comment")
     if settings["auto_approve"]:
@@ -757,7 +757,7 @@ def verdict_refused(config, repo, number, verdict, note=None):
         return f"its author was not read ({prwatch.one_line(failure, 160)}), so its settings are not known" \
             if verdict == "approve" else None
     settings = prwatch.pr_settings(config, repo, (pr.get("author") or {}).get("login"))
-    level, why = settings["review_level"], settings["why"]
+    level, why = settings["pass_level"], settings["why"]
     if level != "full":
         return (f"it is {prwatch.LEVEL_NAMES[level]} (set by {why['review_level']}): no approval, no change request; "
                 "end with --verdict comment")
@@ -1098,7 +1098,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             print("verdict: the findings stand, no approval")
         elif verdict == "comment":
             try:
-                level = prwatch.pr_settings(config, repo, (pr.get("author") or {}).get("login"))["review_level"]
+                level = prwatch.pr_settings(config, repo, (pr.get("author") or {}).get("login"))["pass_level"]
                 if pr["headRefOid"] != head:
                     failed(f"no verdict: its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}")
                 else:

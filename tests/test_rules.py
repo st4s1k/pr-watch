@@ -1,4 +1,4 @@
-"""Rules in four groups, the switches as built-in rules, checked as they are edited, with the effective settings grid
+"""Rules in four groups, the switches the lowest rule of their kind, checked as they are edited, with the effective grid
 (bin/prsettings.py, bin/rulemodel.py, bin/autotakes.py, bin/switchoff.py, dashboard/rulescheck.py). The maintainer:
 "how can we guarantee they are not contradictory?", "the toggle is just a heuristic, a shortcut", "I don't want to
 worry about global rules when I set a specific rule". No sandbox: plain functions of a config, nothing written."""
@@ -68,7 +68,10 @@ class Specificity(unittest.TestCase):
 
 
 class Switches(unittest.TestCase):
-    """The switches are built-in rules: a repo's Auto review on that repo, Automatic review for everyone."""
+    """The switches are the lowest rule of their kind: a repo's Auto review at the bottom of Each repo, the Automatic
+    review switch and Settings › Reviews the Everyone rule, the very last. Each rule answers one question with four
+    answers; off is Only when you ask. The maintainer (2026-10-08): "the locked rules will be at the bottom at lower
+    priority?", then "ok" to mockups/rules-defaults A."""
 
     def test_a_repo_off_is_overridden_by_a_repo_and_author_rule(self):
         cfg = config([{"repo": "platform", "group": "mobile", "review_level": "full"}], off=("platform",))
@@ -80,11 +83,55 @@ class Switches(unittest.TestCase):
         self.assertEqual(prwatch.review_decision(cfg, platform, 10, 0, hours=False, author="zed"),
                          (False, "notify only (repo off)"))
 
-    def test_a_repo_rule_does_not_beat_its_own_switch_which_sits_above_it(self):
+    def test_a_repo_off_with_a_repo_rule_giving_full_review_is_reviewed_by_itself(self):
         cfg = config([{"repo": "platform", "review_level": "full"}], off=("platform",))
-        self.assertEqual(prwatch.auto_off(cfg, repo(cfg, "platform"), "zed"), "repo off")
-        self.assertEqual(found(cfg, 0), [("disagrees", 'Disagrees with "In platform, Auto review off" for every author: '
-                                                       'the higher wins.')])
+        platform = repo(cfg, "platform")
+        self.assertEqual(prwatch.auto_off(cfg, platform, "zed"), "", "the rule sits above its repo's switch")
+        self.assertTrue(prwatch.pr_settings(cfg, platform, "zed")[prsettings.AUTO])
+        self.assertEqual(prwatch.review_decision(cfg, platform, 10, 0, hours=False, author="zed"), (True, "auto"))
+        self.assertEqual(found(cfg, 0), [("wins", 'wins over "In platform, PRs are reviewed only when you ask" for '
+                                                  'every author')])
+
+    def test_a_repo_on_with_not_reviewed_is_not_reviewed_and_review_now_refuses(self):
+        cfg = config([{"repo": "auth", "review_level": "none"}])
+        auth = repo(cfg, "auth")
+        settings = prwatch.pr_settings(cfg, auth, "zed")
+        self.assertEqual((settings["review_level"], settings[prsettings.AUTO]), ("none", False))
+        pr = {"state": "OPEN", "isDraft": False, "author": {"login": "zed"}, "additions": 5, "deletions": 1}
+        with mock.patch.object(background, "active", return_value=(True, None)), \
+                mock.patch.object(background, "listing", return_value={"sessions": {}, "queue": {}}), \
+                mock.patch.object(background.prwatch, "live_claims", return_value={}), \
+                mock.patch.object(background.prwatch, "gh", return_value=pr):
+            ok, said, _ = background.review_now(cfg, auth, 7)
+        self.assertFalse(ok)
+        self.assertIn("auth #7 is Not reviewed", said)
+
+    def test_only_when_you_ask_starts_nothing_by_itself_and_review_now_runs_a_full_review(self):
+        cfg = config([{"repo": "auth", "review_level": "ask"}])
+        auth = repo(cfg, "auth")
+        settings = prwatch.pr_settings(cfg, auth, "zed")
+        self.assertEqual((settings["review_level"], settings[prsettings.AUTO]), ("ask", False))
+        self.assertEqual(prwatch.auto_off(cfg, auth, "zed"), "rule")
+        self.assertEqual(prwatch.review_decision(cfg, auth, 10, 0, author="zed"), (False, "notify only (rule)"))
+        self.assertEqual(prwatch.review_decision(cfg, auth, 10, 0, hours=False, author="zed", asked=True), (True, "auto"))
+        self.assertEqual(settings["pass_level"], "full", "a Review now under a rule's Only when you ask: a Full review")
+        self.assertEqual(autotakes.off(cfg, auth, {"repo": "auth", "pr": 1, "author": "zed", "why": "auto"}), "rule")
+        self.assertEqual(autotakes.reason(cfg, auth, {"repo": "auth", "pr": 1, "author": "zed", "why": "auto"}),
+                         "a rule reviews it only when you ask")
+        self.assertEqual(autotakes.off(cfg, auth, {"repo": "auth", "pr": 1, "author": "zed", "asked": True}), "")
+
+    def test_the_automatic_review_switch_off_is_everyone_only_when_you_ask(self):
+        cfg = config(enabled=False, review_level="comments")
+        auth = repo(cfg, "auth")
+        settings = prwatch.pr_settings(cfg, auth, "zed")
+        self.assertEqual((settings["review_level"], settings["pass_level"]), ("ask", "comments"),
+                         "a Review now runs at what a review may do in Settings › Reviews")
+        self.assertEqual(prwatch.auto_off(cfg, auth, "zed"), "off")
+        self.assertNotEqual(background.active(cfg, asked=True)[1], "automatic review is off",
+                            "a Review now is not stopped by the switch")
+        self.assertEqual(background.active(cfg), (False, "automatic review is off"))
+        self.assertEqual(prwatch.pr_settings(config(review_level="comments"), auth, "zed")["review_level"], "comments",
+                         "on again: what a review may do, as it was")
 
     def test_the_global_switch_off_is_overridden_the_same_way(self):
         cfg = config([{"group": "dotnet", "review_level": "comments"}], enabled=False)
@@ -93,16 +140,67 @@ class Switches(unittest.TestCase):
         self.assertTrue(prwatch.anyone_on(cfg))
         self.assertFalse(prwatch.anyone_on(config([{"group": "dotnet", "review_level": "none"}], enabled=False)),
                          "Not reviewed turns nobody on")
+        self.assertFalse(prwatch.anyone_on(config([{"group": "dotnet", "review_level": "ask"}], enabled=False)),
+                         "nor Only when you ask")
         self.assertIn("a rule turns it on for some authors", prwatch.auto_review_line(cfg))
 
-    def test_the_built_in_rules_read_as_the_switches_say(self):
-        cfg = config(off=("auth",), enabled=False, auto_approve=True)
+    def test_the_built_in_rules_sit_last_in_their_group_and_read_as_the_switches_say(self):
+        cfg = config([{"repo": "auth", "review_level": "comments"}], off=("auth",), enabled=False, auto_approve=True)
         layers = prsettings.matching(cfg, repo(cfg, "auth"), "zed")
-        self.assertEqual([layer[3] for layer in layers], [prsettings.GLOBAL, prsettings.OWN, prsettings.SWITCH])
-        self.assertEqual(rulemodel.said(cfg, layers[-1]), "In auth, Auto review off")
-        self.assertEqual(rulemodel.said(cfg, layers[0], prsettings.AUTO), "Automatic review is off")
-        self.assertEqual(rulemodel.said(cfg, layers[0], "review_level"),
-                         "Reviews are Full review · approval auto · conflicts on · checks on")
+        self.assertEqual([layer[3] for layer in layers], [prsettings.GLOBAL, prsettings.OWN, 0],
+                         "the repo's switch below the rule on that repo, Everyone's below all")
+        self.assertEqual(rulemodel.said(cfg, layers[1]), "In auth, PRs are reviewed only when you ask")
+        self.assertEqual(rulemodel.said(cfg, layers[0]),
+                         "PRs are reviewed only when you ask · approval auto · conflicts on · checks on")
+        self.assertEqual(rulemodel.said(config(), prsettings.matching(config(), repo(config(), "auth"), "zed")[0]),
+                         "PRs get Full review · approval manual · conflicts on · checks on")
+        self.assertEqual([g["line"] for g in rulemodel.PAGE["groups"]][2:],
+                         ["wins over Everyone · the repo switches last", "the fallback"])
+        self.assertEqual([value for value, _ in rulemodel.PAGE["levels"]], ["full", "comments", "ask", "none"])
+        self.assertEqual(rulemodel.sentence(cfg, {"repo": "auth", "author": "mia", "review_level": "ask"}),
+                         "In auth, PRs by mia are reviewed only when you ask")
+
+    def test_a_switch_every_pr_of_its_repo_overrides_says_so(self):
+        cfg = config([{"repo": "auth", "review_level": "none"}, {"group": "dotnet", "review_level": "comments"}])
+        notes = rulemodel.table(cfg)["builtins"]
+        self.assertEqual(notes["repos"], {"api": {"on": "full", "note": ""},
+                                          "auth": {"on": "full", "note": "the rules above win for every auth PR"},
+                                          "platform": {"on": "full", "note": ""}})
+        self.assertEqual(notes["everyone"]["note"], "", "it decides api and platform")
+        one = rulemodel.table(config([{"repo": "auth", "review_level": "none"}]))["builtins"]["repos"]["auth"]
+        self.assertEqual(one["note"], "the rule above wins for every auth PR")
+        mobile = rulemodel.table(config([{"repo": "auth", "group": "mobile", "review_level": "none"}]))
+        self.assertEqual(mobile["builtins"]["repos"]["auth"]["note"], "", "it still decides everyone else's PRs in auth")
+
+    def test_an_old_config_resolves_as_before_but_for_a_repo_rule_over_its_switch(self):
+        """A pass runs at the level it ran at before (pass_level); AUTO is what automatic review took by itself."""
+        cases = [  # (rules, repos off, Automatic review on, Settings › Reviews, author) -> (pass level, AUTO) in auth
+            ([], (), True, "full", "zed", ("full", True)),
+            ([], ("auth",), True, "full", "zed", ("full", False)),
+            ([], (), False, "full", "zed", ("full", False)),
+            ([], ("auth",), True, "comments", "zed", ("comments", False)),
+            ([], ("auth",), True, "none", "zed", ("none", False)),
+            ([], (), False, "none", "zed", ("none", False)),
+            ([{"group": "dotnet", "review_level": "comments"}], ("auth",), True, "full", "dan", ("comments", True)),
+            ([{"group": "dotnet", "review_level": "comments"}], (), False, "full", "dan", ("comments", True)),
+            ([{"repo": "auth", "auto_approve": True}], ("auth",), True, "full", "zed", ("full", False)),
+            ([{"repo": "auth", "review_level": "none"}], (), True, "full", "zed", ("none", False)),
+            ([{"repo": "auth", "review_level": "comments"}], ("auth",), True, "full", "zed", ("comments", True)),   # the pair
+        ]
+        for rules, off, enabled, level, author, want in cases:
+            with self.subTest(rules=rules, off=off, enabled=enabled, level=level):
+                cfg = config(rules, off=off, enabled=enabled, review_level=level)
+                settings = prwatch.pr_settings(cfg, repo(cfg, "auth"), author)
+                self.assertEqual((settings["pass_level"], settings[prsettings.AUTO]), want)
+        own = config(repos=("auth",), enabled=False)
+        own["repos"][0]["review_level"] = "comments"
+        settings = prwatch.pr_settings(own, own["repos"][0], "zed")
+        self.assertEqual((settings["pass_level"], settings[prsettings.AUTO]), ("comments", False),
+                         "a repo's own level never starts reviews while Automatic review is off for all, but stays")
+        own["review_level"] = "none"                                         # Settings › Reviews: Not reviewed
+        settings = prwatch.pr_settings(own, own["repos"][0], "zed")
+        self.assertEqual((settings["pass_level"], settings[prsettings.AUTO]), ("comments", False),
+                         "its own level still wins over Everyone's Not reviewed")
 
 
 class Checks(unittest.TestCase):
@@ -166,14 +264,16 @@ class Grid(unittest.TestCase):
         self.assertEqual([(c["name"], c["members"]) for c in rulemodel.table(cfg)["grid"]["columns"]],
                          [("java", ["ana"]), ("dotnet", ["dan"]), ("dora", ["dora"]), ("zoe", ["zoe"]), ("anyone else", [])])
 
-    def test_review_now_only_where_a_repo_switch_is_off_notify_only_where_the_global_one_decides(self):
+    def test_only_when_you_ask_where_a_switch_or_a_rule_says_it(self):
         cfg = config(off=("auth",))
         self.assertEqual([row[0]["text"] for row in rulemodel.table(cfg)["grid"]["cells"]],
-                         ["Full review", "Review now only", "Full review"])
+                         ["Full review", "Only when you ask", "Full review"])
         cfg = config([{"group": "dotnet", "review_level": "comments"}], groups={"dotnet": ["dan"]}, off=("auth",), enabled=False)
-        self.assertEqual([[cell["text"] for cell in row] for row in rulemodel.table(cfg)["grid"]["cells"]],
-                         [["Comments only", "Notify only"], ["Comments only", "Review now only"], ["Comments only", "Notify only"]],
-                         "Review now passes a repo's switch, never the global one")
+        grid = rulemodel.table(cfg)["grid"]
+        self.assertEqual([[cell["text"] for cell in row] for row in grid["cells"]],
+                         [["Comments only", "Only when you ask"], ["Comments only", "Only when you ask"],
+                          ["Comments only", "Only when you ask"]])
+        self.assertEqual(grid["cells"][1][1]["decided"], "decided by: In auth, PRs are reviewed only when you ask")
 
 
 class Drag(unittest.TestCase):
@@ -186,7 +286,7 @@ class Drag(unittest.TestCase):
                                                   "stay above groups.")
         self.assertIn("it stays in Each repo. Pick an author", rulemodel.refused(1, 4))
         self.assertIn("it stays in Repo + author. Clear its repo", rulemodel.refused(5, 3))
-        self.assertTrue(rulemodel.refused(4, 0).startswith("Everyone holds only the built-in rules"))
+        self.assertTrue(rulemodel.refused(4, 0).startswith("Everyone holds only the built-in rule:"))
         self.assertEqual(rulemodel.PAGE["refused"]["2>1"], rulemodel.refused(2, 1))
 
 
@@ -213,7 +313,7 @@ class Queue(unittest.TestCase):
         self.assertTrue(rows["auto_review.enabled"](zed_web))
         asked = dict(zed, asked=True)
         self.assertFalse(rows["repos.auth.auto_review"](asked), "a Review now stays in line with its repo off")
-        self.assertTrue(rows["auto_review.enabled"](asked), "but not with automatic review off")
+        self.assertFalse(rows["auto_review.enabled"](asked), "and with automatic review off: Only when you ask")
 
 
 class Gates(unittest.TestCase):
@@ -233,8 +333,8 @@ class Gates(unittest.TestCase):
             self.assertEqual(background.switched_off(cfg, auth, zed, self.NOW), "Auto review is off for auth")
             self.assertEqual(background.switched_off(cfg, auth, dict(zed, asked=True), self.NOW), "", "Review now passes it")
             off = config([{"group": "dotnet", "review_level": "full"}], enabled=False)
-            self.assertEqual(background.switched_off(off, repo(off, "auth"), dict(zed, asked=True), self.NOW),
-                             "automatic review is off", "never the global switch")
+            self.assertEqual(background.switched_off(off, repo(off, "auth"), dict(zed, asked=True), self.NOW), "",
+                             "the global switch too: Only when you ask")
 
     def test_your_own_card_follows_a_rule_on_your_login(self):
         cfg = config([{"author": "me", "review_level": "full"}], enabled=False)

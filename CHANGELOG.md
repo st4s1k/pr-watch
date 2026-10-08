@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs say what each PR waits for, and Settings looks like the page
+- **Changed** An opened row of **My PRs** starts with one sentence. It says what the PR waits for, on whom, and how
+  its checks stand, for example "2 open findings wait for API-12. Checks green."
+- **Changed** A closed row says what it waits for under its state, such as "waits for API-12" or "waits for an
+  approval".
+- **Changed** The row of the session on a PR says "API-12 is on it". You see when it claimed the PR when you point
+  at it. PR Watch's own guess still says "API-12 · picked by PR Watch".
+- **Changed** The list that picks another session is now called **Tell another session…**. It was **Change
+  session**.
+- **Changed** Settings and every dialog are flat, with the same corners and spacing as the sections of the page.
+  Their titles and the Settings headings use the title font, and faint lines split the rows.
+
 ## v1.122.18 · 2026-10-09
 
 ### The stage ring's blue dot sits in the ring's centre in the app

@@ -1,6 +1,6 @@
 /* My PRs (ui/minerow/minerow.js and the page's mineCard): the band one surface, each PR of yours a row with no box and
    no coloured edge, what it opens to under it, the buttons last. Look A's values: mockups/redesign-rows (extra.css:
-   .sec.mine) and, for the opened row, mockups/card-structure (extra.css: .mk-d, .mk-done, .mk-foot, .mk-act). The
+   .sec.mine) and, for the opened row, mockups/card-structure (extra.css: .mk-sub, .mk-d, .mk-done, .mk-foot, .mk-act). The
    line between two rows: ui/hairline/. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before
    Safari 16.5 */
 @layer components {
@@ -25,9 +25,11 @@
   .minecard > .minerail { padding: 4px var(--pad) 14px; }
   .minerail .bigstep { margin: 6px 0 14px; }
 
-  /* opened: its parts at the surface's inner edge, then one muted status line, the Done fold, the buttons last */
+  /* opened: its sentence first, its parts at the surface's inner edge, then one muted status line, the Done fold, the
+     buttons last */
   .minecard.open { padding-bottom: 14px; }
   .minecard.open > :not(.top, .minerail) { margin-left: var(--pad); margin-right: var(--pad); }
+  .minecard > .msay { margin-top: -4px; margin-bottom: 10px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }   /* ui/minesay/ */
   .card.minecard > .behind { margin-top: 10px; margin-bottom: 2px; font-weight: 550; }
   .minecard > .mstatus { margin-top: 8px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
   .minecard > .mstatus > * { display: inline; margin: 0; font-size: inherit; }   /* its parts one sentence: the review's */

@@ -1,5 +1,5 @@
 """One dev session per ticket (bin/ticketsession.py, bin/ticketroot.py): every PR of a ticket tells the same session,
-chosen once; another one on the ticket gets nothing and the card says so; only Change session (or a claim) changes it; when
+chosen once; another one on the ticket gets nothing and the card says so; only Tell another session (or a claim) changes it; when
 it ends PR Watch says so once and asks. The maintainer (2026-10-07), on a card where two sessions on the branch stood
 as round buttons: "this is error prone", then "one dev session per ticket". No sandbox: temporary folders, a fake
 session list, a fake send and the clock given; Jira is never asked (no jira_site, or an ask given)."""
@@ -178,7 +178,7 @@ class TicketSession(Fixture, unittest.TestCase):
             self.assertEqual(devtell.press(self.config, "api", 199, do, "id-API-7", "API-7"),
                              (False, "which session?"), "the PR's own presses never change the ticket's session")
         self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
-        self.assertIs(minethread.TELLS["switch"], minethread.give, "Change session's pick: thread-tell, do switch")
+        self.assertIs(minethread.TELLS["switch"], minethread.give, "Tell another session's pick: thread-tell, do switch")
         with mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
             self.assertEqual(minethread.give(self.config, "api", 199, {"session": "id-API-7", "name": "API-7"}),
                              (True, "API-7 is the session from now on: every PR of ABC-120 tells it"))
@@ -199,7 +199,7 @@ class TicketSession(Fixture, unittest.TestCase):
                 mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
             self.assertEqual(minethread.send(self.config, repos, {"repo": "api", "pr": 199}),
                              (False, "api #199: you stopped telling API-12, so nothing goes to it. Which session gets "
-                                     "it? Pick one in Change session, or choose Tell it again."))
+                                     "it? Pick one in Tell another session, or choose Tell it again."))
             ok, said = minethread.auto_fix(self.config, repos, {"repo": "api", "pr": 199, "on": True})
             self.assertTrue(ok)
             self.assertIn("you stopped telling API-12: nothing goes to it", said)

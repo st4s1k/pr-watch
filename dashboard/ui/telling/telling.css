@@ -1,7 +1,8 @@
-/* Telling: which Claude session pr-watch tells about a PR (its ticket's own), one row on its My PRs card with Change
-   session at its right (a select of all your sessions, on every line), the others on the ticket in amber under it,
-   with none there the note of how a session claims it, and in amber why Auto-fix could not start one
-   (ui/telling/telling.js). The who row's values from the accepted mockup (mockups/session-protocol: .sp-who).
+/* Telling: which Claude session pr-watch tells about a PR (its ticket's own), one row on its My PRs card with Tell
+   another session… at its right (a select of all your sessions, on every line), the others on the ticket in amber
+   under it, with none there the note of how a session claims it, and in amber why Auto-fix could not start one
+   (ui/telling/telling.js). The who row's values from the accepted mockups (mockups/session-protocol: .sp-who;
+   mockups/card-structure: .mk-who).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .tellline { margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }
@@ -15,10 +16,11 @@
   .tellline .tname { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
   .tellline .tellalso { margin-top: 4px; font-size: var(--text-s); color: var(--amber); }
   .tellline .tellwho { display: flex; align-items: center; gap: 8px; margin: 2px 0; padding: 9px 0;   /* 12px under the line above */
-    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13.5px; }
-  .tellline .tellwho .m { color: var(--muted); font-size: 12.5px; }
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .tellline .tellwho .m { color: var(--muted); }
   .tellline .tellwho .tname { text-decoration: none; }
-  .tellline .tellwho select { margin-left: auto; width: 122px; }   /* the mockup's: as wide as "Change session" */
+  .tellline .tellwho select { margin-left: auto; width: 160px; }   /* as wide as "Tell another session…": a long name
+                                                                      does not move it */
   .tellline .tellwords select { margin-left: 8px; }
   .waitnote code { font-size: 12px; }
 }

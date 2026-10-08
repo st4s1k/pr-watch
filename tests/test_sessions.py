@@ -3927,6 +3927,8 @@ class PrivateReview(unittest.TestCase):
         self.assertFalse(self.starts_by_itself(), "only Check now checks: Review now stays")
         card = self.read_mine()
         self.assertEqual((card["queued"], card["startsByItself"]), (None, False))
+        self.assertEqual([key for key in ("nextCheckQueues", "autoHandled") if key in card], [],
+                         "no My PRs row draws the stage line's Next check or result: the card carries neither")
         self.cycle()                                                        # Manual: no check by itself
         self.assertEqual(self.box.state_file("background/queue.json") or "[]", "[]")
 

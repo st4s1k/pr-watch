@@ -1,10 +1,11 @@
 // A stage or a session is stuck (the maintainer, 2026-10-08: "yes" to a step far past its usual time showing as
 // stuck): it runs past three times its usual time, at least 10 min, and its lane wrote no line for that long either,
-// nor its Claude session a line in its <answer>.live.
+// nor its Claude session a line in its <answer>.live. The Mac's sleep is no run time (reader/sleep.ts).
 // One rule for the watchdog (runner/ts/trouble.ts), which acts on it, and the In flight cards, which show it amber.
 // What each stage usually takes comes from the last ships and builds in queue.log. Pure, no $.
 import { median, round, secondsBetween, stamp } from './clock.ts'
 import { buildMinutes, medians, PUSHED } from './shipping.ts'
+import { sleptBetween, type Note } from './sleep.ts'
 
 export const TIMES = 3                              // past three times its usual time
 export const LEAST = 10                             // and at least 10 min
@@ -62,10 +63,15 @@ export function stepsBy(sessions: { label: string; steps: string[] }[], now: Dat
   return by
 }
 
+// The minutes from <since> to <now> the Mac was awake (<asleep>: the watchdog's notes of its sleep, reader/sleep.ts)
+export const awake = (since: Date, now: Date, asleep: Note[] = []) =>
+  secondsBetween(since, now) / 60 - sleptBetween(asleep, since, now)
+
 // Stuck: running since <since> past its usual time, quiet as long: no new line from its lane, no new step from its
-// session (its newest sign of life at <last>)
-export const stuck = (now: Date, since: Date, last: Date | null, usual: number) =>
-  secondsBetween(last && last > since ? last : since, now) / 60 >= stuckAfter(usual)
+// session (its newest sign of life at <last>). The Mac's sleep in that time does not count: a stage is stuck only after
+// three times its usual time awake
+export const stuck = (now: Date, since: Date, last: Date | null, usual: number, asleep: Note[] = []) =>
+  awake(last && last > since ? last : since, now, asleep) >= stuckAfter(usual)
 
 const middle = (xs: number[], none: number) => (xs.length ? round(median(xs.slice(-10)), 1) : none)
 

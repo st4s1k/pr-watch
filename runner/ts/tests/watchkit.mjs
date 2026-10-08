@@ -1,6 +1,6 @@
 // A made-up world for the watchdog (runner/ts/watchdog.ts, doctor.ts, trouble.ts): the switches' world (controlkit.mjs)
 // with queue.log's lines, the processes and the tmux panes, the doctors' results one a session, Stop at a given look,
-// its code's stamp, its sessions' steps, and what it started and said in lists.
+// its code's stamp, its sessions' steps, the Mac's sleep, and what it started and said in lists.
 import { hm, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { controlWorld } from './controlkit.mjs'
 
@@ -17,8 +17,10 @@ export const step = (minutes, words) => `${hm(new Date((NOW - minutes * 60) * 10
 export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes * 60, command })
 
 // <results>: the doctors' ends, one a session ({ result, limited }, or a function of the world); <stopAt>: Stop at
-// that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer file
-export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, ...opts } = {}) {
+// that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer file;
+// <asleep>: the seconds the Mac has slept since it started
+export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, asleep = 0,
+  ...opts } = {}) {
   const w = controlWorld(opts)
   return Object.assign(w, {
     logLines: lines, procs, results, codeNow: 'v1', looks: 0, tasks: [], prompts: [], napped: [], restarts: 0,
@@ -41,6 +43,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     panes: (name) => panes[name] ?? [],
     held: () => held,
     steps: (answer) => steps[answer] ?? '',
+    asleep: () => asleep,
     code: () => w.codeNow,
     again: () => w.restarts++,
   })

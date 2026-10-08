@@ -8,9 +8,10 @@
 // files (its code changed), so a change to it is live at once. After the dev board's Stop nothing starts again.
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
-import { hoursMinutes, stepsBy, usually } from '../../devboard/hooks/reader/hang.ts'
+import { awake, hoursMinutes, stepsBy, usually } from '../../devboard/hooks/reader/hang.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { sessionsIn, under, type Proc } from '../../devboard/hooks/reader/procs.ts'
+import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
 import { RUNNERS, startLoop, startRunner, type ControlWorld } from './control.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, procsOf, releaseIn, said, stopIn, stuckIn, type Look } from './trouble.ts'
@@ -28,6 +29,7 @@ export type WatchWorld = ControlWorld & DoctorWorld & {
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
   steps(answer: string): string                     // a runner session's steps, as live.py writes them (<answer>.live)
+  asleep(): number | null                           // the seconds this Mac has slept since it started; null: not read
   code(): string                                    // the watchdog's code as one stamp: it changes when a file does
   again(): void                                     // the watchdog started again on the new files, in its own pane
 }
@@ -102,33 +104,46 @@ async function stuck(w: WatchWorld, l: Lane, k: Look, look: () => Look): Promise
   const key = s && `${l.key} ${s.stage} ${s.id}`
   if (!s || !key || w.read(SEEN_STUCK).split('\n').includes(key)) return false
   w.write(SEEN_STUCK, [...w.read(SEEN_STUCK).split('\n').filter(Boolean).slice(-20), key].join('\n') + '\n')
-  const runs = (now: Date) => hoursMinutes((now.getTime() - s.since.getTime()) / 60000)
-  const what = `${s.stage} stuck ${runs(k.now)} (${usually(s.usual)})`
+  const runs = (at: Look) => hoursMinutes(awake(s.since, at.now, at.asleep))   // the Mac's sleep not counted
+  const what = `${s.stage} stuck ${runs(k)} (${usually(s.usual)})`
   const quiet = lifeOf(s, k)
-  const cure = await doctor(w, l, what, `${l.name}'s ${s.stage} is stuck: it runs ${runs(k.now)} (${usually(s.usual)}), ` +
+  const cure = await doctor(w, l, what, `${l.name}'s ${s.stage} is stuck: it runs ${runs(k)} awake (${usually(s.usual)}), ` +
     `no new line or step from it since ${hm(quiet && quiet > s.since ? quiet : s.since)}. Its processes (pid · running ` +
     `for · command):\n${procsOf(k).join('\n')}\n${k.lock ? `The ship lock (state/.ship.lock) is held by ${k.lock}.\n` : ''}` +
     `Find the hung one and end it (kill <pid>); still stuck after you, the watchdog restarts ${l.name} (a build ` +
     'being shipped ships first: nothing is lost)')
   if (cure.how === 'again') forget(w, key)
   if (cure.how !== 'done') return true
-  const again = stuckIn(l, look())                  // the same one: still stuck
+  const later = look()
+  const again = stuckIn(l, later)                   // the same one: still stuck
   const still = !!again && again.stage === s.stage && again.id === s.id
   if (still) restartLane(w, l, cure.sha || s.sha)
   else forget(w, key)
-  w.say(`watchdog: ${l.name} ${s.stage} unstuck (it ran ${runs(new Date(w.seconds() * 1000))}): ` +
+  w.say(`watchdog: ${l.name} ${s.stage} unstuck (it ran ${runs(later)}): ` +
     after(cure, still ? `${l.name} restarted` : ''))
   return true
 }
 
-// What the watchdog sees now: queue.log and each lane's lines, the processes, the waits, the ship lock's holder
+// The Mac's sleep, noted now (state/.mac-sleep, read by the board too): its notes, the newest now; the notes as they
+// were when the reading failed
+function noteSleep(w: WatchWorld) {
+  const old = notes(w.read(SLEEP_FILE))
+  const slept = w.asleep()
+  if (slept === null) return old
+  const asleep = noted(old, { at: w.seconds(), slept })
+  w.write(SLEEP_FILE, noteText(asleep))
+  return asleep
+}
+
+// What the watchdog sees now: queue.log and each lane's lines, the processes, the waits, the ship lock's holder, the
+// Mac's sleep
 function seeNow(w: WatchWorld) {
   const log = w.lines()
   const table = w.table()
   const pid = w.read('.ship.lock/pid').trim()
   const holder = table.find((p) => p.pid === pid)?.command.split('\n')[0]!.slice(0, 160) ?? 'a process that is gone'
   return { log, own: laneLines(log), table, held: w.held(), now: new Date(w.seconds() * 1000), pid,
-    lock: pid ? `${pid} · ${holder}` : '' }
+    lock: pid ? `${pid} · ${holder}` : '', asleep: noteSleep(w) }
 }
 
 // What it sees of one lane: its lines, its processes, and whether the other runner holds the ship lock (its turn; a
@@ -139,7 +154,7 @@ function lookAt(w: WatchWorld, l: Lane, s = seeNow(w)): Look {
   const sessions = sessionsIn(s.table, tree).map((x) => ({ label: x.label, steps: splitLines(w.steps(x.answer)) }))
   const steps = stepsBy(sessions, s.now)            // a session that works is no hang, though its lane is quiet
   return { lines: s.own[l.key] ?? [], log: s.log, now: s.now, table: s.table, tree, held: s.held, lock: s.lock, steps,
-    theirLock: !!s.pid && !tree.has(s.pid) && LANES.some(theirs) }
+    theirLock: !!s.pid && !tree.has(s.pid) && LANES.some(theirs), asleep: s.asleep }
 }
 
 // One look at every lane, at most one doctor in it: true when it acted (the next look sees the world after it). The

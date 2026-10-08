@@ -88,7 +88,7 @@ The message must work with zero context.
 - **Jira**: plain text only. Jira markup does NOT render in pasted comments, so no `*bold*`, no `# ` lists, no
   `{{monospace}}`. Use `1.` `2.` for numbered lines and a plain heading line for each section. Put literal names and
   values (metrics, tags, fields, statuses) in backticks; see the learned rule on inline code.
-- **Slack / chat**: max ~10 lines, written as the user types. See "Slack is compact and casual" below.
+- **Slack / chat**: max ~10 lines, plain sentences. See "Slack is plain sentences, not fake-casual" below.
 - Always write the result **to a file** so it can be copied, and say the path. If nothing names a folder
   for it, ask where, or use the job tmp dir.
 
@@ -176,8 +176,8 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   "[ADR-0012 on retries](…)", pinned to the commit you read. Never a bare "§4.2". **Why:** 2026-09-29,
   "if you have references include them in text" and "unclear what are you referencing with 4.2".
 
-- **Slack is compact and casual.** Mostly lowercase, no bold, no headings, one short numbered paragraph per
-  item ending in the plain question. Links as markdown `[what it is](url)`, so they survive a copy from the
+- **Slack is compact and plain** (see the learned rule "Slack is plain sentences, not fake-casual" below). No
+  bold, no headings, one short numbered paragraph per item ending in the plain question. Links as markdown `[what it is](url)`, so they survive a copy from the
   rendered preview. When the same questions also live in a file (`ARCHITECT-QUESTIONS.md`), the Slack message
   is its own shorter file (`SLACK-ARCHITECT.md`), never that file pasted. **Why:** 2026-09-29, the structured
   file offered as the Slack message: "it's supposed to be a compact slack message".
@@ -261,3 +261,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   plain word instead, or five words that explain them. **Why:** 2026-10-08, the maintainer read a queue item titled
   "Release notes are written to the writing-std skill" and asked "what does release notes are written to the
   writing-std skill?", then "this is why language and it's usage is important, we even created a skill for that".
+- **Slack is plain sentences, not fake-casual.** Normal capitals and full stops, short sentences, the ask first, then
+  the facts, then what it blocks. No bold or headings either. Lowercase "typed fast" style is out, and so is polished
+  structure. **Why:** 2026-10-08, a lowercase, loose draft to the ticket's author was turned down: the casual part looked wrong.
+  An earlier structured draft had been rejected as "looks AI", so plain sentences are the line between the two.

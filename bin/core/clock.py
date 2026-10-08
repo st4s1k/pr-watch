@@ -29,6 +29,13 @@ def parse_stamp(text):
     return datetime.strptime(text, STAMP).replace(tzinfo=timezone.utc)
 
 
+def failing_since(before, now):
+    """When a read's failures began, for one that failed `now`: the last record's failedAt while it held an error
+    already, else now."""
+    before = before or {}
+    return (before.get("failedAt") if before.get("error") else None) or now
+
+
 def clock():
     """Now, or the tests' clock PR_WATCH_NOW: an ISO stamp, or a file holding one (a running process then
     sees the time move when the test rewrites the file)."""

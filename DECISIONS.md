@@ -2046,3 +2046,9 @@ shipped is in `CHANGELOG.md`.
   read events.log.
   Why: events.log misses merges, approvals with no text, closed PRs, checks going green and your own PRs, so the
   pulse page the maintainer chose (2026-10-08: "B, I want main's CI") cannot be built from it.
+- **Main's own CI is one read per repo at each check, kept with the repo's cards.** The cards' read asks for the check
+  runs on the default branch's newest commit (bin/mainci.py), with the ETag of the last answer: an unchanged main costs
+  no rate. The cards keep it as "mainCi": green, red, running; the failing check and its page; "red since" kept across
+  checks until main is green. The pulse writes "main went red" and "main green again" to pulse.log.
+  Why: the maintainer chose the pulse page with main's CI (2026-10-08: "B, I want main's CI"), whose mockup said
+  "one more GitHub read per repo per check".

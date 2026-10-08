@@ -1,7 +1,8 @@
 """The check's turn (the host's check point): what moved since the last check, from the cards it just wrote, added to
 pulse.log (logfile.py), and what the pulse saw kept for the next check in <state_dir>/pulse/seen.json:
 
-    {"<repo name>": {"prs": {"<number>": moves.seen()}, "gone": {"<number>": moves.seen() and "goneAt"}}}
+    {"<repo name>": {"prs": {"<number>": moves.seen()}, "gone": {"<number>": moves.seen() and "goneAt"},
+                     "main": main's CI as last settled, "red" or "green" (moves.main_settled), or None}}
 
 A repo the pulse has not seen yet (the first check, a repo just added) writes no line: what it finds was there before.
 A repo whose read failed this check keeps what was seen. A PR gone from the list waits in "gone" until its fate is
@@ -63,12 +64,14 @@ def repo_turn(host, repo, cards, before, at, reads):
     before: what was kept of it (None: not seen yet)."""
     if not cards or cards.get("stale") or cards.get("error"):
         return [], before                                 # not read this check: as it was
-    if before is None:                                    # its first sight: the PRs as they are, no line
-        return [], {"prs": moves.compare(at, repo["name"], {}, cards, repo.get("me"))[1], "gone": {}}
+    main_lines, main = moves.main_moved(at, repo["name"], (before or {}).get("main"), cards.get("mainCi"),
+                                        before is None or "main" not in before)
+    if before is None:                                    # its first sight: the PRs and main as they are, no line
+        return [], {"prs": moves.compare(at, repo["name"], {}, cards, repo.get("me"))[1], "gone": {}, "main": main}
     known = dict(before.get("gone") or {}, **(before.get("prs") or {}))   # one that came back is no new PR
     lines, prs, gone = moves.compare(at, repo["name"], known, cards, repo.get("me"))
     closed, waiting, still_open = fates(host, repo, gone, at, reads)
-    return lines + closed, {"prs": dict(prs, **still_open), "gone": waiting}
+    return lines + closed + main_lines, {"prs": dict(prs, **still_open), "gone": waiting, "main": main}
 
 
 def after_check(host, config, state_dir, at):

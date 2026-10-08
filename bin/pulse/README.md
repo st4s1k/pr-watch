@@ -2,7 +2,7 @@
 
 A log of what moved, for the pulse page: at each check of the watcher, each move it finds since the last check is one
 line of `<state_dir>/pulse.log`. Moves: a PR new, pushed, reviewed, approved, merged or closed, its checks gone red,
-or green again after red. Others' PRs and yours alike. Kept 14 days. Nothing on the page shows it yet: the pulse page
+or green again after red; main's own CI gone red, or green again. Others' PRs and yours alike. Kept 14 days. Nothing on the page shows it yet: the pulse page
 will read it through `summary`.
 
 A file of its own, not `events.log`: several parts read `events.log`, and no line here may start a review. A line's
@@ -15,7 +15,8 @@ time is when a check saw the move, not when it happened on GitHub.
 - From the host: `check` (after each check of the watcher), `github.gh` (the read of a gone PR's fate), `report` /
   `recovered` (the Errors panel).
 - The cards the check wrote, `<state_dir>/dashboard-cards.json` (`bin/cardread.py`), with `verdicts` on each PR card,
-  yours too: the cards' read keeps them with this feature's `verdicts`.
+  yours too: the cards' read keeps them with this feature's `verdicts`. And each repo's `mainCi`: main's own CI, read
+  by `bin/mainci.py` (green, red, running; the failing check, since when).
 
 ## What it gives
 
@@ -29,11 +30,13 @@ time is when a check saw the move, not when it happened on GitHub.
 ## The files it owns
 
 - `<state_dir>/pulse.log`: one JSON line per move, oldest first, `{at, repo, pr, kind, who, mine, check}`. `kind`:
-  `new`, `pushed`, `reviewed`, `approved`, `merged`, `closed`, `red`, `green`. `who`: the login that moved (the
-  author for new and pushed, the reviewer, who merged or closed); none for red and green. `mine`: the PR is yours.
-  `check`: the failing check's name, on red only. Lines older than 14 days go.
+  `new`, `pushed`, `reviewed`, `approved`, `merged`, `closed`, `red`, `green`, and for main `main-red` ("main went
+  red") and `main-green` ("main green again"), whose `pr` is none. `who`: the login that moved (the author for new
+  and pushed, the reviewer, who merged or closed); none for red and green. `mine`: the PR is yours. `check`: the
+  failing check's name, on red and main-red only. Lines older than 14 days go.
 - `<state_dir>/pulse/seen.json`: what the last check saw, written whole: `{"<repo>": {"prs": {"<number>": {head,
-  author, mine, ci, verdicts, and missedAt for one the list missed}}, "gone": {"<number>": the same and goneAt}}}`.
+  author, mine, ci, verdicts, and missedAt for one the list missed}}, "gone": {"<number>": the same and goneAt},
+  "main": main's CI as last settled, "red" or "green", or none}}`.
 
 ## How it finds a move
 
@@ -44,6 +47,9 @@ It compares the cards this check wrote with `seen.json`:
   listed: an older one never takes the kept one's place, so it is no move.
 - `red`: its checks settle red (a required check fails). `green`: they settle green after red. Running, amber and
   no checks leave them as they were.
+- `main-red`: main's CI settles red (a check on its newest commit fails). `main-green`: it settles green after red.
+  Running, no checks and a read of main that failed leave it as it was. Main's first sight (a repo just added, the
+  first check after an update) writes no line.
 - A PR gone from the list: one read of its fate (`repos/<repo>/issues/<n>`: merged, who closed it), 20 per check at
   most. Merged or closed is one line. Still open is none: the list missed it (a list at its limit leaves the oldest
   out), so it is kept as listed and is no new PR when it is back; while the list misses it, it is read again once a

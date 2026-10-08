@@ -57,6 +57,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; an item with no parts.
    Confirmed: "yes queue it"
 
+6. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
+   "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
+   `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
+   denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
+   `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
+   ls-files -s runner/ship.py` says 100755.
+
 
 ## Done
 

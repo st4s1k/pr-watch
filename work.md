@@ -44,7 +44,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    cannot read is skipped and never stops the scan. The build ran a fixed copy from its own scratch folder. Test: a
    page whose text colour is a `color-mix()` scans and gets its contrast.
 
-5. **An item built in parts says which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+5. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -53,9 +53,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    from the same WORK.md as reader/shipping.ts sizeKind(). Expected: the title before its colon, then the part and
    what it does: "One look across the app, part 2 of 5: the main page's rows, Reviewing now, the header row and the
    side column", cut at the card's width as today; a shipped part (Check, Push, Release) says its own number, as its
-   commit subject does ("part 1: …"); an item with no parts unchanged. Tests: this item's text while part 2 builds;
-   part 1 at Release; an item with no parts.
-   Confirmed: "yes queue it"
+   commit subject does ("part 1: …"); an item with no parts unchanged. The Queue card too (the maintainer, "how am
+   I supposed to know 1 queue item is 5 builds?"): from the build that splits it, the item's line ends "5 parts · 1
+   shipped" (devboard/hooks/reader/queue.ts, components/QueueList.tsx), shipped counted from the released commits
+   whose subject names a part ("<title before its colon>, part N:"). Tests: this item's text while part 2 builds;
+   part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
+   Confirmed: "yes queue it", "yes add it"
 
 6. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
    "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran

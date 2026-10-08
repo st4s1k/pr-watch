@@ -1,10 +1,10 @@
 // The In flight stage that is stuck (reader/hang.ts's rule), amber: "stuck 3 h 52 min (usually under 1 min) · the
 // watchdog is on it" (the maintainer, 2026-10-08: "yes" to a step far past its usual time showing as stuck). A ship's
-// stage from the ship that runs and the lines since it started; a build from its start line. Never a request to the
-// maintainer: the watchdog acts on it.
+// stage from the ship that runs and the lines since it started; a build from its start line. A Claude session that
+// still writes lines in its <answer>.live is not stuck. Never a request to the maintainer: the watchdog acts on it.
 import type { Building, Ship, Stage } from '../model.ts'
 import { secondsBetween, stamp } from './clock.ts'
-import { hoursMinutes, lastAt, shipStage, stuck, usually, usuals, waits } from './hang.ts'
+import { hoursMinutes, lastAt, newest, shipStage, stuck, usually, usuals, waits, type Steps } from './hang.ts'
 
 export type Stuck = { name: string; since: Date; usual: number }
 
@@ -16,19 +16,20 @@ function started(log: string[]) {
 
 // The stage stuck now: of the ship that runs, else of the build; none that waits on purpose: a Claude session while
 // the sessions are held (a Pause, the network down), a push or release while the other runner holds the ship lock
-// (<theirs>)
+// (<theirs>). <steps>: each of the lane's sessions' newest step, by its label
 export function stuckStage(log: string[], ship: Ship | null, build: Building | null, now: Date, held: boolean,
-  theirs = false): Stuck | null {
+  theirs = false, steps: Steps = new Map()): Stuck | null {
   const u = usuals(log)
   const last = lastAt(log)
   if (ship?.running_secs != null) {
     const r = shipStage(log, new Date(now.getTime() - ship.running_secs * 1000), u)
-    return r && !waits(r, held, theirs) && stuck(now, r.since, last, r.usual) ? { name: r.stage, since: r.since, usual: r.usual }
+    const life = newest(last, r?.session && steps.get(r.session))
+    return r && !waits(r, held, theirs) && stuck(now, r.since, life, r.usual) ? { name: r.stage, since: r.since, usual: r.usual }
       : null
   }
   const since = build && !held ? started(log) : null
   const usual = build?.expected || u.Build
-  return since && stuck(now, since, last, usual) ? { name: 'Build', since, usual } : null
+  return since && stuck(now, since, newest(last, steps.get('build')), usual) ? { name: 'Build', since, usual } : null
 }
 
 // What the watchdog does about it: on it, gave up (left for the maintainer), or not running

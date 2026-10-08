@@ -17,7 +17,10 @@ lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`):
   (`run-queue.sh release` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
   for the lock), never left for the next ship.
 - **Stuck**: a stage or session past three times its usual time, at least 10 min, with no new line from its lane
-  (`devboard/hooks/reader/hang.ts`, the board's rule too). The usual times come from the last ships and builds in
+  (`devboard/hooks/reader/hang.ts`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is
+  stuck only when its steps stop too: the newest step in its `<answer>.live` (live.py's) is a sign of life, as a line
+  is. A build that reviews its diff writes no line for 20 min, but a step every minute (three false alarms on
+  2026-10-08, each a doctor spent). The usual times come from the last ships and builds in
   queue.log: a ship's Check (its build's READY to "parses"), a fix session, Push, Release, a build, the tests job's
   suite, a triage; a health check (runner/health.py) running past 10 min. A ship's stage comes from its process
   (`node cli.mjs ship <sha>`) and the lines since it started. No hang: a push that waits for GitHub, a fix session cut by the
@@ -26,7 +29,8 @@ lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`):
   fix, a rebase, a triage) while the sessions are held (a Pause, the health check red). One doctor session gets the
   lane's processes and ends the hung one; still stuck after it, the lane restarts (a ship that hung ships first:
   `FIRST=<sha>`; nothing built is lost; a STOP file asked for stays). One hang gets one doctor, known by its ship's
-  process or its line's time (`state/.watchdog-stuck`); the next ship of the same commit is another.
+  process or its line's time (`state/.watchdog-stuck`); the next ship of the same commit is another, and so is a
+  session that went on after its doctor and stops again.
 - **Gone with no word**: a lane it saw running (`state/.watchdog-up`) whose tmux session ended while its newest line of
   its own is no stop (the steps under a stop, a doctor's push after it, do not count) starts again, no doctor. One
   turned off by `stop-tests`, `stop-errors` or `unwatch` (`state/.off-<tmux>`, gone at `start`) or in a planned restart

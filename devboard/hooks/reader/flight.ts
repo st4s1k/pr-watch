@@ -3,6 +3,7 @@
 // that the item's scripts parse; the full suite runs in the tests job, on each release.
 import type { Building, Flight, Rerun, Releasing, Ship, Stage, Testing } from '../model.ts'
 import { hm, plusMinutes, round, secondsBetween, stamp } from './clock.ts'
+import { stepsBy } from './hang.ts'
 import type { Io } from './io.ts'
 import { startItem } from './lanes.ts'
 import { CHECKED, medians, nextVersion, PUSHED, sizeKind } from './shipping.ts'
@@ -12,10 +13,14 @@ import { plain } from './text.ts'
 export type FlightInput = {
   testing: Testing | null; building: Building | null; ship: Ship | null; rerunning: Rerun | null; releasing: Releasing | null
   waiting: string | null; runner: { running: boolean; stopping?: boolean }; queue?: { next?: { title: string }[] } | null
-  sessions?: { runner: { label: string; lane?: string }[] } | null; lane?: string; folder?: string; build_minutes?: number
+  sessions?: { runner: { label: string; lane?: string; steps?: string[] }[] } | null; lane?: string; folder?: string
+  build_minutes?: number
   held?: boolean; watched?: boolean                 // the Claude sessions are held (a pause); the watchdog runs
   gaveUp?: boolean; theirLock?: boolean             // it gave up on a stuck stage here; the other runner holds the ship lock
 }
+
+// This lane's runner sessions (the feature runner's lane is '')
+const ownSessions = (d: FlightInput) => (d.sessions?.runner || []).filter((r) => (r.lane || '') === (d.lane || ''))
 
 // The Check stage of an item handed to its check: that its scripts parse (seconds); an item checked before 2026-10-06
 // shows its full suite, as it ran then
@@ -69,7 +74,7 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   const built = from && to ? round(secondsBetween(from, to) / 60) : null
   const stages: Stage[] = [{ name: 'Build', state: 'done', value: built !== null ? String(built) : '✓', unit: built !== null ? 'min' : '',
     detail: from && to ? hm(from) + ' – ' + hm(to) + ' · ready' : 'ready', weight: built || d.build_minutes || 30 }]
-  const fixing = (d.sessions?.runner || []).some((r) => r.label === 'fix' && (r.lane || '') === (d.lane || ''))
+  const fixing = ownSessions(d).some((r) => r.label === 'fix')
   stages.push(checkStage(t, rerun, s, fixing, now))
   const [kind, version] = await nextVersion(io, sha)
   const p = s?.push || 'waits'
@@ -114,7 +119,8 @@ export async function flight(io: Io, log: string[], d: FlightInput): Promise<Fli
   const isShipping = !!((t || s) && (t || rerun || (s && !s.parked && !(s.check === 'done' && s.push === 'done' && s.release === 'done'))))
   if (!isShipping && !b) return null
   const subject = isShipping ? await shipped(io, log, d, push, release) : building(b!, io.now, push, release)
-  const stuck = stuckStage(log, isShipping ? s : null, isShipping ? null : b, io.now, !!d.held, !!d.theirLock)
+  const steps = stepsBy(ownSessions(d).map((r) => ({ label: r.label, steps: r.steps || [] })), io.now)   // signs of life
+  const stuck = stuckStage(log, isShipping ? s : null, isShipping ? null : b, io.now, !!d.held, !!d.theirLock, steps)
   if (stuck) markStuck(subject.stages, stuck, io.now, d.watched === false ? 'off' : d.gaveUp ? 'gaveUp' : 'on')
   const [size, kind] = await sizeKind(io, subject.item, subject.commit, d.folder || 'pr-watch-dev')
   let next: Flight['next'] = null

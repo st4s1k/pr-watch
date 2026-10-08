@@ -72,14 +72,26 @@ export function underJob(pid: string, table: Proc[]) {
   return false
 }
 
+const LIVE = /live\.py (\S+) (\S+)$/                // live.py <answer file> <label>, beside each runner session
+
 // Each runner session's label (build, fix, doctor, triage), by the pid of its parent: live.py beside claude names it
 export function labels(table: Proc[]) {
   const named = new Map<string, string>()
   for (const p of table) {
-    const m = /live\.py (\S+) (\S+)$/.exec(p.command)
+    const m = LIVE.exec(p.command)
     if (m) named.set(p.ppid, m[2]!)
   }
   return named
+}
+
+// The runner sessions among <pids>: each one's answer file (its steps beside it, in <answer>.live) and its label
+export function sessionsIn(table: Proc[], pids: Set<string>) {
+  const found: { answer: string; label: string }[] = []
+  for (const p of table) {
+    const m = pids.has(p.pid) ? LIVE.exec(p.command) : null
+    if (m) found.push({ answer: m[1]!, label: m[2]! })
+  }
+  return found
 }
 
 // A ship that runs (node cli.mjs ship <sha>, beside the next build) among <pids>: its commit, how long it runs, its pid

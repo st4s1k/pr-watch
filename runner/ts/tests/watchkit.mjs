@@ -1,7 +1,7 @@
 // A made-up world for the watchdog (runner/ts/watchdog.ts, doctor.ts, trouble.ts): the switches' world (controlkit.mjs)
 // with queue.log's lines, the processes and the tmux panes, the doctors' results one a session, Stop at a given look,
-// its code's stamp, and what it started and said in lists.
-import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+// its code's stamp, its sessions' steps, and what it started and said in lists.
+import { hm, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { controlWorld } from './controlkit.mjs'
 
 export const NOW = 1_800_000_000                    // seconds since 1970: the watchdog's clock
@@ -10,12 +10,15 @@ const LINE_AT = (secondsAgo) => ymdhm(new Date((NOW - secondsAgo) * 1000))
 // A queue.log line written <minutes> before now
 export const ago = (minutes, words) => `${LINE_AT(minutes * 60)} ${words}`
 
+// A session's step, as live.py writes it in <answer>.live, <minutes> before now
+export const step = (minutes, words) => `${hm(new Date((NOW - minutes * 60) * 1000))} ${words}`
+
 // A process: its pid, its parent, how long it runs (minutes), its command
 export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes * 60, command })
 
 // <results>: the doctors' ends, one a session ({ result, limited }, or a function of the world); <stopAt>: Stop at
-// that look; <panes>: each tmux session's pane pids
-export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, ...opts } = {}) {
+// that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer file
+export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, ...opts } = {}) {
   const w = controlWorld(opts)
   return Object.assign(w, {
     logLines: lines, procs, results, codeNow: 'v1', looks: 0, tasks: [], prompts: [], napped: [], restarts: 0,
@@ -37,6 +40,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     table: () => w.procs,
     panes: (name) => panes[name] ?? [],
     held: () => held,
+    steps: (answer) => steps[answer] ?? '',
     code: () => w.codeNow,
     again: () => w.restarts++,
   })

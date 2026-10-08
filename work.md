@@ -107,7 +107,34 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
    card drops the last parts, never wraps.
 
-9. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+9. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+   2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
+   top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
+   "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
+   sketch. Item 8 makes Usage about 4 lines shorter, so the hole would grow to about 8.
+
+   ```
+   ┌ IN FLIGHT ──────────────────┐ ┌ TESTS JOB ──────┐
+   │                             │ └─────────────────┘
+   │                             │ ┌ USAGE ──────────┐
+   └─────────────────────────────┘ │                 │
+   ┌ BUGS IN FLIGHT ─────────────┐ └─────────────────┘
+   │                             │ ┌ RELEASED ───────┐
+   │                             │ │ v1.122.14  …    │
+   └─────────────────────────────┘ └─────────────────┘
+   ┌ QUEUE ─────────┐ ┌ BUGS ────────────────────────┐
+   ┌ WAITING ────────────────────────────────────────┐
+   ```
+
+   Where: devboard/hooks/components/Board.tsx wideRows (the side Stack, row-lists), Released.tsx, lists.ts (released
+   rows: 3). Expected, wide: the side column is Tests job, Usage, Released; Released shows as many releases as reach
+   the bottom of the left column (In flight and Bugs in flight, with what they show now), never fewer than 3, no blank
+   rows; its ▲ ▼ and the scroll (clampTop, the wheel, the keys) use that count. Waiting alone across the full width
+   under Queue and Bugs. Narrow: one column as today. Item 10 (the queue dropdowns, "fit") counts rows the same way:
+   whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
+   gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
+
+10. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and

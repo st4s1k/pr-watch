@@ -32,6 +32,7 @@ export const board = {
   checking: false,                     // a read that asks GitHub runs now
   ticks: 0,
   nowMs: 0,                            // the clock at the last tick, for what is drawn
+  planned: {} as Record<string, string[]>,   // story key → planning steps seen in a session (planning.ts); in $.store
 }
 
 export const jira = {
@@ -61,6 +62,7 @@ export const talk = {
 // buttons and fields reach it through its own ui.press and ui.input hooks, matched by element key.
 export const wire = {
   io: null as Io | null,                                   // facts.ts: the reader's way out, through $
+  refresh: (): void => {},                                 // register.tsx: read the board again (a planning step was seen)
   pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view
   keepPick: async (): Promise<void> => {},                 // register.tsx: keep the story shown now as the pick, name the session
   refreshJira: (): void => {},                             // jira.ts: read Jira again (a story was picked)

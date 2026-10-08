@@ -122,9 +122,10 @@ const stamp = (ms: number) => {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
-// Steps 1–6 from the story folder: the exports, a briefing, WORK.md and its sections
-export async function planning(facts: Facts, folder: string, storyKey: string, workText: string, work: Work | null, started: boolean):
-  Promise<{ done: boolean; steps: Step[] }> {
+// Steps 1–6 from the story folder: the exports, a briefing, WORK.md and its sections; and the steps a session was seen
+// doing (`seen`, planning.ts). A brief not written is skipped once a later step is done.
+export async function planning(facts: Facts, folder: string, storyKey: string, workText: string, work: Work | null, started: boolean,
+  seen: readonly string[] = []): Promise<{ done: boolean; steps: Step[] }> {
   const names = new Set(((await facts.list(folder)) || []).map((e) => e.name))
   const have = (f: string) => names.has(f)
   const secs = work?.sections || []
@@ -139,11 +140,15 @@ export async function planning(facts: Facts, folder: string, storyKey: string, w
   const briefed = have('BRIEFING.md')
   const steps: Step[] = [
     { name: 'Read', state: have(storyKey + '.xml') ? 'done' : 'todo', fact: synced ? `${xmls.length} XML exports, synced ${synced}` : 'No export yet. Run the jira-ticket skill.' },
-    { name: 'Brief', state: briefed || started ? 'done' : 'todo', fact: briefed ? 'BRIEFING.md' : started ? 'skipped' : 'only when the ticket is not obvious' },
-    { name: 'Architecture', state: /architecture checked/i.test(workText) || briefed || started ? 'done' : 'todo', fact: '' },
+    { name: 'Brief', state: briefed || started || seen.includes('Brief') ? 'done' : 'todo',
+      fact: briefed ? 'BRIEFING.md' : started ? 'skipped' : seen.includes('Brief') ? 'briefing' : 'only when the ticket is not obvious' },
+    { name: 'Architecture', state: /architecture checked/i.test(workText) || briefed || started || seen.includes('Architecture') ? 'done' : 'todo',
+      fact: seen.includes('Architecture') && !/architecture checked/i.test(workText) ? 'checked' : '' },
     { name: 'Survey', state: /already in the repo|\bsurvey\b/i.test(workText) || briefed || started ? 'done' : 'todo', fact: '' },
     { name: 'Order', state: secs.some((x) => x.toLowerCase().includes('build order')) || started ? 'done' : 'todo', fact: 'WORK.md build order' },
     { name: 'WORK.md', state: work && has('done') && has('todo') ? 'done' : 'todo', fact: work ? 'Done, In progress, Todo' : 'not written yet' },
   ]
+  const brief = steps[1]!
+  if (brief.state === 'todo' && steps.slice(2).some((s) => s.state === 'done')) Object.assign(brief, { state: 'done', fact: 'skipped' })
   return { done: steps.every((s) => s.state === 'done'), steps }
 }

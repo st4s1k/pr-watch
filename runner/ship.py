@@ -7,11 +7,13 @@
              and renumbers that list (queuefile.remove; on 2026-10-08 a bug runner's item was in the Bugs, not read
              here); refuses, writing nothing, when no item has that title, or when the item names a mockup and the
              build has no side-by-side picture in tests/looks/ (lookcheck.py)
---in-progress replaces the body of "## In progress" with TEXT"""
+--in-progress sets only this runner's own line of "## In progress" to TEXT: "Next bug: TEXT" from ../pr-watch-bugs (the
+             bug runner's build folder), "Next: TEXT" from any other; the other line and the rest stay (nextline.py)"""
 import re
 import sys
 
 import lookcheck
+import nextline
 import queuefile
 import writingcheck
 
@@ -80,8 +82,7 @@ def main():
         open(path, 'w').write(text)
     if work is not None:
         if '--in-progress' in opts:
-            work = re.sub(r'(## In progress\n\n).*?(\n\*\*Live install state|\n## )',
-                          lambda m: m.group(1) + opts['--in-progress'].strip() + '\n' + m.group(2), work, count=1, flags=re.S)
+            work = nextline.set_next(work, wt, opts['--in-progress'])
         open(f'{wt}/WORK.md', 'w').write(work)
 
 

@@ -555,11 +555,11 @@ class Pages(unittest.TestCase):
         self.assertEqual({tuple(line) for line in page.js(lines)}, {(False, False, "")}, "on again: as they were")
         self.assertEqual(page.errors(), [])
 
-    def test_on_a_phone_the_title_then_the_buttons_then_the_status_then_the_control_bar(self):
+    def test_on_a_phone_the_title_then_the_buttons_then_the_status_then_check_now(self):
         """The maintainer: "on mobile Title > buttons > status > control bar", "buttons aligned to the right", the
-        version in the top right corner on the title's row. At 390 px: the title, the header's buttons on one row at
-        the right edge, the status across the width, the control bar on one row; no sideways scroll; the picker's menu
-        inside the screen."""
+        version in the top right corner on the title's row. At 390 px: the title, the header's buttons and Power on
+        one row at the right edge, the status across the width, Check now and the picker on one row; no sideways
+        scroll; the picker's menu inside the screen."""
         page = self.page()
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": False})
         page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
@@ -567,9 +567,9 @@ class Pages(unittest.TestCase):
                        " t = r(document.querySelector('header .titlebox')), v = r($('versionBtn')), g = r($('gearBtn')),"
                        " c = r($('chip')), bar = r($('controls')), run = r($('runBtn'));"
                        " return {version: Math.abs(v.top - t.top) < 12 && Math.round(h.right - v.right) === 0 && v.left >= r($('title')).right,"
-                       " buttons: ['themeBtn', 'bellBtn', 'gearBtn'].every(id => Math.abs(r($(id)).top - g.top) < 2) && g.top >= t.bottom,"
-                       " right: Math.round(h.right - g.right) === 0, status: c.top >= g.bottom && Math.round(c.width) === Math.round(h.width),"
-                       " bar: bar.top >= c.bottom && ['everyBtn', 'powerBtn'].every(id => Math.abs(r($(id)).top - run.top) < 2),"
+                       " buttons: ['themeBtn', 'bellBtn', 'powerBtn'].every(id => Math.abs(r($(id)).top - g.top) < 2) && g.top >= t.bottom,"
+                       " right: Math.round(h.right - r($('powerBtn')).right) === 0, status: c.top >= g.bottom && Math.round(c.width) === Math.round(h.width),"
+                       " bar: bar.top >= c.bottom && Math.abs(r($('everyBtn')).top - run.top) < 2,"
                        " scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth}; })()")
         self.assertEqual(laid, {"version": True, "buttons": True, "right": True, "status": True, "bar": True, "scroll": 0})
         page.click("#everyBtn")
@@ -1997,18 +1997,20 @@ class Pages(unittest.TestCase):
              "2026-09-22T05:41:00Z", "2026-09-21T05:41:00Z", "2026-09-29T00:00:00Z", "2026-10-02T00:00:00Z",
              "2025-12-31T05:41:00Z"]
 
-    def test_each_card_names_its_author_under_the_title(self):
-        """The maintainer: "I don't like how names are displayed ... github handles this better". The title line holds
-        the repo tag, the title and the actions, never the author; a small line under it says "#215 by Lena Kim"
-        (the login when there is no name, the login on hover). Recent ends its time line with the name, unless its text
-        names them already. A quiet row the same. At 390 px nothing runs off."""
+    def test_each_row_names_its_repo_and_author_under_the_title(self):
+        """The maintainer: "I don't like how names are displayed ... github handles this better", then look A
+        (mockups/redesign-rows: "I'd go with A"). A PR's row holds its title alone on the first line; a small line
+        under it says "web #81 by Lena Kim" (the repo first, the login when there is no name, the login on
+        hover), then its notes ("· review: auto"). Recent ends its time line with the name, unless its text names
+        them already. A quiet row the same. At 390 px nothing runs off."""
         page = self.page()
-        line = "(c => [c.querySelector(':scope > .byline').textContent, c.querySelector(':scope > .byline').title])(document.getElementById('pr-{}'))"
+        line = ("(c => [c.querySelector('.pwhat > .byline').textContent.split(' · ')[0], c.querySelector('.pwhat > .byline').title,"
+                " c.querySelector('.byline .repo').textContent])(document.getElementById('pr-{}'))")
         self.assertEqual([page.js(line.format("web-81")), page.js(line.format("api-214"))],
-                         [["#81 by Lena Kim", "lena"], ["#214 by mia", "mia"]])
-        self.assertEqual(page.js("[...document.querySelectorAll('.card .top')].filter(t => /Lena|James|mia|#\\d/.test(t.textContent)).length"), 0,
-                         "the title line holds neither the author nor the number")
-        self.assertEqual(page.js("[...document.querySelectorAll('.card')].filter(c => c.querySelector('.top').nextElementSibling !== c.querySelector(':scope > .byline')).length"), 0,
+                         [["web #81 by Lena Kim", "lena", "web"], ["api #214 by mia", "mia", "api"]])
+        self.assertEqual(page.js("[...document.querySelectorAll('.prow .title')].filter(t => /Lena|James|mia|#\\d|^(api|web)/.test(t.textContent)).length"), 0,
+                         "the title line holds neither the author, the number nor the repo")
+        self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat')].filter(w => w.querySelector('.title').nextElementSibling !== w.querySelector('.byline')).length"), 0,
                          "the line comes right under the title")
         rows = page.js("""(() => { const at = new Date().toISOString(); state.timeline = [
             {kind: "new", repo: "web", number: 81, short: "web #81: new PR by Lena Kim", at, author: {login: "lena", name: "Lena Kim", said: true}},
@@ -2023,15 +2025,89 @@ class Pages(unittest.TestCase):
         self.assertEqual(rows[1][2], "james")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 81) p.title = 'Move the footer under the fold and keep it there on every page'; })); render(); 0")
-        self.assertEqual(page.js("[...document.querySelectorAll('.card .top, .card > .byline')].filter(t => t.scrollWidth > t.clientWidth"
+        self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat, .card .pstate')].filter(t => t.scrollWidth > t.clientWidth"
                                  " || t.getBoundingClientRect().right > t.closest('.card').getBoundingClientRect().right).length"), 0,
-                         "no title line runs off its card")
+                         "no title line runs off its row")
         page.js("quietOpen = true; render(); 0")            # approved and drafts: api #203 by mia, #212 by james
-        self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row')].map(r => [r.querySelector('.head a').textContent.includes('James') || r.querySelector('.head a').textContent.includes('mia'),"
+        self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row')].map(r => [r.querySelector('.title').textContent.includes('James') || r.querySelector('.title').textContent.includes('mia'),"
                                         " r.querySelector('.byline').textContent, r.querySelector('.byline').title])")),
-                         [[False, "#203 by mia", "mia"], [False, "#212 by James Okafor", "james"]], "a quiet row names its author under its title too")
+                         [[False, "api #203 by mia", "mia"], [False, "api #212 by James Okafor", "james"]], "a quiet row names its repo and author under its title too")
         self.assertEqual(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), True)
         page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
+    def test_each_band_is_one_surface_and_each_pr_a_row(self):
+        """Look A (mockups/redesign-rows; the maintainer, 2026-10-08: "I'd go with A"): a band is one surface with its
+        heading inside; its PRs are rows on it, split by a faint line, with no coloured edge and no box of their own.
+        A row has three columns: the title, the state with its mark, the time. The mark says whose move it is: an
+        amber dot for you, a blue one while reviewing, a red diamond for the author to fix, a hollow ring waiting.
+        A card's buttons are plain links on the row, with no darker strip around them (the maintainer: "hope this
+        stupid dark card/line will go away")."""
+        page = self.page()
+        band = ("(b => { const s = getComputedStyle(b), h = b.querySelector(':scope > h2').getBoundingClientRect(),"
+                " r = b.getBoundingClientRect(); return [s.backgroundColor !== 'rgba(0, 0, 0, 0)', s.borderTopLeftRadius,"
+                " h.top > r.top && h.left > r.left]; })(document.querySelector('#prs > .band.me'))")
+        self.assertEqual(page.js(band), [True, "14px", True], "a surface, its heading inside")
+        rows = ("[...document.querySelectorAll('#prs > .band > .card:not(.lit, .onround)')].map(c => { const s = getComputedStyle(c);"
+                " return [s.backgroundColor, s.borderLeftWidth, s.boxShadow]; })")
+        self.assertEqual({tuple(r) for r in page.js(rows)}, {("rgba(0, 0, 0, 0)", "0px", "none")}, "rows, no box, no edge")
+        lit = ("(c => { c.classList.add('lit'); const s = getComputedStyle(c), seen = [s.boxShadow !== 'none', s.backgroundColor !== 'rgba(0, 0, 0, 0)'];"
+               " c.classList.remove('lit'); return seen; })(document.getElementById('pr-web-77'))")
+        self.assertEqual(page.js(lit), [True, True], "a lit row (a link's, Next's) keeps its blue edge and wash (ui/cardfocus/)")
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('#prs > .band.author > .card + .card'), '::before').height"),
+                         "1px", "a faint line between two rows")
+        columns = "getComputedStyle(document.querySelector('#pr-web-80 .prow')).gridTemplateColumns.split(' ').length"
+        self.assertEqual(page.js(columns), 3)
+        marks = ("['api-209', 'api-214', 'web-80', 'web-77'].map(id => [...document.querySelector(`#pr-${id} .pstate`).classList]"
+                 ".find(c => c.startsWith('m-')))")
+        self.assertEqual(page.js(marks), ["m-you", "m-run", "m-fix", "m-idle"])
+        self.assertEqual(page.js("[document.querySelector('#pr-web-80 .why').textContent, !!document.querySelector('#pr-web-80 .ptime .age[data-age]'),"
+                                 " [...document.querySelectorAll('#pr-web-80 .pstate .pill')].length > 0]"),
+                         ["Author must fix: changes requested by anna", True, True], "the state's words, the time, the facts under them")
+        bar = "(b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).borderTopWidth])(document.querySelector('#prs .cardbar'))"
+        self.assertEqual(page.js(bar), ["rgba(0, 0, 0, 0)", "0px"], "the buttons on the row's own surface")
+        self.assertEqual(page.errors(), [])
+
+    def test_reviewing_now_writes_its_step_large_over_one_bar(self):
+        """Look A: Reviewing now is the one bold place, a faint blue wash on its band; the step the review is at,
+        written large in the title font, over one bar of the five stages, the running Review split in its six steps,
+        the current one lit; what it waits for on a line of its own under them."""
+        page = self.page()
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 214) { p.liveLock = true; p.lock = Object.assign({},"
+                " p.lock, {step: 4, of: 6, name: 'Find', detail: 'looking for problems in 12 files', waiting: 'the verify checks'}); } }));"
+                " renderPrs(); 0")
+        drawn = ("(c => [c.querySelector('.bigstep').textContent, getComputedStyle(c.querySelector('.bigstep')).fontFamily.startsWith('\"Ubuntu Sans\"'),"
+                 " [...c.querySelectorAll('.rail > li')].map(l => l.className), c.querySelectorAll('.rail .split .bar i').length,"
+                 " c.querySelectorAll('.rail .split .bar i.now').length, c.querySelector('.rail .split small').textContent,"
+                 " c.querySelector('.lockbox .waiting').textContent,"
+                 " getComputedStyle(c.closest('.band')).backgroundImage.startsWith('radial-gradient')])(document.getElementById('pr-api-214'))")
+        self.assertEqual(page.js(drawn), ["Looking for problems in 12 files", True,
+                                          ["stg done", "stg done", "stg done", "stg now split", "stg wait"], 6, 1,
+                                          "Find, step 4 of 6", "Waiting for: the verify checks", True])
+        self.assertEqual(page.js("document.querySelectorAll('#pr-api-214 .api').length"), 0, "the bar, not the stage line")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_side_column_is_three_surfaces_with_the_count_and_the_pages_on_their_headings(self):
+        """Look A: Review queue, Repos and Recent are each one surface, the heading inside; the queue's workers a
+        − 1 + stepper; Repos counts its repos on its heading, Auto review at its right; each repo's switch at the
+        right of its row, its words gone (the heading's say it); Recent pages with ‹ 1 2 › on its heading."""
+        page = self.page()
+        surfaces = ("[...document.querySelectorAll('.side > section')].map(s => [s.classList.contains('sec'),"
+                    " getComputedStyle(s).backgroundColor !== 'rgba(0, 0, 0, 0)', !!s.querySelector('h2')])")
+        self.assertEqual(page.js(surfaces), [[True, True, True]] * 3)
+        self.assertEqual(page.js("[$('reposCount').textContent, String(document.querySelectorAll('#repoList .repo-line').length)]"),
+                         ["2", "2"], "Repos counts its repos on its heading")
+        self.assertEqual(page.js("[...document.querySelectorAll('#repoList .repo-line .switch')].map(l => l.textContent.trim())"),
+                         ["?", "?"], "each repo's switch and its ?, no words")
+        right = ("(l => Math.round(l.closest('.repo-line').getBoundingClientRect().right - l.querySelector('.track').getBoundingClientRect().right))"
+                 "(document.querySelector('#repoList .switch'))")
+        self.assertEqual(page.js(right), 18, "the switch at the row's right, at the section's inner edge")
+        page.js("state.timeline = Array.from({length: 7}, (_, i) => ({kind: 'push', text: `web #${i}: new push`, at: new Date().toISOString()}));"
+                " recentPage = 1; renderTimeline(); 0")
+        pager = ("[$('pager').parentElement.className, [...$('pager').querySelectorAll('button')].map(b => [b.textContent, b.getAttribute('aria-label')]),"
+                 " $('pager').getBoundingClientRect().top < document.querySelector('.sechead h2').getBoundingClientRect().bottom]")
+        self.assertEqual(page.js(pager), ["sechead", [["‹", "Previous page"], ["1", "Page 1 of 2"], ["2", "Page 2 of 2"],
+                                                      ["›", "Next page"]], True], "on Recent's heading")
         self.assertEqual(page.errors(), [])
 
     def test_nothing_runs_off_the_side_at_phone_width(self):
@@ -2550,8 +2626,8 @@ class Pages(unittest.TestCase):
         shown = "[$('pmFrom').value, $('pmTo').value, ($('autoSw').title.match(/waits until .*/) || [''])[0]]"
         self.assertEqual(page.js("[[...$('controls').querySelectorAll('input')].every(i => $('everyMenu').contains(i)), $('everyMenu').contains($('pmFrom')),"
                                  " [...$('controls').children].map(e => e.id || e.className)]"),
-                         [True, True, ["runBtn", "sep", "everyPick", "sep powsep", "powerBtn"]],
-                         "the bar: Check now, the picker, Power; the hours are in the picker's menu")
+                         [True, True, ["runBtn", "everyPick"]],
+                         "the header: Check now, the picker; the hours are in the picker's menu")
         self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').classList.contains('night'), !!$('everyBtn').querySelector('svg.moon')]"),
                          ["every 1h", True, False], "outside the hours: the after-hours interval, plain, in a night tint")
         self.assertIn("After hours until tomorrow 08:00", page.js("$('everyBtn').title"))
@@ -5471,8 +5547,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(menu[1][1], "The review is done; this ends its session early. Nothing changes on GitHub.",
                          "End session, not Close: Close read like closing the PR")
         self.assertIn("tmux pr-watch-web-77", menu[0][1], "the session's name on Open terminal's hover")
-        self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .pills').textContent"))
-        self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .pills').textContent"))
+        self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .byline').textContent"))
+        self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .byline').textContent"))
         path = os.path.join(box.state, "background", "sessions.json")
         with open(path) as source:
             sessions = json.load(source)
@@ -5569,20 +5645,22 @@ class Pages(unittest.TestCase):
             json.dump({name: {"name": name, "repo": "api", "pr": 209, "session": "s-209", "limit": 30, "stay": 30,
                               "startedAt": at}}, out)
         box_text = "(b => b && [b.querySelector('.what').textContent, [...b.querySelectorAll('.meta')].map(e => e.textContent)," \
-                   " (b.querySelector('.waiting') || {}).textContent || ''])(document.querySelector('#pr-api-209.reviewing .lockbox'))"
+                   " (b.querySelector('.waiting') || {}).textContent || '', (b.querySelector('.bigstep') || {}).textContent || ''])" \
+                   "(document.querySelector('#pr-api-209.reviewing .lockbox'))"
         # drawn by the read the pass's start asked for; no read left running, the page knows the pass: from here on
         # reads are held (one asked before is not drawn) and only the stream's patch can move the card
-        what, meta, waiting = page.wait(f"(r => r && (held = true, asked = 0, r))(loads === loaded"
-                                        f" && (state.background.running || []).includes('api#209') && {box_text})")
+        what, meta, waiting, big = page.wait(f"(r => r && (held = true, asked = 0, r))(loads === loaded"
+                                             f" && (state.background.running || []).includes('api#209') && {box_text})")
         self.assertEqual(what, "Reviewing · 3/6 Code")
-        self.assertIn("reading the code, 9 of 19 files · 15 actions", meta)
+        self.assertEqual(big, "Reading the code, 9 of 19 files", "the step written large over the stages' bar")
+        self.assertIn("15 actions", meta)
         self.assertEqual(waiting, "")
         with open(os.path.join(own, "status"), "w") as out:   # the next step: no count until the lock has one
             out.write("4 looking for problems\nthe architecture check\n")
-        what, meta, waiting = page.wait(f"(r => r && r[0] !== {json.dumps(what)} && r)({box_text})")
+        what, meta, waiting, big = page.wait(f"(r => r && r[0] !== {json.dumps(what)} && r)({box_text})")
         self.assertEqual((what, waiting), ("Reviewing · 4/6 Find", "Waiting for: the architecture check"))
         self.assertEqual(page.js("asked"), 0, "the status file's event redraws the card, no read of the page")
-        self.assertIn("looking for problems", meta)
+        self.assertEqual(big, "Looking for problems")
         self.assertEqual(page.errors(), [])
 
     def test_a_read_asked_before_the_stream_moved_a_card_reads_again(self):
@@ -5630,7 +5708,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          said)
         refused = "(document.querySelector('#pr-api-215 .bgline.refused') || {}).textContent"
-        note = "document.querySelector('#pr-api-215 .pills .note').textContent"
+        note = "document.querySelector('#pr-api-215 .byline .note').textContent"
         self.assertEqual(page.wait(refused), said[10:], "the card says why, under its title")
         page.js("state.seen = true; load()")
         self.assertEqual(page.wait(f"!state.seen && {refused}"), said[10:], "a new status: nothing changed, it stays")
@@ -5655,19 +5733,19 @@ class Pages(unittest.TestCase):
         just = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         box.put_state("background/queue.json", [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just}])  # 209 waits in line
         page.js("load()")
-        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
+        page.wait("(document.querySelector('#pr-api-209 .byline .note') || {}).textContent === 'review: next in the background'")
         self.assertEqual(page.js("[...document.querySelectorAll('[data-revnow]')].map(b => b.textContent)"), ["Go first"] + ["Review now"] * 3,
                          "a card already in line: Go first")
         waited = (datetime.now(timezone.utc) - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
         box.put_state("background/queue.json",   # in line 20 min: it goes first
                       [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just, "since": waited}])
         page.js("load()")
-        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
+        page.wait("(document.querySelector('#pr-api-209 .byline .note') || {}).textContent === "
                   "'review: next in the background · waited 20 min, goes first'")
         box.put_state("background/queue.json",   # 209's event waits for the hours
                       [{"repo": "api", "pr": 209, "lines": 291, "why": "hours", "at": "2026-09-25T22:00:00Z"}])
         page.js("load()")
-        page.wait("((document.querySelector('#pr-api-209 .pills .note') || {}).textContent || '').startsWith('review: at ')")
+        page.wait("((document.querySelector('#pr-api-209 .byline .note') || {}).textContent || '').startsWith('review: at ')")
         self.assertEqual(page.js(buttons), ["pr-api-209", "pr-web-80", "pr-web-77", "pr-web-81"], "Review now does not wait for the hours")
         box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))   # 209's last event 2 min ago
         last = datetime.now(timezone.utc) - timedelta(minutes=2, seconds=5)
@@ -5675,9 +5753,9 @@ class Pages(unittest.TestCase):
                                                  "wait": {"since": last.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}])
         page.js("load()")
         by = (last + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
+        page.wait("(document.querySelector('#pr-api-209 .byline .note') || {}).textContent === "
                   f"'waits: 2 of your 3 comments unanswered · starts by ' + when('{by}') + ' at the latest'")
-        self.assertRegex(page.js("document.querySelector('#pr-api-209 .pills .note').textContent"), r"starts by " + NEAR + r" at")
+        self.assertRegex(page.js("document.querySelector('#pr-api-209 .byline .note').textContent"), r"starts by " + NEAR + r" at")
         self.assertEqual(page.js(buttons), ["pr-api-209", "pr-web-80", "pr-web-77", "pr-web-81"], "Review now does not wait for the author")
         self.assertEqual(page.js(f"quietText('{by}', 1, 1)"), page.js(f"'waits: your comment unanswered · starts by ' + when('{by}') + ' at the latest'"))
         manual = f"(was => {{ state.watcher.interval = 0; const t = quietText('{by}', 2, 3); state.watcher.interval = was; return t; }})(state.watcher.interval)"
@@ -5686,7 +5764,7 @@ class Pages(unittest.TestCase):
         box.put_state("background/queue.json", [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": soon.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                                  "wait": {"since": soon.strftime("%Y-%m-%dT%H:%M:%SZ"), "unanswered": 2, "open": 3}}])
         page.js("load()")                                 # the page's clock moves it, also between two reads
-        page.wait("document.querySelector('#pr-api-209 .pills .note').textContent === 'review: next in the background'")
+        page.wait("document.querySelector('#pr-api-209 .byline .note').textContent === 'review: next in the background'")
         box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         page.js("load()")
         page.wait("state.background && state.background.active === false")
@@ -5868,7 +5946,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait(f"!window.before && document.getElementById('pr-api-215') && {line}"),
                          "Review queued · starts after api #209")
         self.assertEqual(page.js(button), ["Queued", True])
-        notes = "[...document.querySelectorAll('#pr-api-215 .pills .note')].map(n => n.textContent)"
+        notes = "[...document.querySelectorAll('#pr-api-215 .byline .note')].map(n => n.textContent)"
         outside = ("state.autoReview.hours = {active: false, from: '08:00'}; allPrs().find(p => p.number === 215)"
                    ".review = {auto: false, text: 'notify only (outside 08:00–23:00)'}")
         for change, said in ((outside, "Review queued · starts after api #209"),):   # the hours never hold it
@@ -6735,7 +6813,7 @@ class Pages(unittest.TestCase):
                    "waits until tomorrow 08:00": "[true, 'waits until tomorrow 08:00']"}
 
     def rows_at(self, page, width):
-        """The control bar, the tab bar and the links in a window that wide, each as its lines top to bottom: a line
+        """Check now with the picker, the tab bar and the links in a window that wide, each as its lines top to bottom: a line
         is the visible items whose middles are level within 2 px, by id, data-action or class, each with its [left,
         right]. Returns them and the links' right end. Checks nothing scrolls sideways."""
         page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1,
@@ -6755,41 +6833,46 @@ class Pages(unittest.TestCase):
         self.assertEqual(scroll, 0, f"sideways scroll at {width} px")
         return rows, right
 
-    def test_the_control_bar_reads_check_now_the_picker_then_power_at_the_far_right(self):
-        """The maintainer: "move the poweroff button to the right", "add delimiters to the control bar". The bar reads
-        Check now | the picker … | Power at its far right, thin delimiters (24 px, the line colour) after Check now and
-        before Power; one line also on a phone. The picker has a fixed width, its words centred and a drawn chevron
-        pinned at its right edge (never the ▾ character). No Notifications or Automatic review switch is left in it."""
+    def test_the_header_is_one_row_ending_with_power(self):
+        """Look A (mockups/redesign-rows; the maintainer, 2026-10-08: "I'd go with A"): the header is one row, the
+        title, the status after a thin line, Check now and the picker right after it, then the header's buttons and
+        Power last at the far right, after a thin line (the maintainer earlier: "move the poweroff button to the
+        right"). The status, the version and the icons have no box of their own. The picker keeps its fixed width,
+        its words centred and a drawn chevron pinned at its right edge (never the ▾ character). No switch is left
+        there. On a phone Check now and the picker share one line under the status."""
         page = self.page()
-        order = "[...$('controls').children].filter(e => e.getClientRects().length).map(e => e.id || e.className)"
-        edge = ("(r => Math.round(r.right - parseFloat(getComputedStyle($('controls')).paddingRight)"
-                " - $('powerBtn').getBoundingClientRect().right))($('controls').getBoundingClientRect())")
-        self.assertEqual(page.js("[$('controls').querySelector('#notifySw, #autoSw, [type=checkbox]:not(#everyMenu *)'), $('everyBtn').textContent.includes('▾')]"),
-                         [None, False], "no switch in the bar; a drawn chevron")
-        for width in (1240, 390):
-            rows, _ = self.rows_at(page, width)
-            with self.subTest(width=width):
-                self.assertEqual(len(rows["controls"]), 1, f"one line: {rows['controls']}")
-                self.assertEqual(page.js(order), ["runBtn", "sep", "everyPick", "sep powsep", "powerBtn"])
-                self.assertEqual(page.js(edge), 0, "Power at the far right")
-                line = rows["controls"][0]
-                self.assertLess(line["everyPick"][0] - line["runBtn"][1], 30, "the picker right after Check now, its line between")
-                self.assertGreater(line["sep powsep"][0] - line["everyPick"][1], 40, "Power apart, at the far right")
-                self.assertLess(line["powerBtn"][0] - line["sep powsep"][1], 12, "its line right before it")
-        self.assertEqual(page.js("[...document.querySelectorAll('#controls > .sep')].map(e => [getComputedStyle(e).height, getComputedStyle(e).width])"),
-                         [["24px", "1px"], ["24px", "1px"]])
+        self.assertEqual(page.js("[$('controls').closest('header') !== null, $('powerBtn').closest('header .hright') !== null,"
+                                 " $('controls').querySelector('#notifySw, #autoSw, [type=checkbox]:not(#everyMenu *)'),"
+                                 " $('everyBtn').textContent.includes('▾'), [...$('controls').children].map(e => e.id)]"),
+                         [True, True, None, False, ["runBtn", "everyPick"]], "in the header; no switch; a drawn chevron")
+        row = ("(() => { const box = id => $(id).getBoundingClientRect(), mid = id => { const b = box(id); return b.top + b.height / 2; };"
+               " const ids = ['chip', 'runBtn', 'everyBtn', 'versionBtn', 'gearBtn', 'powerBtn'], mids = ids.map(mid);"
+               " const sep = document.querySelector('header .powsep').getBoundingClientRect();"
+               " return [Math.round(Math.max(...mids) - Math.min(...mids)), ['title'].concat(ids).every((id, i, all) => !i"
+               " || box(id).left >= box(all[i - 1]).right), Math.round(document.querySelector('header').getBoundingClientRect().right"
+               " - box('powerBtn').right), sep.right <= box('powerBtn').left && sep.left >= box('gearBtn').right,"
+               " Math.round(sep.height), getComputedStyle($('chip')).borderLeftWidth]; })()")
+        self.assertEqual(page.js(row), [0, True, 0, True, 18, "1px"],
+                         "one row, left to right, Power at the far right after its thin line; a thin line before the status")
+        flat = "['chip', 'gearBtn'].map(id => getComputedStyle($(id)).backgroundColor).concat([getComputedStyle(document.querySelector('#versionBtn .sha')).backgroundColor])"
+        self.assertEqual(page.js(flat), ["rgba(0, 0, 0, 0)"] * 3, "no box around the status, the icons or the version; Power keeps its soft red")
         chevron = ("(b => { const r = b.getBoundingClientRect(), c = b.querySelector('svg.pchev').getBoundingClientRect();"
                    " return [Math.round(r.width), Math.round(r.right - c.right), getComputedStyle(b).textAlign]; })($('everyBtn'))")
         self.assertEqual(page.js(chevron), [120, 11, "center"])
         page.js("state.watcher.interval = 3600; renderHeader(); 0")
         self.assertEqual(page.js(chevron)[:2], [120, 11], "the same width and chevron for another interval")
+        rows, _ = self.rows_at(page, 390)
+        phone = ("(() => { const b = id => $(id).getBoundingClientRect();"
+                 " return [Math.abs((b('runBtn').top + b('runBtn').bottom) / 2 - (b('everyBtn').top + b('everyBtn').bottom) / 2) <= 2,"
+                 " b('runBtn').top >= b('chip').bottom]; })()")
+        self.assertEqual((len(rows["controls"]), page.js(phone)), (1, [True, True]), "a phone: one line under the status")
         self.assertEqual(page.errors(), [])
 
     def test_the_tab_bar_fills_the_main_column_and_the_links_top_the_side_column(self):
         """The tab bar sits in the main column and fills its width (the tabs at their own width); the links (Logs,
         Check for updates, Activity, Sessions, Errors) are at the top of the side column, one line level with it from
-        1240 px (narrower, they may take two). The
-        control bar keeps to one line and its height in every state of Automatic review and with the watcher not
+        1240 px (narrower, they may take two). Check
+        now and the picker keep to one line and their height in every state of Automatic review and with the watcher not
         loaded. Nine tabs wrap inside the main column; the links stay where they are. They still do what they did."""
         page = self.page()
         page.js("window.look = null; (plain => { renderHeader = function () { if (look) { const [[on, text], stopped, perDay] = look;"
@@ -7508,14 +7591,14 @@ class Pages(unittest.TestCase):
                          ["review-busy", "web", 81, "pause", True])
         self.assertEqual(page.errors(), [])
 
-    def test_each_queue_sets_its_workers_with_the_arrows_and_a_raise_asks_first(self):
+    def test_each_queue_sets_its_workers_with_the_stepper_and_a_raise_asks_first(self):
         """The maintainer: "I want to choose how many agents work at the same time for given jobs, like PR reviews and
         My PRs", then "a big number and arrows up/down like OpenShift pod number configuration near the title of the
-        queue (up/down) N workers" (column A of specs/workers-accepted.png). Each queue's head: a ring with the
-        number, one arc per worker (busy blue, free grey), "workers" (one: "worker") and "N busy", then ▲ ▼. ▲ asks
+        queue (up/down) N workers" (column A of specs/workers-accepted.png), then look A (mockups/redesign-rows: "I'd go
+        with A"). Each queue's head: − N + on a sunken well, "workers" (one: "worker") and "N busy". + asks
         first, as an action (the maintainer: "question should sound like 'Add an extra worker'"; Cancel keeps the old
-        number, nothing saved), ▼ saves at once without asking; ▲ at 8 (the maintainer: "also why is max workers
-        4?", then "want that" to 8) and ▼ at 1 are greyed, their hover says why, and a press there sends nothing.
+        number, nothing saved), − saves at once without asking; + at 8 (the maintainer: "also why is max workers
+        4?", then "want that" to 8) and − at 1 are greyed, their hover says why, and a press there sends nothing.
         Past 4 the question says what each review took on this Mac and that it asks every time
         (specs/workers8-accepted.png, 1 and 2)."""
         page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
@@ -7528,16 +7611,16 @@ class Pages(unittest.TestCase):
                 " s.background.atOnce, {[body.queue]: body.n}); return {ok: true, message: 'saved', status: s}; }; 0")
         page.js(self.LINE + "; render(); 0")
         heads = ("[...document.querySelectorAll('#lineList .lhead')].map(h => [h.querySelector('.wtitle').textContent,"
-                 " h.querySelector('.wring b').textContent, h.querySelector('.wlab').textContent,"
-                 " [...h.querySelectorAll('.wring circle')].map(c => c.getAttribute('class')).join(' ')])")
+                 " h.querySelector('.wstep b').textContent, h.querySelector('.wlab').textContent,"
+                 " [...h.querySelectorAll('.wstep .wsb')].map(b => b.textContent).join(' ')])")
         greyed = ("[...document.querySelectorAll('#lineList [data-workers]')].map(b => [b.id, b.getAttribute('aria-disabled'),"
                   " b.getAttribute('aria-disabled') ? b.title : ''])")
         dialog = "document.getElementById('dialog').classList.contains('open')"
         page.js("state.background.atOnce = {prs: 1, mine: 1}; state.background.runs = {prs: ['api#209'], mine: []}; renderLine(); 0")
-        self.assertEqual(page.js(heads), [["PR reviews", "1", "worker1 busy", "busy"], ["My PRs", "1", "worker0 busy", "free"]],
-                         "one worker: the singular, its one arc blue while busy")
-        self.assertEqual(page.js(greyed), [["wk-prs-up", None, ""], ["wk-prs-down", "true", "1 at least"],
-                                           ["wk-mine-up", None, ""], ["wk-mine-down", "true", "1 at least"]])
+        self.assertEqual(page.js(heads), [["PR reviews", "1", "worker1 busy", "− +"], ["My PRs", "1", "worker0 busy", "− +"]],
+                         "one worker: the singular, − and + around the number")
+        self.assertEqual(page.js(greyed), [["wk-prs-down", "true", "1 at least"], ["wk-prs-up", None, ""],
+                                           ["wk-mine-down", "true", "1 at least"], ["wk-mine-up", None, ""]], "− first, then +")
         page.click("#wk-prs-down")                        # greyed: nothing sent
         self.assertEqual(page.js("sent.length"), 0)
         page.click("#wk-prs-up")
@@ -7557,11 +7640,11 @@ class Pages(unittest.TestCase):
         page.click("#dlgB2")                              # Add a worker
         page.wait("sent.length === 3")
         self.assertEqual(page.js("sent[2]"), {"action": "at-once", "queue": "prs", "n": 2, "ack": True})
-        page.wait("document.querySelector('#lineList .lhead .wring b').textContent === '2' && !Object.keys(workersPending).length")
-        self.assertEqual(page.js(heads)[0], ["PR reviews", "2", "workers1 busy", "busy free"], "two arcs: one busy, one free")
+        page.wait("document.querySelector('#lineList .lhead .wstep b').textContent === '2' && !Object.keys(workersPending).length")
+        self.assertEqual(page.js(heads)[0], ["PR reviews", "2", "workers1 busy", "− +"], "two: the plural, one busy")
         page.js("state.background.atOnce = {prs: 4, mine: 1}; state.background.runs.prs = ['a#1', 'a#2', 'a#3', 'a#4']; renderLine(); 0")
-        self.assertEqual(page.js(heads)[0], ["PR reviews", "4", "workers4 busy", "busy busy busy busy"])
-        self.assertEqual(page.js(greyed)[:2], [["wk-prs-up", None, ""], ["wk-prs-down", None, ""]], "4 is no end any more")
+        self.assertEqual(page.js(heads)[0], ["PR reviews", "4", "workers4 busy", "− +"])
+        self.assertEqual(page.js(greyed)[:2], [["wk-prs-down", None, ""], ["wk-prs-up", None, ""]], "4 is no end any more")
         page.click("#wk-prs-up")                          # past 4: always asks, with what each review took here
         page.wait(dialog)
         self.assertEqual(page.js("[$('dlgTitle').textContent, $('dlgSub').textContent, $('dlgBody').textContent]"),
@@ -7581,17 +7664,17 @@ class Pages(unittest.TestCase):
         page.wait(f"!{dialog}")
         page.js("state.background.atOnce = {prs: 8, mine: 1}; state.background.runs.prs = [1, 2, 3, 4, 5, 6, 7, 8].map(n => 'a#' + n);"
                 " renderLine(); 0")
-        self.assertEqual(page.js(heads)[0], ["PR reviews", "8", "workers8 busy", " ".join(["busy"] * 8)], "one arc per worker, up to 8")
-        self.assertEqual(page.js(greyed)[:2], [["wk-prs-up", "true", "8 at most"], ["wk-prs-down", None, ""]])
+        self.assertEqual(page.js(heads)[0], ["PR reviews", "8", "workers8 busy", "− +"], "up to 8")
+        self.assertEqual(page.js(greyed)[:2], [["wk-prs-down", None, ""], ["wk-prs-up", "true", "8 at most"]])
         page.click("#wk-prs-up")
         self.assertEqual((page.js("sent.length"), page.js(dialog)), (4, False), "greyed at 8: nothing sent, nothing asked")
         page.click("#wk-prs-down")                        # lower: no question, shown at once
-        self.assertEqual(page.js("document.querySelector('#lineList .lhead .wring b').textContent"), "7", "at once")
+        self.assertEqual(page.js("document.querySelector('#lineList .lhead .wstep b').textContent"), "7", "at once")
         page.wait("sent.length === 5 && !Object.keys(workersPending).length")
         self.assertEqual((page.js("sent[4]"), page.js(dialog)), ({"action": "at-once", "queue": "prs", "n": 7}, False))
-        self.assertEqual(page.js(heads)[0], ["PR reviews", "7", "workers8 busy", " ".join(["busy"] * 7)], "a review that runs goes on")
+        self.assertEqual(page.js(heads)[0], ["PR reviews", "7", "workers8 busy", "− +"], "a review that runs goes on")
         page.js("post = async (path, body) => { sent.push(body); return {ok: false, message: 'not saved: disk full'}; }; 0")
-        page.click("#wk-prs-down")                        # not saved: the ring goes back to what is saved
+        page.click("#wk-prs-down")                        # not saved: the number goes back to what is saved
         page.wait("sent.length === 6 && !Object.keys(workersPending).length")
         self.assertEqual(page.js(heads)[0][1], "7", "a failed save shows the number as it was")
         page.js("window.answer = null; post = (path, body) => { sent.push(body); return new Promise(r => answer = r); }; 0")
@@ -7795,7 +7878,8 @@ class Pages(unittest.TestCase):
         dashboard = self.page()                            # none of the panel's parts on the dashboard
         self.assertEqual(dashboard.js("['panelTool', 'panelBody', 'panelFoot', 'panelErrView'].concat([...document.querySelectorAll('.poffline')])"
                                       ".filter(e => (typeof e === 'string' ? $(e) : e).getClientRects().length)"), [])
-        self.assertEqual(dashboard.js("[...$('controls').children].map(e => e.id).filter(Boolean)"), ["runBtn", "everyPick", "powerBtn"], "its controls where they were")
+        self.assertEqual(dashboard.js("[[...$('controls').children].map(e => e.id).filter(Boolean), !!$('powerBtn').closest('header .hright')]"),
+                         [["runBtn", "everyPick"], True], "its controls where they were: Check now and the picker, Power at the header's right")
 
     def test_a_tile_picks_the_list_and_opens_nothing(self):
         """The maintainer: "it's unclear what happens when I click on the other cards". A tile picks what the list

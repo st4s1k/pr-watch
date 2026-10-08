@@ -1,5 +1,5 @@
 /* The picker's menu (ui/pickmenu/pickmenu.js). The panel's: 280 px, right-aligned under the joined shape; every list on
-   one line. The dashboard's (body:not(.panel) #everyMenu): the same a size up, under the control bar's picker. The
+   one line. The dashboard's (body:not(.panel) #everyMenu): the same a size up, under the header's picker. The
    gallery's frame shows the panel's, the size that can cut. Flat selectors: the app's lowest macOS (13.0) has no CSS
    nesting before Safari 16.5 */
 @layer components {

@@ -1,5 +1,5 @@
 // ---------- the picker's menu: Working hours on one row, then each list of intervals on one line, a duration last ----------
-// The dashboard's control bar and the menu-bar panel show the same menu, each in its own size. A choice is a button
+// The dashboard's header and the menu-bar panel show the same menu, each in its own size. A choice is a button
 // with data-every (and data-after), so the page's one click handler on #everyMenu saves it; a time or a duration calls
 // back here.
 const pickMenu = (() => {

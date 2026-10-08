@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: One look across the app, part 2: the main page's rows, Reviewing now, the header row and the side column.
+Next: One look across the app, part 3: My PRs with its opened row.
 Next bug: When a lower PR of yours merges, PR Watch moves the PR above it onto main and its note says "merged".
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -199,10 +199,11 @@ item says its size and kind after its title; a new item goes in by the same rule
    switches), Review now, Copy all as prompt and ···. The five-step line shows only while a review runs, as
    Reviewing now's bar. No coloured left bar. Add it to specs/applook-rows.md point 9.
    Built in five parts, in the spec's order. Part 1 built 2026-10-08: the fonts, the look's shades, flat surfaces,
-   slim switches, sentence-case headings and the tab bar (`tests/looks/one-look-1-*.png`). Next, part 2: the main
-   page's rows, Reviewing now, the header row and the side column (headings inside their surfaces, the − 1 +
-   stepper, Repos' count, Recent's pager). Then part 3: My PRs with its opened row; part 4: Settings and dialogs;
-   part 5: the other panels, the tour and the pictures.
+   slim switches, sentence-case headings and the tab bar (`tests/looks/one-look-1-*.png`). Part 2 built 2026-10-08:
+   the main page's rows (`ui/prrow/`), Reviewing now's bar (`ui/reviewrail/`), the header row, the side column and
+   the card's action line without its strip, also on My PRs (`tests/looks/one-look-2-*.png`). Power keeps its red
+   fill (DECISIONS.md, destructive buttons). Next, part 3: My PRs with its opened row; part 4: Settings and dialogs;
+   part 5: the other panels (Activity's and Sessions' pagers still say Previous / Next), the tour and the pictures.
    Confirmed: "I'd go with A" (2026-10-08, to mockups/redesign-rows).
 2. **Long bands fold to one-line rows by themselves.** *(M · feature)* The maintainer (2026-10-08) picked it from the
    layouts investigation (~/Workspace/pr-watch-tools/specs/layouts.md, "Unanimous" 3), then "yes" to panel 3 of the

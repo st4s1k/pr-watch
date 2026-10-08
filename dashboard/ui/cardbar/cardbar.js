@@ -1,7 +1,7 @@
-// ---------- a PR card's controls in one bar on top, under its title and fact lines ----------
-// Left: its switches (a My PRs card's Auto-fix and Auto-push); right: its main button (Review now, Go first, Stop,
-// Approve), Copy all as prompt, and ⋯, a menu of the rare ones (Open or Reopen terminal, Export, End session); on
-// Next's card (ui/nextround/) its buttons go left, and its count and Next › right. The menu floats over the card (its
+// ---------- a PR card's controls on one line, under its title and fact lines ----------
+// First its switches (a My PRs card's Auto-fix and Auto-push), then its main button (Review now, Go first, Stop,
+// Approve) and Copy all as prompt as plain links, and ⋯ at the right end, a menu of the rare ones (Open or Reopen
+// terminal, Export, End session); on Next's card (ui/nextround/) its count and Next › at the right. The menu floats over the card (its
 // height stays) and opens upward near the window's bottom (ui/floatmenu/); Escape, a click outside or Tab out of it
 // closes it; the arrows move in it. The cards are drawn again at every status read: the open menu stays open. The
 // maintainer (2026-10-06): "buttons are all over the place", then (2026-10-07): "I'd like to see controls on top of

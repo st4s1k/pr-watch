@@ -1922,6 +1922,9 @@ shipped is in `CHANGELOG.md`.
   And by about 7 KB for one look across the app's first part (`fonts.css`, the switch, tab and heading rules, the
   look's shades in `ui/tokens.css`): every page paints in it from the start. The font files are not in it: each
   loads on its own, only when the page shows a character of its range.
+  And by about 20 KB for its second part: the rows (`ui/prrow/`), Reviewing now's bar (`ui/reviewrail/`), the line
+  between rows (`ui/hairline/`), Recent (`ui/recent/`), the header row and the side column (`ui/shell/`, the
+  stepper in `ui/workers/`). The main page paints in them from the start; index.html lost the card CSS they replace.
   And by about 0.04 KB for "no ticket" on a My PRs card whose PR names no ticket: a word of that card, always served
   until it moves out (its own item).
   And by about 0.4 KB for a review's join that was never sent (`ui/channel/`: "the review was not told to join: Open

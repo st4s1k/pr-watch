@@ -1,13 +1,14 @@
-// ---------- the page shell: the header, the control bar, and the two columns with the tab bar and the links over them ----------
+// ---------- the page shell: the header row, and the two columns with the tab bar and the links over them ----------
 // skeleton() is drawn once into #page, before the page's script looks anything up; the parts not yet moved into ui/ fill
 // their elements by id, so the frame is never drawn again over them. Tabs is its one live part: the repo
 // tabs, from the store's "tabs" slice. The same frame serves /panel, which shows its own pieces of it.
 const pageShell = (() => {
   const {html, render} = htmPreact;
+  const gear = () => html`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>`;
   const power = () => html`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg>`;
 
-  // the header: the title, the status (ring or hand, the state, "next in …"; shut down: a red dot and what is stopped),
-  // then its buttons at the right
+  // the header, one row (look A, mockups/redesign-rows): the title, the status (ring or hand, the state, "next in …";
+  // shut down: a red dot and what is stopped), Check now and the interval, then its buttons at the right, Power last
   const header = title => html`<header>
     <div class="titlebox"><h1 id="title">${title}</h1><span class="owner" id="owner"></span></div>
     <div class="chip grey" id="chip" title="">
@@ -16,6 +17,7 @@ const pageShell = (() => {
       <span class="offdot" aria-hidden="true"></span><span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span
         class="next" id="chipNext"></span><span class="stops" id="chipStops"></span>
     </div>
+    ${controls()}
     <div class="hright">
       <span id="needsYou"></span>
       <button class="updbtn" id="updBtn"></button>
@@ -26,23 +28,23 @@ const pageShell = (() => {
         <div class="menu thememenu" id="themeMenu" role="menu" aria-label="Theme" hidden></div>
       </div>
       <span class="bellbox" id="bellBox"></span>
-      <button class="gear" id="gearBtn" title="Settings: everything in config.json" aria-label="Settings">⚙</button>
+      <button class="gear" id="gearBtn" title="Settings: everything in config.json" aria-label="Settings">${gear()}</button>
+      <span class="sep powsep"></span>
+      <button id="powerBtn" class="power danger" aria-label="Shut down">${power()}</button>
     </div>
   </header>`;
 
-  // the control bar: Check now | the interval picker (its menu: ui/pickmenu) … | Power at the far right
+  // Check now and the interval picker (its menu: ui/pickmenu), after the status. The panel takes them, and Power, into
+  // its own tool row
   const controls = () => html`<div class="controls" id="controls">
     <button id="runBtn" class="primary">Check now</button>
-    <span class="sep"></span>
     <div class="every" id="everyPick">
       <button id="everyBtn" aria-haspopup="true" aria-expanded="false" aria-controls="everyMenu"></button>
       <div class="menu" id="everyMenu" role="group" aria-label="Checking: working hours and how often" title="" hidden></div>
     </div>
-    <span class="sep powsep"></span>
-    <button id="powerBtn" class="power danger" aria-label="Shut down">${power()}</button>
   </div>`;
 
-  // the strips and the banner under the controls, then the menu-bar panel's own pieces (hidden on the dashboard)
+  // the strips and the banner under the header, then the menu-bar panel's own pieces (hidden on the dashboard)
   const notices = () => html`
     <div class="strip" id="pauseNote"><span id="pauseNoteText"></span><span class="spacer"></span><button id="pauseNoteBack"></button><button id="pauseNoteOk">OK</button></div>
     <div class="banner" id="banner"></div>
@@ -71,17 +73,17 @@ const pageShell = (() => {
         id="auto_review"/></span>
     </label>`;
 
-  // the main column (the tab bar over the PRs) and the side column (the links over Review queue, Repos, Recent); the
-  // cover over both bodies says why they are grey
+  // the main column (the tab bar over the PRs) and the side column (the links over Review queue, Repos, Recent: each one
+  // surface, its heading inside, Repos' count and Recent's pages on theirs); the cover over both bodies says why they are grey
   const columns = () => html`<div class="grid">
     <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav></div>
     ${links()}
     <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Check now: the watcher reads GitHub again">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button><button id="coverReload" hidden title="Load the page again">Reload</button></div></div>
     <div class="prsbox"><section id="prs" aria-label="Open PRs"></section></div>
     <div class="side">
-      <section id="lineBox"><h2>Review queue</h2><div class="panel rline" id="lineList"></div></section>
-      <section><h2 class="reposhead"><span>Repos</span>${autoAll()}</h2><div class="panel repos" id="repoList"></div></section>
-      <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
+      <section class="sec" id="lineBox"><h2>Review queue</h2><div class="rline" id="lineList"></div></section>
+      <section class="sec"><h2 class="reposhead"><span>Repos <span class="n" id="reposCount"></span></span>${autoAll()}</h2><div class="repos" id="repoList"></div></section>
+      <section class="sec"><div class="sechead"><h2>Recent</h2><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav></div><div class="timeline" id="timeline"></div></section>
     </div>
   </div>`;
 
@@ -97,7 +99,7 @@ const pageShell = (() => {
     <div class="pgroup" id="panelQuitRow" hidden><button class="mi" id="panelQuit" title="Quit PR Watch: checks, reviews and updates stop until you open it again">Quit<kbd>⌘Q</kbd></button></div>
   </div>`;
 
-  const skeleton = title => html`${header(title)}${controls()}${notices()}${columns()}${panelFoot()}`;
+  const skeleton = title => html`${header(title)}${notices()}${columns()}${panelFoot()}`;
 
   function Tabs({list, onChoose}) {                    // list: slice()'s tabs; onChoose(key)
     return list.map(t => html`<button class=${"tab" + (t.on ? " on" : "")} key=${t.key} data-tab=${t.key} title=${t.title}

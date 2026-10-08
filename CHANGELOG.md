@@ -6,6 +6,26 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PRs as rows, a bigger Reviewing now and the header on one row
+- **Changed** Each band on the main page is one surface, with its heading inside. Each PR is a row in it, with no
+  coloured edge. The row shows the title with the repo, number and author under it, then why it is here, then when
+  it last moved.
+- **Changed** A mark before the reason says whose move it is. An amber dot needs you, a blue dot is being reviewed,
+  a red diamond waits for the author to fix, and a hollow ring waits.
+- **Changed** Failing checks, Stale main, conflicts and a change request are plain words under the reason, not
+  boxes. Each still opens its page on GitHub.
+- **Changed** Reviewing now writes what the review does in large letters, such as "Looking for problems in 12
+  files". Under it, one bar shows the five stages, and the Review part shows its six steps. What the review waits
+  for is on the last line.
+- **Changed** A card's buttons are plain blue links under its row, with no dark strip around them. The `⋯` menu is
+  at the right end. This is the same on My PRs.
+- **Changed** The header is one row: the title, the status, **Check now**, the interval, then the buttons and Power
+  at the right end.
+- **Changed** Review queue, Repos and Recent are each one surface. Each queue sets its workers with − and +. The
+  Repos heading counts the repos, and Recent pages with ‹ 1 2 › on its heading.
+
 ## v1.122.12 · 2026-10-08
 
 ### The interval menu fits a narrow phone again

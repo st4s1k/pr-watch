@@ -1,8 +1,8 @@
-/* The bell (ui/bell/bell.js): round, exactly the size of Settings and the theme button. Flat selectors: the app's
-   lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* The bell (ui/bell/bell.js): exactly the size of Settings and the theme button (the header's 30 px, ui/shell/). Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .bellbox { display: inline-flex; }
-  .gear.bell { width: 34px; height: 34px; padding: 0; justify-content: center; flex: none; }
+  .gear.bell { width: 30px; height: 30px; padding: 0; justify-content: center; flex: none; }
   .gear.bell svg { width: 16px; height: 16px; }
   .gear.bell.on { color: var(--text); }
 }

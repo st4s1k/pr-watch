@@ -1,13 +1,22 @@
-// ---------- a review queue's workers: the ring on its head, the question before more (dashboard/workerask.py) ----------
+// ---------- a review queue's workers: the − 1 + stepper on its head, the question before more (dashboard/workerask.py) ----------
 const workerUi = (() => {
-  function ring(n, busy) {                              // one arc per worker, busy blue, free grey; narrower gaps past 5
-    const r = 15, c = 2 * Math.PI * r, gap = n > 1 ? (n > 5 ? 2 : 3) : 0, seg = c / n;
-    let arcs = "";
-    for (let i = 0; i < n; i++) arcs += `<circle class="${i < busy ? "busy" : "free"}" cx="20" cy="20" r="${r}" fill="none" stroke-width="5"`
-      + ` stroke="${i < busy ? "var(--blue)" : "var(--grey-bg)"}" stroke-dasharray="${(seg - gap).toFixed(2)} ${(c - seg + gap).toFixed(2)}"`
-      + ` stroke-dashoffset="${(-i * seg).toFixed(2)}" transform="rotate(-90 20 20)"/>`;
-    return `<svg viewBox="0 0 40 40" aria-hidden="true">${arcs}</svg>`;
+  const workers = n => `${n} worker${n === 1 ? "" : "s"}`;
+
+  // a queue's head: its name, "Nothing queued" when empty, the stepper and "worker · N busy" (look A, mockups/
+  // redesign-rows: .qrow, .step, .wl). − and + keep their ids and data-workers: the page binds them; at an end greyed
+  function head({queue, name, n, busy, most, empty}) {
+    const whose = queue === "mine" ? "private reviews of your PRs" : "reviews of other people's PRs";
+    const step = (by, sym, end, why, what) => `<button class="wsb" id="wk-${queue}-${by > 0 ? "up" : "down"}" data-workers="${queue}"`
+      + ` data-step="${by}" aria-label="${name}: ${what}"` + (end ? ` aria-disabled="true" title="${why}"`
+      : ` title="${what[0].toUpperCase() + what.slice(1)}${by > 0 ? ": more usage at the same time, asks first" : ""}"`) + `>${sym}</button>`;
+    return `<div class="lhead"><span class="wtitle">${name}</span><span class="wctl" title="${workers(n)}: ${busy} busy, `
+      + `${Math.max(n - busy, 0)} free. Each worker is one Claude session on the ${whose}, side by side; each one uses usage at the same time">`
+      + `<span class="wstep">${step(-1, "−", n <= 1, "1 at least", "one worker less")}<b>${n}</b>`
+      + `${step(1, "+", n >= most, `${most} at most`, "one more worker")}</span>`
+      + `<span class="wlab">worker${n === 1 ? "" : "s"}<small>${busy} busy</small></span></span></div>`
+      + (empty ? '<div class="when lnone">Nothing queued</div>' : "");
   }
+
   const cost = ({reviews, mb, of}, least, esc) => `<div class="costline">` + (mb == null
     ? `Each review here used: not known yet.<small>Fewer than ${least} ${esc(reviews)} so far.</small>`
     : `Each review here used about <b>${mb} MB</b> on this Mac.<small>The average of the last ${of} ${esc(reviews)}.</small>`) + "</div>";
@@ -18,5 +27,5 @@ const workerUi = (() => {
       buttons: [{html: `<span class="left">${esc(note)}</span>`}, {label: "Cancel", value: "cancel"},
         {label: a.yes, value: "go", primary: true}], focus: "cancel"}) === "go";
   }
-  return {ring, raise};
+  return {head, workers, raise};
 })();

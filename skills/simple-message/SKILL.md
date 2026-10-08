@@ -10,5 +10,5 @@ metadata:
      dashboard's Errors panel. For everyone: change skills/simple-message/ in the pr-watch repository. -->
 
 This moved to writing-std; use that.
-Every rule it held, word for word, is in `~/.claude/skills/writing-std/SKILL.md`.
+Its rules are in `~/.claude/skills/writing-std/SKILL.md`, word for word; its Jira details are in jira-ticket.
 This pointer goes in a later release.

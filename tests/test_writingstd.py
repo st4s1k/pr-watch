@@ -1,8 +1,10 @@
 """The writing-std skill (skills/writing-std): one place for every writing rule. Its check (check.py) lists the
 sentences over 25 words and gives the reading grade; the skills that write for people point at it once instead of
-repeating its rules; everything simple-message held moved in word for word, and no file the app ships names
+repeating its rules, and it never points back: it names no skill, no outside script and no config key, and the Jira
+details live in jira-ticket. Everything simple-message held moved in word for word, and no file the app ships names
 simple-message but its own pointer. No sandbox: plain functions, one run of the script and the repository's files."""
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -48,11 +50,11 @@ SIMPLE_MESSAGE_BOLD = (                                        # every bold rule
     "Write a story label exactly as Jira shows it.",
     "When our work overlaps a colleague's, state the plan, don't ask for permission.",
     "On someone else's PR, write only what the author must change.",
-    "A story's status comment uses the status template.",
     "A link written as `#N` opens that PR.",
     "A Jira comment that names a Slack decision links the Slack message.",
     "Write the draft in the colleague's language, and talk to the maintainer in English.",
 )
+MOVED_TO_JIRA_TICKET = "A story's status comment uses the status template."   # simple-message's, a Jira detail
 
 
 def sentence(count, end="."):
@@ -169,8 +171,30 @@ class Skills(unittest.TestCase):
         self.assertIn(RULE_2, text.lower())
         self.assertIn(RULE_11[0], text)
         self.assertIn(BLUNT, text)
-        self.assertIn("~/.claude/skills/writing-std/config.sh tickets_dir", text, "its own config.sh")
-        self.assertTrue(os.path.isfile(os.path.join(SKILLS, "writing-std", "config.sh")))
+        self.assertIn("Always write the result **to a file** so it can be copied, and say the path.", text)
+        self.assertIn("Every text an app or a tool shows or prints follows these too", text)
+        self.assertIn("a system's own words", text)
+        self.assertFalse(os.path.exists(os.path.join(SKILLS, "writing-std", "config.sh")),
+                         "no config.sh: it reads nothing of the pr-watch config")
+
+    def test_writing_std_names_no_skill_no_outside_script_and_no_config_key(self):
+        text = read("skills", "writing-std", "SKILL.md")
+        others = [name for name in os.listdir(SKILLS) if os.path.isdir(os.path.join(SKILLS, name))
+                  and name != "writing-std"]
+        self.assertTrue(others)
+        self.assertEqual([name for name in others if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text)], [])
+        self.assertEqual(set(re.findall(r"skills/([\w-]+)", text)), {"writing-std"}, "only its own folder")
+        scripts = re.findall(r"[\w./~<>-]+\.(?:py|sh)\b", text)
+        self.assertEqual([path for path in scripts if "/" in path and "skills/writing-std/" not in path], [])
+        self.assertEqual({os.path.basename(path) for path in scripts}, {"check.py"})
+        with open(os.path.join(REPO, "config.example.json"), encoding="utf-8") as source:
+            keys = [key for key in json.load(source) if "_" in key.strip("_")]   # one-word keys (me, title) are words
+        self.assertIn("tickets_dir", keys)
+        self.assertEqual([key for key in keys if re.search(rf"\b{key}\b", text)], [])
+        for told in ("Follow the writing-std skill", "a mod draws", "ticket-writing skill", "the runners' own words",
+                     "ALL CHECKS PASSED", "status template"):
+            self.assertNotIn(told, text)
+        self.assertIsNone(re.search(r"\bpanes?\b", text), "the rules that give way keep no pane and no story")
 
     def test_every_rule_of_simple_message_is_in_writing_std_word_for_word(self):
         text = read("skills", "writing-std", "SKILL.md")
@@ -178,12 +202,26 @@ class Skills(unittest.TestCase):
         self.assertEqual(missing, [])
         learned = text.split("\n## Learned rules\n")[1]
         self.assertIn("**No colons as connectors", learned, "the learned rules stay under Learned rules")
+        self.assertIn(f"**{MOVED_TO_JIRA_TICKET}**", read("skills", "jira-ticket", "SKILL.md"), "its Jira detail")
+
+    def test_jira_ticket_keeps_the_jira_details_writing_std_gave_up(self):
+        text = read("skills", "jira-ticket", "SKILL.md")
+        comment = " ".join(text.split("## 4b. Post a comment")[1].split("\n## ")[0].split())
+        self.assertIn("Write the text to a file in the ticket folder, `<tickets_dir>/<service>/<EPIC-KEY>/<ROOT-KEY>/`",
+                      comment)
+        self.assertIn("`ARCHITECT-QUESTIONS.md`", comment, "any message written for a ticket goes there too")
+        rule = comment.split(f"**{MOVED_TO_JIRA_TICKET}**")[1].split("**Why:**")[0]
+        self.assertIn("Summary, Pull requests (a table), Differs from the ticket, Not changed, Waiting on, For QA", rule)
+        self.assertIn("It is posted and edited in place with `jira-comment.py`", rule)
+        self.assertIn("It is the one Jira text that is not plain text.", rule)
+        self.assertIn("The QA part uses only the HTTP API and the database.", rule)
+        self.assertTrue(os.access(os.path.join(SKILLS, "jira-ticket", "config.sh"), os.X_OK), "it reads the config")
 
     def test_each_writing_skill_names_writing_std_once_and_no_longer_repeats_its_rules(self):
         for name in WRITING_SKILLS:
             text = read("skills", name, "SKILL.md")
             self.assertEqual(text.count("writing-std"), 1, name)
-            self.assertIn("Write to the `writing-std` skill", text, name)
+            self.assertIn("Follow the `writing-std` skill", text, name)
             self.assertNotIn(RULE_2, text.lower(), name)
             for words in (*RULE_11, BLUNT):
                 self.assertNotIn(words, text, name)

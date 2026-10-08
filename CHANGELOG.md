@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### writing-std holds only writing rules, and each skill that uses it keeps its own details
+- **Changed** Claude writes as before, because the rules stay the same. Only where some of them live changes.
+  `writing-std` no longer names the skills that use it, their scripts or your config keys.
+- **Changed** The Jira details moved into `jira-ticket`. A comment's file goes in the ticket folder, and a story's
+  status comment follows the status template there.
+- **Changed** `pr-review` and `jira-ticket` now say "Follow the `writing-std` skill" in their one line about it.
+- **Changed** `writing-std` loses its `config.sh`, because it reads nothing from your config. An update removes your
+  copy unless you edited it.
+
 ## v1.111.0 · 2026-10-08
 
 ### A PR of yours keeps one commit, and your session replies to and resolves review comments by your rules

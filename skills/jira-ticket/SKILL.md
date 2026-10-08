@@ -218,7 +218,12 @@ same thread). A thread synced with Slack ("synced this conversation thread with 
 to Slack too. Never answer with a new top-level comment that @-mentions the author: it sits outside the thread, the
 synced Slack thread never gets it, and the reader does not find it under their comment. **Why:** 2026-10-08, a reply
 to the architect went out top-level, outside their Slack-synced thread: "why can't you normally reply in a chain, a
-reply action?". Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a
+reply action?". The same holds for a note nobody asked for: a note that changes what someone's comment concluded (a
+QA result, a bug's expected result) is a reply under that comment. Before posting any comment, read the ticket's
+comments and pick the one it follows up; only a note that follows up no one's comment goes top-level. **Why:**
+2026-10-08, two notes telling QA that a decision reversed their test results went out top-level: "why did you not use
+the normal reply feature? check skills".
+Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a
 mention or fix a word the user asks for. Leave as it is only a comment the reader has reacted to; a correction to
 that one goes as a short new reply to their comment, saying what changed. **Why:** 2026-10-08: "you can edit comments,
 it's not true what you said", after a session refused to edit its own reply to add a mention. `jira-comment.py` has

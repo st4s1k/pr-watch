@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.113.0 · 2026-10-08
 
 ### A PR card's buttons in one bar on top; each finding's two on one row
 - **Changed** An open card's buttons are now in one bar under its title and fact lines, above its findings. Before,

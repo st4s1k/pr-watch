@@ -44,7 +44,7 @@ review does not handle shows none: its reason says why. A row of your own PRs sh
 
 | Stage | Current | Done |
 |---|---|---|
-| **Next check** | *"in 3 min · or Check now"*, *"Check now"* in Manual, *"checking now"* | *"seen 15:10"* |
+| **Next check** | none: the line starts once a check has seen the PR | *"seen 15:10"* |
 | **Queue** | where it waits: *"2nd · 2 workers, both busy"*, *"starts next"*, *"starts at 08:00"* | *"waited 3 min"* |
 | **Get code** | *"cloning the repo"*, *"fetching 05cea1e"*, then *"starting the reviewer"*, until its Lock step | the head it read |
 | **Review** | *"reading the code · step 3 of 6"*, its ring cut in the six steps; they fold open under the card as before | how long it took |

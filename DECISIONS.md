@@ -597,7 +597,7 @@ shipped is in `CHANGELOG.md`.
   A Claude Code without session messaging: the hook's way, as before. "Stop telling <name>" per PR, said to it; "Tell
   <name> again" sends the open findings once more (also after a message held or not delivered). After a stop nothing
   about the PR goes to that session, by itself or by a press, also with Auto-fix off, until you pick it again (Tell it
-  again, or Change session back to it); a Send press then asks which session (the maintainer, 2026-10-08: "yes", on
+  again, or Tell another session… back to it); a Send press then asks which session (the maintainer, 2026-10-08: "yes", on
   a stop that a Send and the review's answer went past). Each message is built
   from fixed templates (bin/devtell.py) and sent by one short `claude -p` run whose list is SendMessage and
   ListAgents, in the state folder, within 2 min; a message Claude Code holds for an approval is said on the box with
@@ -628,9 +628,10 @@ shipped is in `CHANGELOG.md`.
   its ticket folder's WORK.md title, bin/ticketlabels.py) goes first when PR Watch picks. One named for another story
   (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once the PR's story is
   known; a pick of one made before goes at the next send. A key nothing knows ("API-12") or an epic's names no story.
-  Auto-fix names the session it starts with the label. The card's row: "API-12 · claimed #199 at 14:52" (or "given #199
-  at 14:52"), the session's last
-  request in its hover, Change session at its right, on every line (a select of all your running sessions, never one
+  Auto-fix names the session it starts with the label. The card's row: "API-12 is on it" (claimed by it, or given on
+  a card, and its last message reached it: "Claimed #199 at 14:52" in its hover; one that did not reach it says
+  "API-12 · claimed #199 at 14:52 · not delivered"; "API-12 · picked by PR Watch" while PR Watch only proposes), the
+  session's last request in its name's hover, Tell another session… at its right, on every line (a select of all your running sessions, never one
   PR Watch started or a headless run: the ticket's others first, then the repo's, then the rest, the most recent
   first; with none, "No other Claude session of yours runs"; Stop telling or Tell again at its end); another one on
   the ticket gets "API-7 is on this ticket too: it gets nothing". When it
@@ -1104,7 +1105,10 @@ shipped is in `CHANGELOG.md`.
   or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, in the mark and the words of
   the card's row (look A: no coloured edge). The ones that need you come first and open; the rest are one row. A
   click on the row opens or folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
-  Opened, as `mockups/card-structure`: the open items, the session on it, each finding on one line (severity, what,
+  Under the row's words, what it waits for and on whom ("waits for API-12", "waits for an approval").
+  Opened, as `mockups/card-structure`: one muted sentence first, what it waits for and on whom, then its checks
+  ("2 open findings wait for API-12. Checks green.", `ui/minesay/`), the open items, the session on it ("API-12 is
+  on it", Tell another session…), each finding on one line (severity, what,
   where) with its owner and a blue › with words for the rest, the steps folded, one status line, the buttons last;
   every fold a blue › with words. The review's stages show only while it runs, as Reviewing now's bar.
   Why: the maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then on the
@@ -1607,16 +1611,17 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "what does you approve mean", then "auto approve and manual approve is good enough"; then "B,
   queue it" to the rules as sentences (specs/rules-accepted.png).
 - **A PR card shows its review's stages.** Under a card's first line (My PRs and others' PRs), five points joined by
-  a line: Next check ("in 3 min · or Check now", Manual "Check now", done "seen 15:10"), Queue (the queue's own
+  a line: Next check (done "seen 15:10"), Queue (the queue's own
   words, done "waited 3 min"), Get code (from the start step's clone or fetch to the Lock step: "fetching 05cea1e",
   "starting the reviewer", done the short head), Review ("reading the code · step 3 of 6", done its time) and
   Result (amber findings, green "Nothing found", red a review whose window is open with no finished steps: it stopped
   before its end). Done green ✓, the current one a blue ring with a dot, waiting hollow, each point above the line.
-  It shows while a review waits or runs (Review now's too), while the next check will queue it (your own PRs,
-  `nextCheckQueues`: never a promise the check does not keep), and after a review on this Mac while automatic
+  It shows while a review waits or runs (Review now's too), and after a review on this Mac while automatic
   review handles the PR (sessions start, its switches on, no limit or rule keeping it, whatever the hour:
   `bin/autohandled.py`), until the next pass. A short
-  pass (a failing check's, a conflict's) is no review there. A folded My PRs card shows it until the result. One
+  pass (a failing check's, a conflict's) is no review there. A My PRs row shows it only while its review runs, as
+  Reviewing now's bar (look A, 2026-10-09: the card's `nextCheckQueues` and `autoHandled`, and the Next check
+  countdown, went with the line no row draws; what the PR waits for is the row's sentence, below). One
   module builds it from what the status already has (`ui/stageline/`, with its gallery states); the start step keeps
   a "preparing" mark until the session runs (`bin/preparing.py`, watched: the card follows at once), and each
   session keeps when its PR went in line. The page grows by about 11 KB (the component, its style and gallery
@@ -1882,6 +1887,13 @@ shipped is in `CHANGELOG.md`.
   Why: the app works offline, so the fonts cannot come from the web; an `@font-face` cannot add the token; the files
   are public and say nothing about the Mac. One face per file with a weight range drew every 550 and 650 lighter
   than the picture the maintainer chose.
+- **Settings and the dialogs are look A's surface: flat, a section's corners, titles in Ubuntu Sans.** Settings, the
+  other sheets (presets, Errors, the terminal) and every dialog: one flat surface with no shadow, 14 px corners
+  (`--r-surface`), an inner edge of 18 px (`--pad`). Their titles and a Settings section's heading are in the title
+  font and colour; a section's heading is 15.5 px at 650, as on the page. Settings' rows and a dialog's foot are
+  split by the faint line (`--hair`). The sidebar, the fields and the buttons keep their places and words.
+  Why: the spec of "One look across the app" (`specs/applook-rows.md`, point 10): "Settings, dialogs and the other
+  panels take the same surfaces, headings, switches and spacing"; the maintainer (2026-10-08): "3d is too oldschool".
 - **CSS: plain modern CSS, no Sass.** `@layer base, components, themes` (the pages' own CSS in base
   until it moves, each component's in components, the tokens in themes); a component uses the tokens only, never a
   colour value. Native nesting waits until the app's lowest macOS has it (13.0 has not, before Safari 16.5): flat
@@ -1954,6 +1966,9 @@ shipped is in `CHANGELOG.md`.
   And by about 8 KB for its third part: My PRs' rows (`ui/minerow/`), each finding on one line with its fold
   (`ui/findings/`) and the header's look (`ui/mineflow/`). My PRs paints in them from the start; index.html lost the
   card and findings CSS they replace.
+  And by about 4 KB for its fourth part: what a PR of yours waits for and on whom, under its row's words and as
+  the opened row's first sentence (`ui/minesay/`), and the tour's words for them; the stage line lost its My PRs
+  parts no row draws (the Next check countdown, the result's count of teammates' comments).
   And by about 0.04 KB for "no ticket" on a My PRs card whose PR names no ticket: a word of that card, always served
   until it moves out (its own item).
   And by about 0.4 KB for a review's join that was never sent (`ui/channel/`: "the review was not told to join: Open

@@ -201,7 +201,7 @@ def held(tell):
 
 def retried(config, repo_name, number, tell, listed):
     """A message that did not go goes again at the next look once its cause is past: the ticket's session is another
-    one now (Change session, a claim), or, for one not reached, another process of its session runs (a resumed
+    one now (Tell another session, a claim), or, for one not reached, another process of its session runs (a resumed
     session), never the one it missed. Its telling starts again as Tell again starts it, the open findings first (with
     the PR's Auto-fix on); a Send press it carried is owed again. Else it waits for Tell again: no new try each turn.
     Returns the telling. listed(): Claude Code's session list, read only when needed."""

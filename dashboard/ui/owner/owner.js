@@ -4,7 +4,7 @@
 // bin/answerclock.py). The first item of a kind that asks something carries the card's moves: stuck: Open its window
 // (a session PR Watch started) and Send to another session; not mine: a select and "Send f1, f5 there"; nobody: a
 // select, "Give #199 to it" and "Start a new one" (only while nobody is on it). A check judged flaky also says PR
-// Watch's re-run (bin/checktell.py). candidates() is also the telling row's Change session list (ui/telling/). An
+// Watch's re-run (bin/checktell.py). candidates() is also the telling row's Tell another session list (ui/telling/). An
 // item stuck turns the card red, its word "2 findings · stuck 22 min" (over()).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
 // the Mac: {when, seconds, span, local}, the page's own (when, secondsSince, span, LOCAL_PAGE) unless given; the

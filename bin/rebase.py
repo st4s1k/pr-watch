@@ -2,10 +2,11 @@
 time, after its GitHub reads), while Auto-rebase is on (auto_rebase.on, off by default: the switch next to "My PRs",
 one for every repo; a repos[].auto_rebase.on an earlier version wrote is ignored). Every check while it is on rebases
 each PR of yours that is behind main, also one that was behind already. Rebase now (bin/rebasenow.py)
-runs the same steps once, whatever the switches say; one run at a time (turn()).
+runs the same steps once, whatever the switches say (not bin/rebasemerged.py's); one run at a time (turn()).
 
 Only a PR of yours whose base is the default branch, from a branch of the same repo (a fork's is left alone),
-never while a private review of it runs; the PRs of yours built on one it pushed follow it (bin/rebasestack.py).
+never while a private review of it runs; the PRs of yours built on one it pushed follow it (bin/rebasestack.py), and
+one left on the branch of a PR that merged gets the default branch as its base first (bin/rebasemerged.py).
 Each one, in a worktree of pr-watch's own clone (never your checkout), at <state_dir>/checkouts/.rebase/<repo>-<PR>,
 removed after:
   1. your own checkout (repos[].folder) has unpushed commits on the branch or uncommitted changes in it: skipped
@@ -16,9 +17,10 @@ removed after:
      skipped, its last lines kept for the card's details;
   5. push with --force-with-lease=<branch>:<the head it read>: a push made meanwhile is never overwritten (skipped,
      "pushed meanwhile"); then your local branch, when it sits clean at the old head, moves to the new one;
-  6. one PR comment, for the PR's readers only (bin/rebasewords.py): the main it is on (and why: the PR whose merge
-     moved it, or the PR it is built on that was rebased), the new head and the old one, whether the changes
-     stayed the same (the files whose patches changed: git range-diff) and the check, when one ran;
+  6. one PR comment, for the PR's readers only (bin/rebasewords.py): the main it is on and why (the PR whose merge
+     moved it, with the new head and the old one; the PR it was built on that merged; or the PR it is built on that
+     was rebased, and what that one is on now), whether the changes stayed the same (the files whose patches
+     changed: git range-diff) and the check, when one ran;
   7. its private review (bin/selfreview.py), when it was of the head the rebase read: patches unchanged, the record
      moves to the new head (findings and marks kept, their lines moved with main's changes: carried over), so the
      watcher's next check sees the head it expects and queues nothing; patches changed (or not compared), the record
@@ -191,16 +193,33 @@ def card(result, head):
     return None
 
 
-def rebase_one(config, repo, where, pr, base, main, upstream=None, after=None):
+def started(main, head, base, upstream=None, parent=None):
+    """A PR's result before its rebase did anything (rebaseresults' fields)."""
+    return {"main": main, "head": head, "base": base, "at": prwatch.clock().strftime(prwatch.STAMP),
+            "newHead": None, "patches": None, "check": None, "detail": None, "upstream": upstream, "parent": parent}
+
+
+def skipped(result, why, text, detail=None):
+    """`result` as a skip: red on the card, "not rebased: <text>"."""
+    return dict(result, state="skipped", why=why, text=f"not rebased: {text}", detail=detail)
+
+
+def ready(config, repo, where, number, main, head, busy):
+    """True when the PR may be tried now: not tried at this (main head, PR head), no private review of it runs, and
+    its head is fetched (else the next check)."""
+    return rebaseresults.due(config, repo["name"], number, main, head) and number not in busy \
+        and not git(where, "cat-file", "-e", f"{head}^{{commit}}")[0]
+
+
+def rebase_one(config, repo, where, pr, base, main, upstream=None, parent=None):
     """Rebases one PR of yours (pr: {number, head, branch}) on `main` (the sha of origin/<base>) and pushes it; with
-    `upstream`, only its own commits after that one (git rebase --onto: a PR built on another, `after` says why).
-    Returns its result."""
+    `upstream`, only its own commits after that one (git rebase --onto). parent: why a PR built on another moved, for
+    its comment ({"kind": "merged"|"moved", "number", …}: rebasewords.NOTES). Returns its result."""
     number, head, branch = pr["number"], pr["head"], pr["branch"]
-    result = {"main": main, "head": head, "base": base, "at": prwatch.clock().strftime(prwatch.STAMP),
-              "newHead": None, "patches": None, "check": None, "detail": None, "upstream": upstream}
+    result = started(main, head, base, upstream, parent)
 
     def skip(why, text, detail=None):
-        return dict(result, state="skipped", why=why, text=f"not rebased: {text}", detail=detail)
+        return skipped(result, why, text, detail)
     problem = localbranch.problem(repo, where, branch, head)
     if problem:
         return skip(*problem)
@@ -231,7 +250,7 @@ def rebase_one(config, repo, where, pr, base, main, upstream=None, after=None):
                 return skip("check", f"the check failed ({check})", detail=tail or None)
         same, changed = rangediff.compare(git, copy, old_base, head, main, new)
         result.update(newHead=new, patches=same, changedFiles=changed, check="passed" if check else None,
-                      after=after or after_merge(copy, main))
+                      after=None if parent else after_merge(copy, main))
         ok, why = push(copy, branch, head, repo)
         if not ok:
             return skip("lease", "pushed meanwhile: the branch moved on GitHub, nothing was overwritten") \
@@ -286,16 +305,18 @@ def run_repo(config, repo, mine, busy=(), stop=lambda: False, forget=True):
     the PR list came back full). Returns the actions.log lines it wrote."""
     if forget:
         rebaseresults.forget_closed(config, repo["name"], {int(pr["number"]) for pr in mine})
-    import rebasestack                                 # it builds on this module: loaded when it is used
+    import rebasemerged                                # they build on this module: loaded when they are used
+    import rebasestack
     mine = list(filter(pushable, mine))
     if not mine:
         return []
     base = default_branch(repo)
     candidates = [pr for pr in mine if pr.get("base") == base]
-    if not candidates and not rebasestack.waiting(config, repo, mine):
+    stranded = rebasemerged.stranded(repo, mine, base, busy)
+    if not candidates and not stranded and not rebasestack.waiting(config, repo, mine):
         return []
-    with turn(config, wait=False) as held:
-        return run_turn(config, repo, mine, candidates, base, busy, stop) if held else []   # a Rebase now runs
+    with turn(config, wait=False) as held:         # None: a Rebase now runs
+        return run_turn(config, repo, mine, candidates, stranded, base, busy, stop) if held else []
 
 
 def default_branch(repo):
@@ -334,7 +355,7 @@ def record(config, repo, number, head, result):
         line = f"{tag}: {result['text']}, pushed {head[:7]} -> {result['newHead'][:7]}"
     else:
         line = f"{tag}: {result['text']}"
-        stacked = bool(result.get("upstream"))        # built on another PR of yours: the conflict pass reads main only
+        stacked = (result.get("parent") or {}).get("kind") == "moved"   # on another PR: the conflict pass reads main
         moves = "the PR it is built on is rebased again" if stacked else "main moves"
         prwatch.report(SOURCE, "warning", f"{repo['name']} #{number}: {result['text']}", detail=result.get("detail"),
                        fix_hint=("Nothing was pushed. Its My PRs card shows a suggested resolution once the "
@@ -348,20 +369,19 @@ def record(config, repo, number, head, result):
     return line
 
 
-def run_turn(config, repo, mine, candidates, base, busy, stop):
-    import rebasestack                                 # it builds on this module: loaded when it is used
+def run_turn(config, repo, mine, candidates, stranded, base, busy, stop):
+    import rebasemerged                                # they build on this module: loaded when they are used
+    import rebasestack
     where, main = prepare(config, repo, base)
-    said = []
+    said = rebasemerged.run(config, repo, where, stranded, base, main, busy, stop)
     for pr in candidates:
         number, head = int(pr["number"]), pr["head"]
         if stop():
             break
         last = rebaseresults.results(config, repo["name"]).get(number) or {}
-        if not rebaseresults.due(config, repo["name"], number, main, head) or number in busy or \
-                (last.get("state") == "rebased" and last.get("head") == head):   # a head a Rebase now just replaced
+        replaced = last.get("state") == "rebased" and last.get("head") == head   # a Rebase now just pushed it
+        if replaced or not ready(config, repo, where, number, main, head, busy):
             continue
-        if git(where, "cat-file", "-e", f"{head}^{{commit}}")[0]:
-            continue                                  # not fetched yet: the next check
         if on_main(config, repo, where, number, main, head):
             continue
         said.append(record(config, repo, number, head, rebase_one(config, repo, where, dict(pr, number=number), base, main)))

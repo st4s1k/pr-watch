@@ -323,6 +323,20 @@ class Daily(unittest.TestCase):
         with self.assertRaises(SystemExit):
             G.main(["drop", "queue", "Not there", "x"])
 
+    def test_two_drops_whose_titles_start_alike_for_40_letters_leave_two_files(self):
+        a, b = "merged.test_merged.Merged.test_a_branch_another fails", "merged.test_merged.Merged.test_a_branch_deleted fails"
+        G.text_of = lambda lane: WORK.replace("A big bug", a).replace("A small bug", b)    # 2026-10-08: the second wrote over the first
+        G.main(["drop", "bugs", a, "fixed"])
+        G.main(["drop", "bugs", b, "fixed"])
+        G.main(["drop", "bugs", a, "fixed again"])                              # the same title again: no third file
+        files = sorted(os.listdir(G.INBOX["bugs"]))
+        self.assertEqual(files, ["remove-groom-merged-test-merged-merged-test-a-branch-2.txt",
+                                 "remove-groom-merged-test-merged-merged-test-a-branch.txt"])
+        self.assertEqual([open(os.path.join(G.INBOX["bugs"], f)).read() for f in files], [b + "\n", a + "\n"])
+        os.remove(os.path.join(G.INBOX["bugs"], files[1]))                     # a applied, b still waits at -2
+        G.main(["drop", "bugs", b, "fixed again"])                              # b again: kept at -2, not a new file
+        self.assertEqual(os.listdir(G.INBOX["bugs"]), [files[0]])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -197,6 +197,11 @@ of its that started is never run again). The queue change a pass took (the inbox
 before its build starts (under the ship lock; when an item is being shipped, on top of it once that is on main), and
 its inbox files move to `inbox/done/` only then: a build that fails, parks or is cut takes no queue change with it
 (2026-10-07: a build cut by the usage limit took five). A push that cannot happen stops the runner, its files kept.
+An item built twice that comes a third time unchanged stops it: "no progress on … twice" (`pass.ts`'s tries).
+Unchanged means its whole text, title and body, and the runner's own "Next:" line of "## In progress", in WORK.md at
+the pass's base (`inbox.ts`'s itemState; the tools runner: the item's text in work.md). A part built writes "Part N
+built" in its item and names the next part on that line, so each part counts from 1 again (2026-10-08: the one-look
+item stopped the runner after two parts).
 The state files it writes are described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with
 the same types.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).

@@ -3,6 +3,8 @@
 
   tools-work.py first <work.md|->                        the first item of its "## Queue (in order)": its bold title
                                                          (one that runs onto its next line read whole); nothing: empty
+  tools-work.py text <work.md|->                         that item's whole text, title and body, its words on one
+                                                         line: what the runner counts its builds by; nothing: empty
   tools-work.py unread <work.md|->                       the first line of its Queue that starts no item it can read
                                                          and belongs to none (not "1. **<title>** ..."); nothing: none
   tools-work.py done <work.md> <title> <sha> <summary>   the item out of the Queue, at the end of "## Done" with its
@@ -32,11 +34,25 @@ def same(a, b):
     return a.rstrip(".") == b.rstrip(".")
 
 
+def first_block(text):
+    """The first Queue item it can read, as written, or None."""
+    if queuefile.MARK["queue"] not in text:
+        return None
+    return next(filter(queuefile.readable, queuefile.read(text, "queue")[2]), None)
+
+
 def first(text):
     """The first Queue item's bold title, or ""."""
-    if queuefile.MARK["queue"] not in text:
-        return ""
-    return next(filter(None, map(queuefile.readable, queuefile.read(text, "queue")[2])), "")
+    block = first_block(text)
+    return queuefile.readable(block) if block else ""
+
+
+def whole(text):
+    """The first Queue item's whole text, its words on one line, or "": an item built in parts keeps its title and
+    writes "Part N built" in its text, so the runner counts its builds by this (2026-10-08: the one-look item stopped
+    the runner as "no progress" after two parts shipped)."""
+    block = first_block(text)
+    return " ".join(" ".join(block).split()) if block else ""
 
 
 def unread(text):
@@ -115,9 +131,9 @@ def park(text, title, why, branch):
 
 
 def main(args):
-    if args[:1] in (["first"], ["unread"]) and len(args) == 2:
+    if args[:1] in (["first"], ["text"], ["unread"]) and len(args) == 2:
         text = sys.stdin.read() if args[1] == "-" else open(args[1]).read()
-        print((first if args[0] == "first" else unread)(text))
+        print({"first": first, "text": whole, "unread": unread}[args[0]](text))
         return
     if not (args[:1] in (["done"], ["park"]) and len(args) == 5):
         sys.exit(__doc__)

@@ -13,7 +13,8 @@ export function toolsKit() {
   const w = {
     t: T, wt: WT, stop: STOP,
     steps: [], said: [], flights: [], tasks: [], slept: 0,
-    items: [],                                       // the first item at each look; none left: STOP comes
+    items: [],                                       // the first item at each look, its title or { title, text } (a
+                                                     // title alone: its text too); none left: STOP comes
     unread: [],                                      // the line it cannot read at each look; none left: none
     sessions: [],                                    // each session's end ({ result, limited, offline, stop })
     checks: [],                                      // each check: true passed; none left: passed
@@ -76,7 +77,7 @@ export function toolsKit() {
     firstItem: () => {
       const item = w.items.shift()
       if (item === undefined) w.stopping = true
-      return item ?? ''
+      return typeof item === 'object' ? item : { title: item ?? '', text: item ?? '' }
     },
     unreadLine: () => w.unread.shift() ?? '',
     branchExists: (branch) => w.branches.includes(branch),

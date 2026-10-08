@@ -7,7 +7,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyInbox, firstItem, nowNamed, saveQueue } from '../inbox.ts'
+import { applyInbox, firstItem, itemState, nowNamed, saveQueue } from '../inbox.ts'
 
 // A made-up queue folder: what inbox-apply.py and groom.py say, whether the folder and the commit go well
 function inbox({ out = '', ok = true, moved = [], tree = true, committed = 'q1' } = {}) {
@@ -88,6 +88,20 @@ test("the first item of the runner's list, a wrapped title read whole; an empty 
   assert.equal(firstItem('## Queue (in order)\n\n1. **No end\n\n2. **Next.** x\n', 'Queue'), '1. **No end')   // as it is
   assert.equal(firstItem(WORK, 'Bugs'), '')
   assert.equal(firstItem('# Work\n', 'Queue'), '')
+})
+
+test("what an item's builds are counted by: its whole text on one line, then its runner's own Next line", () => {
+  assert.equal(itemState(WORK, 'Queue'), '1. **A title that runs onto its next line.** *(S · bug)* Text.\n')
+  const work = (part, next, bug) => `## In progress\n\nNext: ${next}\nNext bug: ${bug}\n\n## Queue (in order)\n\n` +
+    `1. **Parts.** *(S · bug)* Five parts.\n   Part ${part} built.\n2. **B.** x\n\n## Bugs (in order)\n\n1. **C.** y\n`
+  assert.equal(itemState(work(1, 'Parts, 2.', 'C.'), 'Queue'), '1. **Parts.** *(S · bug)* Five parts. Part 1 built.\nNext: Parts, 2.')
+  assert.equal(firstItem(work(1, 'x', 'C.'), 'Queue'), firstItem(work(2, 'x', 'C.'), 'Queue'))
+  assert.notEqual(itemState(work(1, 'x', 'C.'), 'Queue'), itemState(work(2, 'x', 'C.'), 'Queue'))   // a part written
+  assert.notEqual(itemState(work(1, 'x', 'C.'), 'Queue'), itemState(work(1, 'y', 'C.'), 'Queue'))   // the next part named
+  assert.equal(itemState(work(1, 'x', 'C.'), 'Queue'), itemState(work(1, 'x', 'D.'), 'Queue'))      // the other runner's
+  assert.equal(itemState(work(1, 'x', 'C.'), 'Bugs'), '1. **C.** y\nNext bug: C.')
+  assert.equal(itemState(WORK, 'Bugs'), '')
+  assert.equal(itemState('# Work\n', 'Queue'), '')
 })
 
 // A made-up ../pr-watch for the save: the base's parent, main, the files the base changed

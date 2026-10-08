@@ -39,14 +39,17 @@ export function idleWait(w: PassWorld, words: string) {
   nap(w, IDLE_WAIT, w.stop)
 }
 
-// The builds of one item in a row: stuck once it was built more than twice; a build cut off is not a try
+// The builds of one item in a row: stuck once it was built twice and comes a third time; a build cut off is not a try.
+// Counted by what the item leaves changed when it moves (inbox.ts's itemState, tools-work.py text), not its title: an
+// item built in parts keeps its title, so each part counts from 1 again (2026-10-08: the one-look item, parts 1 and 2
+// shipped, stopped the runner as "no progress"); one that does not change still stops before its third build
 export function tries() {
   let last = ''
   let count = 0
   return {
-    stuck: (item: string) => {
-      count = item === last ? count + 1 : 1
-      last = item
+    stuck: (text: string) => {
+      count = text === last ? count + 1 : 1
+      last = text
       return count > MOST_TRIES
     },
     again: () => {

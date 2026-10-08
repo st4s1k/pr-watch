@@ -2,13 +2,13 @@
 // while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the daily groom
 // (groom.ts), the inbox on the base (inbox.ts), the first item of the runner's list, the waits (waits.ts), one build
 // session in ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
-// It ends when the queue is empty, at STOP, when an item does not move twice, or after two parked items in a row; the
-// bug runner waits for a bug instead of ending. A session stopped by the account's usage limit or the network is
-// built again later on the same base, never parked. The queue change a pass took (the inbox, the list's order) is on
-// main before its build starts, pushed alone once the item being shipped has shipped or parked (2026-10-07: a build
-// cut by the usage limit took five queue changes with it); its inbox files move to done only then. Pure: the runner's world comes
-// in as a BuildWorld, the real one in buildworld.mjs.
-import { applyInbox, firstItem, type InboxWorld, type SaveWorld } from './inbox.ts'
+// It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
+// after two parked items in a row; the bug runner waits for a bug instead of ending. A session stopped by the
+// account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
+// took (the inbox, the list's order) is on main before its build starts, pushed alone once the item being shipped has
+// shipped or parked (2026-10-07: a build cut by the usage limit took five queue changes with it); its inbox files move
+// to done only then. Pure: the runner's world comes in as a BuildWorld, the real one in buildworld.mjs.
+import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { nameOf, short } from './names.ts'
 import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import type { SessionEnd } from './session.ts'
@@ -125,7 +125,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         base = ''                                   // the item before shipped or parked: main has what it left
       }
       w.queueBase(used)
-      const item = firstItem(w.workAt(used), w.list)   // the item being shipped removed itself there
+      const work = w.workAt(used)
+      const item = firstItem(work, w.list)          // the item being shipped removed itself there
       if (w.lane === 'bugs') {
         if (!item) {                                // no bug waits: look again in 5 min, from main
           if (!(await finish())) return 'stopping'
@@ -135,7 +136,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         }
         w.setIdle(false)
       }
-      if (!item || built.stuck(item)) {
+      if (!item || built.stuck(itemState(work, w.list))) {
         if (!(await finish())) return 'stopping'
         w.say(item ? `no progress on "${item}" twice: stopping` : 'the queue is empty: done')
         return item ? 'stopping' : 'done'

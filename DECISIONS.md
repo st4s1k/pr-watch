@@ -295,3 +295,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
      progress, review, testing or QA, amber pending or on hold, dim closed, to do plain; `statusTone`).
   The view-only presses (view, closed stories, a subtask's steps, fold) moved out of register.tsx into `viewPress`
   in state.ts, which keeps register.tsx under 300 lines. No ticket-workflow change: the board reads nothing new.
+- **0.28.1 the planning steps follow the session** (the maintainer, 2026-10-08: "isn't it kinda out of sync?", on a
+  board saying "Next: Brief the ticket" while its session had loaded check-architecture and was surveying the repo):
+  steps 2 to 4 leave no file until WORK.md is written. Now loading the skill a step uses marks it done at once
+  (`planning.ts`, on `skill.prompt`): check-architecture or check-reference the architecture, ticket-briefing the
+  brief ("briefing" until BRIEFING.md is there). Kept in `$.store` under `planned` by story key, for every session, and
+  handed to the reader as `planned`. Next leaves the brief out, since it is only for a ticket that is not obvious, and
+  a brief not written shows "skipped" once a later step is done. Survey still waits for WORK.md (no skill marks it),
+  so after the architecture Next says "Survey the repo". Also: no "0 of 0 steps" before there are subtasks, and a shut
+  Jira card says no "0 open". ticket-workflow's table row for planning steps 1-6 names the skills.

@@ -2,6 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board } from '../hooks/lines.ts'
 import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, sees, settle, start, stubs } from './kit.ts'
+import { STORY, WORK } from './readkit.ts'
 
 test('it starts only in an interactive session in a service repo', async ($, on) => {
   const { calls } = stubs(on)
@@ -177,4 +178,20 @@ test('bars are the thin ━, one unbroken line (block characters show seams)', a
   const row = allRows(board(BOARD, 95, [])).find((r) => r.key === 'sub-ABC-102')
   expect(row?.segs.filter((x) => 't' in x && /^[━─]+$/.test(x.t)).length).toBe(6)
   expect(said(row)).toMatch(/━━ ━━ ━━ ━━ ━━ ──/)
+})
+
+test('loading the architecture skill marks that step at once, before WORK.md says so, kept for every session', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const fresh = FIXTURE.with({ head: 'main', local: ['main'], refs: { 'acme-invoices': ['main'] }, prs: {}, runs: {} }, { [WORK]: null, [STORY + '/BRIEFING.md']: null })
+  const { clock } = stubs(on, { fake: fresh, store: saved })
+  on('skill.prompt', ($, e) => ({ text: e.text }))
+  await start($)
+  await command($, 'ABC-100')                                 // a new ticket: its export saved, nothing started
+  const ui = await mount($)
+  await sees(ui, clock, 'Check the architecture')
+  await $.skill.prompt({ skill: 'check-architecture', text: 'The architecture repo.' })
+  await sees(ui, clock, 'Survey the repo', 2000)
+  expect(saved.get('planned')).toEqual({ 'ABC-100': ['Architecture'] })
+  await $.skill.prompt({ skill: 'verify-changes', text: 'Not a planning step.' })
+  expect(saved.get('planned')).toEqual({ 'ABC-100': ['Architecture'] })
 })

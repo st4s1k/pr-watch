@@ -24,7 +24,7 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
   const live = jira.tickets.filter((t) => t.rel !== 'story' && !t.closed)
   const blocked = live.filter((t) => statusTone(t) === 'red').length
   const right: Seg[] = n ? [T(`${n} new`, { c: 'amber' }), T('   '), { btn: { key: 'jira-seen', label: 'Mark read', press: 'jira-seen', plain: true } }]
-    : [T('nothing new', { d: true }), ...(shut ? [T(` · ${live.length} open`, { d: true }), ...(blocked ? [T(' · ', { d: true }), T(`${blocked} blocked`, { c: 'red' })] : [])] : [])]
+    : [T('nothing new', { d: true }), ...(shut && live.length ? [T(` · ${live.length} open`, { d: true }), ...(blocked ? [T(' · ', { d: true }), T(`${blocked} blocked`, { c: 'red' })] : [])] : [])]
   const rows: Row[] = [{ key: 'jira-h', segs: spread([foldHead('jira', 'Jira' + (storyKey ? ' · ' + storyKey : ''), !shut)], right, w) }]
   if (shut) return rows
   const shown = (jira.events || []).slice(-NEWS_SHOWN)

@@ -44,7 +44,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    cannot read is skipped and never stops the scan. The build ran a fixed copy from its own scratch folder. Test: a
    page whose text colour is a `color-mix()` scans and gets its contrast.
 
-5. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+5. **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* On 2026-10-08 at 23:56 the
+   queue runner stopped with "no progress on "One look across the app: …" twice: stopping". That item is built in
+   five parts: part 1 shipped in v1.122.4 and part 2 in v1.122.13, so it did progress. Why: tries() in
+   runner/ts/pass.ts counts the builds in a row by the item's title (inbox.ts firstItem()), and every part has the
+   same title. The third build stops the runner, so after its restart it stops again before part 5. Expected: the
+   count keys on the item's whole text in WORK.md at the pass's base, title and body. A shipped part writes "Part N
+   built", so its count starts again. An item shipped but left unchanged still stops on the third build. The same
+   in toolsloop.ts. Tests: three builds of one title whose text changes each time never stop; three with the same
+   text stop as today.
+
+6. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -60,7 +70,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-6. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
+7. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
    "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
    `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
    denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with

@@ -6,7 +6,8 @@
 --remove     drops the item whose bold title is exactly that, from the Bugs, the Queue or Waiting for the maintainer,
              and renumbers that list (queuefile.remove; on 2026-10-08 a bug runner's item was in the Bugs, not read
              here); refuses, writing nothing, when no item has that title, or when the item names a mockup and the
-             build has no side-by-side picture in tests/looks/ (lookcheck.py)
+             build has no side-by-side picture in tests/looks/, unless the item says "Nothing visible yet"
+             (lookcheck.py)
 --in-progress sets only this runner's own line of "## In progress" to TEXT: "Next bug: TEXT" from ../pr-watch-bugs (the
              bug runner's build folder), "Next: TEXT" from any other; the other line and the rest stay (nextline.py)"""
 import re

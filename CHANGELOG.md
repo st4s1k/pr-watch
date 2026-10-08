@@ -8,10 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
-### Review comments say the way out again, where the review approves by itself
+### Review comments say the way out again, only where the review approves by itself
 - **Changed** Where the review approves by itself, each comment ends again with one line: "Wrong or disagree?
-  Resolve this thread and the review won't hold back its approval for it." On Comments only, or with the approval
-  yours, the line stays out: there the review never approves.
+  Resolve this thread and the review won't hold back its approval for it."
+- **Changed** PR Watch decides it, not the review: the start of each pass gives the line, or none on Comments only,
+  with the approval yours, or for a PR into another branch.
 
 ## v1.119.0 · 2026-10-08
 

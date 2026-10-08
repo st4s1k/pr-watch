@@ -150,6 +150,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import cardread  # noqa: E402
 import checkpass  # noqa: E402
+import commentfooter  # noqa: E402
 import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
@@ -698,6 +699,9 @@ def start_pass(config, repo, number, session, whole=False):
     print(f"lock: {marker}")
     print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
     print("verdict: " + verdict_line(settings))
+    footer = commentfooter.line(level, settings["auto_approve"],
+                                lambda: pr.get("baseRefName") == rebase.default_branch(repo))
+    print(f"comment footer: {footer}" if footer else "comment footer: none (this pass never approves: no last line)")
     print(passloop.status_line(status))
     print(f"status loop: {running}")
     print(f"PR {number}: {pr.get('title')} by {(pr.get('author') or {}).get('login')} · {pr.get('url')}")

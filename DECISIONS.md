@@ -256,3 +256,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   (Message, then Cancel) all behaved. A layer holding the keyboard moves the pane with the scroll keys, to a row marker
   (`boardRow`). Rows no longer light up under the pointer, as on devboard. The auto-rejoin test, which runs 100 s of
   the board's timers, gets 20 s: it once passed 5 s on a busy machine.
+- **0.26.2 a typed /ticket-workflow KEY names the session at once** (the maintainer: "your rename is still waiting for
+  it's turn even though it should've been the first thing to do in the session, maybe update the ticket-workflow
+  skill"): the skill's open call left the name to `/rename`, which waits for an idle session, so it ran after the
+  skill's whole turn (seen live: queued 13:06, ran 13:17). Now the prompt's own hook (`classic.UserPromptSubmit`)
+  answers with `sessionTitle`, which writes the same title and agent name as `/rename` (checked with a settings hook
+  in a headless run, also on a typed skill command, whose hook sees the raw `/name KEY`). The name is the shown story's
+  number for its key or a subtask's, a listed story's number, else the key; the open call that follows names it no
+  more. No skill change: Claude cannot run `/rename`. A start in plain words ("let's work on KEY") still names the
+  session after the turn.

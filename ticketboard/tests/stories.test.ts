@@ -277,3 +277,18 @@ test('a session on a branch with no ticket takes the repo too, without /ticketbo
   expect([calls.commands, calls.opened]).toEqual([['/rename INV-8-invoices'], []])   // the pane stays closed
 })
 
+
+test('a typed /ticket-workflow KEY names the session as its prompt is sent, not after the turn; the pick names it no more', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  on('classic.UserPromptSubmit', () => ({}))                    // what lies beneath: no settings hook
+  const ui = await opened($)
+  const title = async (prompt: string) => (await $.classic.UserPromptSubmit({ prompt })).sessionTitle
+  expect(await title('let us work on ABC-110')).toBeUndefined()                         // only the skill's command
+  expect(await title('/ticket-workflow ABC-102')).toBe('INV-7-acme-invoices')           // a subtask: its story's number
+  expect(await title('/ticket-workflow start abc-500')).toBe('ABC-500-acme-invoices')   // no story folder: the key
+  expect(await title('/ticket-workflow ABC-110')).toBe('INV-8-acme-invoices')
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'pick-ABC-110' })
+  await clock.advance(2000)
+  expect(calls.commands).toEqual([])
+})

@@ -25,6 +25,11 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
   check for personal or company words failed in every suite from v1.112.0 to v1.115.0 and was never queued (a doctor
   queued it by hand on 2026-10-08). Expected: a test already queued is said and takes no place; the run stops after
   8 new items. Test: 12 failures, the first 6 already queued: the other 6 are queued.
+- **ship.py --remove finds a bug item in the Bugs list too.** *(S · bug)* The bug runner's prompt tells it to run
+  `ship.py --remove "<title>."`, but ship.py reads only the Queue. On 2026-10-08 the bug runner ran it for a Bugs item
+  and had to drop it with `runner/queue-remove.py` instead. Expected: `--remove` uses queuefile.remove, so it finds the
+  item in the Bugs or the Queue and renumbers that list; the look check stays. Test: a title in the Bugs is dropped and
+  the Bugs renumbered; a title in neither list fails with nothing written.
 
 ## Done
 

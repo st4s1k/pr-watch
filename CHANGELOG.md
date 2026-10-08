@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.3 · 2026-10-08
 
 ### A failing-check pass may list a workflow's runs, see a run's summary and read git log in its folder
 - **Fixed** A failing-check pass now reads what it was refused, so Errors no longer lists those four reads.

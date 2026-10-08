@@ -446,8 +446,8 @@ RULES = {
     **{f"auto_review.at_once.{queue}": {"least": 1, "most": prwatch.AT_ONCE_MOST, "rule": "a whole number from 1 to "
                                         f"{prwatch.AT_ONCE_MOST}"} for queue in prwatch.AT_ONCE_QUEUES},
     "auto_review.when_busy": busyfront.RULE,           # a PR sent to the front of a full queue (bin/busyfront.py)
-    "review_level": {"match": one_of(prwatch.LEVELS), "choices": prwatch.LEVELS,
-                     "rule": "Full review, Comments only or Not reviewed"},
+    "review_level": {"match": one_of(prwatch.EVERYONE_LEVELS), "choices": prwatch.EVERYONE_LEVELS,   # its Only when
+                     "rule": "Full review, Comments only or Not reviewed"},                         # you ask: the switch off
     "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
     "merged_keep": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},   # Merged PRs stay for (bin/merged/)
     "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},

@@ -722,7 +722,7 @@ def with_level(config, entry, pr, mark):
     settings = prwatch.pr_settings(config, entry, pr.get("author"))
     at_head = lambda key: str((mark or {}).get(key) or "")[:7] == pr.get("head")   # noqa: E731
     ready = (mark or {}).get("ready") and at_head("head")
-    return dict(pr, level=settings["review_level"], levelWhy=settings["why"]["review_level"],
+    return dict(pr, level=settings["pass_level"], levelWhy=settings["why"]["review_level"],   # level: what a pass runs at
                 autoApprove=settings["auto_approve"], readyAt=(mark or {}).get("at") if ready else None,
                 **({"reviewDecision": "APPROVED"} if at_head("approved") else {}))
 
@@ -985,7 +985,7 @@ def approve(name, number, head):
     if pr["headRefOid"] != mark["head"]:
         return False, (f"{what}: a new push ({pr['headRefOid'][:7]}) since the review at {mark['head'][:7]}: "
                        "not approved; it gets its own review")
-    level = prwatch.pr_settings(config, entry, (pr.get("author") or {}).get("login"))["review_level"]
+    level = prwatch.pr_settings(config, entry, (pr.get("author") or {}).get("login"))["pass_level"]
     if level != "full":
         return False, f"{what} is {prwatch.LEVEL_NAMES[level]}: no approval from pr-watch"
     if (name, number) in prwatch.live_claims(config):

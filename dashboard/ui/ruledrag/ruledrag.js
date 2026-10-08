@@ -7,7 +7,7 @@ const ruleDrag = (() => {
   let drag = null;
 
   // the zone under the pointer ({rank, at}: where "can't drop here" goes); over its own group's header or built-in
-  // rows: its own zone; over another group's: that group, under its header
+  // rows: its own zone; over another group's: that group, under its header (its first zone, or its built-in rows)
   function zoneAt(x, y, root, line) {
     const under = document.elementFromPoint(x, y);
     const grp = under && root.contains(under) ? under.closest(".rr-grp, .rr-new") : null;
@@ -17,7 +17,7 @@ const ruleDrag = (() => {
     if (zone) return {rank: Number(zone.dataset.rank), at: zone};
     if (grp.contains(line)) return {rank: Number(line.parentElement.dataset.rank), at: line.parentElement};
     const first = grp.querySelector(".rr-zone");
-    return {rank: first ? Number(first.dataset.rank) : 0, at: grp.querySelector(".rr-fixed")};
+    return {rank: first ? Number(first.dataset.rank) : 0, at: grp.querySelector(".rr-zone, .rr-fixed")};
   }
 
   function refuse(text, at) {                           // the lifted rule in red with its reason, the line where it may not go

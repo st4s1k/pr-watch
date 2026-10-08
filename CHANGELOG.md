@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Each rule answers one question, and the switches are the lowest rule of their kind
+- **Changed** Each rule in Settings › Repos & rules now answers one question: how are these PRs reviewed? It has four
+  answers: Full review, Comments only, Only when you ask and Not reviewed.
+- **Changed** Only when you ask means no review starts by itself, but Review now still runs one. It replaces a
+  switch that is off, so "Auto review off" and "Not reviewed" no longer read alike.
+- **Changed** A repo's Auto review switch is now the last line of Each repo. Every rule you write on that repo wins
+  over it, whether the switch is on or off.
+- **Changed** The Automatic review switch and Settings › Reviews are now one line, the last of Everyone. Picking
+  Only when you ask there turns the switch off.
+- **Added** A locked line that never decides says so in amber, for example "the rule above wins for every ops PR".
+- **Changed** With Automatic review off, Review now still runs, also on your own PRs. Before, it was refused.
+- **Changed** Under a switch that is off, Review now runs at the level the switch gives when on. So Comments only
+  stays Comments only, and Not reviewed stays Not reviewed.
+- **Changed** Your `config.json` reads as before. The one change: a rule on a repo now wins over that repo's switch.
+  A rule may set `review_level` to `ask`.
+
 ## v1.118.1 · 2026-10-08
 
 ### Stop telling holds: nothing more goes to that session

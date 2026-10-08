@@ -2152,7 +2152,24 @@ class Background(unittest.TestCase):
         self.assertIn("api PR 221 (6 lines): pushed", self.box.state_file("events.log"))
         self.assertEqual(self.queued(), [221], "its next event, notify only (repo off), keeps the one you asked for")
         self.box.run([CTL, "auto-review-off"])
-        self.assertEqual(self.queued(), [], "automatic review off: none may start")
+        self.assertEqual(self.queued(), [221], "automatic review off is Only when you ask: the one you asked for stays")
+
+    def test_a_review_now_stays_in_line_through_a_push_where_a_rule_says_only_when_you_ask(self):
+        """Item: each rule answers one question. A rule's Only when you ask starts nothing by itself (its events only
+        notify) and keeps the one you asked for in line through a push, as a switch's does."""
+        self.box.edit_config(lambda c: c.update(rules=[{"repo": "api", "author": "mia", "review_level": "ask"}]))
+        self.new_pr(221, 6)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "mia's PR waits to be asked for")
+        self.assertIn("review: notify only (rule)", self.box.state_file("events.log"))
+        asked = self.box.run([CTL, "review-now", "api", "221"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(asked.returncode, 0, asked.stdout + asked.stderr)
+        self.assertEqual(self.queued(), [221], "behind the pass that runs")
+        self.push(221, "2212".ljust(40, "0"))
+        self.set_clock(minutes=1)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertIn("api PR 221 (6 lines): pushed", self.box.state_file("events.log"))
+        self.assertEqual(self.queued(), [221], "its push only notifies: the one you asked for stays")
 
     def test_review_now_starts_with_the_repo_switched_off(self):
         """You asked for it: the repo's Auto review switch is for the passes that start by themselves."""

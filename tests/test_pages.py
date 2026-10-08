@@ -3568,9 +3568,18 @@ class Pages(unittest.TestCase):
         page.js("document.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})); 0")
         self.assertEqual(page.js("[document.querySelectorAll('.rr-drop, .ruleline.lifted, .rr-err').length]"), [0], "let go: back")
         self.assertEqual(page.js(groups), ["web team", "ops"], "and still in its place")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ruleRows .rr-grp')].map(g => g.lastElementChild.className)"),
+                         ["rr-fixed"] * 4, "the switches: the lowest line of their group")
+        self.assertEqual(page.js("[...document.querySelector('#rulesField select[data-b=\"level\"]').options].map(o => o.value)"),
+                         ["full", "comments", "ask", "none"], "Everyone's one question, four answers")
+        api = "[...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=repo]').value === 'api')"
+        page.js(f"(s => {{ s.value = 'ask'; s.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})"
+                f"({api}.querySelector('[data-q=review_level]'))")
+        self.assertEqual(page.js(f"[{api}.querySelector('.rr-verb').textContent, {api}.querySelector('[data-q=review_level]')"
+                                 ".closest('.wp').querySelector('.wp-w').textContent]"), ["are reviewed", "only when you ask"])
         cell = ("(row => row ? row.querySelector('td.c:last-child').textContent : '')([...document.querySelectorAll('#ruleGrid tr')]"
                 ".find(tr => tr.querySelector('th') && tr.querySelector('th').textContent === 'api'))")
-        page.wait(f"{cell} === 'Not reviewed'")
+        page.wait(f"{cell} === 'Only when you ask'")    # the rule on api, just set
         page.js("(s => { s.value = 'comments'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
                 "([...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=repo]').value === 'api')"
                 ".querySelector('[data-q=review_level]'))")
@@ -3579,14 +3588,17 @@ class Pages(unittest.TestCase):
         page.js("(s => { s.value = 'off'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
                 "(document.querySelector('#rulesField select[data-b=\"repo:acme/api\"]'))")
         self.assertFalse(page.js(f"{switch}.checked"), "the built-in rule's word flips the repo's switch")
-        page.wait(f"{cell} === 'Review now only'")
+        page.wait("[...document.querySelectorAll('#rulesField [data-fixed=repo] .rr-lost')]"
+                  ".some(note => note.textContent === 'the rules above win for every api PR')")   # the rules on api win
+        self.assertEqual(page.js(cell), "Comments only", "a repo's switch is the lowest rule on that repo")
         web = "document.querySelector('#repoRows .rline[data-repo=\"acme/web\"] [data-r=auto_review]')"
         page.js(f"(box => {{ box.checked = false; box.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})({web})")
         self.assertEqual(page.js("document.querySelector('#rulesField select[data-b=\"repo:acme/web\"]').value"), "off",
                          "and the switch its word")
-        page.js("(s => { s.value = 'off'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "(document.querySelector('#rulesField select[data-b=\"auto\"]'))")
-        self.assertFalse(page.js("document.getElementById('f_auto_review_enabled').checked"), "Everyone's word: the switch in Reviews")
+        page.js("(s => { s.value = 'ask'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
+                "(document.querySelector('#rulesField select[data-b=\"level\"]'))")
+        self.assertFalse(page.js("document.getElementById('f_auto_review_enabled').checked"),
+                         "Everyone's Only when you ask: the switch in Reviews off")
         self.assertTrue(page.js("document.querySelector('#rulesField select[data-b=\"repo:acme/web\"]').disabled"),
                         "off for all: the repos' words greyed, as their switches")
         page.click("#cfgSave")

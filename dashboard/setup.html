@@ -509,7 +509,7 @@ function takeConfig(c) {                                // an applied preset's c
 }
 
 function ruleSaid(rule) {                               // "api · Other team: Comments only"
-  const levels = {full: "Full review", comments: "Comments only", none: "Not reviewed"};
+  const levels = {full: "Full review", comments: "Comments only", ask: "Only when you ask", none: "Not reviewed"};
   const what = [levels[rule.review_level], ...Object.entries(RULE_SWITCH_WORDS).map(([k, [on, off]]) => rule[k] === true ? on : rule[k] === false ? off : "")].filter(Boolean);
   return [(rule.repo || "").split("/").pop(), rule.group || rule.author].filter(Boolean).join(" · ") + ": " + what.join(", ");
 }

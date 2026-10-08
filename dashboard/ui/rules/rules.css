@@ -1,27 +1,27 @@
 /* The rules in four groups (ui/rules/rules.js, ui/rulebuiltin/, ui/ruledrag/), as the accepted mockups:
-   specs/rules-groups-accepted.png (mockups/rules5) and the checks of specs/rules-grid-accepted.png (mockups/rules4) */
+   specs/rules-groups-accepted.png (mockups/rules5) and the checks of specs/rules-grid-accepted.png (mockups/rules4);
+   the title, lede, group titles, rows and locked lines as mockups/rules-defaults A (its extra.css) */
 @layer components {
   .rulesf { color: var(--text); font-size: 14px; }
   .rr-head { margin: 0 0 18px; }
-  .rr-title { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
-  .rr-help { color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 720px; }
+  .rr-title { font-weight: 650; font-size: 16px; margin-bottom: 4px; }
+  .rr-help { color: var(--muted); font-size: 12.5px; line-height: 1.45; max-width: 720px; }
   .rr-list { position: relative; padding-left: 18px; }
   .rr-list::before { content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 1px;
     background: linear-gradient(var(--line), var(--muted)); opacity: .7; }
   .rr-grp { position: relative; margin: 0 0 18px; }
   .rr-grp::before { content: ""; position: absolute; left: -18px; top: 6px; width: 9px; height: 9px; border-radius: 50%;
     background: var(--bg); border: 1.5px solid var(--muted); }
-  .rr-gh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
-  .rr-gt { font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; font-weight: 600; color: var(--text); opacity: .8; }
+  .rr-gh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .rr-gt { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--text); }
   .rr-gs { font-size: 12px; color: var(--muted); }
-  .rr-row { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-bottom: 1px solid var(--line); }
-  .rr-row .ic { width: 15px; height: 15px; flex: none; color: var(--muted); }
+  .rr-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+  .rr-row .ic { width: 16px; height: 16px; flex: none; color: var(--muted); }
   .rr-grip { background: none; border: 0; padding: 0; margin: 0; display: inline-flex; color: var(--muted); opacity: .8;
     cursor: grab; touch-action: none; border-radius: 3px; }
   .rr-new .rr-grip { visibility: hidden; }
-  .rr-row.fixed { background: linear-gradient(90deg, color-mix(in srgb, var(--text) 2.5%, transparent), transparent 60%); }
-  .rr-row.fixed .rr-s { color: var(--text); opacity: .85; }
-  .rr-s { flex: 1; line-height: 1.55; }
+  .rr-row.fixed .rr-s { color: color-mix(in srgb, var(--text) 82%, var(--muted)); }
+  .rr-s { flex: 1; }                                  /* the line height of the page, as mockups/rules-defaults */
   .rr-opt { white-space: nowrap; }                     /* a setting wraps with its word, never the word alone */
   .rr-src { font-size: 12px; color: var(--muted); white-space: nowrap; }
   .rr-x { background: none; border: 0; padding: 2px; color: var(--muted); cursor: pointer; display: inline-flex; }
@@ -38,6 +38,7 @@
   .rr-w { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--amber); margin-top: 3px; line-height: 1.45; }
   .rr-w .wi { width: 14px; height: 14px; margin-top: 1px; color: var(--amber); }
   .rr-note { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .rr-lost { display: block; font-size: 12px; color: var(--amber); margin-top: 2px; }   /* a built-in rule that never decides */
   .rr-row.rr-moved { animation: rr-moved 1.2s ease-out; }
   @keyframes rr-moved { from { background: color-mix(in srgb, var(--blue) 14%, transparent); } }
   .rr-new:empty { display: none; }

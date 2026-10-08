@@ -9,8 +9,8 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from prsettings import (AUTO, GLOBAL, LEVEL_NAMES, LEVELS, OWN, RULE_KEYS, RULE_SWITCHES, SWITCH,  # noqa: E402
-                        global_values, groups_of, matching, rule_rank, rule_repo, values_of)
+from prsettings import (ASK, GLOBAL, LEVEL_NAMES, LEVELS, OWN, REVIEWED, RULE_KEYS, RULE_SWITCHES,  # noqa: E402
+                        global_values, groups_of, matching, repo_values, rule_rank, rule_repo, valid)
 
 WORDS = {"auto_approve": ("approval", "auto", "manual", "Approve by itself when nothing is outstanding"),   # a setting
          "suggest_conflicts": ("conflicts", "on", "off", "Suggest how to resolve conflicts with main"),   # in a rule's
@@ -18,17 +18,18 @@ WORDS = {"auto_approve": ("approval", "auto", "manual", "Approve by itself when 
 GROUPS = [  # the list's groups, the most specific on top: (key, title, its line, the ranks it holds, logins first)
     ("pair", "Repo + author", "wins over everything below", (5, 4)),
     ("authors", "Authors", "wins over Each repo and Everyone · a login above a group", (3, 2)),
-    ("repo", "Each repo", "wins over Everyone", (1,)),
-    ("everyone", "Everyone", "the fallback: what a PR gets when nothing above says otherwise", (0,)),
+    ("repo", "Each repo", "wins over Everyone · the repo switches last", (1,)),
+    ("everyone", "Everyone", "the fallback", (0,)),
 ]
-HELP = ("Higher wins: a more specific rule always sits above; where two of the same kind overlap, drag the one that "
-        "should win up. Built-in rules are the dashboard's switches; change either, it is the same setting.")
+HELP = ("Higher wins, everywhere. Each rule answers one question: how are these PRs reviewed? The switches are the "
+        "defaults: the lowest line of their kind.")
+VERBS = {"none": "are", ASK: "are reviewed"}          # an answer's verb in a sentence ("get" for the others), and its
+SAID = {ASK: "only when you ask"}                     # word there where it is not its name in the menu
 KIND = {0: "the fallback (Everyone)", 1: "a rule on a repo", 2: "a rule on a group", 3: "a rule on a login",
         4: "a rule on a repo and a group", 5: "a rule on a repo and a login"}
 STAYS = {5: "Repo + author", 4: "Repo + author", 3: "Authors", 2: "Authors", 1: "Each repo"}
-EVERYONE = "Everyone holds only the built-in rules: the dashboard's switches and Settings › Reviews."
+EVERYONE = "Everyone holds only the built-in rule: the Automatic review switch and Settings › Reviews."
 WHOSE = {0: "Everyone's", 1: "a repo's", 2: "a group's", 3: "a login's", 4: "a repo and group", 5: "a repo and login"}
-OFF = {SWITCH: "Review now only", GLOBAL: "Notify only"}   # a cell automatic review leaves: Review now passes only a repo's
 
 
 def refused(rank, to):
@@ -48,7 +49,7 @@ def refused(rank, to):
 
 
 PAGE = {"groups": [{"key": key, "title": title, "line": line, "ranks": list(ranks)} for key, title, line, ranks in GROUPS],
-        "help": HELP, "levels": LEVELS, "words": WORDS,
+        "help": HELP, "levels": LEVELS, "words": WORDS, "verbs": VERBS, "said": SAID,
         "refused": {f"{rank}>{to}": refused(rank, to) for rank in range(1, 6) for to in range(6) if rank != to}}
 
 
@@ -63,33 +64,38 @@ def parts(values, keys=RULE_SWITCHES):
     return [f"{WORDS[key][0]} {WORDS[key][1 if values[key] else 2]}" for key in keys if key in values]
 
 
+def answer(values):
+    """What a rule's values say after "PRs": "get Full review · approval manual", "are Not reviewed", "are reviewed
+    only when you ask · approval auto", "get nothing of their own"."""
+    level = values.get("review_level")
+    if level == "none":
+        return f"{VERBS['none']} {LEVEL_NAMES['none']}"
+    rest = " · ".join(parts(values))
+    if level == ASK:
+        return f"{VERBS[ASK]} {SAID[ASK]}" + (f" · {rest}" if rest else "")
+    return "get " + (" · ".join(([LEVEL_NAMES[level]] if level else []) + parts(values)) or "nothing of their own")
+
+
 def sentence(config, rule):
     """A rule as one sentence: "In platform, PRs by mobile get Full review · approval manual"."""
     where = f"In {short_repo(config, rule['repo'])}, " if str(rule.get("repo") or "").strip() else ""
     who = str(rule.get("group") or rule.get("author") or "").strip() or "anyone"
-    values = values_of(rule)
-    if values.get("review_level") == "none":
-        return f"{where}PRs by {who} are Not reviewed"
-    words = " · ".join(([LEVEL_NAMES[values["review_level"]]] if "review_level" in values else []) + parts(values))
-    return f"{where}PRs by {who} get {words or 'nothing of their own'}"
+    return f"{where}PRs by {who} {answer(valid(rule))}"
 
 
-def builtin(config, source, name, key=None):
-    """The sentence of a built-in rule: the switches, the settings in Reviews, a repo's own keys."""
-    if source == SWITCH:
-        return f"In {name}, Auto review off"
+def builtin(config, source, name):
+    """The sentence of a built-in rule: a repo's (its switch and own keys: "In auth, PRs are reviewed only when you
+    ask") or Everyone's (the Automatic review switch and the settings in Reviews)."""
     if source == OWN:
-        return f"In {name}, the repo's own settings in config.json"
-    values = global_values(config)
-    if key == AUTO:
-        return f"Automatic review is {'on' if values[AUTO] else 'off'}"
-    return "Reviews are " + " · ".join([LEVEL_NAMES[values["review_level"]]] + parts(values))
+        repo = next(repo for repo in config["repos"] if repo["name"] == name)
+        return f"In {name}, PRs {answer(repo_values(config, repo))}"
+    return f"PRs {answer(global_values(config))}"
 
 
-def said(config, layer, key=None):
+def said(config, layer):
     """The sentence of one layer of prsettings.matching()."""
     source = layer[3]
-    return sentence(config, config["rules"][source]) if isinstance(source, int) else builtin(config, source, layer[1], key)
+    return sentence(config, config["rules"][source]) if isinstance(source, int) else builtin(config, source, layer[1])
 
 
 def columns(config):
@@ -158,27 +164,26 @@ def findings(config, index, grid, every):
             for where, layers in grid.items() if any(layer[3] == index for layer in layers)]
     if not mine:
         return [{"kind": "never", "text": unmatched(config, rule)}]
-    wins, beaten, over, against = [], {}, {}, {}
+    wins, beaten, over, against = [], set(), {}, {}
     for (_, column), layers, own in mine:
-        for key in sorted(own[2], key=lambda key: key == AUTO):   # the review settings first: their rule is named
+        for key in own[2]:
             setting = setters(layers, key)
             place, top = setting.index(own), setting[-1]
             if top is not own:
-                beaten.setdefault(said(config, top, key), key)
+                beaten.add(said(config, top))
                 if top[0] == own[0] and top[2][key] != own[2][key]:   # the same kind: the order decides
-                    against.setdefault(said(config, top, key), set()).add(column)
+                    against.setdefault(said(config, top), set()).add(column)
                 continue
-            below = setting[place - 1]                  # the Everyone rules set every key: one is always below
-            wins.append((said(config, below, key), below[2][key] == own[2][key], key))
+            below = setting[place - 1]                  # the Everyone rule sets every key: one is always below
+            wins.append((said(config, below), below[2][key] == own[2][key]))
             if below[2][key] != own[2][key] and below[3] != GLOBAL:
-                over.setdefault(said(config, below, key), set()).add(column)
+                over.setdefault(said(config, below), set()).add(column)
     if not wins:
-        deciders = {text for text, key in beaten.items() if key != AUTO} or set(beaten)
         whom = who({column for (_, column), _, _ in mine}, every)
-        return [{"kind": "never", "text": f"Never applies: {named_once(deciders, 'the rules above it', 'decides')} every "
+        return [{"kind": "never", "text": f"Never applies: {named_once(beaten, 'the rules above it', 'decides')} every "
                                           f"PR it matches ({whom})."}]
-    if all(same for _, same, _ in wins) and not against:   # it loses to one of its kind: that says more
-        givers = {text for text, _, key in wins if key != AUTO} or {text for text, _, _ in wins}
+    if all(same for _, same in wins) and not against:   # it loses to one of its kind: that says more
+        givers = {text for text, _ in wins}
         return [{"kind": "nothing", "text": f"Changes nothing: {named_once(givers, 'the rules below it', 'already gives')} this."}]
     return [{"kind": "disagrees", "text": f'Disagrees with "{text}" for {who(names, every)}: the higher wins.'}
             for text, names in against.items()] + \
@@ -189,14 +194,14 @@ def defaults(config, index, grid):
     """{key: {"value", "from"}} of each setting rule `index` leaves to the rules below it, as its PRs get it: the value
     and where it comes from ("Settings › Reviews" or a rule in quotes), each None when they differ between its PRs."""
     found = {}
-    for key in (key for key in RULE_KEYS if key not in values_of(config["rules"][index])):
+    for key in (key for key in RULE_KEYS if key not in valid(config["rules"][index])):
         values, sources = set(), set()
         for layers in grid.values():
             place = next((at for at, layer in enumerate(layers) if layer[3] == index), None)
             if place is not None:
                 below = setters(layers[:place], key)[-1]
                 values.add(below[2][key])
-                sources.add("Settings › Reviews" if below[3] == GLOBAL else f'"{said(config, below, key)}"')
+                sources.add("Settings › Reviews" if below[3] == GLOBAL else f'"{said(config, below)}"')
         if not values:                                   # it matches no PR: what the settings in Reviews give
             values, sources = {global_values(config)[key]}, {"Settings › Reviews"}
         found[key] = {"value": next(iter(values)) if len(values) == 1 else None,
@@ -206,23 +211,48 @@ def defaults(config, index, grid):
 
 def cell(config, repo, column, layers):
     """One cell of the grid: {"level", "approve", "auto", "text", "where", "decided", "over"}."""
-    wins = {key: setters(layers, key)[-1] for key in ("review_level", "auto_approve", AUTO)}
-    level, auto = wins["review_level"][2]["review_level"], wins[AUTO][2][AUTO]
-    key = AUTO if level != "none" and not auto else "review_level"
-    decider = wins[key]
-    lower = [layer for layer in setters(layers, key)[:-1] if layer[2][key] != decider[2][key]]
+    decider, approver = setters(layers, "review_level")[-1], setters(layers, "auto_approve")[-1]
+    level = decider[2]["review_level"]
+    lower = [layer for layer in setters(layers, "review_level")[:-1] if layer[2]["review_level"] != level]
     over = None
     if lower:
-        over = f'it wins over "{said(config, lower[-1], key)}": {won(decider[0], lower[-1][0])}'
-    return {"level": level, "approve": bool(wins["auto_approve"][2]["auto_approve"]), "auto": auto,
-            "text": "Not reviewed" if level == "none" else LEVEL_NAMES[level] if auto else OFF.get(decider[3], "Notify only"),
-            "where": f"for {column['name']} in {repo['name']}", "decided": f"decided by: {said(config, decider, key)}",
-            "over": over}
+        over = f'it wins over "{said(config, lower[-1])}": {won(decider[0], lower[-1][0])}'
+    return {"level": level, "approve": bool(approver[2]["auto_approve"]), "auto": level in REVIEWED,
+            "text": LEVEL_NAMES[level], "where": f"for {column['name']} in {repo['name']}",
+            "decided": f"decided by: {said(config, decider)}", "over": over}
+
+
+def lost(config, grid, source, name=None):
+    """The amber note of a built-in rule (source OWN of repo `name`, or GLOBAL) that never decides: "the rule above
+    wins for every ops PR" when, for every PR it covers, the rules above it answer the review level and set each key of
+    its own; else ""."""
+    cells = [layers for (repo, _), layers in grid.items() if name is None or repo == name]
+    if not cells:
+        return ""
+    above = set()
+    for layers in cells:
+        at = next(place for place, layer in enumerate(layers) if layer[3] == source)
+        higher = layers[at + 1:]
+        if any(not setters(higher, key) for key in {"review_level", *layers[at][2]}):
+            return ""
+        above.add(setters(higher, "review_level")[-1][3])
+    where = f"every {name} PR" if name else "every PR"
+    return f"the rule above wins for {where}" if len(above) == 1 else f"the rules above win for {where}"
+
+
+def builtins(config, grid):
+    """What the built-in rules say beyond the form: each repo's answer while its switch is on (its own, else
+    Everyone's) and the note of one that never decides (lost()): {"repos": {name: {"on", "note"}}, "everyone": {"note"}}."""
+    everyone = global_values(config)["review_level"]
+    return {"repos": {repo["name"]: {"on": repo_values(config, dict(repo, auto_review=True)).get("review_level", everyone),
+                                     "note": lost(config, grid, OWN, repo["name"])} for repo in config["repos"]},
+            "everyone": {"note": lost(config, grid, GLOBAL)}}
 
 
 def table(config):
-    """{"rules": [{"rank", "findings", "defaults"}] per config rule, "grid": {"repos", "columns", "cells", "approve"}}: the
-    approval named once when it is the same in every Full review cell, else None (each cell says it)."""
+    """{"rules": [{"rank", "findings", "defaults"}] per config rule, "builtins" (builtins()), "grid": {"repos",
+    "columns", "cells", "approve"}}: the approval named once when it is the same in every Full review cell, else None
+    (each cell says it)."""
     every = columns(config)
     grid = {(repo["name"], column["name"]): matching(config, repo, column["login"], column["groups"])
             for repo in config["repos"] for column in every}
@@ -233,7 +263,7 @@ def table(config):
     shown = [[cell(config, repo, column, grid[(repo["name"], column["name"])]) for column in every]
              for repo in config["repos"]]
     approvals = {one["approve"] for row in shown for one in row if one["level"] == "full"}
-    return {"rules": rules, "grid": {
+    return {"rules": rules, "builtins": builtins(config, grid), "grid": {
         "repos": [repo["name"] for repo in config["repos"]],
         "columns": [{"name": column["name"], "members": column["members"],
                      "count": len(column["members"]) if column["login"] is None and column["groups"] else None}

@@ -12,9 +12,10 @@ or author.
 
 ### Automatic review
 
-A Claude Code session reviews new events by itself: a new PR, a push, a reply. Off: you only get notified, and no
-session is woken, so no usage, but for the PRs a more specific rule gives a review level: the switch is the rule for
-everyone ([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already
+A Claude Code session reviews new events by itself: a new PR, a push, a reply. Off: PRs are reviewed only when you
+ask, so no session starts by itself and no usage, and Review now still runs one at the level set below. A rule that gives Full
+review or Comments only still starts its PRs: the switch is the lowest rule for everyone
+([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already
 running finishes (Stop on its card ends it). The switch is also on the dashboard and in the menu-bar panel.
 
 Key `auto_review.enabled`, default `true`.
@@ -77,6 +78,7 @@ comments: never an approval or a change request. **Not reviewed**: no review and
 The list's Default says which: "Default (Full review)".
 
 Key `review_level`, default `full` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
+Only when you ask (`ask`) is the Automatic review switch off here; a rule may answer it too.
 
 ### Auto review up to (lines)
 

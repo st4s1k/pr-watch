@@ -90,7 +90,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     daily limit, and counted). Those switches are read again from config.json at that moment, and once more just before
     the session starts (after the clone, the fetch and the check): one turned off meanwhile starts no pass, and the PR
     leaves the queue with one line ("not started: Auto review is off for web since 17:43"). A PR asked for with Review
-    now starts with its repo's Auto review off (you asked for it); automatic review off stops it too. The session:
+    now starts while it is Only when you ask (you asked for it), whichever rule or switch says it. The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
             --name "review <repo> #<pr>" --permission-mode dontAsk [--model, --effort: its kind's, bin/reviewmodels.py]
             --allowedTools <the fixed list: gh, git,
@@ -262,9 +262,9 @@ def skill_file():
     return os.path.join(os.path.expanduser("~"), ".claude", "skills", "pr-review", "SKILL.md")
 
 
-def active(config):
-    """(True, None) while the watcher starts review sessions itself, else (False, why)."""
-    if not prwatch.anyone_on(config):                    # the switch off and no rule turns a PR back on
+def active(config, asked=False):
+    """(True, None) while review sessions may start (asked: a Review now, Only when you ask lets it), else (False, why)."""
+    if not asked and not prwatch.anyone_on(config):      # the switch off and no rule turns a PR back on
         return False, "automatic review is off"
     if not config["auto_review"].get("background", True):
         return False, "background sessions are off"
@@ -558,8 +558,8 @@ def start_decision(config, repo, entry, now):
         if autotakes.off(config, repo, entry):           # its author's rules: a switch off decides
             return "drop"
         return "start" if asked or prwatch.working_hours(config, local)["active"] else "wait"
-    auto, text = prwatch.review_decision(config, dict(repo, auto_review=True) if asked else repo, entry.get("lines"),
-                                         now=local, hours=not asked, author=autotakes.author(config, repo, entry))
+    auto, text = prwatch.review_decision(config, repo, entry.get("lines"), now=local, hours=not asked,
+                                         author=autotakes.author(config, repo, entry), asked=bool(asked))
     return "start" if auto else "wait" if text.startswith(prwatch.OUTSIDE) else "drop"
 
 
@@ -1134,12 +1134,12 @@ def start_next(config, needs, now, skip=()):
 
 def switched_off(config, repo, entry, now):
     """The switches read again just before a pass starts (config: config.json as it is now; repo: its entry there,
-    or None): "" when it starts; a reason when it leaves the line (automatic review off, its repo's Auto review or for
-    a private review My PRs' Auto review off unless you asked for it with Review now, the repo no longer watched);
+    or None): "" when it starts; a reason when it leaves the line (its rules say Only when you ask, or for a private
+    review My PRs' Auto review is off, and you did not ask for it with Review now; the repo no longer watched);
     None when it stays in line (outside the working hours unless you asked for it with Review now, Shut down)."""
     if repo is None:
         return "its repo is no longer watched"
-    on, why = active(config)
+    on, why = active(config, asked=bool(entry.get("asked")))
     if not on:
         return why + (switchoff.since(config, "auto_review.enabled") if why == "automatic review is off" else "")
     if autotakes.off(config, repo, entry):                # its author's rules: a switch off decides
@@ -1233,15 +1233,15 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
         entries = load(path, [])
         count = len(entries)
         by_name = {repo["name"]: repo for repo in config["repos"]}
-        on, why = active(config)                          # off: what waits is dropped (a session you open follows)
-        if not on:
-            said += [(f"{entry.get('repo')} PR {entry.get('pr')}: background review not started: {why}"
-                      f"{switchoff.since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
-                     for entry in entries]
-        entries = [entry for entry in entries if on and entry.get("repo") in by_name   # your own PR's private review
+        (on, why), asks = active(config), active(config, asked=True)[0]   # off: what waits is dropped
+        dropped = [entry for entry in entries if not on and not (asks and entry.get("asked"))]   # but a Review now while asks
+        said += [(f"{entry.get('repo')} PR {entry.get('pr')}: background review not started: {why}"   # (a session you open follows)
+                  f"{switchoff.since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
+                 for entry in dropped]
+        entries = [entry for entry in entries if entry not in dropped and entry.get("repo") in by_name   # your own PR's private review
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]] or entry.get("private")
                         or shortpass.kind(entry) or fullreview.pressed(entry))]   # a short pass's own check, or due()
-        if pick and on:
+        if pick and asks:
             claims = prwatch.live_claims(config, now)
             windows = {name: shortpass.kind(record)      # each open window: its pass's short kind, None for a review
                        for name, record in load(home(config, "sessions.json"), {}).items()}
@@ -1942,7 +1942,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
     turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"   # Manual: only Check now
-    on, why = active(config)
+    on, why = active(config, asked=True)
     if not on:
         return False, f"{short}: background reviews are off ({why})", False
     found, key = listing(config), f"{repo['name']}#{number}"
@@ -1987,8 +1987,8 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
             return True, f"{short} is queued already", False
         if waiting and waiting.get("why") == "auto":
             return hurried(waiting)
-        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False,   # you asked: its
-                                             author=pr["author"]["login"])                # repo's switch does not count
+        auto, text = prwatch.review_decision(config, repo, lines, hours=False, author=pr["author"]["login"],
+                                             asked=True)          # you asked: Only when you ask does not count
         if not auto:
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
         queue(config, repo, number, lines, "auto", asked=True, full=True)
@@ -2013,7 +2013,7 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
     turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"
-    on, why = active(config)
+    on, why = active(config, asked=True)
     if not on:
         return False, f"{short}: private reviews run in the background, and those are off ({why})", False
     found, key = listing(config), f"{repo['name']}#{number}"
@@ -2047,7 +2047,7 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
         if waiting and (in_line(waiting, hours) or waiting.get("why") == "auto"):
             hurry(config, repo, number)
             return (True, *queueplace.next_start(config, key, short, first))
-        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False, author=repo["me"])
+        auto, text = prwatch.review_decision(config, repo, lines, hours=False, author=repo["me"], asked=True)
         if not auto:
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
         queue(config, repo, number, lines, "auto", asked=True, private=True, full=True)
@@ -2188,8 +2188,8 @@ def progress(config, name):
 
 
 def listing(config):
-    """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None, "sessions":
-    {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt,
+    """{"active", "asks" (a Review now runs: Only when you ask), "why", "failing": {why, since} while no PR can start
+    (not logged in, tmux) else None, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt,
     asking (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), reviewed
     (an ended pass's steps: only then), begun (a running private review's self-start: only then)}}, "queue":
     {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only then), asked (Review
@@ -2261,8 +2261,8 @@ def listing(config):
     on, why = active(config)
     failing = failed.get("") if on else None
     runs = {queue: [key for key in running if queue_of(sessions[key]) == queue] for queue in prwatch.AT_ONCE_QUEUES}
-    return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting, "running": running,
-            **{shortpass.LISTED[kind]: found for kind, found in apart.items()},
+    return {"active": on, "asks": active(config, asked=True)[0], "why": why, "failing": failing, "sessions": sessions,
+            "queue": waiting, "running": running, **{shortpass.LISTED[kind]: found for kind, found in apart.items()},
             "runs": runs, "atOnce": {queue: prwatch.at_once(config, queue) for queue in prwatch.AT_ONCE_QUEUES}}
 
 

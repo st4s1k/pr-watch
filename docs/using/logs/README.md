@@ -1,8 +1,7 @@
 # Logs
 
-The full record, line by line: what the watcher saw on GitHub, what pr-watch did under your name, and every error as
-it happened. Read it when you need the exact history of a PR. Back to [Using the dashboard](../README.md) · the
-[README](../../../README.md).
+The full record, line by line: what the watcher saw on GitHub, what pr-watch did under your name, and every error. Read
+it for the exact history of a PR. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The Logs sheet at its Events tab: by day, a row per event](logs.png)
 

@@ -8,6 +8,7 @@
 // (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { limitWait, type LimitWait } from './limitwait.ts'
 import { SCREEN_RULE } from './screen.ts'
 import { ready, type WaitsWorld } from './waits.ts'
 
@@ -32,9 +33,9 @@ export type SessionWorld = WaitsWorld & {
   usage(since: string): string                      // what it cost: usage/usage.py --since <since>
 }
 
-// How a session ended: its result line ('' when none), its answer file, and whether the account's usage limit or the
-// network stopped it
-export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean }
+// How a session ended: its result line ('' when none), its answer file, whether the account's usage limit or the
+// network stopped it, and how long to wait for that limit (limitwait.ts)
+export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; limitWait: LimitWait }
 
 // The words a build prompt gets when the dev board turned workflows on for this lane
 export const WORKFLOWS_NOTE = 'WORKFLOWS ON, overrides step 4\'s "No Workflow tool" for the review only (the ' +
@@ -54,12 +55,18 @@ const LIMITED = /usage limit|hit your .*limit|limit reached|rate limit/i
 // No network, VPN off, an outage; "Not logged in" after the VPN dropped (2026-10-06: the maintainer "retry on it too")
 const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in/i
 
-const anyLine = (texts: string[], n: number, said: RegExp) =>   // in the last <n> lines of one of <texts>, as tail -n
-  texts.some((t) => splitLines(t).slice(-n).some((l) => said.test(l)))
+const lastLines = (texts: string[], n: number) => texts.flatMap((t) => splitLines(t).slice(-n))   // as tail -n, each
+const anyLine = (texts: string[], n: number, said: RegExp) => lastLines(texts, n).some((l) => said.test(l))
 
 // The session stopped on the account's usage limit (the week's or the 5 h window's): the last 5 lines of its answer
 // and of its stderr
 export const limited = (answer: string, err: string) => anyLine([answer, err], 5, LIMITED)
+
+// That limit's line, the one that names when it resets when one does ('' when none)
+export function limitLine(answer: string, err: string) {
+  const said = lastLines([answer, err], 5).filter((l) => LIMITED.test(l))
+  return said.find((l) => /\bresets?\b|\|\d{10}\b/i.test(l)) ?? said[0] ?? ''
+}
 
 // The session died on the network, the API or its login: the last 3 lines of its answer and of its stderr
 export const offline = (answer: string, err: string) => anyLine([answer, err], 3, OFFLINE)
@@ -116,5 +123,6 @@ export async function session(w: SessionWorld, task: string, label: string): Pro
   }
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(since)} · ${how}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
-  return { result, answer, limited: limited(text, err), offline: offline(text, err) }
+  return { result, answer, limited: limited(text, err), offline: offline(text, err),
+    limitWait: limitWait(limitLine(text, err), w.now()) }
 }

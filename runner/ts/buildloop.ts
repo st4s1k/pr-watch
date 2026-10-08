@@ -14,7 +14,6 @@ import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWor
 import type { SessionEnd } from './session.ts'
 import { nap, ready } from './waits.ts'
 
-export const LIMIT_WAIT = 1800                      // seconds before the same item again after the account's usage limit
 export const NET_WAIT = 300                         // before the same item again after the network dropped, doubled
 export const LONGEST_NET_WAIT = 3600                // each time up to an hour
 export const MOST_PARKS = 2                         // items parked in a row before the runner stops
@@ -174,12 +173,12 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (w.pushQueue()) w.say('  pushed the queue change')
         base = ''
       } else if (end.limited || end.offline) {      // nothing is lost: the item is built again on the same base
-        w.say(end.limited ? "  the account's usage limit: the same item again in 30 min"
+        w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
           : `  the network, the API or the login is down: the same item again in ${netWait / 60} min`)
         w.setAside(used)
         start = used
         built.again()
-        nap(w, end.limited ? LIMIT_WAIT : netWait, w.stop)
+        nap(w, end.limited ? end.limitWait.seconds : netWait, w.stop)
         if (!end.limited) netWait = Math.min(netWait * 2, LONGEST_NET_WAIT)
         continue
       } else {

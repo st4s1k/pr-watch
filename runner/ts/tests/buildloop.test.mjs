@@ -7,7 +7,8 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildLoop, buildPrompt, LIMIT_WAIT, NET_WAIT } from '../buildloop.ts'
+import { buildLoop, buildPrompt, NET_WAIT } from '../buildloop.ts'
+import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
 
 const STOP = '/s/STOP'
@@ -61,7 +62,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], lane = '', i
     session: async (task, label) => {
       step(`session ${label}`)
       w.tasks.push(task)
-      const end = { result: '', answer: '/t/a.txt', limited: false, offline: false, ...sessions.shift() }
+      const end = { result: '', answer: '/t/a.txt', limited: false, offline: false, limitWait: NO_RESET, ...sessions.shift() }
       if (end.stop) w.stopping = true
       return end
     },
@@ -174,16 +175,19 @@ test('WAITING: the queue change pushed, the next item built from main', async ()
   assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base main0', 'base b'])
 })
 
-test("the usage limit: the same item in 30 min, not a try; the network: in 5 min, then 10; set aside each time", async () => {
+test("the usage limit: the same item once it resets, not a try; the network: in 5 min, then 10; set aside each time", async () => {
   const cut = (how) => ({ result: '', [how]: true })
-  const w = world({ items: ['A.', 'A.', 'A.', 'A.', ''],
-    sessions: [cut('limited'), cut('offline'), cut('offline'), ready('a')] })
+  const resets = { result: '', limited: true, limitWait: { seconds: 1500, again: 'again at 20:51 (the limit resets 20:50)' } }
+  const w = world({ items: ['A.', 'A.', 'A.', 'A.', 'A.', ''],
+    sessions: [resets, cut('limited'), cut('offline'), cut('offline'), ready('a')] })
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.deepEqual(w.said.filter((l) => l.startsWith('  the')), ["  the account's usage limit: the same item again in 30 min",
+  assert.deepEqual(w.said.filter((l) => l.startsWith('  the')), [
+    "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
+    "  the account's usage limit: the same item again in 30 min",
     '  the network, the API or the login is down: the same item again in 5 min',
     '  the network, the API or the login is down: the same item again in 10 min'])
-  assert.equal(w.steps.filter((s) => s === 'set aside main0').length, 3)
-  assert.equal(w.slept, LIMIT_WAIT + NET_WAIT + 2 * NET_WAIT + 30)   // and 30 s after the item that shipped
+  assert.equal(w.steps.filter((s) => s === 'set aside main0').length, 4)
+  assert.equal(w.slept, 1500 + NO_RESET.seconds + NET_WAIT + 2 * NET_WAIT + 30)   // and 30 s after the item that shipped
 })
 
 test('a build that fails, is cut or whose item parks: its queue change and inbox files went to main before it', async () => {

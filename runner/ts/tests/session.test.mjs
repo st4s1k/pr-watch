@@ -1,14 +1,16 @@
 // One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
 // .how, the screen rule and guard for every session, the workflows note for a build only, its result and its queue.log
 // line, a session the network or a Pause cut off going on in the same session (at most 6 times), one that cannot, the
-// usage limit and the network read from the end of its answer and its stderr, the end its caller reads, and
+// usage limit (and the line that says when it resets) and the network read from the end of its answer and its
+// stderr, the end its caller reads with the wait for that limit, and
 // charter.md opening every prompt. The bash side: devboard/tests/test_session.py and test_settings.py. Run by node's
 // own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
-import { claudeArgs, cutOffPrompt, endLines, limited, offline, resultOf, session, settingsOf, sinceOf,
+import { NO_RESET } from '../limitwait.ts'
+import { claudeArgs, cutOffPrompt, endLines, limited, limitLine, offline, resultOf, session, settingsOf, sinceOf,
   WORKFLOWS_NOTE } from '../session.ts'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
@@ -55,7 +57,8 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\n')
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
-  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false })
+  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false,
+    limitWait: NO_RESET })
 })
 
 test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how', async () => {
@@ -119,7 +122,7 @@ test('at most 6 times on; no session id, or not cut off by the network or a Paus
   const w = world({ runs: Array(9).fill(cut) })
   const end = await session(w, 'x', 'build')
   assert.equal(w.calls.length, 7)
-  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true })
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, limitWait: NO_RESET })
   assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
   const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
   await session(noSid, 'x', 'build')
@@ -135,6 +138,20 @@ test('the usage limit: the last 5 lines of its answer or its stderr, any case', 
   assert.equal(limited('', 'API Error: Rate limit\n'), true)
   assert.equal(limited('usage limit\n1\n2\n3\n4\n5\n', ''), false)  // too far up
   assert.equal(limited('READY abc build\n', 'nothing\n'), false)
+})
+
+test("the limit's line: the one that says when it resets, else the first; '' when none", () => {
+  const resets = "You've hit your session limit · resets 3pm (Europe/Chisinau)"
+  assert.equal(limitLine('API Error: Rate limit\n', `${resets}\n`), resets)
+  assert.equal(limitLine('API Error: Rate limit\nusage limit\n', ''), 'API Error: Rate limit')
+  assert.equal(limitLine(`${resets}\n1\n2\n3\n4\n5\n`, ''), '')   // too far up
+})
+
+test('a session the usage limit stopped ends with the wait until it resets', async () => {
+  const w = world({ runs: [{ answer: "You've hit your session limit · resets 3pm (Europe/Chisinau)\n" }] })
+  const end = await session(w, 'x', 'build')                        // at 13:41 in Chisinau
+  assert.equal(end.limited, true)
+  assert.deepEqual(end.limitWait, { seconds: 80 * 60, again: 'again at 15:01 (the limit resets 15:00)' })
 })
 
 test('the network: the last 3 lines of its answer or its stderr, any case', () => {

@@ -10,8 +10,7 @@ import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWor
 import { land, parkItem, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
 
-export const AGAIN_WAIT = 1800                      // seconds before the same item again after the usage limit or the
-                                                    // network
+export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
 export type ToolsWorld = LandWorld & PassWorld & {
   workBusy(): boolean                               // work.md edited in the live folder, or a merge under way there
@@ -80,11 +79,11 @@ export async function buildItem(w: ToolsWorld, item: string): Promise<Built> {
   if (end.result.startsWith('READY')) await land(w, item, branch)
   else if (end.result) parkItem(w, item, branch, `the build session says: ${end.result.slice(end.result.indexOf(' ') + 1)}`)
   else if (end.limited || end.offline) {            // nothing kept: built afresh
-    w.say(`  ${end.limited ? "the account's usage limit" : 'the network, the API or the login is down'}: the same ` +
-      'item again in 30 min')
+    w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
+      : '  the network, the API or the login is down: the same item again in 30 min')
     w.dropTree(branch)
     w.flight(['clear'])
-    nap(w, AGAIN_WAIT, w.stop)
+    nap(w, end.limited ? end.limitWait.seconds : AGAIN_WAIT, w.stop)
     return 'again'
   } else parkItem(w, item, branch, 'the build session did not finish (no result line)')
   return 'built'

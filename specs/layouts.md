@@ -102,3 +102,49 @@ per repo, possibly on a second screen or a wide window, live (fits "Push, not po
 board/columns or an activity timeline might earn its place (an "information radiator", like CI status walls), which
 round 2 dropped for lack of a job. Next session: a short round on this mindset alone (its moments, the questions, the
 shape: columns by state, a timeline, per-repo health tiles), against the devil's advocate's cost argument.
+
+## Round 3: pulse, view only (2026-10-08)
+
+The maintainer said "yes" to a short round on the pulse mindset alone. Four perspectives, each at most 4 proposals:
+- Developer watching: Since you looked | Waiting longest | Main's state on the Repos rows | #pulse page (build last)
+- Prior art: Since you looked | Waiting longest | Red repos line | Morning digest
+- Builder (data and cost): Recent as a full page #pulse | Repo tiles | Fill the log gaps | Main CI on the tiles
+- Devil's advocate: Waiting age on rows | Events "Today" filter | One count line per repo | #pulse only if a moment is
+  named
+
+**Moments (developer):** back at the desk, "what moved while I was away?" (10 s, 3-4 a day); side glance, "anything
+new or red?" (1-2 s, the panel answers it); before standup, "what merged, what is stuck?" (30 s, once a day); before a
+push, "is main green?" (3 s, a few a day).
+
+**Prior art:** for one person, a pulse is a watch list plus a digest (CatLight, Graphite's inbox and reminders), not a
+wall screen; walls and charts (Jenkins radiators, GitHub Pulse, Swarmia, LinearB) are for a team room or a manager.
+What repeats: only what is broken or late shows; a summary since a point, not a raw feed; how long something waited,
+not charts; sent at a set time.
+
+**Unanimous (4/4):**
+1. **No Board**, again: the bands sideways, mostly empty at 5-30 PRs, no phone, ~3x every later card change. A pulse
+   asks "what changed, and how long ago", not "which state".
+2. **No new timeline:** events.log (Recent, Events) already is one; sum it up and bring it forward. Shape split: a
+   "Since you looked" line on All, "Since 09:10: 3 pushed, 2 reviewed, 1 merged" (developer, prior art); a Today filter
+   on Events (devil); Recent as a full page (builder).
+3. **How long a PR has waited, longest first:** "web #81 · author's turn · no move 2 d". Shape split: a Waiting longest
+   fold of 3 lines (developer, prior art); the age on Author's turn and Reviewing rows, red past a limit (devil); "quiet
+   the longest" on the repo line (builder). Reuses recency.py activeAt and the 3 h amber limit.
+4. **Something per repo:** open count, red CI, oldest wait: "orders: 4 open · 1 red · oldest 3 d". As tiles: 3 against
+   (green tiles are noise for one person; a row of tiles is a pill row by another name), the builder for.
+
+**Split:**
+- **A #pulse page** (no buttons, second screen): developer, builder and devil for, each only if the maintainer names the
+  moment, made only from the parts above, stacked on the phone; prior art against ("a wall is for a team room").
+- **Main's own CI per repo** ("main red since 14:02"): developer and builder for (M: one GraphQL read per repo per
+  check); devil and prior art against (new data, new errors; "health" already means GitHub and Claude reachable).
+- **A morning digest notification** ("Since yesterday: 3 merged, 2 wait on you, 1 stuck 5 d"): prior art only.
+
+**Found (builder, prior art):** events.log misses merges, approvals with no text, closed PRs, checks going green again
+and your own PRs, so "Since you looked: 1 merged" needs those lines first, in a separate pulse.log so no new line can
+start a review. Its times are when a check saw the event, not when it happened. A PR's open time (createdAt) is not
+read. Merged PRs are kept 1 day (merged_keep). Main's runs are read only inside a failing-check pass.
+
+**Open for the maintainer:** would you keep a pulse window open on a second screen, and when? No: only the small lines
+on All (Since you looked, Waiting longest, a line per repo). Yes: also #pulse, made from the same parts. And: show
+main's own CI per repo (one more read per repo per check)?

@@ -1,6 +1,6 @@
 // The mod as a session runs it: where it starts, the command, the tool, the pane's presses, its clock and its spinners
 import { expect, test } from 'claude-code/testing'
-import { allRows, board } from '../hooks/lines.ts'
+import { allRows, board, cardWidth } from '../hooks/lines.ts'
 import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, sees, settle, start, stubs } from './kit.ts'
 import { STORY, WORK } from './readkit.ts'
 
@@ -208,4 +208,13 @@ test('Refresh in the stories view reads again and says so while it reads', async
   await has(ui, /acme-invoices · branches and story folders/)
   const reading = board({ ...BOARD, stories: [] } as never, 95, [], '', { view: 'stories', checking: true })
   expect(said(allRows(reading)[0])).toMatch(/^Stories +refreshing$/)          // while it reads
+})
+
+test('the buttons under the cards are as wide as a card, so their clicks land', async ($, on) => {
+  stubs(on)
+  const ui = await opened($)
+  for (const view of [undefined, 'view-stories']) {
+    if (view) await ui.press({ key: view })
+    expect((await ui.find({ key: 'w-buttons' }))?.props?.width).toBe(cardWidth(95))   // no width: a dead Refresh (0.28.2)
+  }
 })

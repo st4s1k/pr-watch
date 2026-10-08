@@ -21,10 +21,15 @@ Earlier tries and why they were dropped: `ticketboard.html` (boxes everywhere: "
 - A click on a row opens its steps under its own row, one per line: mark, step name in a fixed column, one fact
   (branch and base, todo count, tests, CI, PR, merge), then `next`.
 - ACCEPTANCE grouped by state ("◐ AC 2–6 tests drafted in API-4273", "○ AC 1 … needs 0.1.60"), never one symbol per AC.
-- NEXT and WAITS, one line each. Buttons: WORK.md, PR (open the file or URL).
+- NEXT and WAITS, one line each, on the card right under the story: what to do is read first (0.28.0). Buttons:
+  WORK.md, PR (open the file or URL).
+- The Jira card: what others changed since Mark read, then the tickets as a tree, each with its key, title, status
+  and assignee. The story's links are grouped under Jira's word for them, blockers first, the word said once. Every
+  closed ticket folds into the last line. With nothing new the card is one line ("nothing new · 4 open · 1 blocked")
+  until its heading opens it.
 - Fix from the mockup: a subtask with an open PR has Hand over ✓ (the mockup showed ○ next to "PR #152 opened").
-- Colours from Claude Code's theme (green done, blue now, amber waiting or blocked, dim the rest); nothing moves
-  unless something runs.
+- Colours from Claude Code's theme, one meaning each on every card: blue doing, amber waiting, red blocked or
+  failed, green done, dim closed and the rest. Nothing moves unless something runs.
 
 ## Data
 
@@ -66,7 +71,8 @@ and Jira cache in the temp folder).
   the repo's other story folders ("no branch yet"), and has a box for any ticket key. Choosing a story with no branch,
   or typing a key, asks first (Cancel / Show the board only / Start the workflow). Start renames the session first,
   then runs `/ticket-workflow start KEY`, and shows the story, or "Starting KEY" until its export is saved.
-- The Sessions card shows six sessions at a time, with ▲ ▼ and "1–6 of 14" in its title, and folds the ended
+- The Sessions card is one line while no conversation goes on ("14 on this Mac · 2 busy"). Its heading opens and
+  shuts it, as the Jira card's does, and the board keeps the choice until it reloads. Open, it shows six sessions at a time, with ▲ ▼ and "1–6 of 14" in its title, and folds the ended
   conversations into "▸ N ended". As devboard's lists: a click in it selects it (blue edge), then the wheel over it and
   the arrow and page keys move it; a click anywhere else (another card, a gap, a margin), another button or Escape lets
   it go.

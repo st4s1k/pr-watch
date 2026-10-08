@@ -38,6 +38,9 @@ export const card = (key: string, rows: Row[]): CardNode => ({ k: 'card', key, r
 
 // A row with its buttons and boxes left blank, as wide: they are drawn over its hit layer instead (ui/HitLayer.tsx)
 export const blanked = (row: Row): Row => ({ ...row, segs: row.segs.map((s) => ('btn' in s || 'input' in s ? T(' '.repeat(segWidth(s))) : s)) })
+// A foldable card's heading: ▾ open, ▸ shut to one line; a press flips it (register.tsx keeps the person's choice)
+export const foldHead = (key: string, title: string, open: boolean): BtnSeg =>
+  ({ btn: { key: 'fold-' + key, label: (open ? '▾ ' : '▸ ') + title, press: (open ? 'fold:' : 'unfold:') + key, plain: true } })
 export const link = (key: string, text: string, url: string): BtnSeg => ({ btn: { key, label: text, press: 'url:' + url, plain: true } })
 
 // Right-align `right` after `left` on a row `cols` wide

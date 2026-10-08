@@ -2,6 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
+import { statusTone } from '../hooks/rows/jira.ts'
 import { BOARD, cardOf, command, fits, has, hasNot, mount, said, settle, start, stubs } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
@@ -13,7 +14,8 @@ test('jira: its own read, what is new on the card and in the status line, seen k
   expect(calls.status.at(-1)).toMatch(/ · 5 new on Jira$/)                 // apart from the board's own read
   await command($)
   const ui = await mount($)
-  await has(ui, /^Jira · ABC-100/)
+  const head = async () => (await ui.find({ key: 'fold-jira' }))?.props.label
+  expect(await head()).toBe('▾ Jira · ABC-100')                            // news: open by itself
   await has(ui, 'New since you last looked')
   await has(ui, /^comment: QA passed on dev/)
   await has(ui, /^status: Closed → Open/)
@@ -24,12 +26,18 @@ test('jira: its own read, what is new on the card and in the status line, seen k
   await has(ui, /^1 closed/)
   expect(await ui.find({ key: 'jira-ABC-101' })).toBeDefined()               // the closed one, still a link
   expect((await ui.find({ key: 'jira-seen' }))?.props.label).toBe('Mark read')
+  await ui.press({ key: 'fold-jira' })                                      // shut by hand, news and all
+  expect(await head()).toBe('▸ Jira · ABC-100')
+  await hasNot(ui, 'New since you last looked')
+  expect((await ui.find({ key: 'jira-seen' }))?.props.label).toBe('Mark read')   // the heading still says it
+  await ui.press({ key: 'fold-jira' })
+  await has(ui, 'New since you last looked')
   await ui.press({ key: 'jira-seen' })
   expect(saved.get('jiraSeen')).toEqual(Object.fromEntries(BOARD.jira.tickets.map((t) => [t.key, t.updated])))
   await has(ui, 'nothing new')                                              // read again with what was seen
 })
 
-test('the jira card: every row fits, the newest 8 changes show with how many earlier, closed subtasks fold', () => {
+test('the jira card: every row fits, the newest 8 changes show with how many earlier, every closed ticket folds', () => {
   const events = Array.from({ length: 11 }, (_, i) => ({ key: 'ABC-' + (100 + i), at: '11:' + String(10 + i), who: 'someone with a long name ' + i,
     kind: 'change', what: 'status: Ready to Test → Reopened '.repeat(3), url: 'https://jira.example/browse/ABC-1' }))
   const tickets: JiraTicket[] = [...BOARD.jira.tickets, ...Array.from({ length: 9 }, (_, i) => ({ key: 'ABC-30' + i, rel: 'linked', summary: '', status: 'Closed',
@@ -39,12 +47,14 @@ test('the jira card: every row fits, the newest 8 changes show with how many ear
     for (const r of rows) expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
     expect(rows.filter((r) => r.key.startsWith('jira-ev-')).length).toBe(8)
     expect(said(rows.find((r) => r.key === 'jira-earlier'))).toBe('  +3 earlier')
-    expect(said(rows.find((r) => r.key === 'jira-closed'))).toMatch(/^ {2}├─ 1 closed +ABC-101$/)
-    expect(rows.filter((r) => /^jira-t-ABC-30/.test(r.key)).length).toBe(9)      // a closed link shows, its word says why
+    expect(said(rows.find((r) => r.key === 'jira-closed'))).toMatch(/^ {2}╰─ 10 closed +ABC-101 {2}ABC-300 /)   // links too
+    expect(rows.filter((r) => /^jira-t-ABC-30/.test(r.key)).length).toBe(0)
   }
   const quiet = cardOf(board(BOARD, 95, [], '', { jira: { ...BOARD.jira, new: 0, events: [] } }), 'jira')
-  expect(quiet.map((r) => r.key)).not.toContain('jira-new-h')
-  expect(said(quiet[0])).toMatch(/nothing new$/)
+  expect(quiet.length).toBe(1)                                              // nothing new: one line, until opened
+  expect(said(quiet[0])).toMatch(/^▸ Jira · ABC-100 +nothing new · 3 open$/)
+  fits(BOARD, [], { jira: { ...BOARD.jira, new: 0, events: [] } })
+  fits(BOARD, [], { jira: { ...BOARD.jira, new: 0, events: [] }, fold: { jira: true } })
 })
 
 test('the jira card says why when Jira cannot be read', () => {
@@ -61,16 +71,49 @@ test('the tickets as a tree: the story, its open subtasks with their links, the 
     t('JS-18', 'linked', 'In Progress', { via: 'API-3339', how: 'implements', assignee: '' }),
     t('API-3326', 'linked', 'Closed', { via: 'API-3339', how: 'blocked by', assignee: 'someone' }),
     t('API-4000', 'linked', 'Open', { via: 'API-3896', how: 'relates to', assignee: 'someone' })]
-  const rows = cardOf(board(BOARD, 95, [], '', { jira: { ok: true, new: 0, events: [], tickets } }), 'jira')
-  const tree = rows.slice(rows.findIndex((r) => r.key === 'jira-t-h') + 1).map((r) => said(r).replace(/ {2,}/g, '  ').trimEnd())
+  const rows = cardOf(board(BOARD, 95, [], '', { jira: { ok: true, new: 0, events: [], tickets }, fold: { jira: true } }), 'jira')
+  const tree = rows.slice(1).map((r) => said(r).replace(/ {2,}/g, '  ').trimEnd())
   expect(tree).toEqual([
     '  API-3339  story  Pending  you',
     '  ├─ API-3895  Pending  you',
     '  ├─ API-3896  Pending  you',
     '  │  ╰─ relates to  API-4000  Open  someone',
-    '  ├─ 2 closed  API-3894  API-3897',
     '  ├─ implements  JS-18  In Progress  nobody',
-    '  ╰─ blocked by  API-3326  Closed  someone',
+    '  ╰─ 3 closed  API-3894  API-3897  API-3326',
   ])
   fits({ ...BOARD, jira: { ok: true, new: 0, events: [], tickets } })
+})
+
+test('the open links: blockers first, each word once over its group, a title after each key; shut, the open and blocked counts', () => {
+  const t = (key: string, rel: string, status: string, summary: string, more: Partial<JiraTicket> = {}): JiraTicket =>
+    ({ key, rel, status, summary, assignee: 'd.one', updated: '', closed: status === 'Closed', url: 'https://jira.example/browse/' + key, via: 'ABC-100', ...more })
+  const tickets = [t('ABC-100', 'story', 'Pending', 'The story', { assignee: 'you' }), t('ABC-102', 'subtask', 'Pending', 'Publish revision', { assignee: 'you' }),
+    t('ABC-300', 'linked', 'Blocked', 'Late fee rules', { via: 'ABC-102', how: 'relates to' }), t('ABC-101', 'subtask', 'Closed', 'Done'),
+    t('JS-17', 'linked', 'In Progress', 'Revision in every event', { how: 'implements', assignee: '' }),
+    t('ABC-298', 'linked', 'Closed', 'Old blocker', { how: 'blocked by' }), t('ABC-332', 'linked', 'Testing', 'Platform schema', { how: 'blocked by' }),
+    t('ABC-334', 'linked', 'To Do', 'Platform release', { how: 'blocked by' }), t('ABC-331', 'linked', 'Closed', 'Column', { how: 'After' })]
+  const jira = { ok: true, new: 0, events: [], tickets }
+  const rows = cardOf(board(BOARD, 140, [], '', { jira, fold: { jira: true } }), 'jira')
+  expect(rows.slice(1).map((r) => said(r).replace(/ {2,}/g, '  ').trimEnd())).toEqual([
+    '  ABC-100  story  Pending  you',
+    '  ├─ ABC-102  Publish revision  Pending  you',
+    '  │  ╰─ relates to  ABC-300  Late fee rules  Blocked  d.one',
+    '  ├─ blocked by  ABC-332  Platform schema  Testing  d.one',
+    '  ├─  ABC-334  Platform release  To Do  d.one',
+    '  ├─ implements  JS-17  Revision in every event  In Progress  nobody',
+    '  ╰─ 3 closed  ABC-101  ABC-298  ABC-331',
+  ])
+  const shut = cardOf(board(BOARD, 95, [], '', { jira }), 'jira')
+  expect(shut.length).toBe(1)
+  expect(said(shut[0])).toMatch(/^▸ Jira · ABC-100 +nothing new · 5 open · 1 blocked$/)
+  expect(shut[0]!.segs.find((s) => 't' in s && s.t === '1 blocked')).toEqual({ t: '1 blocked', c: 'red' })
+  for (const columns of [60, 80, 95, 110, 140]) {
+    for (const r of cardOf(board(BOARD, columns, [], '', { jira, fold: { jira: true } }), 'jira')) expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
+  }
+})
+
+test('a ticket\'s status in the board\'s colours: red blocked, blue doing, amber waiting, dim closed, to do plain', () => {
+  const tone = (status: string, closed = false) => statusTone({ key: 'ABC-1', rel: 'linked', status, assignee: '', updated: '', closed, url: '' })
+  expect([tone('Done', true), tone('Blocked'), tone('In Progress'), tone('In Review'), tone('Testing'), tone('In QA'), tone('Pending'),
+    tone('On Hold'), tone('Open'), tone('To Do')]).toEqual(['dim', 'red', 'blue', 'blue', 'blue', 'blue', 'amber', 'amber', null, null])
 })

@@ -2,9 +2,10 @@
 // when, message, and close once talked to). Under one with a conversation: its last message (all of them when
 // opened), a delivery notice, the box being typed. The sessions that ended keep their conversations, folded into one
 // row until it is pressed. SHOWN of them at a time, from `top`; ▲ ▼ in the title move them a page, and once the card
-// is selected (a click in it) the wheel and the arrow keys a row (scroll.ts), as devboard's lists. Pure.
+// is selected (a click in it) the wheel and the arrow keys a row (scroll.ts), as devboard's lists. With no conversation
+// going it is one line, until opened. Pure.
 import type { BoardData, Convos, Data, Msg, Session } from '../model.ts'
-import { ago, fit, label, pad, spread, T, widthOf, type Row, type Seg } from './text.ts'
+import { ago, fit, foldHead, pad, spread, T, widthOf, type Row, type Seg } from './text.ts'
 
 // The conversations and what the person does with them: whose are opened, whose box is open, its lines so far; the
 // first session shown, the ended ones unfolded, the card selected
@@ -27,17 +28,22 @@ export const scrolled = (data: Data | null, talk: Partial<Talk>) => {
   return live.length + (talk.showEnded ? ended.length : 0)
 }
 
-export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>): Row[] {
+export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>, open?: boolean): Row[] {
   const convo = talk.convo || {}
   const { live, ended } = sessionLists(data, convo)
   const all = [...live, ...(talk.showEnded ? ended : [])]
   if (!live.length && !ended.length) return []
+  const talking = Boolean(talk.composing || talk.selected) || [...live, ...ended].some((x) => !convo[x.sessionId]?.closed && (convo[x.sessionId]?.msgs || []).length)
+  if (open === false || (open === undefined && !talking)) {
+    const busy = live.filter((x) => x.status === 'busy').length
+    return [{ key: 'sess-h', segs: spread([foldHead('sessions', 'Sessions', false)], [T(`${live.length} on this Mac` + (busy ? ` · ${busy} busy` : ''), { d: true })], w) }]
+  }
   const top = clampTop(talk.top || 0, all.length)
   const list = all.slice(top, top + SHOWN)
   const scrolls = all.length > SHOWN
   const arrows: Seg[] = scrolls ? [T('  '), { btn: { key: 'sess-up', label: '▲', press: 'sess-up', plain: true, ...(top ? {} : { dim: true }) } },
     T(' '), { btn: { key: 'sess-down', label: '▼', press: 'sess-down', plain: true, ...(top + SHOWN < all.length ? {} : { dim: true }) } }] : []
-  const rows: Row[] = [{ key: 'sess-h', segs: spread([label('Sessions', 10), ...(scrolls ? [T(`${top + 1}–${top + list.length} of ${all.length}`, { d: true })] : [])],
+  const rows: Row[] = [{ key: 'sess-h', segs: spread([foldHead('sessions', 'Sessions', true), ...(scrolls ? [T('  '), T(`${top + 1}–${top + list.length} of ${all.length}`, { d: true })] : [])],
     [T('on this Mac', { d: true }), ...arrows], w) }]
   const nameW = Math.min(18, Math.max(4, ...all.map((x) => x.name.length)) + 2)                   // all: no jump as it scrolls
   const room = w - 3 - 2 - 6

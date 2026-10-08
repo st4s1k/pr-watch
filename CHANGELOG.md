@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.117.2 · 2026-10-08
 
 ### "What the review did" drops the rows that say only "ran a command"
 - **Changed** You no longer see rows that say only "ran a command" under "What the review did", on the lock or on

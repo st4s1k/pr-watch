@@ -112,8 +112,9 @@ Usage:
                                               attempts, log, main's runs and artifacts (exit 3: nothing to read);
                                               checks-log: the short view of a run's failed log; checks-artifact: its
                                               files, in the pass's folder; its end puts the findings in the triage
-                                              note (one comment while none) or keeps them for your card (exit 1 and
-                                              why when the file does not read). Ends: the pass is over, as release.
+                                              note (one comment while none) and prints them as posted, or keeps them
+                                              for your card (exit 1 and why when the file does not read). Ends: the
+                                              pass is over, as release.
 
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;

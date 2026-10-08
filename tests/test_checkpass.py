@@ -4,6 +4,7 @@ look queues one pass per (head, check) from the cards' read; on others' PRs the 
 note (one comment while there is none), gone when the checks turn green; yours stay on the card. No sandbox: plain
 functions, gh answered here (nothing reaches GitHub)."""
 import contextlib
+import fnmatch
 import importlib.util
 import io
 import os
@@ -197,6 +198,21 @@ class OnGitHub(Base):
         self.assertIn("<summary>&nbsp;❌&nbsp;&nbsp;<b>test</b> (required) — infra, not this PR; a re-run should "
                       "clear it.</summary>\n<br>\n\n- What failed: the Kafka container crashed.\n\n</details>", body)
         self.assertEqual(self.record()["posted"]["where"], "note")
+
+    def test_checks_end_prints_the_section_as_posted_so_the_session_reads_no_comment(self):
+        """Errors, 2026-10-07: a pass ran `gh pr view … --jq ".comments[-1].body"` only to check its words in the
+        note, and was refused: its list has no gh read of the PR. checks-end now prints them, note or comment."""
+        note = [{"id": 77, "user": {"login": "me"}, "body": NOTE}]
+        for comments, said, method in ((note, "failing checks in its triage note", "PATCH"),
+                                       ([], "failing checks posted as one comment", "POST")):
+            with self.subTest(said=said):
+                self.github.comments = comments
+                code, message = checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)
+                self.assertEqual(code, 0)
+                self.assertEqual(message.split("\n")[:2], [f"api PR 12: {said}", "On GitHub it now reads:"])
+                printed = "\n".join(message.split("\n")[2:])
+                self.assertIn("<b>test</b> (required) — infra, not this PR", printed)
+                self.assertIn(printed, self.github.body(method), "what GitHub got")
 
     def test_with_no_triage_note_one_comment_which_the_next_note_takes_in(self):
         checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)
@@ -422,6 +438,15 @@ class Session(unittest.TestCase):
         self.assertEqual([tool for tool in tools if tool.startswith(("Edit", "Write"))],
                          ["Edit(//s/own/**)", "Write(//s/own/**)"])
         self.assertNotIn("Bash(gh *)", tools)
+
+    def test_the_refused_comment_read_stays_off_its_list_and_its_prompt_says_checks_end_prints_it(self):
+        """The list stays tight (DECISIONS "A background session's allowed list stays tight"): the step it was
+        refused gets a pr-watch command, checks-end, which prints the section; the prompt says so."""
+        tools = checkpass.allowed_tools("/s/own", background.spelled, "/h")
+        refused = 'gh pr view 84 --repo acme/api --json comments --jq ".comments[-1].body"'
+        self.assertFalse(any(fnmatch.fnmatchcase(refused, tool[5:-1]) for tool in tools if tool.startswith("Bash(")))
+        text = checkpass.prompt({"state_dir": "/s"}, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
+        self.assertIn("and prints them as posted; do not read the PR with gh, it is not on your list", text)
 
     def test_its_prompt_reads_attempts_first_and_says_where_the_findings_go(self):
         config = {"state_dir": "/s"}

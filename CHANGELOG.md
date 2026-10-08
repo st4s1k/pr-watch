@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check pass no longer reads the PR back to check its words
+- **Fixed** Nothing changes for you, only one refused step less in Errors. A failing-check pass read its own section
+  back with `gh pr view … --jq ".comments[-1].body"`. Claude Code refused it, because that pass may not read the PR
+  with `gh`. The quoted `[-1]` was not the cause: a full review runs that same call.
+- **Changed** `checks-end` now prints the section as it was posted. The pass's prompt says so, and says not to read
+  the PR with `gh`.
+
 ## v1.120.3 · 2026-10-08
 
 ### Your merged PRs use the same one-line list as others' on All

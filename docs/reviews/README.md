@@ -326,8 +326,9 @@ after the full reviews there, once per (head, check) (`bin/checkpass.py`):
 - It writes per check a verdict (the PR, flaky or infra, and what to do) and what failed, why and a suggested fix.
   `checks-end` puts them on GitHub as one fold per check, `❌ test (required) — the verdict` its line and the rest
   inside, in a "Failing checks" section of the PR's triage note, edited in place (an edit notifies nobody); with no
-  triage note yet, one comment of its own, which the next triage note takes in. A check that is not required says
-  it does not block the merge. Your own PR: under the check's line on its My PRs card, with Copy as prompt; nothing
+  triage note yet, one comment of its own, which the next triage note takes in. It prints the section as posted, so
+  the session checks its words without reading the PR. A check that is not required says it does not block the
+  merge. Your own PR: under the check's line on its My PRs card, with Copy as prompt; nothing
   on GitHub.
 - Your own PR's red required check is yours to fix, whoever broke it (the ticket-workflow skill's rule). Its verdict
   names the fix: in this PR, or in its own small PR to rebase this one on. A test already red on main or a flaky

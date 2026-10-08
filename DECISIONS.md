@@ -1135,9 +1135,20 @@ shipped is in `CHANGELOG.md`.
   `<state_dir>/skills-base/` as the merge base. A file both changed on the same lines keeps yours active and puts the
   release's next to it as `<file>.new`, said once in Errors, until you delete it. Older folders in `skill-edits/`
   are not put back by themselves.
+  An edit taken into the repo is recorded as the installed file's sha256 in `skills/.taken.json` (`bin/skilltaken.py
+  record`, by the build that took it in; hashes only, no text). At an update such a file takes the release's copy
+  quietly, yours kept in `skill-edits/<time>-taken/`: no Errors line. A real clash (a `.new` not taken in, or an
+  edited script that no longer parses while the release's copy does) goes to the session that made the edit, found in Claude Code's logs: a file in
+  `<state_dir>/channels/` with the question, sent by the messenger; it answers there with SETTLED or ASK-MAINTAINER.
+  No live session, no answer in 30 min, or ASK-MAINTAINER: one notification, and the Errors line says what waits and
+  where. One channel per file and release side. Skills never mention PR Watch for this; yours stays active meanwhile.
   Why: the maintainer: "other sessions can edit skills, pay attention to that in the process"; links into the app lost
   every edit at the next update (or macOS blocked the write), and the kept copies only helped someone who went looking.
-  The state folder is outside the app, survives updates and an uninstall that keeps settings.
+  The state folder is outside the app, survives updates and an uninstall that keeps settings. Then (2026-10-06), after
+  four "kept both versions" warnings for edits the release had already made neutral: "PR watch should not be
+  mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and
+  if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if
+  necessary wait for my input on this matter".
 - **open-channel no longer ships with pr-watch; a copy installed before stays yours.** pr-watch carries each
   finding's thread itself (above), so the skill left `skills/`: an Install installs none, and no update merges, backs
   up or removes the copy an older version installed (`skillsync.RETIRED`); it goes when the maintainer deletes it.

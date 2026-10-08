@@ -240,7 +240,8 @@ class Skills(unittest.TestCase):
             found = [path] if os.path.isfile(path) else [os.path.join(top, name) for top, _, names in os.walk(path)
                                                          if "__pycache__" not in top for name in names]
             for file in found:
-                if os.path.relpath(file, SKILLS).startswith("simple-message" + os.sep):
+                if os.path.relpath(file, SKILLS).startswith("simple-message" + os.sep) \
+                        or os.path.relpath(file, SKILLS) == ".taken.json":   # hashes by file, no text for people
                     continue
                 with open(file, "rb") as source:
                     if b"simple-message" in source.read():

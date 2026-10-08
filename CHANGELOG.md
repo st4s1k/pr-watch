@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An update stops warning about skill edits the release already has
+- **Changed** No more "kept both versions" for a skill edit that PR Watch already brought into the release. The
+  update takes the release's copy, with no Errors line. Your copy stays in `<state_dir>/skill-edits/<time>-taken/`.
+- **Added** A real clash goes to the Claude session that made the edit. A clash is a `.new` file, or an edited script
+  that no longer parses while the release's copy does. PR Watch writes the question to a file in
+  `<state_dir>/channels/` and sends it to that session, which answers there.
+- **Added** When that session is closed, does not answer in 30 min, or asks for you, you get one notification. The
+  Errors line then says what waits and where. Your edit stays active meanwhile.
+- **Added** `bin/skilltaken.py record <state_dir> [<skill>...]` records the edits a build brought in, as hashes in
+  `skills/.taken.json`. No text of your copy goes into the repo.
+
 ## v1.113.0 · 2026-10-08
 
 ### A PR card's buttons in one bar on top; each finding's two on one row

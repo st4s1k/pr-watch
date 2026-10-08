@@ -11,14 +11,14 @@ writes it at its end, and what an older version kept reads on.
 
 A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" when the reply command took one. from: YOU
 (the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW;
-ids: the findings it is about; kind: REPLY (said with the reply command: shown under each finding it names), RESULT (a
-private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the person, or the person's pick:
-bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on: bin/teamcarry.py), CHECK (a
-failing check of your PR) or NUDGE (an item that waits for an answer: bin/answerclock.py); who: the name the card
-shows for its sender, the session that ran the command (bin/caller.py). A reply of your side keeps "session", the id
-of that session when known; the review's answer to it keeps that id as "for" (asker()), and "went" once it went to
-that session (bin/threadsender.py): due() passes it. What your session answered per item beside its replies:
-answers.py."""
+ids: the findings it is about (or teammates' comments, c<id>); kind: REPLY (said with the reply command: shown under
+each finding it names), RESULT (a private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the
+person, or the person's pick: bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on:
+bin/teamcarry.py), CHECK (a failing check of your PR) or NUDGE (an item that waits for an answer: bin/answerclock.py);
+who: the name the card shows for its sender, the session that ran the command (bin/caller.py). A reply of your side
+keeps "session", the id of that session when known; the review's answer to it keeps that id as "for" (asker()), and
+"went" once it went to that session (bin/threadsender.py): due() passes it. What your session answered per item
+beside its replies: answers.py."""
 import json
 import os
 import re

@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Review comments no longer end with "Wrong or disagree? Resolve this thread…"
+- **Changed** A review comment no longer ends with "Wrong or disagree? Resolve this thread and the review won't
+  hold the PR on it." It was noise on every comment, and wrong on Comments only reviews, which never hold a PR.
+  A thread the author resolves still counts as their answer.
+
 ### PR Watch reaches your session after you rename it
 - **Fixed** A session you rename or resume keeps getting PR Watch's messages, under its new name. Before, its old
   window, still open under the old name, took its place, so nothing reached it.

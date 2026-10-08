@@ -100,6 +100,7 @@ def cards(config, repos, sessions, past):
         records = selfreview.records(config, repo["name"])
         rebased = rebaseresults.results(config, repo["name"])
         stack = [dict(pr, cross=pr.get("fork")) for pr in repo.get("mine") or []]   # as rebasestack reads them
+        me = (by_name.get(repo["name"]) or {}).get("me")   # your login: in config.json's repo, not in the cards' list
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
             record = localreview.record_at(config, by_name.get(repo["name"]), pr["number"], pr["head"], record)
@@ -130,8 +131,8 @@ def cards(config, repos, sessions, past):
                               settle=pushfixes.top(debates, push), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr),
-                              autoHandled=autohandled.handled(config, by_name.get(repo["name"]), dict(pr, author=repo["me"]), sessions["active"],
-                                                              mine=True, done_today=today),
+                              autoHandled=autohandled.handled(config, by_name.get(repo["name"]), dict(pr, author=me),
+                                                              sessions["active"], mine=True, done_today=today),
                               fromReviewers=reviewers))
     return found
 

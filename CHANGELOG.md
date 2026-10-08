@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.110.0 · 2026-10-08
 
 ### Merge merges only a PR that is current with main, and another service's wait is a heads-up
 - **Changed** Merge now merges a PR of yours only when it is current with main. In a repo without a Stale main

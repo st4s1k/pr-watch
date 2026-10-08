@@ -537,7 +537,7 @@ shipped is in `CHANGELOG.md`.
   switch moves), then each new wave of that PR by itself; under the switch the card says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
   fixes them in your checkout, runs the repo's tests, stages the change (git add), says so to the review with the
   staged diff, and stops: no commit, no push of its own; once everything is settled, the PR's Auto-push (on by
-  default, beside its Auto-fix) pushes them with one command (below), off they stay staged for you. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
+  default, beside its Auto-fix) tells the session to push them its own way (below), off they stay staged for you. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
   message and no hook line ("Auto-fix off for this PR: nothing is sent by itself" on its telling line), so you read a
   wave and mark what you do not want first; Send to my session on the card is yours and still tells the session on the
   branch, which lists the findings and asks you before it changes anything. Not in the menu-bar panel, not on the phone.
@@ -649,35 +649,39 @@ shipped is in `CHANGELOG.md`.
   settle, so that I won't have to do it manually every time, only if I see it fit".
 - **Auto-fix pushes once everything is settled; what waits for your call shows plainly.** With a PR's Auto-fix on,
   its Auto-push (beside it, on by default, per PR: `<state_dir>/fixpush.json`, bin/fixpush/; each flip a
-  settings.log line) lets your session push the settled fixes. Once every finding is settled (fixed and checked by
-  the review on the staged change, or agreed not a problem, none gone to you), pr-watch tells your session one
-  command, once per work the review read: `pr-watch-ctl.sh push-fixes <repo> <pr>` (bin/pushfixes.py), to run when
-  the tests it ran for them pass. The command commits exactly the change the review read (the same patch id), in one
-  commit (the ticket key when the branch has one, "Review fixes: f1, f3", each finding's few words in the body), and
-  pushes it to the PR's branch: never a force push, one push per round (the review moves to that head with no new
-  pass: "reviewed before the push"). Nothing is written before every check passed: the checkout on the PR's branch at
-  the head reviewed, no commits since, its staged and unstaged changes only the read one, the branch on GitHub where
-  the review read it. Held, the card says why under the findings ("not pushed: changes the review did not read are
-  in src/db.py …"); a moved branch waits for the next review; a commit or push that fails leaves the checkout as it
-  was (the commit undone, the change staged). Done: "pushed 4a1b2c3 · fixes f1, f3". Off: staged, "all agreed · ready
-  to push", as before. A review's window may not run it. A call is anything that waits for your decision (a finding
-  gone to you, a push held by what only you can clear; bin/needsyou.py): the card's first line ends with an amber
-  "needs your call" (· 2 for more), the card opens and comes first in My PRs, the page's header shows "Needs you · 2"
-  (a click opens the first), the menu-bar panel the same, the icon's count adds them (with "1 needs your call" in
-  its menu), and each new one notifies once (the Notifications switch and the hours decide).
+  settings.log line) lets your session push the settled fixes. Once every finding is settled (fixed and checked by the
+  review on the staged change, or agreed not a problem, none gone to you), pr-watch tells your session once per work
+  the review read to push the fixes the way it pushes in this repo, once the tests it ran for them pass: its own rules
+  for the commit, the push and any PR comment (bin/pushfixes.py). The message names each finding and comment (f1,
+  c812) with its few words, and no commit message and no git command; the code never names a skill or a commit style.
+  pr-watch never commits or pushes. A push whose `git diff <reviewed head> <new head>` has the patch id the review read
+  counts as reviewed before the push, whatever the commits: a new commit on top, or the PR's commit amended with the
+  fixes and force-pushed (with a lease, the session's own rule). Any other change (a newer base, other edits) is a
+  recheck, as any push. Your session is not told while your checkout is off the PR's branch or its change over the
+  head reviewed is not the read one: the card says why under the findings ("not pushed: changes the review did not
+  read are in src/db.py …"), a call; cleared, your session is told. A commit of your session's after it was told holds
+  nothing. Done, once the watcher or the card's read sees the push of a work your session was told to push: "pushed
+  4a1b2c3 · fixes f1, f3" (bin/pushseen.py). Off: staged, "all agreed · ready to push", as before. The old
+  `pr-watch-ctl.sh push-fixes` writes nothing for one release (it says to push your own way, exit 0), then goes. A
+  call is anything that waits for your decision (a finding gone to you, a push held by what only you can clear;
+  bin/needsyou.py): the card's first line ends with an amber "needs your call" (· 2 for more), the card opens and
+  comes first in My PRs, the page's header shows "Needs you · 2" (a click opens the first), the menu-bar panel the
+  same, the icon's count adds them (with "1 needs your call" in its menu), and each new one notifies once (the
+  Notifications switch and the hours decide).
   Why: the maintainer (2026-10-07): "how about we change one rule, I don't want to always manually approve changes
   with autofix", "lgtm" to the plan, then "but I need to see it evidently in UI that something is waiting for my
-  call". It replaces "no no push, just staged" for a PR whose Auto-push is on.
+  call". It replaces "no no push, just staged" for a PR whose Auto-push is on. 2026-10-08: "auto-push follows dev
+  session convention on pushing", then "yes" to the plan: it replaces pr-watch's own commit ("Review fixes: f1, f3")
+  and "never a force push": a dev session's own convention may fold the fixes into the PR's one commit, force-push it
+  with a lease and say what the push was in a PR comment of its own.
   Teammates' comments count too (2026-10-07, "Teammates' comments on your PRs", below): every open one settled by
   your session's word (fixed, read by the review after it was said, or not changed; none "your call", none with no
-  word) before the offer, and the commit names them with the findings ("Review fixes: f1, c812", "c812: lena at
-  src/db.py:42: <why>"); bin/pushready.py says what waits.
+  word) before the word to push, and the message names them with the findings ("c812: lena at src/db.py:42: <why>");
+  bin/pushready.py says what waits.
 - **Auto-push has its own Enable switch, beside Enable Auto-fix on the My PRs title, on by default.** The card's
   switch is named Auto-push (it was Push by itself). Enable Auto-push (`auto_push.on`, each flip a settings.log line)
   shows while Enable Auto-fix is on. Off: no card shows its Auto-push, the settled fixes stay staged for your push
-  ("all agreed · ready to push"), your session is not told to push, and `pr-watch-ctl.sh push-fixes` refuses with
-  "Enable Auto-push is off, next to the My PRs title" (and forgets it told your session, so on again it is told
-  once more). On again, each PR's Auto-push is as you left it (its switch in `fixpush.json` untouched). It shows
+  ("all agreed · ready to push") and your session is not told to push. On again, each PR's Auto-push is as you left it (its switch in `fixpush.json` untouched). It shows
   where Enable Auto-fix does.
   Why: the maintainer (2026-10-07): "Push by itself should be Auto-push with a global toggle as well", "in my PRs".
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
@@ -929,15 +933,21 @@ shipped is in `CHANGELOG.md`.
   word: the comment is open again and waits for a new one. Auto-push counts the comments (below). The reply your
   session drafted shows under its comment with Post (a fix's once the fix is pushed): one click posts it on GitHub in
   your name, in the comment's thread, once (one that timed out may have landed: not posted again until the next read
-  shows it is not there), and the comment counts as answered at once; nothing is posted without that click, your session never posts or resolves it itself,
-  and pr-watch never resolves a teammate's thread. Comments told before the command existed are told once more. The stage line's Result counts the
+  shows it is not there), and the comment counts as answered at once; nothing else is posted without that click (a
+  fix's reply with Auto-push on: below), and neither your session nor pr-watch resolves a teammate's thread. Comments told before the command existed are told once more. The stage line's Result counts the
   open comments ("4 from reviewers", amber; "1 finding · 4 from reviewers"), never "Nothing open" while one is. The
   page grows by about 8 KB for it (its component and its gallery states), and by about 6 KB more for the words, the
-  draft and Post: tests/architecture.json's dashboard_bytes raised.
+  draft and Post: tests/architecture.json's dashboard_bytes raised. With Auto-push on, once the push your session was
+  told to make is seen, your session is told to post its drafted replies to the comments that push fixed, with one
+  command, `pr-watch-ctl.sh post-replies <repo> <pr>` (bin/postreplies.py), by Post's path (once, the timed-out
+  guard, answered at once); the line reads "fixed, pushed 4a1b2c3 · replied". A "not changed" reply keeps Post: a no
+  to a teammate goes out only on your click. Off: Post as before. Nobody resolves a thread.
   Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knew only its
   private review's findings), then "and yes queue comment fixing" to these three lines: a teammate's open comment on
   your PR shows on its My PRs card as a finding; with Auto-fix on, a new comment is sent to the session on your branch,
-  like a finding; pr-watch never answers or resolves a teammate's comment on GitHub.
+  like a finding; pr-watch never answers or resolves a teammate's comment on GitHub. 2026-10-08, on the Post button:
+  "why doesn't it auto reply? do we need another toggle?", then "yes" to no new switch: with Auto-push on, your
+  session posts the replies of the comments its push fixed.
   2026-10-07, on a PR showing "4 findings" while its stage line said "Nothing open": "why isn't this auto-fixing". The
   session had fixed two of a teammate's four comments, staged them, asked about two and drafted four replies, and the
   card showed none of it; Auto-push did not cover comments, and a comment stayed open until someone answered on

@@ -1,15 +1,15 @@
-"""Each PR's Auto-push, <state_dir>/fixpush.json: its switch, what pr-watch offered your session, the last push
-and why one was held.
+"""Each PR's Auto-push, <state_dir>/fixpush.json: its switch, what pr-watch told your session, the push it saw and
+why your session was not told.
 
     {"<repo>#<PR>": {"stay": true, "offered": "<patch id>", "pushed": {"sha", "ids", "from", "at"},
-                     "held": {"why", "needs", "tree", "patch", "head", "at"}}}
+                     "held": {"why", "needs", "patch", "head", "at"}}}
 
-stay: the PR's "Auto-push" turned off (on unless turned off: no key). offered: the patch id of the work the
-review read when pr-watch told your session the one command that pushes it (once per patch; forgotten when the switch
-goes on again, or a hold in the checkout clears). pushed: the commit the command pushed (sha), the findings it fixes
-(ids) and the head it went on (from). held: why the command did not push (needs: the person decides, e.g. changes
-that are not the fixes or a commit hook that changed them; tree: it is in the checkout, so it clears there), shown
-while the review's read is that patch at that head."""
+stay: the PR's "Auto-push" turned off (on unless turned off: no key). offered: the patch id of the work the review
+read when pr-watch told your session to push it (once per patch; forgotten when the switch flips). pushed: your
+session's push of that work, as pr-watch saw it (sha), the fixes it carried (ids) and the head it went on (from).
+held: why your session was not told (your checkout is not on the PR's branch, or has changes the review did not
+read; needs: you decide), shown while the review's read is that patch at that head; it goes once the checkout is
+clear. A hold written before pr-watch stopped pushing may still have "tree"."""
 import os
 import sys
 

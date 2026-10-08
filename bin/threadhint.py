@@ -3,13 +3,13 @@
 (through Claude Code's messaging: bin/devtell.py): pr-watch's one hook in ~/.claude/settings.json
 (bin/session-start.sh) runs this at a session's start and at each prompt, and prints the PR's open findings with the
 command that answers them, as devtell's first message says it; once every finding is settled, with Enable Auto-push
-and the PR's Auto-push on, the one command that pushes them (bin/pushfixes.py), as pr-watch's message says it. Nothing to set: the
-session's folder gives the repo (its git origin, a watched repo, with "Show waiting PRs when you start Claude" on) and
-its branch the PR (the head branch its private review read). Once per review head per session (the push: once per
-work the review read; heard.json in the state folder); a session on another branch, or in another folder, hears
-nothing, and so does one that is not the PR's ticket's own session (the first to hear becomes it:
-bin/ticketsession.py). With Enable Auto-fix off, or the PR's own off, nobody hears
-anything (pr-watch tells your sessions nothing by itself).
+and the PR's Auto-push on, and its checkout clear, the word to push them its own way (bin/pushfixes.py), as
+pr-watch's message says it. Nothing to set: the session's folder gives the repo (its git origin, a watched repo,
+with "Show waiting PRs when you start Claude" on) and its branch the PR (the head branch its private review read).
+Once per review head per session (the push: once per work the review read; heard.json in the state folder); a
+session on another branch, or in another folder, hears nothing, and so does one that is not the PR's ticket's own
+session (the first to hear becomes it: bin/ticketsession.py). With Enable Auto-fix off, or the PR's own off, nobody
+hears anything (pr-watch tells your sessions nothing by itself).
 
     threadhint.py <session id> <folder>    prints the findings, or nothing
 """
@@ -91,8 +91,8 @@ def line(config, session, folder, now=None):
     if not ticketsession.hears(config, repo["name"], number, review, session, now):
         return ""                                         # another session is the ticket's own
     if not findingwords.open_findings(settle.work(review, settle.of(config["state_dir"], repo["name"], number))):
-        ids = pushfixes.pushable(config, repo["name"], number, review)   # all settled: the push, once per work read
-        return pushfixes.told(repo["name"], number, ids) + FROM if ids and first_time(
+        ids = pushfixes.ready(config, repo["name"], number, review, now)   # all settled: the push, once per work read
+        return pushfixes.hint(config, repo["name"], number, review, ids) + FROM if ids and first_time(
             config, f"{key} {review.get('head')} push {review['local']['patch']}", session, now) else ""
     if not first_time(config, f"{key} {review.get('head')}", session, now):
         return ""

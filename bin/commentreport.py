@@ -5,13 +5,14 @@ about the comment asks:
     commentreport.py <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why, one line>" [--reply "<the reply>"]
     pr-watch-ctl.sh comment …                    the same, as the messages pr-watch sends to your session say it
 
-fixed: changed in your checkout and staged, never committed or pushed; your call: only your user can decide it, say
-why; not changed: say why. --reply: your reply to the teammate, a draft that only your user's Post on the My PRs card
-posts on GitHub. The word shows under the comment on its card, and "your call" needs your user's call
-(bin/needsyou.py: the card, Needs you, the menu bar, one notification). A fix goes to the review as "fixed locally"
-(bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads your local work again:
-Auto-push pushes it with the findings' fixes once everything is settled (bin/pushready.py). Run in a window pr-watch
-started (a review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or a word it does
+fixed: changed in your checkout and staged, not committed or pushed yet; your call: only your user can decide it, say
+why; not changed: say why. --reply: your reply to the teammate, a draft: your user's Post on the My PRs card posts it
+on GitHub, or, for a fix with the PR's Auto-push on, your session once its push is seen (bin/postreplies.py). The
+word shows under the comment on its card, and "your call" needs your user's call (bin/needsyou.py: the card, Needs
+you, the menu bar, one notification). A fix goes to the review as "fixed locally" (bin/teamcarry.py ask_review():
+now, or once the review is at the PR's head), so it reads your local work again: your session is told to push it
+with the findings' fixes once everything is settled (bin/pushready.py). Run in a window pr-watch started (a
+review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or a word it does
 not know.
 """
 import os
@@ -24,6 +25,7 @@ import cardread  # noqa: E402
 import devtell  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
+import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
 import teamcarry  # noqa: E402
 import threadcarry  # noqa: E402
@@ -33,7 +35,8 @@ from thread import api as thread  # noqa: E402
 SAID = {teamcomments.FIXED: "{label}: fixed, staged · on its My PRs card; the review reads your local work again",
         teamcomments.CALL: "{label}: your user's call · on its My PRs card, as needs your call",
         teamcomments.UNCHANGED: "{label}: not changed · on its My PRs card"}
-DRAFT = "; your reply waits there for your user's Post"
+DRAFT = {False: "; your reply waits there for your user's Post",   # True: a fix, with the PR's Auto-push on
+         True: "; pr-watch tells you to post your reply once your push is seen"}
 
 
 def pr_head(config, repo_name, number):
@@ -63,11 +66,12 @@ def report(config, repo_name, number, name, state, why, reply="", now=None):
                      seen=teamcomments.newest(found))
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {who} on {found.get('by')}'s comment {label}: {state}: "
                                   f"{prwatch.one_line(why, 160)}")
-    if state == teamcomments.FIXED:                   # the review reads it before Auto-push pushes it
+    if state == teamcomments.FIXED:                   # the review reads it before your session pushes it
         teamcarry.ask_review(config, repo_name, number, now)
     if state == teamcomments.CALL:
         needsyou.announce(config, repo_name, number)
-    return 0, SAID[state].format(label=label) + (DRAFT if reply.strip() else "")
+    after_push = state == teamcomments.FIXED and pushfixes.active(config, repo_name, number)
+    return 0, SAID[state].format(label=label) + (DRAFT[after_push] if reply.strip() else "")
 
 
 def split_reply(args):

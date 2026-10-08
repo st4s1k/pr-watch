@@ -50,11 +50,15 @@ ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
-            "asks in this checkout, run the repo's tests and stage what you changed (git add); never commit, never "
-            "push. Then say what you did with each comment, one command each: {command} <c-id> fixed|\"your call\"|"
-            "\"not changed\" \"<why, one line>\" --reply \"<your reply to the teammate>\". fixed: changed and staged; "
-            "your call: only your user can decide it (say why); not changed: say why. The reply is a draft: your user "
-            "posts it with one click on the My PRs card. Never answer or resolve the comment on GitHub yourself.")
+            "asks in this checkout, run the repo's tests and stage what you changed (git add); {ends} Then say what "
+            "you did with each comment, one command each: {command} <c-id> fixed|\"your call\"|\"not changed\" "
+            "\"<why, one line>\" --reply \"<your reply to the teammate>\". fixed: changed and staged; your call: only "
+            "your user can decide it (say why); not changed: say why. The reply is a draft: {post}")
+# who posts the reply; True: the PR's Auto-push on, a fix's reply goes up after your session's push
+POSTS = {False: "your user posts it with one click on the My PRs card. Never answer or resolve the comment on GitHub "
+                "yourself.",
+         True: "once your push is seen, pr-watch tells you to post the replies of the comments it fixed; any other "
+               "waits for your user's click on the My PRs card. Never resolve the comment on GitHub."}
 PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, "
           "unchanged, with SendMessage to the Claude session named \"{name}\" (session id {session}, folder {cwd}); if "
           "ListAgents shows several rows with that name, take the one in that folder, with its [ref]. Load SendMessage "
@@ -169,7 +173,8 @@ def carried(repo_name, number, branch, messages, auto, push=False):
     comments = sum(one.get("kind") == thread.COMMENT for one in messages)
     only_comments = comments == len(messages)
     alone = not auto and all(one.get("kind") == thread.SETTLE for one in messages)
-    teammate = [TEAMMATE.format(command=comment_command(repo_name, number))] if comments else []
+    teammate = [TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],
+                                post=POSTS[push])] if comments else []
     ends = ([] if alone or only_comments else [findingwords.ask(auto, push)]) + teammate \
         + ([] if only_comments else [answer(repo_name, number)])
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "

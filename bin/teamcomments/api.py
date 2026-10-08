@@ -2,11 +2,12 @@
 finding, "from <login>", and a change request turns the card amber (README.md beside it: what it takes, what it
 gives, the files it owns). register(host) plugs it in; the dashboard calls card() for each card, the carry take() for
 what your session is told with the PR's Auto-fix on (bin/teamcarry.py), your session's command say() (bin/
-commentreport.py), Auto-push and the calls flow() and calls() (bin/pushready.py, bin/needsyou.py)."""
+commentreport.py), Auto-push and the calls flow() and calls() (bin/pushready.py, bin/needsyou.py), the push seen
+pushed() and replies() (bin/pushseen.py), and your session's post-replies reply() (bin/postreplies.py)."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from teamcomments import cards, marks, read, routes, said, settled, told  # noqa: E402
+from teamcomments import cards, marks, post, read, routes, said, settled, told  # noqa: E402
 
 FOLDER, MARK, MARKS, POST = read.FOLDER, routes.MARK, marks.MARKS, routes.POST
 STATES, FIXED, CALL, UNCHANGED = said.STATES, said.FIXED, said.CALL, said.UNCHANGED   # your session's word
@@ -17,7 +18,8 @@ take = told.take                                       # (state_dir, repo name, 
 found, marked, words = read.read, marks.of, said.of    # (state_dir) -> the read, your marks, your session's words
 say = said.say                                         # your session's word on one thread (bin/commentreport.py)
 flow, calls = settled.flow, settled.calls             # what waits: for Auto-push, and the calls
-fixes, pushed = settled.fixes, settled.pushed          # the commit's words; Auto-push carried these fixes
+fixes, pushed = settled.fixes, settled.pushed          # the push's words; the push carried these fixes
+replies, reply = settled.replies, post.post            # the drafts to post after that push; Post's path, for one
 unasked, asked = settled.unasked, said.asked           # the fixes the review was not asked to read; asked now
 
 

@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 """What waits for your decision on My PRs, plainly. A call is a finding gone to you ("your call": the review and your
 session did not agree, bin/settle/), a teammate's comment your session left to you ("your call" with why:
-bin/teamcomments/), a push of the settled fixes held by something only you can clear (bin/pushfixes.py: changes in
-your checkout that are not the fixes, a commit hook), or a dev session Auto-fix could not start (bin/devstart.py: no
-clone, the branch gone, too many running). Each shows on its card (an amber
+bin/teamcomments/), a push of the settled fixes held by something only you can clear (bin/pushfixes.py: your checkout
+off the PR's branch, or changes in it that are not the fixes), or a dev session Auto-fix could not start
+(bin/devstart.py: no clone, the branch gone, too many running). Each shows on its card (an amber
 "needs your call" at the end of the first line, the card first in My PRs: dashboard/ui/needsyou/), in the page's
 header ("Needs you · 2"), in the menu-bar icon's count and its panel (/api/summary: count()), and as one
 notification when it is new (announce(), never again for the same one).

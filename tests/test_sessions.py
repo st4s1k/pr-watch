@@ -2005,7 +2005,7 @@ class Background(unittest.TestCase):
         import ticketsession
         line = devtell.first("api", 199, review, "feature/retry", True, push=True) + threadhint.FROM + "\n"
         self.assertIn("1 open finding of the private review at aaaaaaa", line)
-        self.assertIn("pr-watch tells you the one command", line, "the PR's Auto-push is on unless turned off")
+        self.assertIn("pr-watch tells you to push them", line, "the PR's Auto-push is on unless turned off")
         self.assertEqual(hook("s1", "UserPromptSubmit"), line, "a prompt hears only the PR's findings, and how to answer")
         self.assertEqual(hook("s1", "UserPromptSubmit"), "", "once per review per session")
         self.assertEqual(hook("s2", "UserPromptSubmit"), "", "s1 is the ticket's session now: another one hears nothing")

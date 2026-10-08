@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Auto-push: your session pushes the settled fixes its own way
+- **Changed** PR Watch no longer commits or pushes your settled review fixes. With Auto-push on, it tells your
+  session to push them the way it pushes in this repo, with its own commit, push and PR comment. The message names
+  each fix in a few words, such as `f1` and `c812`, and no git command.
+- **Changed** A push counts as reviewed when its change over the reviewed head is the change the review read. A new
+  commit on top counts, and so does an amended commit pushed with force. Any other push gets a recheck. Your session
+  is not told while your checkout holds changes the review did not read, and the card says why.
+- **Added** With Auto-push on, your session posts its drafted replies to the comments its push fixed, once PR Watch
+  sees that push. It uses `pr-watch-ctl.sh post-replies <repo> <pr>`, the same path as Post, and the comment reads
+  "fixed, pushed 4a1b2c3 · replied". A "not changed" reply still waits for your Post.
+- **Changed** `pr-watch-ctl.sh push-fixes` writes nothing now and tells your session to push its own way. A later
+  release removes it.
+
 ## v1.108.0 · 2026-10-08
 
 ### Notifications in the header, Automatic review on the Repos heading, the picker in the control bar

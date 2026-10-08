@@ -6,9 +6,9 @@
 // not counted. The card's word counts the open ones with the private review's ("2 findings"); a change request outranks
 // it: amber "Changes requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
 // (bin/teamcomments/said.py, `pr-watch-ctl.sh comment`) shows under it as a finding's settle line: "fixed, staged"
-// (green; "fixed, pushed 4a1b2c3" once Auto-push carried it), "your call" (amber: the card needs your call), "not
-// changed", each with why; the reply it drafted shows under that with Post (for a fix, once it is pushed), which posts
-// it on GitHub in your name, once; nothing is posted without it, and pr-watch never resolves a thread. The page's esc, api, toast, threadUi and
+// (green; "fixed, pushed 4a1b2c3 · replied" once Auto-push's push carried it and its reply is up), "your call" (amber:
+// the card needs your call), "not changed", each with why; the reply it drafted shows under that with Post (for a
+// fix, once it is pushed), which posts it on GitHub in your name, once (Auto-push on: your session posts a fix's). The page's esc, api, toast, threadUi and
 // findingsUi; Copy as prompt is the page's (data-copy); threadUi.bind() opens the older comments' folds as a finding's;
 // when and the prompt's icon are props.
 const teamUi = (() => {
@@ -21,7 +21,7 @@ const teamUi = (() => {
   const SAID = {"fixed": "fixed", "your call": "call", "not changed": "unchanged"};   // a word's kind: findings.css's fs-*
   const staged = (pr, w) => w.state === "fixed" && !w.pushed && !(w.head && pr.head && w.head !== pr.head);   // not on GitHub yet
   function saidWords(pr, w) {                           // your session's word: "fixed, staged · <why>"
-    const what = w.state !== "fixed" ? w.state : w.pushed ? `fixed, pushed ${w.pushed.slice(0, 7)}`
+    const what = w.state !== "fixed" ? w.state : w.pushed ? `fixed, pushed ${w.pushed.slice(0, 7)}${w.posted && !w.unsure ? " · replied" : ""}`
       : staged(pr, w) ? "fixed, staged" : "fixed";      // a push of yours since: no longer staged
     return `<span class="fsettle fs-${SAID[w.state] || "unchanged"}">${esc(what)}${w.why ? ` · ${esc(w.why)}` : ""}</span>`;
   }
@@ -31,7 +31,7 @@ const teamUi = (() => {
     const head = w.posted ? `<span class="tdhead">your reply, posted ${esc(when(w.posted))}</span>`
       : t.answered ? `<span class="tdhead">reply drafted by your session</span>`
       : staged(pr, w) ? `<span class="tdhead">reply to post once the fix is pushed</span>`
-      : `<span class="tdhead">reply to post</span><button class="linkbtn" data-teampost="${esc(keyOf(pr))}" data-thread="${esc(t.id)}" title="Posts this reply on GitHub in your name, in this comment's thread; nothing is posted without this click">Post</button>`;
+      : `<span class="tdhead">reply to post</span><button class="linkbtn" data-teampost="${esc(keyOf(pr))}" data-thread="${esc(t.id)}" title="Posts this reply on GitHub in your name, in this comment's thread">Post</button>`;
     return `<div class="tdraft">${head}<div class="tdtext">${esc(w.reply)}</div></div>`;
   }
 

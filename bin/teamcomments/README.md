@@ -11,11 +11,12 @@ the id of the comment that opened the thread).
 Each comment then takes a finding's settle flow. The session says what it did with one command per comment,
 `pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"]`
 (`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green; "fixed, pushed
-4a1b2c3" once Auto-push carried it), "your call" (amber: the card needs your call, `bin/needsyou.py`), "not changed",
+4a1b2c3" once the push Auto-push asked for carried it, "· replied" once its reply is up), "your call" (amber: the card needs your call, `bin/needsyou.py`), "not changed",
 each with why. A fix goes to the review as "fixed locally", so it reads the local work again; Auto-push waits for every
 open comment as for every finding (`bin/pushready.py`). The reply the session drafted shows under the comment with
-Post (for a fix, once it is pushed): one click posts it on GitHub in your name, in the comment's thread, once; nothing
-is posted without it, and a post that may have landed (a timeout) is not posted again until the next read shows it
+Post (for a fix, once it is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With
+Auto-push on, your session posts a fix's reply itself after that push, by the same path (`bin/postreplies.py`); a
+"not changed" reply goes up only on your Post. A post that may have landed (a timeout) is not posted again until the next read shows it
 is not there. A teammate's comment the session had not seen when it spoke makes the word (and a post) no longer hold:
 the comment is open and waits for a new word. The review is asked to read a fix once per head it is at
 (`bin/teamcarry.py` ask_review()), so a word said while it was behind goes once it reaches the PR's head. A PR told its
@@ -48,7 +49,8 @@ resolves a teammate's thread.
 | `STATES`, `FIXED`, `CALL`, `UNCHANGED`, `say(state_dir, key, thread id, state, why, reply, at, head)` | your session's words; its word kept, with the PR's head (said.py) |
 | `flow(state_dir, repo, number, head, since)` | `{"calls", "waiting", "fixed", "unread"}`: what Auto-push waits for (settled.py) |
 | `calls(state_dir, repo, number)` | the comments left to you, as `bin/needsyou.py` lists a call |
-| `fixes`, `pushed` | each comment fixed in a few words for the commit; the ones Auto-push's commit carried |
+| `fixes`, `pushed` | each comment fixed in a few words for the message to your session; the ones the push carried |
+| `replies`, `reply` | the fixes' drafts to post after that push; Post's path for one (`bin/postreplies.py`) |
 | `unasked`, `asked`, `newest` | the fixes the review was not asked to read at its head, and that ask kept; a thread's newest teammate's comment (what a word has seen) |
 | `FOLDER` | its folder in the state folder |
 
@@ -63,8 +65,8 @@ resolves a teammate's thread.
 - `<state_dir>/team-comments/said.json` (and its `.lock`): `{"<repo>#<n>": {thread id: {state, why, reply, at, head,
   seen, asked, posted, unsure, pushed}}}`: your session's word on each comment (on the PR's head, having seen the
   teammates' comments up to the id `seen`), its drafted reply, the head the review was asked to read the fix at, when
-  your Post sent it (`unsure`: it timed out, settled by the next read) and the commit that carried its fix; a thread
-  no longer read loses it at the next check.
+  your Post or your session sent it (`unsure`: it timed out, settled by the next read) and the push that carried its
+  fix; a thread no longer read loses it at the next check.
 
 ## How it reads GitHub
 

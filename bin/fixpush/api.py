@@ -1,7 +1,8 @@
-"""The Auto-push feature: once every finding of your PR's private review is settled, your session pushes exactly
-the change the review read, with one command (README.md beside it: what it takes, what it gives, the file it owns).
-It hooks nothing: the command (bin/pushfixes.py), the threads' turn (bin/threadcarry.py), the card and the title's
-Enable Auto-push (dashboard/mine.py) and its switch (dashboard/minethread.py) call these."""
+"""The Auto-push feature: once every finding of your PR's private review is settled, pr-watch tells your session to
+push the fixes its own way, and checks the push (README.md beside it: what it takes, what it gives, the file it owns).
+It hooks nothing: the offer (bin/pushfixes.py), the push seen (bin/pushseen.py), the threads' turn
+(bin/threadcarry.py), the card and the title's Enable Auto-push (dashboard/mine.py) and its switch
+(dashboard/minethread.py) call these."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -9,15 +10,16 @@ from fixpush import record, words  # noqa: E402
 
 read, of, change, offered, on, stamp, drop = (record.read, record.of, record.change, record.offered, record.on,
                                            record.stamp, record.drop)
-offer, message, pushed, held, READY = words.offer, words.message, words.pushed, words.held, words.READY
+offer, replies, gone, pushed, held, READY = (words.offer, words.replies, words.gone, words.pushed, words.held,
+                                             words.READY)
 SAID = "config changed: auto_push of {repo} #{pr}: {old} → {new} ({by})"   # settings.log: the Activity panel's
-ENABLE_OFF = "Push is off, in My PRs' flow under its title"   # why push-fixes refuses while it is off
+ENABLE_OFF = "Push is off, in My PRs' flow under its title"   # why a PR's Auto-push does not turn while it is off
 
 
 def enabled(config):
-    """auto_push.on, Push in My PRs' flow: on unless turned off. Off, no PR's Auto-push shows or
-    pushes and the settled fixes stay staged; each PR's own is kept for when it is on again (its switch, the "stay"
-    key)."""
+    """auto_push.on, Push in My PRs' flow: on unless turned off. Off, no PR's Auto-push shows, your session is not
+    told to push and the settled fixes stay staged; each PR's own is kept for when it is on again (its switch, the
+    "stay" key)."""
     return (config.get("auto_push") or {}).get("on") is not False
 
 
@@ -33,7 +35,7 @@ def put(state_dir, repo_name, number, push, by, log):
 
 def shown(entry, record, head):
     """The card's push line ({"text", "needs"}) for the PR at `head`, its private review `record`: the push made at
-    that head, else why the push of the work the review read now was held; None for anything older."""
+    that head, else why your session was not told to push the work the review read now; None for anything older."""
     local = (record or {}).get("local") or {}
     if (entry.get("pushed") or {}).get("sha") == head:
         return {"text": pushed(entry["pushed"]), "needs": False}

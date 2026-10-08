@@ -139,16 +139,18 @@ On a phone the flow stacks, one step per row.
   what it says and its link. Nothing goes for your own comments, a thread you answered or one you marked. With no
   session on the ticket it waits for the first one you open there (Auto-fix starts none for comments alone).
 - Your session then says what it did with each comment, as with a finding: under the comment, *"fixed, staged"*
-  (green; *"fixed, pushed 4a1b2c3"* once **Auto-push** carried it), *"your call"* (amber: the card ends with **needs
-  your call**, and it counts in **Needs you**, the panel and the menu bar) or *"not changed"*, each with why. A fix
-  goes to the review, which reads your local work again; **Auto-push** waits for every open comment as for every
-  finding, then pushes their fixes together (*"Review fixes: f1, c812"*).
+  (green; *"fixed, pushed 4a1b2c3"* once the push **Auto-push** asked for carried it, *"· replied"* once its reply is
+  up), *"your call"* (amber: the card ends with **needs your call**, and it counts in **Needs you**, the panel and the
+  menu bar) or *"not changed"*, each with why. A fix goes to the review, which reads your local work again;
+  **Auto-push** waits for every open comment as for every finding, then your session pushes their fixes together.
 - A comment left to you is settled by you: mark it in its status menu, post a reply, or answer it on GitHub; or tell
   your session what to do, and its next word replaces the call. A teammate's comment your session had not seen when
   it spoke opens the comment again, and it waits for your session's next word.
 - The reply your session drafted waits under its comment with **Post** (for a fix, once the fix is pushed): one click
-  posts it on GitHub in your name, in the comment's thread, once. Nothing is posted without that click; your session
-  never posts or resolves a comment itself, and PR Watch never resolves a teammate's thread. A post that timed out may
+  posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on, your session posts a fix's
+  reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies <repo> <pr>`); a *"not
+  changed"* reply goes up only on your click. Off, nothing is posted without that click. Neither PR Watch nor your
+  session ever resolves a teammate's thread. A post that timed out may
   have landed: it is not posted again until the next read settles it (your reply there, or **Post** comes back).
 - The stage line's **Result** counts the open comments: *"4 from reviewers"*, amber, or *"1 finding · 4 from
   reviewers"*; never *"Nothing open"* while one is.
@@ -171,8 +173,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   marked Done, Not relevant, Left as is or fixed locally) go to the ticket's session now (while its review
   runs, or with nothing open, the next ones will), then each new review's result by itself; the session and the
   review settle each one together (below), and what both agree the session builds in your checkout, runs the repo's
-  tests, stages (`git add`) and says so to the review with the staged diff. It never commits or pushes on its own:
-  **Auto-push** does that once everything is settled (below); turned off, both stay yours. Under the switch the
+  tests, stages (`git add`) and says so to the review with the staged diff. It does not commit or push yet:
+  **Auto-push** tells it to once everything is settled (below); turned off, both stay yours. Under the switch the
   card says *"sent to API-12 at 12:41"*. Each
   flip is a line in Activity. Fix off hides the switches and stops what they send; on again, each is as you left
   it.
@@ -241,17 +243,18 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   it, and your session is told.
 - **Auto-push.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled, and
   every teammate's open comment (your session said it fixed, read by the review since, or not changed), your session
-  is told one command, `pr-watch-ctl.sh push-fixes <repo> <pr>`, to run once its tests pass: it commits
-  exactly the change the review read, in one commit (the ticket key, then *"Review fixes: f1, f3"*), and pushes it,
-  never a force push, once per round. Under the findings: *"pushed 4a1b2c3 · fixes f1, f3"*, or why not: other
-  changes in your checkout or commits since the head reviewed (put them away and your session is told again), the
-  branch moved on GitHub (the next review reads it), the PR merged or its branch in a fork. Nothing is written before
-  every check passed; a commit or push that fails leaves your checkout as it was. Off: the fixes stay staged for
-  your push.
+  is told once to push the fixes the way it pushes in this repo, once its tests pass: its own rules for the commit,
+  the push and any PR comment. The message names each fix in a few words, and no commit message or git command.
+  PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
+  as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. Under
+  the findings: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
+  branch, or has changes the review did not read (put them away and your session is told). After the push, your
+  session posts its replies to the comments it fixed. Off: the fixes stay staged for your push.
+  `pr-watch-ctl.sh push-fixes`, the old command, writes nothing now; it goes in a later release.
 - **Push**, the flow's step after Fix (Enable Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
-  (*"all agreed · ready to push"*), and `pr-watch-ctl.sh push-fixes` refuses with *"Push is off, in My PRs' flow
-  under its title"*. On again, each card's Auto-push is as you left it.
+  (*"all agreed · ready to push"*), and your session is not told to push. On again, each card's Auto-push is as you
+  left it.
 - **What needs your call.** A finding gone to you, a teammate's comment your session left to you, or a push only you
   can clear: the card's first line ends with an
   amber *"needs your call"* (*"· 2"* for more), the card opens and comes first, the top of the page shows **Needs you

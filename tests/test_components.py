@@ -593,8 +593,8 @@ class Components(unittest.TestCase):
         self.assertTrue(page.js("document.querySelector('.minecard [data-teampost]').disabled"), "one click, one post")
         posted = dict(pushed, answered=True, said=dict(pushed["said"], posted="2026-10-07T15:20:00Z"))
         self.assertEqual(page.js(f"setMine({json.dumps({'fromReviewers': {'threads': [posted], 'changesRequested': []}})}), {rows}"),
-                         [["fsettle fs-fixed", "fixed, pushed 4a1b2c3 · inside the transaction now", "Moved it.\nSee the diff.", None]],
-                         "posted: no Post again")
+                         [["fsettle fs-fixed", "fixed, pushed 4a1b2c3 · replied · inside the transaction now", "Moved it.\nSee the diff.", None]],
+                         "posted: no Post again, and the line says it is replied")
         helpers = "{page: {when, span, countdown}}"
         result = lambda pr: page.js(f"(s => [s.words, s.tone, s.mark])(stageLine.stages({json.dumps(pr)}, Object.assign("  # noqa: E731
                                     f"{json.dumps({'watcher': {'running': True, 'interval': 300}, 'mine': True})}, {helpers}))[4])")

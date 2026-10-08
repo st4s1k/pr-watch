@@ -3446,6 +3446,17 @@ class PrivateReview(unittest.TestCase):
         self.assertIn("api PR 199: private review stopped from the terminal", self.box.state_file("actions.log"))
         self.assertEqual([call for call in self.box.mutations()], [], "nothing on GitHub")
 
+    def test_a_private_pass_may_list_its_record_folder(self):
+        """Seen 2026-10-07: a private recheck's `ls <state_dir>/self-review/api` was refused (don't-ask mode refuses a
+        read-only command outside the session's folders, whatever the list says): the record folder is one of them."""
+        self.review_mine(FAKE_CLAUDE="hang")
+        args = self.box.wait_for(lambda: self.claude_args(), timeout=20, step=0.1)[-1]
+        self.assertTrue(args[0].startswith("Review your own PR 199 "), args[0])
+        folder = os.path.join(self.box.state, "self-review", "api")
+        self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]), os.path.realpath(folder))
+        self.assertLess(args.index("--allowedTools"), args.index("--add-dir"), "after the list: it ends the list")
+        self.assertIn("--disallowedTools", args)
+
     def test_a_private_review_that_dies_says_why_and_never_mentions_a_claim_or_lock(self):
         """The maintainer: "check error log claim lock came off or something": a private review has neither."""
         self.review_mine(FAKE_CLAUDE="fail")
@@ -4960,12 +4971,29 @@ class ThreadWithTheReview(unittest.TestCase):
         self.assertTrue(args[0].startswith("pr-watch brings 1 message from your session"), args[0])
         self.assertIn("your session (f2): why does it leak?", args[0])
         self.assertEqual(args[1:3], ["--resume", session])
+        self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]),
+                         os.path.realpath(os.path.join(self.box.state, "self-review", "api")), "it may list its record folder")
         tools = args[args.index("--allowedTools") + 1:]
         for script in ("threadreply.py", "selfmark.py", "localreview.py", "threadread.py"):
             self.assertIn(f"Bash({os.path.join(REPO, 'bin', script)} *)", tools, "it answers, marks and reads")
         self.assertFalse([rule for rule in tools if "channels" in rule or rule == "Monitor"], "no channel, no watch")
         reopened = json.loads(self.box.state_file("background/reopened.json"))["pr-watch-api-199-reopened"]
         self.assertTrue(reopened["thread"], "it answers your session: it holds no folder from a new pass")
+
+    def test_a_new_review_session_for_your_message_may_list_its_record_folder(self):
+        """Claude Code no longer has the review's session (no transcript): a new session answers
+        (bin/threadreview.py fresh_session()), its record folder one of its folders, as the pass had."""
+        self.set_clock(minutes=40)                        # its window closes
+        self.cycle()
+        said = self.reply("f2", "why does it leak?")
+        self.assertIn("a new review session answers your session", said)
+        fresh = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log")
+                                           if "--session-id" in entry.get("args", [])
+                                           and entry["args"][0].startswith("pr-watch brings")], timeout=20, step=0.1)
+        args = fresh[0]["args"]
+        self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]),
+                         os.path.realpath(os.path.join(self.box.state, "self-review", "api")))
+        self.assertIn("--disallowedTools", args)
 
 
 class SessionExport(unittest.TestCase):

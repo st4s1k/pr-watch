@@ -8,12 +8,12 @@ const pickMenu = (() => {
 
   // a time field's hour or minutes, where the caret is: a click picks one, typed digits replace it, ↑ ↓ step it (24 h
   // text, not a native time field: that one shows AM / PM where the Mac's clock is 12 h)
-  const part = input => input.selectionStart > 2 ? [3, 5] : [0, 2];
-  const pick = input => { if (/^\d{2}:\d{2}$/.test(input.value)) input.setSelectionRange(...part(input)); };
+  const caretPart = input => input.selectionStart > 2 ? [3, 5] : [0, 2];   // not part(): that one registers the component
+  const pick = input => { if (/^\d{2}:\d{2}$/.test(input.value)) input.setSelectionRange(...caretPart(input)); };
   function step(input, by) {                           // false: not a time to step
     const time = /^(\d{1,2}):(\d{2})$/.exec(input.value.trim());
     if (!time) return false;
-    const [from, to] = part(input), hour = from === 0, two = n => String(n).padStart(2, "0");
+    const [from, to] = caretPart(input), hour = from === 0, two = n => String(n).padStart(2, "0");
     input.value = `${two((Number(time[1]) + (hour ? by : 0) + 24) % 24)}:${two((Number(time[2]) + (hour ? 0 : by) + 60) % 60)}`;
     input.setSelectionRange(from, to);
     return true;

@@ -91,6 +91,12 @@ class Components(unittest.TestCase):
                         ".map(s => [s.dataset.part, [...s.querySelectorAll('.gstate')].map(f => f.dataset.state)]))")
         self.assertEqual(shown, page.js("Object.fromEntries(Object.entries(parts).map(([n, p]) => [n, Object.keys(p.states)]))"))
         self.assertIn("repos", shown)
+        named = set()
+        for folder, _, files in os.walk(os.path.join(REPO, "dashboard", "ui")):
+            for file in (f for f in files if f.endswith(".js")):
+                with open(os.path.join(folder, file), encoding="utf-8") as source:
+                    named.update(re.findall(r'\bpart\("([\w-]+)"', source.read()))
+        self.assertEqual(set(shown), named, "each part(\"…\") in ui/ is in the gallery: a local part() once hid the picker's menu")
         for theme in THEMES:
             with self.subTest(theme=theme):
                 page.open(f"{self.base}/gallery?t={self.token}&theme={theme}")

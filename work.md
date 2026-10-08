@@ -39,6 +39,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
   is stuck only when its steps stop too. Test: a build 18 min old with a step 1 min ago is not stuck; one whose last
   step is 18 min old is.
 
+- **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
+  board's STUCK card said "1 thing waits on nobody: the watchdog used 3 of 3 doctor sessions in 12 h", in red. Nothing
+  was stuck: the tests job had used its 3 (05:09, 07:27, 11:00; two were the Mac asleep) and had moved on to v1.116.1;
+  the line did not say which lane or until when (devboard/hooks/reader/progress.ts doctors() keeps only the lane with
+  most; stuck.ts prints it). Expected: one line per lane at its limit, "<lane>: 3 of 3 doctors used, next free at
+  <HH:MM>" (its oldest try in the 12 h plus 12 h); amber while that lane runs, red only while that lane is stopped or
+  stuck. The line goes when a try ages out. Test: tests at 3 of 3 and running: one amber line naming the tests job and
+  17:09; the same lane stopped: red; two lanes at the limit: two lines.
+  Confirmed: "yes, queue it" (2026-10-08, to: "tests job: 3 of 3 doctors used, next free at 17:09", amber while
+  nothing is stuck, red only when that part is stuck).
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

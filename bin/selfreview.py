@@ -1,8 +1,8 @@
 """My PRs: a private review of your own PRs. Nothing goes to GitHub: no claim, no lock, no comment, no approval, no
 status. The pass runs as a background review session does (bin/background.py: in tmux, in the My PRs queue, its
 own number side by side: auto_review.at_once.mine), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr
-view/diff/checks/list, gh run view), git's reading commands in its folder, the reference repos through refs.py, reading
-files, listing its record folder (launch_flags()), and writing only its findings into
+view/diff/checks/list, gh run view/list), git's reading commands in its folder, the reference repos through refs.py,
+reading files, listing its record folder (launch_flags()), and writing only its findings into
 <state_dir>/self-review/<repo>/.
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
@@ -77,9 +77,9 @@ WHERE = ("description", "title")                       # a finding not in a file
 PROMPT = """{task} pr-watch started this session in the background (tmux session {name}); its session id is {session}.
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status there: \
 the person reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr \
-view, diff, checks and list, gh run view), git's reading commands in this folder (no git -C: git runs here; not git \
-grep: the Grep tool, or git show <commit>:<path>), the reference repos only through {refs} (sync first, then grep, \
-show, ls), and reading files.
+view, diff, checks and list, gh run view and list), git's reading commands in this folder (no git -C: git runs here; \
+not git grep: the Grep tool, or git show <commit>:<path>), the reference repos only through {refs} (sync first, then \
+grep, show, ls), and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...), VAR=value or a backslash before a space (quote that argument).
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
@@ -344,18 +344,18 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
 
 
 def allowed_tools(config, repo_name, spelled, here, number=None):
-    """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks/list and gh run
-    view (a failed job's log too: gh run view <run> --log-failed), git's reading commands (git fetch only plain: an
-    option of it runs a command; no -C: the prompt says git runs in its folder), watch-prs.py self-start and self-end,
-    refs.py
-    (the reference repos, fetched and read), the skill's config.sh and the ticket's fetch (printed only:
+    """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks/list, gh run
+    view (a failed job's log too: gh run view <run> --log-failed) and gh run list (a repo's past runs, to check a
+    claim about them), git's reading commands (git fetch only plain: an option of it runs a command; no -C: the
+    prompt says git runs in its folder), watch-prs.py self-start and self-end, refs.py (the reference repos, fetched
+    and read), the skill's config.sh and the ticket's fetch (printed only:
     denied_tools()), writing only in its repo's self-review
     folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), what it needs
     to answer your session (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices); pr-watch's
     scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
-            + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks", "list")] + ["Bash(gh run view *)"]
+            + [f"Bash(gh {what} *)" for what in ("pr view", "pr diff", "pr checks", "pr list", "run view", "run list")]
             + gitreads.allowed()
             + ["Bash(git fetch)", "Bash(git fetch origin)"]
             + [f"Bash({start} {what} *)" for start in spelled(os.path.join(here, "watch-prs.py"))

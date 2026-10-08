@@ -2,6 +2,8 @@
 sessions' logs, 2026-10-06; each refused step is a warning in the Errors panel). Tried in don't-ask mode with Claude
 Code 2.1.291:
 - a private review's list (bin/selfreview.py) had no `git ls-tree`, `gh pr list` or `gh run view`: now on it;
+- nor `gh run list` (Errors c21e1bcb0985, 2026-10-07: a text pass could not check "failed 3 of the 8 CI runs since
+  #79"): now on it;
 - `git -C <its own folder> log` matched no `git log *` rule: its prompt says git runs in its folder, no -C (a rule
   per folder and command would also take a big part of what tmux takes: it refuses a command over about 16 KB);
 - `git -C <reference repo> grep` was refused in a full review with Bash(git *) on its list (a folder outside the
@@ -60,6 +62,18 @@ class PrivateReview(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.runs(command))
 
+    def test_a_repos_past_ci_runs_can_be_listed_to_check_a_claim_about_them(self):
+        """Errors c21e1bcb0985 (2026-10-07): the private text pass of PR 74 was refused this exact step."""
+        for command in ("gh run list --repo acme/api --limit 30 --json "
+                        "databaseId,headSha,headBranch,event,status,conclusion,createdAt,attempt",
+                        "gh run list -R acme/api --branch feature/ABC-7 --workflow ci.yml --status failure"):
+            with self.subTest(command=command):
+                self.assertTrue(self.runs(command))
+        for command in ("gh run rerun 4242 --failed", "gh run delete 4242", "gh run download 4242 --dir /Users/me",
+                        "gh run watch 4242", "gh workflow run ci.yml"):
+            with self.subTest(command=command):
+                self.assertFalse(self.runs(command), "only the reading one joins the list")
+
     def test_what_must_stay_refused_stays(self):
         for command in ("git -C /Users/me/elsewhere log", "git -C /refs/architecture checkout main",
                         "git checkout main", "git pull", "git reset --hard", "git fetch --upload-pack=x origin",
@@ -77,7 +91,8 @@ class PrivateReview(unittest.TestCase):
         prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP)
         refs = shlex.quote(os.path.join(APP, "refs.py"))
         said = " ".join(prompt.split())
-        for words in ("gh pr view, diff, checks and list, gh run view", "no git -C: git runs here", "not git grep",
+        for words in ("gh pr view, diff, checks and list, gh run view and list", "no git -C: git runs here",
+                      "not git grep",
                       f"the reference repos only through {refs} (sync first",
                       "a backslash before a space (quote that argument)"):
             self.assertIn(words, said)
@@ -132,7 +147,7 @@ class Skill(unittest.TestCase):
             skill = " ".join(source.read().split())
         self.assertIn("A backslash before a space is refused whatever the list says", skill)
         self.assertIn("git's reading commands in its folder (no `-C`;", skill)
-        self.assertIn("`gh pr view`, `diff`, `checks` and `list`, `gh run view`", skill)
+        self.assertIn("`gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`", skill)
 
 
 if __name__ == "__main__":

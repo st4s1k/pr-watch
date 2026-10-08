@@ -107,14 +107,15 @@ Usage:
                                               a conflict pass (bin/conflicts.py): per conflicting file both sides'
                                               changes and the hunks (exit 3: no conflict now); its end posts the
                                               suggestions as one comment, or keeps them for your card.
-    watch-prs.py checks-start|checks-end [--none]|checks-log <run>|checks-runs <workflow>|checks-summary <run>|
-                 checks-artifact <run> <name>, each after <repo> <pr> <session>: a failing-check pass
-                                              (bin/checkpass.py): per failing check its attempts, log, main's runs and
-                                              artifacts (exit 3: nothing to read); then a run's failed log, a workflow's
-                                              runs on every branch, a run's jobs and annotations, an artifact's files
-                                              (in its folder); its end puts the findings in the triage note (one comment
-                                              while none) and prints them as posted, or keeps them for your card (exit 1
-                                              and why when the file does not read). Ends: the pass is over.
+    watch-prs.py checks-start|checks-end [--none]|checks-log <run> [--whole]|checks-runs <workflow>|
+                 checks-summary <run>|checks-artifact <run> <name>, each after <repo> <pr> <session>: a failing-check
+                                              pass (bin/checkpass.py): per failing check its attempts, log, main's runs
+                                              and artifacts (exit 3: nothing to read); then a run's failed log (the
+                                              whole of it in a file of its folder: --whole), a workflow's runs on every
+                                              branch, a run's jobs and annotations, an artifact's files (in its folder);
+                                              its end puts the findings in the triage note (one comment while none) and
+                                              prints them as posted, or keeps them for your card (exit 1 and why when
+                                              the file does not read). Ends: the pass is over.
 
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;

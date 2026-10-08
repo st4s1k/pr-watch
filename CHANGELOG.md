@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-checks pass reads a whole failed log from a file
+- **Fixed** A failing-checks pass no longer lands in Errors when it wants a run's whole failed log. Claude Code
+  refused `gh run view <run> --log-failed --repo …` saved with `>`, because the pass may run that command only as
+  written.
+- **Changed** The pass now runs `watch-prs.py checks-log <repo> <pr> <session> <run> --whole`. It saves the whole
+  failed log in the pass's own folder and prints the file's path, so the pass can search the log there. The pass's
+  instructions name only this way to get a whole log.
+
 ## v1.122.14 · 2026-10-09
 
 ### When your lower PR merges, the PR above it moves onto main and its note says "merged"

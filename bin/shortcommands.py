@@ -2,8 +2,9 @@
 an end makes the session's pass over, as release does.
 
     conflict-start, conflict-end [--none]    a conflict pass (bin/conflicts.py)
-    checks-start, checks-log <run>, checks-runs <workflow>, checks-summary <run>, checks-artifact <run> <name>,
-    checks-end [--none]                      a failing-check pass (bin/checkpass.py, bin/checkread.py)
+    checks-start, checks-log <run> [--whole], checks-runs <workflow>, checks-summary <run>,
+    checks-artifact <run> <name>, checks-end [--none]
+                                             a failing-check pass (bin/checkpass.py, bin/checkread.py)
 """
 import os
 import re
@@ -22,7 +23,8 @@ COMMANDS = {                                           # each command: its kind,
     "conflict-start": ("conflict", "", lambda args: len(args) == 3),
     "conflict-end": ("conflict", " [--none]", END),
     "checks-start": ("checks", "", lambda args: len(args) == 3),
-    "checks-log": ("checks", " <run>", lambda args: len(args) == 4 and args[3].isdigit()),
+    "checks-log": ("checks", " <run> [--whole]",
+                   lambda args: len(args) in (4, 5) and args[3].isdigit() and args[4:] in ([], ["--whole"])),
     "checks-runs": ("checks", " <workflow>", lambda args: len(args) == 4 and bool(WORKFLOW.fullmatch(args[3]))),
     "checks-summary": ("checks", " <run>", lambda args: len(args) == 4 and args[3].isdigit()),
     "checks-artifact": ("checks", " <run> <name>",

@@ -184,18 +184,18 @@ a.pill:hover { filter: brightness(.96); text-decoration: underline; }
 .dialog { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: center; justify-content: center;
   padding: 24px 16px; z-index: 30; backdrop-filter: blur(2px); }
 .dialog.open { display: flex; }
-.dialog .box { background: var(--panel); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.3); width: 100%; max-width: 560px;
-  max-height: calc(100vh - 48px); display: flex; flex-direction: column; overflow: hidden; }
-.dialog .head { padding: 18px 22px 10px; }
-.dialog .head h2 { font-size: 18px; margin: 0; color: var(--text); text-transform: none; letter-spacing: -.01em; }
+.dialog .box { background: var(--panel); border-radius: var(--r-surface); width: 100%; max-width: 560px;
+  max-height: calc(100vh - 48px); display: flex; flex-direction: column; overflow: hidden; }   /* flat, no shadow: look A */
+.dialog .head { padding: 18px var(--pad) 10px; }
+.dialog .head h2 { font-size: 18px; margin: 0; }       /* the title font and colour: h2's */
 .dialog .head .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
-.dialog .body { padding: 4px 22px 8px; overflow-y: auto; }
-.dialog .foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px 22px 18px;
-  border-top: 1px solid var(--line); flex-wrap: wrap; }
+.dialog .body { padding: 4px var(--pad) 8px; overflow-y: auto; }
+.dialog .foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px var(--pad) 18px;
+  border-top: 1px solid var(--hair); flex-wrap: wrap; }
 .dialog .foot .left { margin-right: auto; color: var(--muted); font-size: 12.5px; }
 .dialog ul.plain { margin: 6px 0 10px; padding: 0; list-style: none; }
 .dialog ul.plain li { padding: 6px 0; display: flex; gap: 8px; align-items: baseline; }
-.dialog ul.plain li + li { border-top: 1px solid var(--line); }
+.dialog ul.plain li + li { border-top: 1px solid var(--hair); }
 .dialog code, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; padding: 1px 5px;
   border-radius: 5px; background: var(--grey-bg); }
 .warnbox { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber); font-size: 13px; font-weight: 550; }

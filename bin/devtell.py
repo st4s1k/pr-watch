@@ -245,7 +245,7 @@ def welcome(config, repo_name, number, session):
 
 def stopped_for(tell, session):
     """True when you stopped telling this session about the PR (Stop telling on its card): nothing goes to it, by
-    itself or by a Send, until you pick it again (Tell it again, or Change session back to it)."""
+    itself or by a Send, until you pick it again (Tell it again, or Tell another session back to it)."""
     return bool(session) and tell.get("stopped") == session
 
 
@@ -368,14 +368,14 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     said "not mine" (state "not mine": nothing goes to it, the card asks where the items go). sessions: the ticket's
     that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's story, None when it names none (one
     session per PR); ended: {name, at} while the ticket's own is gone, then none of `sessions` is told and the line
-    asks which one is next (Change session: `also`, then `rest`). state: "off" (the PR's Auto-fix off: nothing by
+    asks which one is next (Tell another session: `also`, then `rest`). state: "off" (the PR's Auto-fix off: nothing by
     itself), "none" (no session on the ticket: "No session has claimed #N", `waits` open findings wait for one, none
     gone to you), "telling", "stopped" (Stop telling; also with Auto-fix off: a Send is refused too), "no messaging"
     (a Claude Code without it: the hook tells it at its next prompt), "not mine", "ended". also: the ticket's other
     sessions, which get nothing, each with its latest request for its hover (asked); others: your sessions in the repo
     on another branch (devsession.elsewhere()); rest: the rest of your running sessions, the most recent first
     (devsession.besides()), the same shape as also, no key when there are none. The card's selects offer also,
-    others, then rest (Change session on every line drawn, also Auto-fix's starting line, which "none" becomes:
+    others, then rest (Tell another session on every line drawn, also Auto-fix's starting line, which "none" becomes:
     bin/devstart.py; Send to another session, Give #N to it)."""
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",

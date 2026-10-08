@@ -68,11 +68,11 @@ MERGED_PAGE = """window.posted = []; window.realPost = api.post; window.realLoad
 
 def stage_line(pr, props, at=0):
     """JS that draws a stage line in a fixed box #stltest at (at, at) px over the page, in place of the last one, and
-    returns the box. props: the line's props as JSON; the page's when, span and countdown are added."""
+    returns the box. props: the line's props as JSON; the page's when and span are added."""
     return (f"(() => {{ document.querySelector('#stltest')?.remove(); const d = document.createElement('div');"
             f" d.id = 'stltest'; d.style.cssText = 'position: fixed; top: {at}px; left: {at}px; width: 600px; z-index: 99';"
             f" document.body.append(d); d.innerHTML ="
-            f" stageLine.html({json.dumps(pr)}, Object.assign({props}, {{page: {{when, span, countdown}}}})); return d; }})()")
+            f" stageLine.html({json.dumps(pr)}, Object.assign({props}, {{page: {{when, span}}}})); return d; }})()")
 
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
@@ -858,12 +858,13 @@ class Components(unittest.TestCase):
         self.assertNotIn("Comment 7.", prompt, "an answered thread is not copied with the open ones")
         self.assertEqual(page.errors(), [])
 
-    def test_a_teammates_comment_shows_your_sessions_word_its_reply_with_post_and_counts_in_the_result(self):
+    def test_a_teammates_comment_shows_your_sessions_word_its_reply_with_post_and_counts_in_the_sentence(self):
         """Item: "A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply
         to post." Under the comment your session's word as a finding's settle line ("fixed, staged · why" green,
         "your call · why" amber), the reply it drafted with Post, which sends exactly that comment's draft once; once
         posted and nothing else open, the card is green and folds like any settled one, and opened it says "replied";
-        the stage line's Result names the open comments ("4 from reviewers", amber), never "Nothing open" while one is."""
+        the opened row's sentence counts the open comments ("4 open findings wait for you."), never "Nothing open"
+        while one is (ui/minesay/)."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         said = lambda n, by: {"id": n, "by": by, "at": "2026-10-07T14:05:00Z", "text": f"Comment {n}.",  # noqa: E731
@@ -910,19 +911,19 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"{replied}, {opened}, {rows}"),
                          [["fsettle fs-fixed", "fixed, pushed 4a1b2c3 · replied · inside the transaction now", "Moved it.\nSee the diff.", None]],
                          "posted: no Post again, and the line says it is replied")
-        helpers = "{page: {when, span, countdown}}"
-        result = lambda pr: page.js(f"(s => [s.words, s.tone, s.mark])(stageLine.stages({json.dumps(pr)}, Object.assign("  # noqa: E731
-                                    f"{json.dumps({'watcher': {'running': True, 'interval': 300}, 'mine': True})}, {helpers}))[4])")
-        mine = {"repo": "api", "number": 69, "head": "05cea1e", "autoHandled": True, "current": True,
-                "past": {"at": "2026-10-07T15:00:00Z", "head": "05cea1e"}}
+        say = lambda more: page.js(f"(pr => (s => [mineSay.sentence(pr, s), mineSay.waits(pr, s)])(mineState(pr)))"  # noqa: E731
+                                   f"(Object.assign({{}}, state.myPrs[0], {json.dumps(more)}))")
         four = {"threads": [dict(base, id=f"T{n}", comments=[said(n, "lena")]) for n in range(1, 5)], "changesRequested": []}
-        self.assertEqual(result(dict(mine, review={"findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=four)),
-                         ["4 from reviewers", "amber", "4"], "never Nothing open while a comment is open")
-        self.assertEqual(result(dict(mine, review={"findings": [{"id": "f1"}]}, fromReviewers=four)),
-                         ["1 finding · 4 from reviewers", "amber", "5"])
+        mine = {"current": True, "calls": [], "ci": None, "thread": None, "reviewDecision": None, "draft": False,
+                "behindMain": None, "queued": None, "background": None, "conflict": None, "startsByItself": False}
+        head = page.js("state.myPrs[0].head")
+        self.assertEqual(say(dict(mine, review={"head": head, "findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=four)),
+                         ["4 open findings wait for you.", "waits for you"], "never Nothing open while a comment is open")
+        self.assertEqual(say(dict(mine, review={"head": head, "findings": [{"id": "f1"}]}, fromReviewers=four))[0],
+                         "5 open findings wait for you.", "yours and the teammates' counted together")
         answered = {"threads": [dict(t, answered=True) for t in four["threads"]], "changesRequested": []}
-        self.assertEqual(result(dict(mine, review={"findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=answered)),
-                         ["Nothing open", "green", None], "answered ones are not open")
+        self.assertEqual(say(dict(mine, review={"head": head, "findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=answered)),
+                         ["Nothing open: it waits for a teammate's approval.", "waits for an approval"], "answered ones are not open")
         self.assertEqual(page.errors(), [])
 
     def test_a_resolved_thread_says_resolved_a_reply_on_github_takes_the_draft_and_two_commits_say_so(self):
@@ -1015,6 +1016,109 @@ class Components(unittest.TestCase):
         page.js(f"fd.querySelectorAll('.ffold')[2].open = false; {settle}")
         self.assertFalse(page.js(call), "one waiting for your call, folded by you, stays folded")
         page.js("fd.remove(); 0")
+        self.assertEqual(page.errors(), [])
+
+    def test_an_opened_row_says_in_one_sentence_what_it_waits_for_and_on_whom(self):
+        """Item: "One look across the app", part 4 (mockups/card-structure; the maintainer, 2026-10-08, on #90's card:
+        "invisible spoilers, a lot of information, no structure"). The closed row says what it waits for and on whom
+        under its state's words ("waits for API-12"); opened, one muted sentence comes first: what it waits for, on
+        whom, then its checks ("2 open findings wait for API-12. Checks green."), from what the status already has
+        (ui/minesay/)."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        base = {"current": True, "calls": [], "ci": None, "thread": None, "reviewDecision": None, "draft": False,
+                "behindMain": None, "queued": None, "background": None, "conflict": None, "startsByItself": False,
+                "rebase": None, "fromReviewers": None}
+        say = lambda more: page.js(f"(pr => (s => [mineSay.sentence(pr, s), mineSay.waits(pr, s)])(mineState(pr)))"  # noqa: E731
+                                   f"(Object.assign({{}}, state.myPrs[0], {json.dumps(base)}, {json.dumps(more)}))")
+        head = page.js("state.myPrs[0].head")
+        two = {"head": head, "reviewedAt": "2026-10-08T14:59:00Z", "findings": [{"id": "f1", "severity": "critical"}, {"id": "f2"}]}
+        clean = dict(two, findings=[])
+        tell = lambda state: {"tell": {"state": state, "name": "API-12", "number": 90}}  # noqa: E731
+        green = {"state": "green", "failing": [], "running": 0}
+        self.assertEqual(say({"review": two, "thread": tell("telling"), "ci": green}),
+                         ["2 open findings wait for API-12. Checks green.", "waits for API-12"], "card-structure.png's row")
+        for state, who in (("none", "a session to claim it"), ("ended", "you to pick the next session"),
+                           ("not mine", "you to pick another session"), ("off", "you"), ("stopped", "you"),
+                           ("starting", "the session Auto-fix starts")):
+            self.assertEqual(say({"review": two, "thread": tell(state)})[1], f"waits for {who}", state)
+        repo = page.js("state.myPrs[0].repo")
+        named = lambda name, **told: {"tell": dict({"state": "telling", "name": name, "number": 90}, **told)}  # noqa: E731
+        self.assertEqual(say({"review": two, "thread": named(f"API-12-{repo}")}), ["2 open findings wait for API-12.",
+                         "waits for API-12"], "its short name, as its items' owner lines say it")
+        self.assertEqual(say({"review": two, "thread": named(None)})[1], "waits for your session")
+        self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "not reached"})})[1],
+                         "waits for you to pick another session", "its session is gone: nobody has the items")
+        self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "not delivered"})})[1],
+                         "waits for you", "not delivered: Tell it again is yours")
+        self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "held"})})[1],
+                         "waits for your approval in API-12")
+        self.assertEqual(say({"review": two})[0], "2 open findings wait for you.", "nothing told: you")
+        self.assertEqual(say({"review": two, "thread": tell("telling"), "calls": [{"id": "f1"}]}),
+                         ["1 item needs your call.", "waits for you"], "your call first, the row too")
+        red = {"state": "red", "running": 0, "failing": [{"name": "lint", "required": False}, {"name": "test", "required": True}]}
+        self.assertEqual(say({"review": clean, "ci": red, "reviewDecision": "APPROVED"}),
+                         ["Nothing open from the review. The check test failed.", "test failed"],
+                         "a required check named first, before the approval")
+        self.assertEqual(say({"review": clean, "ci": dict(red, state="amber", failing=red["failing"][:1])})[0],
+                         "Nothing open: it waits for a teammate's approval. The check lint failed, but it is not required.")
+        self.assertEqual(say({"review": clean, "reviewDecision": "APPROVED", "ci": dict(green, state="running")}),
+                         ["Approved, nothing open. Checks running.", "approved"])
+        self.assertEqual(say({"review": clean, "draft": True}), ["Nothing open. It is a draft.", ""])
+        self.assertEqual(say({"review": None, "current": False}), ["No private review yet.", ""])
+        self.assertEqual(say({"review": clean, "current": False})[0], "Changed since its private review.")
+        self.assertEqual(say({"review": None, "current": False, "startsByItself": True})[0],
+                         "Waits for its private review, which starts by itself.")
+        self.assertRegex(say({"review": None, "current": False, "queued": {"why": "auto", "at": "2026-10-08T14:59:00Z",
+                                                                           "place": 2}})[0], r"^In line for its private review: \S")
+        self.assertEqual(page.js("mineSay.sentence(Object.assign({}, state.myPrs[0], {queued: {pushes: 2, quietUntil: 'x'}, ci: null,"
+                                 " calls: []}), {kind: 'queued', when: '#90 · waits until you stop pushing · starts 16:07'})"),
+                         "Waits until you stop pushing, then its private review starts.", "a sentence, never waits twice")
+        ran = {"phase": "reviewing", "startedAt": "2026-10-08T14:59:00Z"}
+        self.assertEqual(say({"background": ran})[0], "The private review runs.")
+        self.assertEqual(say({"background": dict(ran, asking=True)})[0], "The private review runs and may be waiting for your answer.")
+        self.assertEqual(say({"review": clean, "behindMain": {"branch": "main", "behind": 2}})[0], "Behind main.")
+        self.assertEqual(say({"review": clean, "behindMain": {"branch": "main", "behind": 2, "conflicts": True}})[0],
+                         "In conflict with main.")
+        self.assertEqual(say({"review": clean, "behindMain": {"branch": "feature/x", "pr": 72, "behind": 1}})[0],
+                         "The PR it builds on moved.")
+        named = dict(base, review=two, thread={"tell": {"state": "telling", "name": "<b>API-12</b>", "number": 90}})
+        page.js(f"state.myPrs = [Object.assign({{}}, state.myPrs[0], {json.dumps(named)})]; tab = MINE_TAB; renderPrs(); 0")
+        card = page.js("(c => [[...c.children].map(e => e.className).slice(0, 2), c.querySelector('.msay').textContent,"
+                       " c.querySelector('.mwhen').textContent, getComputedStyle(c.querySelector('.msay')).fontSize,"
+                       " getComputedStyle(c.querySelector('.msay')).color === getComputedStyle(c.querySelector('.mstatus')).color])"
+                       "(document.querySelector('.minecard.open'))")
+        self.assertEqual(card, [["top", "msay"], "2 open findings wait for <b>API-12</b>.", "waits for <b>API-12</b>", "13px", True],
+                         "first under the row, muted, 13 px; a session's name is text, never markup")
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_and_the_dialogs_are_flat_surfaces_with_look_a_headings(self):
+        """Item: "One look across the app", part 4 (spec point 10: Settings and dialogs take the same surfaces,
+        headings and spacing; mockups/redesign-rows). Settings and a dialog are one flat surface with a section's
+        corners (14 px, no shadow: "3d is too oldschool"), their titles in Ubuntu Sans in the title colour, a
+        Settings section's heading as a section's on the page (15.5 px, 650), its rows split by the faint line, the
+        inner edge 18 px."""
+        page = self.dashboard()
+        colour = lambda token: page.js(f"(d => {{ d.style.color = 'var({token})'; document.body.append(d);"  # noqa: E731
+                                       " const c = getComputedStyle(d).color; d.remove(); return c; })(document.createElement('i'))")
+        style = lambda sel, *names: page.js(f"(s => [{', '.join(f's.{n}' for n in names)}])"  # noqa: E731
+                                            f"(getComputedStyle(document.querySelector({json.dumps(sel)})))")
+        page.js("openSettings(); 0")
+        page.wait("!!document.querySelector('#settings .cfgsec.on > h3') && !!document.querySelector('#settings .cfgsec.on .field')")
+        self.assertEqual(style("#settings .sheet", "borderTopLeftRadius", "boxShadow"), ["14px", "none"], "flat, a section's corners")
+        family, color = style("#cfgTitle", "fontFamily", "color")
+        self.assertEqual([family.split(",")[0], color], ['"Ubuntu Sans"', colour("--title")], "the title's font and colour")
+        self.assertEqual(style("#settings .cfgsec.on > h3", "fontFamily", "fontSize", "fontWeight", "color"),
+                         [family, "15.5px", "650", colour("--title")], "a section's heading, as on the page")
+        self.assertEqual(style("#settings .cfgsec.on .field", "borderTopColor")[0], colour("--hair"), "rows split by the faint line")
+        self.assertEqual(style("#settings .cfgmain", "paddingLeft", "paddingRight"), ["18px", "18px"])
+        self.assertEqual(style("#errorsPanel .sheet", "paddingLeft", "borderTopLeftRadius", "boxShadow"), ["18px", "14px", "none"],
+                         "the other sheets the same")
+        page.js("closeSettings(); ask({title: 'Shut down PR Watch?', buttons: [{label: 'Cancel', value: 'cancel'}]}); 0")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(style("#dialog .box", "borderTopLeftRadius", "boxShadow"), ["14px", "none"], "the dialog flat too")
+        self.assertEqual(style("#dlgTitle", "fontFamily", "color"), [family, colour("--title")])
+        self.assertEqual(style("#dialog .foot", "borderTopColor", "paddingLeft")[0:2], [colour("--hair"), "18px"])
         self.assertEqual(page.errors(), [])
 
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
@@ -1140,64 +1244,54 @@ class Components(unittest.TestCase):
         page = self.dashboard()
         now = datetime.now(timezone.utc).replace(second=30, microsecond=0)   # mid-minute: each when() the same
         at = lambda minutes: (now - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
-        helpers = "{page: {when, span, countdown}}"   # the page's, as stageProps() gives them
+        helpers = "{page: {when, span}}"   # the page's, as stageProps() gives them
         line = lambda pr, props: page.js(f"stageLine.stages({json.dumps(pr)}, Object.assign({json.dumps(props)}, {helpers}))")  # noqa: E731
         drawn = lambda pr, props: [[s["state"], s["words"], s.get("tone") or ""] for s in line(pr, props)]  # noqa: E731
         seen = "seen " + page.js(f"when({json.dumps(at(9))})")
-        ended_check = (datetime.now(timezone.utc) - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        watcher = {"running": True, "interval": 300, "lastEnd": ended_check}   # the next check in 3 min, as the page counts
-        mine = {"watcher": watcher, "mine": True}
+        props = {}
         pr = {"repo": "api", "number": 69, "head": "05cea1e" + "0" * 33, "autoHandled": True}
         rest = [["wait", "", ""], ["wait", "", ""], ["wait", "6 steps", ""], ["wait", "", ""]]
-        coming = dict(pr, nextCheckQueues=True)
-        self.assertEqual(drawn(coming, mine), [["now", "in 3 min · or Check now", ""]] + rest, "1: switched on, nothing yet")
-        for w, said in (({"running": True, "interval": 0}, "Check now"), (dict(watcher, asked=True), "checking now"),
-                        ({"running": False, "interval": 300}, "the watcher is stopped"), ({"off": {}}, "the watcher is off")):
-            self.assertEqual(drawn(coming, dict(mine, watcher=w))[0], ["now", said, ""], w)
-        self.assertIsNone(line(pr, mine), "the next check queues nothing (seen while its switch was off): no promise")
+        self.assertIsNone(line(pr, props), "nothing queued, no review here yet: no line")
+        watcher = {"running": True, "interval": 300, "lastEnd": at(2)}
+        self.assertIsNone(line(dict(pr, nextCheckQueues=True), {"watcher": watcher, "mine": True}),
+                          "a PR of yours the next check queues: no line, My PRs draws only a running review's (ui/minerow/)")
         queued = dict(pr, queued={"why": "auto", "at": at(9), "place": 2})
-        self.assertEqual(drawn(queued, dict(mine, queueWords="2nd · 2 workers, both busy")),
+        self.assertEqual(drawn(queued, dict(props, queueWords="2nd · 2 workers, both busy")),
                          [["done", seen, ""], ["now", "2nd · 2 workers, both busy", ""]] + rest[1:], "2: seen and queued")
         getting = dict(queued, queued=dict(queued["queued"], preparing={"what": "fetch", "at": at(6)}))
-        self.assertEqual(drawn(getting, mine)[:3], [["done", seen, ""], ["done", "waited 3 min", ""],
-                                                    ["now", "fetching 05cea1e", ""]], "3: a worker took it")
+        self.assertEqual(drawn(getting, props)[:3], [["done", seen, ""], ["done", "waited 3 min", ""],
+                                                     ["now", "fetching 05cea1e", ""]], "3: a worker took it")
         self.assertEqual(drawn(dict(getting, queued=dict(getting["queued"], preparing={"what": "clone", "at": at(6)})),
-                               mine)[2], ["now", "cloning the repo", ""])
+                               props)[2], ["now", "cloning the repo", ""])
         running = dict(pr, background={"phase": "reviewing", "startedAt": at(6), "queuedAt": at(9), "progress": None})
-        self.assertEqual(drawn(running, mine)[1:4], [["done", "waited 3 min", ""], ["now", "starting the reviewer", ""],
-                                                     ["wait", "6 steps", ""]], "3: no Lock step yet")
+        self.assertEqual(drawn(running, props)[1:4], [["done", "waited 3 min", ""], ["now", "starting the reviewer", ""],
+                                                      ["wait", "6 steps", ""]], "3: no Lock step yet")
         lock = {"step": 3, "of": 6, "name": "Code", "detail": "no ticket · reading the code"}
         reviewing = dict(running, background=dict(running["background"], progress=lock))
-        self.assertEqual(drawn(reviewing, mine), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
-                                                  ["now", "reading the code · step 3 of 6", ""], ["wait", "", ""]], "4: its step")
+        self.assertEqual(drawn(reviewing, props), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
+                                                   ["now", "reading the code · step 3 of 6", ""], ["wait", "", ""]], "4: its step")
         reviewed = {"steps": [{"name": "Lock", "state": "done"}], "title": "4 steps done, 2 skipped"}
         past = {"at": at(0), "startedAt": at(6), "queuedAt": at(9), "head": "05cea1e"}
-        found = dict(pr, past=past, current=True, review={"head": pr["head"], "findings": [{"id": "f1"}]})
-        self.assertEqual(drawn(found, mine), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
-                                              ["done", "6 min", ""], ["res", "1 finding", "amber"]], "5: the result")
-        self.assertEqual(drawn(dict(found, review={"head": pr["head"], "findings": []}), mine)[4],
-                         ["res", "Nothing found", "green"])
-        self.assertEqual(drawn(dict(found, current=False), mine)[4], ["res", "1 finding", "amber"],
-                         "pushed since: the result stays until the next pass")
-        self.assertEqual(drawn(dict(found, current=False, nextCheckQueues=True), mine)[0][0], "now", "the next check queues it")
+        found = dict(pr, past=past, turn="author", myOpenThreads=1)
+        self.assertEqual(drawn(found, props), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
+                                               ["done", "6 min", ""], ["res", "1 finding", "amber"]], "5: the result")
         ended = {"phase": "open", "startedAt": at(6), "queuedAt": at(9), "endedAt": at(1)}
-        self.assertEqual(drawn(dict(pr, background=ended), mine)[4], ["res", "stopped before its end", "red"],
+        self.assertEqual(drawn(dict(pr, background=ended), props)[4], ["res", "stopped before its end", "red"],
                          "its window open with no finished steps: it broke off")
-        self.assertEqual(drawn(dict(pr, background=dict(ended, reviewed=reviewed), review={"findings": []}), mine)[3:],
-                         [["done", "5 min", ""], ["res", "Nothing found", "green"]])
-        self.assertIsNone(line(dict(pr, background=dict(ended, checks=True)), mine), "a failing check's short pass: no review")
-        self.assertEqual(drawn(dict(found, background=dict(ended, checks=True, phase="reviewing")), mine)[4],
+        self.assertEqual(drawn(dict(pr, background=dict(ended, reviewed=reviewed)), props)[3:],
+                         [["done", "5 min", ""], ["res", "Reviewed", "green"]])
+        self.assertIsNone(line(dict(pr, background=dict(ended, checks=True)), props), "a failing check's short pass: no review")
+        self.assertEqual(drawn(dict(found, background=dict(ended, checks=True, phase="reviewing")), props)[4],
                          ["res", "1 finding", "amber"], "the review's result, while a short pass runs")
-        others = {"watcher": watcher, "mine": False}
         theirs = dict(pr, past=past, turn="ready", readyAt=at(0))
-        self.assertEqual(drawn(theirs, others)[4], ["res", "Nothing found", "green"])
-        self.assertEqual(drawn(dict(theirs, turn="author", readyAt=None, myOpenThreads=2), others)[4],
+        self.assertEqual(drawn(theirs, props)[4], ["res", "Nothing found", "green"])
+        self.assertEqual(drawn(dict(theirs, turn="author", readyAt=None, myOpenThreads=2), props)[4],
                          ["res", "2 findings", "amber"])
-        self.assertEqual(drawn(dict(theirs, turn="me"), others)[4][0], "res", "news: the result stays until the next pass")
+        self.assertEqual(drawn(dict(theirs, turn="me"), props)[4][0], "res", "news: the result stays until the next pass")
         html = lambda pr, props: page.js(f"stageLine.html({json.dumps(pr)}, Object.assign({json.dumps(props)}, {helpers}))")  # noqa: E731
-        self.assertEqual(html(dict(theirs, autoHandled=False), others), "", "its repo's switch off: no line")
-        self.assertEqual(html(dict(pr, turn="me"), others), "", "others': no review here yet, nothing queued")
-        self.assertIn('class="now"', html(dict(queued, autoHandled=False), mine), "Review now's pass: its line")
+        self.assertEqual(html(dict(theirs, autoHandled=False), props), "", "its repo's switch off: no line")
+        self.assertEqual(html(dict(pr, turn="me"), props), "", "others': no review here yet, nothing queued")
+        self.assertIn('class="now"', html(dict(queued, autoHandled=False), props), "Review now's pass: its line")
         shown = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {{autoHandled: true,"
                         f" turn: 'me', queued: {json.dumps(queued['queued'])}}}); renderPrs();"
                         " const card = () => document.getElementById(`pr-${pr.repo}-${pr.number}`), line = card().querySelector('.api');"
@@ -1205,10 +1299,6 @@ class Components(unittest.TestCase):
                         " !!line.querySelector('li.now .p svg')]; Object.assign(pr, {autoHandled: false, queued: null}); renderPrs();"
                         " return said.concat([!!card().querySelector('.api')]); })()")
         self.assertEqual(shown, [5, "Queue", True, False], "on the page, under the card's first line; gone with its switch")
-        ticked = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = stageLine.html({json.dumps(coming)},"
-                         f" Object.assign({json.dumps(mine)}, {helpers})); stageLine.tick(d, {{running: true, interval: 0}}, {{when, countdown}});"
-                         " return d.querySelector('[data-stage-next]').textContent; })()")
-        self.assertEqual(ticked, "Check now", "its countdown follows the watcher each second")
 
     def test_a_running_review_shows_its_steps_in_the_stage_lines_ring(self):
         """Item: "A card's running review shows its steps in the stage line's ring, not a spinner." The maintainer: "the
@@ -1217,7 +1307,7 @@ class Components(unittest.TestCase):
         rest grey, and under it "step 3 of 6"; another running point (Queue, Get code) the same ring whole, breathing;
         no spinner in a stage line; each circle above the line; reduce motion stops the breathing."""
         page = self.dashboard()
-        props = json.dumps({"watcher": {"running": True, "interval": 300}, "mine": True})
+        props = json.dumps({})
         pr = {"repo": "api", "number": 69, "head": "05cea1e", "autoHandled": True}
         ran = {"phase": "reviewing", "startedAt": "2026-10-07T10:00:00Z", "queuedAt": "2026-10-07T09:57:00Z"}
         lock = {"step": 3, "of": 6, "detail": "no ticket · reading the code"}
@@ -1463,12 +1553,13 @@ class Components(unittest.TestCase):
                          ["C", "B"], "a check that came, then one that went")
         self.assertEqual(page.errors(), [])
 
-    def test_the_telling_row_says_how_the_session_got_the_pr_and_changes_only_through_change_session(self):
-        """One dev session per ticket, and a session claims its PR: the card says who is told in one row, how it got
-        the PR (claimed by it, given on a card, or only picked by PR Watch), its last request in its hover, and the
-        others on the ticket in amber, never a choice; only Change session, a select, picks another or stops telling
-        (the maintainer, on two round buttons that changed who got the findings with one click: "this is error
-        prone"; then "ok" to the mockup mockups/session-protocol). Nobody on it: "No session has claimed #74"."""
+    def test_the_telling_row_says_who_is_on_it_and_changes_only_through_tell_another_session(self):
+        """One dev session per ticket, and a session claims its PR: the card says who is told in one row, "is on it"
+        when it claimed the PR or you gave it on a card (how and when in its hover), "picked by PR Watch" when PR Watch
+        only proposes it, its last request in its name's hover, and the others on the ticket in amber, never a
+        choice; only Tell another session…, a select, picks another or stops telling (the maintainer, on two round
+        buttons that changed who got the findings with one click: "this is error prone"; then "ok" to the mockups
+        mockups/session-protocol and mockups/card-structure). Nobody on it: "No session has claimed #74"."""
         page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.told = []; window.tl = document.createElement('div'); tl.className = 'tellline'; document.body.append(tl);
           window.tellAs = more => tellingUi.draw(tl, {when: () => '00:22', local: true,
@@ -1478,7 +1569,8 @@ class Components(unittest.TestCase):
               claimed: {by: 'session', at: 'x'},
               also: [{session: 's2', name: 'API-7', busy: false, since: null, asked: 'amend the limit'}]}, more)});
           tellAs({}); 0""")
-        self.assertEqual(page.js("tl.querySelector('.tellwho > span').textContent"), "API-12 · claimed #74 at 00:22")
+        self.assertEqual(page.js("[tl.querySelector('.tellwho > span').textContent, tl.querySelector('.tellwho .m').title]"),
+                         ["API-12 is on it", "Claimed #74 at 00:22"], "card-structure.png's words; how and when in the hover")
         self.assertEqual(page.js("tl.querySelector('.tname').title"), 'Last asked: "fix the retry"')
         self.assertEqual(page.js("tl.querySelector('.tellalso').textContent"), "API-7 is on this ticket too: it gets nothing")
         self.assertEqual(page.js("tl.querySelectorAll('input, [role=radio], [role=radiogroup], [role=menu]').length"), 0,
@@ -1488,17 +1580,18 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("told"), [], "a click on the row changes nothing")
         select = "tl.querySelector('select[data-tell-do=change]')"
         self.assertEqual(page.js(f"[...{select}.options].map(o => [o.value, o.textContent])"),
-                         [["", "Change session"], ["s2", "API-7"], ["do:stop", "Stop telling"]],
+                         [["", "Tell another session…"], ["s2", "API-7"], ["do:stop", "Stop telling"]],
                          "the ticket's other sessions, then Stop telling")
         page.js(f"(s => {{ s.value = 's2'; s.dispatchEvent(new Event('change')); }})({select}); 0")
         self.assertEqual(page.js(f"[told, {select}.value]"), [[["switch", "s2"]], ""], "a pick, and the select is back")
         page.js(f"(s => {{ s.value = 'do:stop'; s.dispatchEvent(new Event('change')); }})({select}); 0")
         self.assertEqual(page.js("told[1]"), ["stop", "s1"])
         page.js("tellAs({claimed: null}); 0")
-        self.assertEqual(page.js("tl.querySelector('.tellwho > span').textContent"), "API-12 · picked by PR Watch",
-                         "PR Watch only proposes it")
+        self.assertEqual(page.js("[tl.querySelector('.tellwho > span').textContent, tl.querySelector('.tellwho .m').title]"),
+                         ["API-12 · picked by PR Watch", ""], "PR Watch only proposes it")
         page.js("tellAs({claimed: {by: 'card', at: 'x'}}); 0")
-        self.assertEqual(page.js("tl.querySelector('.tellwho > span').textContent"), "API-12 · given #74 at 00:22")
+        self.assertEqual(page.js("[tl.querySelector('.tellwho > span').textContent, tl.querySelector('.tellwho .m').title]"),
+                         ["API-12 is on it", "Given #74 at 00:22"])
         page.js("tellAs({state: 'none', name: null, session: null, also: [], waits: 2}); 0")
         self.assertEqual(page.js("[tl.querySelector('.tellwho').textContent, tl.querySelectorAll('select').length]"),
                          ["No session has claimed #74", 0], "its moves sit under the first finding (ui/owner/)")
@@ -1506,7 +1599,7 @@ class Components(unittest.TestCase):
     def test_a_message_that_did_not_reach_its_session_says_so_in_plain_words(self):
         """#74's card (2026-10-08) printed Claude Code's refusal word for word, the session id and a folder path in it.
         A message that did not reach its session says "<the name it was told under> no longer runs, so it was not
-        told"; the reason goes to its hover, and Change session offers Tell it again or another session."""
+        told"; the reason goes to its hover, and Tell another session offers Tell it again or another session."""
         page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.tl = document.createElement('div'); tl.className = 'tellline'; document.body.append(tl);
           tellingUi.draw(tl, {when: () => '00:22', local: true, onTell: () => {}, tell: {state: 'telling', number: 74,
@@ -1514,15 +1607,23 @@ class Components(unittest.TestCase):
             told: {at: 'x', what: 'f1', status: 'not reached', name: 'API-12', notice: 'the session is gone'},
             claimed: {by: 'session', at: 'x'}, also: []}}); 0""")
         self.assertEqual(page.js("tl.querySelector('.tellwho > span').textContent"),
-                         "API-12-web · claimed #74 at 00:22 · API-12 no longer runs, so it was not told")
+                         "API-12-web · claimed #74 at 00:22 · API-12 no longer runs, so it was not told",
+                         "not reached: never \"is on it\"")
         self.assertEqual(page.js("tl.querySelector('.tellwho .m').title"), "the session is gone")
         self.assertIn("do:again", page.js("[...tl.querySelectorAll('select[data-tell-do=change] option')]"
                                           ".map(o => o.value)"))
+        page.js("tellingUi.draw(tl, {when: () => '00:22', local: true, onTell: () => {}, tell: {state: 'telling', number: 74,"
+                " name: 'API-12', session: 's1', told: {at: 'x', what: 'f1', status: 'held'}, claimed: {by: 'session', at: 'x'},"
+                " also: []}}); 0")
+        self.assertEqual(page.js("tl.querySelector('.tellwho > span').textContent"),
+                         "API-12 · claimed #74 at 00:22 · waiting for your approval in API-12", "held: not on it yet")
+        self.assertIn("do:stop", page.js("[...tl.querySelectorAll('select[data-tell-do=change] option')].map(o => o.value)"),
+                      "held: it waits for your approval there, Stop telling still stops it")
         self.assertEqual(page.errors(), [])
 
-    def test_change_session_shows_on_every_telling_line_and_lists_all_your_sessions(self):
+    def test_tell_another_session_shows_on_every_telling_line_and_lists_all_your_sessions(self):
         """The maintainer (2026-10-08), on a card whose ⋯ had only Open terminal and End session, its PR tied to a
-        session that was not on it: "there's no tell another session". Change session is on every line, also with
+        session that was not on it: "there's no tell another session". Tell another session is on every line, also with
         nobody else on the ticket or nobody told; it lists the ticket's other sessions, the repo's, then the rest of
         yours."""
         page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
@@ -1542,7 +1643,7 @@ class Components(unittest.TestCase):
             {session: 's8', name: 'API-9', busy: true, since: null, asked: ''}]}); 0""")
         self.assertEqual(page.js("tl.querySelectorAll('.tellalso').length"), 0, "nobody else on the ticket: no amber line")
         self.assertEqual(page.js(f"[...{select}.options].map(o => [o.value, o.textContent, o.title])"),
-                         [["", "Change session", ""], ["s9", "WEB-3", 'Last asked: "tidy the login"'], ["s8", "API-9", ""],
+                         [["", "Tell another session…", ""], ["s9", "WEB-3", 'Last asked: "tidy the login"'], ["s8", "API-9", ""],
                           ["do:stop", "Stop telling", ""]], "a session of another ticket and folder")
         page.js(f"(s => {{ s.value = 's9'; s.dispatchEvent(new Event('change')); }})({select}); 0")
         self.assertEqual(page.js(f"[told, {select}.value]"), [[["switch", "s9"]], ""],
@@ -1556,7 +1657,7 @@ class Components(unittest.TestCase):
         page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}}); 0")
         self.assertIn("you open one on ABC-123 and pick it here", page.js("tl.querySelector('.tellwords').textContent"))
         self.assertEqual(page.js(f"[...{select}.options].map(o => [o.textContent, o.disabled])"),
-                         [["Change session", False], ["No other Claude session of yours runs", True]])
+                         [["Tell another session…", False], ["No other Claude session of yours runs", True]])
         page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, rest: [{session: 's9', name: 'WEB-3', busy: false}]}); 0")
         self.assertIn("until you pick the next one", page.js("tl.querySelector('.tellwords').textContent"),
                       "one of another ticket counts as one to pick")

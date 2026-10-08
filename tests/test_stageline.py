@@ -77,13 +77,12 @@ class Handled(unittest.TestCase):
         self.config = {"state_dir": self.folder, "auto_review": {"enabled": True, "max_lines": 500}}
         self.repo = {"name": "api", "repo": "acme/api", "auto_review": True}
 
-    def handled(self, repo=None, pr=None, active=True, mine=False):
+    def handled(self, repo=None, pr=None, active=True):
         return autohandled.handled(self.config, self.repo if repo is None else repo, dict({"lines": 40}, **(pr or {})),
-                                   active, mine=mine, done_today=0)
+                                   active, done_today=0)
 
     def test_every_switch_on_and_no_limit_takes_it(self):
         self.assertTrue(self.handled())
-        self.assertTrue(self.handled(mine=True), "My PRs' Auto review on unless off")
 
     def test_a_repo_switched_off_a_limit_or_a_rule_keeps_it_from_review(self):
         self.assertFalse(self.handled(repo=dict(self.repo, auto_review=False)), "its repo's Auto review off")
@@ -92,8 +91,7 @@ class Handled(unittest.TestCase):
         self.assertFalse(self.handled(pr={"level": "none"}), "a rule: Not reviewed")
         self.assertFalse(self.handled(active=False), "no session starts: automatic review off, or not set up")
         self.config["auto_review"]["mine"] = {"on": False}
-        self.assertFalse(self.handled(mine=True), "My PRs' Auto review off")
-        self.assertTrue(self.handled(), "others' PRs go on")
+        self.assertTrue(self.handled(), "My PRs' Auto review off: others' PRs go on")
 
     def test_outside_the_working_hours_it_still_is_it_waits_for_them(self):
         with mock.patch.object(prwatch, "working_hours", return_value={"active": False, "window": "08:00–19:00"}):

@@ -867,8 +867,8 @@ class Pages(unittest.TestCase):
                          [["0px", "14px", "0px", "rgba(0, 0, 0, 0)"], ["0px", "0px", "0px", "rgba(0, 0, 0, 0)"]],
                          "rows on the band's surface: no box, no coloured edge; an open one ends 14 px under its buttons")
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
-                         ["top", "findings", "mstatus", "cardbar"],
-                         "open: the findings, the status line, the buttons last (mockups/card-structure)")
+                         ["top", "msay", "findings", "mstatus", "cardbar"],
+                         "open: its sentence, the findings, the status line, the buttons last (mockups/card-structure)")
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .foot').textContent"),
                          page.js("pushNext(state.myPrs[5], 'a push')"), "the foot says what starts the next review, no button")
         self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .cardbar .acts > .linkbtn')].map(b => b.textContent)"),
@@ -878,7 +878,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js(f"{click}('#mine-api-6 .pwhat .byline')"), "a click on the row opens a folded card")
         self.assertTrue(page.js("setMine(), document.getElementById('mine-api-6').classList.contains('open')"), "kept across renders")
         self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-6'))"),
-                         ["top", "findings", "mstatus", "cardbar"])
+                         ["top", "msay", "findings", "mstatus", "cardbar"])
         self.assertEqual(page.js("document.querySelector('#mine-api-6 .mfacts').textContent"), "reviewed at "
                          + page.js("state.myPrs[0].head.slice(0, 7)") + ": nothing found")
         self.assertFalse(page.js(f"{click}('#mine-api-1 .caret')"), "the › folds an open one")
@@ -946,8 +946,8 @@ class Pages(unittest.TestCase):
                          "the check says so, compare counts none: no number")
         self.assertEqual(page.js("document.querySelector('#mine-api-199 .behind a').title"), said, "the status's words")
         self.assertNotIn(run, page.js("document.getElementById('mine-api-199').outerHTML"), "the run on main: nowhere")
-        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[1:2],
-                         ["behind"], "under its row, before the rest")
+        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[1:3],
+                         ["msay", "behind"], "under its row and its sentence, before the rest")
         self.assertEqual(page.js("(c => [c.className, c.querySelector('.state').textContent])(document.getElementById('mine-api-199'))"),
                          ["card minecard s-red open", "Behind main"], "red, and open: it needs you")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"

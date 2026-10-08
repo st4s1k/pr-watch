@@ -1,14 +1,13 @@
 """What automatic review does with a PR: decision() for its next event (others' PRs' cards); allowed(): no switch,
 limit or rule keeps it from review (its repo's Auto review, its size, the daily limit, review_level "none"), whatever
-the hour, as outside the working hours it waits for them; handled(): automatic review takes it by itself (sessions
-start, and on your own PRs My PRs' Auto review is on). A card's review stages show after a review there only while
-handled() (dashboard/ui/stageline/); in Manual too, where a Check now's check queues it."""
+the hour, as outside the working hours it waits for them; handled(): automatic review takes another's PR by itself
+(sessions start). Its card's review stages show after a review there only while handled() (dashboard/ui/stageline/);
+in Manual too, where a Check now's check queues it."""
 import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import minereview  # noqa: E402
 import prwatch  # noqa: E402
 
 
@@ -29,7 +28,7 @@ def allowed(config, entry, pr, done_today=None):
     return prwatch.review_decision(config, entry, pr.get("lines"), done_today, hours=False, author=pr.get("author"))[0]
 
 
-def handled(config, entry, pr, active, mine=False, done_today=None):
-    """Whether automatic review takes the PR by itself: sessions start (active: background.active()'s first answer),
-    on your own PRs My PRs' Auto review is on, and allowed()."""
-    return bool(active) and (not mine or minereview.on(config)) and allowed(config, entry, pr, done_today)
+def handled(config, entry, pr, active, done_today=None):
+    """Whether automatic review takes the PR by itself: sessions start (active: background.active()'s first answer)
+    and allowed()."""
+    return bool(active) and allowed(config, entry, pr, done_today)

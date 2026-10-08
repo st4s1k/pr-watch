@@ -38,10 +38,15 @@ On a phone the flow stacks, one step per row.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the row opens or folds it (with the keys: Tab to the row, then Enter); it stays so until
   the card's word changes.
+- Under the row's state words, what it waits for and on whom: *"waits for API-12"* (the session told about it),
+  *"waits for you"* (nothing is told, or it needs your call), *"waits for an approval"*, *"approved"*, or the
+  required check that failed (*"test failed"*).
 - While its private review runs, the step it is at is written large under the row, over one bar of the stages
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
-- Opened, in this order: the lines that need work (failing checks, behind main), the session that works on it,
+- Opened, in this order: one muted sentence that says what it waits for, on whom, and how its checks stand
+  (*"2 open findings wait for API-12. Checks green."*), the lines that need work (failing checks, behind main), the
+  session that works on it (*"API-12 is on it"* with **Tell another session…**),
   **Open** with each open finding on its line, the review's steps folded (**› Reviewed · 4 steps done**), the muted
   status line, and the buttons last. Every fold is a blue **›** with words saying what it opens.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
@@ -216,17 +221,17 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
   name. One row on the card, under the review's steps, says *"API-12 · picked by PR Watch"*, the session's latest
   request in its name's hover. Another session on the ticket gets nothing, and the card says so in amber: *"API-7 is
-  on this ticket too: it gets nothing"*. **Change session**, a select at the row's right and on every telling line,
+  on this ticket too: it gets nothing"*. **Tell another session…**, a select at the row's right and on every telling line,
   lists all your running Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
   the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
   can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
-  PR of the ticket from now on (*"given #199 at 14:52"*), and its end has **Stop telling API-12** (or **Tell API-12
+  PR of the ticket from now on (*"API-12 is on it"*, *"Given #199 at 14:52"* in its hover), and its end has **Stop telling API-12** (or **Tell API-12
   again**). When the ticket's session
   ends, PR Watch says so once (in actions.log) and the card asks which one is next; nothing is told meanwhile, and
   one that comes back is the ticket's again.
 - **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
-  `pr-watch-ctl.sh claim api 199` (`unclaim` lets it go): from then on the row says *"API-12 · claimed #199 at
-  14:52"*, PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
+  `pr-watch-ctl.sh claim api 199` (`unclaim` lets it go): from then on the row says *"API-12 is on it"* (*"Claimed
+  #199 at 14:52"* in its hover), PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
   command from its process, not from its folder, branch or name. Every message says how to claim and how to answer.
 - **Every message gets an answer, or turns red.** A session answers with one command: `pr-watch-ctl.sh ack api 199`
   (taking it: *"API-12 is on it · 3 min"*), `pr-watch-ctl.sh not-mine api 199 "<why>"` or a reply; only the

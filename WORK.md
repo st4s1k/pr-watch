@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: One look across the app, part 4: Settings and dialogs, the opened My PRs row's words (its state sentence, Tell another session…), and dropping the stage line's My PRs parts no row draws now (nextCheckQueues, its result).
+Next: One look across the app, part 5: the other panels (Logs, Activity, Sessions, Errors, What's new, the tour) and the menus take look A, then the tour, docs and README pictures are retaken.
 Next bug: A failing check's pass says "slower since <commit>" when a timing test climbs, and main's runs show every attempt.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as

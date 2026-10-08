@@ -124,7 +124,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(devsession.asked("id-none"), "")
 
     def test_the_latest_request_is_read_again_only_when_the_log_changed(self):
-        """Change session lists every session of yours on every card: an unchanged log is read once."""
+        """Tell another session lists every session of yours on every card: an unchanged log is read once."""
         logs = os.path.join(self.tmp, "claude", "projects", "work-api")
         os.makedirs(logs)
         path = os.path.join(logs, "id-API-12.jsonl")
@@ -269,7 +269,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(devsession.elsewhere(self.config, "api", "", [session("API-12")], self.look), [],
                          "no branch known: nobody is on another one")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2)["others"], others,
-                         "a session on the branch is told: the others are what Change session offers")
+                         "a session on the branch is told: the others are what Tell another session offers")
         autofix.put(self.config, "api", 199, False, "test")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
                          {"state": "off", "number": 199, "branch": BRANCH, "ticket": None},

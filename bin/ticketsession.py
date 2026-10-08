@@ -3,9 +3,11 @@
 it). The PR's ticket is the story of the key it names (its review's, else its branch's or title's: bin/ticketkey.py; a
 subtask's story: bin/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>"). The ticket's sessions:
 yours that run on the PR's branch, on a branch of the ticket (a key in it whose story is the ticket), or whose name
-carries the ticket's key or the PR's own; the most recent discussion first (bin/devsession.py). The first one seen
-becomes the ticket's session and keeps it, also on another branch, until you pick another (Change session on
-a card); another on the ticket gets nothing. The first choice after an update keeps the session the PR told before.
+carries the ticket's key, its story's label (bin/ticketlabels.py) or the PR's own key; the most recent discussion
+first (bin/devsession.py). One named for another story is none of them. The first one seen, one named for the ticket
+before the others, becomes the ticket's session and keeps it, also on another branch, until you pick another (Change
+session on a card); another on the ticket gets nothing. The first choice after an update keeps the session the PR
+told before.
 While Jira is asked for a subtask's story nobody is chosen; a choice kept under the subtask's own key (its story was
 not known then) moves to the story. A session that gets a new id in the same process (/clear) stays the ticket's.
 When it ends, PR Watch says so once (actions.log) and every card of the ticket asks which one is told next; nothing is
@@ -14,7 +16,8 @@ told meanwhile. One that comes back is the ticket's again.
 A session claims a PR with `pr-watch-ctl.sh claim <repo> <pr>` (bin/claims.py), or you give it one on the card
 ("Change session", "Give #N to it"): either ties the ticket to it, and PR Watch's own pick ("the first on it") only
 proposes until then: the card says "picked by PR Watch". A pick never replaces a claim; a claim replaces anything. A
-session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is never picked for it again.
+session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is never picked for it again; a pick
+of one named for another story is dropped at the next send, and the ticket chooses again.
 
 Kept in <state_dir>/ticketsessions.json: {ticket: {"session", "name", "pid", "at", "why", "claimed": "session" (it ran
 claim) or "card" (you gave it), "ended": when it was seen gone}}; name and pid follow the session's newest process (a
@@ -35,6 +38,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
+import ticketlabels  # noqa: E402
 import ticketroot  # noqa: E402
 from core import files  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -75,13 +79,48 @@ def of_pr(config, repo_name, number, review):
 
 
 def names_it(config, ticket, where, text):
-    """True when a branch (where "branch") or a session's name (where "title") names the ticket: its own keys, and for
-    a branch also a key whose story is the ticket (a name's keys are never asked of Jira: "API-12" is a session)."""
+    """True when a branch (where "branch") or a session's name (where "title") names the ticket: its own keys, its
+    story's labels, or a key whose story is the ticket (for a name only as far as named_story() knows: a name's keys
+    are never asked of Jira, "API-12" is a session)."""
     if not ticket["ticket"]:
         return False
     found = ticketkey.keys(where, text)
-    return bool(ticket["keys"] & set(found)) or where == "branch" and any(
-        ticketroot.story(config, key) == ticket["ticket"] for key in found)
+    if (ticket["keys"] | set(ticketlabels.of(config, ticket["ticket"]))) & set(found):
+        return True
+    story = (lambda key: ticketroot.story(config, key)) if where == "branch" else \
+        (lambda key: named_story(config, key))
+    return any(story(key) == ticket["ticket"] for key in found)
+
+
+def named_story(config, key):
+    """The story a key-shaped name in a session's name stands for, as far as known with no Jira: a ticket folder's
+    label or key (bin/ticketlabels.py), else a subtask the tickets folder or Jira's kept answers file under a story;
+    else None (an epic's key, a key nothing knows: "API-12" is a session)."""
+    folder = ticketlabels.story_of(config, key)
+    if folder:
+        return folder
+    filed = ticketroot.known(config, key)
+    return filed if filed != key else None
+
+
+def story_known(config, ticket):
+    """True when the PR's story is known with no Jira asked (its ticket folder, an export filed under it, Jira's kept
+    answer), not only its own key standing in for it (Jira not answering, nothing filed yet)."""
+    return any((ticketlabels.story_of(config, key) or ticketroot.known(config, key)) == ticket["ticket"]
+               for key in ticket["keys"])
+
+
+def for_another(config, ticket, name):
+    """True when a session's name names another story and not the ticket: another story's label ("UPL-013") or key
+    ("ABC-300"), once the PR's own story is known. Such a session is never PR Watch's pick for the ticket."""
+    if not ticket["ticket"] or names_it(config, ticket, "title", name) or not story_known(config, ticket):
+        return False
+    return any(named_story(config, key) for key in ticketkey.keys("title", name))
+
+
+def named_for_it(config, ticket, rows):
+    """The rows whose session's name names the ticket (its story's label, its key or the PR's own)."""
+    return [one for one in rows if names_it(config, ticket, "title", one.get("name"))]
 
 
 def placed(one, look):
@@ -92,9 +131,11 @@ def placed(one, look):
 
 def on_ticket(config, ticket, repo_name, branch, found, look):
     """Rows (placed()) of your sessions on the ticket, the most recent discussion first: on the PR's branch, on a
-    branch of the ticket, or whose name carries its key. found: presence.sessions(); look(folder): (repo short name,
-    branch)."""
+    branch of the ticket, or whose name carries its key or label; never one named for another story. found:
+    presence.sessions(); look(folder): (repo short name, branch)."""
     def there(one):
+        if for_another(config, ticket, one.get("name")):
+            return False
         repo, at = look(one["cwd"])
         return bool(branch) and (repo, at) == (repo_name, branch) or names_it(config, ticket, "branch", at) \
             or names_it(config, ticket, "title", one.get("name"))
@@ -150,14 +191,28 @@ def follow(config, key, kept, row):
     return kept
 
 
+def unless_another(config, ticket, kept, name):
+    """The ticket's record, or None once it is dropped: PR Watch's own pick of a session named for another story
+    (for_another(), `name` its name now) goes, and the ticket chooses again. A claim, or one you gave it on the card,
+    stays: that was a word, not a guess."""
+    if not kept or kept.get("claimed") or not for_another(config, ticket, name):
+        return kept
+    change(config, ticket["key"], None)
+    prwatch.log_action(config["state_dir"], f"{ticket['key']}: {name} is named for another story, so it is no "
+                                            "longer its dev session; PR Watch chooses again")
+    return None
+
+
 def same_process(kept, running):
     """The running session in the kept one's process under a new id (/clear starts one), or None."""
     return next((one for one in running.values() if kept.get("pid") and one.get("pid") == kept["pid"]), None)
 
 
-def first(config, repo_name, number, there):
-    """The session the ticket gets first: the one this PR told before (its telling from before one session per
-    ticket, or its old pick on the card) while it is on the ticket, else the most recent discussion."""
+def first(config, ticket, repo_name, number, there):
+    """The session the ticket gets first: of those named for it (its story's label, its key or the PR's own), else of
+    all on it, the one this PR told before (its telling from before one session per ticket, or its old pick on the
+    card), else the most recent discussion."""
+    there = named_for_it(config, ticket, there) or there
     tell = devtell.of(config, repo_name, number)
     before = [tell.get("pick"), (tell.get("told") or {}).get("session")]
     return next((one for session in before for one in there if session and one["session"] == session), there[0])
@@ -188,6 +243,8 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
               by=kept.get("claimed"))                     # its claim goes with it
         devtell.moved(config, kept["session"], again["session"])   # and a stop you set on it
         kept = read(config)[ticket["key"]]
+    if kept:                                              # a pick named for another story goes: chosen again
+        kept = unless_another(config, ticket, kept, (running.get(kept.get("session")) or kept).get("name"))
     if kept and kept.get("session") in running:
         if kept.get("ended"):                             # it came back: the ticket's again
             kept = {key: value for key, value in kept.items() if key != "ended"}
@@ -204,7 +261,7 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
     picks = proposed(config, repo_name, number, there)
     if not picks:                                         # those on it said no: the card offers them, tells none
         return dict(shown, near=there)
-    own = first(config, repo_name, number, picks)
+    own = first(config, ticket, repo_name, number, picks)
     claim(config, ticket["key"], own, f"the first on it, seen for {repo_name} #{number}", now)
     return dict(shown, sessions=[own] + [one for one in there if one is not own])
 
@@ -228,18 +285,21 @@ def keeps(config, repo_name, number, session):
 
 def hears(config, repo_name, number, review, session, now=None):
     """The hook's way, at a prompt in a session on the PR's branch: True when it is the ticket's own, or the first on
-    it (it becomes the ticket's own); another one hears nothing, and so does any while the own one is gone or Jira is
-    still asked for the story."""
+    it (it becomes the ticket's own); another one hears nothing, and so does one named for another story, and any
+    while the own one is gone or Jira is still asked for the story."""
     ticket = of_pr(config, repo_name, number, review)
     if not ticket["key"]:
         return False
     if session in (devtell.of(config, repo_name, number).get("refused") or {}):
         return False                                      # it let the PR go, or said it is not its
     kept = kept_for(config, ticket)
+    kept = unless_another(config, ticket, kept, (kept or {}).get("name"))
     if not kept and session.startswith("pid-"):          # a Claude Code that gives no session id: told, never kept
         return True
     if not kept:
         process = (presence.files_of(session) or [{}])[0]
+        if for_another(config, ticket, process.get("name")):
+            return False                                  # named for another story: never the first on it
         claim(config, ticket["key"], {"session": session, "name": process.get("name"), "pid": process.get("pid")},
               f"the first on it, at its prompt for {repo_name} #{number}", now or prwatch.clock())
         return True

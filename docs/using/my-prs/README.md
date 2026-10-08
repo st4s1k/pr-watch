@@ -196,7 +196,11 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   Jira site set, from Jira in the background, with no Claude session; with no Jira login, the key itself. A PR with
   no key is its own ticket. The first of your Claude sessions open on this Mac that works on the ticket (in a clone
   of the repo on the PR's branch, on another branch of the ticket, or with its key in its name; never one pr-watch
-  started) becomes its session, and keeps it also on another branch or after `/clear`. With the PR's Auto-fix on, it
+  started) becomes its session, and keeps it also on another branch or after `/clear`. A session named for the story
+  goes first: named with its key, the PR's key, or its label (the name after the key in its ticket folder's
+  `WORK.md` title, as `UPL-018` in `# ABC-120 — UPL-018: Retry the upload`). A session named for another story is
+  never picked, even on the PR's branch, and such a pick made before goes at the next send. A session that claimed
+  the PR, or one you gave it, stays. With the PR's Auto-fix on, it
   is told the open findings with no press, then each new review's result, a mark you set on the card, and each
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
   name. One row on the card, under the review's steps, says *"API-12 · picked by PR Watch"*, the session's latest
@@ -225,7 +229,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   PR Watch never picks it for the PR again.
 - **Nobody claimed it.** The row says *"No session has claimed #199"*, each open finding *"Waits for a session"*,
   and under the first one a select, **Give #199 to it** and **Start a new one**. The note under the findings gives
-  the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself. With the PR's
+  the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
+  story's label (`UPL-018 · Auto-fix`), else its key. With the PR's
   Auto-fix off the row shows only once something was sent, and there is no note.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,

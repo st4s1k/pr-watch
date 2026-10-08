@@ -4,10 +4,11 @@ findings (none gone to you) and no Claude session on its ticket (bin/ticketsessi
 a session may claim it first, "Start a new one" on the card ends the wait), PR Watch starts one: Claude
 Code in a worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone,
 never your checkout), in a window of its own on PR Watch's tmux server, the open findings in its first prompt
-(bin/devtell.py's words). It is yours from then on, as one you open: it debates the findings with the review, fixes
-and pushes per Auto-fix's rules, and being the first on the ticket it becomes the ticket's session (its window's name
-is not a review's: bin/presence.py counts it as yours). A session you open on the ticket is used instead; Auto-fix off
-starts nothing.
+(bin/devtell.py's words), named with the story's label ("UPL-018 · Auto-fix": bin/ticketlabels.py), else its
+key. It is yours from then on, as one you open: it debates the findings with the review, fixes and pushes per
+Auto-fix's rules, and being the first on the ticket it becomes the ticket's session (its window's name is not a
+review's: bin/presence.py counts it as yours). A session you open on the ticket is used instead; Auto-fix off starts
+nothing.
 
 The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal. A start that cannot be made
 (no clone of the repo, AT_ONCE of them running or starting, the branch gone, Claude Code not logged in, a session that
@@ -49,6 +50,7 @@ import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
 from core import files  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -90,6 +92,13 @@ def window_name(repo_name, number):
 def label_of(ticket, repo_name, number):
     """The ticket's name in the words: its story, else the PR."""
     return ticket["ticket"] or f"{repo_name} #{int(number)}"
+
+
+def session_name(config, ticket, label):
+    """The name of the session it starts: the story's label (bin/ticketlabels.py), else `label`; a session named
+    for another story is never the ticket's (bin/ticketsession.py)."""
+    labels = ticketlabels.of(config, ticket)
+    return f"{labels[0] if labels else label} · Auto-fix"
 
 
 def open_ids(config, repo_name, number, review):
@@ -281,7 +290,7 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, now, h
         raise devhands.Refused(f"{repo_name} is no longer watched")
     hands.ready(config, now)
     where = hands.worktree(config, repo, number, branch)
-    session, name = str(uuid.uuid4()), f"{label} · Auto-fix"
+    session, name = str(uuid.uuid4()), session_name(config, ticket, label)
     text = INTRO.format(label=label, repo=repo_name, pr=int(number), branch=branch, where=where) + "\n\n" + \
         devtell.first(repo_name, number, settle.work(review, settle.of(config["state_dir"], repo_name, number)),
                       branch, True, push=pushfixes.active(config, repo_name, number))

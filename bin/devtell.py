@@ -4,11 +4,7 @@
 when it is first found or when you turn it on, then each new review's result, a mark you set on the card and each answer
 of the review (bin/threadcarry.py); off, only what you send from the card (Send to my session). Every message says how
 to answer: one pr-watch command (bin/threadreply.py), which pr-watch types into the review's window. The message is
-built here from fixed templates; one short `claude -p` run sends it with a fixed prompt and prints SENT, HELD and Claude
-Code's notice (a message held for an approval: the two sides run in different permission modes), or FAILED and why.
-It has SendMessage and ListAgents and nothing else (ToolSearch loads them when deferred; no MCP server; safe mode: no
-CLAUDE.md, hooks or skills of yours); it runs in the state folder, never a repo, and ends within SEND_LIMIT s: no
-session of pr-watch stays open for it.
+built here from fixed templates; the messenger sends it (bin/messenger.py: one short `claude -p` run).
 
 Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's telling, <state_dir>/tell.json:
 {"<repo>#<PR>": {stopped: the one you stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press
@@ -18,7 +14,6 @@ within DELIVERY s is "not delivered" (settle()).
 import json
 import os
 import shlex
-import subprocess
 import sys
 from datetime import timedelta
 
@@ -30,7 +25,6 @@ import devsession  # noqa: E402
 import findingwords  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
-import reviewmodels  # noqa: E402
 from core import files  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -38,10 +32,8 @@ from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "tell.json"                                     # in the state folder
-SEND_LIMIT = 120                                       # s a send may take
 DELIVERY = 120                                         # s for a sent message to reach its session's log
 TOOK = ("sent", "delivered", "held", "prompt")         # told: its hook's line is not needed
-TOOLS = ("SendMessage", "ListAgents", "ToolSearch")    # all the messenger has
 CTL = os.path.join(HERE, "pr-watch-ctl.sh")            # the reply command: pr-watch-ctl.sh reply …
 HEAD = "pr-watch, {repo} #{pr} ({branch})"
 ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>\" (several: f1,f3). pr-watch types "
@@ -59,12 +51,6 @@ TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one 
 # the replies you drafted; True: the PR's Auto-push on, pr-watch says when to post a fix's after your session's push
 POSTS = {False: "",
          True: " Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it fixed."}
-PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, "
-          "unchanged, with SendMessage to the Claude session named \"{name}\" (session id {session}, folder {cwd}); if "
-          "ListAgents shows several rows with that name, take the one in that folder, with its [ref]. Load SendMessage "
-          "and ListAgents with ToolSearch first when they are deferred. Then print one line and nothing else: SENT; or "
-          "HELD and the delivery notice, when it says the message waits for an approval; or FAILED and why.\n"
-          "-----\n{message}\n-----")
 
 
 def path(config):
@@ -196,33 +182,6 @@ def stopped(repo_name, number, branch):
 
 
 # ---------- the send ----------
-
-def verdict(done):
-    """(status, notice) of the messenger's run: "sent", "held" with its notice, else "failed" with why."""
-    lines = [line.strip().strip("*`") for line in (done.stdout or "").splitlines() if line.strip()]
-    for line in reversed(lines):
-        for word in ("SENT", "HELD", "FAILED"):
-            if line.upper().startswith(word):
-                return word.lower(), line[len(word):].strip(" :-—")
-    return "failed", prwatch.one_line(done.stderr or (lines[-1] if lines else "") or f"exit {done.returncode}", 200)
-
-
-def send(config, target, text):
-    """The message to the session (target: a row of bin/ticketsession.py's chosen()), by one `claude -p` run:
-    (status, notice)."""
-    import background                                     # here: its import is heavy, and the hook needs none of it
-    claude = background.tool("claude")
-    if not claude:
-        return "failed", "Claude Code is not installed"
-    done = prwatch.outside([claude, "-p", PROMPT.format(name=target["name"], session=target["session"],
-                                                        cwd=target["cwd"], message=text),
-                            "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", "dontAsk",
-                            "--strict-mcp-config", "--safe-mode",
-                            *reviewmodels.flags(reviewmodels.of(config, reviewmodels.ANSWERS))], timeout=SEND_LIMIT,
-                           cwd=config["state_dir"],
-                           stdin=subprocess.DEVNULL)
-    return verdict(done)
-
 
 def size(session):
     path_of = presence.transcript(session)

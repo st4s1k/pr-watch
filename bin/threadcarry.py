@@ -34,6 +34,7 @@ import autofix  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+import messenger  # noqa: E402
 import needsyou  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
@@ -177,7 +178,7 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None):
         return [], True
     target, what, text, _, ids, carries = planned
     log = devtell.size(target["session"])
-    status, notice = (send or devtell.send)(config, target, text)
+    status, notice = (send or messenger.send)(config, target, text)
     devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids)
     return [], carries and status != "failed"
 

@@ -16,6 +16,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import autofix  # noqa: E402
 import devtell  # noqa: E402
+import messenger  # noqa: E402
 import selfreview  # noqa: E402
 import teamcarry  # noqa: E402
 import threadcarry  # noqa: E402
@@ -48,7 +49,7 @@ class TeamCarry(unittest.TestCase):
                        "tmux": "", "pr_watch": False, "headless": False, "messaging": True,
                        "since": "2026-10-07T08:00:00Z"}]
         self.sent = []
-        sending = mock.patch.object(devtell, "send", self.send)   # the turn's own runs too: no claude ever starts
+        sending = mock.patch.object(messenger, "send", self.send)   # the turn's own runs too: no claude ever starts
         sending.start()
         self.addCleanup(sending.stop)
         self.read([comment(1, "lena", "Wrap it in a transaction.")])

@@ -45,8 +45,15 @@ Set it up (the setup page's Extras step does the same):
   `<state_dir>/skills-base/`):
   - A file you did not edit takes the release's; one the release did not change stays yours.
   - When both changed, a clean merge is written.
+  - An edit the release already took in takes the release's copy, with no Errors line. Yours is kept in
+    `<state_dir>/skill-edits/<time>-taken/` (`bin/skilltaken.py`; the release lists the hashes of those edits in
+    `skills/.taken.json`).
   - When both changed the same lines, yours stays active and the release's goes next to it as `<file>.new`, named once
     in the Errors panel.
+  - Such a clash, or an edited script that no longer parses, goes to the Claude session that made the edit
+    (`bin/skillclash.py`, `bin/skilltalk.py`). PR Watch writes the question in a file in `<state_dir>/channels/` and
+    sends it there. The session answers in that file. When the session is closed, does not answer in 30 min, or asks
+    for you, you get one notification. The Errors line then says what waits and where.
 - An older install's links into the app or the checkout are copied out at the next update, with the edits made
   through them.
 - The Health line **Skills** lists the files you edited.

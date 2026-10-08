@@ -6,10 +6,12 @@
 An install (install.sh --skills, the setup's Extras) and every update sync each installed skill with the release
 (the copy of pr-watch that runs this code), file by file:
     no edit of yours                     the release's file
+    an edit the release took in already  the release's file; yours kept in skill-edits/ (bin/skilltaken.py)
     no change in the release             yours
     both changed                         git merge-file; a clean merge is written
     both changed the same lines          yours stays active, the release's goes next to it as <file>.new, said once
-                                         in the Errors panel
+                                         in the Errors panel and asked of the session that made the edit (a clash:
+                                         bin/skillclash.py, which also finds edited scripts that no longer parse)
 A file the release adds comes in; one it removes goes only when you had not edited it. Nothing is ever written into
 the release's folder (in the app: the app itself).
 
@@ -24,7 +26,6 @@ merged, backed up or removed; it goes when you delete it. Each sync also closes 
 <state_dir>/skills/.pr-watch holds the folder of the copy of pr-watch that synced last: the skills' helpers
 (config.sh, refs.sh) find pr-watch's scripts through it.
 """
-import hashlib
 import os
 import shutil
 import subprocess
@@ -34,50 +35,13 @@ import tempfile
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import channelsgone  # noqa: E402
 import prwatch  # noqa: E402
+import skillclash  # noqa: E402
+import skilltaken  # noqa: E402
+from skillfiles import base_dir, copy_dir, digest, files, home, link_path, names  # noqa: E402
 
 MANIFEST = "skills.sha256"                               # what an app shipped in skills/ (bin/build-app.sh)
 POINTER = ".pr-watch"                                    # <state_dir>/skills/.pr-watch: the pr-watch folder
-SKIP = {".DS_Store"}
 RETIRED = {"open-channel"}                               # no longer shipped: its copy stays yours until you delete it
-
-
-def home():
-    return os.path.expanduser("~")
-
-
-def link_path(name):
-    return os.path.join(home(), ".claude", "skills", name)
-
-
-def copy_dir(config, name=""):
-    return os.path.join(config["state_dir"], "skills", name) if name else os.path.join(config["state_dir"], "skills")
-
-
-def base_dir(config, name):
-    return os.path.join(config["state_dir"], "skills-base", name)
-
-
-def names(folder):
-    """The skills in a copy of pr-watch (its skills/ folder)."""
-    skills = os.path.join(folder, "skills")
-    return {name for name in os.listdir(skills) if os.path.isdir(os.path.join(skills, name))} \
-        if os.path.isdir(skills) else set()
-
-
-def digest(path):
-    with open(path, "rb") as source:
-        return hashlib.sha256(source.read()).hexdigest()
-
-
-def files(folder):
-    """{relative path: absolute path} of the files under `folder` (none when it is not there)."""
-    found = {}
-    for where, _, entries in os.walk(folder) if folder and os.path.isdir(folder) else ():
-        for entry in entries:
-            path = os.path.join(where, entry)
-            if entry not in SKIP and os.path.isfile(path):
-                found[os.path.relpath(path, folder)] = path
-    return found
 
 
 def state(config, name, sources=()):
@@ -275,9 +239,9 @@ def sync_in(config, name, how, source, work):
         base = {rel: (digest(path), path) for rel, path in files(base_dir(config, name)).items()}
     else:
         ours, base = {}, {}
+    ours = skilltaken.take(config, name, ours, theirs)      # an edit the release took in already: the release's
     result, conflicts, kept = resolve(ours, base, theirs)
     changed = not same_tree(copy, result)
-    before_new = {rel: digest(path) for rel, path in ours.items() if rel.endswith(".new")}
     if changed:
         write_tree(copy, result)
     if theirs:
@@ -296,13 +260,7 @@ def sync_in(config, name, how, source, work):
         if result:
             os.makedirs(os.path.dirname(target), exist_ok=True)
             os.symlink(copy, target)
-    fresh = [rel for rel in conflicts if before_new.get(rel + ".new") != digest(theirs[rel])]
-    for rel in fresh:
-        path = os.path.join(copy, rel)
-        prwatch.report("updates", "warning", f"Skill {name}: kept both versions of {rel}",
-                       detail=f"yours (active): {path}\nthe release's: {path}.new", state_dir=config["state_dir"],
-                       fix_hint="Yours stays active. Compare it with the .new file, take what you want from it, "
-                                "then delete the .new file.")
+    skillclash.found(config, name, list(result), kept)  # each clash said once, and asked of who made the edit
     if not result:
         return f"skill {name} removed (pr-watch no longer has it)", []
     edits = f", your edits kept ({len(kept)} file{'s' if len(kept) > 1 else ''})" if kept else ""

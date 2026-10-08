@@ -45,7 +45,8 @@ Each cycle, for each repo, each open PR into the default branch that is not the 
    whose DMG went after the look is no update until a look finds it whole. Without auto_update: one notification
    ("Update available: v1.2.0") and one line in events.log. A failing fetch is recorded (update.json, errors.log),
    tried again after 30 min at most, and never stops the PR checks. Manual stops the PR checks, never this step: a
-   start Check now did not ask for runs step 3 alone. A pause an older version left counts as Manual.
+   start Check now did not ask for runs step 3 alone. A pause an older version left counts as Manual. Then each
+   skill edit that clashes with an update moves one step on (bin/skilltalk.py).
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
@@ -307,7 +308,7 @@ def tidy_once():
             append("actions.log", line)
         if not failures:
             done["left"].remove(repo["name"])
-    write_json(os.path.join(STATE, ".pr-watchd.tidied"), done)
+    prwatch.write_json(os.path.join(STATE, ".pr-watchd.tidied"), done)
 
 
 def read_json(name):
@@ -414,8 +415,9 @@ def write_health(started, running=False):
         for name, entry in HEALTH["repos"].items():
             so_far[name] = dict(entry, lastGoodAt=(HEALTH["previous"].get(name) or {}).get("lastGoodAt"))
         try:                                           # for the page only: it never stops the check
-            write_json(prwatch.health_path(CONFIG), dict(previous, startedAt=started, repos=so_far, checking=True,
-                                                         logins=HEALTH["logins"], unreachable=unreachable))
+            prwatch.write_json(prwatch.health_path(CONFIG), dict(previous, startedAt=started, repos=so_far,
+                                                                 checking=True, logins=HEALTH["logins"],
+                                                                 unreachable=unreachable))
         except OSError:
             pass
         return
@@ -431,11 +433,7 @@ def write_health(started, running=False):
               + ", ".join(f"{name}: {'ok' if e.get('ok') else e.get('step') + ' failed'}"
                           for name, e in data["repos"].items()))
         return
-    write_json(prwatch.health_path(CONFIG), data)
-
-
-def write_json(path, data):
-    prwatch.write_json(path, data)
+    prwatch.write_json(prwatch.health_path(CONFIG), data)
 
 
 def off_meanwhile():
@@ -452,10 +450,7 @@ def check_now():
 def mark(name, stamp):
     """One of the watcher's marks in the state folder (.pr-watchd.last, .pr-watchd.done, ...): a stamp, written
     whole (the dashboard and the next start read it)."""
-    path = os.path.join(STATE, name)
-    with open(path + ".tmp", "w") as out:
-        out.write(stamp + "\n")
-    os.replace(path + ".tmp", path)
+    prwatch.write_text(os.path.join(STATE, name), stamp + "\n")
 
 
 def main():
@@ -493,6 +488,9 @@ def main():
                 if not dry_run:                        # after this end, not at the next tick
                     mark(prwatch.DONE_FILE, prwatch.clock().strftime(prwatch.STAMP))
     check_for_update()                                 # the check's lock let go: an update it starts swaps the code
+    if not dry_run:
+        import skilltalk                               # loaded only by this step
+        skilltalk.follow(CONFIG)
     if not dry_run and check_now():
         # Check now pressed during this start: launchd starts no second copy of a job that runs (in Manual the next
         # start is 5 min away), so it checks right after, as a new start (this one's per-check state is spent)
@@ -555,7 +553,7 @@ def check_prs():
             read_cards(repo, reported[repo["name"]], looked)
             QUEUED.extend([] if dry_run else startsoon.after_look(CONFIG, repo, reported[repo["name"]], WAITS))
             if not dry_run:                            # at once: a check that ends early (codeswap) announced them
-                write_json(reported_file, reported)
+                prwatch.write_json(reported_file, reported)
         except Exception as failure:
             failed(repo, "watch", failure)
             # the menu bar keeps its last good count, as the dashboard keeps its cards

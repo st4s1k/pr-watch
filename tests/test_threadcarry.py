@@ -22,6 +22,7 @@ import autofix  # noqa: E402
 import background  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
+import messenger  # noqa: E402
 import paneinput  # noqa: E402
 import presence  # noqa: E402
 import selfreview  # noqa: E402
@@ -505,7 +506,7 @@ class Carry(unittest.TestCase):
                       "echo 'Sending it now.'\necho 'HELD: the message waits for an approval in API-12'\n")
         os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
         with mock.patch.dict(os.environ, {"PR_WATCH_CLAUDE": fake}):
-            status = devtell.send(self.config, session("API-12"), "the message")
+            status = messenger.send(self.config, session("API-12"), "the message")
         self.assertEqual(status, ("held", "the message waits for an approval in API-12"))
         with open(calls) as source:
             lines = source.read().split("\n")
@@ -518,8 +519,8 @@ class Carry(unittest.TestCase):
         prompt = "\n".join(lines[2:lines.index("--tools")])
         self.assertIn('SendMessage to the Claude session named "API-12" (session id id-API-12, folder /work/api)', prompt)
         self.assertIn("-----\nthe message\n-----", prompt)
-        self.assertEqual(devtell.verdict(mock.Mock(stdout="SENT\n", stderr="", returncode=0)), ("sent", ""))
-        self.assertEqual(devtell.verdict(mock.Mock(stdout="", stderr="boom", returncode=1)), ("failed", "boom"))
+        self.assertEqual(messenger.verdict(mock.Mock(stdout="SENT\n", stderr="", returncode=0)), ("sent", ""))
+        self.assertEqual(messenger.verdict(mock.Mock(stdout="", stderr="boom", returncode=1)), ("failed", "boom"))
 
 
 if __name__ == "__main__":

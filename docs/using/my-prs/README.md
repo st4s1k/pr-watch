@@ -99,10 +99,11 @@ On a phone the flow stacks, one step per row.
   **Go first** moves one ahead of your others (with every My PRs worker busy it asks how, as on others' PRs). **Stop**
   ends one that runs. A private review you paused from the Review queue says *Paused · goes on next*, with **Go
   first** and **Stop**.
-- Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings, and its steps
-  into a status file on this Mac. No lock, no comment, no approval, no status on GitHub. Its card shows the steps as
-  a reviewing card of others' PRs does: Lock, Comments and Verdict are skipped (*"a private review: no lock on
-  GitHub"*), the others live with their action counts; when it ends, **Reviewed · 3 steps done, 3 skipped**.
+- Its session may only read GitHub (`gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`) and
+  writes only its findings, and its steps into a status file on this Mac. No lock, no comment, no approval, no
+  status on GitHub. Its card shows the steps as a reviewing card of others' PRs does: Lock, Comments and Verdict
+  are skipped (*"a private review: no lock on GitHub"*), the others live with their action counts; when it ends,
+  **Reviewed · 3 steps done, 3 skipped**.
 - The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its
   parent (the jira-ticket skill's fetch, which only prints them; nothing is written to `tickets_dir`) and judges each
   acceptance criterion met, partly, missed or out of scope, with where in the code and the test it is met. Each one

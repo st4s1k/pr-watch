@@ -61,9 +61,9 @@ the findings are for them alone, so nothing goes to GitHub. Why: the maintainer,
 user is leaving themselves comments".
 
 - **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
-  session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view`, git's reading commands in its folder
-  (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: the Grep tool, or `git show <commit>:<path>`),
-  `refs.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
+  session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`, git's reading commands in
+  its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: the Grep tool, or `git show
+  <commit>:<path>`), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
   findings file and its status file (below); anything else is refused.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
   add `--recheck` or `--text`). It prints the head, the

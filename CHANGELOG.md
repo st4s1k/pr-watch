@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A private review may list a repo's CI runs
+
+- **Fixed** A private review of your PR can now check what its description says about past CI runs, such as
+  "failed 3 of the 8 runs". It was refused `gh run list`, so it skipped that claim and filed an Errors record.
+- **Changed** Its list of allowed GitHub reads now names `gh run list` too. It still runs only reads, nothing that
+  changes a run.
+
 ## v1.122.26 · 2026-10-09
 
 ### The check for personal or company words passes again

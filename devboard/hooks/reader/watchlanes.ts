@@ -1,10 +1,18 @@
 // The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of
 // a rule"): the three runners, the tests job, the errors loop and the health loop, each with its tmux session and its
-// own lines in queue.log, as the dev board splits them (devboard/hooks/reader/lanes.ts and testsjob.ts).
-import { NOT_A_LANE } from '../../devboard/hooks/reader/hang.ts'
-import { lanes as split, tagged } from '../../devboard/hooks/reader/lanes.ts'
-import { parse } from '../../devboard/hooks/reader/testsjob.ts'
-import { BUGS, ERRORS, HEALTH, QUEUE, TESTS, TOOLS } from './control.ts'
+// own lines in queue.log, as the dev board splits them (lanes.ts and testsjob.ts). One table for the watchdog
+// (runner/ts/watchdog.ts) and the board (doctors.ts).
+import { NOT_A_LANE } from './hang.ts'
+import { lanes as split, tagged } from './lanes.ts'
+import { parse } from './testsjob.ts'
+
+export const QUEUE = 'pr-watch-queue'               // each lane's tmux session
+export const BUGS = 'pr-watch-bugs'
+export const TOOLS = 'pr-watch-tools-runner'
+export const TESTS = 'pr-watch-tests'
+export const ERRORS = 'pr-watch-errors'
+export const HEALTH = 'pr-watch-health'
+export const HAND = 'run-queue.sh (push|ship|fix|park)'   // a step by hand: a runner's stop waits for it
 
 export type Lane = {
   key: string                                       // its files' names: .watchdog-seen-<key>, .watchdog-tries-<key>

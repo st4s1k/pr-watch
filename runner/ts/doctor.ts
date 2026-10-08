@@ -4,11 +4,10 @@
 // fixes the cause where it lies (PR Watch's scripts as an S · bug item, the tools as a tools item in work.md). Each
 // step one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor did>". Pure: the world comes in as a
 // DoctorWorld (watchdog.ts's).
-import { recentTries, triesIn } from '../../devboard/hooks/reader/tries.ts'
+import { MOST, recentTries, triesIn } from '../../devboard/hooks/reader/tries.ts'
 import type { SessionEnd } from './session.ts'
-import { triesFile, type Lane } from './watchlanes.ts'
+import { triesFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 
-export const MOST = 3                               // doctor sessions (and starts) per lane in 12 h
 export const LIMIT_WAIT = 1800                      // before the doctor again after the account's usage limit
 
 export type DoctorWorld = {

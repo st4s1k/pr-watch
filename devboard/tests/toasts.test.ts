@@ -47,6 +47,13 @@ test('a bug runner that stops: one toast, its Stuck row not told twice; End on i
   expect(endQuestion({ label: 'build', pid: '99104', minutes: 15, lane: '' })).toMatch(/^End the runner's build session/)
 })
 
+test('a lane out of doctors toasts only while it is down: amber is no alarm', () => {
+  const row = (tone: 'error' | 'warning') => ({ key: 'doctors:tests:17:09', tone, what: 'tests job: 3 of 3 doctors used, next free at 17:09', since: '', minutes: null })
+  const said = (tone: 'error' | 'warning') => toasts({ ...RUNNING, stuck: [row(tone)] }).filter((n) => n.key.startsWith('stuck:')).map((n) => n.text)
+  expect(said('warning')).toEqual([])
+  expect(said('error')).toEqual(['Stuck: tests job: 3 of 3 doctors used, next free at 17:09'])
+})
+
 test('a build at twice its usual cost toasts once, for either runner', () => {
   const d = { runner: { running: true }, flight: { item: 'Big item.', units: 12, stages: [] }, usual_build: 5,
     bugs: { runner: { running: true, state: 'building' }, flight: { item: 'Small bug.', units: 3, stages: [] }, usual_build: 5 } } as unknown as BoardData

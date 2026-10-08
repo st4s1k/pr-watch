@@ -1,24 +1,24 @@
 // The watchdog (tmux pr-watch-watchdog): every lane (the three runners, the tests job, the errors loop, the health
 // loop) and every kind of trouble gets a doctor session (doctor.ts; at most 3 in 12 h per lane, no usage gate): a
 // stop that is not the maintainer's (STOP, an empty queue); a release that failed, fixed and cut again; a stage or
-// session stuck (trouble.ts), its hung process ended by the doctor, else the lane restarted (a build being shipped
-// ships first: nothing is lost). A lane gone with no word of its own starts again. The maintainer, 2026-10-08: "I
-// want to be out of the loop if possible ... fixing is your responsibility, or rather orchestrators responisiblity,
-// the main runner", then "too narrow of a rule" on one that only unstuck runners. It starts again by itself on new
-// files (its code changed), so a change to it is live at once. After the dev board's Stop nothing starts again.
+// session stuck (devboard/hooks/reader/lanehang.ts), its hung process ended by the doctor, else the lane restarted (a
+// build being shipped ships first: nothing is lost). A lane gone with no word of its own starts again. The
+// maintainer, 2026-10-08: "I want to be out of the loop if possible ... fixing is your responsibility, or rather
+// orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
+// starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
+// Stop nothing starts again.
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
-import { awake, hoursMinutes, stepsBy, usually } from '../../devboard/hooks/reader/hang.ts'
-import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { sessionsIn, under, type Proc } from '../../devboard/hooks/reader/procs.ts'
+import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
+import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
 import { RUNNERS, startLoop, startRunner, type ControlWorld } from './control.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
-import { ended, lifeOf, procsOf, releaseIn, said, stopIn, stuckIn, type Look } from './trouble.ts'
-import { laneLines, LANES, type Lane } from './watchlanes.ts'
+import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
+import { HAND, laneLines, LANES, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
+import { procsOf, releaseIn } from './trouble.ts'
 
 export const LOOK = 60                              // seconds between two looks
-const HAND = 'run-queue.sh (push|ship|fix|park)'    // a step by hand: a runner's stop waits for it
 const SEEN_STUCK = '.watchdog-stuck'                // the stuck stages a doctor had: "<lane> <stage> <id>", a line each
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
@@ -146,16 +146,9 @@ function seeNow(w: WatchWorld) {
     lock: pid ? `${pid} · ${holder}` : '', asleep: noteSleep(w) }
 }
 
-// What it sees of one lane: its lines, its processes, and whether the other runner holds the ship lock (its turn; a
-// holder that is no runner's, a cut or a push by hand, may be stuck itself)
-function lookAt(w: WatchWorld, l: Lane, s = seeNow(w)): Look {
-  const tree = under(s.table, w.panes(l.tmux))
-  const theirs = (o: Lane) => o.runner && o.key !== 'tools' && o.key !== l.key && under(s.table, w.panes(o.tmux)).has(s.pid)
-  const sessions = sessionsIn(s.table, tree).map((x) => ({ label: x.label, steps: splitLines(w.steps(x.answer)) }))
-  const steps = stepsBy(sessions, s.now)            // a session that works is no hang, though its lane is quiet
-  return { lines: s.own[l.key] ?? [], log: s.log, now: s.now, table: s.table, tree, held: s.held, lock: s.lock, steps,
-    theirLock: !!s.pid && !tree.has(s.pid) && LANES.some(theirs), asleep: s.asleep }
-}
+// What it sees of one lane (lanehang.ts): its lines, its processes, its sessions' steps, the ship lock
+const lookAt = (w: WatchWorld, l: Lane, s = seeNow(w)): Look =>
+  lookOf(l, s, (o) => under(s.table, w.panes(o.tmux)), (answer) => w.steps(answer))
 
 // One look at every lane, at most one doctor in it: true when it acted (the next look sees the world after it). The
 // lanes it saw running are kept in state/.watchdog-up, so one gone since is seen after its own restart too

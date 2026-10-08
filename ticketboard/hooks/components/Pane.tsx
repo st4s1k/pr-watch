@@ -3,7 +3,7 @@
 // over it (ui/HitLayer.tsx): a click anywhere off the selected card lets it go (scroll.ts), as on devboard. A layer
 // under the others hears nothing in the pane, so the gaps and margins are boxes of their own. And an empty box at each
 // row, where the scroll keys bring the window while a hit layer holds the keyboard.
-import { height } from '../lines.ts'
+import { height, hiddenRows } from '../lines.ts'
 import type { BoardNode } from '../rows/text.ts'
 import { cardWidth, EDGE_X, EDGE_Y } from '../rows/text.ts'
 import { drawing } from '../ui/context.ts'
@@ -16,7 +16,7 @@ function Room({ key, width, height: rows }: { key: string; width?: number; heigh
   return <Box key={'room-' + key} {...(width ? { width } : {})} {...(rows ? { height: rows } : {})}><HitLayer key={key} /></Box>
 }
 
-export function Pane({ nodes, cols }: { nodes: BoardNode[]; cols: number }) {
+export function Pane({ nodes, cols, offset = 0 }: { nodes: BoardNode[]; cols: number; offset?: number }) {
   const { Box } = drawing().el
   return (
     <Box key="root" flexDirection="column" width={cols}>
@@ -26,7 +26,7 @@ export function Pane({ nodes, cols }: { nodes: BoardNode[]; cols: number }) {
         <Room key="left" width={EDGE_X} />
         <Box key="board" flexDirection="column" width={cols - 2 * EDGE_X}>
           {nodes.flatMap((n, i) => [...(i ? [<Room key={'gap-' + i} height={1} />] : []),
-            n.k === 'card' ? <Card card={n} cols={cols} /> : <LayeredLine row={n} width={cardWidth(cols)} />])}
+            n.k === 'card' ? <Card card={n} cols={cols} hidden={hiddenRows(nodes, i, offset)} /> : <LayeredLine row={n} width={cardWidth(cols)} />])}
         </Box>
         <Room key="right" width={EDGE_X} />
       </Box>

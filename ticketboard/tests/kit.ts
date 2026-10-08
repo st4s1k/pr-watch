@@ -14,12 +14,12 @@ import BOARD from './fixture/board.js'
 export { BOARD, CWD, FakeFacts }
 export const FIXTURE = new FakeFacts()
 
-export const pane = (columns: number) => ({
+export const pane = (columns: number, offset = 0) => ({
   plugin: 'ticketboard',
   component: 'Pane',
   requestId: 'ticketboard',
   viewport: { columns: columns + 4, rows: 50 },
-  props: { title: 'Ticket board', isFocused: false, bodyColumns: columns, placement: 'inline', scroll: { offset: 0, bodyRows: 45 }, view: {} },
+  props: { title: 'Ticket board', isFocused: false, bodyColumns: columns, placement: 'inline', scroll: { offset, bodyRows: 45 }, view: {} },
 }) as const
 
 type Options = {
@@ -100,8 +100,8 @@ export function answers(on: On, labels: string[]) {
 // The engine's own calls, as a person or Claude makes them
 export const start = ($: Engine, isInteractive = true, cwd = CWD) => $.session.start({ surface: 'terminal', isInteractive, cwd } as never)
 export const command = ($: Engine, args = '') => $.command.run({ command: 'ticketboard', args } as never)
-export const mount = ($: Engine, columns = 95, surface: 'terminal' | 'desktop' = 'terminal') =>
-  $.ui.mount({ ...pane(columns), surface } as never) as Promise<Mounted<'terminal' | 'desktop', 'Pane'>>
+export const mount = ($: Engine, columns = 95, surface: 'terminal' | 'desktop' = 'terminal', offset = 0) =>
+  $.ui.mount({ ...pane(columns, offset), surface } as never) as Promise<Mounted<'terminal' | 'desktop', 'Pane'>>
 export const callTool = ($: Engine, input: Record<string, unknown>) => $.tool.call(input as never) as Promise<{ result: string }>
 
 // The pane opened in the terminal, at 95 columns unless said

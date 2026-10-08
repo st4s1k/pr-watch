@@ -291,7 +291,7 @@ export const register: Register = (on) => {
       frame: look.frame, spinning: [], onPress: (what) => press($, what),
     }
     const nodes = layout(board.data, cols, board.opened, board.problem, viewNow())
-    const tree = drawWith(context, () => <Pane nodes={nodes} cols={cols} />)
+    const tree = drawWith(context, () => <Pane nodes={nodes} cols={cols} offset={sessionsView.offset} />)
     look.moving = context.spinning
     return tree
   })

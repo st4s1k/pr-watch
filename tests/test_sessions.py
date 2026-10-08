@@ -867,7 +867,8 @@ class ReviewLevels(unittest.TestCase):
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
         with open(self.status + ".pass.json") as source:
             marker = json.load(source)["marker"]
-        for said in (f"lock: {marker}", "review level: Comments only (set by api · dotnet)", "verdict: Comments only"):
+        for said in (f"lock: {marker}", "review level: Comments only (set by api · dotnet)", "verdict: Comments only",
+                     "comment footer: none"):
             self.assertIn(said, started.stdout)
         lock_path = f"repos/acme/api/pulls/215/reviews/{marker}"
         self.assertTrue(self.box.wait_for(lambda: [m for m in self.posted() if m["method"] == "PUT"
@@ -937,6 +938,7 @@ class ReviewLevels(unittest.TestCase):
         started = self.watch("start-pass", "api", "215", "session-a")
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
         self.assertIn("verdict: Approve by itself is off (set by global)", started.stdout)
+        self.assertIn("comment footer: none", started.stdout)
         before = len(self.changed())
         refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
         self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)

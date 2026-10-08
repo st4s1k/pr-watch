@@ -77,6 +77,30 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
    ls-files -s runner/ship.py` says 100755.
 
+8. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
+   "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
+   four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
+   rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
+   rules, card-structure, panel, …), and builders run no tests, so test_native's check only fires after the release. DECISIONS "PR Watch feels like a
+   Mac app": the rest has the arrow. Expected: ship.py refuses an item whose diff adds `cursor: pointer` under
+   dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
+   `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
+
+9. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+   *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
+   items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
+   available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
+   bug build, but the tool build queue should occupy dev tools height + the same selector". Where:
+   devboard/hooks/lists.ts QUEUE_ROWS (4 for all three), components/QueueList.tsx, ToolsFold.tsx. Expected: Queue,
+   Bugs and Tools each have a Select in their title line, before ▲ ▼ (`4 ▾`, the board's own dropdown as in the
+   runner settings lines): 4, 6, 8, 10, all; Queue and Bugs start at 4. Tools has one more choice, "fit", and starts
+   there: as many rows as its In flight card beside it is tall, less its title line, never fewer than 4; narrow (one
+   over the other) fit is 4. No blank rows: a card is as tall as its items. ▲ ▼ show only when items are hidden; the
+   scroll (clampTop, the wheel, the keys) uses the chosen count. The pick is kept across board reloads ($.state).
+   Agreed text: "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]". Tests: fit beside an 8-line In flight
+   shows 7 rows and no ▲ ▼ with 6 items; 6 on Queue shows 6 and scrolls by them; narrow fit shows 4; the pick
+   survives a reload.
+
 
 ## Done
 

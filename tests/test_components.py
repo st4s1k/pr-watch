@@ -116,6 +116,41 @@ class Components(unittest.TestCase):
             urllib.request.urlopen(f"{self.base}/gallery?t=wrong", timeout=30)
         self.assertEqual(refused.exception.code, 403, "the token, as every page")
 
+    def test_the_theme_menu_and_settings_mode_have_their_accepted_look(self):
+        """Item: the theme menu and Settings' Mode match their accepted look (specs/themepick-accepted.png and
+        specs/themesettings-accepted.png; the maintainer, on the menu next to its mockup: "there's clearly a
+        difference"). In the gallery, in Spring Night as the pictures: the menu's swatch is 30×22 and a tile's 56×34;
+        each Mode group is one joined box, its modes filling it edge to edge (no padding inside), a full-height divider
+        before each but the first, the one in force in the theme's blue; the mockups' sizes."""
+        look = ("(() => { const css = e => getComputedStyle(e), box = e => e.getBoundingClientRect(), near = (a, b) => Math.abs(a - b) < 0.5;"
+                " const uniq = list => [...new Set(list.map(v => JSON.stringify(v)))].map(v => JSON.parse(v));"
+                " const blue = document.body.appendChild(Object.assign(document.createElement('i'), {style: 'background: var(--blue-bg); color: var(--blue)'}));"
+                " const groups = [...document.querySelectorAll('.gstate .tseg')], items = groups.flatMap(g => [...g.children]);"
+                " const lit = [...document.querySelectorAll('.gstate .tseg > .on')];"
+                " return {swatches: uniq([...document.querySelectorAll('.gstate .tsw')].map(s => Math.round(box(s).width) + 'x' + Math.round(box(s).height))),"
+                " groups: uniq(groups.map(g => { const r = box(g), top = r.top + g.clientTop, kids = [...g.children];"
+                "   return [kids.every(k => near(box(k).top, top) && near(box(k).height, r.height - 2 * g.clientTop))"
+                "     && near(kids.reduce((w, k) => w + box(k).width, 0), r.width - 2 * g.clientLeft),"
+                "     kids.map(k => css(k).borderLeftStyle + ' ' + css(k).borderLeftWidth).join(', '), css(g).padding, css(g).borderRadius]; })),"
+                " lit: lit.length > 0 && lit.every(k => css(k).backgroundColor === css(blue).backgroundColor && css(k).color === css(blue).color),"
+                " modes: uniq(items.map(k => [css(k).fontSize, css(k).padding, css(k).borderRadius])),"
+                " text: uniq([...document.querySelectorAll('.gstate .tm-tx')].map(t => [css(t.querySelector('b')).fontSize, css(t.querySelector('.hint')).fontSize]))}; })()")
+        shown = {}
+        for part in ("thememenu", "themetiles"):
+            page = self.page(f"/gallery?only={part}&theme=springnight", "document.querySelectorAll('.gstate').length > 0")
+            shown[part] = page.js(look)
+        self.assertEqual(shown["thememenu"]["swatches"], ["30x22"], "the menu's swatch: wide, its halves side by side")
+        self.assertEqual(shown["themetiles"]["swatches"], ["56x34"], "a tile's swatch")
+        for part, dividers in (("thememenu", ["none 0px, solid 1px, solid 1px", "none 0px"]),
+                               ("themetiles", ["none 0px, solid 1px, solid 1px"])):
+            with self.subTest(part=part):
+                self.assertEqual(sorted(shown[part]["groups"]), sorted([True, d, "0px", "7px"] for d in dividers),
+                                 "one joined box: its modes fill it, a full-height divider before each but the first")
+                self.assertTrue(shown[part]["lit"], "the mode in force: the theme's blue on its blue background")
+        self.assertEqual(shown["thememenu"]["modes"], [["12px", "3px 9px", "10px"]], "rounded inside the group, as the mockup")
+        self.assertEqual(shown["themetiles"]["modes"], [["12.5px", "4px 12px", "10px"]], "Settings' Mode, a little larger")
+        self.assertEqual(shown["thememenu"]["text"], [["13px", "11.5px"]], "a family's name and its hint")
+
     def test_the_model_rows_follow_their_own_width_not_the_window(self):
         """Settings' "Model per review" in a narrow box of a wide window (the gallery's frame, a sheet in a window of
         620 to 800 px): one column, no captions, as on a phone; with room, the label left and the lists in a row under

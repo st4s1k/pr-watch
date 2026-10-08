@@ -10,15 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **mock.py draws links and buttons unlike the app.** *(S · bug)* On 2026-10-08 the build of "My PRs' merged PRs use
-   the same one-line list as others' on All." found mockups/merged-mine/ unlike the page: blue titles, rows 40 px tall
-   instead of 32, a taller Clear all. Why: the page puts common.css inside `@layer base` (index.html's
-   `/*{{COMMON_CSS}}*/`), but mock.py (pictures/mock.py, `common` before `style`) puts it outside any layer, so its
-   `a` and `button` rules beat every component's. Expected: mock.py fills `/*{{COMMON_CSS}}*/` as the page does, the
-   tokens where the page puts them; a mockup of a part looks like the part. Test: a mock of ui/mergedlist/'s list:
-   its title's colour is `--text` and a line is as tall as on the page.
-
-2. **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* On 2026-10-08 the build of
+1. **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* On 2026-10-08 the build of
    "PR Watch keeps a log of what moved: merges, approvals, closed PRs, checks going red or green, your own PRs." was
    refused by ship.py. Its item names mockups/pulse only as the maintainer's choice of the pulse page, and says
    "Nothing visible yet": there is no built part to put next to the mockup. The build stopped with FAILED, its code
@@ -27,7 +19,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    says it shows nothing ("Nothing visible") ships without a picture; a look item still needs one. Tests: this item's
    text ships with no picture; an item that names a mockup and shows a part is still refused.
 
-3. **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* On
+2. **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* On
    2026-10-08 the queue runner's build stopped at 20:26 on "You've hit your session limit · resets 8:50pm
    (Europe/Chisinau)" and said "the same item again in 30 min", so it started again at 20:56, 6 min after the reset;
    the maintainer: "30 min?". Where: runner/ts/buildloop.ts LIMIT_WAIT (and doctor.ts LIMIT_WAIT, ship.ts's limited
@@ -36,7 +28,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in the message, or one more than 5 h away: 30 min as today. Tests: "resets 8:50pm (Europe/Chisinau)" at 20:26
    waits until 20:51; a reset time past midnight; a message with no time waits 30 min.
 
-4. **shoot.py --scan stops on a colour from color-mix().** *(S · bug)* On 2026-10-08 the build of "One look across the
+3. **shoot.py --scan stops on a colour from color-mix().** *(S · bug)* On 2026-10-08 the build of "One look across the
    app: each section one surface, PRs as rows, slim switches." ran `pictures/shoot.py --scan` in Light and Spring
    Night. It stopped with "TypeError: Cannot read properties of null (reading '0')". Why: SCAN_JS's `parse()` reads
    only `rgb()` and `rgba()`, and Chrome reports a `color-mix()` as `color(srgb 0.9 0.9 0.9)`: the new look's title
@@ -44,7 +36,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    cannot read is skipped and never stops the scan. The build ran a fixed copy from its own scratch folder. Test: a
    page whose text colour is a `color-mix()` scans and gets its contrast.
 
-5. **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* On 2026-10-08 at 23:56 the
+4. **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* On 2026-10-08 at 23:56 the
    queue runner stopped with "no progress on "One look across the app: …" twice: stopping". That item is built in
    five parts: part 1 shipped in v1.122.4 and part 2 in v1.122.13, so it did progress. Why: tries() in
    runner/ts/pass.ts counts the builds in a row by the item's title (inbox.ts firstItem()), and every part has the
@@ -54,7 +46,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in toolsloop.ts. Tests: three builds of one title whose text changes each time never stop; three with the same
    text stop as today.
 
-6. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+5. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -70,14 +62,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-7. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
+6. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
    "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
    `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
    denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
    `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
    ls-files -s runner/ship.py` says 100755.
 
-8. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
+7. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
    "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
    four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
    rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
@@ -86,7 +78,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
    `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
 
-9. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+8. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -101,6 +93,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    shows 7 rows and no ▲ ▼ with 6 items; 6 on Queue shows 6 and scrolls by them; narrow fit shows 4; the pick
    survives a reload.
 
+
+## Waiting for the maintainer
+
+- **mock.py draws links and buttons unlike the app.** *(S · bug)* Parked by the tools runner on 2026-10-09 00:36: it
+  clashes with main (pictures/mock.py): rebase it by hand. Its branch: tools/mock-py-draws-links-and-buttons-unlike-t
+  (git -C ~/Workspace/pr-watch-tools log -p main..tools/mock-py-draws-links-and-buttons-unlike-t). Back into the Queue
+  by hand once settled. The item: On 2026-10-08 the build of "My PRs' merged PRs use the same one-line list as others'
+  on All." found mockups/merged-mine/ unlike the page: blue titles, rows 40 px tall instead of 32, a taller Clear all.
+  Why: the page puts common.css inside `@layer base` (index.html's `/*{{COMMON_CSS}}*/`), but mock.py (pictures/mock.py,
+  `common` before `style`) puts it outside any layer, so its `a` and `button` rules beat every component's. Expected:
+  mock.py fills `/*{{COMMON_CSS}}*/` as the page does, the tokens where the page puts them; a mockup of a part looks
+  like the part. Test: a mock of ui/mergedlist/'s list: its title's colour is `--text` and a line is as tall as on the
+  page.
 
 ## Done
 

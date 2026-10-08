@@ -88,9 +88,17 @@ export function runInto(log, cmd, args, how) {
 
 const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on
 
+const GIT = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
+
 // git -C <folder> <args>: what it printed, kept (a file's whole text too)
-export const git = (folder, ...args) =>
-  spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+export const git = (folder, ...args) => spawnSync('git', ['-C', folder, ...args], GIT)
+
+// The same git, killed after <seconds>: an error saying so (the parse check's reads: a check that never stalls)
+export const gitWithin = (seconds, folder, ...args) => {
+  const ran = spawnSync('git', ['-C', folder, ...args], { ...GIT, timeout: seconds * 1000, killSignal: 'SIGKILL' })
+  if (ran.error?.code === 'ETIMEDOUT') throw new Error(`git ${args.join(' ')} timed out after ${seconds} s`)
+  return ran
+}
 
 // The same git, what it says on the tmux pane without the SSH warnings (it was common.sh's quiet_git); true when it
 // went well

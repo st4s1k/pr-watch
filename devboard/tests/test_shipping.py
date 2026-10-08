@@ -1,13 +1,13 @@
 """The shipping from run-queue.sh (ship, park, push) and the parts replay and fix-tree, run by node
 (runner/ts/ship.ts and the parts it calls, the real world in shipworld.mjs) on real git: a built item that parses is
-pushed, released and marked shipped; one that does not gets one fix session in ../pr-watch-fix; still failing, it is
-parked with its base's queue changes; a main that moved is replayed over, a clash settled by one rebase session, which
-starts even when Stop now came after the push took the ship lock; park by hand with no build, a park's base queue
-change there already or clashing, the bug runner's folders, a renamed item found by the title its build started with,
-a build whose item nothing matches parked under its title; the next item moved onto a fixed one; the fix folder made
-clean; node dying in a session ships nothing. The parts themselves, on made-up worlds: runner/ts/tests/ship.test.mjs
-and its neighbours. Everything in a temp HOME (test_toolsrunner.Home): a bare origin, a clone at ~/Workspace/pr-watch,
-a fake bin/release.sh, a fake claude; never the live state/ or a real GitHub.
+pushed, released and marked shipped, a 700 KB script too; one that does not gets one fix session in ../pr-watch-fix;
+still failing, it is parked with its base's queue changes; a main that moved is replayed over, a clash settled by one
+rebase session, which starts even when Stop now came after the push took the ship lock; park by hand with no build, a
+park's base queue change there already or clashing, the bug runner's folders, a renamed item found by the title its
+build started with, a build whose item nothing matches parked under its title; the next item moved onto a fixed one;
+the fix folder made clean; node dying in a session ships nothing. The parts themselves, on made-up worlds:
+runner/ts/tests/ship.test.mjs and its neighbours. Everything in a temp HOME (test_toolsrunner.Home): a bare origin, a
+clone at ~/Workspace/pr-watch, a fake bin/release.sh, a fake claude; never the live state/ or a real GitHub.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -154,6 +154,12 @@ class Shipping(ShipHome):
         self.assertRegex(log, SAID + r"  released v1\.3\.0\n")
         self.assertEqual(self.sessions(), [])
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".ship.lock")))
+
+    def test_a_build_with_a_700_kb_script_parses_and_ships(self):
+        sha = self.commit({"big.py": 'x = "some words here"\n' * 32000, "big.sh": 'echo "some words here"\n' * 32000})
+        self.assertIn("rc=0", self.queue("ship", sha))
+        self.assertEqual(self.main(), sha)
+        self.assertRegex(self.log(), SAID + rf"  {sha[:7]} parses \(the tests job tests its release\)\n")
 
     def test_a_build_that_does_not_parse_gets_one_fix_session_then_ships(self):
         sha = self.commit({"bad.py": "def (\n"})

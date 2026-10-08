@@ -12,6 +12,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import passfolder  # noqa: E402
 import prwatch  # noqa: E402
 
 ARTIFACT = re.compile(r"[\w][\w .-]*")                 # an artifact's name: a folder of the session's own
@@ -82,8 +83,7 @@ RUNS = {"conflict": conflict, "checks": checks}      # each kind: its commands' 
 
 def folder(config, repo, number, session):
     """The folder a failing-check pass works in: its own copy of pr-watch's clone, or the clone; never yours."""
-    record = background.load(background.home(config, "sessions.json"), {}).get(
-        background.session_name(repo["name"], number)) or {}
-    found = background.folder_of(config, record) if record.get("session") == session and record.get("checks") else None
+    record = passfolder.record_of(config, repo, number, session)
+    found = background.folder_of(config, record) if record.get("checks") else None
     return found if found and found != repo.get("folder") else os.path.join(config["state_dir"], "checkouts",
                                                                            repo["name"])

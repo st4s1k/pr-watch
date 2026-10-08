@@ -392,6 +392,20 @@ class KeepsReview(unittest.TestCase):
         self.assertEqual((record["head"], record["carried"]["from"], record["carried"]["base"],
                           record["carried"]["main"]), (new, old, "below", moved))
 
+    def test_self_start_says_its_folder_holds_the_prs_files(self):
+        """Errors record 5ab320190780: nothing told a pass whether its folder's files were the PR's."""
+        self.box.git(self.mine, "fetch", "-q", "origin", "feature")
+        self.box.git(self.mine, "checkout", "-q", "--detach", self.head)
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-199": {"name": "pr-watch-api-199", "repo": "api", "pr": 199, "private": True,
+                                            "session": "session-a", "where": self.mine}}, out)
+        started = self.box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py"), "self-start", "api",
+                                "199", "session-a"])
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        self.assertIn(f"folder: {self.mine}, at the PR's head {self.head[:7]}, so Read and Grep there show the PR's "
+                      "files\n", started.stdout)
+
     def test_self_start_keeps_the_base_commit_the_review_reads_against(self):
         main = self.box.git(self.remote, "rev-parse", "main")
         self.box.repo("acme/api", lambda d: self.pr(d).update(baseRefOid=main))

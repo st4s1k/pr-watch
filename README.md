@@ -2,7 +2,7 @@
 
 **Your team's pull requests, watched from your Mac — so reviews start on time and nothing merges on stale checks.**
 
-![The dashboard in each theme: Light, Ocean Breeze, Spring, Spring Night, Steampunk, Dark and Cosmic](docs/using/themes/themes.png)
+![The dashboard in each theme: Light, GitHub Light, Ocean Breeze, Spring, Spring Night, Steampunk, GitHub Dark, Dark and Cosmic](docs/using/themes/themes.png)
 
 - **Watches** every repo you list, every minute (or only when you press **Check now**), even with no app open.
 - **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens it.
@@ -14,7 +14,7 @@
   status on GitHub does; your own PRs' private reviews too. A card shows its review's stages on one line: Next
   check, Queue, Get code, Review (its ring cut in the review's steps), Result. Turning Auto review on checks at once.
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.
-- **Looks the way you like**: seven themes, or Auto to follow macOS.
+- **Looks the way you like**: nine themes in six families, GitHub's own colours among them; Auto follows macOS.
 
 ## Install
 

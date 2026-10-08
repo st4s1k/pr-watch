@@ -18,10 +18,12 @@ PY=/usr/bin/python3
 W=1240; H=900                                          # one shot, and the whole picture
 # id|label|label style, left to right. A new theme is one more line; the slices share the width evenly.
 THEMES='light|Light|background: #ffffff; color: #16181d; box-shadow: 0 0 0 1px #e3e6ea, 0 6px 20px rgba(0,0,0,.14);
+githublight|GitHub Light|background: #1a7f37; color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 6px 20px rgba(26,127,55,.35);
 ocean|Ocean Breeze|background: linear-gradient(135deg, #0077b8, #1d63ed); color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 6px 22px rgba(0,98,160,.35);
 spring|Spring|background: linear-gradient(135deg, #6db33f, #5fa134); color: #0d1a08; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 6px 20px rgba(95,161,52,.35);
 springnight|Spring Night|background: #23292d; color: #e8eded; box-shadow: 0 0 0 1.5px #6db33f, 0 6px 20px rgba(0,0,0,.45);
 steampunk|Steampunk|background: linear-gradient(135deg, #343c40, #2a3135); color: #e6ecef; box-shadow: 0 0 0 1.5px #d89841, 0 6px 20px rgba(0,0,0,.5);
+githubdark|GitHub Dark|background: #151b23; color: #f0f6fc; box-shadow: 0 0 0 1.5px #4493f8, 0 6px 20px rgba(0,0,0,.45);
 dark|Dark|background: #171a21; color: #e7e9ee; box-shadow: 0 0 0 1px #343a46, 0 6px 20px rgba(0,0,0,.4);
 cosmic|Cosmic|background: linear-gradient(135deg, #5b63c9, #715cb4); color: #ffffff; box-shadow: 0 0 0 1px rgba(214,218,255,.35), 0 6px 24px rgba(91,99,201,.4);'
 
@@ -59,15 +61,16 @@ top = [100 * k / n + slant / 2 for k in range(n + 1)]
 bottom = [100 * k / n - slant / 2 for k in range(n + 1)]
 top[0] = bottom[0] = 0; top[n] = bottom[n] = 100
 label_y = (height - 42) / height                       # where the labels sit, as a share of the height
+size, pad = (15, "9px 16px") if n <= 7 else (13, "7px 12px")   # more slices, narrower: smaller labels keep apart
 print(f"""<!DOCTYPE html>
 <meta charset="utf-8">
 <style>
 html, body {{ margin: 0; background: #121428; }}
 .stage {{ position: relative; width: {width}px; height: {height}px; overflow: hidden;
-  font: 650 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }}
+  font: 650 {size}px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }}
 .stage img {{ position: absolute; inset: 0; width: {width}px; height: {height}px; }}
 .over {{ position: absolute; inset: 0; filter: drop-shadow(4px 0 12px rgba(0,0,0,.13)); }}
-.label {{ position: absolute; bottom: 24px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px;
+.label {{ position: absolute; bottom: 24px; transform: translateX(-50%); padding: {pad}; border-radius: 999px;
   letter-spacing: -.005em; white-space: nowrap; }}
 </style>
 <div class="stage">""")

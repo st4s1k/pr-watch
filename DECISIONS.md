@@ -1241,18 +1241,28 @@ shipped is in `CHANGELOG.md`.
   a window about 1000 px wide with half the header row empty: "why is buy me a coffee button small? doesn't it have
   enough space?".
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each
-  slice lay on the next. Slices: Light, Ocean Breeze, Spring, Spring Night, Steampunk, Dark, Cosmic.
-- **Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night, and Auto** (the default; follows
-  the OS between Light and Dark). Ocean Breeze is the light blue one, Cosmic the calm night-blue one with a hint of
-  violet and faint stars, Steampunk the dark one in metals: steel, brass, copper and verdigris on gunmetal. Spring
-  and Spring Night take the Spring Boot green (from spring.io, tuned to the contrast checks) onto a light page and a
-  night-grey one; the queue item left the name to the build, which took the short one.
+  slice lay on the next. Slices: Light, GitHub Light, Ocean Breeze, Spring, Spring Night, Steampunk, GitHub Dark, Dark,
+  Cosmic.
+- **Themes come in families, each with Light, Dark and Auto where it has them.** Plain (Light, Dark), GitHub
+  (GitHub Light, GitHub Dark), Spring (Light = Spring, Dark = Spring Night), Ocean Breeze (light only), Cosmic and
+  Steampunk (dark only). A family with both modes has Auto: its Light by day, its Dark by night, as macOS switches.
+  Plain · Auto is the default; ui.json keeps "auto" and the old ids as they are. GitHub takes GitHub's own Primer
+  colours (canvas, text, accent, success, attention, danger; its green buttons), tuned to the contrast checks. Ocean
+  Breeze is the light blue one, Cosmic the calm night-blue one with a hint of violet and faint stars, Steampunk the
+  dark one in metals: steel, brass, copper and verdigris on gunmetal. Spring and Spring Night take the Spring Boot
+  green (from spring.io, tuned to the contrast checks) onto a light page and a night-grey one; the queue item left the
+  name to the build, which took the short one.
   Why Cosmic: it was Cosmic Purple, too saturated for the maintainer ("cosmos is milder"); a theme's name promises
   no colour, so its colours can change without a rename.
-- **The theme picker has two groups: Default (Auto, Light, Dark) and Colour themes** (Ocean Breeze, Cosmic,
-  Steampunk, Spring, Spring Night, and every later one).
-  Why: the plain vs colourful split the maintainer asked for, in words people know from Discord ("Default Themes" /
-  "Color Themes"); a new theme always has an obvious place.
+  Why families: the maintainer: "add a github theme ... and segregate colored themes by dark and light, or maybe have
+  them in the picker same row, for the same theme with different modes".
+- **The theme pickers show one row of families.** The header's menu: one row per family, its swatch, name and hint,
+  and its Light · Dark · Auto buttons on the row, only the modes it has. Settings → General: one row of family tiles (a
+  swatch split light | dark when it has both, a ring on the chosen one, names wrap, never cut), and under them one Mode
+  control for the chosen family, its missing modes greyed with why ("Cosmic is dark only"). Another family keeps the
+  mode in force when it has it, else takes its first. The page grew by about 12 KB for them (`dashboard_bytes` raised).
+  Why: the maintainer picked mockup B (`specs/themepick-accepted.png`), then for Settings: "figure out an elegant
+  solution ... don't take too much vertical space, don't stack them vertically" (`specs/themesettings-accepted.png`).
 - **The theme is kept by pr-watch, in `<state_dir>/ui.json`, not by the browser and not in config.json.** The
   server puts it into every page before it paints; the browser's storage is only a copy; `?theme=` shows one
   without keeping it. A start takes its last port back (it waits up to 3 s for it).

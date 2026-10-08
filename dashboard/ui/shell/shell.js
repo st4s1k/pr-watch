@@ -23,7 +23,7 @@ const pageShell = (() => {
       <button class="coffee" id="coffeeBtn" hidden></button>
       <div class="themepick">
         <button class="gear themebtn" id="themeBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu"></button>
-        <div class="menu" id="themeMenu" role="menu" aria-label="Theme" hidden></div>
+        <div class="menu thememenu" id="themeMenu" role="menu" aria-label="Theme" hidden></div>
       </div>
       <span class="bellbox" id="bellBox"></span>
       <button class="gear" id="gearBtn" title="Settings: everything in config.json" aria-label="Settings">⚙</button>

@@ -40,9 +40,9 @@ STORAGE_OFF = ("Object.defineProperty(window, 'localStorage', {configurable: tru
 # ---------- colours: every theme readable ----------
 
 def themes():
-    """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "ocean": ..., "cosmic": ...,
-    "steampunk": ..., "spring": ..., "springnight": ...}, from the blocks that follow a "/* theme: <name> */"
-    comment in ui/tokens.css."""
+    """{"light": {"--bg": "#f4f5f7", ...}, "dark (auto)": ..., "dark": ..., "githublight": ..., "githubdark": ...,
+    "ocean": ..., "cosmic": ..., "steampunk": ..., "spring": ..., "springnight": ...}, from the blocks that follow a
+    "/* theme: <name> */" comment in ui/tokens.css."""
     with open(TOKENS) as source:
         text = source.read()
     found = {}
@@ -148,8 +148,10 @@ def pixel(page, x, y):
     return "#" + zlib.decompress(data)[1:4].hex()        # the filter byte, then the pixel: no filter changes a lone one
 
 
-# every theme but Auto, in the picker's order
-THEMES = ("light", "dark", "ocean", "cosmic", "steampunk", "spring", "springnight")
+# every theme with colours of its own (an Auto shows its family's Light or Dark), in the pickers' order
+THEMES = ("light", "dark", "githublight", "githubdark", "spring", "springnight", "ocean", "cosmic", "steampunk")
+AUTOS = {"auto": ("light", "dark"), "githubauto": ("githublight", "githubdark"), "springauto": ("spring", "springnight")}
+OLD_THEMES = ("auto", "light", "dark", "ocean", "cosmic", "steampunk", "spring", "springnight")   # kept in ui.json before families
 READ_FAILED = " state.repos = state.repos.map(r => Object.assign({}, r, {error: 'HTTP 500'}));"   # the check read no repo
 NEAR = r"(?:yesterday |tomorrow )?\d\d:\d\d"          # a time minutes ago or ahead: its day said near midnight
 
@@ -188,20 +190,31 @@ class Colours(unittest.TestCase):
                 with self.subTest(theme=name, pair=f"--focus on {background}"):
                     self.assertGreaterEqual(contrast(tokens["--focus"], tokens[background]), 3)
 
-    def test_every_theme_has_its_icon_and_swatch(self):
-        """The header's theme button shows the theme's icon, the picker its swatch: one of each for every theme."""
-        with open(os.path.join(REPO, "dashboard", "common.js")) as source:
+    def test_every_theme_has_its_family_icon_and_swatch(self):
+        """Every theme belongs to a family and has a mode; a family with Light and Dark has Auto too, one with one
+        mode has no Auto. The header's button shows the theme's icon (else its family's), the pickers its swatch."""
+        with open(os.path.join(REPO, "dashboard", "theme.js")) as source:
             script = source.read()
-        with open(os.path.join(REPO, "dashboard", "index.html")) as source:
-            page = source.read()
-        themes_list = re.search(r"const THEMES = \[(.*?)\n\];", script, re.S).group(1)
-        listed = re.findall(r'\{id: "([a-z]+)", name:', themes_list)
-        self.assertEqual(listed, ["auto"] + [theme for theme in THEMES])
+        with open(TOKENS) as source:
+            tokens = source.read()
+        listed = re.findall(r'\{id: "([a-z]+)", name: "[^"]+", family: "([a-z]+)", mode: "(light|dark|auto)"\}',
+                            re.search(r"const THEMES = \[(.*?)\n\];", script, re.S).group(1))
+        families = re.findall(r'\{id: "([a-z]+)", name:', re.search(r"const THEME_FAMILIES = \[(.*?)\n\];", script, re.S).group(1))
+        self.assertEqual(families, ["plain", "github", "spring", "ocean", "cosmic", "steampunk"])
+        self.assertEqual(sorted(theme for theme, _, mode in listed if mode != "auto"), sorted(THEMES))
+        self.assertEqual({theme: (family, mode) for theme, family, mode in listed if mode == "auto"},
+                         {theme: (family, "auto") for theme, family in (("auto", "plain"), ("githubauto", "github"),
+                                                                        ("springauto", "spring"))})
+        for family in families:
+            modes = [mode for _, of, mode in listed if of == family]
+            with self.subTest(family=family):
+                self.assertIn(modes, (["light", "dark", "auto"], ["light"], ["dark"]))
         icons = re.search(r"const THEME_ICON = \{(.*?)\n\};", script, re.S).group(1)
-        for theme in listed:
+        for theme, family, mode in listed:
             with self.subTest(theme=theme):
-                self.assertRegex(icons, rf"\n  {theme}: '<svg ")
-                self.assertRegex(page, rf"\.sw-{theme} \{{ background: ")
+                self.assertTrue(re.search(rf"\n  {theme}: '<svg ", icons) or re.search(rf"\n  {family}: '<svg ", icons))
+                if mode != "auto":
+                    self.assertRegex(tokens, rf"--sw-{theme}: ")
 
     def page_is_readable(self, name):
         """A theme that paints its own page: section titles, muted lines, links and "your turn" sit on it, so each
@@ -4705,15 +4718,16 @@ class Pages(unittest.TestCase):
     def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
         page = self.page()
         bg = "getComputedStyle(document.body).backgroundColor"
-        self.assertEqual(page.js("document.documentElement.dataset.theme"), "auto")
-        page.dark(False)
+        self.assertEqual(page.js("themeChoice()"), "auto", "Plain · Auto: the default")
+        page.dark(False)                                  # macOS's switch reaches the page at its next frame
+        page.wait("document.documentElement.dataset.theme === 'light'")
         self.assertEqual(page.js(bg), "rgb(244, 245, 247)")
         page.dark(True)
+        page.wait("document.documentElement.dataset.theme === 'dark'")
         self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
-        page.click("#themeBtn")                           # the header menu: two headings, each group's themes under it
-        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu .menuhead, #themeMenu [role=menuitemradio] b')].map(e => e.textContent)"),
-                         ["Default", "Auto", "Light", "Dark", "Colour themes", "Ocean Breeze", "Cosmic", "Steampunk", "Spring",
-                          "Spring Night"])
+        page.click("#themeBtn")                           # the header menu: one row per family
+        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu .tm-tx b')].map(e => e.textContent)"),
+                         ["Plain", "GitHub", "Spring", "Ocean Breeze", "Cosmic", "Steampunk"])
         picked = "[document.getElementById('themeMenu').hidden, document.documentElement.dataset.theme," \
                  " [...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick)," \
                  " document.activeElement.dataset.themePick]"
@@ -4730,9 +4744,11 @@ class Pages(unittest.TestCase):
         page.key("Escape", 27)                            # Escape closes it and gives the focus back to the button
         self.assertTrue(page.js("document.getElementById('themeMenu').hidden"))
         self.assertEqual(page.js("document.activeElement.id"), "themeBtn")
-        page.click("#gearBtn")                            # the same choice in Settings
-        page.wait("document.querySelector('#themeRadios input[value=\"cosmic\"]').checked")
-        page.click('#themeRadios input[value="light"]')
+        page.click("#gearBtn")                            # the same choice in Settings: the family's tile, its mode
+        page.wait("document.querySelector('#themeRadios input[name=themefamily][value=\"cosmic\"]').checked")
+        page.click('#themeRadios input[name=themefamily][value="plain"]')   # Cosmic's Dark carries over
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")
+        page.click('#themeRadios input[name=thememode][value="light"]')
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "light")
         self.assertEqual(page.js("document.querySelector('#themeMenu [aria-checked=\"true\"]').dataset.themePick"), "light")
         page.dark(True)
@@ -4748,50 +4764,132 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.ui(), {"theme": "light"})
         self.assertEqual(page.errors(), [])
 
-    def test_the_theme_picker_has_two_groups_and_the_arrows_cross_them(self):
+    def test_the_theme_menu_has_a_row_per_family_with_its_modes_and_the_arrows_cross_them(self):
         page = self.page(f"{self.url}&theme=dark")
-        page.click("#themeBtn")                           # the menu holds two groups, each named by its heading
+        page.click("#themeBtn")                           # a row per family, named; only the modes it has
         self.assertEqual(page.js("[...document.getElementById('themeMenu').children].map(g => [g.getAttribute('role'),"
                                  " document.getElementById(g.getAttribute('aria-labelledby')).textContent,"
-                                 " [...g.querySelectorAll('[role=menuitemradio] b')].map(b => b.textContent)])"),
-                         [["group", "Default", ["Auto", "Light", "Dark"]],
-                          ["group", "Colour themes", ["Ocean Breeze", "Cosmic", "Steampunk", "Spring", "Spring Night"]]])
-        heads = page.js("[...document.querySelectorAll('#themeMenu .menuhead')].map(h => [h.textContent,"
-                        " h.matches('button, a[href], input, [role], [tabindex]') || (h.focus(), document.activeElement === h),"
-                        " h.getClientRects().length > 0])")
-        self.assertEqual(heads, [["Default", False, True], ["Colour themes", False, True]], "shown, not items, no focus")
+                                 " [...g.querySelectorAll('[role=menuitemradio]')].map(b => b.textContent)])"),
+                         [["group", "Plain", ["Light", "Dark", "Auto"]], ["group", "GitHub", ["Light", "Dark", "Auto"]],
+                          ["group", "Spring", ["Light", "Dark", "Auto"]], ["group", "Ocean Breeze", ["Light"]],
+                          ["group", "Cosmic", ["Dark"]], ["group", "Steampunk", ["Dark"]]])
         self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu button, #themeMenu a[href], #themeMenu input,"
                                  " #themeMenu [tabindex]')].map(e => e.dataset.themePick)"),
-                         ["auto", "light", "dark", "ocean", "cosmic", "steampunk", "spring", "springnight"],
-                         "only the themes can take the focus")
+                         ["light", "dark", "auto", "githublight", "githubdark", "githubauto", "spring", "springnight",
+                          "springauto", "ocean", "cosmic", "steampunk"], "only the modes can take the focus")
         self.assertEqual(page.js("document.activeElement.dataset.themePick"), "dark", "the current theme has the focus")
-        self.assertEqual(page.js("[...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick)"),
-                         ["dark"])
+        self.assertEqual(page.js("[[...document.querySelectorAll('#themeMenu [aria-checked=true]')].map(b => b.dataset.themePick),"
+                                 " [...document.querySelectorAll('#themeMenu .tm-row.on b')].map(b => b.textContent)]"),
+                         [["dark"], ["Plain"]])
+        self.assertEqual(page.js("['springnight', 'springauto', 'githubauto'].map(id => {"   # its word is its name
+                                 " const b = document.querySelector(`#themeMenu [data-theme-pick=\"${id}\"]`);"
+                                 " return [b.textContent, b.hasAttribute('aria-label'), b.title]; })"),
+                         [["Dark", False, "Spring Night"],
+                          ["Auto", False, "Auto: Spring by day, Spring Night by night, as macOS"],
+                          ["Auto", False, "Auto: GitHub Light by day, GitHub Dark by night, as macOS"]])
         moves = []
-        for name, code in (("ArrowDown", 40), ("ArrowUp", 38), ("End", 35), ("ArrowDown", 40), ("ArrowUp", 38), ("Home", 36)):
+        for name, code in (("ArrowDown", 40), ("ArrowDown", 40), ("ArrowDown", 40), ("ArrowDown", 40), ("ArrowRight", 39),
+                           ("ArrowRight", 39), ("ArrowLeft", 37), ("ArrowDown", 40), ("ArrowUp", 38), ("Home", 36),
+                           ("End", 35)):
             page.key(name, code)
             moves.append(page.js("document.activeElement.dataset.themePick"))
-        self.assertEqual(moves, ["ocean", "dark", "springnight", "auto", "springnight", "auto"],
-                         "over the headings, round the ends")
+        self.assertEqual(moves, ["githubdark", "springnight", "ocean", "cosmic", "steampunk", "light", "steampunk", "dark",
+                                 "steampunk", "light", "steampunk"],
+                         "down keeps the mode where the row has it, else its first; round the ends")
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark", "moving picks nothing")
         page.key("Escape", 27)
-        page.click("#gearBtn")                            # Settings: a label above each row, still one radio group
-        page.wait("cfgLoaded && document.querySelector('#themeRadios input[value=\"dark\"]').checked")
-        rows = page.js("[...document.querySelectorAll('#themeRadios .themes')].map(r => [r.previousElementSibling.className,"
-                       " r.previousElementSibling.textContent, [...r.querySelectorAll('input')].map(i => i.value),"
-                       " new Set([...r.children].map(l => l.getBoundingClientRect().top)).size,"
-                       " r.previousElementSibling.getBoundingClientRect().bottom <= r.getBoundingClientRect().top])")
-        self.assertEqual(rows, [["themegroup", "Default", ["auto", "light", "dark"], 1, True],
-                                ["themegroup", "Colour themes", ["ocean", "cosmic", "steampunk", "spring", "springnight"], 2,
-                                 True]])
-        self.assertEqual(page.js("document.querySelectorAll('#settings [role=radiogroup]:not(.presets)').length"), 1)
-        self.assertEqual(page.js("[...new Set([...document.querySelectorAll('#themeRadios input')].map(i => i.name))]"), ["theme"])
-        page.js("document.querySelector('#themeRadios input[value=\"dark\"]').focus()")
-        page.key("ArrowRight", 39)                        # from the end of Default to the first colour theme
+        page.click("#gearBtn")                            # Settings: one row of family tiles, one Mode under them
+        page.wait("cfgLoaded && document.querySelector('#themeRadios input[name=themefamily][value=\"plain\"]').checked")
+        tiles = "[[...document.querySelectorAll('#themeRadios .tt-tile')].map(t => t.textContent.trim()), new Set([...document" \
+                ".querySelectorAll('#themeRadios .tt-tile')].map(t => t.getBoundingClientRect().top)).size]"
+        self.assertEqual(page.js(tiles), [["Plain", "GitHub", "Spring", "Ocean Breeze", "Cosmic", "Steampunk"], 1])
+        mode = "[[...document.querySelectorAll('#themeRadios input[name=thememode]')].map(i => [i.value, i.checked, i.disabled])," \
+               " document.getElementById('themeModeNote').textContent]"
+        self.assertEqual(page.js(mode), [[["light", False, False], ["dark", True, False], ["auto", False, False]], ""])
+        page.click('#themeRadios input[name=themefamily][value="cosmic"]')   # a family of one mode: the others greyed, why
+        self.assertEqual(page.js(mode), [[["light", False, True], ["dark", True, False], ["auto", False, True]],
+                                         "Cosmic is dark only"])
+        self.assertEqual(page.js("document.querySelector('#themeRadios input[value=light]').parentElement.title"),
+                         "Cosmic is dark only")
+        page.click('#themeRadios input[name=themefamily][value="spring"]')   # Dark carries over: Spring Night
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "springnight")
+        page.click('#themeRadios input[name=thememode][value="auto"]')
+        self.assertEqual(page.js(mode), [[["light", False, False], ["dark", False, False], ["auto", True, False]],
+                                         "Auto: Spring by day, Spring Night by night, as macOS"])
+        self.assertEqual(page.js("[themeChoice(), document.querySelector('#themeMenu [aria-checked=true]').dataset.themePick]"),
+                         ["springauto", "springauto"])
+        page.js("document.querySelector('#themeRadios input[name=themefamily][value=\"spring\"]').focus()")
+        page.key("ArrowRight", 39)                        # the arrows go over the tiles: Ocean Breeze has no Auto, so Light
         page.wait("document.documentElement.dataset.theme === 'ocean'")
-        self.assertEqual(page.js("document.activeElement.value"), "ocean")
-        page.key("ArrowLeft", 37)
-        page.wait("document.documentElement.dataset.theme === 'dark'")
-        self.assertEqual(page.js("document.activeElement.value"), "dark")
+        self.assertEqual(page.js("[document.activeElement.value, themeChoice()]"), ["ocean", "ocean"])
+        self.assertEqual(page.errors(), [])
+
+    def test_each_family_auto_follows_macos(self):
+        """A family with Light and Dark has Auto: its Light by day, its Dark by night, as macOS switches; the page's
+        colours follow without a reload."""
+        page = self.page()
+        bg = "getComputedStyle(document.body).backgroundColor"
+        token = "getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()"
+        found = themes()
+        for auto, (light, dark) in AUTOS.items():
+            with self.subTest(theme=auto):
+                page.dark(False)
+                page.js(f"pickTheme({auto!r}); 0")
+                page.wait(f"document.documentElement.dataset.theme === {light!r}")
+                self.assertEqual(page.js(token), found[light]["--bg"])
+                page.dark(True)                           # macOS's switch reaches the page at its next frame
+                page.wait(f"document.documentElement.dataset.theme === {dark!r}")
+                self.assertEqual(page.js(f"[{token}, themeChoice()]"), [found[dark]["--bg"], auto])
+                self.assertNotEqual(page.js(bg), "rgba(0, 0, 0, 0)")
+        page.dark(False)
+        page.js("pickTheme('springnight'); 0")            # not an Auto: it stays as it is
+        page.dark(True)
+        page.dark(False)
+        page.js("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")   # both switches seen
+        self.assertEqual(page.js("document.documentElement.dataset.theme"), "springnight")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_theme_kept_before_the_families_still_loads(self):
+        """ui.json keeps "auto" and the old ids as they are: each shows, and both pickers light it."""
+        for theme in OLD_THEMES:
+            with self.subTest(theme=theme):
+                with open(os.path.join(self.box.state, "ui.json"), "w") as out:
+                    json.dump({"theme": theme}, out)
+                page = self.page()
+                self.assertEqual(page.js("[themeChoice(), document.documentElement.dataset.theme === themeShown(themeChoice()),"
+                                         " document.querySelector('#themeMenu [aria-checked=true]').dataset.themePick,"
+                                         " document.querySelector('#themeRadios input[name=themefamily]:checked').value]"),
+                                 [theme, True, theme, page.js(f"themeFamilyOf({theme!r}).id")])
+                self.assertEqual(page.errors(), [])
+                page.close()
+
+    def test_the_theme_menu_fits_a_phone(self):
+        """At 390 px the menu takes the header's width under it: inside the window, nothing scrolls sideways, and the
+        modes of every row are in view."""
+        page = self.page()
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True})
+        page.click("#themeBtn")
+        page.wait("!document.getElementById('themeMenu').hidden")
+        inside = page.js("(r => [r.left >= 0, r.right <= innerWidth, document.documentElement.scrollWidth <= innerWidth,"
+                         " [...document.querySelectorAll('#themeMenu [role=menuitemradio]')].every(b => { const m = b"
+                         ".getBoundingClientRect(); return m.left >= r.left && m.right <= r.right; })])"
+                         "(document.getElementById('themeMenu').getBoundingClientRect())")
+        self.assertEqual(inside, [True, True, True, True])
+        self.assertEqual(page.errors(), [])
+
+    def test_no_theme_tile_name_is_cut_at_600_px(self):
+        page = self.page()
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 600, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.click("#gearBtn")
+        page.wait("cfgLoaded && document.querySelectorAll('#themeRadios .tt-tile').length === 6")
+        page.js("showSection('general', true); 0")
+        names = page.js("[...document.querySelectorAll('#themeRadios .tt-name')].map(n => { const t = n.closest('.tt-tile')"
+                        ".getBoundingClientRect(), r = n.getBoundingClientRect(), line = parseFloat(getComputedStyle(n).lineHeight);"
+                        " return [n.textContent, n.scrollWidth <= n.clientWidth + 1, r.left >= t.left && r.right <= t.right,"
+                        " Math.round(r.height / line) <= n.textContent.split(' ').length]; })")
+        self.assertEqual(names, [[name, True, True, True] for name in
+                                 ("Plain", "GitHub", "Spring", "Ocean Breeze", "Cosmic", "Steampunk")],
+                         "inside its tile, never wider, a line break only between words")
         self.assertEqual(page.errors(), [])
 
     def band_is_readable(self, page):
@@ -6135,7 +6233,7 @@ class Pages(unittest.TestCase):
     def test_the_pages_work_with_browser_storage_off(self):
         page = self.page(before=STORAGE_OFF)
         self.assertEqual(page.js("(() => { try { localStorage; return 'reachable'; } catch (e) { return 'throws'; } })()"), "throws")
-        self.assertEqual(page.js("document.documentElement.dataset.theme"), "auto")
+        self.assertEqual(page.js("[themeChoice(), document.documentElement.dataset.theme === themeShown('auto')]"), ["auto", True])
         page.click("#themeBtn")
         page.click('#themeMenu [data-theme-pick="dark"]')
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")

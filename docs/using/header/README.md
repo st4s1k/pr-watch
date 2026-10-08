@@ -82,7 +82,7 @@ watcher on, unless you had pressed Shut down before: then it stays off until **P
 - **Update**: shows only when a new release is out. See [Updates](../updates/README.md).
 - **The version** (`v1.50.0`): a click shows **What's new** in it.
 - **Buy me a coffee**: how to thank the person who builds PR Watch.
-- **The theme button**: Auto, Light, Dark and the colour themes. See [Themes](../themes/README.md).
+- **The theme button**: one row per theme family, with its Light, Dark or Auto. See [Themes](../themes/README.md).
 - **The bell**: notifications on (a bell) or off (a bell with a slash); a click switches at once. A critical error
   still notifies with them off. See below.
 - **⚙ Settings**: everything else. See [Configuration](../../configuration/README.md).

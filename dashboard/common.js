@@ -1,6 +1,6 @@
 /* Shared by the pages: the server inlines it into the <head> of each page that has the COMMON_JS slot
-   (index.html, setup.html, gallery.html). The page's own script comes after it, so the names here are the
-   page's too. */
+   (index.html, setup.html, gallery.html), after theme.js (the theme). The page's own script comes after it, so the
+   names here are the page's too. */
 
 function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'
   return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -9,93 +9,6 @@ function byline(pr) {                                  // "#215 by Lena Kim" und
   return `<div class="byline"${pr.author ? ` title="${esc(pr.author)}"` : ""}>#${pr.number}${pr.author ? " by " + esc(pr.authorName || pr.author) : ""}</div>`;
 }
 const RULE_SWITCH_WORDS = /*{{RULE_SWITCH_WORDS}}*/{};   // a rule's switch: [on, off] words (bin/prsettings.py), as served
-
-// ---------- theme: set here, before the page paints ----------
-// pr-watch keeps the theme (<state_dir>/ui.json): the server puts it into UI_SAVED in every page it serves, so a page
-// on a new port (after a restart), the panel, a tab and the phone agree. The browser's storage belongs to the port:
-// it is only the copy for a page served without one. It can be off or throw (private windows, blocked site data):
-// every read and write is wrapped, and the page works without it.
-const UI_SAVED = /*{{UI}}*/null;                        // {"theme": "cosmic"} from the server, or {} / null
-const THEMES = [                                        // picker order; a new theme names its group
-  {id: "auto", name: "Auto", hint: "Light or Dark, as macOS is set", group: "default"},
-  {id: "light", name: "Light", hint: "Light grey and white", group: "default"},
-  {id: "dark", name: "Dark", hint: "Dark grey", group: "default"},
-  {id: "ocean", name: "Ocean Breeze", hint: "Light sea blue", group: "colour"},
-  {id: "cosmic", name: "Cosmic", hint: "Night sky, a hint of violet", group: "colour"},
-  {id: "steampunk", name: "Steampunk", hint: "Steel, brass and copper", group: "colour"},
-  {id: "spring", name: "Spring", hint: "Fresh green on white", group: "colour"},
-  {id: "springnight", name: "Spring Night", hint: "Fresh green on night grey", group: "colour"},
-];
-const THEME_GROUPS = [                                  // the picker's groups, in order, with their headings
-  {id: "default", name: "Default"},
-  {id: "colour", name: "Colour themes"},
-];
-const THEME_KEY = "prwatch.theme";
-const THEME_ICON = {
-  auto: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor" stroke="none"/></svg>',
-  light: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>',
-  dark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>',
-  ocean: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 6.2c1.6 0 1.6-1.7 3.25-1.7S6.4 6.2 8 6.2s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/><path d="M1.5 11c1.6 0 1.6-1.7 3.25-1.7S6.4 11 8 11s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/></svg>',
-  cosmic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.5 1.8c.5 2.9 1.4 3.8 4.3 4.3-2.9.5-3.8 1.4-4.3 4.3-.5-2.9-1.4-3.8-4.3-4.3 2.9-.5 3.8-1.4 4.3-4.3z"/><path d="M12 9.6c.25 1.4.7 1.85 2.1 2.1-1.4.25-1.85.7-2.1 2.1-.25-1.4-.7-1.85-2.1-2.1 1.4-.25 1.85-.7 2.1-2.1z"/></svg>',
-  steampunk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="7.6" r="5.6"/><path d="M8 2.7v.9M3.76 5.15l.78.45M12.24 5.15l-.78.45M8 7.6l2.4-2.4M8 13.2V15M6.3 15h3.4"/><circle cx="8" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>',
-  spring: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 2.4C7.6 2.4 3 4.9 3 9.8c0 1.5.5 2.8 1.3 3.8 5.7 0 9.3-3.9 9.3-11.2z"/><path d="M2.4 14.3c2.2-3.4 4.8-5.8 8.1-7.6"/></svg>',
-  springnight: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 4.4C8.6 4.4 5 6.5 5 10.6c0 1.2.4 2.3 1.1 3.1 4.7 0 7.5-3.3 7.5-9.1z"/><path d="M4.4 14.3c1.8-2.8 3.9-4.8 6.6-6.3"/><path d="M4.2 1.6c.2 1.3.6 1.7 1.9 1.9-1.3.2-1.7.6-1.9 1.9-.2-1.3-.6-1.7-1.9-1.9 1.3-.2 1.7-.6 1.9-1.9z"/></svg>',
-};
-
-function themeKnown(id) { return THEMES.some(t => t.id === id); }
-function themeFromUrl() {                               // ?theme=cosmic shows that theme without saving it
-  try { const id = new URLSearchParams(location.search).get("theme"); return themeKnown(id) ? id : null; }
-  catch (e) { return null; }
-}
-let themeKept = UI_SAVED && themeKnown(UI_SAVED.theme) ? UI_SAVED.theme : null;   // pr-watch's, as last read
-let themeSend = null;                                   // the page's way to keep a choice with pr-watch: id => promise
-let themePickedAt = 0;                                  // a choice seen here: an answer asked before it does not undo it
-function themeLocal() {
-  try { const id = localStorage.getItem(THEME_KEY); return themeKnown(id) ? id : null; }
-  catch (e) { return null; }                            // storage off
-}
-function themeSaved() { return themeKept || themeLocal() || "auto"; }
-function themeChoice() { return themeFromUrl() || themeSaved(); }
-function applyTheme(id) {
-  try { document.documentElement.setAttribute("data-theme", themeKnown(id) ? id : "auto"); } catch (e) { /* no DOM */ }
-}
-function setTheme(id) {                                 // the picker's choice: shown now, kept by pr-watch and this browser
-  if (!themeKnown(id)) return false;
-  applyTheme(id);
-  themeKept = id; themePickedAt = Date.now();
-  const sent = themeSend ? Promise.resolve().then(() => themeSend(id)).then(a => !!(a && a.ok), () => false)
-    : Promise.resolve(false);
-  try {
-    if (themeFromUrl()) {                               // the link's ?theme= no longer wins
-      const url = new URL(location.href); url.searchParams.delete("theme");
-      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-    }
-  } catch (e) { /* keep the URL */ }
-  try { localStorage.setItem(THEME_KEY, id); } catch (e) { /* pr-watch keeps it */ }
-  return sent;                                          // true once pr-watch kept it
-}
-function themeFollow(ui, asked) {                       // an answer of the server asked at `asked`: a theme chosen in another page
-  const id = ui && themeKnown(ui.theme) ? ui.theme : null;
-  if (!id || id === themeKept || !(asked > themePickedAt)) return false;
-  themeKept = id;
-  try { localStorage.setItem(THEME_KEY, id); } catch (e) { /* the copy only */ }
-  if (!themeFromUrl()) applyTheme(id);
-  return true;
-}
-function themeStart(send) {                             // the page can post now: a theme kept only in this browser
-  themeSend = send;                                     // (from before pr-watch kept it) moves to pr-watch, once
-  const local = themeLocal();
-  if (UI_SAVED && !themeKept && local) { themeKept = local; Promise.resolve().then(() => send(local)).catch(() => {}); }
-  else if (themeKept) { try { localStorage.setItem(THEME_KEY, themeKept); } catch (e) { /* the copy only */ } }
-}
-applyTheme(themeChoice());
-try {                                                   // another tab picked a theme: follow it
-  window.addEventListener("storage", e => {
-    if (e.key !== THEME_KEY || !themeKnown(e.newValue)) return;
-    themeKept = e.newValue; themePickedAt = Date.now();
-    if (!themeFromUrl()) applyTheme(e.newValue);
-  });
-} catch (e) { /* no window events */ }
 
 // ---------- pages of a list (Recent) ----------
 function pageSlice(items, page, per) {                  // {page (kept inside 1..pages), pages, items on that page}

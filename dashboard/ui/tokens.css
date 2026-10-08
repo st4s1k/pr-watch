@@ -1,9 +1,10 @@
 /* The tokens: every colour of every theme, and the spaces and radii, as custom properties. The only CSS with colour
    values (the guard test counts them everywhere else); components and pages use var(--…) only.
-   Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night, and Auto (no data-theme, or "auto":
-   Light or Dark as macOS is set). <html data-theme> is set by common.js before the page paints. Every theme
-   defines the same tokens; the tests check that, the contrast of each text/background pair, and that both copies
-   of Dark stay equal.
+   Themes: Light, Dark, GitHub Light, GitHub Dark, Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night. <html
+   data-theme> is set by theme.js before the page paints; an Auto it paints as its family's Light or Dark, as macOS is
+   set. A page without the script is Auto (no data-theme: Light or Dark as macOS is set). Every theme defines the same
+   tokens; the tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
+   --sw-<theme> is its swatch in the theme pickers (ui/thememenu/), the same in every theme.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page); --merged is
    GitHub's merged purple (a merged PR, ui/merged/).
    The layers, in the order they win: base (the pages' own CSS, common.css), components (ui/<part>/<part>.css),
@@ -15,6 +16,16 @@
   --space-xs: 4px; --space-s: 8px; --space-m: 14px;
   --radius-s: 6px; --radius-m: 10px; --radius-l: 14px;
   --text-s: 12.5px;
+  --sw-light: linear-gradient(135deg, #ffffff 0 58%, #2563eb 58% 100%);
+  --sw-dark: linear-gradient(135deg, #171a21 0 58%, #7aa2ff 58% 100%);
+  --sw-githublight: linear-gradient(135deg, #ffffff 0 52%, #1a7f37 52% 60%, #0969da 60% 100%);
+  --sw-githubdark: linear-gradient(135deg, #0d1117 0 52%, #217f33 52% 60%, #4493f8 60% 100%);
+  --sw-ocean: linear-gradient(135deg, #eef6fb 0 46%, #0ea5a4 46% 56%, #0077b8 56% 78%, #1d63ed 78% 100%);
+  --sw-cosmic: radial-gradient(circle at 28% 30%, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 70% 64%, #e9d5ff 0 1px, transparent 1.6px), linear-gradient(135deg, #1b1e38 0 45%, #5b63c9 45% 72%, #715cb4 72% 100%);
+  --sw-steampunk: linear-gradient(135deg, #2a3135 0 46%, #d89841 46% 53%, #b26e41 53% 78%, #63806a 78% 100%);
+  --sw-spring: linear-gradient(135deg, #ffffff 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
+  --sw-springnight: linear-gradient(135deg, #23292d 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
 }
 /* theme: light */
 :root {
@@ -50,6 +61,30 @@
   --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
   --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
   --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
+}
+/* theme: githublight */
+:root[data-theme="githublight"] {                         /* GitHub's own Primer colours, tuned to the contrast checks */
+  color-scheme: light;
+  --bg: #f6f8fa; --panel: #ffffff; --line: #d1d9e0; --text: #1f2328; --muted: #59636e;
+  --blue: #0969da; --blue-bg: #ddf4ff; --amber: #9a6700; --amber-bg: #fff8c5;
+  --green: #1a7f37; --green-bg: #dafbe1; --red: #d1242f; --red-bg: #ffebe9;
+  --me: #bc4c00; --me-bg: #fff1e5; --focus: #0969da; --hl: #0969da; --hl-bg: #ddf4ff; --merged: #8250df;
+  --grey: #59636e; --grey-bg: #eff2f5;
+  --shadow: 0 0 0 1px #d1d9e0, 0 1px 0 rgba(31,35,40,.04);
+  --primary-bg: #1a7f37; --primary-ink: #1a7f37; --on-primary: #ffffff;
+  --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(31,35,40,.45);
+}
+/* theme: githubdark */
+:root[data-theme="githubdark"] {
+  color-scheme: dark;
+  --bg: #0d1117; --panel: #151b23; --line: #30363d; --text: #f0f6fc; --muted: #9198a1;
+  --blue: #4493f8; --blue-bg: #121d2f; --amber: #d29922; --amber-bg: #272115;
+  --green: #3fb950; --green-bg: #12261e; --red: #f85149; --red-bg: #25171c;
+  --me: #db6d28; --me-bg: #2a1b12; --focus: #1f6feb; --hl: #4493f8; --hl-bg: #121d2f; --merged: #ab7df8;
+  --grey: #9198a1; --grey-bg: #212830;
+  --shadow: 0 0 0 1px #30363d, 0 8px 24px rgba(1,4,9,.4);
+  --primary-bg: #217f33; --primary-ink: #217f33; --on-primary: #ffffff;
+  --on-green: #0d1117; --on-red: #0d1117; --on-me: #0d1117; --scrim: rgba(1,4,9,.62);
 }
 /* theme: ocean */
 :root[data-theme="ocean"] {

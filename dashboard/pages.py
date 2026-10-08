@@ -1,5 +1,5 @@
 """The pages the dashboard serves, put together. Each HTML file gets the tokens (ui/tokens.css), the shared style and
-script (common.css, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
+script (common.css; theme.js, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
 guard (startguard.js, its own script before every other: a page that cannot start says so) and the
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
 policy runs inline code only). Then the saved theme, so the page paints in it, the words of each switch's "?"
@@ -18,6 +18,7 @@ import switchhelp  # noqa: E402
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
          "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js", "ui/bell/bell.js",
+         "ui/thememenu/thememenu.js", "ui/themetiles/themetiles.js",
          "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
          "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/merged/merged.js", "ui/mergedlist/mergedlist.js", "ui/rebase/rebase.js",
          "ui/mineswitches/mineswitches.js", "ui/mineflow/mineflow.js", "ui/mergeline/mergeline.js", "ui/onecommit/onecommit.js",
@@ -32,7 +33,8 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js")
-UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
+UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
+          "ui/themetiles/themetiles.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/shutdown/shutdown.css", "ui/fold/fold.css",
@@ -44,7 +46,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css"
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css")
 COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
-COMMON_JS = ("common.js", "native.js")
+COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints
 
 
 def read(name):

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.21 · 2026-10-09
 
 ### The review can answer your session about a finding a newer pass recorded as fixed
 - **Fixed** The review's answer about a finding now reaches your session, also when a newer pass has recorded that

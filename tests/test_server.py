@@ -464,7 +464,7 @@ class Reading(unittest.TestCase):
         api = Client(base, token)
         shown = api.status()["merged"]
         self.assertEqual([(p["repo"], p["number"], p["branchState"]) for p in shown["prs"]], [("web", 70, "deleted")])
-        self.assertEqual((shown["mine"], shown["keep"]), ([], 86400))
+        self.assertEqual(shown["mine"], [])
         self.assertEqual(api.call("/api/merged/remove", {"repo": "web", "pr": 70})[0], 200)
         self.assertEqual(api.status()["merged"]["prs"], [], "removed")
         self.assertEqual(box.mutations(), [], "nothing on GitHub")

@@ -1,7 +1,7 @@
 """The merged feature alone, on the test kit: the read after each check (one search, none with merged_keep 0), what
-the page shows (within merged_keep, others' and yours apart, × kept across a restart), and Delete remote branch (only
-a branch of the repo that is still there and no open PR is on; one DELETE to its ref; a refusal said on the
-card and in the Errors panel). Seconds: no install, no dashboard, no Chrome."""
+the page shows (within merged_keep, others' and yours apart, × kept across a restart), and Delete branch (only
+a branch of the repo that is still there and no open PR is on; one DELETE to its ref; a refusal said on its
+line and in the Errors panel). Seconds: no install, no dashboard, no Chrome."""
 import os
 import sys
 import unittest
@@ -90,7 +90,6 @@ class Merged(unittest.TestCase):
         self.check(kit)
         shown = self.shown(kit)
         self.assertEqual(([pr["number"] for pr in shown["prs"]], [pr["number"] for pr in shown["mine"]]), ([215], [199]))
-        self.assertEqual(shown["keep"], 86400)
 
     def test_remove_takes_it_off_the_page_and_a_restart_keeps_it_off_with_nothing_written_on_github(self):
         kit = self.kit([node(215), node(216)])
@@ -137,7 +136,7 @@ class Merged(unittest.TestCase):
         calls = len(kit.github.calls)
         self.check(kit)
         self.assertEqual(kit.github.calls[calls:], [])
-        self.assertEqual(self.shown(kit), {"prs": [], "mine": [], "keep": 0})
+        self.assertEqual(self.shown(kit), {"prs": [], "mine": []})
         self.assertFalse(os.path.exists(read.path(kit.state_dir)))
 
     def test_a_pr_still_open_on_the_cards_or_in_a_repo_no_longer_watched_is_not_shown(self):
@@ -195,7 +194,7 @@ class Merged(unittest.TestCase):
         self.assertEqual(self.writes(kit), [])
 
     def test_delete_merged_branches_deletes_each_once_and_keeps_one_an_open_pr_is_on(self):
-        """Item: "Delete merged branches…" deletes them, each as Delete remote branch does: one an open PR is on is
+        """Item: "Delete merged branches…" deletes them, each as Delete branch does: one an open PR is on is
         kept; only on the Mac."""
         other = ("api", "-X", "DELETE", "repos/acme/api/git/refs/heads/feature/other")
         based_on_other = ("api", "repos/acme/api/pulls?state=open&base=feature%2Fother&per_page=10")

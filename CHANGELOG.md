@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your merged PRs use the same one-line list as others' on All
+- **Changed** Your PRs merged in the last day now sit at the end of My PRs in the same list as others' on All.
+  Each takes one line: the repo, the title, then "#89 · you · 17:39" and **×**.
+- **Changed** Your list has its own **Clear all** and **Delete merged branches…**, and folds what merged before
+  today. They act only on your list, never on the one on All, and the other way round.
+- **Changed** The violet cards and the folded "Merged" group are gone. A line's button says **Delete branch**, as on
+  All. The tour and Settings say so.
+
 ## v1.120.2 · 2026-10-08
 
 ### A finding you marked Not relevant stays settled when a review leaves it out

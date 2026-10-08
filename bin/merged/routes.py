@@ -1,6 +1,6 @@
-"""The merged cards' addresses on the dashboard (the host's routes point):
-    POST /api/merged/remove   {"repo" (its short name), "pr"}: × on a merged card, off this page; nothing on GitHub
-    POST /api/merged/branch   {"repo", "pr"}: Delete remote branch (branch.py); only on the Mac (the dashboard's
+"""The merged lines' addresses on the dashboard (the host's routes point):
+    POST /api/merged/remove   {"repo" (its short name), "pr"}: × on a merged line, off this page; nothing on GitHub
+    POST /api/merged/branch   {"repo", "pr"}: Delete branch (branch.py); only on the Mac (the dashboard's
                               LOCAL_ONLY), never from the phone
     POST /api/merged/clear    {"prs": [{"repo", "pr"}, …]}: Clear all on the Merged list, each one off this page
     POST /api/merged/branches {"prs": [{"repo", "pr"}, …]}: Delete merged branches…, each one's branch as Delete

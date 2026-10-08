@@ -6,7 +6,7 @@
    tokens; the tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
    --sw-<theme> is its swatch in the theme pickers (ui/thememenu/), the same in every theme.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page); --merged is
-   GitHub's merged purple (a merged PR, ui/merged/).
+   GitHub's merged purple (a merged PR, ui/mergedlist/).
    The layers, in the order they win: base (the pages' own CSS, common.css), components (ui/<part>/<part>.css),
    themes (these tokens). */
 @layer base, components, themes;

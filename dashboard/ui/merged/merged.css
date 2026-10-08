@@ -1,23 +1,11 @@
-/* Merged PRs in violet: their cards in My PRs' Merged group (ui/merged/merged.js); × and Delete remote branch also
-   on the Merged list's lines (ui/mergedlist/). Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before
-   Safari 16.5 */
+/* A merged PR's acts on the Merged list's lines (ui/merged/merged.js, ui/mergedlist/): × and Delete branch, a
+   refusal, the dialog's commits. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .card.minecard.s-violet { border-left-color: var(--merged); }
-  .minecard .state.violet { color: var(--merged); }
-  .minecard.merged .acts { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-  button.mbranch { font-size: 12px; padding: 2px 8px; border-radius: var(--radius-s); white-space: nowrap; }
+  button.mbranch { font-size: 12px; white-space: nowrap; }
   .merged .mx { font-size: 16px; line-height: 1; padding: 0 4px; color: var(--muted); }
   .merged .mx:hover { color: var(--text); text-decoration: none; }
   .merged .mline { color: var(--muted); font-size: 12.5px; }
   .merged .mline.bad { color: var(--red); overflow-wrap: anywhere; }
-  .minecard.merged > .mline { margin: var(--space-xs) 0 0 0; }
-  details.mgroup { margin-top: var(--space-m); }
-  details.mgroup > summary { list-style: none; }
-  details.mgroup > summary::-webkit-details-marker { display: none; }
-  details.mgroup > summary h2 { display: inline-flex; gap: 8px; margin: 0 0 8px; }
-  details.mgroup > summary h2::before { content: "▸"; transition: transform .15s; display: inline-block; }
-  details.mgroup[open] > summary h2::before { transform: rotate(90deg); }
   .mcommits { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
   .mcommits code { color: var(--muted); }
-  .merged-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
 }

@@ -1,5 +1,5 @@
 """The merged feature: PRs merged within merged_keep stay on the page, in violet (others' in the Merged list at the end
-of All, yours in My PRs' Merged group), with × to remove one, Delete remote branch, and the list's Clear all and
+of All, yours in the same list at the end of My PRs), with × to remove one, Delete branch, and a list's Clear all and
 Delete merged branches… (README.md beside it: what it takes, what it gives, the files it owns). register(host) plugs
 it in; the dashboard calls cards() for the page."""
 import sys
@@ -22,7 +22,7 @@ def after_check(host, config, state_dir, at):
 
 
 def register(host):
-    """Reads the merged PRs after each check of the watcher (check) and serves × and Delete remote branch, Clear all
+    """Reads the merged PRs after each check of the watcher (check) and serves × and Delete branch, Clear all
     and Delete merged branches… (routes). merged_keep is one of config.json's own keys (Settings → General), not a
     block of its own."""
     host.on("check", lambda config, state_dir, at: after_check(host, config, state_dir, at))

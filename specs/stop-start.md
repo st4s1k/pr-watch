@@ -40,7 +40,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   `../pr-watch-bugfix` or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
   the tests job says off; the tools' In flight of an item being built or checked goes; `state/STOPPED` gets "ended
   <time>".
-- **Start**: `run-queue.sh start`: an end that runs finishes first (up to a minute), STOPPED, the STOP files and a Pause go,
+- **Start**: `run-queue.sh start`: an end that runs finishes first (up to a minute), STOPPED, the STOP files and every Pause go,
   then everything starts; interrupted items build again from scratch (the tests job tests the interrupted tag again,
   the errors loop takes its batch again).
 - While stopped: `run-queue.sh restart` does nothing (Start starts everything on the new files).

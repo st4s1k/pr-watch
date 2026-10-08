@@ -6,10 +6,11 @@ import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { loopWorld } from './waitsworld.mjs'
-import { bugWorld, firstLine, git, logLines, macSlept, ownEnv, quietGit, readText, runInto } from './world.mjs'
+import { bugWorld, firstLine, git, logLines, macSlept, noRunner, ownEnv, quietGit, readText, runInto } from './world.mjs'
 
 // The TestsJobWorld of runner/ts/testsloop.ts
-export function testsWorld(f) {
+export function testsWorld(given) {
+  const f = noRunner(given)
   const testedTag = join(f.s, '.tested-tag')
   return {
     ...bugWorld(f),

@@ -4,10 +4,11 @@
 import { join } from 'node:path'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
-import { python, pythonLogged } from './world.mjs'
+import { noRunner, python, pythonLogged } from './world.mjs'
 
 // The ErrorsWorld of runner/ts/errorsloop.ts
-export function errorsWorld(f) {
+export function errorsWorld(given) {
+  const f = noRunner(given)
   const ew = join(f.t, 'runner', 'errorwatch.py')
   const waits = waitsWorld(f)
   return {

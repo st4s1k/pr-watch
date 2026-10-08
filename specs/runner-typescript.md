@@ -49,7 +49,7 @@ state with the board.
    RESULT and CUT, and `limited` and `offline` read CUT, so they say what the session's end said. ts hands the parts
    LANE and HELD too; common.sh sources ts.sh (the tools runner has ts now). claude and live.py run side by side under
    node (the board's Watch finds a session so), claude's pid in `<answer>.pid` while it runs (Pause and Stop end it by
-   that). Node failing before a session, a `ready` or a `hold`: said once (ts), tried again every 2 min; a session
+   that; a runner's own Pause ends only the pids whose `<answer>.how` names that runner on its third line). Node failing before a session, a `ready` or a `hold`: said once (ts), tried again every 2 min; a session
    that started is never run again for it; a `ready` whose STOP came ends. `nap` without node waits the same way in
    bash (its twin: the loops wait on nap while node is away). `ready` looks at its file itself after node, so a STOP
    that came meanwhile ends it. The tests job's nap is the same nap now. `stopping_now` stays in
@@ -126,8 +126,8 @@ state with the board.
    Done 2026-10-07: run-queue.sh and runner/tools-runner.sh hand their arguments to `runner/ts/cli.mjs`
    (`runner/ts.sh`'s `run_node`; bash stays node's parent, so the board still finds `run-queue.sh <command>` and
    `tools-runner.sh loop` in ps); with no arguments run-queue.sh prints its first lines, as before. run-queue.sh's
-   commands are `runner/ts/commands.mjs`: the switches (start, start-tools, stop, stop-bugs, stop-tools, pause,
-   resume, status, stop-tests, stop-errors, unwatch: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`),
+   commands are `runner/ts/commands.mjs`: the switches (start, start-tools, stop, stop-bugs, stop-tools, pause and
+   resume [queue|bugs|tools], status, stop-tests, stop-errors, unwatch: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`),
    the restart (`restart.ts`), Stop and Start (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`,
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run

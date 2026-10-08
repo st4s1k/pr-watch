@@ -29,7 +29,8 @@ import { costs, stuck } from './stuck.ts'
 import { parse, suiteMinutes } from './testsjob.ts'
 import { tools } from './tools.ts'
 import { MOST } from './tries.ts'
-import { held, usage } from './usage.ts'
+import { held, lanePauses, usage } from './usage.ts'
+import type { PauseLane } from './watchlanes.ts'
 
 export type Options = {
   json: boolean                                     // what only the board shows too
@@ -106,7 +107,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
       stopped: running || restarting ? null : await stopped(io, items) },
     failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
-    usage: await usage(io, f), pause: await held(io, f),
+    usage: await usage(io, f), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
   }
   data.runner.stopping = running && (await exists(io, f.stop)) && !restarting
   const bugs: Bugs & { releasing?: unknown } = await bugRunner(io, bugLines, table, tree, people.own, items)
@@ -136,13 +137,14 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.ship = await shipping(io, items, test ? test.commit : '', data.releasing ?? null, shipRun(table, queueTree))
   const watch = { held: !!data.pause, watched: data.watchdog.running,   // a stuck stage's words (reader/stuckstage.ts),
     asleep: notes((await io.read(f.at(SLEEP_FILE))) ?? '') }   // the Mac's sleep not counted
+  const own = (lane: PauseLane) => ({ held: watch.held || !!data.lane_pauses?.[lane] })   // that runner paused on its own
   const lock = ((await io.read(f.at('.ship.lock/pid'))) ?? '').trim()   // the other runner's turn to push and release
-  data.flight = await flight(io, items, { ...data, ...watch, testing: test, building: build, ship: data.ship,
+  data.flight = await flight(io, items, { ...data, ...watch, ...own('queue'), testing: test, building: build, ship: data.ship,
     rerunning: data.rerunning ?? null, releasing: data.releasing ?? null, waiting: data.waiting ?? null,
     gaveUp: gaveUp(log, 'the runner'), theirLock: tree.has(lock) })
   bugs.flight = await flight(io, bugLines, { testing: null, rerunning: null, building: bugs.building ?? null, ship: bugs.ship ?? null,
     releasing: (bugs.releasing as never) ?? null, waiting: bugs.waiting ?? null, runner: bugs.runner, queue: bugs.queue,
-    sessions: data.sessions ?? null, lane: 'bugs', folder: 'pr-watch-bugs', ...watch, gaveUp: gaveUp(log, 'the bug runner'),
+    sessions: data.sessions ?? null, lane: 'bugs', folder: 'pr-watch-bugs', ...watch, ...own('bugs'), gaveUp: gaveUp(log, 'the bug runner'),
     theirLock: queueTree.has(lock) })
   delete bugs.releasing
   await down(io, f, data, table, log, watch.asleep)        // each lane out of doctors: stopped or stuck now

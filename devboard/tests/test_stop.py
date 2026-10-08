@@ -140,7 +140,7 @@ class Stop(Home):
         self.assertIn(f"kept what pr-watch-dev had uncommitted: branch {branch}", self.log())
 
     def test_start_ends_the_stop_and_starts_everything(self):
-        for name in ("STOPPED", "STOP", "STOP-bugs", "STOP-tools", "PAUSED"):
+        for name in ("STOPPED", "STOP", "STOP-bugs", "STOP-tools", "PAUSED", "PAUSED-bugs"):
             write(self.state(name), "")
         self.assertIn("started", self.ok(self.run_queue("start")).stdout)
         self.assertEqual([n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith(("STOP", "PAUSED"))], [])

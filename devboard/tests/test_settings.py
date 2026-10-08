@@ -109,7 +109,7 @@ class Session(unittest.TestCase):
         self.assertRegex(line, r"  build session: READY abc1234 build · .* · opus · max · workflows off$")
         hows = [f for f in os.listdir(os.path.join(self.tools, "sessions")) if f.endswith(".how")]
         with open(os.path.join(self.tools, "sessions", hows[0])) as f:
-            self.assertEqual(f.read(), "opus · max · workflows off\nrunner\n")       # its lane on the second line
+            self.assertEqual(f.read(), "opus · max · workflows off\nrunner\nqueue\n")   # its lane, then its Pause's
 
     def test_the_default_model_passes_no_model_and_the_bug_runner_reads_its_own(self):
         settings = {"": {"model": "opus", "effort": "max"}, "bugs": {"model": "default", "effort": "low"}}

@@ -39,8 +39,8 @@ export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, nu
 
 // What the board's buttons do
 export type BoardActions = {
-  pause: () => void
-  stop: () => void                        // asks how first (stopstart.ts)
+  pause: () => void                       // the top line's Pause and each In flight card's (switches.ts runs it)
+  stop: () => void                        // asks how first (switches.ts)
   start: () => void
   toggle: (fold: Fold) => void
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
@@ -79,8 +79,8 @@ function wideRows(p: Parts) {
   return [
     <Beside key="row-top" gap={1}>
       <Stack key="main" width={left}>
-        <InFlight data={d} width={left} wide watching={view.folds.watch} onWatch={() => on.toggle('watch')} />
-        <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} />
+        <InFlight data={d} width={left} wide watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />
+        <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />
       </Stack>
       <Stack key="side" width={right}>
         <TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />
@@ -103,9 +103,9 @@ function narrowColumn(p: Parts) {
   const { data: d, width: cols, view, on } = p
   const u = d.usage
   return [
-    <InFlight data={d} width={cols} wide={false} watching={view.folds.watch} onWatch={() => on.toggle('watch')} />,
+    <InFlight data={d} width={cols} wide={false} watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />,
     ...(view.folds.watch ? [<Watch sessions={d.sessions?.runner || []} lane="" width={cols} />] : []),
-    <BugFlight data={d} width={cols} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} />,
+    <BugFlight data={d} width={cols} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />,
     ...(view.folds.watchBugs ? [<Watch sessions={d.sessions?.runner || []} lane="bugs" width={cols} />] : []),
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
@@ -137,7 +137,7 @@ export function Board(p: BoardProps) {
         onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />
       {view.folds.log ? <Log data={d} width={cols} /> : null}
       <ToolsFold data={d} width={cols} wide={wide} open={view.folds.tools} onFold={() => on.toggle('tools')} list={list('tools', parts)}
-        updated={view.updated} />
+        updated={view.updated} onPause={on.pause} />
     </Stack>
   )
 }

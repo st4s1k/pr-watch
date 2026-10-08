@@ -18,6 +18,9 @@ const names = (dir) => {                            // the files in <dir>, in na
 // The pid files the runners' sessions wrote while they run: sessions/<answer>.pid
 export const pidFiles = (t) => names(join(t, 'sessions')).filter((n) => n.endsWith('.pid')).map((n) => join(t, 'sessions', n))
 
+// The runner whose own Pause holds that pid file's session: its <answer>.how's third line (session.ts)
+const pausedBy = (pidFile) => (splitLines(readText(pidFile.replace(/\.pid$/, '.how')))[2] ?? '').trim()
+
 // That process ended (SIGTERM, as bash's kill); one gone already is no trouble
 export const end = (pid) => {
   try {
@@ -42,7 +45,8 @@ export function controlWorld(f) {
     write: (name, text) => writeFileSync(at(name), text),
     append: (name, line) => appendFileSync(at(name), line + '\n'),
     named: (start) => names(f.s).filter((n) => n.startsWith(start)),
-    pids: () => pidFiles(f.t).map((p) => readText(p).trim()).filter(Boolean),
+    pids: (lane = '') => pidFiles(f.t).filter((p) => !lane || pausedBy(p) === lane).map((p) => readText(p).trim())
+      .filter(Boolean),
     end,
     tail: (n) => splitLines(readText(f.log)).slice(-n),
     say: sayer(f),

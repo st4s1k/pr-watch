@@ -1,10 +1,11 @@
-// What both In flight cards show of an item: its kind, commit, cost and release time; its journey; each stage, as a
-// card or a line; and what comes after it
-import type { Flight, NextBuild, Stage } from '../model.ts'
+// What the In flight cards show of an item: its kind, commit, cost and release time; its journey; each stage, as a
+// card or a line; and what comes after it. And each card's own Pause, with its runner paused by you
+import type { BoardData, Flight, NextBuild, Stage } from '../model.ts'
 import { journeyShape, type Weighed } from '../journey.ts'
+import type { PauseLane } from '../reader/watchlanes.ts'
 import { pack, segsWidth, span, type Seg, type TextSeg } from '../text.ts'
 import { Card, inside } from '../ui/Card.tsx'
-import { Line } from '../ui/Line.tsx'
+import { Line, type Press } from '../ui/Line.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { chip, kindSeg, spinner, units } from '../ui/segs.ts'
 
@@ -84,3 +85,15 @@ export function After({ key, next: n, width, noun }: { key: string; next?: NextB
 export const Unstuck = ({ key, words, width }: { key: string; words?: string; width: number }) => (words
   ? <Line key={key} width={width} segs={[{ t: '✓', c: 'success' }, { t: ' ' + words[0]!.toUpperCase() + words.slice(1), d: true }]} />
   : null)
+
+// An In flight card's Pause (switches.ts runs it): that runner's Claude session ends now and goes on where it stopped
+// at Resume; the others go on. Resume while you paused it
+export const pauseButton = (d: BoardData, lane: PauseLane, onPause: () => void): Press =>
+  ({ key: 'pause-' + lane, label: d.lane_pauses?.[lane] ? 'Resume' : 'Pause', onPress: onPause })
+
+// That runner paused by you on its own: "‖ Paused by you since 21:04 · goes on where it stopped at Resume"
+export const OwnPause = ({ key, d, lane, width }: { key: string; d: BoardData; lane: PauseLane; width: number }) => {
+  const since = d.lane_pauses?.[lane]
+  return since ? <Line key={key} width={width} segs={[chip('‖', 'warning'), { t: ' Paused by you since ' + since, c: 'warning', b: true },
+    { t: ' · goes on where it stopped at Resume', c: 'inactive' }]} /> : null
+}

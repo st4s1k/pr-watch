@@ -8,7 +8,8 @@
 // one that hangs after a night asleep is stuck for its time awake; the usage limit
 // is no try; a step by hand holds the doctor back; a lane gone with no word
 // starts again (never one turned off, nor one the maintainer stopped, whatever came after); its code changing starts
-// the watchdog again; Stop ends it. What a lane's trouble is: trouble.test.mjs. The bash side:
+// the watchdog again; Stop ends it; a runner paused by you (its own Pause or the header's) gets no doctor until
+// Resume. What a lane's trouble is: trouble.test.mjs. The bash side:
 // devboard/tests/test_restart.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -51,6 +52,21 @@ test("the bug runner's stop gets its own doctor, never the feature runner's; the
     'watchdog: the bug runner stopped (stopping: x): settled; started again'])
   assert.deepEqual(w.started, [`pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`])
   assert.equal(w.read('.watchdog-tries-bugs'), `${NOW}\n`)
+})
+
+test("a runner paused by you gets no doctor until Resume, the others still do; the header's Pause holds every runner", async () => {
+  const w = watchWorld({ results: [{ result: 'READY - doctor · settled' }, { result: 'READY - doctor · settled' }],
+    lines: [ago(2, 'stopping: x'), ago(1, '[bugs] stopping: y')], files: { 'PAUSED-queue': '2026-10-09T21:04:00\n' } })
+  assert.equal(await lookOnce(w), true)
+  assert.equal(await lookOnce(w), false)            // the bug runner's stop settled; the runner's waits for Resume
+  assert.deepEqual([w.tasks, w.started], [['doctor'], [`pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`]])
+  w.remove('PAUSED-queue')                          // Resume: its stop gets its doctor now
+  assert.equal(await lookOnce(w), true)
+  assert.deepEqual(w.tasks, ['doctor', 'doctor'])
+  const all = watchWorld({ results: [{ result: 'READY - doctor · settled' }], files: { PAUSED: '' },
+    lines: [ago(3, 'stopping: x'), ago(2, '[bugs] stopping: y'), ago(1, '[tools] stopping: z')] })
+  assert.equal(await lookOnce(all), false)
+  assert.deepEqual(all.tasks, [])
 })
 
 test('a stop before it started is settled by whoever started it', async () => {

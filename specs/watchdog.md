@@ -33,7 +33,8 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   (`node cli.mjs ship <sha>`) and the lines since it started. No hang: a push that waits for GitHub, a fix session cut by the
   usage limit, a push or release while the other runner holds the ship lock (its turn comes; a holder that is no
   runner's, a cut or a push by hand, may be stuck itself: its doctor is told who holds it), a Claude session (a build, a
-  fix, a rebase, a triage) while the sessions are held (a Pause, the health check red). One doctor session gets the
+  fix, a rebase, a triage) while the sessions are held (a Pause, the health check red). A runner paused by you (the
+  top line's Pause or its own, `state/PAUSED-<runner>`) gets no doctor at all until Resume. One doctor session gets the
   lane's processes and ends the hung one; still stuck after it, the lane restarts (a ship that hung ships first:
   `FIRST=<sha>`; nothing built is lost; a STOP file asked for stays). One hang gets one doctor, known by its ship's
   process or its line's time (`state/.watchdog-stuck`); the next ship of the same commit is another, and so is a

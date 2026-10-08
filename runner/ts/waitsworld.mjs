@@ -1,8 +1,9 @@
-// The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED and state/PAUSED, the health check
-// (runner/health.py), the clock, a loop's STOP file, the usage gate and its idle mark. Its folders: world.mjs's
-// folders(). The lock's world: lockworld.mjs.
+// The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED, state/PAUSED and the runner's own
+// state/PAUSED-<lane> (f.pauses), the health check (runner/health.py), the clock, a loop's STOP file, the usage gate
+// and its idle mark. Its folders: world.mjs's folders(). The lock's world: lockworld.mjs.
 import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { nap } from './waits.ts'
 import { python, pythonLogged, readText, sayer } from './world.mjs'
 
@@ -21,7 +22,7 @@ const isFile = (path) => {                          // as bash's [ -f <path> ]
 export function waitsWorld(f) {
   return {
     stopped: () => readText(join(f.s, 'STOPPED')),
-    paused: () => existsSync(join(f.s, 'PAUSED')),
+    paused: () => existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses)))),
     came: (file) => file !== '' && isFile(file),
     red: () => {                                    // green when health.json is younger than 90 s, else it checks now
       const ran = python(join(f.t, 'runner', 'health.py'), '--cached', '90')

@@ -24,6 +24,15 @@ test('paused, a build is cut off and calm; a push or a release goes on and still
   expect(runnerEdge({ ...paused, flight: SHIPPING.flight })).toBe('pulse')
 })
 
+test("a runner paused on its own is calm, its build cut off, its release still works; the others' edges go on", () => {
+  const none = { runner: [], other: [] }
+  const building = { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, stages: RUNNING.flight!.stages } }
+  const paused = { ...RUNNING, sessions: none, bugs: building, tools: TOOLS_BUILDING, lane_pauses: { bugs: '21:04', tools: '21:05' } }
+  expect([runnerEdge(paused), bugEdge(paused), toolsEdge(paused)]).toEqual(['pulse', 'dim', 'dim'])
+  expect(bugEdge({ ...paused, bugs: BUGS_BUILDING })).toBe('pulse')            // a release being cut finishes first
+  expect(runnerEdge({ ...paused, lane_pauses: { queue: '21:04' } })).toBe('dim')
+})
+
 test('grey while it restarts, red only when it really stopped', () => {
   expect(runnerEdge({ ...IDLE, runner: { ...IDLE.runner, restarting: true } })).toBe('inactive')
   expect(runnerEdge({ ...RUNNING, runner: { ...RUNNING.runner, restarting: true } })).toBe('pulse')   // still on its item

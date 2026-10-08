@@ -71,7 +71,10 @@ room the line leaves.
 `/devboard` opens a pane (beside the transcript in a wide terminal, above the prompt otherwise), read again every
 5 s while it is open, nothing while it is closed. Its own ✕ or Escape closes it; no Close button (the maintainer,
 2026-10-07: "there's already an x there, why do we need close"). Its top line: [ Pause ] [ Stop ]; stopped by you,
-[ Start ] (specs/stop-start.md). One block each:
+[ Start ] (specs/stop-start.md). Each In flight card (the runner's, the bug runner's, the Dev tools fold's) has its
+own [ Pause ] beside [ Watch ]: that runner only (`run-queue.sh pause <runner>`), [ Resume ] while you paused it, the
+card saying "‖ Paused by you since 21:04 · goes on where it stopped at Resume" (the maintainer, 2026-10-09: "I wish I
+could choose which runners to leave going overnight"). One block each:
 
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3, the lane with
@@ -163,9 +166,9 @@ resume) or named by hand. The names come from Claude Code's own records, `~/.cla
 
 ## Rules
 
-- Reads only; the actions are ending a session the runner started (asks first), Pause and Resume, Stop (asks how)
-  and Start, taking finished error records off the Errors card, and naming its own session. Park stays a command
-  (`run-queue.sh`).
+- Reads only; the actions are ending a session the runner started (asks first), Pause and Resume (every runner, or
+  one on its own card), Stop (asks how) and Start, taking finished error records off the Errors card, and naming its
+  own session. Park stays a command (`run-queue.sh`).
 - No secrets on the page (no tokens, no account e-mail).
 - One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, each read given whole
   (`DEVBOARD_READ`, a fixture): each block's words, a stopped runner, a failed test, the End question; the reader's

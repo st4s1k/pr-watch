@@ -27,12 +27,15 @@ async function runClaude(f, dir, answer, label, args) {
 }
 
 // The SessionWorld of runner/ts/session.ts; <got>: the file its caller reads the session's end from ('': the part
-// that runs it waits for it itself)
-export function sessionWorld(f, dir, got) {
+// that runs it waits for it itself). One that holds a lock (a rebase in a push holds the ship lock) finishes first:
+// its runner's own Pause neither ends nor holds it, so the other runner's push never waits on it; the top line's does
+export function sessionWorld(given, dir, got) {
+  const f = given.held ? { ...given, pauses: '' } : given
   return {
     ...waitsWorld(f),
     charter: readText(join(f.t, 'runner', 'charter.md')),
     lane: f.lane,
+    pauses: f.pauses ?? '',
     held: f.held,
     guard: guardSettings(f.t),
     now: () => new Date(),

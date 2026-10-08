@@ -16,7 +16,8 @@
 #   run-queue.sh unwatch      end the watchdog (start starts it), e.g. before working on a stopped runner by hand
 #   run-queue.sh watch        the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md)
 #   run-queue.sh stop-tests   end the tests job (start starts it; the watchdog leaves it off); state/tests-job.json
-#   run-queue.sh pause|resume the dev board's Pause and Resume: the Claude sessions stop now and go on at Resume
+#   run-queue.sh pause|resume [queue|bugs|tools]  Pause and Resume: the Claude sessions stop now, go on at Resume
+#                             (that runner's only, its In flight card's Pause; none named: all of them)
 #   run-queue.sh health       the health loop (start starts it): state/health.json every 30 s
 #   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
 # The runner runs in node: this file hands its arguments to runner/ts/cli.mjs (runner/ts.sh's run_node: the first
@@ -74,5 +75,5 @@ T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, 
 # started and killed many times an hour, left a half-copied GoogleUpdater that macOS refused ("Not Opened" popups,
 # 2026-10-07). Updated by hand: npx @puppeteer/browsers install chrome-headless-shell@stable (see its wrapper).
 [ -x "$HOME/.cache/chrome-headless-shell/current" ] && export CHROME="$HOME/.cache/chrome-headless-shell/current"
-[ $# = 0 ] && { sed -n '2,21p' "$0"; exit 2; }   # what it does: the lines above
+[ $# = 0 ] && { sed -n '2,22p' "$0"; exit 2; }   # what it does: the lines above
 run_node "$@"

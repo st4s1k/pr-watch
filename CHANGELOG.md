@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Stop telling holds: nothing more goes to that session
+- **Fixed** After **Stop telling**, nothing about the PR reaches that session until you pick it again. Before, a
+  **Send to my session** press or turning **Auto-fix** on still sent it the findings.
+- **Changed** A Send press while you stopped telling the session now asks which session gets the findings. Pick one in
+  **Change session**, or choose **Tell it again**.
+- **Fixed** The stop also holds at the session's next prompt, and after `/clear` gives the session a new id.
+- **Fixed** A session you stopped telling gets no reminder, and its items do not turn red or notify you. After **Tell
+  it again**, their 20-minute clock starts over.
+- **Changed** With **Auto-fix** off, the card still shows the stop and offers **Tell it again**.
+
 ### A Jira reply goes into the comment's thread
 - **Fixed** The jira-ticket skill's `--reply-to` now posts the reply inside the comment's thread. Before, it posted a
   new top-level comment that mentioned the author, so a thread synced with Slack never got it.

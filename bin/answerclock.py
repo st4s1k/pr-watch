@@ -12,7 +12,8 @@ and telling:
 
 An item told again starts over; an answered or closed one leaves the clock.
 
-The review's side waits while a pass of the PR runs: your session's messages reach it once the pass ends.
+The review's side waits while a pass of the PR runs: your session's messages reach it once the pass ends. Your side
+waits while you stopped telling its session (Stop telling on the card): nothing reaches it, so it owes nothing.
 
 Kept in <state_dir>/answerclock.json: {"<repo>#<PR>": {"you" | "review": {"nudged": {item id: when it was told},
 "nudged_when": {item id: when it was reminded}, "stuck": {item id: when it was told}}}}.
@@ -104,6 +105,16 @@ def due_after(owed, done, after, now):
                    and now - prwatch.parse_stamp(at) >= after), key=lambda one: (owed[one], one))
 
 
+def stopped(config, repo_name, number):
+    """True while you stopped telling the session told about the PR."""
+    tell = devtell.of(config, repo_name, number)
+    return devtell.stopped_for(tell, (tell.get("told") or {}).get("session"))
+
+
+WAITS = {"review": lambda *pr: threadreview.busy(*pr),  # a pass of the PR runs: it answers once it ends
+         "you": stopped}                               # you stopped telling your session
+
+
 def tick(config, key, entry, kept, now):
     """One PR's clocks moved on: (its clocks now, what to log)."""
     repo_name, number = thread.pr_of(key)
@@ -111,9 +122,9 @@ def tick(config, key, entry, kept, now):
         return {}, []
     still, clocks, said = owners.open_now(config, repo_name, number), {}, []
     for side, owes in SIDES.items():
-        if side == "review" and threadreview.busy(config, repo_name, number):
+        if WAITS[side](config, repo_name, number):
             if kept.get(side):
-                clocks[side] = kept[side]                 # a pass runs: it answers once it ends
+                clocks[side] = kept[side]
             continue
         owed = {one: at for one, at in owes(entry).items() if one in still}
         clock = kept.get(side) or {}

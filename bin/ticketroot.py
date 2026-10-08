@@ -32,7 +32,7 @@ ASK_LIMIT = 90                                         # s jira-root.sh may take
 ROOT_SCRIPT = os.path.join(os.path.dirname(HERE), "skills", "jira-ticket", "jira-root.sh")
 ANSWER = re.compile(r"->\s*(\S+)")                     # jira-root.sh: "<KEY> <type> -> <ROOT> (parent …)"
 LOOK_AGAIN = 60                                        # s the tickets folder's walk is kept
-walked = {}                                            # {folder: (when, index())}
+walked = {}                                            # {folder: (when, stories())}
 
 
 def path(config):
@@ -50,30 +50,52 @@ def keep(config, key, value):
         prwatch.write_json(path(config), data)
 
 
-def index(folder):
-    """{key: its story} of every export in the tickets folder: the folder holding a key's export, when that folder is
-    named after a key, else the key itself. One walk, kept LOOK_AGAIN s (each card read asks for each session's
-    branch key)."""
-    base = os.path.expanduser(folder or "")
-    kept = walked.get(base)
-    if kept and time.monotonic() < kept[0] + LOOK_AGAIN:
-        return kept[1]
-    found = {}
+def tree(base):
+    """(folder, its file names) of the tickets folder `base`, DEPTH deep, hidden folders skipped."""
     for at, folders, names in os.walk(base) if base else ():
         deep = os.path.relpath(at, base).count(os.sep) + (at != base)
         folders[:] = [one for one in folders if not one.startswith(".")] if deep < DEPTH else []
+        yield at, names
+
+
+def kept_walk(kept, folder, build):
+    """build(base) of the tickets folder, one walk kept LOOK_AGAIN s per folder in `kept` ({base: (when, result)}):
+    each card read asks for each session's branch key and name."""
+    base = os.path.expanduser(folder or "")
+    hit = kept.get(base)
+    if hit and time.monotonic() < hit[0] + LOOK_AGAIN:
+        return hit[1]
+    kept[base] = (time.monotonic(), build(base))
+    return kept[base][1]
+
+
+def stories(base):
+    """{key: its story} of every export in the tickets folder `base`: the folder holding a key's export, when that
+    folder is named after a key, else the key itself."""
+    found = {}
+    for at, names in tree(base):
         story = os.path.basename(at)
         for name in names:
             key = name[:-4] if name.endswith(".xml") else ""
             if ticketkey.KEY.fullmatch(key):
                 found.setdefault(key, story if ticketkey.KEY.fullmatch(story) else key)
-    walked[base] = (time.monotonic(), found)
     return found
+
+
+def index(folder):
+    """stories() of the tickets folder, kept_walk()'s."""
+    return kept_walk(walked, folder, stories)
 
 
 def in_folder(folder, key):
     """The story of `key` by the tickets folder (index()), or None when no folder holds its export."""
     return index(folder).get(key)
+
+
+def known(config, key):
+    """The story `key` is part of when Jira's kept answer or the tickets folder says, else None; Jira is never asked
+    (a session's name: "API-12" may be no key at all)."""
+    return (read(config).get(key) or {}).get("story") or in_folder(config.get("tickets_dir"), key)
 
 
 def due(kept, now):

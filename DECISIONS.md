@@ -624,7 +624,12 @@ shipped is in `CHANGELOG.md`.
   the first of your sessions that works on the ticket (on the PR's branch, on a branch of the ticket, or with its key
   in its name) and tells it, but only proposes: the card says "API-12 · picked by PR Watch", and a claim beats it.
   A pick never replaces a claim. A session that let the PR go or said "not mine" for it is never picked for it
-  again. The card's row: "API-12 · claimed #199 at 14:52" (or "given #199 at 14:52"), the session's last
+  again. A session named for the ticket (its story's key, the PR's key, or the story's label: the name after the key in
+  its ticket folder's WORK.md title, bin/ticketlabels.py) goes first when PR Watch picks. One named for another story
+  (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once the PR's story is
+  known; a pick of one made before goes at the next send. A key nothing knows ("API-12") or an epic's names no story.
+  Auto-fix names the session it starts with the label. The card's row: "API-12 · claimed #199 at 14:52" (or "given #199
+  at 14:52"), the session's last
   request in its hover, Change session at its right, on every line (a select of all your running sessions, never one
   PR Watch started or a headless run: the ticket's others first, then the repo's, then the rest, the most recent
   first; with none, "No other Claude session of yours runs"; Stop telling or Tell again at its end); another one on
@@ -641,6 +646,8 @@ shipped is in `CHANGELOG.md`.
   on no branch of the ticket, so the card had no way to pick it; the maintainer (2026-10-08): "there's no tell
   another session", then "yes" to it on every line, listing all your running sessions. The page grows by about
   0.8 KB for it: dashboard_bytes raised.
+  Named for another story: a PR's findings went to the session named with another story's label, the first on
+  its branch; the maintainer (2026-10-07): "isn't this <its own label>?", then "ok" to the fix.
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
   process of the session id (bin/messenger.py), never to a name ListAgents may not show; PR Watch never writes to

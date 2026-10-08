@@ -14,7 +14,8 @@ export type InboxWorld = {
                                                     // its title (or "dropped <title start>"), a tab and its name;
                                                     // "not queued: " or "not dropped: " for a file not applied; its
                                                     // errors in queue.log
-  sortList(): string[]                              // runner/groom.py sort on the runner's list: each move, "7 → 3 <title>"
+  sortList(): string[]                              // runner/groom.py sort on the runner's list: each move, "7 → 3
+                                                    // <title>", each item numbered, "numbered (it was a bullet): …"
   commitQueue(message: string): string              // WORK.md committed there: its sha, '' when it could not
   takeInbox(files: string[]): void                  // those inbox files moved to done/: their change is on main
   say(line: string): void                           // a queue.log line
@@ -44,10 +45,13 @@ export function applyInbox(w: InboxWorld, commit: string): Taken {
   const lines = applied.out.split('\n').filter((l) => l.trim())
   for (const l of lines.filter((l) => REFUSED.test(l))) w.say(`  ${l}`)   // never silent
   const took = lines.filter((l) => !REFUSED.test(l)).map((l) => l.split('\t'))
-  const moved = w.sortList()
-  for (const m of moved) w.say(`  groomed: ${m}`)
+  const groomed = w.sortList()
+  for (const m of groomed) w.say(`  groomed: ${m}`)
+  const moved = groomed.filter((m) => m.includes(' → ')).length
+  const numbered = groomed.length - moved          // "numbered (it was a bullet): <title>"
   const parts = [...(took.length ? [`queued ${took.map(([what]) => what).join('; ')}`] : []),
-    ...(moved.length ? [`groomed: ${moved.length} moved by the queue rule`] : [])]
+    ...(moved ? [`groomed: ${moved} moved by the queue rule`] : []),
+    ...(numbered ? [`numbered: ${numbered} written as a bullet`] : [])]
   const made = parts.length ? w.commitQueue(`WORK.md: ${parts.join('; ')}`) : ''
   return made ? { commit: made, files: took.map(([, file]) => file).filter((f): f is string => !!f) } : none
 }

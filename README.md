@@ -13,7 +13,8 @@ Layout:
   `prompt.md` (the build sessions' prompt) and `paths.py` (where every Python part finds the folders and the files they
   share; `ts/world.mjs`'s `folders` has the same); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
   node, `ts/toolsloop.ts`), `prompt-tools.md` (its
-  build sessions' prompt) and `tools-work.py` (work.md's first item, an item under Done or parked);
+  build sessions' prompt) and `tools-work.py` (work.md's first item, a Queue line it cannot read, an item under Done
+  or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
   below); `ts.sh` (node for the runner: `find_node`, `run_node`) and `ts/`: the runner in TypeScript, by node
@@ -235,7 +236,9 @@ queues, the inbox, the logs, the branches. Never touched: your own sessions. Spe
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner". tmux `pr-watch-tools-runner`
 (`runner/tools-runner.sh loop`, LANE=tools, run by node: `runner/ts/toolsloop.ts`; `run-queue.sh start` starts it,
 `stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time: the same waits as the others (STOP-tools, Pause, the health check,
-the usage gate), work.md put in order (`groomTools`, its alone now), then the first item: a fresh worktree of the
+the usage gate), work.md put in order (`groomTools`, its alone now; an item written as a bullet, "- **title** …", is
+numbered first), then the first item, or a Queue line it cannot read said in queue.log (never "empty"; 2026-10-08: six
+items written as bullets waited six hours): a fresh worktree of the
 tools' main at `~/Workspace/pr-watch-tools.wt/runner` on branch `tools/<slug>` (the board's types copied in), one
 build session there (`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or
 `PARKED`; then the runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that
@@ -267,7 +270,8 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule (size, then
   kind, move-outs last), equal ones as they came. At every apply (each pass of each runner's loop) the runner puts its
   list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
-  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); the tools runner does the tools' own work.md
+  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); an item written as a bullet ("- **title** …") is
+  numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md
   (committed in the tools' git, never over an edit in progress or a merge). `queue-add.py` places a new item by the
   same order. Once a day (24 h after the last, `state/.groomed`; the maintainer, 2026-10-07: "once a week is too
   slow") the feature runner starts one short `groom` session: it drops only what it proves shipped or duplicated in

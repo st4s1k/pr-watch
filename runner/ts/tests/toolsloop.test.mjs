@@ -1,14 +1,15 @@
 // The tools runner's loop (runner/ts/toolsloop.ts) on a made-up world: STOP-tools ends it at its top; an item built in a
 // fresh worktree on its own branch, then landed (toolsland.ts); a parked item's branch name never taken again; a
 // session that asks or did not finish parks; one cut off is built afresh later, not a try; no worktree stops; an empty
-// queue waits; the usage gate; an item that does not move; work.md groomed before each item; a STOP-tools while paused
-// ends it before its item. The bash side: devboard/tests/test_toolsrunner.py. Run by node's own test runner
-// (devboard/check.sh runner):
+// queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move; work.md
+// groomed before each item; a STOP-tools while paused ends it before its item. The bash side:
+// devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
-import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, groomTools, slugOf, toolsLoop } from '../toolsloop.ts'
+import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, groomTools, slugOf, toolsLoop, unreadSaid }
+  from '../toolsloop.ts'
 import { toolsKit, WT } from './toolskit.mjs'
 
 const ITEM = 'First item.'
@@ -83,6 +84,31 @@ test('an empty queue waits, said once; the usage gate pauses 30 min', async () =
     "the tools' queue is empty: waiting for an item"])
   assert.equal(w.said.length, 4)
   assert.equal(w.slept, GATE_WAIT + 2 * IDLE_WAIT)
+})
+
+test('a line it cannot read: said once while it stays, the idle words never "empty"; gone, "empty" again', async () => {
+  const w = toolsKit()
+  w.items = ['', '', '']
+  w.unread = ['**No number.** x', '**No number.** x', '']
+  w.idling = true                                    // "empty" said before the line came
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.deepEqual(w.said.slice(1, 4), [
+    'the tools\' queue has a line it cannot read as an item (one begins "1. **<title>**"): **No number.** x',
+    "the tools' queue holds no item it can read: waiting for one",
+    "the tools' queue is empty: waiting for an item"])
+  assert.equal(w.said.length, 5)
+})
+
+test('a line it cannot read beside an item it can: said, the item built', async () => {
+  const w = toolsKit()
+  assert.equal(unreadSaid(w, ''), '')
+  assert.deepEqual(w.said, [])
+  w.unread = ['- **No end']
+  w.items = [ITEM]
+  w.sessions = [{ result: 'READY abc First item.' }]
+  await toolsLoop(w)
+  assert.ok(w.said[1].endsWith('cannot read as an item (one begins "1. **<title>**"): - **No end'))
+  assert.equal(w.said[2], `start: ${ITEM}`)
 })
 
 test('an item that does not move: built twice, then stopping', async () => {

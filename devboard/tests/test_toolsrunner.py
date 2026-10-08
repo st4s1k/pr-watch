@@ -2,7 +2,8 @@
 real world in toolsworld.mjs; runner/tools-work.py): work.md's first item built by one session in a fresh worktree of
 the tools' main, the runner's own check, one fix session, the fast-forward merge, the item under Done with its commit,
 a park under "Waiting for the maintainer" with its branch kept, a rebase on a main that moved, the restart after runner
-files, a merge that waits for the live folder's own edits, work.md groomed, no node said. Each test runs the loop
+files, a merge that waits for the live folder's own edits, work.md groomed (an item written as a bullet numbered), a
+Queue line it cannot read said (never "empty"), no node said. Each test runs the loop
 for one item: the fake claude presses STOP-tools as it runs. The parts on made-up worlds: runner/ts/tests/toolsloop and
 toolsland.test.mjs. Everything in a temp HOME: a made-up tools repo (its check.sh a fake that fails while a file
 BROKEN is there, each run counted, main moved while it runs when a test says so), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
@@ -424,6 +425,28 @@ class Pass(Loop):
         self.assertIn("[tools]   groomed the tools' queue: 2 → 1 Small.", self.log())
         self.assertIn("[tools] start: Small.", self.log())
 
+    def test_a_queue_of_two_bullet_items_is_numbered_by_the_groom_and_its_first_one_built(self):
+        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n- **First bullet.** *(S · bug)* x\n  more.\n"
+                                               "- **Second bullet.** *(S · bug)* y\n\n## Done\n")
+        git(self.t, "commit", "-qam", "bullets")
+        self.plan("park not now")
+        self.loop()
+        self.assertIn("[tools]   groomed the tools' queue: numbered (it was a bullet): First bullet.\n", self.log())
+        self.assertIn("[tools]   groomed the tools' queue: numbered (it was a bullet): Second bullet.\n", self.log())
+        self.assertIn("## Queue (in order)\n\n1. **First bullet.** *(S · bug)* x\n   more.\n2. **Second bullet.** *(S · bug)* y\n",
+                      git(self.t, "show", "main~1:work.md"))                                # the groom's commit
+        self.assertIn("[tools] start: First bullet.\n", self.log())
+        self.assertNotIn("is empty", self.log())
+
+    def test_a_queue_line_it_cannot_read_is_said_never_empty(self):
+        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n**No number.** *(S · bug)* x\n\n## Done\n")
+        git(self.t, "commit", "-qam", "unreadable")
+        self.loop(GATE_STOP=self.env["STOP_FILE"])
+        self.assertIn("[tools] the tools' queue has a line it cannot read as an item (one begins \"1. **<title>**\"): "
+                      "**No number.** *(S · bug)* x\n", self.log())
+        self.assertIn("[tools] the tools' queue holds no item it can read: waiting for one\n", self.log())
+        self.assertNotIn("is empty", self.log())
+
     def test_an_empty_queue_waits_said_once(self):
         write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n## Done\n")
         git(self.t, "commit", "-qam", "empty")
@@ -475,6 +498,34 @@ class Work(unittest.TestCase):
         rc, again = self.run_tool("park", "First item.", "no answer", "tools/first-item", text=text)
         self.assertEqual(again.count("Parked by the tools runner"), 2)
         self.assertIn("## Queue (in order)\n\n## Waiting", again)
+
+    def said(self, how, text):
+        return subprocess.run([sys.executable, WORK_TOOL, how, "-"], input=text, capture_output=True, text=True).stdout
+
+    def test_first_skips_an_item_whose_title_never_closes_and_unread_names_it(self):
+        text = "## Queue (in order)\n\n1. **No end x\n2. **Second.** *(S · bug)* y\n"
+        self.assertEqual(self.said("first", text), "Second.\n")
+        self.assertEqual(self.said("unread", text), "1. **No end x\n")
+
+    def test_unread_names_a_line_outside_any_item_and_nothing_when_each_line_is_read(self):
+        glued = "## Queue (in order)\n\n1. **One.** *(S · bug)* x\n   more\n**Glued.** *(S · bug)* y\n"
+        self.assertEqual(self.said("unread", glued), "**Glued.** *(S · bug)* y\n")
+        self.assertEqual(self.said("unread", "## Queue (in order)\n\n- **Bullet.** x\n"), "- **Bullet.** x\n")
+        self.assertEqual(self.said("unread", WORK), "\n")
+        self.assertEqual(self.said("unread", "# Work\n"), "\n")
+
+    def test_done_and_park_pass_an_item_whose_title_never_closes_and_keep_a_line_glued_under_theirs(self):
+        text = "## Queue (in order)\n\n1. **No end x\n2. **Second.** *(S · bug)* y\n   more\n- **Glued y\n\n## Done\n"
+        rc, done = self.run_tool("done", "Second.", "abc1234", "Built.", text=text)
+        self.assertEqual(rc, 0)
+        self.assertIn("## Queue (in order)\n\n1. **No end x\n- **Glued y\n\n## Done\n\n- **Second.** *(S · bug)* abc1234: Built.\n",
+                      done)
+        rc, parked = self.run_tool("park", "Second", "a clash", "none", text=text)
+        self.assertEqual(rc, 0)
+        self.assertIn("## Queue (in order)\n\n1. **No end x\n- **Glued y\n\n## Waiting for the maintainer\n", parked)
+        first = "## Queue (in order)\n\n1. **One.** *(S · bug)* x\n- **Glued y\n2. **Two.** *(S · bug)* z\n"
+        self.assertEqual(self.run_tool("done", "One.", "abc1234", "Built.", text=first)[1].split("## Done")[0],
+                         "## Queue (in order)\n\n- **Glued y\n1. **Two.** *(S · bug)* z\n\n")
 
     def test_park_of_an_item_not_in_the_queue_changes_nothing(self):
         self.assertEqual(self.run_tool("park", "Not there", "x", "none"), (1, WORK))

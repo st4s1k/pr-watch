@@ -3,6 +3,8 @@
 
   tools-work.py first <work.md|->                        the first item of its "## Queue (in order)": its bold title
                                                          (one that runs onto its next line read whole); nothing: empty
+  tools-work.py unread <work.md|->                       the first line of its Queue that starts no item it can read
+                                                         and belongs to none (not "1. **<title>** ..."); nothing: none
   tools-work.py done <work.md> <title> <sha> <summary>   the item out of the Queue, at the end of "## Done" with its
                                                          commit and a paragraph of what it did
   tools-work.py park <work.md> <title> <why> <branch>    the item out of the Queue, under "## Waiting for the
@@ -34,8 +36,18 @@ def first(text):
     """The first Queue item's bold title, or ""."""
     if queuefile.MARK["queue"] not in text:
         return ""
-    items = queuefile.read(text, "queue")[2]
-    return queuefile.title(items[0]) if items else ""
+    return next(filter(None, map(queuefile.readable, queuefile.read(text, "queue")[2])), "")
+
+
+def unread(text):
+    """The first line of the Queue the runner cannot read as an item, or "": a line not indented that starts no item
+    with a bold title (a bullet whose title never closes, "**title**" with no number) or sits in none (2026-10-08: six
+    items queued as bullets waited six hours while the runner said "the tools' queue is empty")."""
+    if queuefile.MARK["queue"] not in text:
+        return ""
+    _, intro, items, _ = queuefile.read(text, "queue")
+    lines = intro + [line for b in items for line in (b[1:] if queuefile.readable(b) else b)]
+    return next(filter(queuefile.outside, lines), "")
 
 
 def take(text, title):
@@ -43,15 +55,10 @@ def take(text, title):
     if queuefile.MARK["queue"] not in text:
         return text, None
     head, intro, items, tail = queuefile.read(text, "queue")
-    found = next((b for b in items if same(queuefile.title(b), title)), None)
+    found = next((b for b in items if same(queuefile.readable(b), title)), None)
     if found is None:
         return text, None
-    trail = []                                       # the blank lines that end the list stay at its end
-    while items and len(items[-1]) > 1 and not items[-1][-1].strip():
-        trail.insert(0, items[-1].pop())
-    items = [b for b in items if b is not found]
-    if items:
-        items[-1] += trail
+    intro, items = queuefile.without(intro, items, found)
     return queuefile.write(head, intro, items, tail, "queue"), found
 
 
@@ -108,8 +115,9 @@ def park(text, title, why, branch):
 
 
 def main(args):
-    if args[:1] == ["first"] and len(args) == 2:
-        print(first(sys.stdin.read() if args[1] == "-" else open(args[1]).read()))
+    if args[:1] in (["first"], ["unread"]) and len(args) == 2:
+        text = sys.stdin.read() if args[1] == "-" else open(args[1]).read()
+        print((first if args[0] == "first" else unread)(text))
         return
     if not (args[:1] in (["done"], ["park"]) and len(args) == 5):
         sys.exit(__doc__)

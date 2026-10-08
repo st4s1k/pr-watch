@@ -8,7 +8,10 @@ has a Queue the same.
     lane_of(text)          "bugs" for an item tagged *(<size> · bug)*, else "queue" (its tag wherever it sits: a long
                            title puts it on the item's second line)
     read(text, lane)       (head, intro, items, tail); items are lists of lines
+    readable(block)        an item's bold title, "" when it never closes
+    without(intro, items, block)   the list with one item out, the lines glued under it kept
     write(head, intro, items, tail, lane)   the text with the list renumbered (a waiting list keeps its "- ")
+    numbered(text, lane)   (the text with each item of that list written as a bullet numbered, their titles)
     ensure_bugs(text)      the text with an empty Bugs list before the Queue when it has none
     unreadable(item_text)  why an inbox item cannot be queued (its bold title not first), or None
     unconfirmed(text)      a visible or behavioural item with no Confirmed: line (queue-add refuses it)
@@ -24,6 +27,7 @@ BUGS_INTRO = ("\nWorked by the bug runner (tmux pr-watch-bugs) beside the Queue'
               "the maintainer's bug\nreports. Order: size ascending; a new item goes after the ones of its size.\n")
 ITEM = re.compile(r"\d+\. \*\*")
 BULLET = re.compile(r"- \*\*")                       # the waiting list's items
+LOOSE = re.compile(r"[-*] \*\*")                     # a Queue or Bugs item written as a bullet: "- **title** ..."
 TAG = re.compile(r"\*\((S|M|L|XL) · (\w+)\)\*")
 
 
@@ -39,10 +43,15 @@ def ensure_bugs(text):
     return text[:at] + MARK["bugs"] + BUGS_INTRO + "\n" + text[at:]
 
 
-def read(text, lane):
+def bounds(text, lane):
+    """Where the list <lane> begins (after its header) and ends (at the next "## " header) in <text>."""
     start = text.index(MARK[lane]) + len(MARK[lane])
     end = text.find("\n## ", start)
-    end = len(text) if end < 0 else end
+    return start, len(text) if end < 0 else end
+
+
+def read(text, lane):
+    start, end = bounds(text, lane)
     head, body, tail = text[:start], text[start:end], text[end:]
     intro, items, cur = [], [], None
     starts = BULLET if lane == "waiting" else ITEM
@@ -72,10 +81,77 @@ def write(head, intro, items, tail, lane=None):
     return head + body + tail
 
 
+def numbered(text, lane):
+    """(<text> with each item of the list <lane> written as a bullet ("- **title** ...", its next lines indented by 2)
+    numbered like the others ("0. **title** ...", renumbered by write), the titles it numbered). On 2026-10-08 six tools
+    items queued as bullets waited six hours: the tools runner read only numbered items and said its queue was empty.
+    A bullet whose bold title never closes stays as it is (the tools runner names it in queue.log)."""
+    if MARK[lane] not in text:
+        return text, []
+    start, end = bounds(text, lane)
+    lines, loose, cur = text[start:end].split("\n"), [], None
+    for i, line in enumerate(lines):
+        if LOOSE.match(line):
+            cur = [i]
+            loose.append(cur)
+        elif cur is not None and (line.startswith(" ") or not line.strip()):
+            cur.append(i)                             # its next lines, indented, and the blank ones
+        else:
+            cur = None
+    titles = []
+    for at in loose:
+        block = ["0. " + lines[at[0]][2:]] + [re.sub(r"^  (?=\S)", "   ", lines[i]) for i in at[1:]]
+        if not readable(block):                       # its bold title never closes
+            continue
+        titles.append(title(block))
+        for i, line in zip(at, block):
+            lines[i] = line
+    return text[:start] + "\n".join(lines) + text[end:], titles
+
+
 def title(block):
     """An item's bold title, one that runs onto its next lines too (2026-10-07: "**A push of locally read work … read
     again.**" wrapped, and queue-insert.py died on it at the restart, its item never queued)."""
     return re.match(r"(?:\d+\.|-) \*\*(.+?)\*\*", " ".join(line.strip() for line in block)).group(1)
+
+
+def readable(block):
+    """An item's bold title, or "" when it never closes (the runner cannot read that item)."""
+    try:
+        return title(block)
+    except AttributeError:
+        return ""
+
+
+def outside(line):
+    """True for a line not indented and not blank: in a list, where an item begins."""
+    return bool(line.strip()) and not line.startswith((" ", "\t"))
+
+
+def closing(items):
+    """The blank lines that end the list, taken off its last item (to put back at its end after a change)."""
+    trail = []
+    while items and len(items[-1]) > 1 and not items[-1][-1].strip():
+        trail.insert(0, items[-1].pop())
+    return trail
+
+
+def without(intro, items, block):
+    """(intro, items) with <block> out of the list. The blank lines that end the list stay at its end. The lines glued
+    under it that are not indented (another item, one the runner cannot read) stay in the list, under the item before:
+    else that other item would leave with the one done."""
+    trail = closing(items)
+    cut = next((i for i, line in enumerate(block[1:], 1) if outside(line)), len(block))
+    glued = block[cut:]
+    del block[cut:]
+    at = next(i for i, b in enumerate(items) if b is block)
+    items = items[:at] + items[at + 1:]
+    (items[at - 1] if at else intro).extend(glued)
+    if items:
+        items[-1] += trail
+    elif glued:
+        intro.extend(trail)
+    return intro, items
 
 
 def block_of(item_text):
@@ -143,8 +219,8 @@ def remove(text, starts):
             continue
         head, intro, items, tail = read(text, lane)
         for s in starts:
-            found[s] += sum(1 for b in items if title(b).startswith(s))
-        keep = [b for b in items if not any(title(b).startswith(s) for s in starts)]
+            found[s] += sum(1 for b in items if readable(b).startswith(s))
+        keep = [b for b in items if not any(readable(b).startswith(s) for s in starts)]
         text = write(head, intro, keep, tail, lane)
     off = [f"not found: {s}" if n == 0 else f"{n} items start so: {s}" for s, n in found.items() if n != 1]
     if off:

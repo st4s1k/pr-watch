@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.20 · 2026-10-09
 
 ### A failing check's pass says "slower since" a commit when a timing test climbs, and shows every attempt of main's runs
 - **Fixed** A failing-check pass no longer calls a timing test flaky when its number climbs run after run. It

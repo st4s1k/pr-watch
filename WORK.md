@@ -32,10 +32,6 @@ PR Watch knows the skill edits it took in; only a real clash is discussed, with 
 
 ## Waiting for the maintainer
 
-- **Up to 8 workers: the "% of a 5-hour window" in the question past 4.** Shipped without it: the app cannot read
-  your plan's window (only Claude Code's keychain login can, at an unpublished address, as usage.py does). The line
-  says only "about 410 MB on this Mac". Read the window that way, show usage in units instead, or leave it out?
-
 ## Bugs (in order)
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug

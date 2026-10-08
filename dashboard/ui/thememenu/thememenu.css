@@ -1,31 +1,31 @@
-/* The header's theme button and its menu (ui/thememenu/thememenu.js): one row per family, its modes as one joined
-   group at the right (.tseg, Settings' Mode too: ui/themetiles/). The family's swatch (.tsw): split Light | Dark when it
-   has both. A phone: the menu takes the header's width, under it. Flat selectors: the app's lowest macOS (13.0) has no
-   CSS nesting before Safari 16.5 */
+/* The header's theme button and its menu (ui/thememenu/thememenu.js): one row per family, its modes one joined group
+   (.tseg, Settings' Mode too). The swatch (.tsw): Light | Dark halves or one colour, ringed for a light panel. Values:
+   the accepted mockup's. A phone: the menu takes the header's width. Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {
   .themepick { position: relative; }
   .themebtn { padding: 9px; }                           /* 34 px round: as tall as its neighbours */
   .themebtn svg { width: 16px; height: 16px; }
-  .thememenu { width: 372px; max-width: calc(100vw - 24px); color: var(--text); }   /* Ocean's header writes white */
+  .thememenu { width: 388px; max-width: calc(100vw - 24px); border-radius: 12px; color: var(--text); }   /* Ocean's header writes white */
   .tm-frame { padding: 6px; }
-  .tsw { position: relative; display: flex; width: 26px; height: 26px; border-radius: 8px; overflow: hidden; flex: none; }
+  .tsw { position: relative; display: flex; width: 30px; height: 22px; border-radius: 6px; overflow: hidden; flex: none; }
   .tsw i { flex: 1; }
   .tsw::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); }
-  .tm-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+  .tm-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; }
   .tm-row.on { background: var(--grey-bg); }
   .tm-row + .tm-row { margin-top: 2px; }
-  .tm-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .tm-tx b { font-weight: 600; }
+  .tm-tx { display: grid; flex: 1; min-width: 0; }
+  .tm-tx b { font-size: 13px; }
+  .tm-tx .hint { font-size: 11.5px; }
 
-  /* a joined group of modes, the one in force lit: here buttons, in Settings radios (ui/themetiles/) */
-  .tseg { display: inline-flex; flex: none; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; }
+  /* a joined group of modes, the one in force filled: buttons here, radios in Settings */
+  .tseg { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
   .tseg > * { position: relative; display: inline-flex; align-items: center; width: auto; gap: 0; margin: 0;
-    padding: 3px 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 500;
+    padding: 3px 9px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 12px;
     white-space: nowrap; }
-  .tseg > * + *::before { content: ""; position: absolute; left: -1px; top: 5px; bottom: 5px; width: 1px; background: var(--line); }
+  .tseg > * + * { border-left: 1px solid var(--line); }
   .tseg > :hover { background: var(--grey-bg); color: var(--text); }
-  .tseg > .on, .tseg > .on:hover { background: var(--hl-bg); color: var(--hl); font-weight: 650; }
-  .tseg > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .tseg > .on, .tseg > .on:hover { background: var(--blue-bg); color: var(--blue); font-weight: 650; }
+  .tseg > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
   @media (max-width: 620px) {
     header .themepick { position: static; }             /* the menu hangs from the header (relative there): its full width */

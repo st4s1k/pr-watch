@@ -18,6 +18,7 @@ import re
 import sys
 import urllib.request
 
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 HERE = pathlib.Path(__file__).parent
 spec = importlib.util.spec_from_file_location('jira_comment', HERE / 'jira-comment.py')
 jc = importlib.util.module_from_spec(spec)

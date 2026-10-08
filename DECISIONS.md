@@ -568,7 +568,7 @@ shipped is in `CHANGELOG.md`.
   Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/autofix.py; each flip a
   settings.log line) turned on sends that PR's open findings (none marked Done, Not relevant, Left as is or fixed
   locally) to the session on the PR's branch at once (below; while its review runs, or with nothing open, only the
-  switch moves), then each new wave of that PR by itself; under the switch the card says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
+  switch moves), then each new wave of that PR by itself; the card's status line says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
   fixes them in your checkout, runs the repo's tests, stages the change (git add), says so to the review with the
   staged diff, and stops: no commit, no push of its own; once everything is settled, the PR's Auto-push (on by
   default, beside its Auto-fix) tells the session to push them in the PR's one commit (below), off they stay staged for you. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
@@ -1101,11 +1101,15 @@ shipped is in `CHANGELOG.md`.
   happened on GitHub, never resolves itself. It replaces "neither your session nor pr-watch resolves
   a teammate's thread" and Auto-push's "your own rules for the commit".
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
-  or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, on the card's edge and in a
-  word on its first line. The ones that need you come first and open; the rest are one line. A click on the first
-  line opens or folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
+  or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, in the mark and the words of
+  the card's row (look A: no coloured edge). The ones that need you come first and open; the rest are one row. A
+  click on the row opens or folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
+  Opened, as `mockups/card-structure`: the open items, the session on it, each finding on one line (severity, what,
+  where) with its owner and a blue › with words for the rest, the steps folded, one status line, the buttons last;
+  every fold a blue › with words. The review's stages show only while it runs, as Reviewing now's bar.
   Why: the maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then on the
-  mockup: "I want all of them to be collapsible".
+  mockup: "I want all of them to be collapsible"; then on #90's card (2026-10-08): "invisible spoilers, a lot of
+  information, no structure", and "build it to card-structure.png".
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in
@@ -1648,18 +1652,20 @@ shipped is in `CHANGELOG.md`.
   repos title aligned with other autoreview buttons", "individual repo auto review toggles disable and gray out when
   global auto review off", "move the poweroff button to the right", "move the status without the picker back into
   the header", "on mobile Title > buttons > status > control bar"; on Shut down: "too much prose, be more technical".
-- **A PR card's controls are in one bar on top; each finding's two on one row under it.** The bar sits under the
-  card's title and fact lines, above its folds and findings: a My PRs card's Auto-fix and Auto-push at its left; at
-  its right the main button (Review now, Queued, Go first, Approve or Stop), Copy all as prompt and Send all to my
+- **A PR card's controls are in one bar; each finding's two on one row under it.** The bar sits under the
+  card's title and fact lines, above its folds and findings; on a My PRs card it is the opened row's last line, under
+  its findings and its status line (`mockups/card-structure`): its Auto-fix and Auto-push at its left; at its right
+  the main button (Review now, Queued, Go first, Approve or Stop), Copy all as prompt and Send all to my
   session, then ⋯ with the rare ones (Open or Reopen terminal, Export, End session). The menu floats over the card,
   opens upward near the window's bottom, closes on Escape, a click outside or Tab, and the arrows move in it. No button
   stays on the title line, in the session's fact line or at the foot; a folded My PRs card shows none (its first line
-  opens it). Each finding: its text and fix, then one row: who was told (or Send to my session) at the left, muted;
-  its mark and Copy as prompt at the right; a teammate's comment the same, under its comments. A line's own buttons
-  stay on it (the channel box's Copy and Close, the telling line, the behind-main line). The page grows about 9 KB
-  (the bar, its menu, the session line's module): tests/architecture.json's dashboard_bytes raised.
+  opens it). Each finding: its text, then in its fold its fix and one row: who was told (or Send to my session) at
+  the left, muted; its mark and Copy as prompt at the right; a teammate's comment the same, under its comments. A
+  line's own buttons stay on it (the channel box's Copy and Close, the telling line, the behind-main line). The page
+  grows about 9 KB (the bar, its menu, the session line's module): tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06), on a repo's card: "buttons are all over the place", then (2026-10-07): "I'd like
-  to see controls on top of the card".
+  to see controls on top of the card"; then (2026-10-08) of the card-structure mockup, the buttons last on My PRs:
+  "build it to card-structure.png".
 - **A PR's notification opens its card in the dashboard, not GitHub.** The click opens the page at the PR's route
   (#api/209; #my-prs/api/199 for a call or a merge of yours): its tab, the card scrolled to, its fold opened and lit
   for a moment, also through a redraw: flat, a blue edge and a faint blue wash (the picked mockup's lit card; the
@@ -1939,6 +1945,9 @@ shipped is in `CHANGELOG.md`.
   And by about 20 KB for its second part: the rows (`ui/prrow/`), Reviewing now's bar (`ui/reviewrail/`), the line
   between rows (`ui/hairline/`), Recent (`ui/recent/`), the header row and the side column (`ui/shell/`, the
   stepper in `ui/workers/`). The main page paints in them from the start; index.html lost the card CSS they replace.
+  And by about 8 KB for its third part: My PRs' rows (`ui/minerow/`), each finding on one line with its fold
+  (`ui/findings/`) and the header's look (`ui/mineflow/`). My PRs paints in them from the start; index.html lost the
+  card and findings CSS they replace.
   And by about 0.04 KB for "no ticket" on a My PRs card whose PR names no ticket: a word of that card, always served
   until it moves out (its own item).
   And by about 0.4 KB for a review's join that was never sent (`ui/channel/`: "the review was not told to join: Open

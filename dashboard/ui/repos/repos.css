@@ -7,7 +7,5 @@
   .repo-line .name:hover { color: var(--blue); }
   .repo-line .err { color: var(--red); font-weight: 700; }
   .repo-line .count { color: var(--muted); font-size: var(--text-s); }
-  .repo-line .switch .track, .reposhead .switch .track { order: 2; }   /* the switch last, its words and ? before it, */
-  .repo-line .switch input, .reposhead .switch input { left: auto; right: 0; }   /* its click there, never on the ? */
   .reposhead .switch { font-size: 12.5px; color: var(--muted); }
 }

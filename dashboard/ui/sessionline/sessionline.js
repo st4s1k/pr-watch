@@ -16,7 +16,7 @@ const sessionLine = (() => {
   const claim = pr =>                                  // "by session 35fba710", the full id on hover
     meta(`by session ${pr.claim.session.slice(0, 8)}`, `Session ${pr.claim.session} claimed this pass at ${when(pr.claim.at)}`);
 
-  function facts(pr) {                                  // the line under the card's title, no button
+  function facts(pr, said = "") {                       // the line under the title, no button; said: the head it names
     const b = pr.background, p = pr.past;
     if (b) {
       const running = b.phase === "reviewing";
@@ -27,7 +27,8 @@ const sessionLine = (() => {
         pr.claim && claim(pr)]);
     }
     if (!p || !LOCAL_PAGE) return "";
-    return line([meta(`${p.head ? `review of ${p.head} · ` : ""}${when(p.at)}`), p.ended && !p.open && meta(p.ended),
+    const head = p.head && String(p.head).slice(0, 7) !== said ? `review of ${p.head} · ` : "";
+    return line([meta(`${head}${when(p.at)}`), p.ended && !p.open && meta(p.ended),
       p.why && meta(`Nothing to reopen: ${p.why}`, "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again")]);
   }
 

@@ -9,8 +9,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 
 ## The header
 
-The title and its count on one line, **Auto-rebase** at its right end (below), and the summary line under it
-(*"2 need you · 2 clean · private reviews"*). Under that, the **flow**: what happens to your PRs, left to right,
+My PRs is one surface, its heading inside. The title and its count on one line, **Auto-rebase** at its right end
+(below), its words then its switch, and the summary line under it (*"**2 need you** · 2 clean · private reviews"*).
+Under that, across the surface under a faint line, the **flow**: what happens to your PRs, left to right,
 each step a small switch with its name and a few words under it: **Review** (*each push, privately*), **Fix** (*your
 session fixes*), **Push** (*once all is settled*) and **Merge** (*approved and green*). The line between two steps
 that are on glows green; otherwise it is dashed grey. **Push** is greyed and cannot be turned while **Fix** is off;
@@ -19,12 +20,15 @@ On a phone the flow stacks, one step per row.
 
 ## A card
 
-- One colour, on its left edge and in a word on its first line: amber **2 findings** (*"2 findings · 1 critical"*
+- Each PR is a row, as on the other tabs: its title, then the repo, number and size under it; a mark and the
+  state's words, what it waits for under them; at the right, when it last moved. No coloured edge, no box.
+- The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
-  itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**.
+  itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**. The mark: an amber dot needs you, a red
+  diamond is yours to fix, a blue dot is reviewing, a hollow ring waits.
 - A failing check gets its own line under the first: *"test failed · required · 19:42"*, its name opening the run on
-  GitHub. Red when GitHub requires the check: the card's edge and word go red (the review's word stays, *"Nothing
+  GitHub. Red when GitHub requires the check: the card's mark and word go red (the review's word stays, *"Nothing
   found"*) and it opens with the ones that need you. Amber when it does not: a green or grey card goes amber. Running
   checks say nothing; a check green again leaves at the next check. The Stale main check keeps its own line.
 - Under a failing check, once its short pass has read it (Investigate failing checks, on by default): the verdict
@@ -32,18 +36,26 @@ On a phone the flow stacks, one step per row.
   prompt**: the investigation as text for a session in the repo. Nothing goes to GitHub; it goes when the check is
   green again or the PR moves to a new head.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
-  is on top. A click on the first line (or its **›**) opens or folds a card; it stays so until the card's word
-  changes.
-- Under its first line, its private review's stages: **Next check** (while the next check will queue it),
-  **Queue**, **Get code**, **Review**, **Result**, as on [others' cards](../cards/README.md#the-reviews-stages); a
-  folded card shows them until the result, which folds away with it. None while My PRs' Auto review or its repo's
-  is off, but while a Review now's review waits or runs.
-- An open card's buttons are on one line under its title and fact lines. First **Auto-fix** and **Auto-push**, then
-  **Review now** (or **Go first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end,
-  which holds its review session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A
-  folded card shows no buttons: a click on its first line opens it.
-- Under each finding, its text and fix first, then one row: who was told and when at the left, muted; its mark and
-  **Copy as prompt** at the right. The push line, *"pushed 4a1b2c3 · fixes f1, f3"*, stays under the findings.
+  is on top. A click on the row opens or folds it (with the keys: Tab to the row, then Enter); it stays so until
+  the card's word changes.
+- While its private review runs, the step it is at is written large under the row, over one bar of the stages
+  (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
+  [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
+- Opened, in this order: the lines that need work (failing checks, behind main), the session that works on it,
+  **Open** with each open finding on its line, the review's steps folded (**› Reviewed · 4 steps done**), the muted
+  status line, and the buttons last. Every fold is a blue **›** with words saying what it opens.
+- The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
+  first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
+  session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
+  buttons: a click on its row opens it.
+- Each finding is one line: its severity (*critical* in red, *minor* muted), what is wrong, and where at the right
+  (*"RetryTest.py :48"*, its path on hover, or *"description"*). Under it, who is on it. Then a blue **›** says
+  what it opens: *"The finding, its fix and 2 replies"*. Inside, the fix, then one row: who was told and when at
+  the left, muted; its mark and **Copy as prompt** at the right; then the thread. It stays open or folded as you
+  left it; one that waits for your call opens by itself.
+- Under the findings and the steps, one muted status line: the review's facts, the rebase, the review session, what
+  Auto-fix sent (*"sent to API-12 at 12:41"*), the push (*"pushed 4a1b2c3 · fixes f1, f3"*) and what starts the
+  next review.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 - A PR of yours keeps one commit. With more, an amber line under the byline says so: *"2 commits: fold them into
@@ -102,11 +114,12 @@ On a phone the flow stacks, one step per row.
 
 ## Findings
 
-- Per file: what is wrong, a small fix, a link to the line on GitHub. A long fix folds; **Show all** opens it.
+- Each: what is wrong, where (a link to the line on GitHub), a small fix in its fold. A long fix folds; **Show all**
+  opens it.
 - The critical ones come first, each with the word **critical**.
 - Under them, folded, the ticket's criteria: *"AC 6 of 7 met · 1 partly"* opens the table, each criterion with its
   verdict, what the ticket asks, where the code meets it and its test.
-- One about the PR's own text shows under **The PR description** (or **The PR title**), with the suggested text.
+- One about the PR's own text says *"description"* (or *"title"*) where a file would be, its fold the suggested text.
   Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
   in place of a file and line.
 - Mark each **Open**, **Done**, **Not relevant** or **Left as is** (a smaller fix taken, settled but not fixed).
@@ -123,8 +136,8 @@ On a phone the flow stacks, one step per row.
   *"sent to API-12 at 20:58"*, muted, in place of Send, until your session answers it; a press meanwhile sends nothing
   (*"Already with your session since 20:58"*), and **Send all to my session** is gone while every open finding waits
   so. Only on the Mac itself.
-- Under each finding, what your session and the review said about it, one plain line each: *"API-12 · 22:31 · fixed
-  locally"*, *"review · 22:33 · read it: f1 fixed locally against 6bc7a0c"*, newest last; past 3 the older ones fold
+- In each finding's fold, what your session and the review said about it, one plain line each: *"API-12 · 22:31 ·
+  fixed locally"*, *"review · 22:33 · read it: f1 fixed locally against 6bc7a0c"*, newest last; past 3 the older ones fold
   (*"2 earlier"*).
 - While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
@@ -149,7 +162,7 @@ On a phone the flow stacks, one step per row.
   session on the ticket it waits for the first one you open there (Auto-fix starts none for comments alone).
 - Your session then says what it did with each comment, as with a finding: under the comment, *"fixed, staged"*
   (green; *"fixed, pushed 4a1b2c3"* once the push **Auto-push** asked for carried it, *"· replied"* once its reply is
-  up), *"your call"* (amber: the card ends with **needs your call**, and it counts in **Needs you**, the panel and the
+  up), *"your call"* (amber: the card shows **needs your call**, and it counts in **Needs you**, the panel and the
   menu bar) or *"not changed"*, each with why. A fix goes to the review, which reads your local work again;
   **Auto-push** waits for every open comment as for every finding, then your session pushes their fixes together.
 - A comment left to you is settled by you: mark it in its status menu, post a reply, or answer it on GitHub; or tell
@@ -164,8 +177,6 @@ On a phone the flow stacks, one step per row.
 - After the push, your session follows its own rules, as PR Watch's messages ask: it replies, resolves the threads
   that are fixed, and keeps open, with a reply saying why, the ones it disagrees with or that wait on something. PR
   Watch itself never resolves a thread.
-- The stage line's **Result** counts the open comments: *"4 from reviewers"*, amber, or *"1 finding · 4 from
-  reviewers"*; never *"Nothing open"* while one is.
 - Read at each check, only for a PR whose updated time moved on GitHub (a quiet PR costs no read), and every 10 minutes
   for one with a comment not resolved or a change request: GitHub's updated time does not count a resolve.
 
@@ -186,8 +197,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   runs, or with nothing open, the next ones will), then each new review's result by itself; the session and the
   review settle each one together (below), and what both agree the session builds in your checkout, runs the repo's
   tests, stages (`git add`) and says so to the review with the staged diff. It does not commit or push yet:
-  **Auto-push** tells it to once everything is settled (below); turned off, both stay yours. Under the switch the
-  card says *"sent to API-12 at 12:41"*. Each
+  **Auto-push** tells it to once everything is settled (below); turned off, both stay yours. The card's status
+  line says *"sent to API-12 at 12:41"*. Each
   flip is a line in Activity. Fix off hides the switches and stops what they send; on again, each is as you left
   it.
 - **Which session: one per ticket.** Every PR of a ticket tells the same Claude session, chosen once, with nothing
@@ -278,9 +289,9 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   it, also with the PR's Auto-fix off), or mark it yourself. A better fix both agree on replaces the review's on the
   card. Under each finding: *"debating · round 2"*, *"agreed: <the fix> · your session builds it"*, then
   *"agreed: <the fix> · fixed, checked by the review"* once the review read the staged change, *"agreed: not a problem
-  (<why>)"*, *"left as is: <what stays open>"*, or *"your call"*. The card's first line says what is left for you:
+  (<why>)"*, *"left as is: <what stays open>"*, or *"your call"*. The card's state says what is left for you:
   *"all agreed · ready to push"* (*"all agreed · your session pushes it"* with Auto-push on); a finding gone to
-  you ends it with the amber *"needs your call"*; a settled finding waits for nobody's answer. A finding fixed is
+  you adds the amber *"needs your call"* under it; a settled finding waits for nobody's answer. A finding fixed is
   Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot change
   it, and your session is told.
 - **Auto-push.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled, and
@@ -289,8 +300,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   on the old head, not added as a second commit; any PR comment follows its own rules. The message names each fix in
   a few words, and no commit message or git command.
   PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
-  as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. Under
-  the findings: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
+  as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. In
+  the status line: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
   branch, or has changes the review did not read (put them away and your session is told). After the push, your
   session posts its replies to the comments it fixed and settles their threads by its own rules. Off: the fixes stay
   staged for your push, into the PR's one commit.
@@ -299,7 +310,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   (*"all agreed · ready to push"*), and your session is not told to push. On again, each card's Auto-push is as you
   left it.
 - **What needs your call.** A finding gone to you, a teammate's comment your session left to you, or a push only you
-  can clear: the card's first line ends with an
+  can clear: under the card's state, an
   amber *"needs your call"* (*"· 2"* for more), the card opens and comes first, the top of the page shows **Needs you
   · 2** (a click opens the first), the menu-bar panel and the icon's count show it too, and each new one notifies
   you once.

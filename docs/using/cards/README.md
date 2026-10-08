@@ -37,9 +37,10 @@ Under a card's title, one line of five points: done ones green ✓, the current 
 rest hollow, each with a few words under it. While the review runs, the Review point's ring is cut in one part per
 step of the review: the done ones blue, a skipped one dim, the current one breathing, the rest grey. With reduce
 motion on in macOS nothing breathes; the ring keeps its filled parts. It shows while the PR's review waits or runs
-(Review now's too), while the next check will queue it (your own PRs), and after a review on this Mac while
+(Review now's too), and after a review on this Mac while
 automatic review handles the PR (its switches on, no limit or rule keeping it), until the next pass. A card automatic
-review does not handle shows none: its reason says why.
+review does not handle shows none: its reason says why. A row of your own PRs shows them only while its review runs
+([My PRs](../my-prs/README.md#a-card)).
 
 | Stage | Current | Done |
 |---|---|---|

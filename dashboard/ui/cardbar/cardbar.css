@@ -4,7 +4,6 @@
    will go away"). Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .cardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 10px 0 0; font-size: 13px; }
-  .minecard.open > .cardbar { margin-left: 17px; }    /* the fact lines' edge, past the › */
   .cardbar.busy { opacity: .5; pointer-events: none; }
   .card.cbopen { position: relative; z-index: 1; opacity: 1; filter: none; }   /* its ⋯ open: over the next cards, clear while grey */
   .cardbar .cbleft { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
@@ -27,7 +26,6 @@
     white-space: nowrap; }
   .cardbar .cbmenu button:hover, .cardbar .cbmenu button:focus-visible { background: var(--grey-bg); }
   @media (max-width: 700px) {                         /* a phone: the buttons go under the switches */
-    .minecard.open > .cardbar { margin-left: 0; }
     .cardbar .cbleft + .acts { flex-basis: 100%; }
     .cardbar.inround .cbround { flex-basis: 100%; justify-content: flex-end; }
   }

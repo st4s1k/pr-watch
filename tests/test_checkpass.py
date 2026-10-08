@@ -12,15 +12,21 @@ import shutil
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, TESTS)
 import background  # noqa: E402
 import checkpass  # noqa: E402
 import checkread  # noqa: E402
+import conflicts  # noqa: E402
+import gitreads  # noqa: E402
+import launches  # noqa: E402
 import prwatch  # noqa: E402
+import shortcommands  # noqa: E402
 import shortpass  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 
@@ -376,7 +382,8 @@ class Reads(unittest.TestCase):
     def test_what_checks_start_prints_says_flaky_and_shows_the_log_main_s_runs_and_artifacts(self):
         answers = {
             "repos/acme/api/actions/runs/402246": {"id": 402246, "run_attempt": 2, "workflow_id": 7, "name": "CI",
-                                                   "event": "pull_request", "head_sha": HEAD},
+                                                   "event": "pull_request", "head_sha": HEAD,
+                                                   "path": ".github/workflows/ci.yml"},
             "repos/acme/api/actions/runs/402246/attempts/1/jobs?per_page=100": {"jobs": [{"name": "test",
                                                                                           "conclusion": "success"}]},
             "repos/acme/api/actions/runs/402246/attempts/2/jobs?per_page=100": {"jobs": [{"name": "test",
@@ -394,6 +401,7 @@ class Reads(unittest.TestCase):
                 mock.patch.object(prwatch, "gh_text", return_value=log):
             said = "\n".join(checkread.check_text(API, check(), "main"))
         self.assertIn("attempts on this commit: 1 success, 2 failure", said)
+        self.assertIn("workflow CI (ci.yml) · run 402246", said, "the name checks-runs takes")
         self.assertIn("a flaky check, not the PR. Say so; no code change.", said)
         with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])), \
                 mock.patch.object(prwatch, "gh_text", return_value=log):
@@ -420,6 +428,60 @@ class Reads(unittest.TestCase):
             self.assertEqual(checkread.same_commit(API, run, "test"), [(2, "success")])
         self.assertNotIn("repos/acme/api/actions/runs/1/jobs?per_page=100", [call.args[-1] for call in gh.call_args_list],
                          "a push run tests the branch alone: not read")
+
+    def test_checks_runs_lists_a_workflow_s_last_runs_on_every_branch(self):
+        """Errors, 2026-10-07: a pass was refused `gh run list --repo … --workflow code-quality.yml --limit 15`, to see
+        if the check fails on other PRs too and if it ever passes. checks-runs prints that, branch and event too."""
+        answers = {"repos/acme/api/actions/workflows/code-quality.yml/runs?per_page=15": {"workflow_runs": [
+            {"id": 405077, "created_at": "2026-10-07T09:00:00Z", "head_branch": "main", "event": "push",
+             "head_sha": "8662ef5aa", "conclusion": "failure"},
+            {"id": 405001, "created_at": "2026-10-06T09:00:00Z", "head_branch": "feature/x", "event": "pull_request",
+             "head_sha": "1234567bb", "conclusion": "success", "run_attempt": 2}]}}
+        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])):
+            said = checkread.READS["checks-runs"](API, ["code-quality.yml"], "/s/own")
+        self.assertEqual(said.splitlines(), [
+            "code-quality.yml: its last 2 runs on every branch, newest first",
+            "  run 405077 · 2026-10-07 · main · push · 8662ef5 · failure",
+            "  run 405001 · 2026-10-06 · feature/x · pull_request · 1234567 · success (attempt 2)"])
+
+    def test_checks_summary_shows_a_run_s_jobs_and_a_red_job_s_failed_steps_and_annotations(self):
+        """Errors, 2026-10-07: a pass was refused `gh run view 405077 --repo …`, main's last run of the workflow, to
+        see if it got past the same action. checks-summary prints the run, each job, and a red job's failed steps and
+        annotations; a green job's are not read."""
+        answers = {
+            "repos/acme/api/actions/runs/405077": {"id": 405077, "name": "Code Quality", "workflow_id": 7,
+                                                   "path": ".github/workflows/code-quality.yml", "head_branch": "main",
+                                                   "event": "push", "head_sha": "8662ef5aa", "conclusion": "failure",
+                                                   "created_at": "2026-10-07T09:00:00Z"},
+            "repos/acme/api/actions/runs/405077/jobs?per_page=100": {"jobs": [
+                {"id": 11, "name": "build", "conclusion": "success", "steps": [{"number": 1, "name": "Checkout",
+                                                                               "conclusion": "success"}]},
+                {"id": 12, "name": "checkstyle", "conclusion": "failure", "steps": [
+                    {"number": 1, "name": "Checkout", "conclusion": "success"},
+                    {"number": 4, "name": "Run checkstyle", "conclusion": "failure"},
+                    {"number": 5, "name": "Upload report", "conclusion": "skipped"}]}]},
+            "repos/acme/api/check-runs/12/annotations?per_page=20": [
+                {"annotation_level": "failure", "path": "src/Order.java", "start_line": 42,
+                 "message": "Line is longer than 120 characters"}],
+        }
+        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
+            said = checkread.READS["checks-summary"](API, ["405077"], "/s/own")
+        self.assertEqual(said.splitlines(), [
+            "workflow Code Quality (code-quality.yml)",
+            "run 405077 · 2026-10-07 · main · push · 8662ef5 · failure",
+            "job build · success",
+            "job checkstyle · failure",
+            "  step 4 Run checkstyle · failure",
+            "    failure · src/Order.java:42 · Line is longer than 120 characters"])
+        self.assertNotIn("repos/acme/api/check-runs/11/annotations?per_page=20",
+                         [call.args[-1] for call in gh.call_args_list], "a green job's annotations are not read")
+
+    def test_the_workflow_checks_runs_takes_is_its_file_s_name_or_else_its_id(self):
+        self.assertEqual(checkread.workflow_file({"path": ".github/workflows/code-quality.yml", "workflow_id": 7}),
+                         "code-quality.yml")
+        self.assertEqual(checkread.workflow_file({"workflow_id": 7}), "7", "no path: its id")
+        for path in ("dynamic/github-code-scanning/codeql", "acme/.github/.github/workflows/x.yml@refs/heads/main"):
+            self.assertEqual(checkread.workflow_file({"path": path, "workflow_id": 9}), "9", "not the repo's own file")
 
     def test_a_check_of_another_ci_has_only_its_page(self):
         self.assertEqual(checkread.ids("https://ci.example.com/build/12"), (None, None))
@@ -468,6 +530,61 @@ class Session(unittest.TestCase):
             self.assertIn(f"gh pr view 74 --repo github.com/acme/api --json {fields} as written", text,
                           "its host too: on GitHub Enterprise gh would ask github.com")
 
+    def test_the_four_refused_reads_of_a_workflow_s_runs_a_run_and_git_log_are_covered(self):
+        """Errors e23934bb3e7f, e0b7fddc7546, a7c7555fc14a, 05952d71e156 (2026-10-07): a pass was refused `gh run view
+        405077 --repo …` (a run's summary), `gh run list --repo … --workflow code-quality.yml --limit 15` and the same
+        for pr-size-labeler.yml (a workflow's runs), and `git -C <its folder> log --oneline -8 origin/main -- <the
+        workflows>`. The list stays tight (DECISIONS "A background session's allowed list stays tight"): the gh reads
+        are pr-watch commands, git's reads run in its folder without -C, as its prompt says."""
+        tools = [tool[5:-1] for tool in checkpass.allowed_tools("/s/own", background.spelled, "/h")
+                 if tool.startswith("Bash(")]
+        denied = [rule[5:-1] for rule in checkpass.denied_tools(background.spelled)]
+        allowed = lambda command: any(fnmatch.fnmatchcase(command, tool) for tool in tools) \
+            and not any(fnmatch.fnmatchcase(command, rule) for rule in denied)
+        for read in ("/h/watch-prs.py checks-summary api 86 s1 405077",
+                     "/h/watch-prs.py checks-runs api 86 s1 code-quality.yml",
+                     "/h/watch-prs.py checks-runs api 86 s1 pr-size-labeler.yml",
+                     "git log --oneline -8 origin/main -- .github/workflows/code-quality.yml "
+                     ".github/workflows/pr-size-labeler.yml",
+                     "git show origin/main:.github/workflows/code-quality.yml", "git diff origin/main...HEAD"):
+            self.assertTrue(allowed(read), read)
+        for other in ("gh run view 405077 --repo acme/api --web", "gh run list --repo acme/api",
+                      "gh api repos/acme/api",
+                      "git -C /s/own log --oneline -8", "git diff --output=/s/x origin/main", "git log --ext-diff -p",
+                      "git diff HEAD '--output=/s/x'", "git diff HEAD {--output=/s/x,}",
+                      "gh run view 405077 --web --log-failed", "gh run view 405077 -w --log-failed",
+                      f"gh pr view 86 --web --repo acme/api --json {checkpass.PR_READ}",
+                      "git push origin HEAD", "git checkout main", "git grep -Ocat x"):
+            self.assertFalse(allowed(other), other)
+        for private in (False, True):
+            text = checkpass.prompt({"state_dir": "/s"}, API, 86, "s1", "pr-watch-api-86", "/s/own", private, 20, 30,
+                                    "/h")
+            for said in ("git runs in this folder, no git -C", "/h/watch-prs.py checks-runs api 86 s1 <its file's name",
+                         "/h/watch-prs.py checks-summary api 86 s1 <run>", "No other gh command is on your list."):
+                self.assertIn(said, text)
+
+    def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file_and_gh_s_browser(self):
+        """git's reads come with the private review's refusals (bin/gitreads.py), passed at its launch with gh's --web;
+        a conflict pass, which has no git, gets no flag."""
+        denied = checkpass.denied_tools(background.spelled)
+        self.assertEqual(shortpass.launch_flags(checkpass, background.spelled), ["--disallowedTools", *denied])
+        self.assertEqual(denied[:len(gitreads.denied())], gitreads.denied())
+        self.assertIn("Bash(git *--output*)", denied, "quoted too: no space before the option")
+        self.assertIn("Bash(gh *--web*)", denied)
+        self.assertEqual(shortpass.launch_flags(conflicts, background.spelled), [])
+
+    def test_its_commands_on_the_list_are_the_ones_watch_prs_runs_and_each_read_checks_its_arguments(self):
+        self.assertEqual(set(checkpass.COMMANDS),
+                         {name for name, (kind, _, _) in shortcommands.COMMANDS.items() if kind == "checks"})
+        self.assertEqual(set(checkread.READS), set(checkpass.COMMANDS) - {"checks-start", "checks-end"})
+        fits = lambda action, *more: shortcommands.COMMANDS[action][2](["api", "86", "s1", *more])
+        self.assertTrue(fits("checks-runs", "code-quality.yml"))
+        self.assertTrue(fits("checks-runs", "7"))
+        for wrong in ("../x.yml", ".github/workflows/code-quality.yml", "a;b", "-x"):
+            self.assertFalse(fits("checks-runs", wrong), wrong)
+        self.assertTrue(fits("checks-summary", "405077"))
+        self.assertFalse(fits("checks-summary", "main"))
+
     def test_its_prompt_reads_attempts_first_and_says_where_the_findings_go(self):
         config = {"state_dir": "/s"}
         text = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
@@ -493,6 +610,19 @@ class Session(unittest.TestCase):
         others = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
         self.assertNotIn("theirs to fix", others, "another's PR keeps today's verdicts")
         self.assertIn("(the same failure there: not this PR)", others)
+
+
+class Launch(Base):
+
+    def test_a_failing_check_pass_starts_with_git_s_refusals_after_its_list(self):
+        """background.start() passes the kind's launch_flags() after its allowed list, as a private review's."""
+        args = launches.new_session(dict(self.config, auto_review={}), API, {"pr": 12, "checks": {"head": HEAD}},
+                                    self.state, datetime(2026, 10, 7, 8, 0, tzinfo=timezone.utc), "s-1",
+                                    os.path.join(self.state, "bin"))
+        self.assertTrue(args[args.index(launches.CLAUDE) + 1].startswith("Investigate the failing checks of PR 12 "))
+        self.assertLess(args.index("--allowedTools"), args.index("--disallowedTools"))
+        self.assertEqual(args[args.index("--disallowedTools") + 1:args.index(";")],
+                         checkpass.denied_tools(background.spelled))
 
 
 class Kinds(unittest.TestCase):

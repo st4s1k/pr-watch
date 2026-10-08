@@ -324,10 +324,14 @@ after the full reviews there, once per (head, check) (`bin/checkpass.py`):
   check, read in code (`bin/checkread.py`): its attempts on this commit and the workflow's other runs there (red,
   then green on the same commit: a flaky check, the PR innocent), its failed log's error lines and end, main's last
   runs of the same workflow (the same failure there: not the PR) and its artifacts. The session reads the failing
-  test and the code it runs; `checks-log` prints more of a run's log, `checks-artifact` downloads an artifact into
-  its own folder (a scan's findings may be only there); `gh run view <run> --log-failed` is on its list as written,
-  and so is `gh pr view <n> --repo <host/owner/repo> --json
-  baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup` (the PR's branches, merge state and checks).
+  test and the code it runs, and may run git's reading commands (`git log`, `git show`, `git diff`) in its folder,
+  without `-C`; git's options that write a file or run a command, and gh's `--web`, stay refused. `checks-log`
+  prints more of a run's log, `checks-runs <workflow>` a workflow's last 15 runs on every branch (does it fail on
+  other PRs too, does it ever pass), `checks-summary <run>` a run's jobs, failed steps and annotations, and
+  `checks-artifact` downloads an artifact into its own folder (a scan's findings may be only there). `gh run view
+  <run> --log-failed` is on its list as written, and so is `gh pr view <n> --repo <host/owner/repo> --json
+  baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup` (the PR's branches, merge state and
+  checks).
 - It writes per check a verdict (the PR, flaky or infra, and what to do) and what failed, why and a suggested fix.
   `checks-end` puts them on GitHub as one fold per check, `❌ test (required) — the verdict` its line and the rest
   inside, in a "Failing checks" section of the PR's triage note, edited in place (an edit notifies nobody); with no

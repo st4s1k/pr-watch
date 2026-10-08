@@ -1,0 +1,52 @@
+// ---------- a card's review session: its facts on one line, its buttons for the card's bar (ui/cardbar/) ----------
+// A session the watcher started for the PR (pr.background): asking, done and open for questions until 15:40, its model,
+// who claimed the pass; then Go first (paused) and Stop for the bar, Open terminal and End session for its ⋯ menu. One
+// that has closed (pr.past, this Mac only): when it was and how it ended; Reopen terminal (with its memory) and Export
+// for the menu, or why there is nothing to reopen. The page's esc, when, LOCAL_PAGE and queueRow.
+const sessionLine = (() => {
+  const DOT = '<span class="dot" aria-hidden="true">·</span>';
+  const line = parts => parts.some(Boolean) ? `<div class="bgline">${parts.filter(Boolean).join(DOT)}</div>` : "";
+  const meta = (text, title) => `<span class="meta"${title ? ` title="${esc(title)}"` : ""}>${esc(text)}</span>`;
+  const keyOf = pr => `${esc(pr.repo)}#${pr.number}`;
+
+  const END_TIP = "The review is done; this ends its session early. Nothing changes on GitHub.";
+  const endButton = (key, cls = "linkbtn") =>          // a done review's open session (card, panel row); "Close" read like closing the PR
+    `<button class="${cls}" data-bg="${key}" data-bg-act="review-close" title="${END_TIP}">End session</button>`;
+  const done = pr => !pr.claim && (pr.background ? pr.background.phase !== "reviewing" : !!(pr.past && pr.past.open));   // a recheck (a claim): Stop
+  const claim = pr =>                                  // "by session 35fba710", the full id on hover
+    meta(`by session ${pr.claim.session.slice(0, 8)}`, `Session ${pr.claim.session} claimed this pass at ${when(pr.claim.at)}`);
+
+  function facts(pr) {                                  // the line under the card's title, no button
+    const b = pr.background, p = pr.past;
+    if (b) {
+      const running = b.phase === "reviewing";
+      const tip = `${b.attach} in a terminal opens it` + (running && b.endsAt ? `; stopped at ${when(b.endsAt)} if still running` : "");   // paused: no limit
+      const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
+        : running ? "" : `review done · open for questions until ${when(b.closesAt)}`;   // its tmux name: Open terminal's hover
+      return line([what && meta(what, tip), b.model && meta(b.model, "The model it runs with: Settings → Reviews, Model per review"),
+        pr.claim && claim(pr)]);
+    }
+    if (!p || !LOCAL_PAGE) return "";
+    return line([meta(`${p.head ? `review of ${p.head} · ` : ""}${when(p.at)}`), p.ended && !p.open && meta(p.ended),
+      p.why && meta(`Nothing to reopen: ${p.why}`, "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again")]);
+  }
+
+  function buttons(pr) {                                // {main, more}: the bar's own buttons, and its ⋯ menu's
+    const b = pr.background, p = pr.past, key = keyOf(pr);
+    if (b) {
+      const running = b.phase === "reviewing";
+      const stop = `<button class="linkbtn stop" data-bg="${key}" data-bg-act="review-stop" title="End this review now: its session closes, its claim and its lock come off${running && b.endsAt ? ` (it stops by itself at ${esc(when(b.endsAt))})` : ""}">Stop</button>`;
+      return {main: queueRow.cardGo(pr) + (done(pr) ? "" : stop),   // paused: Go first
+        more: [LOCAL_PAGE && `<button class="linkbtn" data-term="${key}" data-term-name="${esc(b.name)}" title="Open the review's terminal: tmux ${esc(b.name)} (${esc(b.attach)} in a terminal opens it too). Type into it, answer its questions and permission prompts; Close leaves it running">Open terminal</button>`,
+          done(pr) && endButton(key)]};
+    }
+    if (!p || !LOCAL_PAGE || p.why) return {main: "", more: []};
+    return {main: "", more: [p.open
+      ? `<button class="linkbtn" data-term="${key}" title="The review session reopened from ${esc(when(p.at))}: type into it; Close leaves it running">Open terminal</button>`
+      : `<button class="linkbtn" data-term="${key}" title="Its session from ${esc(when(p.at))} has closed: opens it again with its memory, in its own folder. A new head always gets a new review">Reopen terminal</button>`,
+    `<button class="linkbtn" data-export="${key}" data-session="${esc(p.session || "")}" title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>`,
+    p.open && endButton(key)]};
+  }
+
+  return {facts, buttons, claim, done, endButton, END_TIP};
+})();

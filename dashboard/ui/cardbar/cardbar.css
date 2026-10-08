@@ -1,0 +1,31 @@
+/* A PR card's controls in one bar on top (ui/cardbar/cardbar.js): switches left, buttons and ⋯ right, its menu over
+   what is below. The bar's place and size as specs/cardtop-proposal.png's right column; today's controls in it.
+   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .cardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px -6px 4px;
+    padding: 7px 8px 7px 12px; border-radius: 11px; background: var(--bg); border: 1px solid var(--line); }
+  .minecard.open > .cardbar { margin-left: 11px; }    /* the fact lines' edge, past the ›, less the bar's 6 px */
+  .cardbar.busy { opacity: .5; pointer-events: none; }
+  .card.cbopen { position: relative; z-index: 1; opacity: 1; filter: none; }   /* its ⋯ open: over the next cards, clear while grey */
+  .cardbar .cbleft { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+  .cardbar .acts { flex: 0 1 auto; min-width: 0; margin-left: auto; display: inline-flex; flex-wrap: wrap;
+    align-items: center; justify-content: flex-end; gap: 4px 14px; }
+  .cardbar .acts .linkbtn { white-space: nowrap; }  /* its size: the page's .card .acts */
+  .cardbar .acts .linkbtn.stop { color: var(--red); }
+  .cardbar .cbmore { position: relative; display: inline-flex; }
+  .cardbar .cbmorebtn { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 9px;
+    padding: 5px 10px; font-weight: 700; line-height: 1; }
+  .cardbar .cbmorebtn[aria-expanded="true"] { background: var(--grey-bg); }
+  .cardbar .cbmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; min-width: 180px; padding: 6px;
+    border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .cardbar .cbmenu.up { top: auto; bottom: calc(100% + 6px); }   /* near the window's bottom */
+  .cardbar .cbmenu[hidden] { display: none; }
+  .cardbar .cbmenu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none;
+    padding: 7px 8px; border-radius: 9px; text-align: left; color: var(--text); font-size: 13px; font-weight: 550;
+    white-space: nowrap; }
+  .cardbar .cbmenu button:hover, .cardbar .cbmenu button:focus-visible { background: var(--grey-bg); }
+  @media (max-width: 700px) {                         /* a phone: the buttons go under the switches */
+    .minecard.open > .cardbar { margin-left: -6px; }
+    .cardbar .cbleft + .acts { flex-basis: 100%; }
+  }
+}

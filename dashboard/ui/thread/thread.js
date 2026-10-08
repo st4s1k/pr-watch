@@ -3,7 +3,7 @@
 // code blocks, a diff as one line "staged diff · 2 files, +6 −0 · Show"; one past 6 lines folds with Show all
 // (foldUi). Newest last; past 3 the older ones fold. A finding whose last word is your session's question says
 // "waiting for the review's answer since 22:27", and why once late (dashboard/threadcard.py). Send to my session on
-// a finding, and Send all at the card's foot, tell the Claude session on the PR's branch (dashboard/minethread.py);
+// a finding's row, and Send all in the card's bar, tell the Claude session on the PR's branch (dashboard/minethread.py);
 // one told by itself and not answered shows when it went. The page's esc, when and act; the gallery gives its own time.
 const threadUi = (() => {
   const SHOWN = 3;                                      // the newest lines shown; the older ones fold
@@ -36,7 +36,7 @@ const threadUi = (() => {
       : "Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here"}">${at
       ? `sent to ${esc(sessionName(pr))} at ${esc(when(at))}` : "Send to my session"}</button>`;
   }
-  function sendAllButton(pr, local) {                   // the card's foot: the open findings not told yet
+  function sendAllButton(pr, local) {                   // the card's bar: the open findings not told yet
     if (!local || pr.review.findings.every(f => f.mark || toldAt(pr, f))) return "";
     return `<button class="linkbtn" data-thread-send="${esc(keyOf(pr))}" title="The open findings not told yet, to the PR's ticket's Claude session in one message">Send all to my session</button>`;
   }

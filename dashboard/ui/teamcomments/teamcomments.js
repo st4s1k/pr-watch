@@ -1,8 +1,8 @@
 // ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
 // (bin/teamcomments/: the check reads a PR of yours when it moved, one with something open every 10 min.) Under the
 // private review's findings, the group "From reviewers": per thread you did not open, its path:line (the thread on
-// GitHub), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), Copy as prompt and
-// the status menu, which marks it here only. Your reply last: "answered, waits for <login>"; resolved on GitHub:
+// GitHub), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), then one row: the
+// status menu, which marks it here only, and Copy as prompt. Your reply last: "answered, waits for <login>"; resolved on GitHub:
 // "resolved"; either muted and not counted, its draft and Post gone (replied: your reply is on GitHub). The card's
 // word counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
 // requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
@@ -51,12 +51,11 @@ const teamUi = (() => {
   function html(pr, when, icon = "") {                  // the group, under the private review's findings
     if (!threads(pr).length) return "";
     const key = keyOf(pr);
-    return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}"><div class="frow">
+    return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}">
       <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="This thread on GitHub">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
-        t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>
-      <div class="fside"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button>
-        <select data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub">${MARKS
-          .map(([v, w]) => `<option value="${v}"${(t.mark || "") === v ? " selected" : ""}>${w}</option>`).join("")}</select></div></div>${comments(pr, t, when)}${draft(pr, t, when)}</div>`).join("")}</div>`;
+        t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>${comments(pr, t, when)}
+      <div class="fside"><select data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub">${MARKS
+          .map(([v, w]) => `<option value="${v}"${(t.mark || "") === v ? " selected" : ""}>${w}</option>`).join("")}</select><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`).join("")}</div>`;
   }
 
   function prompted(pr) {                               // each thread as the page's Copy as prompt takes a finding (promptOf)

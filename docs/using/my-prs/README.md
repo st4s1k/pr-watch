@@ -38,6 +38,12 @@ On a phone the flow stacks, one step per row.
   **Queue**, **Get code**, **Review**, **Result**, as on [others' cards](../cards/README.md#the-reviews-stages); a
   folded card shows them until the result, which folds away with it. None while My PRs' Auto review or its repo's
   is off, but while a Review now's review waits or runs.
+- An open card's buttons are in one bar under its title and fact lines. At its left, **Auto-fix** and **Auto-push**.
+  At its right, **Review now** (or **Go first**, **Stop**), **Copy all as prompt** and **⋯**, which holds its
+  review session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
+  buttons: a click on its first line opens it.
+- Under each finding, its text and fix first, then one row: who was told and when at the left, muted; its mark and
+  **Copy as prompt** at the right. The push line, *"pushed 4a1b2c3 · fixes f1, f3"*, stays under the findings.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 - A PR of yours keeps one commit. With more, an amber line under the byline says so: *"2 commits: fold them into
@@ -109,7 +115,7 @@ On a phone the flow stacks, one step per row.
   session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
   or push steps; that is your session's and your call.
-- **Send to my session** next to it, or **Send all to my session** at the card's foot: the finding (or the open ones)
+- **Send to my session** at the left of its row, or **Send all to my session** in the card's bar: the finding (or the open ones)
   goes to the PR's ticket's Claude session (below) at once, each by its id, in the words of **Copy as prompt**, with the
   command that answers it (below); also with the PR's Auto-fix off, as a press is yours. The toast says who is told
   (*"api #199: f1 to your session; telling API-12"*). With the PR's Auto-fix on, a finding told by itself shows
@@ -168,7 +174,7 @@ pr-watch tells your PR's ticket's Claude session its findings, and carries what 
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
 - **Fix**, the flow's second step (Enable Auto-fix; off by default; `auto_fix.on`), sends nothing
-  itself: on, each card with open findings gets its own **Auto-fix** switch, at its foot, off until you turn it on;
+  itself: on, each card with open findings gets its own **Auto-fix** switch, at the left of its bar, off until you turn it on;
   one you turned on stays there, also with nothing open, until you turn it off (kept in the state folder,
   `autofix.json`). The **?** after a card's switch, or a flow step's name, says what it does on and off, and its
   default.

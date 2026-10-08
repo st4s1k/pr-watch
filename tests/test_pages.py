@@ -730,14 +730,14 @@ class Pages(unittest.TestCase):
         row = "document.querySelector('[data-copy-id=\"f2\"]')"
         self.assertEqual(page.js(f"[{row}.textContent, !!{row}.querySelector('svg.robot'), {row}.closest('.fside') !== null]"),
                          ["Copy as prompt", True, True], "the robot after the text, on the right of the row")
-        self.assertEqual([page.js(f"document.querySelector('{at}').title") for at in ('[data-copy-id=\"f2\"]', ".foot [data-copy]")],
+        self.assertEqual([page.js(f"document.querySelector('{at}').title") for at in ('[data-copy-id=\"f2\"]', ".cardbar [data-copy]")],
                          ["The finding as text, to paste into a session open in this repo",
                           "The open findings as text, to paste into a session open in this repo"], "the hover says what is copied")
         page.click('[data-copy-id="f2"]')
         self.assertEqual(page.wait("copied.length && copied[0]"),
                          "Review finding\n\nsrc/retry.py:42\nThe retry never stops.\n\nSuggested fix:\n"
                          "for attempt in range(3):")
-        page.click(".foot [data-copy]")
+        page.click(".cardbar [data-copy]")
         self.assertEqual(page.wait("copied.length > 1 && copied[1]"),
                          "Review findings (2)\n\n1. src/retry.py:42\n   The retry never stops.\n\n   Suggested fix:\n"
                          "   for attempt in range(3):\n\n2. src/retry.py:50\n   The wait does not grow.\n\n   Suggested fix:\n"
@@ -827,22 +827,28 @@ class Pages(unittest.TestCase):
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top", "api"], ["top", "api"], ["top"], ["top"]],
                          "folded: one line, and the review's stages while a review runs or waits (ui/stageline/)")
-        self.assertEqual(page.js("setMine(), [...document.querySelectorAll('.minecard .acts')].map(a => [a.closest('.card').id, a.textContent])"),
-                         [["mine-api-1", "Review now"], ["mine-api-2", "Review now"], ["mine-api-3", "Stop"],
-                          ["mine-api-5", "Review now"], ["mine-api-6", "Review now"]],
-                         "a folded card keeps its button; Review now on every card no review runs on or waits for "
-                         "(greyed here: reviews are off)")
+        self.assertEqual(page.js("setMine(), [...document.querySelectorAll('.minecard .revnow, .minecard .stop')]"
+                                 ".map(b => [b.closest('.card').id, b.textContent, !!b.closest('.cardbar')])"),
+                         [["mine-api-1", "Review now", True], ["mine-api-2", "Review now", True]],
+                         "an open card's Review now is in its bar (greyed here: reviews are off); a folded card shows "
+                         "no button, a click on its first line opens it")
+        self.assertEqual(page.js("setMine(), document.querySelectorAll('.minecard .top button:not(.caret)').length"), 0,
+                         "no button on a card's title line")
         self.assertEqual(page.js("setMine(), ['mine-api-1', 'mine-api-6'].map(id => getComputedStyle(document.getElementById(id)).marginBottom)"),
                          ["16px", "8px"], "16 px between open cards, 8 px between folded ones")
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
-                         ["top", "byline", "findings", "foot"], "open: the byline, the findings, the foot")
+                         ["top", "byline", "cardbar", "findings", "foot"],
+                         "open: the byline, the bar, the findings, the foot's line")
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .foot').textContent"),
-                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as promptSend all to my session")
+                         page.js("pushNext(state.myPrs[5], 'a push')"), "the foot says what starts the next review, no button")
+        self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .cardbar .acts > .linkbtn')].map(b => b.textContent)"),
+                         ["Review now", "Copy all as prompt", "Send all to my session"])
         # the first line folds and opens; the title link and the buttons do not
         click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
         self.assertTrue(page.js(f"{click}('#mine-api-6 .tag')"), "a click on the line opens a folded card")
         self.assertTrue(page.js("setMine(), document.getElementById('mine-api-6').classList.contains('open')"), "kept across renders")
-        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-6'))"), ["top", "byline", "findings"])
+        self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-6'))"),
+                         ["top", "byline", "cardbar", "findings"])
         self.assertEqual(page.js("document.querySelector('#mine-api-6 .byline').textContent"), f"{page.js('state.myPrs[0].lines')} lines · reviewed at "
                          + page.js("state.myPrs[0].head.slice(0, 7)") + ": nothing found")
         self.assertFalse(page.js(f"{click}('#mine-api-1 .caret')"), "the › folds an open one")
@@ -1274,7 +1280,8 @@ class Pages(unittest.TestCase):
                          ["Told to your session, no answer yet: a press sends nothing", False], "muted, with its hover")
         self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-thread-send]').textContent"),
                          "Send to my session")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .cardbar [data-copy], .minecard .cardbar [data-thread-send]')]"
+                                 ".map(b => b.textContent)"),
                          ["Copy all as prompt", "Send all to my session"], "f1 is not told: Send all sends it")
         page.click(send)                                  # told and not answered: nothing sent
         page.wait("$('toastText').textContent.startsWith('Already with your session since ')")
@@ -1324,8 +1331,8 @@ class Pages(unittest.TestCase):
         switch = "document.querySelector('.minecard [data-autofix-pr=\"api#199\"]')"
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready=f"!!{switch}")
         self.assertEqual(page.js(f"[{switch}.checked, {switch}.closest('.switch').textContent, "
-                                 f"!!{switch}.closest('.foot'), {switch}.closest('.switch').querySelector('.swhelp').dataset.help]"),
-                         [False, "Auto-fix?", True, "pr_auto_fix"], "off by default, in the card's foot, its ? says what it does")
+                                 f"!!{switch}.closest('.cardbar .cbleft'), {switch}.closest('.switch').querySelector('.swhelp').dataset.help]"),
+                         [False, "Auto-fix?", True, "pr_auto_fix"], "off by default, at the left of the card's bar, its ? says what it does")
         self.assertFalse(os.path.exists(told), "nothing goes by itself")
         page.click('.minecard [data-autofix-pr="api#199"]')
         page.wait("$('toastText').textContent.startsWith('api #199: Auto-fix on: f1, f3 go to its Claude session now')")
@@ -1391,10 +1398,10 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard .thread')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside')]"
                                  ".map(side => [...side.querySelectorAll('.linkbtn')].map(b => b.textContent))"),
-                         [["Copy as prompt", "Send to my session"], ["Copy as prompt"],
-                          ["Copy as prompt", "Send to my session"]],
-                         "Send to my session next to Copy as prompt on each open finding (f1, f3); the marked f2 keeps "
-                         "only Copy as prompt")
+                         [["Send to my session", "Copy as prompt"], ["Copy as prompt"],
+                          ["Send to my session", "Copy as prompt"]],
+                         "Send to my session at the left of each open finding's row (f1, f3), Copy as prompt at its right; "
+                         "the marked f2 keeps only Copy as prompt")
         lines = "(id => [...document.querySelectorAll(`#finding-api-199-${id} .thread > .tline`)].map(e => e.textContent))"
         at = lambda minute: page.js(f"when('2026-10-03T15:{minute:02d}:00Z')")
         self.assertEqual(page.js(f"{lines}('f1')"), [f"API-12 · {at(3)} · fixed locally",
@@ -1409,12 +1416,12 @@ class Pages(unittest.TestCase):
                          "next message opens it again", "a question, late, says why")
         self.assertEqual(page.js("document.querySelector('.minecard .foot .waitnote').textContent"),
                          "The 2 findings wait for a session on feature/retry; the first one you open there gets it.",
-                         "none is open on the PR's branch in this sandbox: the note next to Auto-fix says what waits")
+                         "none is open on the PR's branch in this sandbox: the note under the findings says what waits")
         self.assertEqual(page.js("[document.querySelectorAll('.minecard .tellline').length, "
                                  "document.querySelectorAll('.minecard .pushhint').length]"), [0, 0],
                          "no telling line saying nobody is told, and the note stands in place of the next review's")
-        self.assertEqual(page.js("document.querySelector('.minecard .foot .fixslot').nextElementSibling.className"),
-                         "waitnote", "right after the switches")
+        self.assertEqual(page.js("[...document.querySelector('.minecard .foot').children].map(e => e.className)"),
+                         ["waitnote"], "its own line under the findings, no button with it")
         note = lambda tell: page.js(f"tellingUi.note({json.dumps({'repo': 'api', 'thread': {'tell': tell}})})")  # noqa: E731
         none = {"state": "none", "branch": "feature/retry", "waits": 1, "others": [
             {"name": "API-7", "branch": "main"}, {"name": "API-9", "branch": "main"}, {"name": "API-3", "branch": "fix/<a>"}]}
@@ -5184,6 +5191,7 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
         screen = "(document.querySelector('#termScreen .xterm-rows') || {}).textContent || ''"
+        page.click("#pr-api-209 [data-cardmenu]")
         page.click("#pr-api-209 [data-term]")
         self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209') && "
                                    "document.getElementById('termTitle').textContent"), "api #209: its review session")
@@ -5228,11 +5236,13 @@ class Pages(unittest.TestCase):
             out.write(json.dumps({"type": "user", "message": {"role": "user", "content": "Review PR 209"}}) + "\n")
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
-        self.assertEqual(page.js("[...document.querySelectorAll('#pr-api-209 .bgline button')].map(b => b.textContent)"),
-                         ["Reopen terminal", "Export"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#pr-api-209 .cardbar .cbmenu button')].map(b => b.textContent)"),
+                         ["Reopen terminal", "Export"], "the rare ones, in the bar's ⋯")
+        self.assertEqual(page.js("document.querySelectorAll('#pr-api-209 .bgline button').length"), 0, "no button on the fact line")
         self.assertEqual(page.js("document.querySelector('#pr-api-209 .bgline .meta + .dot + .meta').textContent"),
-                         "session ended: nothing to answer", "one muted line, before Reopen terminal")
+                         "session ended: nothing to answer", "one muted line")
         screen = "(document.querySelector('#termScreen .xterm-rows') || {}).textContent || ''"
+        page.click("#pr-api-209 [data-cardmenu]")
         page.click("#pr-api-209 [data-term]")
         self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209-reopened') && "
                                    "document.getElementById('termTitle').textContent"),
@@ -5296,17 +5306,22 @@ class Pages(unittest.TestCase):
 
         def line(number):
             return page.js(f"[...document.querySelectorAll('#pr-{number} .bgline > :not(.dot)')].map(e => [e.textContent, e.title])")
+
+        def bar(number):
+            return page.js(f"[...document.querySelectorAll('#pr-{number} .cardbar button')].map(e => [e.textContent, e.title])")
         self.assertEqual(page.js("document.getElementById('owner').textContent"), "Reviews run in the background")
         self.assertEqual(page.js("document.querySelector('#pr-api-209 .lockbox .what').textContent"), "Starting in the background")
-        [term, stop] = line("api-209")                    # no claim yet: no "by session", no "running in background"
-        self.assertEqual((term[0], stop[0]), ("Open terminal", "Stop"))
+        self.assertEqual(line("api-209"), [], "no claim yet: no \"by session\", no fact line")
+        [stop, more, term] = bar("api-209")               # Stop in the bar; Open terminal in its ⋯
+        self.assertEqual((stop[0], more[0], term[0]), ("Stop", "⋯", "Open terminal"))
+        self.assertEqual(more[1], "More: Open terminal")
         self.assertTrue(term[1].startswith("Open the review's terminal: tmux pr-watch-api-209 (tmux -L pr-watch attach -t pr-watch-api-209 in a terminal opens it too)."), term)
         self.assertIn("it stops by itself at ", stop[1])
         claimed = ("(() => { state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 209) p.claim = {session: '35fba710-0000-4000-8000-000000000001', at: new Date().toISOString()}; }));"
                    " render(); const b = document.querySelector('#pr-api-209 .lockbox');"
                    " return [b.querySelector('.bgline').textContent, [...b.querySelectorAll('.meta')].filter(m => m.textContent.startsWith('by session')).length]; })()")
-        self.assertEqual(page.js(claimed), ["by session 35fba710·Open terminal·Stop", 1],
-                         "one line: by session · Open terminal · Stop, the session named once")
+        self.assertEqual(page.js(claimed), ["by session 35fba710", 1],
+                         "the fact line names the session once; Open terminal and Stop are in the bar")
         recheck = ("(() => { state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 77) { p.turn = 'reviewing'; p.liveLock = true;"
                    " p.claim = {session: '9a8b7c6d-0000-4000-8000-000000000002', at: new Date().toISOString()}; } })); render();"
                    " return [...document.querySelectorAll('#pr-web-77 .meta')].filter(m => m.textContent === 'by session 9a8b7c6d').length; })()")
@@ -5316,11 +5331,12 @@ class Pages(unittest.TestCase):
         page.js("load()")                                  # back to the server's state
         page.wait("document.querySelector('#pr-web-77') && !document.querySelector('#pr-web-77 .lockbox')")
         closes = page.js(f"when('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
-        self.assertEqual([text for text, _ in line("web-77")],
-                         [f"review done · open for questions until {closes}", "Open terminal", "End session"])
-        self.assertEqual(line("web-77")[2][1], "The review is done; this ends its session early. Nothing changes on GitHub.",
+        self.assertEqual([text for text, _ in line("web-77")], [f"review done · open for questions until {closes}"])
+        menu = page.js("[...document.querySelectorAll('#pr-web-77 .cbmenu button')].map(e => [e.textContent, e.title])")
+        self.assertEqual([text for text, _ in menu], ["Open terminal", "End session"], "a done review: no Stop, both in ⋯")
+        self.assertEqual(menu[1][1], "The review is done; this ends its session early. Nothing changes on GitHub.",
                          "End session, not Close: Close read like closing the PR")
-        self.assertIn("tmux pr-watch-web-77", line("web-77")[1][1], "the session's name on Open terminal's hover")
+        self.assertIn("tmux pr-watch-web-77", menu[0][1], "the session's name on Open terminal's hover")
         self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .pills').textContent"))
         self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .pills').textContent"))
         path = os.path.join(box.state, "background", "sessions.json")
@@ -5346,6 +5362,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          "api #209: review stopped")
         page.wait("!document.querySelector('#pr-api-209 .bgline')")
+        page.click("#pr-web-77 [data-cardmenu]")
         page.click("#pr-web-77 [data-bg]")                # End session: no question
         self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'web #77: session closed' && "
                                    "!document.querySelector('#pr-web-77 [data-bg]') && "

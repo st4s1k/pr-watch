@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR card's buttons in one bar on top; each finding's two on one row
+- **Changed** An open card's buttons are now in one bar under its title and fact lines, above its findings. Before,
+  they sat on the title line, in a fact line, at each finding's right and at the foot.
+- **Changed** On a My PRs card, Auto-fix and Auto-push sit at the bar's left. Review now, Copy all as prompt and
+  Send all to my session sit at its right.
+- **Added** ⋯ at the bar's right holds the rare buttons: Open terminal or Reopen terminal, Export and End session. It
+  opens over the card, and upward near the window's bottom.
+- **Added** Escape, a click outside or Tab closes the ⋯ menu, and the arrow keys move in it. After a button in it,
+  the focus goes back to ⋯.
+- **Changed** Others' PRs' cards follow the same rule: Approve, Review now or Stop in the bar, the rest in ⋯.
+- **Changed** A folded My PRs card shows no buttons. A click on its first line opens it.
+- **Changed** Under each finding, its text and fix come first, then one row. Who was told sits at the left, muted.
+  Its mark and Copy as prompt sit at the right. A teammate's comment gets the same row, under its comments.
+- **Changed** On a phone, the bar's buttons go under its switches.
+- **Fixed** The push line under the findings now lines up with the card's other lines.
+
 ## v1.112.0 · 2026-10-08
 
 ### Themes by family with Light · Dark · Auto, and a GitHub theme

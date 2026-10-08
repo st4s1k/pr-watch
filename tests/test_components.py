@@ -287,6 +287,94 @@ class Components(unittest.TestCase):
                                  f" anyOpen({{findings: [{{id: 'f1', mark: 'done'}}, {{id: 'f2', mark: ''}}]}})]"),
                          [False, False, False, True], "open: a finding not marked yet")
 
+    def test_a_cards_controls_are_in_one_bar_on_top_and_each_findings_two_on_one_row(self):
+        """Item: "A PR card's controls in one bar on top; each finding's two on one row under it". The maintainer:
+        "buttons are all over the place", then "I'd like to see controls on top of the card". A card's buttons are in
+        one bar under its title and fact lines, above its findings: none on its title line, in a fact line or at its
+        foot. ⋯ holds the rare ones (Reopen terminal, Export); its menu floats over the card (its height stays), opens
+        upward near the window's bottom, stays open across a redraw, closes on Escape and on a click outside, and the
+        arrows move in it. Each finding: its text and fix first, then one row: who was told on the left, its mark and
+        Copy as prompt on the right."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("""window.setMine = () => { const one = state.myPrs[0];
+            state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, autoFix: {on: false},
+              past: {session: 's-1', head: 'abc1234', at: '2026-10-07T10:00:00Z', ended: 'session ended: nothing to answer'},
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py',
+                line: 1, problem: 'The retry never stops.', fix: 'for attempt in range(3):'}]}})];
+            tab = MINE_TAB; renderPrs(); return 0; }; setMine()""")
+        card = "document.querySelector('.minecard')"
+        self.assertEqual(page.js(f"(c => [c.classList.contains('open'), [...c.children].map(e => e.className.split(' ')[0])"
+                                 f".filter(n => ['byline', 'bgline', 'cardbar', 'findings', 'foot'].includes(n))])({card})"),
+                         [True, ["byline", "bgline", "cardbar", "findings", "foot"]],
+                         "the bar under the title and fact lines, above the findings")
+        self.assertEqual(page.js(f"(c => ['.top button:not(.caret)', '.byline button', '.bgline button', '.foot button']"
+                                 f".map(sel => c.querySelectorAll(sel).length))({card})"), [0, 0, 0, 0],
+                         "no button on the title line, in a fact line or at the foot")
+        bar = f"{card}.querySelector('.cardbar')"
+        self.assertEqual(page.js(f"(b => [!!b.querySelector('.cbleft [data-autofix-pr]'),"
+                                 f" [...b.querySelectorAll('.acts > .linkbtn')].map(e => e.textContent).slice(0, 2),"
+                                 f" b.querySelector('.acts').lastElementChild.className,"
+                                 f" [...b.querySelectorAll('.cbmenu button')].map(e => [e.textContent, e.getAttribute('role')]),"
+                                 f" b.querySelector('.cbmenu').hidden, b.querySelector('[data-cardmenu]').title])({bar})"),
+                         [True, ["Review now", "Copy all as prompt"], "cbmore",
+                          [["Reopen terminal", "menuitem"], ["Export", "menuitem"]], True, "More: Reopen terminal, Export"],
+                         "Auto-fix left; Review now, Copy all as prompt, then ⋯ right, its menu folded")
+        more, menu = f"{bar}.querySelector('[data-cardmenu]')", f"{bar}.querySelector('.cbmenu')"
+        tall = page.js(f"{card}.getBoundingClientRect().height")
+        page.click(".minecard [data-cardmenu]")
+        self.assertEqual(page.js(f"[{menu}.hidden, {more}.getAttribute('aria-expanded'), {card}.getBoundingClientRect().height,"
+                                 f" {menu}.getBoundingClientRect().top >= {more}.getBoundingClientRect().bottom,"
+                                 f" {card}.classList.contains('cbopen'), document.activeElement.textContent]"),
+                         [False, "true", tall, True, True, "Reopen terminal"],
+                         "open under ⋯, over the card and the next ones: the card keeps its height; the focus on its "
+                         "first item (the Mac app's view does not focus a clicked button)")
+        page.js("renderPrs(); 0")
+        self.assertFalse(page.js(f"{menu}.hidden"), "a status read draws the cards again: the menu stays open")
+        page.js(f"{card}.querySelector('.byline').click(); 0")
+        self.assertEqual(page.js(f"[{menu}.hidden, {more}.getAttribute('aria-expanded'), {card}.classList.contains('cbopen')]"),
+                         [True, "false", False], "a click outside closes it")
+        page.click(".minecard [data-cardmenu]")
+        page.click(".minecard .cbmenu [data-export]")
+        self.assertEqual(page.js(f"[{menu}.hidden, document.activeElement === {more}]"), [True, True],
+                         "an item closes the menu and gives the focus back to ⋯, never to the page")
+        key = lambda target, name: page.js(f"{target}.dispatchEvent(new KeyboardEvent('keydown', {{key: '{name}', bubbles: true}})); 0")  # noqa: E731
+        focused = "document.activeElement.textContent"
+        page.js(f"{more}.focus(); 0")
+        key(more, "ArrowDown")
+        self.assertEqual(page.js(f"[{menu}.hidden, {focused}]"), [False, "Reopen terminal"], "↓ on ⋯ opens it on its first item")
+        key("document.activeElement", "ArrowDown")
+        self.assertEqual(page.js(focused), "Export", "the arrows move in it")
+        key("document.activeElement", "ArrowDown")
+        self.assertEqual(page.js(focused), "Reopen terminal", "and go round")
+        key("document.activeElement", "Escape")
+        self.assertEqual(page.js(f"[{menu}.hidden, document.activeElement === {more}, document.getElementById('dialog').classList.contains('open')]"),
+                         [True, True, False], "Escape closes it and gives the focus back to ⋯; nothing else closes or opens")
+        page.js(f"(c => c.style.marginTop = Math.max(0, innerHeight - c.querySelector('.cardbar').getBoundingClientRect().bottom - 12) + 'px')({card}); 0")
+        page.click(".minecard [data-cardmenu]")
+        self.assertEqual(page.js(f"[{menu}.classList.contains('up'), {menu}.getBoundingClientRect().bottom <= {more}.getBoundingClientRect().top]"),
+                         [True, True], "near the window's bottom it opens upward")
+        key("document.activeElement", "Escape")
+        page.js("setMine(); 0")
+        row = f"{card}.querySelector('#fside-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-f1')"
+        self.assertEqual(page.js(f"(r => [[...r.children].map(e => e.tagName.toLowerCase() + (e.dataset.copyId ? ':copy' : '')),"
+                                 f" !!(r.closest('.finding').querySelector('.ftext').compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING),"
+                                 f" !!(r.closest('.finding').querySelector('pre').compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)])({row})"),
+                         [["button", "select", "button:copy"], True, True], "its text and fix first, then the row")
+        self.assertEqual(page.js(f"(r => {{ const [told, mark, copy] = [...r.children].map(e => e.getBoundingClientRect()), box = r.getBoundingClientRect();"
+                                 f" return [Math.abs(mark.top + mark.height / 2 - (copy.top + copy.height / 2)) < 4, told.left - box.left < 4,"
+                                 f" box.right - copy.right < 4, mark.left > told.right, r.closest('.finding').querySelector('.ftext').getBoundingClientRect().bottom <= box.top]; }})({row})"),
+                         [True, True, True, True, True], "Send to my session left; the mark and Copy as prompt on one row at the right, under the text")
+        theirs = ("(() => { const d = document.createElement('div'); d.innerHTML = cardOf(Object.assign(tourPr(), {turn: 'ready', past:"
+                  " {session: 's-2', head: 'abc1234', at: '2026-10-07T10:00:00Z'}})); const c = d.firstElementChild;"
+                  " return [c.querySelectorAll('.top button').length, c.querySelectorAll('.bgline button').length,"
+                  " [...c.querySelectorAll('.cardbar .acts > .linkbtn')].map(e => e.textContent)[0],"
+                  " [...c.querySelectorAll('.cardbar .cbmenu button')].map(e => e.textContent)]; })()")
+        self.assertEqual(page.js(theirs), [0, 0, "Approve", ["Reopen terminal", "Export"]],
+                         "others' PRs' cards follow the same rule with their own actions")
+        self.assertEqual(page.errors(), [])
+
     def test_what_needs_your_call_shows_plainly_and_push_by_itself_says_what_it_did(self):
         """Item: "Auto-fix pushes once everything is settled; what waits for your call shows plainly." A card with a
         call (pr.calls: a finding gone to you, a push only you can clear) ends its first line with an amber "needs

@@ -1880,6 +1880,9 @@ shipped is in `CHANGELOG.md`.
   Their texts are kept in pr-watch-tools/parked/move-outs/; queue-add.py ranks a move-out after every visible item.
   Why: the maintainer (2026-10-06): "yes reorder the queue, move-outs last", to get the polished product to colleagues
   fast, then "yes" to parking them until tests run again.
+- **The tests job's bugs come after every other bug.** An item "<test> fails on vX.Y.Z." sorts after the bugs people
+  see, whatever its size (runner/groom.py rank()), so a bug report never waits behind a batch of failed tests.
+  Why: the maintainer (2026-10-09), with 18 bugs ahead of a fresh report: "move test bugs to the bottom plz".
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.

@@ -38,12 +38,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (fit.ts). Expected: one In flight component and one queue component, each given its lane (build, bugs, tools):
    what differs is data only (the lane's title, its stages: Build, Check, Push, Release, or the tools' Build, Check,
    Merge, Live; its state words; its edge; its Pause and Watch), never a second layout; the same rule for every lane
-   shows the stages as cards where wide and as lines where narrow. A lane is its In flight over its queue: the main
+   shows the stages as cards where wide and as lines where narrow. The stages are configuration: each lane is one
+   definition object (lanes.ts: its title, its stages as a list of {key, name, what it waits for, how its time
+   reads}, its reader of state, its edge, its Pause lane, its Watch), and the component is the template that draws
+   any such definition (the maintainer: "the stages can be configurable for that common in flight component,
+   template design pattern or something like that"); a new lane or a new stage is a new entry, no new component. A lane is its In flight over its queue: the main
    column is build, then bugs; the Dev tools fold is tools, the same pair, one over the other. The tools' queue picks
    4, 6, 8, 10 or all like the others; "fit" and its code go. The side column stays Tests job, Usage, Released
    filling to the main column's bottom; Waiting spans both columns. Files stay at 300 lines or under; Board.tsx and
    ToolsFold.tsx only place lanes. preview.txt redrawn; the tests that named the three components name the one.
-   Tests: the three lanes draw through the same component (one render path, lane data differing); the tools' queue
+   Tests: the three lanes draw through the same component (one render path, lane data differing); a made-up lane
+   with three stages draws with no new component; the tools' queue
    sits under their In flight and has no "fit"; a lane's queue is as wide as its In flight.
    Confirmed: the maintainer's own words above (2026-10-09), on top of the accepted queues-under-flight mockup.
 

@@ -34,6 +34,17 @@ const input = (more: Partial<FlightInput>): FlightInput =>
 test('checked, pushed and released: each stage done, with its version', async () => {
   const s = await shipping(io(), [...BUILT, CHECKED, PUSHED, RELEASED], '', null)
   expect(s).toMatchObject({ commit: 'abc1234', title: 'The item', check: 'done', push: 'done', release: 'done', version: 'v1.80.0', checked_at: '11:40' })
+  expect(s?.pushed).toBe('abc1234')
+})
+
+test('the hash on main, for the board\'s commit link: none before the push; after a replay over main, the new one', async () => {
+  const before = await shipping(io(), [...BUILT, CHECKED], '', null)
+  expect(before?.pushed).toBeUndefined()
+  expect((await flight(io(), [...BUILT, CHECKED], input({ ship: before })))?.pushed).toBeUndefined()
+  const replayed = [...BUILT, CHECKED, '2026-10-07 11:41   abc1234 replayed over main: 9f1c2d3', '2026-10-07 11:42   pushed 9f1c2d3 to main']
+  const after = await shipping(io(), replayed, '', null)
+  expect(after?.pushed).toBe('9f1c2d3')
+  expect(await flight(io(), replayed, input({ ship: after }))).toMatchObject({ commit: 'abc1234', pushed: '9f1c2d3' })
 })
 
 test('a check that fails, a push that waits for GitHub, a push main moved under', async () => {

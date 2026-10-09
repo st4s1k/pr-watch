@@ -2,6 +2,7 @@
 // each stage, as a card or a line; and what comes after it. And each card's own Pause, with its runner paused by you
 import type { BoardData, Flight, NextBuild, Stage } from '../model.ts'
 import { journeyShape, type Weighed } from '../journey.ts'
+import { commitLink } from '../links.ts'
 import type { PauseLane } from '../reader/watchlanes.ts'
 import { pack, segsWidth, span, type Seg, type TextSeg } from '../text.ts'
 import { Card, inside } from '../ui/Card.tsx'
@@ -58,10 +59,11 @@ function cost(f: Flight, usual?: number | null): TextSeg[] {
     ...(usual && f.units >= 2 * usual ? [{ t: ' (usual ' + usual.toFixed(1) + ' M)', c: 'warning' as const }] : []), { t: '   ' }]
 }
 
-// The item's size and kind, its commit on a grey chip, its cost, when it releases
-export const meta = (f: Flight, usual?: number | null): TextSeg[] => [
+// The item's size and kind, its commit on a grey chip (once pushed, its page on GitHub on ⌘Click, `web` being the
+// repo's: before the push GitHub has no such page), its cost, when it releases
+export const meta = (f: Flight, usual?: number | null, web?: string | null): TextSeg[] => [
   ...(f.size && f.kind ? [kindSeg(f.size, f.kind), { t: '   ' }] : []),
-  ...(f.commit ? [{ t: ' ' + f.commit + ' ', bg: 'subtle' as const }, { t: '   ' }] : []),
+  ...(f.commit ? [{ t: ' ' + f.commit + ' ', bg: 'subtle' as const, href: commitLink(web, f.pushed || '') }, { t: '   ' }] : []),
   ...cost(f, usual),
   ...(f.release_eta ? [{ t: 'release ~' + f.release_eta, c: 'inactive' as const }] : []),
 ]

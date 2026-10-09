@@ -25,7 +25,7 @@ const wordsOf = (s: string) => s.replace(/\s+/g, ' ').split(/ \(|;|\.(?= |$)/)[0
 
 // The item's own text in a WORK.md, found by its whole title (ten items may start "Move-out:"): from its bold title to
 // the next item or section; "" when absent
-function itemText(text: string, item: string) {
+export function itemText(text: string, item: string) {
   const m = new RegExp('^(?:\\d+\\. )?\\*\\*' + escape(plain(item)) + '\\.?\\*\\*', 'm').exec(text)
   if (!m) return ''
   const rest = text.slice(m.index + m[0].length)

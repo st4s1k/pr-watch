@@ -203,6 +203,19 @@ session there becomes pr-watch-dev-2, a third pr-watch-dev-3. Kept as it is: a s
 resume) or named by hand. The names come from Claude Code's own records, `~/.claude/sessions/<pid>.json`
 (`hooks/sessionname.ts`), each counted only while its process runs (`ps`).
 
+Links (the maintainer, 2026-10-09, after a link test in Ghostty, IntelliJ's terminal and Terminal.app: "ok" to
+links): the terminal opens them on ⌘Click; Terminal.app draws the words plain. A release's version (Released, and
+"Last release" on an idle In flight card) opens its GitHub release page; the commit chip on PR Watch's In flight cards
+its commit page once pushed (the hash on main, a new one after a replay over main; before the push GitHub has no such
+page, so no link); both from pr-watch's origin (`hooks/links.ts`). The tools have no GitHub: their commit stays plain.
+A queue item's title opens its spec, the `specs/<name>.md` its text names after "Spec:", in the tools' folder, when
+the file is there (`hooks/reader/spec.ts`); the item being built is painted, so it has no link. An error's message
+opens its record's link. A link is the mod API's `Link` inside the run's Text, the same width, cut the same way
+(`hooks/ui/Words.tsx`). Every link lies under a hit layer: it opens only where the terminal keeps ⌘Click for itself
+(the API docs, of a Markdown's links: "a ctrl, alt or terminal-kept cmd click opens it"); where the terminal passes the click on, the hit
+layer takes it as a plain click (in a list, it selects the list). Not yet tried with a real click on the board: the
+maintainer ⌘Clicks one in Ghostty and in IntelliJ's terminal once it is live.
+
 ## Rules
 
 - Reads only; the actions are ending a session the runner started (asks first), Pause and Resume (every runner, or

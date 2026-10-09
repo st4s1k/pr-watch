@@ -10,6 +10,7 @@ import { after, plain } from './text.ts'
 import { inboxTitle, stillAsked, titlesIn } from './asks.ts'
 import { itemsIn } from './parked.ts'
 import { queueParts } from './parts.ts'
+import { specsFound, withSpec } from './spec.ts'
 import type { Files } from './paths.ts'
 import { tagOf } from './shipping.ts'
 
@@ -69,9 +70,9 @@ async function laneList(io: Io, f: Files, head: string, folder: string, inbox: s
   const list: QueueItem[] = []
   for (const [n, i] of [...(now ? [now] : []), ...found].entries()) {
     const parts = await queueParts(io, text, i.title)          // "5 parts · 1 shipped" (the item's own text)
-    list.push({ ...i, n: n + 1, building: !!now && n === 0, ...(parts ? { parts } : {}) })
+    list.push(withSpec(io.tools, text, { ...i, n: n + 1, building: !!now && n === 0, ...(parts ? { parts } : {}) }))
   }
-  return { list, titles: [...titles, ...(now ? [now.title] : [])] }
+  return { list: await specsFound(io, list), titles: [...titles, ...(now ? [now.title] : [])] }
 }
 
 // The daily groom: when it looked, how many items it dropped, and what it asks the maintainer about; null before

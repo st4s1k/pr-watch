@@ -111,7 +111,8 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
     const [h, m] = t.ends.split(':').map(Number) as [number, number]
     eta = hm(plusMinutes(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m), push + release))
   } else if (r === 'waits' && stages[1]!.state === 'done') eta = hm(plusMinutes(now, (p !== 'done' ? push : 0) + release))
-  return { item: plain(item), commit: sha, units: cost ? Number(cost[1]) : null, replies: cost ? Number(cost[2]) : null, release_eta: eta, stages }
+  return { item: plain(item), commit: sha, units: cost ? Number(cost[1]) : null, replies: cost ? Number(cost[2]) : null, release_eta: eta, stages,
+    ...(s?.pushed ? { pushed: s.pushed } : {}) }
 }
 
 // The stages of an item being built, nothing in flight before it

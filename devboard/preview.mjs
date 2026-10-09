@@ -15,7 +15,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { frame, height as layoutHeight, inFlow, isRow, natural, placeAll, selectFace } from './hooks/layout.ts'
+import { frame, height as layoutHeight, inFlow, isRow, natural, placeAll, selectFace, textOf } from './hooks/layout.ts'
 import { hex, PALETTES } from './hooks/palette.ts'
 
 const [file, cols, ...flags] = process.argv.slice(2)
@@ -64,7 +64,6 @@ const SELECTED = new Set(Object.values(PALETTES).map((p) => hex(p.blue)))   // a
 const padTo = (s, w) => s + ' '.repeat(Math.max(0, w - len(s)))
 const kids = (n) => (n.children || []).filter((c) => typeof c !== 'string')
 const absolute = (n) => kids(n).filter((c) => c.props?.position === 'absolute')
-const textOf = (n) => (n.children || []).map((c) => (typeof c === 'string' ? c : textOf(c))).join('')
 
 // A Raster's characters, row by row, as the pane draws them; bars=two draws a bar (not a spinner, a dot or a title) the
 // 0.6.4 way: its body ▄ over a row of ▀ where it stands on a line of its own, the off stretch dashed, its marks kept

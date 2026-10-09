@@ -3,8 +3,8 @@ import type { RenderElement } from 'claude-code'
 import type { Draw } from './paint.ts'
 import type { Tone } from './model.ts'
 
-// A run of text: its words, a theme colour, a tint behind it, bold, faint
-export type TextSeg = { t: string; c?: Tone; bg?: Tone; b?: boolean; d?: boolean }
+// A run of text: its words, a theme colour, a tint behind it, bold, faint, and where ⌘Click takes it (links.ts)
+export type TextSeg = { t: string; c?: Tone; bg?: Tone; b?: boolean; d?: boolean; href?: string }
 // Something painted in a line (a spinner, a dot, a small bar, a shining title), `columns` wide
 export type PaintSeg = { key: string; draw: Draw; columns: number }
 // An element of its own in a line (the gate's box), `columns` wide

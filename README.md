@@ -98,7 +98,9 @@ Layout:
   triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
   "… · fixed in v1.88.1 · done"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
-  a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
+  a stage per line and a calm week in one line. Links open on ⌘Click (`hooks/links.ts`): a release's version its GitHub
+  page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
+  message its record's link. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
   not apply (its queue.log line, the last day's) or a new Stuck row. Reads the runners' files itself every 5 s while
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py

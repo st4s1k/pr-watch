@@ -44,7 +44,7 @@ export function LaneFlight({ lane, data: d, width, wide, watching, onWatch, onPa
       {lines(s.notes || [], k, iw)}
       {f ? [
         <Line key={k + '-title'} width={iw} segs={[{ t: f.item, b: true }]} />,
-        <Line key={k + '-meta'} width={iw} segs={[...meta(f, s.usual), ...(s.status || [])]} />,
+        <Line key={k + '-meta'} width={iw} segs={[...meta(f, s.usual, s.web), ...(s.status || [])]} />,
         now != null ? <Line key={k + '-now'} width={iw} segs={[{ t: ' '.repeat(Math.max(0, Math.min(iw - 3, now - 1))) + 'now', d: true }]} />
           : <Gap key={k + '-gap'} />,
         <Journey key={lane.keys.journey} stages={stages} width={iw} />,

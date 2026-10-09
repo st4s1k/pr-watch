@@ -14,6 +14,7 @@ import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
 import { itemsIn } from './parked.ts'
 import { listed, section } from './queue.ts'
+import { specsFound, withSpec } from './spec.ts'
 import { plain } from './text.ts'
 import { TOOLS_STAGES, waiting as before } from '../stages.ts'
 
@@ -46,15 +47,16 @@ export const doneOn = (text: string) => [...section(text, 'Done').matchAll(/^- \
 // The queue's items, in order, from the live file (the maintainer, 2026-10-10: "tools queue shows only one item": it
 // was read from the build's branch, cut before four items were queued): the item in flight first and marked while it
 // is built or checked; once it waits to merge or go live it is no queue item any more, wherever the file still lists
-// it; nor is one in `gone` (doneOn the build's branch)
-export function toolsQueue(text: string, flight: Record_ | null, gone: string[] = []): Tools['queue'] {
+// it; nor is one in `gone` (doneOn the build's branch). Each with its spec, in the tools' folder `root`
+export function toolsQueue(text: string, flight: Record_ | null, gone: string[] = [], root = ''): Tools['queue'] {
   let found = listed(section(text, 'Queue (in order)')).filter((i) => !gone.includes(plain(i.title)))
   const item = str(flight?.item)
   if (item) found = found.filter((i) => plain(i.title) !== plain(item))
   const first = item && (flight!.stage === 'build' || flight!.stage === 'check')
     ? [{ title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }] : []
   const all = [...first, ...found]
-  return { next: all.map((i, n): QueueItem => ({ ...i, n: n + 1, building: first.length > 0 && n === 0 })), count: all.length }
+  return { next: all.map((i, n): QueueItem => withSpec(root, text, { ...i, n: n + 1, building: first.length > 0 && n === 0 })),
+    count: all.length }
 }
 
 // Minutes from start to end (now when none); null without a start
@@ -129,6 +131,7 @@ export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Pro
   const live = await workText(io, f)
   const branch = str(record?.branch)
   const parked = parkedTools(live)
-  return { queue: toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : []), flight: toolsFlight(io.now, record), waiting: titles(parked), questions: parked,
-    runner: await runner(io, f, tagged(log, TOOLS), table, record) }
+  const q = toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
+  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: toolsFlight(io.now, record), waiting: titles(parked),
+    questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record) }
 }

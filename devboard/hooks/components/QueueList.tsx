@@ -4,10 +4,11 @@
 // blank rows; once a click selects it, the wheel and the keys move it by them, and so do its ▲ ▼. The item its runner
 // builds now is its first row: a spinner, its title in the running blue with a light along it, "building"; the rest
 // are numbered from 1. An item built in parts ends with them, grey: "5 parts · 1 shipped" (the maintainer, 2026-10-08:
-// "how am I supposed to know 1 queue item is 5 builds?")
+// "how am I supposed to know 1 queue item is 5 builds?"). An item's title opens its spec on ⌘Click, when it has one
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
 import { asNode, natural } from '../layout.ts'
+import { fileLink } from '../links.ts'
 import { CHOICES, clampTop, LISTS, rowsFor, type ListKey, type QueueKey } from '../lists.ts'
 import { buttonsWidth, cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
@@ -44,7 +45,8 @@ function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, 
   const right: TextSeg[] = note ? [{ t: note + '  ', d: true }, kindSegment] : [kindSegment]
   const lead: Seg[] = i.building ? [{ t: ' ' }, spinner('spin-' + list), { t: '  ' }] : [{ t: padStart(String(n), 2) + '  ', d: true }]
   const text = cut(i.title, Math.max(1, iw - kindW - 2 - 4 - (note ? textWidth(note) + 2 : 0)))
-  const name: Seg = i.building ? { key: 'shine-' + list, columns: textWidth(text), draw: { kind: 'shimmer', text, live: true } } : { t: i.title }
+  const name: Seg = i.building ? { key: 'shine-' + list, columns: textWidth(text), draw: { kind: 'shimmer', text, live: true } }
+    : { t: i.title, href: fileLink(i.spec) }
   return <Line key={list + k} width={iw} segs={[...lead, name]} right={right} />
 }
 

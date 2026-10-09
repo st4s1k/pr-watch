@@ -105,10 +105,16 @@ function goesOn(w: SessionWorld, answer: string) {
 export const resultOf = (answer: string) =>
   answer.split('\n').filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
 
-// claude's arguments: the prompt, the session to go on in, the lane's model and effort, the screen guard's settings
+// The tools no runner session may call: claude -p stays up until a wakeup or a timer fires, so the runner waits for
+// nothing (2026-10-10: a build said READY at 23:57, its 20 min wakeup kept it up to 00:14, a doctor ended it)
+export const NO_WAKEUPS = 'ScheduleWakeup,CronCreate,CronDelete'
+
+// claude's arguments: the prompt, the session to go on in, the lane's model and effort, no wakeups, the screen
+// guard's settings
 export const claudeArgs = (prompt: string, sid: string, s: Settings, guard: string) => ['-p', prompt,
   ...(sid ? ['--resume', sid] : []), ...(s.model ? ['--model', s.model] : []), '--permission-mode', 'auto',
-  ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose', '--settings', guard]
+  ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose',
+  '--disallowedTools', NO_WAKEUPS, '--settings', guard]
 
 // The lane's settings as settings.py says them: "default" is Claude Code's own, so not passed
 export function settingsOf(said: string): Settings {

@@ -253,8 +253,10 @@ Session settings (2026-10-06, the maintainer: "it's the model and effort for the
 so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
 and the tools runner their own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it
 starts and keeps them to its end: `--model` and `--effort` (none for default: Claude Code's own); with workflows on, a build's prompt
-allows one workflow, for its review step only. What it runs on is in `sessions/<answer>.how` (Watch's header; its lane
-on a second line, the runner whose own Pause holds it on a third) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
+allows one workflow, for its review step only. No session may set a wakeup or a timer (`--disallowedTools`
+ScheduleWakeup, CronCreate, CronDelete): `claude -p` stays up until a wakeup fires, so the runner waits for nothing
+(found 2026-10-10: a build said READY at 23:57 and was still up at 00:14). What it runs on is in
+`sessions/<answer>.how` (Watch's header; its lane on a second line, the runner whose own Pause holds it on a third) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
 Code started it on, from its init event, in `sessions/<answer>.model` and `.effort` (`runner/live.py`), for the dev
 board's "default (Opus 5.5)" and "default (xhigh)".
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's dev session gets a checkout of every PR it is told about
+- **Fixed** The session Auto-fix starts for a story now works on each PR of the story in that PR's own folder.
+  Before, it had a folder of its first PR only, and kept reading that PR.
+- **Fixed** Before PR Watch tells that session about another PR, it makes a worktree of that PR's branch at
+  `checkouts/.dev/<repo>-<PR>`. The message's first line names that folder.
+- **Changed** The session's guard now lets it write in that worktree and push to that branch, with no restart.
+  A session started before this release still has its first folder only.
+- **Changed** A worktree that cannot be made says why in the message, and is tried again 10 min later. It goes when
+  its PR is merged or closed.
+- **Changed** The `pr-fix` skill now says to work in the folder the message names. It no longer answers `not-mine`
+  for another PR of its story.
+
 ## v1.146.3 · 2026-10-10
 
 ### An answer on a merged PR is refused and names the open findings

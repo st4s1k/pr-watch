@@ -725,12 +725,16 @@ shipped is in `CHANGELOG.md`.
   says why in amber and is a call ("needs your call", notified once per reason), tried again 10 min later; a session
   that comes meanwhile clears it. One that ends later is said once; the ticket then asks which session is next and
   nothing starts again by itself. Its worktree
-  stays while the PR is open (a next start takes it up, staged work and all) and goes once it is merged or closed. It
+  stays while the PR is open (a next start takes it up, staged work and all) and goes once it is merged or closed.
+  Told about another PR of the ticket, the session first gets a worktree of that PR's branch at the same place
+  (`<repo>-<PR>`), and the message's first line names it; the worktree goes with that PR's card. It
   is yours, not a review pass: not on the Sessions sheet, never rogue. The page grows by about 2 KB for it (the line's
   states, their gallery states): tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-07), on a card with Auto-fix on, a grey "No Claude session on <branch>: the next one
   you open there is told at its first prompt" and nothing happening: "also again unclear ... autofix is on, no
-  terminal session, no communication seems to be going on", then "queue it".
+  terminal session, no communication seems to be going on", then "queue it". A worktree per PR: on 2026-10-09 such
+  a session, told the findings of three more PRs of its story once its first PR merged, had a checkout of the first
+  one's branch only, and kept reading that PR.
 - **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.**
   Every session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets
   `--allowedTools` for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your
@@ -1926,11 +1930,14 @@ shipped is in `CHANGELOG.md`.
   in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a ticket, a finding or a comment says, the
   call is refused and the session reads why. It also never deletes a branch (a deleted PR branch closes the PR) or
   changes one through the API. The own fixer has it from its launch: its worktree and the temp folder are its
-  folders, the PR's branch its own. The session that implements a ticket has it from its launch too. Its folders
-  are its worktree and its ticket's folder; its own branch has the ticket's key (the claim keeps others off it). The
-  guard reads plain commands as Bash does; it is no sandbox. A path it cannot tell is refused for a write, and what a
-  script does inside is not seen. A call it cannot read, or fails on, is refused. The session never writes to Jira.
-  Not even the move to In Progress: PR Watch makes that move itself, so the guard allows no Jira write at all.
+  folders, the PR's branch its own. Told about another PR of its ticket, it gets that PR's worktree and branch too:
+  PR Watch writes them in a file of the session's own (`<state_dir>/devgrants/<session>.json`), outside its folders,
+  and the guard reads that file at each call (bin/devcheckouts.py). The session that implements a ticket has it
+  from its launch too. Its folders are its worktree and its ticket's folder; its own branch has the ticket's key (the
+  claim keeps others off it). The guard reads plain commands as Bash does; it is no sandbox. A path it cannot tell
+  is refused for a write, and what a script does inside is not seen. A call it cannot read, or fails on, is refused.
+  The session never writes to Jira. Not even the move to In Progress: PR Watch makes that move itself, so the guard
+  allows no Jira write at all.
   Why: a critic and a rival designer argued over the first draft of "Start on a ticket" (specs/mytickets-design.png).
   They put a guard hook in place of words for the limits. The maintainer, 2026-10-09: "I'll leave it up to you to
   improve and brainstorm about it".

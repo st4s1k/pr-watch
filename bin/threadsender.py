@@ -1,7 +1,8 @@
 """The review's answer goes back to the Claude session that sent the reply it answers (bin/threadreply.py keeps that
 session on the reply, and on the review's answer: thread.asker()), not to the session pr-watch tells about the PR
 (bin/ticketsession.py), while it runs, takes Claude Code's messages and is not the one you stopped telling. Else, or
-when its send fails, the answer goes as before, with the rest (bin/threadcarry.py: plan()). One that went is marked
+when its send fails, the answer goes as before, with the rest (bin/threadcarry.py: plan()). To a session Auto-fix
+started, it first names the PR's worktree (bin/devcheckouts.py). One that went is marked
 (thread.went()): a later run does not give it again, also when the rest waits.
 
 - split(): which answers go to which session, as a plain function; give(): their sends.
@@ -11,6 +12,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import devcheckouts  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
 import messenger  # noqa: E402
@@ -42,7 +44,8 @@ def give(config, repo_name, number, groups, text_of, taken, send=None):
     the answers whose send failed: they go as before."""
     failed = []
     for row, answers in groups:
-        status, notice = (send or messenger.send)(config, row, text_of(answers))
+        status, notice = (send or messenger.send)(config, row, devcheckouts.with_folder(config, repo_name, number, row,
+                                                                                        text_of(answers)))
         devtell.report_told(config, repo_name, number, row["name"], WHAT, status, notice, FAILED[bool(taken)], "answer")
         if status in messenger.MISSED:
             failed += answers

@@ -269,8 +269,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   and under the first one a list of your sessions, **Give #199 to it** and **Start a new one**. The note in **Session** gives
   the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
   story's label (`UPL-018 · Auto-fix`), else its key. It follows PR Watch's own fix skill, `pr-fix`, never your own
-  skills or workflow; without that skill installed it does not start, and the card says why. With the PR's
-  Auto-fix off the row shows only once something was sent, and there is no note.
+  skills or workflow; without that skill installed it does not start, and the card says why. Told about another PR
+  of the story, it gets a worktree of that PR's branch first (`<state_dir>/checkouts/.dev/<repo>-<PR>`), and the
+  message names it; that worktree goes when the PR is merged or closed. With the PR's Auto-fix off the row shows
+  only once something was sent, and there is no note.
 - **Your session is gone or silent.** With the PR's Auto-fix on, PR Watch's own session can take the PR from the
   ticket's session of yours. It does so when findings or comments wait and yours has not answered what it was told
   for 10 min, or ended 10 min ago.

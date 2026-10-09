@@ -22,12 +22,29 @@ GUARD = paths.GUARD
 
 
 def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[str] = (),
-           jira_site: str = "") -> Dict:
+           jira_site: str = "", more: str = "") -> Dict:
     """What a session may: write in `folders` and the temp folders; push to `branches` or a branch with one of
-    `keys` in its name; `jira_site` (Settings › Jira & references) is where it never writes."""
+    `keys` in its name; `jira_site` (Settings › Jira & references) is where it never writes. `more`: the file of
+    what PR Watch gives it after its launch (grown())."""
     temp = [tempfile.gettempdir(), "/tmp"]
     return {"folders": list(dict.fromkeys([*folders, *temp])), "branches": list(branches), "keys": list(keys),
-            "jira": _host(jira_site)}
+            "jira": _host(jira_site), **({"more": more} if more else {})}
+
+
+def grown(limits: Dict) -> Dict:
+    """`limits` with the folder and branch of each entry of its `more` file ({key: {"folder", "branch"}}: a PR of the
+    session's ticket PR Watch made a worktree of for it, bin/devcheckouts.py), read at each call; as they are when
+    there is none or it does not read."""
+    try:
+        with open(str(limits.get("more") or "")) as source:
+            given = json.load(source)
+    except (OSError, ValueError):
+        return limits
+    entries = [one for one in given.values() if isinstance(one, dict)] if isinstance(given, dict) else []
+    folders = [str(one["folder"]) for one in entries if one.get("folder")]
+    branches = [str(one["branch"]) for one in entries if one.get("branch")]
+    return dict(limits, folders=list(dict.fromkeys([*limits.get("folders", []), *folders])),
+                branches=list(dict.fromkeys([*limits.get("branches", []), *branches])))
 
 
 def settings(limits: Dict) -> str:

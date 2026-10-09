@@ -128,6 +128,13 @@ class Components(unittest.TestCase):
             urllib.request.urlopen(f"{self.base}/gallery?t=wrong", timeout=30)
         self.assertEqual(refused.exception.code, 403, "the token, as every page")
 
+    def test_a_sessions_row_that_owes_your_session_an_answer_names_no_time(self):
+        """It stays past its time until it answers: its row said a time already past."""
+        page = self.page("/gallery?only=sessions", "document.querySelectorAll('.gstate .sfacts').length > 0")
+        facts = page.js("[...document.querySelectorAll('.gstate[data-state=\"live and ended\"] .sfacts')].map(e => e.textContent)")
+        self.assertTrue(facts[1].startswith("idle, open for questions until 18:27 · "), facts)
+        self.assertTrue(facts[2].startswith("idle, open until it answers your session · "), facts)
+
     def test_the_theme_menu_and_settings_mode_have_their_accepted_look(self):
         """Item: the theme menu and Settings' Mode match their accepted look (specs/themepick-accepted.png and
         specs/themesettings-accepted.png; the maintainer, on the menu next to its mockup: "there's clearly a

@@ -1,6 +1,7 @@
-"""Where this copy of PR Watch is: its folder (REPO_DIR, the one above bin/), and the desktop app it sits in (APP:
-<app>/Contents/Resources/pr-watch; None for a git checkout). The app is swapped whole by an update; a checkout is
-fast-forwarded."""
+"""Where this copy of PR Watch is: its folder (REPO_DIR, the one above bin/), the desktop app it sits in (APP:
+<app>/Contents/Resources/pr-watch; None for a git checkout), and the app's own folder (APP_SUPPORT), which keeps its
+config.json and state. The app is swapped whole by an update; a checkout is fast-forwarded. Plain values, read once:
+a test names its config with PR_WATCH_CONFIG instead."""
 from __future__ import annotations
 
 import os
@@ -11,6 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 APP_PART = os.path.join("Contents", "Resources", "pr-watch")
+APP_SUPPORT = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "PR Watch")
 
 
 def app_of(folder: str) -> Optional[str]:

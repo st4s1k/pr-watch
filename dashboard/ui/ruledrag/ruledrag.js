@@ -1,6 +1,6 @@
 // ---------- Settings → Rules: a rule dragged by its grip moves only among the rules of its own kind (its zone: the
 // order matters only there, the higher wins). Over another group it is refused: the rule lifts in red with the reason
-// under it (RULE_PAGE.refused, from bin/rulemodel.py), a dashed red line in that group says "can't drop here", and
+// under it (RULE_PAGE.refused, from bin/settings/), a dashed red line in that group says "can't drop here", and
 // letting go puts it back. Alt+Up and Alt+Down on the grip move it the same way from the keyboard. moved(): after a
 // move, as an edit of the form ----------
 const ruleDrag = (() => {

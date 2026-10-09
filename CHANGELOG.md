@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The pulse page keeps to one component per file
+- **Fixed** Nothing changes for you; the pulse page looks and works as before.
+  `test_architecture.Components.test_one_component_per_file_in_its_own_folder_and_no_shadow_dom` failed on `v1.126.0`.
+  The pulse page (`v1.125.0`) drew five components from `ui/pulse/pulse.js`, and the rule allows one per file.
+  Its rows and sections are now plain templates, and the page itself stays the one component.
+  The page draws the same HTML as before in all its states.
+
 ## v1.138.0 · 2026-10-09
 
 ### The writing rules name the standards they come from

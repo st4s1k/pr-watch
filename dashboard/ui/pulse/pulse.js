@@ -30,26 +30,23 @@ const pulsePage = (() => {
   const go = link => window.open(api.url("/") + "#" + route(link), WINDOW);
   const key = link => link.repo + (link.pr ? "#" + link.pr : "");
 
-  function Move({row, onOpen}) {                      // icon · "orders #312 approved by you" · "17:31"
-    return html`<div class=${"ps-ev " + row.tone} data-link=${key(row.link)} onClick=${() => onOpen(row.link)}>${ICONS[row.icon]()}<div>
+  // the page's rows and sections, plain templates: Pulse is this file's one component
+  const moveRow = (row, onOpen) =>                    // icon · "orders #312 approved by you" · "17:31"
+    html`<div class=${"ps-ev " + row.tone} data-link=${key(row.link)} onClick=${() => onOpen(row.link)}>${ICONS[row.icon]()}<div>
       <div class="ps-et">${row.what}${row.who && html` <span class="who">${row.who}</span>`}</div><div class="m">${row.when}</div></div></div>`;
-  }
   const dotted = parts => parts.map((part, i) => html`${i ? " · " : ""}<span>${part}</span>`);   // each part whole
-  function Line({line, onOpen, children}) {           // "orders" · "main red since 14:02 · 4 open · 1 red"
-    return html`<div class="ps-repo" data-link=${key(line.link)} onClick=${() => onOpen(line.link)}><span class="nm">${line.name}</span><span
-      class="m">${children}</span></div>`;
-  }
-  function Part({title, count, empty, children, first}) {
-    return html`<section class=${"ps-sec" + (first ? " first" : "")}><div class="ps-sh"><h2>${title}</h2><span class="n">${count}</span></div>
-      ${count ? children : html`<div class="ps-none">${empty}</div>`}</section>`;
-  }
-  function Since({pulse, open, onWord, onOpen}) {     // "Since 09:10 3 new · 5 pushed · …", a word's moves under it
+  const lineRow = (line, onOpen, words) =>            // "orders" · "main red since 14:02 · 4 open · 1 red"
+    html`<div class="ps-repo" data-link=${key(line.link)} onClick=${() => onOpen(line.link)}><span class="nm">${line.name}</span><span
+      class="m">${words}</span></div>`;
+  const section = ({title, empty}, rows) => html`<section class="ps-sec"><div class="ps-sh"><h2>${title}</h2><span
+    class="n">${rows.length}</span></div>${rows.length ? rows : html`<div class="ps-none">${empty}</div>`}</section>`;
+  function sinceSection(pulse, open, onWord, onOpen) {   // "Since 09:10 3 new · 5 pushed · …", a word's moves under it
     const word = pulse.words.find(w => w.kind === open);   // its moves: their places in Today
     return html`<section class="ps-sec first" data-part="since"><div class="ps-since"><b>${pulse.sinceText}</b><wbr/>${pulse.words.length
       ? pulse.words.map((w, i) => html`${i > 0 && html`<span class="ps-dot">·</span><wbr/>`}<a class=${(w.tone + (w.kind === open ? " on" : "")).trim()}
           data-word=${w.kind} title=${w.moves.map(at => pulse.today[at].what).join("\n")} onClick=${() => onWord(w.kind)}>${w.text}</a>`)
       : html`<span class="none">nothing moved</span>`}</div>
-      ${word && html`<div class="ps-list">${word.moves.map(at => html`<${Move} row=${pulse.today[at]} onOpen=${onOpen}/>`)}</div>`}</section>`;
+      ${word && html`<div class="ps-list">${word.moves.map(at => moveRow(pulse.today[at], onOpen))}</div>`}</section>`;
   }
   function Pulse({pulse, live, open, onWord, onOpen, onBack}) {
     const back = html`<a class="ps-back" href="#" onClick=${onBack}>‹ Dashboard</a>`;   // the way back, in the app too
@@ -57,15 +54,15 @@ const pulsePage = (() => {
       live ? "live" : "not live"} · ${pulse.checked}</span>`;
     const top = html`<div class="ps-top">${back}<h2>Pulse</h2>${status}</div>`;
     if (!pulse) return top;                           // its first read is on its way
-    return html`${top}<${Since} pulse=${pulse} open=${open} onWord=${onWord} onOpen=${onOpen}/>
+    return html`${top}${sinceSection(pulse, open, onWord, onOpen)}
       <div class="ps-cols">
-        <div class="ps-col" data-part="today"><${Part} title="Today" count=${pulse.today.length} empty="Nothing moved yet today.">${
-          pulse.today.map(row => html`<${Move} row=${row} onOpen=${onOpen}/>`)}<//></div>
+        <div class="ps-col" data-part="today">${section({title: "Today", empty: "Nothing moved yet today."},
+          pulse.today.map(row => moveRow(row, onOpen)))}</div>
         <div class="ps-col">
-          <div data-part="repos"><${Part} title="Repos" count=${pulse.repos.length} empty="No repos">${pulse.repos.map(line => html`<${Line} line=${line} onOpen=${onOpen}><span
-            class=${line.main.tone}>${line.main.text}</span> · ${dotted(line.rest)}<//>`)}<//></div>
-          <div data-part="waiting"><${Part} title="Waiting longest" count=${pulse.waiting.length} empty="Nothing waits">${
-            pulse.waiting.map(line => html`<${Line} line=${line} onOpen=${onOpen}>${dotted(line.parts)}<//>`)}<//></div>
+          <div data-part="repos">${section({title: "Repos", empty: "No repos"}, pulse.repos.map(line => lineRow(line, onOpen,
+            html`<span class=${line.main.tone}>${line.main.text}</span> · ${dotted(line.rest)}`)))}</div>
+          <div data-part="waiting">${section({title: "Waiting longest", empty: "Nothing waits"},
+            pulse.waiting.map(line => lineRow(line, onOpen, dotted(line.parts))))}</div>
         </div>
       </div>`;
   }

@@ -13,13 +13,16 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   1. **Main page**: the header from left to right, then the tabs and the links on their row. Then the PRs from top
      to bottom: Your turn, one card and its buttons, each band and Merged today. Last the review queue, Repos and
      Recent. On a phone it keeps the same order.
-  2. **My PRs**: the My PRs tab and the flow of your PRs.
+  2. **My PRs**: it opens the My PRs tab and starts with the tab, Auto-rebase and the flow. Then one PR of yours
+     from top to bottom: its row, its findings and who owns each, its steps, Auto-fix and Review now. Last your
+     merged PRs. With no open PR of yours it shows an example PR with findings. At the end the tab you were on comes
+     back.
   3. **Panels and menus**: the working hours in the interval's menu.
   4. **Settings**: it opens by itself and stops at each section, then Search, the Save bar and the sidebar's foot.
      It closes again and saves nothing.
   5. **Menu-bar panel**: not offered yet.
 - The page dims, one part stays lit, and a small card says what it is in one short line. Its count names the
-  chapter: "My PRs · 1 of 2".
+  chapter: "My PRs · 1 of 9".
 - A chapter's last card has **Next: <the next chapter>** over **Done**. Back on a chapter's first card goes to the
   end of the chapter before.
 - A stop with nothing to show yet (no PR in a band, nothing queued, nothing lately) shows an example tagged

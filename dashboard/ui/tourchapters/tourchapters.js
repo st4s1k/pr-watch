@@ -4,9 +4,10 @@
 // of up to 15 (skills/writing-std, screen text). Inside a chapter each stop is below the one before, or on its row to
 // the right of it; a stop in a panel or a menu the tour opened counts in that one. settings: a Settings stop, opened at
 // that section (phone: shown on a phone only); menu: in the interval's menu, opened at it; example: what it draws
-// while its part is empty (ui/tourexample/), put: where, when not first in its `in`. The page walks them (index.html:
-// startTour, tourExample); the examples use the page's cardOf, quietRow, cardBar, approveButton, locks, queueRow,
-// lineEntries, timelineItem, bandFold (ui/bandfold/) and nextRound (ui/nextround/).
+// while its part is empty (ui/tourexample/), put: where, when not first in its `in`. A chapter's tab: the page's tab
+// it walks, opened while it shows (ui/tourtab/). The page walks them (index.html: startTour, tourExample); the
+// examples use the page's cardOf, mineCard, quietRow, cardBar, approveButton, locks, queueRow, lineEntries,
+// timelineItem, autofixUi, mergedList, bandFold (ui/bandfold/) and nextRound (ui/nextround/).
 
 // An example is drawn by the page's own functions from this fixed PR, tagged Example, inert, its links taken out
 const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the payment call", lines: 42, url: "#",
@@ -34,12 +35,35 @@ const TOUR = (() => {
   const band = (name, cls, title, text, say, row) => ({at: [`#prs .band${cls} > h2`, `#prs .band${cls} > :nth-child(2)`], title, text,
     example: {say, in: "#prs > .band.me", draw: () => bandFold.sample(name, row(Object.assign(tourPr(), {turn: name}))),
       put: el => bandFold.put($("prs"), el, name)}});
+  const STEPS = [["Lock", "Holds the merge while the review runs"], ["Ticket", "Reads the story and its acceptance criteria"],
+    ["Code", "Reads every changed file at the PR head"], ["Find", "Looks for problems and tries to disprove each one"],
+    ["Comments", "Posts one comment per problem, on its line, with a fix"], ["Verdict", "Posts the verdict and takes the lock off"]];   // bin/reviewsteps.py's six
   const reviewStep = ([name, what], i) => ({name, what, state: ["done", "done", "working"][i] || "waiting", actions: [2, 3, 4][i] ?? null});
   const reviewing = pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewing · step 3 of 6 · Code",
-    lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: [["Lock", "Holds the merge while the review runs"],
-      ["Ticket", "Reads the story and its acceptance criteria"], ["Code", "Reads every changed file at the PR head"],
-      ["Find", "Looks for problems and tries to disprove each one"], ["Comments", "Posts one comment per problem, on its line, with a fix"],
-      ["Verdict", "Posts the verdict and takes the lock off"]].map(reviewStep)}}));   // bin/reviewsteps.py's six
+    lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: STEPS.map(reviewStep)}}));
+
+  // My PRs: one of yours, opened, as a private review left it: its sentence, two findings with who is on each, its
+  // steps (a private review skips three: bin/reviewsteps.py's PRIVATE), its Auto-fix and Review now; after your PRs
+  const PRIVATE = {Lock: "a private review: no lock on GitHub", Comments: "a private review: its findings show on My PRs",
+    Verdict: "a private review: no verdict on GitHub"};
+  const privateStep = ([name, what], i) => PRIVATE[name] ? {name, what, state: "skipped", why: PRIVATE[name]} : {name, what, state: "done", actions: i + 2};
+  const minePr = () => Object.assign(tourPr(), {current: true, ci: {state: "green"}, autoFix: {on: false},
+    review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
+      {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
+      {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."}]},
+    thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
+      owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
+    past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: []}}});
+  function mineSample() {                               // its Auto-fix drawn here: the page draws only a PR of the status
+    const card = fromHtml(mineCard(minePr())), fix = card.querySelector(".fixslot");
+    if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
+    return card;
+  }
+  const mineBand = "#prs .band.mine", openCard = `${mineBand} > .minecard.open:not(.minecard.open ~ .minecard.open)`;   // the first opened: one card
+  const afterYours = el => { const into = document.querySelector(mineBand); into.insertBefore(el, into.querySelector(":scope > .clear, :scope > .mergedlist")); };
+  const mine = (say, empty) => ({say, in: mineBand, draw: mineSample, put: afterYours, empty});
+  const noneOpened = () => !real(openCard);             // a part your opened card lacks: no stop, never the example beside it
+  const opened = mine("no PR of yours is opened right now.", noneOpened);
 
   return [
     {id: "main", name: "Main page", stops: [
@@ -94,9 +118,23 @@ const TOUR = (() => {
           draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: ago(300),
             author: {login: "alex-kim", name: "Alex Kim"}})}},
     ]},
-    {id: "mine", name: "My PRs", stops: [
-      {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your own PRs, each with a private review. Nothing of it goes to GitHub."},
-      {at: ["#prs .mineflow", '[data-tab=":mine"]'], title: "The flow.", text: "Review, Fix, Push and Merge, left to right. Each step is a switch."},
+    {id: "mine", name: "My PRs", tab: ":mine", stops: [   // the page's MINE_TAB; a PR of yours, top to bottom
+      {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those with open findings."},
+      {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
+      {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push and Merge, left to right. Each step is a switch."},
+      {at: [`${openCard} > .top`, `${openCard} > .msay`], or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
+        text: "Its state, then who owns each open item. A click opens or folds it.", example: mine("you have no open PR right now.")},
+      {at: [`${openCard} > .findings > .fopen`, `${openCard} > .findings > .finding`], title: "Its findings.",
+        text: "One line per problem. Under each, who is on it or what it waits for.", example: opened},
+      {at: `${openCard} > :is(.csfold, .csteps)`, title: "Its steps.", text: "What the review did, step by step. Open the fold to see each one.",
+        example: opened},
+      {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session fixes this PR's findings by itself. Off by default.",
+        example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
+      {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
+        example: opened},
+      {at: `${mineBand} > .mergedlist .mhead`, title: "Your merged PRs.", text: "Yours merged lately, newest first. × takes one off this page.",
+        example: {say: "nothing of yours merged lately.", in: mineBand, draw: () => mergedList.sample({byYou: true}),
+          put: el => document.querySelector(mineBand).append(el)}},
     ]},
     {id: "panels", name: "Panels and menus", stops: [
       {at: "#everyMenu .pm-hours", menu: true, title: "Working hours.", text: "In them it checks at your pace. Outside them it checks slower, and reviews wait."},

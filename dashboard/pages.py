@@ -34,7 +34,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/cardsteps/cardsteps.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js",
          "ui/recency/recency.js", "ui/needsyou/needsyou.js",
          "ui/cardfocus/cardfocus.js", "ui/nextround/nextround.js", "ui/bandfold/bandfold.js",
-         "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/tourchapters/tourchapters.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
+         "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/pulse/pulse.js", "ui/pulse/pulsevisit.js")

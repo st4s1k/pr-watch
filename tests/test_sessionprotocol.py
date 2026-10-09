@@ -55,7 +55,9 @@ def who(name):
     return {"session": f"id-{name}", "name": name, "pid": 1000 + sum(map(ord, name))}
 
 
-class Protocol(unittest.TestCase):
+class Setup(unittest.TestCase):
+    """A PR, api #199, with two findings and Auto-fix on, a fake session list and the helpers the tests share (also
+    tests/test_promptwait.py's)."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -116,12 +118,15 @@ class Protocol(unittest.TestCase):
                                                           "at": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                                           "status": "delivered"}})
 
-    def owners(self, clock=None, line=None):                # as dashboard/threadcard.py asks
+    def owners(self, clock=None, line=None, prompted=None):   # as dashboard/threadcard.py asks
         entry = thread.of(self.config["state_dir"], "api", 199)
         return owners.of("api", self.review, entry, answerclock.of(self.config, "api", 199) if clock is None else clock,
                          line or {"state": "telling", "name": "API-12", "session": "id-API-12"},
                          failing=checktell.failing_names(self.config, "api", 199),
-                         comments=teamcomments.waiting(self.config["state_dir"], "api", 199))
+                         comments=teamcomments.waiting(self.config["state_dir"], "api", 199), prompted=prompted)
+
+
+class Protocol(Setup):
 
     # ---------- claim ----------
 

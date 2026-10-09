@@ -17,7 +17,7 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.clock import STAMP  # noqa: E402
@@ -105,8 +105,9 @@ def one_each(rows: Iterable[Session]) -> List[Session]:
 
 
 def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
-    """[{pid, session, name, cwd, busy, tmux, pr_watch, headless, messaging, socket, started, updated, since}] of the
-    sessions that run now, one row per session id (one_each()) (busy: anything but idle; tmux: its tmux session's name;
+    """[{pid, session, name, cwd, busy, waiting, tmux, pr_watch, headless, messaging, socket, started, updated, since}]
+    of the sessions that run now, one row per session id (one_each()) (busy: anything but idle; waiting: what it waits
+    on in its window ("permission prompt"), "" when it waits on nothing; tmux: its tmux session's name;
     pr_watch: one pr-watch started; headless: a `claude -p` run, the queue runner's builds and pr-watch's own
     messenger; messaging: it takes Claude Code's session messages, at `socket`; started: when its process started,
     updated: when its file last changed, both ms since 1970; since: when it last went busy or idle), or None with no
@@ -125,12 +126,25 @@ def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
             continue
         tmux = str(data.get("tmux") or "").split(":")[0]
         found.append({"pid": data["pid"], "session": data.get("sessionId"), "name": str(data.get("name") or ""),
-                      "cwd": str(data.get("cwd") or ""), "busy": data.get("status") != "idle", "tmux": tmux,
+                      "cwd": str(data.get("cwd") or ""), "busy": data.get("status") != "idle",
+                      "waiting": waiting(data), "tmux": tmux,
                       "pr_watch": tmux.startswith(TMUX_PREFIX), "headless": data.get("entrypoint") == "sdk-cli",
                       "messaging": takes_messages(data), "socket": str(data.get("messagingSocketPath") or ""),
                       "started": data.get("startedAt") or 0, "updated": data.get("updatedAt") or 0,
                       "since": since(data.get("statusUpdatedAt") or data.get("updatedAt"))})
     return one_each(found)
+
+
+def once(found: Optional[List[Session]] = None) -> Callable[[], Optional[List[Session]]]:
+    """A function that gives sessions(), read at its first call only, or `found` when given: a turn or a page reads
+    the list once, and only if something needs it."""
+    kept: List[Optional[List[Session]]] = [] if found is None else [found]
+
+    def listed() -> Optional[List[Session]]:
+        if not kept:
+            kept.append(sessions())
+        return kept[0]
+    return listed
 
 
 def files_of(session: Optional[str], folder: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -165,6 +179,14 @@ def messaging(session: Optional[str], folder: Optional[str] = None) -> bool:
 def named(session: Optional[str], folder: Optional[str] = None) -> str:
     """The name Claude Code's list gives the session with this id, "" when none (bin/errorsctl.py: who reports)."""
     return next((str(data["name"]) for data in files_of(session, folder) if data.get("name")), "") if session else ""
+
+
+def waiting(data: Dict[str, Any]) -> str:
+    """What a session file says the session waits on in its window ("permission prompt"), "" when it waits on nothing.
+    Claude Code says "waiting" while a prompt there holds it, and what for."""
+    if data.get("status") != "waiting":
+        return ""
+    return str(data.get("waitingFor") or "a prompt")
 
 
 def takes_messages(data: Dict[str, Any]) -> bool:

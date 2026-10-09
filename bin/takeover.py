@@ -3,7 +3,8 @@
 a teammate's comment that waits for a session), Auto-fix starts its own session for the PR's ticket (bin/devstart.py)
 when nobody is on the ticket (as before), when the ticket's session, one of yours, was seen gone, both after WAIT in
 which a session may claim it (bin/claimwait.py), or when it has not answered an item told to it since it has the
-ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's clock, whose reminder it replaces then).
+ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's clock, whose reminder it replaces then);
+never while a prompt in its window holds it (bin/promptwait.py): it waits for you.
 A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended is not
 started again by itself. The one it starts has the ticket from its launch (handover()); for every PR of the ticket,
 the failing checks yours was told and the teammates' comments that wait for a word go to it again, and the carry
@@ -31,6 +32,7 @@ import checktell  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import owners  # noqa: E402
+import promptwait  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
@@ -84,20 +86,25 @@ def counted(config, repo_name, number, own):
             if at >= own.get("at", "")}
 
 
-def owes(config, repo_name, number, own, now):
-    """True when the ticket's session (`own`) has owed an answer for WAIT or longer on an item open now (counted())."""
-    late = {one for one, at in counted(config, repo_name, number, own).items()
-            if now - prwatch.parse_stamp(at) >= WAIT}
-    return bool(late & owners.open_now(config, repo_name, number)) if late else False
+def owes(config, repo_name, number, own, now, found=None):
+    """True when the ticket's session (`own`) has owed an answer for WAIT or longer on an item open now (counted()).
+    Never while a prompt in its window holds it (bin/promptwait.py): it waits for you, and its items count again from
+    when the prompt ends (answerclock.counted_from()). found: Claude Code's session list, read when None."""
+    owed = counted(config, repo_name, number, own)
+    start = answerclock.counted_from(answerclock.of(config, repo_name, number).get("you") or {}, owed)
+    late = {one for one in owed if now - prwatch.parse_stamp(start[one]) >= WAIT}
+    if not late or promptwait.waiting(config, repo_name, number, found):
+        return False
+    return bool(late & owners.open_now(config, repo_name, number))
 
 
 # ---------- whether it starts ----------
 
-def need(config, repo_name, number, review, chosen, ticket, started, now):
+def need(config, repo_name, number, review, chosen, ticket, started, now, found=None):
     """Why the PR's ticket wants PR Watch's own session now, or None: {"why": the card's words, "said": a session's,
     "wait": a session may claim it first (bin/claimwait.py), "takes": it takes the ticket from a session of yours}. The
     PR's Auto-fix is on (the caller's). chosen: ticketsession.chosen(); ticket: its key; started: the ticket's record
-    in bin/devstart.py."""
+    in bin/devstart.py; found: the turn's Claude Code session list, read when None."""
     own = ticketsession.read(config).get(ticket) or {}
     if not chosen["sessions"] and not chosen["ended"]:
         start = {"why": NOBODY, "said": NOBODY, "wait": True, "takes": False}
@@ -106,7 +113,7 @@ def need(config, repo_name, number, review, chosen, ticket, started, now):
     elif chosen["ended"]:
         gone = GONE.format(name=chosen["ended"]["name"])
         start = {"why": gone, "said": gone, "wait": True, "takes": True}
-    elif owes(config, repo_name, number, own, now):
+    elif owes(config, repo_name, number, own, now, found):
         start = {"why": QUIET, "said": QUIET_SAID.format(name=own.get("name") or devtell.UNNAMED), "wait": False,
                  "takes": True}
     else:

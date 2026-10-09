@@ -21,7 +21,7 @@ def allowed_tools(config, own, here, spelled):
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"]
             + [f"Bash({start} *)" for path in jobfiles.scripts(here) + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
-            + ["Bash(~/.claude/skills/pr-review/config.sh *)"] + jobfiles.report_tools(here, spelled)
+            + ["Bash(~/.claude/skills/pr-review/config.sh *)"] + jobfiles.ctl_tools(here, spelled, "report")
             + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
             + [f"Bash(rm {start}/*)" for start in spelled(own)]
             + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"]      # "//path": an absolute path

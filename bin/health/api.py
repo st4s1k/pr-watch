@@ -16,6 +16,7 @@ PROBE_SECONDS = probe.PROBE_SECONDS                    # the longest a probe wai
 ready, setup_line = login.ready, login.setup_line
 # Claude Code's own session list: the sessions that run now, one session's files, newest process, log and folder
 sessions, files_of, newest, of_pid = sessionlist.sessions, sessionlist.files_of, sessionlist.newest, sessionlist.of_pid
+once = sessionlist.once                                # sessions(), read at the first call only: once a turn or page
 messaging, named, transcript, claude_dir = (sessionlist.messaging, sessionlist.named, sessionlist.transcript,
                                             sessionlist.claude_dir)
 TMUX_PREFIX = sessionlist.TMUX_PREFIX                  # every tmux session pr-watch starts

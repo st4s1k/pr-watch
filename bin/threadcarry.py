@@ -80,12 +80,8 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
     nothing, no message sent, no session started, until the pause ends."""
     if netpause.on(config["state_dir"]):
         return []
-    said, listed = [], {}
-
-    def sessions():                                       # Claude Code's list, read once per turn and only if needed;
-        if "found" not in listed:                         # None: no list on this Mac (nobody seen gone)
-            listed["found"] = health.sessions() if found is None else found
-        return listed["found"]
+    said = []
+    sessions = health.once(found)                         # Claude Code's list, once a turn, only if needed; None: none
 
     def takes(repo_name, number):                         # a message for your side would go now
         there = ticket_sessions(config, repo_name, number, sessions(), look)   # first: a stop may follow a new id
@@ -93,7 +89,7 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
     try:
         devtell.settle(config, now)
         said += checktell.again(config, now)              # a flaky check re-run that failed again: to your side
-        said += answerclock.due(config, now)              # no answer in 10 min: a nudge; in 20: red, a notification
+        said += answerclock.due(config, now, sessions)    # no answer in 10 min: a nudge; in 20: red, a notification
         said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
         for key in myprs.auto_fixes(config):              # all settled: your side is told to push them
             pushfixes.offer(config, *thread.pr_of(key), now)

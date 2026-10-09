@@ -27,6 +27,7 @@ import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
+import jobfiles  # noqa: E402
 import needsyou  # noqa: E402
 import selfreview  # noqa: E402
 import threadcard  # noqa: E402
@@ -386,18 +387,23 @@ class Guard(unittest.TestCase):
     """The session starts with PR Watch's guard (bin/guard/) on top of your settings: its worktree, the temp folder and
     the PR's branch are its own; a merge, another branch, a write elsewhere and a Jira write are refused."""
 
-    def test_its_launch_carries_the_guard_with_its_worktree_and_the_prs_branch(self):
-        config = {"state_dir": "/state", "jira_site": "https://acme.atlassian.net/"}
-        where = "/state/checkouts/.dev/api-199"
+    CONFIG, WHERE = {"state_dir": "/state", "jira_site": "https://acme.atlassian.net/"}, "/state/checkouts/.dev/api-199"
+
+    def launched(self, flags=()):
+        """The arguments tmux starts the session with, nothing started."""
         started = subprocess.CompletedProcess([], 0, "", "")
         with mock.patch.object(background, "server_of", return_value=None), \
                 mock.patch.object(background, "tool", return_value="/bin/claude"), \
                 mock.patch.object(background, "pane_path", return_value="/bin"), \
                 mock.patch.object(devhands, "auth", return_value={}), \
                 mock.patch.object(background, "tmux", return_value=started) as tmux:
-            devhands.Hands().launch(config, {"name": "api"}, "pr-watch+dev-api-199", where, "s1", "ABC-120 · Auto-fix",
-                                    "Fix the findings.", devhands.pr_limits(config, where, RETRY))
-        args = list(tmux.call_args.args)
+            devhands.Hands().launch(self.CONFIG, {"name": "api"}, "pr-watch+dev-api-199", self.WHERE, "s1",
+                                    "ABC-120 · Auto-fix", "Fix the findings.",
+                                    devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags)
+        return list(tmux.call_args.args)
+
+    def test_its_launch_carries_the_guard_with_its_worktree_and_the_prs_branch(self):
+        where, args = self.WHERE, self.launched()
         self.assertEqual(args[args.index("--permission-mode") + 1], "acceptEdits", "as a session you open")
         hooks = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"]
         self.assertEqual([hook["matcher"] for hook in hooks], [guard.MATCHER])
@@ -411,6 +417,25 @@ class Guard(unittest.TestCase):
         self.assertEqual(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
             "command": f"git push --force-with-lease={RETRY}:{'1' * 40} origin HEAD:{RETRY}"}}, limits), "",
             "pr-fix's push with a lease goes")
+
+    def test_its_launch_allows_pr_watch_ctl_as_each_message_spells_it(self):
+        """Bug (2026-10-09): an Auto-fix session sat 49 min on a permission prompt for `pr-watch-ctl.sh ack`, though
+        the user's settings allowed it. Every session PR Watch starts on code may run it, whatever they say."""
+        args = self.launched(("--model", "opus"))
+        start = args.index("--allowedTools") + 1
+        end = next(at for at in range(start, len(args)) if args[at].startswith("--"))
+        rules, command = args[start:end], devtell.ctl("ack", "api", 199)
+        self.assertEqual(args[end], "--model", "the list ends before its other flags")
+        self.assertTrue(any(command.startswith(rule[len("Bash("):-len(" *)")] + " ") for rule in rules), rules)
+        self.assertEqual(guard.check({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": self.WHERE},
+                                     devhands.pr_limits(self.CONFIG, self.WHERE, RETRY)), "", "the guard lets it go")
+
+    def test_the_apps_folder_with_a_space_is_allowed_in_both_quotes(self):
+        folder = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
+        ctl = f"{folder}/pr-watch-ctl.sh"
+        self.assertEqual(jobfiles.ctl_tools(folder, background.spelled), [f"Bash('{ctl}' *)", f'Bash("{ctl}" *)'])
+        self.assertEqual(jobfiles.ctl_tools(folder, background.spelled, "report"),
+                         [f"Bash('{ctl}' report *)", f'Bash("{ctl}" report *)'], "a review: only its report")
 
 
 class Worktree(unittest.TestCase):

@@ -11,13 +11,18 @@ Code 2.1.291:
   skill's rule);
 - `git blame -L /a\\ ==\\ b/` was refused whatever the list (a backslash before a space); quoted, it runs: both
   prompts and the skill say to quote.
+- a WebFetch of the OpenAPI spec page on header parameters (Errors a4d83c6e8301, 2026-10-08: a review of auth #225
+  posted its finding from memory and asked the author to confirm): the public spec pages are on a review's list, its
+  prompt says the web is off but for them, and a refused web step names its URL or search in Errors.
 git grep stays off a private review's list: its -O<pager> runs a command, also bundled (-nO<pager>) or abbreviated
 (--op=<pager>), and no denied rule can catch the bundle. No sandbox: the lists, matched as the other list tests match
 a rule (fnmatch), and the prompts."""
 import fnmatch
+import json
 import os
 import shlex
 import sys
+import urllib.parse
 import tempfile
 import unittest
 from unittest import mock
@@ -26,6 +31,8 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
+import refusals  # noqa: E402
+import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
@@ -38,6 +45,12 @@ SHA = "0123456789abcdef0123456789abcdef01234567"
 def matches(command, rules):
     """True when `command` matches one of the Bash(...) rules."""
     return any(fnmatch.fnmatchcase(command, rule[5:-1]) for rule in rules if rule.startswith("Bash("))
+
+
+def fetches(url, rules):
+    """True when a WebFetch of `url` matches one of the WebFetch(domain:...) rules: its host is that domain."""
+    host = urllib.parse.urlsplit(url).hostname
+    return any(rule == f"WebFetch(domain:{host})" for rule in rules)
 
 
 class PrivateReview(unittest.TestCase):
@@ -138,6 +151,50 @@ class FullReview(unittest.TestCase):
         refs = shlex.quote(os.path.join(APP, "refs.py"))
         self.assertIn(f"{refs} (the reference repos: only it)", said)
         self.assertIn("a backslash before a space (quote that argument); git runs in this folder: no git -C", said)
+
+
+class SpecPages(unittest.TestCase):
+    """A review may quote the rule it cites from the public OpenAPI spec pages; the rest of the web stays off."""
+    PAGE = "https://swagger.io/docs/specification/v3_0/describing-parameters/"
+    OWN = f"{STATE}/background/pr-watch-auth-225"
+    CONFIG = {"tickets_dir": "/Users/me/tickets", "state_dir": STATE,
+              "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
+
+    def test_a_review_may_read_the_openapi_spec_pages_and_no_other_site(self):
+        rules = reviewtools.allowed_tools(self.CONFIG, self.OWN, APP, background.spelled)
+        for url in (self.PAGE, "https://spec.openapis.org/oas/v3.0.3.html#parameter-object"):
+            self.assertTrue(fetches(url, rules), url)
+        for url in ("https://example.com/docs", "https://swagger.io.example.com/docs", "https://www.openapis.org/"):
+            self.assertFalse(fetches(url, rules), url)
+        self.assertEqual([rule for rule in rules if rule.startswith("Web")],
+                         ["WebFetch(domain:swagger.io)", "WebFetch(domain:spec.openapis.org)"], "each site exactly")
+
+    def test_its_prompt_says_the_web_is_off_but_for_the_spec_pages(self):
+        said = " ".join(background.prompt_of(self.CONFIG, API, 225, SESSION, self.OWN, APP).split())
+        self.assertIn("The web is off but for the OpenAPI spec pages: WebFetch of swagger.io or spec.openapis.org "
+                      "only, to quote a rule from there; cite any other spec by its name and section.", said)
+
+    def test_a_refused_web_step_names_its_url_or_its_search_in_errors(self):
+        denied = "Permission to use WebFetch has been denied because Claude Code is running in don't ask mode."
+        steps = (("WebFetch", {"url": self.PAGE, "prompt": "Quote what this page says"}),
+                 ("WebSearch", {"query": "OpenAPI 3.0 Authorization header parameter"}))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, f"{SESSION}.jsonl")
+            with open(path, "w") as out:
+                for number, (name, given) in enumerate(steps):
+                    out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": f"t{number}", "name": name,
+                                                                   "input": given}]}}) + "\n")
+                    out.write(json.dumps({"message": {"content": [{"type": "tool_result", "tool_use_id": f"t{number}",
+                                                                   "content": denied}]}}) + "\n")
+            record = {"session": SESSION, "repo": "auth", "pr": 225}
+            with mock.patch.object(refusals.presence, "transcript", return_value=path), \
+                    mock.patch.object(refusals.prwatch, "report") as report:
+                refusals.told(self.CONFIG, record, "background review", dict(API, name="auth", repo="acme/auth"))
+        named = [f"WebFetch {self.PAGE}", "WebSearch OpenAPI 3.0 Authorization header parameter"]
+        self.assertEqual([call.kwargs["detail"] for call in report.call_args_list], named)
+        self.assertEqual([call.args[2] for call in report.call_args_list],
+                         [f"Background review of auth #225: a step was refused: {step}" for step in named])
+        self.assertEqual(record["refused"], named)
 
 
 class Skill(unittest.TestCase):

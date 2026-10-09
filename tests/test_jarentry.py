@@ -20,6 +20,7 @@ BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
 import background  # noqa: E402
 import reviewactions  # noqa: E402
+import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
@@ -117,7 +118,8 @@ class Lists(unittest.TestCase):
     session's allowed list stays tight")."""
 
     def setUp(self):
-        self.lists = {"review": background.allowed_tools({"tickets_dir": "/Users/me/tickets"}, "/own", APP),
+        self.lists = {"review": reviewtools.allowed_tools({"tickets_dir": "/Users/me/tickets"}, "/own", APP,
+                                                          background.spelled),
                       "private review": selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, APP,
                                                                  91)}
 

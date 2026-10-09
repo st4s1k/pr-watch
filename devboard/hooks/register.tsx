@@ -285,6 +285,6 @@ export function register(on: On) {
     view.rows = drawnRows(view.laid)
     look.moving = context.moving
     look.pulsing = context.pulsing
-    return drawWith(context, () => <Pane board={laid} width={cols} />)
+    return drawWith(context, () => <Pane board={laid} width={cols} offset={view.paneOffset} />)
   })
 }

@@ -67,6 +67,7 @@ const TOUR = (() => {
   const afterYours = el => { const into = document.querySelector(mineBand); into.insertBefore(el, into.querySelector(":scope > .clear, :scope > .mergedlist")); };
   const mine = (say, empty) => ({say, in: mineBand, draw: mineSample, put: afterYours, empty});
   const noneOpened = () => !real(openCard);             // a part your opened card lacks: no stop, never the example beside it
+  const partOf = kind => `${openCard} > .mparts > .mpart[data-part="${kind}"]`;   // a part, by its name (ui/mineparts/)
   const opened = mine("no PR of yours is opened right now.", noneOpened);
 
   // Panels and menus: a list with nothing in it shows one example row, first in it (its "nothing yet" line hidden)
@@ -147,12 +148,12 @@ const TOUR = (() => {
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push and Merge, left to right. Each step is a switch."},
       {at: [`${openCard} > .top`, `${openCard} > .msay`], or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
-        text: "Its state, then who owns each open item. A click opens or folds it.", example: mine("you have no open PR right now.")},
-      {at: `${openCard} > .cirun`, title: "A running check.", text: "A required check still runs, and since when. Details on GitHub opens its page.",
-        example: opened},
-      {at: [`${openCard} > .findings > .fopen`, `${openCard} > .findings > .finding`], title: "Its findings.",
-        text: "One line per problem. Under each, who is on it or what it waits for.", example: opened},
-      {at: `${openCard} > :is(.csfold, .csteps)`, title: "Its steps.", text: "What the review did, step by step. Open the fold to see each one.",
+        text: "Its state, what it waits for, and a › that opens or folds it.", example: mine("you have no open PR right now.")},
+      {at: ["branch", "open", "session", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
+        text: "Each part starts with its name: Branch, Open, Session, Checks, Merge and Review.", example: opened},
+      {at: partOf("open"), title: "Open.", text: "Each open problem, where it is, and who is on it.", example: opened},
+      {at: partOf("checks"), title: "Checks.", text: "Its checks on GitHub. A check's name opens its page there.", example: opened},
+      {at: partOf("review"), title: "Review.", text: "The review's summary and criteria. Its last line opens the steps.",
         example: opened},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session fixes this PR's findings by itself. Off by default.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only

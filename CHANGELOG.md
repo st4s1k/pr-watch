@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' opened card in named parts, on its own surface, with a › on each row
+- **Changed** An opened card on My PRs now shows where each part starts. It sits on a darker surface of its own,
+  a little in from the band's sides.
+- **Changed** Under its sentence comes one line, then each part with its name on the left: Branch, Open, Session,
+  Checks, Merge and Review. A part with nothing to say stays out.
+- **Added** A › before each title points right on a closed row and down on an opened one. A click on the row still
+  opens or folds it.
+- **Changed** A finding starts with its severity and where it is, then what is wrong. A major finding's severity is
+  amber now.
+- **Changed** A check's name opens its page on GitHub, so "Details on GitHub" is gone. With every check green,
+  Checks says how many passed.
+- **Changed** The grey status line is gone. The review's facts sit on its steps line, such as "6 steps done · at
+  4f1c2a0 · Opus · questions until 14:41". "review done" and what starts the next review are inside that fold.
+- **Changed** On a phone, each part's name is a heading above it.
+- **Changed** The tour's My PRs chapter now shows the ›, then all the parts' names, then Open, Checks and Review.
+
 ## v1.133.2 · 2026-10-09
 
 ### Pulse has a way back to the dashboard

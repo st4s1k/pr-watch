@@ -20,55 +20,64 @@ On a phone the flow stacks, one step per row.
 
 ## A card
 
-- Each PR is a row, as on the other tabs: its title, then the repo, number and size under it; a mark and the
-  state's words, what it waits for under them; at the right, when it last moved. No coloured edge, no box.
+- Each PR is a row, as on the other tabs: a muted **›** and its title, then the repo, number and size under it; a
+  mark and the state's words, what it waits for under them; at the right, when it last moved. No coloured edge, no
+  box. The **›** points right on a closed row and down on an opened one.
 - The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
   itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**. The mark: an amber dot needs you, a red
   diamond is yours to fix, a blue dot is reviewing, a still blue dot is a check that runs, a hollow ring waits.
-- A failing check gets its own line under the first: *"test failed · required · 19:42"*, its name opening the run on
-  GitHub. Red when GitHub requires the check: the card's mark and word go red (the review's word stays, *"Nothing
+- A failing check gets its own line in the opened card's **Checks**: *"test failed · required · 19:42"*, its name
+  opening the run on GitHub. Red when GitHub requires the check: the card's mark and word go red (the review's word stays, *"Nothing
   found"*) and it opens with the ones that need you. Amber when it does not: a green or grey card goes amber. A check
   green again leaves at the next check. The Stale main check keeps its own line.
 - A check GitHub requires that still runs, on a card with nothing else open: the row says **Waits for test** (two or
   more: **Waits for 2 checks**) with a still blue dot, *"running since 17:24"* under it, then *"then Merge merges
-  it"* when that is all Merge waits for, or *"approved"*. Opened, each such check has a line: since when it runs,
-  *"required · 8 other checks passed"*, and **Details on GitHub**. A running check GitHub does not require says
-  nothing.
+  it"* when that is all Merge waits for, or *"approved"*. Opened, each such check has a line in **Checks**: its name,
+  which opens its page on GitHub, since when it runs, and *"required · 8 other checks passed"*. A running check
+  GitHub does not require says nothing. With every check green, **Checks** says *"all 9 checks passed"* in green.
 - Under a failing check, once its short pass has read it (Investigate failing checks, on by default): the verdict
   (the PR, a flaky test, or infra) as a fold's line, with what failed, why and a suggested fix inside, and **Copy as
   prompt**: the investigation as text for a session in the repo. Nothing goes to GitHub; it goes when the check is
   green again or the PR moves to a new head.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
-  is on top. A click on the row opens or folds it (with the keys: Tab to the row, then Enter); it stays so until
-  the card's word changes.
+  is on top. A click on the row opens or folds it, and its **›** turns (with the keys: Tab to the row, then
+  Enter); it stays so until the card's word changes.
 - Under the row's state words, what it waits for and on whom: *"waits for API-12"* (the session told about it),
   *"waits for you"* (nothing is told, or it needs your call), *"waits for an approval"*, *"approved"*, or the
   required check that failed (*"test failed"*).
 - While its private review runs, the step it is at is written large under the row, over one bar of the stages
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
-- Opened, in this order: one muted sentence that says what it waits for, on whom, and how its checks stand
-  (*"2 open findings wait for API-12. Checks green."*), the lines that need work (failing checks, behind main), the
-  session that works on it (*"API-12 is on it"* with **Tell another session…**),
-  **Open** with each open finding on its line, the review's steps folded (**› Reviewed · 4 steps done**), the muted
-  status line, and the buttons last. Every fold is a blue **›** with words saying what it opens.
+- An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
+  row; one muted sentence that says what it waits for, on whom, and how its checks stand (*"2 open findings wait for
+  API-12. Checks green."*), with the only line in the card under it; then its parts, each with its name in a muted
+  column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
+- The parts, each only when it has something to say:
+  - **Branch**: behind main or in conflict, in red, with **Copy as prompt**; more than one commit; what a rebase did.
+  - **Open 2**: each open finding, and your teammates' open comments under **From reviewers**.
+  - **Session**: the session that works on it (*"API-12 is on it"* with **Tell another session…**), what Auto-fix
+    sent (*"sent to API-12 at 12:41"*) and pushed (*"pushed 4a1b2c3 · fixes f1, f3"*).
+  - **Checks**: the failing checks and the required ones that run, or *"all 9 checks passed"*.
+  - **Merge**: what Merge waits for, while Merge is on.
+  - **Review**: the review's summary, the ticket's criteria (**› AC 3 of 3 met**), what the last push fixed, then
+    one line: **› 6 steps done** with the review's facts after it (*"at 4f1c2a0 · Opus · questions until 14:41"*).
+    Its fold holds *"review done"*, what starts the next review, and each step.
+  - On a phone each name is a heading above its part.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
   first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
   session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
   buttons: a click on its row opens it.
-- Each finding is one line: its severity (*critical* in red, *minor* muted), what is wrong, and where at the right
-  (*"RetryTest.py :48"*, its path on hover, or *"description"*). Under it, who is on it. Then a blue **›** says
+- Each finding starts with its severity (*critical* in red, *major* in amber, *minor* muted) and where
+  (*"critical · RetryTest.py :48"*, its path on hover, or *"description"*). Under it, what is wrong, then who is on
+  it. Then a blue **›** says
   what it opens: *"The finding, its fix and 2 replies"*. Inside, the fix, then one row: who was told and when at
   the left, muted; its mark and **Copy as prompt** at the right; then the thread. It stays open or folded as you
   left it; one that waits for your call opens by itself.
-- Under the findings and the steps, one muted status line: the review's facts, the rebase, the review session, what
-  Auto-fix sent (*"sent to API-12 at 12:41"*), the push (*"pushed 4a1b2c3 · fixes f1, f3"*) and what starts the
-  next review.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
-- A PR of yours keeps one commit. With more, an amber line under the byline says so: *"2 commits: fold them into
+- A PR of yours keeps one commit. With more, an amber line in **Branch** says so: *"2 commits: fold them into
   one"*. PR Watch adds no commit to a PR of yours.
 - Your PRs merged within the last day wait in **Merged today**, the band's last part under a thin line: the same
   one-line list as on All ([a merged PR](../cards/README.md#a-merged-pr)), the title, then *"api #89 · you · 17:39"*,
@@ -108,7 +117,7 @@ On a phone the flow stacks, one step per row.
   writes only its findings, and its steps into a status file on this Mac. No lock, no comment, no approval, no
   status on GitHub. Its card shows the steps as a reviewing card of others' PRs does: Lock, Comments and Verdict
   are skipped (*"a private review: no lock on GitHub"*), the others live with their action counts; when it ends,
-  **Reviewed · 3 steps done, 3 skipped**.
+  the Review part's last line, **› 3 steps done, 3 skipped**.
 - The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its
   parent (the jira-ticket skill's fetch, which only prints them; nothing is written to `tickets_dir`) and judges each
   acceptance criterion met, partly, missed or out of scope, with where in the code and the test it is met. Each one
@@ -251,7 +260,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   PR""*. Under the first one, a select and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.
 - **Nobody claimed it.** The row says *"No session has claimed #199"*, each open finding *"Waits for a session"*,
-  and under the first one a select, **Give #199 to it** and **Start a new one**. The note under the findings gives
+  and under the first one a select, **Give #199 to it** and **Start a new one**. The note in **Session** gives
   the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
   story's label (`UPL-018 · Auto-fix`), else its key. With the PR's
   Auto-fix off the row shows only once something was sent, and there is no note.
@@ -313,7 +322,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   a few words, and no commit message or git command.
   PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
   as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. In
-  the status line: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
+  **Session**: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
   branch, or has changes the review did not read (put them away and your session is told). After the push, your
   session posts its replies to the comments it fixed and settles their threads by its own rules. Off: the fixes stay
   staged for your push, into the PR's one commit.

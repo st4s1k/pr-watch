@@ -21,9 +21,10 @@ const prRow = (() => {
   const tip = pr => `${pr.title}${pr.lines != null ? ` · ${pr.lines} lines` : ""}`;
 
   // pr: {repo, number, title, url, lines, author, authorName}; notes: the meta line's own words after the author
-  // (HTML); state: why()'s, then the facts' HTML under it; time: the time column's HTML
-  function html(pr, {kind, state, notes = "", time = ""}) {
-    return `<div class="prow"><div class="pwhat"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener"`
+  // (HTML); state: why()'s, then the facts' HTML under it; time: the time column's HTML; lead: HTML before the title
+  // (My PRs' ›, ui/minerow/)
+  function html(pr, {kind, state, notes = "", time = "", lead = ""}) {
+    return `<div class="prow"><div class="pwhat">${lead}<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener"`
       + ` title="${esc(tip(pr))}">${esc(pr.title)}</a>${byline(pr, notes)}</div>`
       + `<div class="pstate m-${kind}">${state}</div><div class="ptime">${time}</div></div>`;
   }

@@ -124,7 +124,7 @@ shipped is in `CHANGELOG.md`.
 - **A required check that still runs names itself on your PR's row; one GitHub does not require says nothing.** With
   nothing else open, the row says "Waits for test" with a still blue mark (something moves, nobody acts) and since
   when, then "then Merge merges it" only when that is all Merge waits for; Merge's line names it too. Opened, each
-  one has its line and its Details on GitHub. A failed check or a call of yours keeps the row as before. The page
+  one has its line in Checks, its name its Details on GitHub. A failed check or a call of yours keeps the row as before. The page
   grows 6 KB (the component, its gallery states, the tour stop): tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-08): "the PR I have is not showing the CI status, all looks green and auto merge is
   on, but not merged". Confirmed to mockups/ci-running.
@@ -1138,14 +1138,22 @@ shipped is in `CHANGELOG.md`.
   the card's row (look A: no coloured edge). The ones that need you come first and open; the rest are one row. A
   click on the row opens or folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
   Under the row's words, what it waits for and on whom ("waits for API-12", "waits for an approval").
-  Opened, as `mockups/card-structure`: one muted sentence first, what it waits for and on whom, then its checks
-  ("2 open findings wait for API-12. Checks green.", `ui/minesay/`), the open items, the session on it ("API-12 is
-  on it", Tell another session…), each finding on one line (severity, what,
-  where) with its owner and a blue › with words for the rest, the steps folded, one status line, the buttons last;
-  every fold a blue › with words. The review's stages show only while it runs, as Reviewing now's bar.
+  A muted › before each title, right on a closed row, down on an opened one. Opened, as `mockups/cardparts` (C2 + ›,
+  `specs/mycard-parts-accepted.png`): the card on its own darker flat surface (78 % panel, 22 % black, a faint edge,
+  10 px in from the band); one muted sentence first, what it waits for and on whom, then its checks ("2 open findings
+  wait for API-12. Checks green.", `ui/minesay/`), the only line in the card under it; then its parts, each name in a
+  muted left column on its first line, split by space (`ui/mineparts/`): Branch (behind, conflicts, one commit),
+  Open N (each finding: severity and where, what, its owner, a blue › with words), Session ("API-12 is on it",
+  Tell another session…), Checks (the check's name is its Details link; all green: "all 9 checks passed"), Merge
+  (while it is on), Review (summary, criteria, then one line: the steps fold with the review's facts on it, no
+  status line); the buttons last. Every fold a blue › with words. Below 560 px each name is a heading above its
+  part. The review's stages show only while it runs, as Reviewing now's bar.
   Why: the maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then on the
   mockup: "I want all of them to be collapsible"; then on #90's card (2026-10-08): "invisible spoilers, a lot of
-  information, no structure", and "build it to card-structure.png".
+  information, no structure", and "build it to card-structure.png"; then on an opened card (2026-10-09): "it is
+  unclear where what starts, a bit of a jumble", and "your pick" to C2 + ›. The parts' component and its tour stop
+  grow the page by 8 KB: tests/architecture.json's dashboard_bytes raised to 942440 (the base was already 3 KB over
+  930888).
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in
@@ -1154,7 +1162,7 @@ shipped is in `CHANGELOG.md`.
   Why: asked "red 'needs you', or quiet grey 'base moved'?", the maintainer, 2026-10-05: "ok" to grey, red only when
   the move makes a conflict; rebasing on every push of the base PR is churn, the rebase that counts comes when the
   base merges, and Auto-rebase does that one.
-- **Your PR's card says when its checks fail.** One line per failing check under the card's first line, *"test
+- **Your PR's card says when its checks fail.** One line per failing check in the opened card's Checks part, *"test
   failed · required · 19:42"* (its completedAt), the name opening its Details: red when GitHub requires the check,
   amber when not; a required one that runs names itself (the rule "A required check that still runs names itself
   on your PR's row"); the Stale main check keeps its own line. A required one makes the

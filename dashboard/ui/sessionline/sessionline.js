@@ -20,22 +20,40 @@ const sessionLine = (() => {
   const claim = pr =>                                  // "by session 35fba710", the full id on hover
     meta(`by session ${pr.claim.session.slice(0, 8)}`, `Session ${pr.claim.session} claimed this pass at ${when(pr.claim.at)}`);
 
+  const tipOf = b => `${b.attach} in a terminal opens it`   // its tmux name: Open terminal's hover; paused: no limit
+    + (b.phase === "reviewing" && b.endsAt ? `; stopped at ${when(b.endsAt)} if still running` : "");
+  const asking = b => LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`;
+  const until = b => b.owes ? "until it answers your session" : `for questions until ${when(b.closesAt)}`;
+  const model = b => b.model && meta(b.model, "The model it runs with: Settings → Reviews, Model per review");
+  const pastHead = (p, said) => p.head && String(p.head).slice(0, 7) !== said ? `review of ${p.head} · ` : "";
+  const NOTHING = "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again";
+
   // the line under the title, no button; said: the head it names; res: the last review's {tone, words}, or null
   function facts(pr, said = "", res = null) {
     const b = pr.background, p = pr.past;
     if (b) {
       const running = b.phase === "reviewing";
-      const tip = `${b.attach} in a terminal opens it` + (running && b.endsAt ? `; stopped at ${when(b.endsAt)} if still running` : "");   // paused: no limit
       const endWord = res && res.tone === "red" ? "ended" : "done";   // stopped early: not "done"
-      const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
-        : running ? "" : `review ${endWord} · open ${b.owes ? "until it answers your session" : `for questions until ${when(b.closesAt)}`}`;   // its tmux name: Open terminal's hover
-      return line([what && meta(what, tip, res), b.model && meta(b.model, "The model it runs with: Settings → Reviews, Model per review"),
-        pr.claim && claim(pr)]);
+      const what = running && b.asking ? asking(b) : running ? "" : `review ${endWord} · open ${until(b)}`;
+      return line([what && meta(what, tipOf(b), res), model(b), pr.claim && claim(pr)]);
     }
     if (!p || !LOCAL_PAGE) return line([res && result(res)]);   // the phone: the result alone
-    const head = p.head && String(p.head).slice(0, 7) !== said ? `review of ${p.head} · ` : "";
-    return line([meta(`${head}${when(p.at)}`, "", res), p.ended && !p.open && meta(p.ended),
-      p.why && meta(`Nothing to reopen: ${p.why}`, "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again")]);
+    return line([meta(`${pastHead(p, said)}${when(p.at)}`, "", res), p.ended && !p.open && meta(p.ended),
+      p.why && meta(`Nothing to reopen: ${p.why}`, NOTHING)]);
+  }
+
+  // the same, short, for a My PRs card's review line (ui/mineparts/): {facts, notes}, each a list of HTML. facts go
+  // on the line (the model, "questions until 14:41", who claimed it), notes inside its fold ("review done")
+  function brief(pr, said = "") {
+    const b = pr.background, p = pr.past;
+    if (b) {
+      const running = b.phase === "reviewing", open = b.owes ? `open ${until(b)}` : `questions until ${when(b.closesAt)}`;
+      return {facts: [model(b), running ? b.asking && meta(asking(b), tipOf(b)) : meta(open, tipOf(b)), pr.claim && claim(pr)].filter(Boolean),
+        notes: running ? [] : [meta("review done")]};
+    }
+    if (!p || !LOCAL_PAGE) return {facts: [], notes: []};
+    return {facts: [meta(`${pastHead(p, said)}${when(p.at)}`), p.ended && !p.open && meta(p.ended)].filter(Boolean),
+      notes: p.why ? [meta(`Nothing to reopen: ${p.why}`, NOTHING)] : []};
   }
 
   function buttons(pr) {                                // {main, more}: the bar's own buttons, and its ⋯ menu's
@@ -55,5 +73,5 @@ const sessionLine = (() => {
     p.open && endButton(key)]};
   }
 
-  return {facts, buttons, claim, done, endButton, END_TIP};
+  return {facts, brief, buttons, claim, done, endButton, END_TIP};
 })();

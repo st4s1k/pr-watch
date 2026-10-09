@@ -15,8 +15,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
      to bottom: Your turn, one card and its buttons, each band and Merged today. Last the review queue, Repos and
      Recent. On a phone it keeps the same order.
   2. **My PRs**: it opens the My PRs tab and starts with the tab, Auto-rebase and the flow. Then one PR of yours
-     from top to bottom: its row, a required check that still runs, its findings and who owns each, its steps,
-     Auto-fix and Review now. Last your
+     from top to bottom: its row and its ›, the names of its parts, then Open, Checks and Review, Auto-fix and
+     Review now. Last your
      merged PRs. With no open PR of yours it shows an example PR with findings. At the end the tab you were on comes
      back.
   3. **Panels and menus**: it opens each panel and menu in turn, shows its parts and closes it again. First the

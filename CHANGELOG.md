@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR found when you add a repo says its review starts at its next push
+
+- **Fixed** A PR that PR Watch found when you added its repo now says `review: from the next push (repo just
+  added)` on its card. It said `review: auto`, but the first look at a new repo reviews nothing by itself. A push
+  or any new event on the PR brings back what your rules say. **Review now** still starts its review at once.
+
 ## v1.132.0 · 2026-10-09
 
 ### The menu-bar panel has its own short tour

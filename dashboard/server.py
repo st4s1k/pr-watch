@@ -685,18 +685,18 @@ def reason_of(pr, turn):
 
 
 def event_lines(count=4000):
-    """{(repo name, PR number): [(time, reason)]} from events.log, oldest first. The reason is what
-    watch-prs.py said ("new replies or reviews from james"), without the size and the review decision.
-    actions.log is left out on purpose: a hold or a failure of pr-watch's is not the PR's activity."""
+    """{(repo name, PR number): [(time, reason, decision)]} from events.log, oldest first. The reason is what
+    watch-prs.py said ("new replies or reviews from james"), without the size; the decision is the watcher's review
+    decision ("auto", "notify only (first look)"; "" when none). actions.log is left out on purpose: a hold or a
+    failure of pr-watch's is not the PR's activity."""
     found_lines = {}
     try:
         with open(os.path.join(WATCH_DIR, "events.log")) as log:
             for line in deque(log, maxlen=count):
                 found = LOG_PR.match(line)
                 if found:
-                    text = line.rstrip("\n").split("): ", 1)[1] if "): " in line else ""
-                    found_lines.setdefault((found.group(2), int(found.group(3))), []).append(
-                        (found.group(1), text.split(" · review: ")[0]))
+                    reason, _, decision = (line.rstrip("\n").split("): ", 1)[1] if "): " in line else "").partition(" · review: ")
+                    found_lines.setdefault((found.group(2), int(found.group(3))), []).append((found.group(1), reason, decision))
     except OSError:
         pass
     return found_lines
@@ -764,7 +764,7 @@ def head_now(repo_name, number):
 
 def pushes_since(repo_name, number, since):
     """How many pushes events.log has for the PR after `since` (a stamp)."""
-    return sum(1 for at, text in event_lines().get((repo_name, number), [])
+    return sum(1 for at, text, _ in event_lines().get((repo_name, number), [])
                if text.startswith("pushed") and since and at > since)
 
 
@@ -814,9 +814,9 @@ def status():
             pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key), **shortpass.queued(sessions, key),
                                     past=sessionend.past(config, reopened, repo["name"], pr["number"], sessions)))
             pr = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt")) or pr
-            turn = turn_of(pr)
-            prs.append(dict(pr, review=autohandled.decision(config, entry, pr, done_today), turn=turn,
-                            reason=reason_of(pr, turn), activeAt=recency.last(pr, events.get((repo["name"], pr["number"]))),
+            turn, seen = turn_of(pr), events.get((repo["name"], pr["number"]))   # seen: its events.log lines
+            prs.append(dict(pr, review=autohandled.decision(config, entry, pr, done_today, seen), turn=turn,
+                            reason=reason_of(pr, turn), activeAt=recency.last(pr, seen),
                             repo=repo["name"], claim=claims.get((repo["name"], pr["number"])),
                             autoHandled=autohandled.handled(config, entry, pr, sessions["active"], done_today=done_today)))
         repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True))))

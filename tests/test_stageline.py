@@ -68,14 +68,18 @@ class Preparing(unittest.TestCase):
         self.assertFalse(preparing.starting(self.config))
 
 
-class Handled(unittest.TestCase):
-    """A card shows its stage line only when automatic review takes its PR by itself."""
+class AutoReviewOn(unittest.TestCase):
+    """Automatic review on, up to 500 lines, on a watched repo api with its Auto review on."""
 
     def setUp(self):
         self.folder = tempfile.mkdtemp(prefix="pr-watch-stageline-")
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.config = {"state_dir": self.folder, "auto_review": {"enabled": True, "max_lines": 500}}
         self.repo = {"name": "api", "repo": "acme/api", "auto_review": True}
+
+
+class Handled(AutoReviewOn):
+    """A card shows its stage line only when automatic review takes its PR by itself."""
 
     def handled(self, repo=None, pr=None, active=True):
         return autohandled.handled(self.config, self.repo if repo is None else repo, dict({"lines": 40}, **(pr or {})),
@@ -99,6 +103,43 @@ class Handled(unittest.TestCase):
             self.assertFalse(self.handled(pr={"lines": 900}), "over a limit at night too: it never starts")
         self.assertEqual(autohandled.decision(self.config, {}, {}, 0),
                          {"auto": False, "text": "notify only (repo not configured)"})
+
+
+class FirstLook(AutoReviewOn):
+    """A card's review words for its PR's next event (autohandled.decision). The maintainer, on a repo just added: "why
+    it is not starting, if higher overrides?". The first look reviews nothing by itself: while it is the PR's last
+    event, the card says its review starts at the next push, not "review: auto"."""
+    LOOK = ("2026-10-08T09:00:00Z", "new", prwatch.FIRST_LOOK)
+    PUSH = ("2026-10-08T10:00:00Z", "pushed 2150000 -> 2150001", "auto")
+
+    def setUp(self):
+        super().setUp()
+        hours = mock.patch.object(prwatch, "working_hours", return_value={"active": True, "window": "always"})
+        hours.start()
+        self.addCleanup(hours.stop)
+
+    def decision(self, events, pr=None, repo=None):
+        return autohandled.decision(self.config, self.repo if repo is None else repo,
+                                    dict({"lines": 40}, **(pr or {})), 0, events)
+
+    def test_a_pr_whose_last_event_is_the_first_look_waits_for_its_next_push(self):
+        self.assertEqual(self.decision([self.LOOK]), {"auto": True, "text": "from the next push (repo just added)"})
+
+    def test_a_push_or_any_new_event_says_what_the_rules_say(self):
+        self.assertEqual(self.decision([self.LOOK, self.PUSH]), {"auto": True, "text": "auto"}, "a push")
+        reply = ("2026-10-08T11:00:00Z", "new replies or reviews from james", "auto")
+        self.assertEqual(self.decision([self.LOOK, reply]), {"auto": True, "text": "auto"}, "any new event")
+        self.assertEqual(self.decision([self.PUSH]), {"auto": True, "text": "auto"}, "never a first look")
+        for none in (None, []):
+            self.assertEqual(self.decision(none), {"auto": True, "text": "auto"}, "no event read: the rules")
+
+    def test_rules_that_keep_it_from_review_say_so_after_the_first_look_too(self):
+        self.assertEqual(self.decision([self.LOOK], pr={"lines": 900}),
+                         {"auto": False, "text": "notify only (over 500 lines)"})
+        self.assertEqual(self.decision([self.LOOK], repo=dict(self.repo, auto_review=False)),
+                         {"auto": False, "text": "notify only (repo off)"})
+        with mock.patch.object(prwatch, "working_hours", return_value={"active": False, "window": "08:00–19:00"}):
+            self.assertEqual(self.decision([self.LOOK]), {"auto": False, "text": "notify only (outside 08:00–19:00)"})
 
 
 if __name__ == "__main__":

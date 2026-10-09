@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
+import sessionenv  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR>
 
@@ -88,7 +89,7 @@ class Hands:
             background.kill(window)
         claude, env = background.tool("claude"), auth(where, repo)
         done = background.tmux("new-session", "-d", "-s", window, "-c", where, "-e",
-                               f"PATH={background.pane_path(claude)}", "-e", background.NO_BYTECODE,
+                               f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                claude, text, "--session-id", session, "--name", name, "--permission-mode", "acceptEdits",
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")

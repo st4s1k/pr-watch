@@ -182,6 +182,7 @@ from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
+import sessionenv  # noqa: E402
 import sessionhistory  # noqa: E402
 import sessionmemory  # noqa: E402
 import shortpass  # noqa: E402
@@ -191,7 +192,6 @@ import switchoff  # noqa: E402
 SOURCE = refusals.SOURCE                               # in the Errors panel
 PREFIX = health.TMUX_PREFIX                            # Claude Code's session list tells pr-watch's sessions by it
 TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
-NO_BYTECODE = "PYTHONDONTWRITEBYTECODE=1"              # the scripts a session runs write no __pycache__ into the app
 SERVER = "pr-watch"                                    # tmux -L: pr-watch's own tmux server, never the one you use
 OLD_SERVER = "default"                                 # where a version before SERVER started its sessions
 ASK_MINUTES = 3                                        # no claim this long after the start: it may wait for an answer
@@ -767,13 +767,12 @@ def start(config, repo, entry, where, now, session=None):
     tools = pass_kind.allowed_tools(own, spelled, here) if pass_kind else selfreview.allowed_tools(
         config, repo["name"], spelled, here, number) if private \
         else reviewtools.allowed_tools(config, own, here, spelled)
-    done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
-                "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
+    done = tmux("new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, pane_path(claude)),
                 claude, prompt, "--session-id", session,
                 "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
                 "--permission-mode", "dontAsk", "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
                 *(shortpass.launch_flags(pass_kind, spelled) if pass_kind
-                  else selfreview.launch_flags(config, repo["name"], spelled) if private else []),
+                  else selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()),
                 ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
     if done.returncode != 0:
@@ -811,8 +810,8 @@ def keep_timer():
         tmux("kill-session", "-t", f"={TIMER}", server=OLD_SERVER)
     if where != SERVER:
         tmux("new-session", "-d", "-s", TIMER, "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}",
-             "-e", f"PATH={pane_path(tool('claude') or '')}", "-e", NO_BYTECODE, sys.executable, os.path.abspath(__file__),
-             "timer")
+             "-e", f"PATH={pane_path(tool('claude') or '')}", "-e", sessionenv.NO_BYTECODE,
+             sys.executable, os.path.abspath(__file__), "timer")
 
 
 def claims_of(config, session):
@@ -1633,12 +1632,10 @@ def reopen(config, repo_name, number, now=None, first=None):
         flags, choice = reviewmodels.chosen(config, reviewmodels.ANSWERS if first else record.get("kind") or "full")
         tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled)
-        done = tmux("new-session", "-d", "-s", name, "-c", record["where"], "-e", f"PR_WATCH_BACKGROUND={name}",
-                    "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
-                    "-e", NO_BYTECODE, claude, *([first] if first else []), "--resume", record["session"],
-                    "--permission-mode", "dontAsk",
+        done = tmux("new-session", "-d", "-s", name, "-c", record["where"], *sessionenv.pairs(name, pane_path(claude)),
+                    claude, *([first] if first else []), "--resume", record["session"], "--permission-mode", "dontAsk",
                     "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
-                    *(selfreview.launch_flags(config, repo["name"], spelled) if private else []))
+                    *(selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     except BaseException:

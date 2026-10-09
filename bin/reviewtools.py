@@ -1,12 +1,13 @@
 """What a background review session may use without asking (its --allowedTools: it runs in don't-ask mode), and the
-public spec pages it may read to quote the rule it cites (its prompt names them: bin/background.py's prompt_of()).
-The list stays tight: a step added to it is its exact spelling, as the web pages are (DECISIONS "A background
-session's allowed list stays tight")."""
+public spec pages it may read to quote the rule it cites (its prompt names them: bin/background.py's prompt_of()),
+and what it may never run though the list allows its start (its --disallowedTools). The list stays tight: a step added
+to it is its exact spelling, as the web pages are (DECISIONS "A background session's allowed list stays tight")."""
 import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ghbrowser  # noqa: E402
 import jobfiles  # noqa: E402
 
 SPEC_SITES = ("swagger.io", "spec.openapis.org")      # the OpenAPI spec pages: a WebFetch of only these hosts
@@ -25,3 +26,14 @@ def allowed_tools(config, own, here, spelled):
             + [f"Bash(rm {start}/*)" for start in spelled(own)]
             + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"]      # "//path": an absolute path
             + [f"WebFetch(domain:{site})" for site in SPEC_SITES])
+
+
+def denied_tools():
+    """What a session may never run, also after its Bash(gh *): gh browse, and --web (-w) of gh's PR, run, repo and
+    issue reads, which open a page in your browser (bin/ghbrowser.py)."""
+    return ghbrowser.denied_any()
+
+
+def launch_flags():
+    """Claude Code's flags of a session with this list, after it: its denied_tools(), at its start and when reopened."""
+    return ["--disallowedTools", *denied_tools()]

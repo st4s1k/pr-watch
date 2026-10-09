@@ -160,6 +160,10 @@ that PR, with the claim and release steps and the session's id.
 **What it may do without asking.** `--allowedTools`, a fixed list:
 
 - The skill; reading files (Read, Grep, Glob); `gh`; `git`.
+- Never a page in your browser. `gh browse`, and `--web` (`-w`, also bundled as in `-cw`) of gh's PR, run, repo and
+  issue reads, stay refused (`--disallowedTools`), also in a reopened session. `gh run list -w` runs: there it picks a
+  workflow. Any other way to ask gh for a page opens nothing: each review and pass runs with `GH_BROWSER=true`, a
+  command that does nothing.
 - pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`, `jarentry.py`: a file inside a dependency
   jar in `~/.m2/repository`), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
   notices) and the skills' helpers (also written `~/.claude/skills/...`).

@@ -23,6 +23,7 @@ import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
+import sessionenv  # noqa: E402
 import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -163,9 +164,8 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     session, (flags, choice) = str(uuid.uuid4()), reviewmodels.chosen(config, reviewmodels.ANSWERS)
     here = jobfiles.link(config, session)
     done = background.tmux(
-        "new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
-        "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={background.pane_path(claude)}",
-        "-e", background.NO_BYTECODE, claude, prompt, "--session-id", session,
+        "new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, background.pane_path(claude)),
+        claude, prompt, "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
         "--settings", background.hook_settings(here), *flags,
         "--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),

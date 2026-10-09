@@ -16,6 +16,29 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Hand-over, 2026-10-10 ~02:10 (session closed by the maintainer)
+
+- Usage: week 95 %, resets Mon 12 08:00. All three runners paused by the maintainer (bugs 01:43, tools 01:47, queue
+  01:53); STOP file there since 01:05.
+- Queued (main, place 6): "The card calls the ticket's criteria what the ticket calls them, and says when it has
+  none." Spec specs/acs-kinds.md, picture specs/acs-kinds-accepted.png (mockups/acs-kinds). Rule: "AC" and numbers only
+  when the ticket has them, else the ticket's own heading, bullets, rows in the ticket's words, "<KEY> has no acceptance
+  criteria" when none. The review reads tests, never runs them (the maintainer's reason for the rule).
+- Tools, by hand: the slim week line (b2a0511): the build Queue fades items past the week under "the week runs out
+  here · resets …" (devboard/hooks/forecast.ts; plugin version not bumped). The rest of "The queues fade …" is pinned
+  2nd in work.md (d8d0be5): "finish it when the limit resets", i.e. at the tools runner's Resume after Monday.
+- The paused tools build (item 1, header folds; ../pr-watch-tools.wt/runner, uncommitted) also edits QueueList.tsx and
+  its base is behind main: expect it to park at Resume; rebase it then.
+- Inbox: runner/queuefile.py read Waiting items only as "- **"; two numbered ones ("1. **") held 15 files at 01:54.
+  Fixed (45cba12, 81 runner tests pass); the 14 held files are back in inbox/ and apply at the next runner look (after
+  Resume): check queue.log then.
+- Tests job: suite cdc239b (v1.146.4) failed 02:02, 42 FAIL lines (writingstd, health api, pages, layers, …); they
+  become bug items. Not looked at.
+- "/devboard: Unknown command" in the maintainer's session: the board loads in a new session (checked in tmux). Likely
+  that session's folder drifted to pr-watch/bin across a reload (register.tsx registers only in the exact folder).
+  Offered: accept subfolders too (one line). Not answered.
+- bin/tickets/api.py "ticketwork": not a bug, an import alias of work.py.
+
 ## Update, 2026-10-10 ~01:40 (same session, before /clear)
 
 - My PRs card redesign in progress: first proposal mockups/mycard-scan; critic's 10 points (in the transcript: per-item

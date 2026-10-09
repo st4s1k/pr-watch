@@ -1,9 +1,9 @@
 // The tests job's suite (it was run-queue.sh's suite, with named and slept): the full suite of one release in
-// ../pr-watch-test, at 4 jobs; the failed tests rerun alone, by name (their module when a setUpClass broke or a part
-// hung); a run the Mac slept through does not count. A release that changes only text runs the quick checks first.
-// Each step a queue.log line, as the board's reader reads them (devboard/hooks/reader/testsjob.ts). Pure: the
-// runner's world (git, tests/run.sh, the clocks, queue.log) comes in as a SuiteWorld, the real one from
-// testsworld.mjs.
+// ../pr-watch-test (checked out first: checkout.ts), at 4 jobs; the failed tests rerun alone, by name (their module
+// when a setUpClass broke or a part hung); a run the Mac slept through does not count. A release that changes only text
+// runs the quick checks first. Each step a queue.log line, as the board's reader reads them
+// (devboard/hooks/reader/testsjob.ts). Pure: the runner's world (git, tests/run.sh, the clocks, queue.log) comes in as
+// a SuiteWorld, the real one from testsworld.mjs.
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { failedOf, namesATest, queueFlakes, type World } from './bugitems.ts'
 
@@ -12,7 +12,6 @@ const QUICK = ['test_decisions', 'test_install']    // the quick checks of a rel
 const MOST_SLEEP = 60                               // seconds of sleep a run may hold and still count
 
 export type SuiteWorld = World & {
-  checkout(sha: string): string                     // ../pr-watch-test at <sha>: '' when done, else what git said
   changed(sha: string): string[]                    // the files <sha> changes against origin/main
   suiteLog(sha: string): string                     // where its log goes: sessions/suite-<sha7>.log
   run(tests: string[], jobs: number, log: string): string[]   // tests/run.sh <tests> at TEST_JOBS=<jobs> into <log>
@@ -21,7 +20,7 @@ export type SuiteWorld = World & {
 }
 
 // How a suite ended. failed: the lines failedLines reads in the log that stands (the rerun's, or the full run's when
-// the rerun ran nothing); log: that log, '' when nothing ran
+// the rerun ran nothing); log: that log
 export type SuiteEnd = { end: 'passed' | 'failed' | 'slept'; log: string; failed: string[] }
 
 const passed = (lines: string[]) => lines.some((l) => l.startsWith('ALL CHECKS PASSED'))
@@ -44,16 +43,11 @@ export function rerunOf(modules: string[], names: string[]): string[] {
 // Each failed test and its first error line, in queue.log: a flake is named
 export const named = (w: SuiteWorld, failed: string[]) => failed.forEach((line) => w.say('    ' + line))
 
-// suite <sha>: the full suite of <sha> (the quick checks first when it changes only text), the failed tests rerun
-// alone once; each test that passes alone then is a flake (queueFlakes)
+// suite <sha>: the full suite of <sha>, checked out already (the quick checks first when it changes only text), the
+// failed tests rerun alone once; each test that passes alone then is a flake (queueFlakes)
 export function suite(w: SuiteWorld, sha: string): SuiteEnd {
   const short = sha.slice(0, 7)
   const log = w.suiteLog(sha)
-  const git = w.checkout(sha)
-  if (git) {
-    w.say(`  suite ${short}: no checkout in ../pr-watch-test: ${git}`)
-    return { end: 'failed', log: '', failed: [] }
-  }
   const changed = w.changed(sha)
   if (changed.length && changed.every((f) => TEXT_ONLY.test(f))) {
     const quick = w.run(QUICK, 4, log)

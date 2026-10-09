@@ -1,10 +1,11 @@
-// The tests job's world (runner/ts/testsloop.ts and suite.ts), read and written for real: git in ../pr-watch and
-// ../pr-watch-test, tests/run.sh, the clocks, the switches in state/ and .tested-tag; the rest is the bug items' world
-// (world.mjs). Its folders: world.mjs's folders().
+// The tests job's world (runner/ts/testsloop.ts, checkout.ts and suite.ts), read and written for real: git in
+// ../pr-watch and ../pr-watch-test and its index.lock (gitlock.mjs), tests/run.sh, the clocks, the switches in state/
+// and .tested-tag; the rest is the bug items' world (world.mjs). Its folders: world.mjs's folders().
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
+import { indexLock, unlock } from './gitlock.mjs'
 import { loopWorld } from './waitsworld.mjs'
 import { bugWorld, firstLine, git, logLines, macSlept, noRunner, ownEnv, quietGit, readText, runInto } from './world.mjs'
 
@@ -26,6 +27,8 @@ export function testsWorld(given) {
       const ran = git(f.test, 'checkout', '-q', '--detach', sha)
       return ran.status === 0 ? '' : firstLine(ran.stderr ?? '') || 'git checkout failed'
     },
+    indexLock: () => indexLock(f.test),
+    unlock: () => unlock(f.test),
     changed: (sha) => splitLines(git(f.test, 'diff', '--name-only', 'origin/main', sha).stdout ?? ''),
     suiteLog: (sha) => join(f.t, 'sessions', `suite-${sha.slice(0, 7)}.log`),
     run: (tests, jobs, log) => {

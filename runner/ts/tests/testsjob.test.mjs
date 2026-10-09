@@ -53,6 +53,15 @@ test('idle, paused and off keep the rest; a tag not given keeps the one before; 
   assert.equal(testsJobNext(idle, 'off', '', 'stopped by you', AT(10, 36)).note, 'stopped by you')
 })
 
+test('idle after a suite cut off mid-run names the last one that ended, and the cut one is next', () => {
+  const done = testsJobNext(testsJobNext({}, 'running', 'v1.125.1', '', AT(4, 0)), 'passed', 'v1.125.1', '', AT(4, 38))
+  const cut = testsJobNext(done, 'running', 'v1.126.0', '', AT(4, 40))             // the job was killed in it
+  const idle = testsJobNext(cut, 'idle', '', '', AT(5, 21))                          // then its checkout failed
+  assert.equal(idle.tag, 'v1.125.1')
+  const b = block(asRead(idle), [], AT(5, 22), true, {}, 'v1.126.0')
+  assert.deepEqual([b.tag, b.result, b.next], ['v1.125.1', 'passed', 'v1.126.0'])
+})
+
 test('a suite whose start is unknown ends with no minutes and no last one done', () => {
   const f = testsJobNext({ state: 'running', tag: 'v1' }, 'passed', '', '', AT(10, 0))
   assert.equal(f.minutes, undefined)

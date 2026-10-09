@@ -356,3 +356,8 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   still repeats gets the folder's part, or when each opened. pr-watch-dev checked the dead ones refuse their message
   socket and the live ones accept, as ListAgents shows; the board does not use that socket, which is Claude Code's.
   Checked on the real card: 6 sessions, as ListAgents lists.
+- **0.31.1 The Sessions card says how many closed terminals it hid** (the maintainer, through pr-watch-dev: "need a
+  button in ticketboard to clear sessions for terminals that were closed, or do it automatically, cause it's no
+  bueno"). 0.31.0 already hides them by itself, so no button: the board cannot end them either, only the terminal
+  app that holds them can. One dim line at the card's end says how many and why, so a shorter list is not a mystery.
+  Counted as the card's own sessions are (not headless, not PR Watch's, not this one). Checked on the real card: 17.

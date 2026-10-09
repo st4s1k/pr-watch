@@ -67,6 +67,7 @@ export type BoardData = {
   next: string; waits: string
   attention: PrRef[]; approved: PrRef[]
   sessions: Session[]; me: { name: string; sessionId: string } | null
+  closed_terminals?: number                    // sessions of closed terminals left off the Sessions card
   stories: StoryRow[]; no_story?: string[]
   jira: Jira | null
   slack: SlackLink[]

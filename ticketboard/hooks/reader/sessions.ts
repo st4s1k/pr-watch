@@ -49,8 +49,8 @@ export function told<T extends { name: string; cwd?: string; started?: number }>
 // The other Claude sessions on this Mac, from Claude Code's session files: live ones only (runs()), not headless ones,
 // not PR Watch's own (named "review …", or in its state folder). Each with its repo, branch, busy or idle and since
 // when, a name that repeats told apart (told()); this story's repos first, then the latest active. And this session's
-// own name and id.
-export async function listSessions(facts: Facts, state: string, storyRepos: Set<string>): Promise<[Session[], Me]> {
+// own name and id, and how many sessions of closed terminals were left out (stuck exiting: the card says so).
+export async function listSessions(facts: Facts, state: string, storyRepos: Set<string>): Promise<[Session[], Me, number]> {
   const dir = await facts.sessionsDir()
   const files = ((await facts.list(dir)) || []).filter((e) => !e.dir && e.name.endsWith('.json')).map((e) => e.name).sort()
   const ownPid = await facts.ownPid()
@@ -67,15 +67,14 @@ export async function listSessions(facts: Facts, state: string, storyRepos: Set<
     }
   }
   const procs = await facts.processes(read.map((s) => s.pid))
-  const live = read.filter((s) => runs(s, procs.get(s.pid)))
+  const theirs = (s: Record<string, any>) => s.entrypoint === 'sdk-cli' || (s.kind || 'interactive') !== 'interactive' ||
+    String(s.name || '').startsWith('review ') || Boolean(state && (String(s.cwd || '').replace(/\/+$/, '') + '/').startsWith(state.replace(/\/+$/, '') + '/'))
   const others: Record<string, any>[] = []
-  for (const s of live) {
-    const name: string = s.name || ''
-    const cwd: string = s.cwd || ''
-    if (s.pid === ownPid) me = { name, sessionId: s.sessionId || '' }
-    else if (s.entrypoint === 'sdk-cli' || (s.kind || 'interactive') !== 'interactive' || name.startsWith('review ')) continue
-    else if (!(state && (cwd.replace(/\/+$/, '') + '/').startsWith(state.replace(/\/+$/, '') + '/'))) others.push(s)
+  for (const s of read.filter((x) => runs(x, procs.get(x.pid)))) {
+    if (s.pid === ownPid) me = { name: s.name || '', sessionId: s.sessionId || '' }
+    else if (!theirs(s)) others.push(s)
   }
+  const closed = read.filter((s) => s.pid !== ownPid && !theirs(s) && /E|^Z/.test(procs.get(s.pid)?.stat || '')).length
   const out = await pool(others, 6, async (s) => {
     const [repo, branch] = await facts.gitInfo(s.cwd || '')
     const since = s.statusUpdatedAt || s.updatedAt || 0
@@ -95,7 +94,7 @@ export async function listSessions(facts: Facts, state: string, storyRepos: Set<
   const kept = told(out.filter((e) => !e.sessionId || (e.sessionId !== mine && newest.get(e.sessionId) === e)))
     .map(({ started: _, updated: __, ...e }) => e)
   kept.sort((a, b) => Number(!a.story) - Number(!b.story) || (a.for_s || 0) - (b.for_s || 0))
-  return [kept, me]
+  return [kept, me, closed]
 }
 
 // The stories of this repo's local branches, for the board's Stories view: each branch's key leads to its story folder,

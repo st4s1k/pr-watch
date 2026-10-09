@@ -30,7 +30,8 @@ DROPS = ("bugs", "queue", "waiting")                 # the lists remove() and fi
 BUGS_INTRO = ("\nWorked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and "
               "the maintainer's bug\nreports. Order: size ascending; a new item goes after the ones of its size.\n")
 ITEM = re.compile(r"\d+\. \*\*")
-BULLET = re.compile(r"- \*\*")                       # the waiting list's items
+BULLET = re.compile(r"(?:- |\d+\. )\*\*")             # the waiting list's items: bullets, or numbered by hand (the board's
+                                                     # reader/parked.ts takes both; two numbered ones held 15 inbox files, 2026-10-10)
 LOOSE = re.compile(r"[-*] \*\*")                     # a Queue or Bugs item written as a bullet: "- **title** ..."
 TAG = re.compile(r"\*\((S|M|L|XL) · (\w+)\)\*")
 
@@ -73,8 +74,8 @@ def read(text, lane):
 def write(head, intro, items, tail, lane=None):
     out = []
     for n, block in enumerate(items, 1):
-        if lane == "waiting":                         # bullets: no number to keep in step
-            out += block
+        if lane == "waiting":                         # bullets; numbered ones kept in step
+            out += [re.sub(r"^\d+\.", f"{n}.", block[0])] + block[1:]
             continue
         pad = " " * (len(str(n)) + 2)
         out += [re.sub(r"^\d+\.", f"{n}.", block[0])] + [re.sub(r"^ {3,4}", pad, line) if line.strip() else line

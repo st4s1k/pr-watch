@@ -111,15 +111,17 @@ const pageShell = (() => {
       t.findings > 0 && html`<span class="badge" title="PRs with open findings">${t.findings}</span>`}</button>`);
   }
 
-  // The tabs: All, each repo (the ones with an error first) and, but in the panel, My PRs. repos: the status's repos;
-  // all: every PR of All; chosen: the open tab; mineTab: My PRs' key, or "" where it has none; findings: My PRs' badge
+  // The tabs: All, each repo (the ones with an error first) and, but in the panel, My PRs and My tickets. repos: the
+  // status's repos; all: every PR of All; chosen: the open tab; mineTab, ticketsTab: My PRs' and My tickets' keys, or ""
+  // where they have none (ui/tickettab/); findings: My PRs' badge
   const yours = prs => prs.filter(p => p.turn === "me").length;
-  const slice = ({repos, all, chosen, mineTab, findings}) => [
+  const slice = ({repos, all, chosen, mineTab, ticketsTab = "", findings}) => [
     {key: "all", label: "All ", err: repos.some(r => r.error), mine: yours(all)},
     ...[...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0))
       .map(r => ({key: r.name, label: r.name + " ", err: !!r.error, mine: yours(r.prs || [])})),
     ...mineTab ? [{key: mineTab, label: findings ? "My PRs " : "My PRs", findings,
       title: "Your own open PRs, and a private review of each: nothing of it goes to GitHub"}] : [],
+    ...ticketsTab ? [{key: ticketsTab, label: "My tickets", title: "Your Jira tickets that are not done, one line each"}] : [],
   ].map(t => Object.assign({on: t.key === chosen, err: false, mine: 0, findings: 0, title: undefined}, t));
 
   const draw = (el, {list, onChoose = () => {}}) => render(html`<${Tabs} list=${list} onChoose=${onChoose}/>`, el);
@@ -144,13 +146,14 @@ const pageShell = (() => {
   const repo = (name, more = {}) => Object.assign({name, prs: []}, more);
   const turn = n => Array.from({length: n}, () => ({turn: "me"}));
   const tabs = more => ({list: slice(Object.assign({repos: [repo("api", {prs: turn(2)}), repo("web")], all: turn(2), chosen: "all",
-    mineTab: ":mine", findings: 0}, more))});
+    mineTab: ":mine", ticketsTab: ":tickets", findings: 0}, more))});
   return Object.assign(part("shell", {draw, frame: "tabs", states: {
     "ok": tabs({}),
     "a repo's tab": tabs({chosen: "web"}),
     "an error": tabs({repos: [repo("api"), repo("web", {error: "HTTP 502 from GitHub"})]}),
     "My PRs with findings": tabs({chosen: ":mine", findings: 3}),
-    "the panel: no My PRs": tabs({mineTab: ""}),
+    "My tickets": tabs({chosen: ":tickets"}),
+    "the panel: no My PRs, no My tickets": tabs({mineTab: "", ticketsTab: ""}),
     "many repos": tabs({repos: ["api", "web", "worker", "billing", "a-repository-with-a-very-long-name"].map(n => repo(n)), all: []}),
   }}), {slice, mount, status});
 })();

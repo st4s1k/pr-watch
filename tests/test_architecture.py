@@ -180,9 +180,25 @@ class Components(unittest.TestCase):
                     self.assertIsNone(re.search(r"[=>]\{", template), "htm takes ${x}, not JSX's {x}")
 
     def test_every_component_is_served_and_every_ui_file_is_listed(self):
-        listed = set(pages.UI_JS + pages.UI_CSS)
+        listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER)
         on_disk = {os.path.relpath(path, DASHBOARD) for path in ui_files(".js") + ui_files(".css")}
         self.assertEqual(on_disk - {"ui/tokens.css"}, listed, "dashboard/pages.py lists every ui/ file, in order")
+
+    def test_a_plugins_parts_load_only_when_they_show_and_the_gallery_has_them(self):
+        """A plugin's parts (pages.py LATER: My tickets') are not in the page; GET /api/later gives them, and the
+        gallery shows them with every other part."""
+        served, gallery = pages.page("index.html", {}, "PR Watch"), pages.page("gallery.html", {}, "PR Watch")
+        for name in pages.ALL_LATER:
+            with self.subTest(part=name):
+                code = read("dashboard/" + name)
+                self.assertNotIn(code, served)
+                self.assertIn(code, gallery)
+                self.assertNotIn(name, pages.UI_JS + pages.UI_CSS)
+        self.assertEqual(sorted(pages.later("mytickets")), ["css", "js"])
+        self.assertIn("const myTickets", pages.later("mytickets")["js"])
+        self.assertIn("@layer components", pages.later("mytickets")["css"])
+        self.assertEqual(pages.later_route({"name": ["mytickets"]}, None), (200, pages.later("mytickets")))
+        self.assertEqual(pages.later_route({"name": ["nothing"]}, None)[0], 404)
 
     def test_component_style_sits_in_the_components_layer(self):
         for path in ui_files(".css"):

@@ -42,9 +42,6 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.error
-import urllib.request
-from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -55,6 +52,7 @@ import background, busyfront  # noqa: E402,E401
 import automerge.api as automerge, netpause.api as netpause  # noqa: E402,E401
 from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
+from core import jira as jira_core  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
 import reviewmodels  # noqa: E402
 import reviewsave  # noqa: E402
@@ -65,7 +63,7 @@ import update  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
 HOME = os.path.expanduser("~")
-JIRA_FILE = os.path.join(HOME, ".config", "jira", "credentials")
+JIRA_FILE = jira_core.FILE
 BREW_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
 GH_DOWNLOAD = "https://cli.github.com"
 CLAUDE_DOWNLOAD = "https://docs.claude.com/en/docs/claude-code/setup"
@@ -1395,18 +1393,7 @@ def guess_dirs(names):
 def jira_saved(key=None):
     """(email, token, mode) from ~/.config/jira/credentials; empty strings when missing.
     With `key`: (that value, "", mode)."""
-    values = {}
-    try:
-        with open(JIRA_FILE) as source:
-            for line in source:
-                name, _, value = line.strip().partition("=")
-                values[name] = value.strip().strip('"').strip("'")
-        mode = oct(os.stat(JIRA_FILE).st_mode & 0o777)[2:]
-    except OSError:
-        return "", "", ""
-    if key:
-        return values.get(key, ""), "", mode
-    return values.get("JIRA_EMAIL", ""), values.get("JIRA_TOKEN", ""), mode
+    return jira_core.saved(key, JIRA_FILE)
 
 
 def jira_write(email, token):
@@ -1427,18 +1414,13 @@ def jira_test(site, email, token):
     """(ok, message): asks Jira who the token belongs to."""
     if not site.startswith("https://"):
         return False, "the site starts with https://"
-    request = urllib.request.Request(site.rstrip("/") + "/rest/api/3/myself", headers={"Accept": "application/json",
-        "Authorization": "Basic " + b64encode(f"{email}:{token}".encode()).decode()})
     try:
-        with urllib.request.urlopen(request, timeout=20) as answer:
-            body = json.loads(answer.read() or b"{}")
-            return True, f"OK: {body.get('displayName') or body.get('emailAddress') or 'token works'}"
-    except urllib.error.HTTPError as failure:
-        if failure.code in (401, 403):
-            return False, f"HTTP {failure.code}: use your work email. A personal address fails even with a good token."
-        return False, f"HTTP {failure.code}"
-    except Exception as failure:
-        return False, f"no answer from {site}: {str(failure)[:120]}"
+        body = jira_core.call(site, "/rest/api/3/myself", login=(email, token))
+        return True, f"OK: {body.get('displayName') or body.get('emailAddress') or 'token works'}"
+    except jira_core.Refused as failure:
+        return False, f"HTTP {failure.status}: use your work email. A personal address fails even with a good token."
+    except jira_core.Failed as failure:
+        return False, str(failure)
 
 
 def jira():

@@ -672,7 +672,7 @@ function parseHash() {                                  // #api, #api/209 (a car
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #logs/<tab>, #sessions, #update, #whatsnew
   if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall", "pulse"].includes(h)
       || h.startsWith("settings/") || h.startsWith("logs/") || tourHash("#" + h)) return null;
-  if (h === "my-prs") return {name: MINE_TAB, pr: null, terminal: false};
+  if (h === "my-prs" || "#" + h === ticketTab.HASH) return {name: h === "my-prs" ? MINE_TAB : ticketTab.KEY, pr: null, terminal: false};
   if (h.startsWith("my-prs/")) {                        // #my-prs/api/199: your own PR's card (the review line's links)
     const [, repo, pr] = h.split("/");
     return {name: MINE_TAB, repo, pr: Number(pr) || null, mine: true, terminal: false, made: readNo};
@@ -691,7 +691,7 @@ function chooseTab(name, address = true) {             // address false: the tou
   if (cardWanted && cardWanted.name !== name) cardWanted = null;   // a card asked for on another tab: you went elsewhere
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
   if (address) history.replaceState(null, "", name === "all" ? location.pathname + location.search
-    : name === MINE_TAB ? "#my-prs" : "#" + encodeURIComponent(name));
+    : name === MINE_TAB ? "#my-prs" : name === ticketTab.KEY ? ticketTab.HASH : "#" + encodeURIComponent(name));
   render();
 }
 window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
@@ -713,18 +713,6 @@ function fileNames(text) {                              // "…resolved your com
   return String(text ?? "").replace(/(?:[\w.-]+\/)+([\w-][\w.-]*\.\w+)(?![\w/])/g, "$1");   // alone; owner/name stays
 }
 function secondsSince(iso) { return iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)) : null; }
-function span(s) {                                      // 48 min, 3 h, 2 d, 18 w: weeks the largest (months vary);
-  if (s < 60) return s + " s";                          // rounded, never "60 min", "24 h" or "7 d" (as prwatch.span())
-  if (Math.round(s / 60) < 60) return Math.round(s / 60) + " min";
-  if (Math.round(s / 3600) < 24) return Math.round(s / 3600) + " h";
-  if (Math.round(s / 86400) < 7) return Math.round(s / 86400) + " d";
-  return Math.round(s / 604800) + " w";
-}
-function countdown(s) {                                 // 42 s in the last minute, then 59 min, 1 h 5 min (whole minutes, up)
-  if (s < 60) return s + " s";
-  const m = Math.ceil(s / 60), h = Math.floor(m / 60);
-  return h ? `${h} h` + (m % 60 ? ` ${m % 60} min` : "") : `${m} min`;
-}
 function ago(iso) { const s = secondsSince(iso); return s === null ? "" : s < 10 ? "just now" : span(s) + " ago"; }
 // every time the pages write, by one rule (prwatch.when() is the same): 14:41 today, yesterday 14:41 (tomorrow 08:00),
 // Sat 14:41 within a week, then 26 Sept 14:41, with the year when it is another. From fixed parts, as prwatch.when(),
@@ -1037,8 +1025,8 @@ function renderVersion() {                             // short, so the header k
 // ---------- tabs ----------
 function renderTabs() {
   const repos = state.repos || [];
-  if (tab !== "all" && tab !== MINE_TAB && !state.loading && !repos.some(r => r.name === tab)) tab = "all";   // stale deep link
-  store.put("tabs", pageShell.slice({repos, all: allPrs(), chosen: tab, mineTab: PANEL ? "" : MINE_TAB, findings: PANEL ? 0 : withFindings()}));
+  if (!["all", MINE_TAB, ticketTab.KEY].includes(tab) && !state.loading && !repos.some(r => r.name === tab)) tab = "all";   // stale deep link
+  store.put("tabs", pageShell.slice({repos, all: allPrs(), chosen: tab, mineTab: PANEL ? "" : MINE_TAB, ticketsTab: PANEL ? "" : ticketTab.KEY, findings: PANEL ? 0 : withFindings()}));
 }
 
 // ---------- cards: one row each in its band (ui/prrow/), its mark set by whose turn it is ----------
@@ -1171,6 +1159,7 @@ const reviewNowPending = new Set();                    // "web#77": pressed, the
 const cardFacts = pr => [pr.turn, pr.head, pr.reason, !!pr.queued, (pr.review || {}).text].join(" ");   // ... while these stay
 function renderPrs() {
   if (PANEL) { renderPanel(); return; }
+  if (ticketTab.place($("prs"), tab)) return;           // My tickets: its own part (ui/tickettab/), across both columns
   const repos = state.repos || [];
   if (tab === MINE_TAB && !state.loading) { renderMine(); return; }
   if (state.loading) { $("prs").innerHTML = `<div class="empty">${state.watcher.checking ? '<div class="spin" style="display:inline-block;font-size:28px">◌</div><br>' : ""}${noCardsText()}</div>`; return; }

@@ -15,9 +15,11 @@
 .gstate figcaption { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
 }
 /*{{UI_CSS}}*/
+/*{{LATER_CSS}}*/
 </style>
 <script>/*{{COMMON_JS}}*/</script>
-<script>/*{{UI_JS}}*/</script>
+<script>/*{{UI_JS}}*/
+/*{{LATER_JS}}*/</script>
 </head>
 <body>
 <main class="gallery" id="gallery" aria-label="Components"></main>
@@ -28,7 +30,8 @@
 (() => {
   const SETTINGS = 694;   // a Settings field: the sheet's 920 less its 190 nav and 2 × 18 padding
   const PHONE = 386;      // a phone's 390, the page padding 16 a side where a frame pads 14
-  const WIDTH = {rules: SETTINGS, rulegrid: SETTINGS, rulegroups: SETTINGS, mergedlist: PHONE};
+  const PAGE = 1068;      // the page's whole width: its 1100 less 16 a side (My tickets takes both columns)
+  const WIDTH = {rules: SETTINGS, rulegrid: SETTINGS, rulegroups: SETTINGS, mergedlist: PHONE, mytickets: PAGE};
   const only = new URLSearchParams(location.search).get("only");
   for (const [name, spec] of Object.entries(parts)) {
     if (only && name !== only) continue;

@@ -280,7 +280,7 @@ import threadcarry  # noqa: E402
 import merged.api as merged_api, netpause.api as netpause_api, pulse.api as pulse_api  # noqa: E402,E401
 sys.path.insert(0, HERE)
 import logread  # noqa: E402
-import pages  # noqa: E402
+import mytickets, pages  # noqa: E402,E401
 import support  # noqa: E402
 import looks  # noqa: E402
 import recency  # noqa: E402
@@ -363,7 +363,7 @@ SAVED_PORT, SAVED_TOKEN = saved_address()
 SAVED_PORT_WAIT = float(os.environ.get("PR_WATCH_PORT_WAIT") or 3)   # s a start waits for its saved port to free up
 TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.token_urlsafe(18)
 SERVER = None
-ROUTES = prwatch.HOST.routes()                           # the features' own addresses (the host's routes point)
+ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = newcode.Restart(lambda: update.installing_now(settings_now()), lambda: hand_over())   # on new code
 last_request = time.time()

@@ -2,6 +2,7 @@
 hook points, each a written contract (POINTS), and core's services a feature may use. A feature's register(host)
 hooks what it needs and never imports the watcher, the dashboard or another feature's insides; turning a feature off
 is not registering it. A feature's tests plug it into the test kit instead (tests/kit.py: this host with fakes)."""
+from typing import Any
 
 POINTS = {                                             # each hook point: when it runs, what a hook gets and gives back
     "check": "after each check of the watcher, its steps done: hook(config, state_dir, at); gives nothing",
@@ -21,10 +22,12 @@ class Host:
     notify(config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None, card=None) ->
     one notification by the rule every part keeps (none while shut down; only a critical one with the Notifications
     switch off or outside the working hours at `at`; a click opens `card`, core/pagelink.py, else `url`); github: gh,
-    gh_text and once (core/github.py); log(state_dir, line) -> one line in actions.log."""
+    gh_text and once (core/github.py); log(state_dir, line) -> one line in actions.log; jira: login and call
+    (core/jira.py), None where nothing reads Jira."""
 
-    def __init__(self, clock, config, notify, github, log):
+    def __init__(self, clock, config, notify, github, log, jira=None):
         self.clock, self.config, self.notify, self.github, self.log = clock, config, notify, github, log
+        self.jira: Any = jira
         self.hooks = {point: [] for point in POINTS}
 
     def hooked(self, point):

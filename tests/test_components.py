@@ -2016,18 +2016,18 @@ class Components(unittest.TestCase):
                          [0, name, True, True, "tab on", "tab", "#" + name])
 
     def test_the_tabs_slice(self):
-        """All first, then the repos with an error before the others, then My PRs (none in the panel); each with its
-        count of your turn, an error's mark, My PRs its findings."""
+        """All first, then the repos with an error before the others, then My PRs and My tickets (none in the panel);
+        each with its count of your turn, an error's mark, My PRs its findings."""
         page = self.page("/gallery?only=shell", "document.querySelectorAll('.gstate').length > 0")
         tabs = page.js("pageShell.slice({repos: [{name: 'a', prs: [{turn: 'me'}, {turn: 'them'}]}, {name: 'b', error: 'HTTP 502'}],"
-                       " all: [{turn: 'me'}], chosen: 'a', mineTab: ':mine', findings: 2})"
+                       " all: [{turn: 'me'}], chosen: 'a', mineTab: ':mine', ticketsTab: ':tickets', findings: 2})"
                        ".map(t => [t.key, t.label, t.on, t.err, t.mine, t.findings])")
         self.assertEqual(tabs, [["all", "All ", False, True, 1, 0], ["b", "b ", False, True, 0, 0], ["a", "a ", True, False, 1, 0],
-                                [":mine", "My PRs ", False, False, 0, 2]])
-        self.assertEqual(page.js("pageShell.slice({repos: [], all: [], chosen: 'all', mineTab: '', findings: 0}).map(t => t.key)"),
-                         ["all"], "the panel: no My PRs")
+                                [":mine", "My PRs ", False, False, 0, 2], [":tickets", "My tickets", False, False, 0, 0]])
+        self.assertEqual(page.js("pageShell.slice({repos: [], all: [], chosen: 'all', mineTab: '', ticketsTab: '', findings: 0})"
+                                 ".map(t => t.key)"), ["all"], "the panel: no My PRs, no My tickets")
         self.assertEqual(page.js("[...document.querySelectorAll('.gstate[data-state=\"an error\"] .tab')].map(t => t.textContent)"),
-                         ["All !2", "web !", "api ", "My PRs"])
+                         ["All !2", "web !", "api ", "My PRs", "My tickets"])
 
     def best(self, page, code):
         """The fastest of TRIES runs of code, in ms, each its own call: a busy moment of the Mac misses only some."""

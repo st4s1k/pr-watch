@@ -4843,7 +4843,7 @@ class Pages(unittest.TestCase):
                   " state.background = Object.assign({}, state.background, {running: ['api#214']});")   # and a review in line
 
     MAIN_STOPS = ["The title.", "The status.", "Check now.", "How often it checks.", "Pulse page.", "Update.", "What's new.", "Support.",
-                  "Themes.", "Notifications.", "Shut down.", "The tabs.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
+                  "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
                   "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
                   "Author's turn.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.", "Recent."]
     BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Author's turn", "Quiet", "Not reviewed"]

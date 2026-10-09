@@ -80,15 +80,20 @@ def write_json(path, data):
     write_text(path, json.dumps(data, indent=1, sort_keys=True))
 
 
-def read_tables(path):
-    """A JSON file of objects by key (a feature's file of one entry per PR): {key: object}, a value that is no object
-    left out; {} when there is none, or it does not read."""
+def read_json(path):
+    """A JSON file's object, as written; {} when there is none, it does not read, or it holds no object."""
     try:
         with open(path) as source:
             data = json.load(source)
     except (OSError, ValueError):
         return {}
-    return {key: value for key, value in data.items() if isinstance(value, dict)} if isinstance(data, dict) else {}
+    return data if isinstance(data, dict) else {}
+
+
+def read_tables(path):
+    """A JSON file of objects by key (a feature's file of one entry per PR): {key: object}, a value that is no object
+    left out; {} when there is none, or it does not read."""
+    return {key: value for key, value in read_json(path).items() if isinstance(value, dict)}
 
 
 def put_key(path, key, value):

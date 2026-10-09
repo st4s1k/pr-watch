@@ -6,6 +6,31 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets: your Jira tickets, one line each
+
+- **Added** A new tab, **My tickets**, after **My PRs**, lists your Jira tickets that are not done, one line each.
+  A line shows the key, the title, the status, the points, the priority and what happens now. The menu-bar panel
+  has no such tab.
+- **Added** Each active sprint has its own heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*. The next sprints
+  and the backlog fold under **Later**, closed until you open it. A ticket in a closed sprint only goes under
+  **Later**.
+- **Added** A ticket that your PR names says *"PR #194 · on My PRs"*, and the link opens that PR's card. A ticket
+  that one of your Claude sessions works on says *"Your session is on it"*. A click on a line opens the ticket in
+  Jira.
+- **Added** PR Watch reads Jira after a check, at most every 5 minutes, and at once when you open the tab with an
+  older read. It never writes to Jira. It finds the sprint and the story points fields by their kind, so a site
+  without points hides that column.
+- **Added** Without a Jira login the tab says *"Connect Jira to see your tickets."*, with a button to Settings,
+  **Jira & references**. When Jira does not answer, the tab keeps the last read in grey and says when Jira failed.
+  The Errors panel shows the failure too.
+- **Added** On a phone, a line keeps the key, the title and what happens now.
+- **Changed** The tab spans both columns of the page, because a ticket's line needs the room. Its own code loads
+  only when you first open it, so the page stays small.
+- **Changed** The setup page's Jira check now goes through the same Jira connection as **My tickets**. Its answers
+  stay the same.
+
 ## v1.140.0 · 2026-10-09
 
 ### PR Watch's own session takes a PR when your session is silent or gone

@@ -11,14 +11,21 @@ From the top:
 
 1. **The header**, one row: the title, the status, **Check now**, the picker (**every 1m**: how often it checks),
    and on the right Update, the version, the coffee, the theme, the bell (notifications), ⚙ Settings and **Power**.
-2. **The main column**: the tab bar (**All**, one tab per repo, then **My PRs**; each counts the PRs that wait for
-   you), then the PRs in bands by who has the next move: **Your turn** first. Each band is one surface, each PR a
-   row in it.
+2. **The main column**: the tab bar (**All**, one tab per repo, **My PRs**, each counting the PRs that wait for
+   you, then **My tickets**), then the PRs in bands by who has the next move: **Your turn** first. Each band is one
+   surface, each PR a row in it.
 3. **The side column**: the links (**Logs**, **Check for updates**, **Activity**, **Sessions**, **Errors**), the
    **Review queue**, your **Repos** with their count and **Auto review** for all of them on their heading, and
    **Recent** with its pages (‹ 1 2 ›) on its heading.
 
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
+
+**My tickets** (`#my-tickets`) lists your Jira tickets that are not done, one line each: key, title, status, points,
+priority, and your PR or your Claude session on it. It takes both columns. Each active sprint has a heading, such as
+*"Sprint 42 · ends Wed 14 Oct · 9"*; the next sprints and the backlog fold under **Later**. A click on a line opens
+the ticket in Jira; *"PR #194 · on My PRs"* opens that PR's card. PR Watch reads Jira after a check, at most every 5
+minutes, and when you open the tab; it never writes to Jira. It needs the Jira login of Settings, **Jira &
+references**; without it the tab says *"Connect Jira to see your tickets."*
 
 ## Every part
 

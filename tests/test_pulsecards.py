@@ -6,12 +6,12 @@ import shutil
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 sys.path.insert(0, TESTS)
 import cardread  # noqa: E402
+import repocards  # noqa: E402
 import test_minechecks  # noqa: E402
 from pulse import record  # noqa: E402
 
@@ -45,11 +45,7 @@ class PulseCards(unittest.TestCase):
         self.github = GitHub()
 
     def read(self):
-        with mock.patch.object(cardread, "gh", self.github.gh), \
-                mock.patch.object(cardread.behind, "lacks", lambda *args: {}), \
-                mock.patch.multiple(cardread.authors, name=lambda state_dir, host, author: author["login"],
-                                    remember=lambda state_dir, name, prs: None):
-            return cardread.read_one(test_minechecks.API, {}, None, self.folder)
+        return repocards.read(test_minechecks.API, self.github.gh, None, self.folder)
 
     def test_others_and_your_cards_keep_who_approved_them(self):
         cards = self.read()

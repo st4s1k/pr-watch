@@ -8,14 +8,14 @@ import shutil
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import cardread  # noqa: E402
+sys.path.insert(0, TESTS)
 import minechecks  # noqa: E402
 import minecommits  # noqa: E402
+import repocards  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 RUN = "https://github.com/acme/api/actions/runs/7/job/8"
@@ -69,11 +69,7 @@ class MineChecks(unittest.TestCase):
 
     def read(self):
         """The check's read of the repo, after the last one (its cards kept as the cards file keeps them): your card."""
-        with mock.patch.object(cardread, "gh", self.github.gh), \
-                mock.patch.object(cardread.behind, "lacks", lambda *args: {}), \
-                mock.patch.multiple(cardread.authors, name=lambda state_dir, host, author: author["login"],
-                                    remember=lambda state_dir, name, prs: None):
-            self.cards = cardread.read_one(API, {}, self.cards, self.folder)
+        self.cards = repocards.read(API, self.github.gh, self.cards, self.folder)
         return self.cards["mine"][0]
 
     def test_a_required_check_red_on_your_pr_is_read_with_the_others_checks(self):

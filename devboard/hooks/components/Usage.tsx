@@ -1,6 +1,7 @@
 // Usage: two lines of one shape, the 5-hour window and then the week, each its % in one column over a thin bar (the
 // maintainer, 2026-10-09: "can you make something like this for the week under the 5 hour but with extra info
-// things"). Under the week's bar, grey lines led by the mark each names: ┃ the calendar and when the week resets, ┇
+// things"). A blank line under the title and one under the week's bar, none between the window and the week (the
+// maintainer, 2026-10-09). Under the week's bar, grey lines led by the mark each names: ┃ the calendar and when the week resets, ┇
 // where builds pause and the gate's box, then when builds go again. A line that does not fit drops its last part;
 // the box always stays. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
 // gate, its box by its label (the maintainer: "I don't like the placement of the on-off button")
@@ -99,11 +100,12 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
   return (
     <BoardCard key="usage" width={width}>
       <Eyebrow key="u-h" width={iw} title="Usage" />
+      <Gap key="u-gap" />
       <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />
       <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />
-      <Gap key="u-gap" />
       <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col), iw)} />
       <Painted key="week" columns={iw} draw={{ kind: 'usage', usage: u, thin: true }} />
+      <Gap key="u-gap-week" />
       {line('u-cal', calendarParts(u))}
       <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
       {line('u-back', backParts(u))}

@@ -10,23 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
-   "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
-   1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
-   board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
-   parts", "Part 1 built 2026-10-08", "Next, part 2: the main page's rows, Reviewing now, the header row and the side
-   column". Where: devboard/hooks/reader/flight.ts (the card's `item`, and the next build's), reading the item's text
-   from the same WORK.md as reader/shipping.ts sizeKind(). Expected: the title before its colon, then the part and
-   what it does: "One look across the app, part 2 of 5: the main page's rows, Reviewing now, the header row and the
-   side column", cut at the card's width as today; a shipped part (Check, Push, Release) says its own number, as its
-   commit subject does ("part 1: …"); an item with no parts unchanged. The Queue card too (the maintainer, "how am
-   I supposed to know 1 queue item is 5 builds?"): from the build that splits it, the item's line ends "5 parts · 1
-   shipped" (devboard/hooks/reader/queue.ts, components/QueueList.tsx), shipped counted from the released commits
-   whose subject names a part ("<title before its colon>, part N:"). Tests: this item's text while part 2 builds;
-   part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
-   Confirmed: "yes queue it", "yes add it"
-
-2. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
+1. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
    the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
    gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
    its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
@@ -55,7 +39,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
    card drops the last parts, never wraps.
 
-3. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+2. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
@@ -82,7 +66,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 
-4. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+3. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -539,3 +523,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   control has the arrow, as in a Mac app. What ship.py and lookcheck.py read of a build now sits in runner/builddiff.py.
   Tests: a changed, new or staged file with the hand is refused with its line; one without it ships. Live at the next
   build session after the merge: prompt.md and ship.py are read as each session starts.
+- **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* 3ec96de: The In
+  flight card now names the part of an item built in parts: "One look across the app, part 2 of 5: the main page's rows,
+  Reviewing now, the header row and the side column", cut at the card's width. While a part builds, the board reads it
+  from the WORK.md the build starts from: the "Next:" line, else the item's own text. From Check to Release, it reads
+  the part from the commit's subject, "part 1: …". The next build, the built one waiting and the held one say their part
+  the same way. On the Queue card, the item's line ends "5 parts · 1 shipped", grey, before its size and kind. It counts
+  as shipped each part named by a released commit, never more than the item has built. Items with the same words before
+  their colon, like the ten "Move-out:" items, stay apart. The warning for a costly build comes once per part, though
+  the card's words change at Check. The build prompt now asks for the three phrases the board reads: "Built in N parts",
+  the commit's subject, and the "Next:" line. An item with no parts looks as before. The board reloads by itself
+  (devboard 1.14.0). The prompt change applies at the next build session.

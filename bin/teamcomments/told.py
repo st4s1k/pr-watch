@@ -37,14 +37,27 @@ def untold(record, marked, ids):
     return found
 
 
+def told_ids(entry):
+    """The comments a PR's entry says were told; none when told in older words (they are told again)."""
+    return set(entry.get("ids") or []) if entry.get("words") == WORDS else set()
+
+
+def pending(state_dir, repo_name, number):
+    """The labels of the PR's threads with a comment take() would tell now, nothing marked told: a teammate's new
+    comment that waits for a session (bin/takeover.py starts one for it)."""
+    key = f"{repo_name}#{int(number)}"
+    ids = told_ids(files.read_tables(path(state_dir)).get(key) or {})
+    fresh = untold(read.read(state_dir).get(key), marks.of(state_dir).get(key) or {}, ids)
+    return sorted({one["label"] for one in fresh})
+
+
 def take(state_dir, repo_name, number, ready=lambda: True):
     """The comments of the PR to tell now (untold()), marked told; none while ready() says nobody can take them (they
     wait)."""
     key, where = f"{repo_name}#{int(number)}", path(state_dir)
     with files.locked(where):
         data = files.read_tables(where)
-        entry = data.get(key) or {}
-        ids = set(entry.get("ids") or []) if entry.get("words") == WORDS else set()   # older words: told again
+        ids = told_ids(data.get(key) or {})
         fresh = untold(read.read(state_dir).get(key), marks.of(state_dir).get(key) or {}, ids)
         if not fresh or not ready():
             return []
@@ -66,6 +79,22 @@ def waiting(state_dir, repo_name, number):
         if told and settled.waits(thread, mark, word) == settled.WAITING:
             found[read.label(thread)] = max(told)
     return found
+
+
+def retell(state_dir, repo_name, number, labels):
+    """The comments of these threads (labels) are told again, to the session that has the PR now: one that took it
+    from yours never heard them (bin/takeover.py)."""
+    key, where, labels = f"{repo_name}#{int(number)}", path(state_dir), set(labels)
+    threads = [one for one in (read.read(state_dir).get(key) or {}).get("threads") or [] if read.label(one) in labels]
+    drop = {comment.get("id") for one in threads for comment in one.get("comments") or []}
+    if not drop:                                          # nothing told of them: no file touched
+        return
+    with files.locked(where):
+        data = files.read_tables(where)
+        entry = data.get(key) or {}
+        if drop & set(entry.get("ids") or []):
+            data[key] = dict(entry, ids=[one for one in entry["ids"] if one not in drop])
+            files.write_json(where, data)
 
 
 def prune(state_dir, found):

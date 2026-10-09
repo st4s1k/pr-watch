@@ -159,7 +159,7 @@ const TOUR = (() => {
         example: opened},
       {at: `${partOf("review")} .csdone`, title: "What it did.", text: "It opens the review's steps on the left, each step's actions on the right.",
         example: opened},
-      {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session fixes this PR's findings by itself. Off by default.",
+      {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session, else PR Watch's own, fixes this PR. Off by default.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},

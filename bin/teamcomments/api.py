@@ -1,9 +1,10 @@
 """The teammates' comments feature: a teammate's open review thread on a PR of yours shows on its My PRs card as a
 finding, "from <login>", and a change request turns the card amber (README.md beside it: what it takes, what it
 gives, the files it owns). register(host) plugs it in; the dashboard calls card() for each card, the carry take() for
-what your session is told with the PR's Auto-fix on (bin/teamcarry.py), your session's command say() (bin/
-commentreport.py), Auto-push and the calls flow() and calls() (bin/pushready.py, bin/needsyou.py), the push seen
-pushed(), replies() and unanswered() (bin/pushseen.py), and your session's post-replies reply() (bin/postreplies.py)."""
+what your session is told with the PR's Auto-fix on (bin/teamcarry.py), Auto-fix's own session pending() and retell()
+(bin/takeover.py), your session's command say() (bin/commentreport.py), Auto-push and the calls flow() and calls()
+(bin/pushready.py, bin/needsyou.py), the push seen pushed(), replies() and unanswered() (bin/pushseen.py), and your
+session's post-replies reply() (bin/postreplies.py)."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -18,6 +19,7 @@ newest = read.newest                                   # its newest teammate's c
 card = cards.card                                      # (state_dir, repo name, number) -> the card's part, or None
 take = told.take                                       # (state_dir, repo name, number, ready) -> the ones to tell
 waiting = told.waiting                                 # (state_dir, repo name, number) -> {label: when}: told, no word
+pending, retell = told.pending, told.retell           # the labels a session would be told now; told again
 found, marked, words = read.read, marks.of, said.of    # (state_dir) -> the read, your marks, your session's words
 say = said.say                                         # your session's word on one thread (bin/commentreport.py)
 flow, calls = settled.flow, settled.calls             # what waits: for Auto-push, and the calls

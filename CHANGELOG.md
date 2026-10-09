@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's own session takes a PR when your session is silent or gone
+- **Changed** With a PR's Auto-fix on, PR Watch's own session now takes the PR when your session has not answered
+  for 10 minutes.
+- **Changed** It also takes the PR 10 minutes after your session on the ticket ended. Before, the card asked which
+  session was next, and nothing happened meanwhile.
+- **Added** The card says why: "PR Watch's own session fixes this: no session of yours answered in 10 min".
+- **Added** A teammate's comment alone now starts PR Watch's own session when nobody is on the ticket.
+- **Changed** Your session is told the PR is taken when it claims or answers later. **Tell another session…** on the
+  card gives the PR back to it.
+- **Changed** With Auto-fix on, your session gets no reminder at 10 minutes: PR Watch's own session takes the PR
+  instead. With Auto-fix off, the reminder stays.
+
 ## v1.139.0 · 2026-10-09
 
 ### The session Auto-fix starts follows PR Watch's own fix skill

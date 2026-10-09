@@ -1,0 +1,195 @@
+#!/usr/bin/python3
+"""PR Watch's own session takes a PR from yours. With a PR's Auto-fix on and work open (work(): its open findings, or
+a teammate's comment that waits for a session), Auto-fix starts its own session for the PR's ticket (bin/devstart.py)
+when nobody is on the ticket (as before), when the ticket's session, one of yours, was seen gone, both after WAIT in
+which a session may claim it (bin/claimwait.py), or when it has not answered an item told to it since it has the
+ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's clock, whose reminder it replaces then).
+A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended is not
+started again by itself. The one it starts has the ticket from its launch (handover()); for every PR of the ticket,
+the failing checks yours was told and the teammates' comments that wait for a word go to it again, and the carry
+holds what goes to your side until it is first seen running (bin/threadcarry.py). Its card line: "PR Watch's own
+session fixes this: no session of yours answered in 10 min".
+
+While a session Auto-fix started has the ticket, another session that claims one of its PRs or answers for one (ack,
+not-mine, a reply, a word on a teammate's comment) is told it is taken (refusal()): one writer on a branch. You can
+still give the ticket to a session of yours on the card (Tell another session).
+
+Why: the maintainer (2026-10-09), on a PR whose session had ended overnight while a comment waited for the morning:
+"do we need a dev session when we have those turned on", then "go with your pick" (DECISIONS: "Auto-push needs no dev
+session").
+"""
+import os
+import sys
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+from myprs import api as myprs  # noqa: E402
+import answerclock  # noqa: E402
+import checktell  # noqa: E402
+import devtell  # noqa: E402
+import findingwords  # noqa: E402
+import owners  # noqa: E402
+import prwatch  # noqa: E402
+import selfreview  # noqa: E402
+import ticketsession  # noqa: E402
+from settle import api as settle  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
+from thread import api as thread  # noqa: E402
+
+SOURCE = "my PRs"                                      # in the Errors panel
+WAIT = answerclock.NUDGE                               # no answer that long: PR Watch's own session takes the PR
+NOBODY = "nobody was on it"                            # why it starts: actions.log, its first prompt, "taken"
+QUIET = "no session of yours answered in 10 min"       # the card's, after "PR Watch's own session fixes this: "
+QUIET_SAID = "{name}, the person's session, did not answer in 10 min"   # the same, said to a session
+GONE = "{name} ended"
+TAKEN = ("{repo} #{pr} is taken: PR Watch's own session fixes it now, because {why}. Leave {branch} to it: change "
+         "nothing there and answer nothing for it. The person can give it back to you on its My PRs card.")
+COMMENTS = "Teammates' comments wait for you ({labels}): pr-watch tells you each one next, with what to do."
+
+
+def open_ids(config, repo_name, number, review):
+    """The ids of the PR's open findings, none gone to you (bin/settle/)."""
+    work_now = settle.work(review or {}, settle.of(config["state_dir"], repo_name, number))
+    return [str(item.get("id")) for item in findingwords.open_findings(work_now)]
+
+
+def comments(config, repo_name, number):
+    """The labels of the PR's teammates' comments that wait for a session: told to none yet, or told with no word."""
+    pending = teamcomments.pending(config["state_dir"], repo_name, number)
+    return pending + [one for one in teamcomments.waiting(config["state_dir"], repo_name, number) if one not in pending]
+
+
+def work(config, repo_name, number, review):
+    """What a session started for the PR fixes: its open findings' ids, then its comments' labels (comments())."""
+    return open_ids(config, repo_name, number, review) + comments(config, repo_name, number)
+
+
+def mine(own, started):
+    """True when the ticket's record `own` is a session Auto-fix started: claimed "start", or the one its record in
+    bin/devstart.py (`started`) names (one started before the mark)."""
+    return own.get("claimed") == ticketsession.STARTED or bool(own.get("session")) \
+        and own.get("session") == started.get("session")
+
+
+def counted(config, repo_name, number, own):
+    """{item id: when told}: what your side owes that the clock counts for the takeover: the items told to the ticket's
+    session (`own`) since it has the ticket, while it is the one told and you did not stop telling it."""
+    tell = devtell.of(config, repo_name, number)
+    told = (tell.get("told") or {}).get("session")
+    if not own.get("session") or told != own["session"] or devtell.stopped_for(tell, told):
+        return {}
+    return {one: at for one, at in thread.owed(thread.of(config["state_dir"], repo_name, number)).items()
+            if at >= own.get("at", "")}
+
+
+def owes(config, repo_name, number, own, now):
+    """True when the ticket's session (`own`) has owed an answer for WAIT or longer on an item open now (counted())."""
+    late = {one for one, at in counted(config, repo_name, number, own).items()
+            if now - prwatch.parse_stamp(at) >= WAIT}
+    return bool(late & owners.open_now(config, repo_name, number)) if late else False
+
+
+# ---------- whether it starts ----------
+
+def need(config, repo_name, number, review, chosen, ticket, started, now):
+    """Why the PR's ticket wants PR Watch's own session now, or None: {"why": the card's words, "said": a session's,
+    "wait": a session may claim it first (bin/claimwait.py), "takes": it takes the ticket from a session of yours}. The
+    PR's Auto-fix is on (the caller's). chosen: ticketsession.chosen(); ticket: its key; started: the ticket's record
+    in bin/devstart.py."""
+    own = ticketsession.read(config).get(ticket) or {}
+    if not chosen["sessions"] and not chosen["ended"]:
+        start = {"why": NOBODY, "said": NOBODY, "wait": True, "takes": False}
+    elif mine(own, started):
+        return None                                       # its own: never taken from, never started again by itself
+    elif chosen["ended"]:
+        gone = GONE.format(name=chosen["ended"]["name"])
+        start = {"why": gone, "said": gone, "wait": True, "takes": True}
+    elif owes(config, repo_name, number, own, now):
+        start = {"why": QUIET, "said": QUIET_SAID.format(name=own.get("name") or devtell.UNNAMED), "wait": False,
+                 "takes": True}
+    else:
+        return None
+    return start if work(config, repo_name, number, review) else None
+
+
+def stands(config, repo_name, number, own, claimed, now):
+    """True while the start `claimed` (bin/devstart.py's record) is still wanted as it launches; own: the ticket's
+    record now. Nobody on the ticket, or its session gone; or the session it takes the PR from still owes an answer and
+    no session was claimed or given the ticket since."""
+    if not own.get("session") or own.get("ended"):
+        return True
+    return claimed.get("because") == QUIET and own.get("at", "") <= claimed.get("at", "") \
+        and owes(config, repo_name, number, own, now)
+
+
+def instead(config, repo_name, number, ids):
+    """True when your session's silence on these items goes to PR Watch's own session at WAIT, not to a reminder
+    (bin/answerclock.py): the PR's Auto-fix on and work open, no session Auto-fix started on its ticket or running for
+    it, and the takeover counts each of them (counted())."""
+    import devstart                                       # here: it imports this module
+    if not myprs.auto_fix_on(config, repo_name, number):
+        return False
+    review = selfreview.read(config, repo_name, number)
+    own, started = ticketsession.current(config, repo_name, number) or {}, \
+        devstart.of_ticket(config, repo_name, number, review)
+    if mine(own, started) or started.get("state") == "started":
+        return False
+    return set(ids) <= set(counted(config, repo_name, number, own)) and bool(work(config, repo_name, number, review))
+
+
+# ---------- once it runs ----------
+
+def first(repo_name, number, review, branch, ids, labels, push):
+    """Its first prompt after the intro: the open findings (`review`: settle.work()'s), the comments that come next,
+    and how to answer when there are comments alone."""
+    said = [devtell.first(repo_name, number, review, branch, True, push=push)] if ids else []
+    if labels:
+        said.append(COMMENTS.format(labels=", ".join(labels)))
+    if not ids:
+        said.append(devtell.protocol(repo_name, number))
+    return "\n\n".join(said)
+
+
+def handover(config, ticket, row, because, now):
+    """At the launch of a session Auto-fix started (row: {session, name}): it has the ticket from now on, marked so
+    (nothing is told until it is first seen running), in place of any session of yours; for every PR of the ticket with
+    Auto-fix on, the failing checks still owed and the teammates' comments that wait for a word go to it again (its
+    first prompt has the findings of its own PR; the carry tells the others theirs). A step that breaks is a warning:
+    the session runs."""
+    try:
+        ticketsession.claim(config, ticket, row, f"PR Watch's own session: {because}", now, by=ticketsession.STARTED)
+    except Exception as failure:
+        prwatch.report(SOURCE, "warning", f"{ticket}: {row['name']} did not take the ticket: "
+                       f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
+                       state_dir=config["state_dir"])
+    for key in sorted(myprs.auto_fixes(config)):
+        repo_name, number = thread.pr_of(key)
+        try:
+            review = selfreview.read(config, repo_name, number) if repo_name else None
+            if not review or ticketsession.of_pr(config, repo_name, number, review)["key"] != ticket:
+                continue
+            checks = [one for one in thread.owed(thread.of(config["state_dir"], repo_name, number))
+                      if one.startswith(thread.check_id(""))]
+            if checks:
+                checktell.resend(config, repo_name, number, checks, now)
+            teamcomments.retell(config["state_dir"], repo_name, number,
+                                teamcomments.waiting(config["state_dir"], repo_name, number))
+        except Exception as failure:
+            prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: what {row['name']} was to be told again did not "
+                           f"go: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
+                           state_dir=config["state_dir"], repo=repo_name)
+
+
+def refusal(config, repo_name, number, session):
+    """What a session is told when it claims or answers for a PR whose ticket a session Auto-fix started has, and it is
+    not that one: it is taken. None when it may."""
+    import devstart                                       # here: it imports this module
+    review = selfreview.read(config, repo_name, number) or {}
+    own = ticketsession.current(config, repo_name, number) or {}
+    started = devstart.of_ticket(config, repo_name, number, review)
+    if not mine(own, started) or own.get("session") == session:
+        return None
+    return TAKEN.format(repo=repo_name, pr=int(number), why=started.get("said") or NOBODY,
+                        branch=review.get("branch") or "its branch")

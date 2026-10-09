@@ -20,8 +20,10 @@ session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) 
 of one named for another story is dropped at the next send, and the ticket chooses again.
 
 Kept in <state_dir>/ticketsessions.json: {ticket: {"session", "name", "pid", "at", "why", "claimed": "session" (it ran
-claim) or "card" (you gave it), "ended": when it was seen gone}}; name and pid follow the session's newest process (a
-rename, a resume: follow()).
+claim), "card" (you gave it) or "start" (a session Auto-fix started has it from its launch: bin/takeover.py; until
+it is first seen running, nobody is told and it is not seen gone), "ended": when it was seen gone}}; name and pid
+follow the session's newest process (a rename, a resume: follow()). While one Auto-fix started has the ticket,
+another's claim is refused: it is taken.
 
 Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
 changed which got the findings: "this is error prone", then "one dev session per ticket".
@@ -44,6 +46,7 @@ from core import files  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 FILE = "ticketsessions.json"                           # in the state folder
+STARTED = "start"                                      # "claimed": a session Auto-fix started has it (bin/takeover.py)
 
 
 def path(config):
@@ -245,6 +248,8 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
         kept = read(config)[ticket["key"]]
     if kept:                                              # a pick named for another story goes: chosen again
         kept = unless_another(config, ticket, kept, (running.get(kept.get("session")) or kept).get("name"))
+    if kept and kept.get("claimed") == STARTED and not kept.get("pid") and kept.get("session") not in running:
+        return shown                                      # Auto-fix's own, not listed yet: nobody is told meanwhile
     if kept and kept.get("session") in running:
         if kept.get("ended"):                             # it came back: the ticket's again
             kept = {key: value for key, value in kept.items() if key != "ended"}
@@ -276,6 +281,13 @@ def current(config, repo_name, number):
     ticket = of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))
     kept = (read(config).get(ticket["key"]) if ticket["key"] else None) or {}
     return kept if kept.get("session") and not kept.get("ended") else None
+
+
+def unseen(config, repo_name, number):
+    """True while the PR's ticket's session is one Auto-fix started that was not seen running yet: what goes to your
+    side waits for it (bin/threadcarry.py)."""
+    kept = current(config, repo_name, number) or {}
+    return kept.get("claimed") == STARTED and not kept.get("pid")
 
 
 def keeps(config, repo_name, number, session):
@@ -330,10 +342,14 @@ def give_to(config, repo_name, number, ticket, row, by, why, now=None):
 
 def take(config, repo_name, number, row, now=None):
     """`pr-watch-ctl.sh claim`: the session `row` ({session, name, pid}) runs the PR's ticket from now on, over PR
-    Watch's pick and over another's claim: (ok, message)."""
+    Watch's pick and over another's claim, but not over a session Auto-fix started (bin/takeover.py): (ok, message)."""
+    import takeover                                       # here: it imports this module
     ticket = of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))
     if not ticket["key"]:
         return False, f"{ticket['ticket']}'s story is being read from Jira: claim again in a minute"
+    taken = takeover.refusal(config, repo_name, number, row["session"])
+    if taken:
+        return False, taken
     give_to(config, repo_name, number, ticket, row, "session", f"claimed by it for {repo_name} #{number}", now)
     about = f"every PR of {ticket['ticket']}" if ticket["ticket"] else f"{repo_name} #{number}"
     return True, f"{row.get('name') or 'This session'} has claimed {about}: PR Watch tells it, and only it"

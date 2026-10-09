@@ -18,7 +18,7 @@ of the PR's private review, also one a pass has since recorded fixed (its answer
 open one. The review may also name a teammate's comment pr-watch asked it to read (c<id>, fixed locally by your
 session: bin/teamcarry.py), its answer carried and not drawn on the card; your session's word on a comment goes with
 the comment command (bin/commentreport.py). Exit 1 and why when the PR or an id is not known, or the diff does not read
-or is empty.
+or is empty, and for your side's session while a session Auto-fix started has the PR (bin/takeover.py: it is taken).
 """
 import os
 import sys
@@ -32,6 +32,7 @@ import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import takeover  # noqa: E402
 import threadcarry  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -129,6 +130,9 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     ids = ids_of(review, said, nameable(record, sender))
     if not review:
         return 1, f"{repo_name} #{number}: no private review of it is recorded"
+    taken = sender == thread.YOU and session and takeover.refusal(config, repo_name, number, session.get("session"))
+    if taken:
+        return 1, taken
     if ids is None:
         return 1, refusal(repo_name, number, review, said, record, sender)
     if not text.strip():

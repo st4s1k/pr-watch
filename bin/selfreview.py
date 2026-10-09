@@ -220,10 +220,9 @@ def merge(repo, number, old, draft, now, text_only=False):
         raise ValueError(f"head {head!r} is not a commit")
     old = old or {}
     earlier = {item.get("id"): item for item in old.get("findings") or [] if isinstance(item, dict)}
-    used = {int(key[1:]) for key in earlier if isinstance(key, str) and key[1:].isdigit()}
     as_is = myprs.kept_code(earlier) if text_only else []
     earlier = {key: item for key, item in earlier.items() if not text_only or myprs.is_text(item)}
-    count, findings, kept = max(used, default=0), [], set()
+    count, findings, kept = myprs.last_id(old), [], set()   # open or fixed: a fixed one's id stays its own
     for item in draft["findings"]:
         if not isinstance(item, dict) or not text(item.get("problem"), 10):
             raise ValueError("each finding needs a problem")

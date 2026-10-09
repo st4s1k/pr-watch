@@ -204,9 +204,10 @@ def release(state_dir, repo_name, number):
 
 def reviewed(state_dir, repo_name, number, findings, at):
     """A review of the PR recorded `findings` at `at` (a stamp: its pass's end, or its add). It numbers new findings
-    on from the highest id it still has, so once f1 is fixed a new finding may be f1 again: what was said about the
-    earlier one is not owed on it. Its telling and your session's answer to it go (unanswered(), answers.py); one
-    whose id a reply named is raised again at `at`, and those replies were about the earlier finding (about())."""
+    on from the highest id its record still has, open or fixed, so once f1 has left both lists a new finding may be f1
+    again: what was said about the earlier one is not owed on it. Its telling and your session's answer to it go
+    (unanswered(), answers.py); one whose id a reply named is raised again at `at`, and those replies were about the
+    earlier finding (about())."""
     new = {str(item.get("id")) for item in findings or [] if isinstance(item, dict) and item.get("since") == "new"}
 
     def raise_again(entry):

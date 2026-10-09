@@ -42,6 +42,7 @@ import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 from filelock import locked  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -280,9 +281,7 @@ def add(config, repo_name, number, path, line, problem, fix=""):
                            + "): a new finding goes only there")
         if not selfreview.text(problem, 10):
             return False, f"{repo_name} #{number}: a finding needs its problem"
-        taken = [int(item["id"][1:]) for item in (record.get("findings") or []) + (record.get("fixed") or [])
-                 if isinstance(item, dict) and re.fullmatch(r"f\d+", str(item.get("id")))]
-        key = f"f{max(taken, default=0) + 1}"
+        key = f"f{myprs.last_id(record) + 1}"
         record.setdefault("findings", []).append(
             {"id": key, "file": path, "line": line, "problem": selfreview.text(problem, 2000),
              "fix": selfreview.text(fix, 4000), "since": "new", "mark": "", "local": True,

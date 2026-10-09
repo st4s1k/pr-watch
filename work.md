@@ -46,8 +46,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    heading and its top border fold and open; heading buttons and lower rows do not fold; a heading whose border is
    scrolled away still folds; folds come back after a reload. In tmux one wheel tick moved the pane 2 rows.
 
-3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
-   *(M · feature)* Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+   Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
    to Monday, from a new `usage.py --series`. Elsewhere the board stays as it is, never an empty picture box.
@@ -73,24 +73,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Waiting for the maintainer
 
-- **A build that ends while its reviewer runs goes on, and the next build starts clean.** *(S · bug)* Parked by the
-  tools runner on 2026-10-10 00:11: it clashes with main (runner/ts/tests/buildloop.test.mjs): rebase it by hand. Its
-  branch: tools/a-build-that-ends-while-its-reviewer-run (git -C ~/Workspace/pr-watch-tools log -p
-  main..tools/a-build-that-ends-while-its-reviewer-run). Back into the Queue by hand once settled. The item: On
-  2026-10-09 at 23:23 the build of "Start on a ticket", part 5, started its review agent in the background and ended its
-  reply. `claude -p` stopped the agent 10 min later ("Background tasks still running 10m after the last turn ...
-  stopping them" in the .err), so there was no READY line and the runner stopped. Part 5 sat uncommitted in
-  ../pr-watch-dev, where the next build stops with FAILED by prompt.md's step 1, and no doctor may touch that folder.
-  Fix: (1) a session with no result line whose .err says its background tasks were stopped goes on in the same session,
-  as a cut-off one does (`session.ts`), told its agent was stopped: run it again in the foreground, then finish; (2)
-  before each build, what the build folder has uncommitted goes on a branch stopped/<folder>-<time> (stopworld.mjs's
-  keepWork), said in queue.log, so a build never meets an earlier one's leftovers; (3) prompt.md's step 4 says to start
-  the review agent with run_in_background false.
-
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
 
+- **A build that ends while its reviewer runs goes on, and the next build starts clean.** *(S · bug)* 56a7559: built
+  by the tools runner (2dc13ac), parked at 00:11 for a clash with the gate fix in runner/ts/tests/buildloop.test.mjs;
+  rebased by hand on 2026-10-10 (one conflict: the test world's arguments, both kept), runner, tests and types pass.
 - **Tools card and Tools in flight on the dev board.** *(M · feature)* 624218d: Tools beside Next up and Bugs (work.md's
   queue, the item being built first), Tools in flight at the bottom (Build, Check, Merge, Live; Merge and Live held
   while they wait for you), from state/tools-flight.json, written with runner/tools-flight.py.

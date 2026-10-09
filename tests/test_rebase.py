@@ -1,4 +1,4 @@
-"""Auto-rebase (bin/rebase.py): a PR of yours behind main, rebased in pr-watch's own clone and pushed with lease by
+"""Auto-rebase (bin/rebase/): a PR of yours behind main, rebased in pr-watch's own clone and pushed with lease by
 the watcher's check, against a local bare remote and the fake gh."""
 import json
 import os
@@ -128,11 +128,12 @@ class Rebase(unittest.TestCase):
     def test_a_pr_whose_private_review_runs_waits_for_it(self):
         """Never during a review pass of the same PR: the watcher passes the PRs whose session is reviewing."""
         self.box.push_to("acme/api", {"other.txt": "x\n"})
-        code = ("import json, prwatch, rebase; config = prwatch.load(); repo = config['repos'][0]\n"
+        code = ("import json, prwatch, selfcarry; from rebase import api as rebase; config = prwatch.load()\n"
+                "repo = config['repos'][0]\n"
                 "sessions = {'api#199': {'phase': 'reviewing'}, 'api#7': {'phase': 'open'}, 'web#8': {'phase': 'reviewing'}}\n"
                 "busy = rebase.busy(sessions, 'api'); print(json.dumps(sorted(busy)))\n"
                 "mine = [{'number': 199, 'head': '%s', 'base': 'main', 'branch': 'feature', 'cross': False}]\n"
-                "rebase.run_repo(config, repo, mine, busy)") % self.head
+                "rebase.run_repo(prwatch.HOST, config, repo, mine, selfcarry.review_after_rebase, busy)") % self.head
         result = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": os.path.join(REPO, "bin")})
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "[199]"), result.stderr)
         self.assertEqual((self.remote_head(), self.results()), (self.head, {}), "tried at a later check")
@@ -213,7 +214,8 @@ class Rebase(unittest.TestCase):
 class KeepsReview(unittest.TestCase):
     """A rebase that changes no patch keeps its review: Auto-rebase's push of api #199 with its patches unchanged
     moves the private review to the new head; changed patches get one private review that reads only what changed.
-    Your own rebase, pushed by hand, does the same (bin/pushcarry.py). Automatic review on, #199 the only PR."""
+    Your own rebase, pushed by hand, does the same (bin/selfcarry.py: carried()). Automatic review on, #199 the only
+    PR."""
     pr = staticmethod(Rebase.pr)
     setUp_rebase, branch, remote_head, cycle, results, comments, actions = (
         Rebase.setUp, Rebase.branch, Rebase.remote_head, Rebase.cycle, Rebase.results, Rebase.comments,
@@ -510,8 +512,10 @@ class RebaseNow(unittest.TestCase):
         self.assertNotEqual(self.box.git(mine, "rev-parse", "feature"), self.remote_head())
 
     def press(self, request):
-        code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch, rebasenow; "
-                f"print(json.dumps(rebasenow.press(prwatch.load(), {request!r})))")
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import background, prwatch; "
+                "from rebase import api as rebase; config = prwatch.load(); "
+                f"print(json.dumps(rebase.press(prwatch.HOST, config, {request!r}, "
+                "lambda: background.listing(config)['sessions'])))")
         result = self.box.run(["/usr/bin/python3", "-c", code])
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout.strip().splitlines()[-1])
@@ -572,31 +576,6 @@ class RebaseNow(unittest.TestCase):
             json.dump({"pid": 99999999, "running": ["api#199"]}, out)     # gone: not running
         self.assertEqual(self.press({"prs": ["x"]}), {"ok": False, "message": "which PR?"})
         self.assertEqual(self.press({"prs": ["api#199"], "ask": True})["prs"][0]["key"], "api#199", "that one ended")
-
-
-class LineMap(unittest.TestCase):
-    """A carried finding's line follows main's changes: lines added or removed above it move it; a line main
-    changed or removed goes to the start of that change."""
-
-    def test_insertions_deletions_and_changes(self):
-        box = Sandbox()
-        self.addCleanup(box.close)
-        where = os.path.join(box.tmp, "lines")
-        os.makedirs(where)
-        box.git(where, "init", "-q", "-b", "main")
-
-        def commit(lines):
-            with open(os.path.join(where, "f.txt"), "w") as out:
-                out.write("".join(f"{line}\n" for line in lines))
-            box.git(where, "add", "-A")
-            box.git(where, "commit", "-q", "-m", "x")
-            return box.git(where, "rev-parse", "HEAD")
-        old = commit(range(1, 11))
-        new = commit(["0", 1, 2, 4, 5, "six", 7, 8, 9, 10])   # 0 added, 3 removed, 6 changed
-        sys.path.insert(0, os.path.join(REPO, "bin"))
-        import rebase
-        self.assertEqual([rebase.line_map(where, old, new, "f.txt", line) for line in (1, 2, 3, 4, 6, 7, 10)],
-                         [2, 3, 3, 4, 6, 7, 10])
 
 
 if __name__ == "__main__":

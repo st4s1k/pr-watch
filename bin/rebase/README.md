@@ -1,0 +1,111 @@
+# rebase
+
+Auto-rebase and the conflict check: your PRs behind main rebased and pushed (the switch next to My PRs' title, and
+Rebase now), the PRs of yours built on one it pushed moved with it, a push of yours told apart when it only rebased a
+PR, and each open PR trial-merged into main so that only one in conflict gets a short pass. One job per module:
+
+- `auto.py`: Auto-rebase's switch and one repo's turn at the watcher's check; one run at a time on this Mac.
+- `steps.py`: one PR's rebase, step by step, in a worktree of pr-watch's clone: your checkout, someone else's
+  commits, the rebase, the repo's check, the push with lease, the comment, the private review (the top's).
+- `outcome.py`: what became of a PR at a turn: tried already, on main already, its result kept and said.
+- `results.py`: what Auto-rebase last did to each PR, and pr-watch's own pushes of it.
+- `stack.py`: the PRs of yours built on one it pushed, moved after it with `git rebase --onto`.
+- `basemerged.py`: a PR whose base PR merged gets main as its base first, then moves onto main.
+- `now.py`: Rebase now and Rebase all behind: the question first, then the run in a process of its own.
+- `words.py`: the PR comment after a push, and the card's line.
+- `localbranch.py`: your own checkout: what in it forbids a push, and your branch moved when it is safe.
+- `rangediff.py`: what git range-diff says about a rebase. `linemap.py`: where a line moved between two heads.
+- `samepatches.py`: whether a push to a PR of yours only rebased it (no patch changed).
+- `clone.py`: pr-watch's own clone of a repo, made the first time and fetched; the repo's default branch.
+- `conflicts.py`: the conflict check (`git merge-tree`, no Claude), decided as an event by the top's pass.
+- `conflictrecord.py`: the conflict check's record, your card's part of it, and its one comment on a PR.
+- `conflictsteps.py`, `conflicthunks.py`: the conflict pass's two steps, conflict-start and conflict-end.
+
+DECISIONS.md: "Auto-rebase is off by default, one switch next to the My PRs title, and never overwrites or guesses",
+"A rebase by pr-watch moves the PRs of yours built on the rebased one", "When the PR yours is built on merges,
+Auto-rebase sets your PR's base to main first, then moves it onto main", "A rebase's PR comment (Auto-rebase or Rebase
+now) says only what the PR's readers need", "Auto-rebase is one switch for every repo, none per repo", "Rebase now and
+Rebase all behind ask first; the automatic rebase never asks", "After a rebase's push, your local branch follows only
+when it is safe", "A rebase that changes no patch keeps its review", "A conflict with main gets a short pass that
+suggests the resolution; finding it is code".
+
+## What it takes
+
+- From the host (`core/host.py`): `github` (`gh`, `gh_text`: the PR's commits and its comment, Rebase now's facts,
+  the default branch, the clone the first time), `clock()` (each result's time), `log(state_dir, line)` (one line in
+  `actions.log` per push, skip and Rebase now) and `report(…)` (a skip's warning and Rebase now's error, to the errors
+  point).
+- From core: `core.git` (git in pr-watch's clone, with gh as the login of an https origin; the fetch from origin),
+  `core.files` (a state file written whole), `core.github` (`login_problem`: never a push where gh is someone else;
+  `pr_url`), `core.clock`, `core.log`.
+- From the top, as arguments:
+  - `review(config, repo, number, result, moved)`: what becomes of a PR's private review after the push
+    (`bin/selfcarry.py`'s `review_after_rebase()`): `"carried"`, `"rebased"` or None. `moved(path, line)` is where
+    main's changes put a line of the old head.
+  - `sessions()`: the review sessions that run now (`bin/background.py`'s `listing()["sessions"]`), for Rebase now;
+    the watcher passes `busy` (`busy()` of them) to `run_repo`.
+  - `pass_`: the conflict pass (`bin/conflictpass.py`'s `Pass`): `wanted(pr)` (its setting on, not Not reviewed),
+    `decide(pr, conflict)` (the event's words, the pass put in line when due; None: nothing at all), `drop(pr)` (one in
+    line taken off).
+  - `stop()`: the watcher shut down meanwhile.
+- From the environment: `PR_WATCH_REBASE_CHECK_SECONDS` (the repo's check at most, 1800 s),
+  `PR_WATCH_LOCAL_REMOTES_ONLY` (the test sandbox: no push to a real remote).
+
+## What it gives
+
+It hooks no point: the top calls its api. Each name is typed. The functions that need the host take it first.
+
+| Name | What it gives | Who calls it |
+|---|---|---|
+| `on(config)` | Auto-rebase on (`auto_rebase.on`), off unless turned on | `bin/minesteps.py`, `dashboard/server.py` |
+| `run_repo(host, config, repo, mine, review, busy, stop, forget)` | one repo's rebases at the watcher's check: the PRs built on one it pushed and one whose base PR merged too; its `actions.log` lines | `bin/minesteps.py` |
+| `busy(sessions, repo_name)` | the PR numbers of a repo a review pass runs on now | `bin/minesteps.py` |
+| `press(host, config, request, sessions)` | Rebase now's answer: with `"ask"` what each PR would do or why not, else its run started | `dashboard/server.py` |
+| `run_now(host, config, keys, sessions, review)` | the run of a press, one PR after another, and the PRs built on each | `bin/rebasenow.py` |
+| `now_state(config)` | Rebase now's run for the page: `{"running", "summary"}` | `dashboard/server.py` |
+| `results(config, repo_name)` | what it last did to each PR: `{number: result}` | `dashboard/mine.py`, `bin/mergefacts.py` |
+| `result_card(result, head)` | what a card shows of a result at its head, or None | `dashboard/mine.py` |
+| `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
+| `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
+| `range_diff(git, where, …)`, `holds_merges(git, where, base, head)` | git range-diff's verdict on a PR's patches and the files whose patches changed; a merge commit in a range | `bin/watch-prs.py` (the pass after an update) |
+| `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |
+| `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |
+| `look_conflicts(host, config, repo, prs, background_on, pass_, posts, forget, log)` | the conflict check of one repo at the watcher's check; its `actions.log` lines | `bin/conflictpass.py` |
+| `conflict_of(config, repo_name, number)` | a PR's conflict record | `bin/conflictpass.py`, `bin/shortcommands.py` |
+| `conflict_card(config, repo_name, number, head)` | your card's conflict while it conflicts at this head, with its suggestions | `dashboard/mine.py` |
+| `conflict_start(config, repo, number, own)`, `conflict_end(host, config, repo, number, own, private, none)` | the conflict pass's two steps: what the session needs, printed; its suggestions posted as one comment, or kept for your card | `bin/shortcommands.py` |
+| `CONFLICT_FILE` | the suggestions file the session writes, in its own folder | `bin/conflictpass.py` (the prompt) |
+
+## The files it owns
+
+- `<state_dir>/rebase/<repo>.json`: `{"<pr>": result}`, what it last did to each PR (`results.py`), with pr-watch's
+  last five pushes of it; the results of PRs no longer open go.
+- `<state_dir>/rebase/now.json`: Rebase now's run, `{"pid", "running", "summary"}`; `<state_dir>/rebase/.turn`: one
+  rebase run at a time (a lock); `<state_dir>/rebase-now.log`: the run's own output.
+- `<state_dir>/conflicts/<repo>.json`: the conflict check's record (`conflictrecord.py`).
+- `<state_dir>/checkouts/.rebase/<repo>-<PR>`: one rebase's worktree, removed after.
+
+It shares `<state_dir>/checkouts/<repo>`, pr-watch's own clone, with the review passes (`bin/background.py` trusts it
+for Claude Code when a pass starts there), and writes its lines in `actions.log` and its warnings in `errors.log`
+through the host. In your own checkout (`repos[].folder`) it only moves your branch to the rebased head when it sits
+clean at the old one.
+
+## Its tests
+
+`tests/` in this folder, on the test kit, as plain functions or with git in folders of their own: seconds, no install,
+no gh, no Chrome. `test_api.py` checks the contract: the names above, each typed, and pyright finds no fault in the
+modules (`tests/typecheck.py`, on this Mac only). `test_auto.py` (a rebase pushed to a local bare remote, its skip,
+the review the top gives, Rebase now's question), `test_conflicts.py` (the check and the pass's end),
+`test_results.py`, `test_stack.py`, `test_linemap.py`, `test_words.py`. The top's parts keep their tests with an
+install, the fake gh and the fake claude: `tests/test_rebase.py`, `tests/test_rebasestack.py`,
+`tests/test_conflicts.py`.
+
+## Still at the top, and why
+
+- `bin/rebasenow.py`: Rebase now's run keeps its path and command line (a press starts it; the tests run it). It
+  reads the config and passes the review sessions and the private review's carry-over in.
+- `bin/conflictpass.py`: the conflict pass is a short pass of the review sessions (`bin/shortpass.py`, as
+  `bin/checkpass.py` is for the failing checks): its decision as an event (`bin/shortevent.py`, the review rules),
+  its prompt and its allowed commands. The check it decides on, and both of its steps, are here.
+- `bin/selfcarry.py`: what becomes of your PR's private review after a rebase (`review_after_rebase()`,
+  `carried()`): the private review's record is My PRs' (it moves with that feature's later parts).

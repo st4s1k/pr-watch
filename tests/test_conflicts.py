@@ -1,13 +1,11 @@
-"""A conflict with main gets a short pass that suggests the resolution (bin/conflicts.py): the watcher's check
-trial-merges each open PR into main in pr-watch's own clone (no Claude); only a conflict queues a short session, which
-posts one PR comment (yours: kept for the My PRs card). Against a local bare remote, the fake gh and the fake claude."""
+"""A conflict with main gets a short pass that suggests the resolution (bin/conflictpass.py; the check: bin/rebase/):
+the watcher's check trial-merges each open PR into main in pr-watch's own clone (no Claude); only a conflict queues a
+short session, which posts one PR comment (yours: kept for the My PRs card). Against a local bare remote, the fake gh
+and the fake claude."""
 import json
 import os
-import shutil
 import sys
-import tempfile
 import unittest
-from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -171,14 +169,14 @@ class Conflicts(unittest.TestCase):
 
 class Session(unittest.TestCase):
     """The pass trusts conflict-end's answer: don't-ask mode refuses a gh read of the comment (Errors filed one as a
-    gap in the list, 2026-10-09). Step 3 says there is nothing to read back, the answer names the comment's link, and
-    the list stays without gh."""
+    gap in the list, 2026-10-09). Step 3 says there is nothing to read back, and the list stays without gh. The
+    answer names the comment's link: bin/rebase/tests/test_conflicts.py."""
 
     def setUp(self):
         sys.path.insert(0, os.path.join(REPO, "bin"))
         import background
-        import conflicts
-        self.background, self.conflicts = background, conflicts
+        import conflictpass
+        self.background, self.conflicts = background, conflictpass
         self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "lena"}
 
     def step3(self, private):
@@ -195,31 +193,6 @@ class Session(unittest.TestCase):
         tools = self.conflicts.allowed_tools("/own", self.background.spelled, "/bin")
         self.assertEqual([tool for tool in tools if tool.startswith("Bash(")],
                          ["Bash(/bin/watch-prs.py conflict-start *)", "Bash(/bin/watch-prs.py conflict-end *)"])
-
-    def end(self, deleting):
-        """end() on a team PR whose earlier comment 5 is there, gh swapped: deleting(comment id) runs for the delete."""
-        own = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, own)
-        with open(os.path.join(own, self.conflicts.FILE_NAME), "w") as out:
-            out.write("## a.py\nPR: x\nmain: y\nSuggested resolution:\n```\nboth\n```")
-        link = "https://github.com/acme/api/pull/230#issuecomment-6"
-        conflicts, prwatch = self.conflicts, self.conflicts.prwatch
-        with mock.patch.object(conflicts, "record", return_value={"files": ["a.py"], "head": "h1", "main": "m1"}), \
-                mock.patch.object(conflicts, "update"), mock.patch.object(conflicts, "earlier", return_value=[5]), \
-                mock.patch.object(conflicts, "delete_comment", side_effect=lambda repo, one: deleting(one)), \
-                mock.patch.object(prwatch, "login_problem", return_value=None), \
-                mock.patch.object(prwatch, "log_action"), \
-                mock.patch.object(prwatch, "gh", return_value={"id": 6, "html_url": link}):
-            return conflicts.end({"state_dir": own}, self.repo, 230, own, False)
-
-    def test_the_answer_names_the_comments_link_and_a_delete_only_when_it_worked(self):
-        posted = ("suggestions posted as one PR comment: https://github.com/acme/api/pull/230#issuecomment-6, "
-                  "the whole file")
-        self.assertEqual(self.end(lambda one: None), (0, posted + ", the earlier one deleted"))
-
-        def refused(one):
-            raise RuntimeError("HTTP 404: Not Found")
-        self.assertEqual(self.end(refused), (0, posted), "a delete that failed is not said")
 
 
 class Settings(unittest.TestCase):

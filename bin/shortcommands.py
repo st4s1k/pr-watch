@@ -1,7 +1,7 @@
 """The short passes' commands, as `watch-prs.py` runs them (bin/shortpass.py). Each takes <repo> <pr> <session> first;
 an end makes the session's pass over, as release does.
 
-    conflict-start, conflict-end [--none]    a conflict pass (bin/conflictstart.py, bin/conflicts.py)
+    conflict-start, conflict-end [--none]    a conflict pass (bin/conflictpass.py; its steps: bin/rebase/)
     checks-start, checks-log <run> [--attempt <n>] [--whole], checks-runs <workflow>, checks-summary <run>,
     checks-artifact <run> <name>, checks-end [--none]
                                              a failing-check pass (bin/checkpass.py, bin/checkread.py)
@@ -53,14 +53,13 @@ def main(config, action, args, pr_args, session_arg):
 
 
 def conflict(config, action, args, repo, number, session, own):
-    import conflicts
-    import conflictstart
-    private = conflicts.record(config, repo["name"], number).get("author") == repo["me"]   # yours: nothing on GitHub
+    from rebase import api as rebase
+    private = rebase.conflict_of(config, repo["name"], number).get("author") == repo["me"]   # yours: nothing on GitHub
     if action == "conflict-start":
         os.makedirs(own, exist_ok=True)
-        return conflictstart.start_info(config, repo, number, own), ""
+        return rebase.conflict_start(config, repo, number, own), ""
     try:
-        return conflicts.end(config, repo, number, own, private, none=len(args) == 4)
+        return rebase.conflict_end(prwatch.HOST, config, repo, number, own, private, none=len(args) == 4)
     except Exception as failure:                          # gh: the comment was not posted
         return 1, f"not posted: {prwatch.one_line(failure, 200)}"
 

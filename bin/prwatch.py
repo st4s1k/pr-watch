@@ -99,7 +99,7 @@ from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,
 from core.commands import outside  # noqa: E402,F401
 from core.files import sweep_temp, write_json, write_text  # noqa: E402,F401
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
-                         gh_text, give_up, out_of_reach, reach)
+                         gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach)
 from core.host import Host  # noqa: E402
 from core.log import SETTINGS_LOG, log_action, one_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
@@ -165,7 +165,7 @@ DEFAULTS = {
     "repos": [],
     "review_level": "full",                             # what a review may do: EVERYONE_LEVELS; rules: LEVELS
     "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
-    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflicts.py)
+    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (conflictpass.py)
     "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
@@ -1223,30 +1223,6 @@ def support_bundle(config, about=None, at=None):
 
 
 # ---------- gh ----------
-
-def gh_login(host, timeout=20):
-    """The login gh posts as on this host: `gh api user --jq .login`. Raises when gh is not logged in there."""
-    login = gh_text(host, "api", "user", "--jq", ".login", timeout=timeout)
-    if not login:
-        raise RuntimeError(f"gh gave no login for {host}")
-    return login
-
-
-def login_problem(host, me, what="posted"):
-    """None when gh posts as `me` on `host`; otherwise one line saying why nothing may be posted there."""
-    try:
-        login = gh_login(host)
-    except Exception as failure:
-        return f"cannot tell who gh is logged in as on {host}: {one_line(failure, 160)}"
-    if login != me:
-        return f"gh is logged in as {login}, not {me}: nothing {what} on {host}"
-    return None
-
-
-def pr_url(repo, number):
-    """A PR's page; `repo` is a repo entry ({"host", "repo"})."""
-    return f"https://{repo['host']}/{repo['repo']}/pull/{number}"
-
 
 PR_LIST_LIMIT = 500                                    # gh pr list gives 30 without --limit: the oldest went unseen
 

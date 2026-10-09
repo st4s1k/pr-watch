@@ -22,7 +22,7 @@ sys.path.insert(0, TESTS)
 import background  # noqa: E402
 import checkpass  # noqa: E402
 import checkread  # noqa: E402
-import conflicts  # noqa: E402
+import conflictpass  # noqa: E402
 import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import launches  # noqa: E402
@@ -693,7 +693,7 @@ class Session(unittest.TestCase):
         self.assertEqual(denied[:len(gitreads.denied())], gitreads.denied())
         self.assertIn("Bash(git *--output*)", denied, "quoted too: no space before the option")
         self.assertEqual(denied[len(gitreads.denied()):], ghbrowser.denied(), "the private review's --web refusals")
-        self.assertEqual(shortpass.launch_flags(conflicts, background.spelled), [])
+        self.assertEqual(shortpass.launch_flags(conflictpass, background.spelled), [])
 
     def test_its_commands_on_the_list_are_the_ones_watch_prs_runs_and_each_read_checks_its_arguments(self):
         self.assertEqual(set(checkpass.COMMANDS),

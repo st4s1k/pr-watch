@@ -1,0 +1,76 @@
+"""What became of one PR of yours at a rebase's turn: whether it may be tried now (ready(): one try per (main head, PR
+head) pair, a skip is tried again only when either moves), whether main is in it already (on_main(), kept as
+"current"), its result kept for the card with its actions.log line and, for a skip, one warning in errors.log
+(record()), and what its My PRs card shows of it (card()). The results: results.py."""
+from __future__ import annotations
+
+import sys
+from typing import Any, Collection, Dict, Optional
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import git  # noqa: E402
+from core.clock import STAMP  # noqa: E402
+from core.github import pr_url  # noqa: E402
+from core.host import Host  # noqa: E402
+from rebase import results  # noqa: E402
+
+SOURCE = "auto-rebase"                                 # its records in errors.log
+
+
+def card(result: Any, head: Optional[str]) -> Optional[Dict[str, Any]]:
+    """What Auto-rebase did to this PR at its head, for its card: a push that made this head, or a skip of this head;
+    None for anything older or a PR already on main."""
+    if not isinstance(result, dict) or not head:
+        return None
+    if result.get("state") == "rebased" and result.get("newHead") == head:
+        return {key: result.get(key) for key in ("state", "text", "at", "main", "base", "head", "newHead", "detail")}
+    if result.get("state") == "skipped" and result.get("head") == head:
+        return {key: result.get(key) for key in ("state", "why", "text", "at", "main", "base", "detail", "files")}
+    return None
+
+
+def ready(config: Dict[str, Any], repo: Dict[str, Any], where: str, number: int, main: str, head: str,
+          busy: Collection[int]) -> bool:
+    """True when the PR may be tried now: not tried at this (main head, PR head), no private review of it runs, and
+    its head is fetched (else the next check)."""
+    return results.due(config, repo["name"], number, main, head) and number not in busy \
+        and not git.run(where, "cat-file", "-e", f"{head}^{{commit}}")[0]
+
+
+def on_main(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: str, number: int, main: str,
+            head: str) -> bool:
+    """True when the PR's head has main in it already (kept as "current", unless its own push made that head)."""
+    if git.run(where, "merge-base", "--is-ancestor", main, head)[0]:
+        return False
+    note_current(host, config, repo["name"], number, main, head)
+    return True
+
+
+def note_current(host: Host, config: Dict[str, Any], repo_name: str, number: int, main: str, head: str) -> None:
+    """Keeps "current": nothing to do for this PR head on `main`; never over what its card shows for that head."""
+    if card(results.results(config, repo_name).get(int(number)), head) is None:
+        results.save(config, repo_name, number, {"state": "current", "main": main, "head": head,
+                                                 "at": host.clock().strftime(STAMP)})
+
+
+def record(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, head: str,
+           result: Dict[str, Any]) -> str:
+    """Keeps a result for the card, its actions.log line and, for a skip, its warning in Errors; returns the line."""
+    results.save(config, repo["name"], number, result)
+    tag = f"{repo['name']} PR {number}"
+    if result["state"] == "rebased":
+        line = f"{tag}: {result['text']}, pushed {head[:7]} -> {result['newHead'][:7]}"
+    else:
+        line = f"{tag}: {result['text']}"
+        stacked = (result.get("parent") or {}).get("kind") == "moved"   # on another PR: the conflict pass reads main
+        moves = "the PR it is built on is rebased again" if stacked else "main moves"
+        host.report(SOURCE, "warning", f"{repo['name']} #{number}: {result['text']}", detail=result.get("detail"),
+                    fix_hint=("Nothing was pushed. Its My PRs card shows a suggested resolution once the "
+                              "conflict pass has run (Settings → Reviews: Suggest how to resolve conflicts with "
+                              "main). " if result.get("why") == "conflicts" and not stacked
+                              else "Nothing was pushed. ")
+                             + "Copy as prompt on its My PRs card gives the branch's state as text; it is tried "
+                             f"again by itself once {moves} or the branch moves.",
+                    link=pr_url(repo, number), state_dir=config["state_dir"], repo=repo["name"])
+    host.log(config["state_dir"], line)
+    return line

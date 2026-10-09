@@ -1,8 +1,8 @@
-"""The PRs of yours built on one that pr-watch rebased follow it (bin/rebasestack.py): the watcher's Auto-rebase and
+"""The PRs of yours built on one that pr-watch rebased follow it (bin/rebase/stack.py): the watcher's Auto-rebase and
 Rebase now move them with git rebase --onto, against a local bare remote and the fake gh. Item: "A rebase by pr-watch
 moves the PRs of yours built on the rebased one, so it never leaves them in conflict" (seen: #149 rebased on main left
 #150, built on it, in conflict with the rebased commits), and one whose base PR merged gets main as its base first
-(bin/rebasemerged.py)."""
+(bin/rebase/basemerged.py). Which PRs follow, from the records alone: bin/rebase/tests/test_stack.py."""
 import json
 import os
 import sys
@@ -15,6 +15,14 @@ from sandbox import Sandbox  # noqa: E402
 
 CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
 BIN = os.path.join(REPO, "bin")
+
+
+def asking(key):
+    """The code that asks Rebase now about one PR (bin/rebase/: press(), the review sessions read as the server
+    reads them), its answer printed as JSON."""
+    return ("import json, background, prwatch; from rebase import api as rebase; config = prwatch.load(); "
+            f"print(json.dumps(rebase.press(prwatch.HOST, config, {{'prs': ['{key}'], 'ask': True}}, "
+            "lambda: background.listing(config)['sessions'])))")
 
 
 class Stack(unittest.TestCase):
@@ -281,10 +289,11 @@ class Stack(unittest.TestCase):
 
     def test_a_pr_whose_private_review_runs_waits_and_follows_later_also_after_another_push_of_its_base(self):
         self.box.push_to("acme/api", {"other.txt": "x\n"})
-        code = ("import prwatch, rebase; config = prwatch.load(); repo = config['repos'][0]\n"
+        code = ("import prwatch, selfcarry; from rebase import api as rebase; config = prwatch.load()\n"
+                "repo = config['repos'][0]\n"
                 f"mine = [{{'number': 199, 'head': '{self.a}', 'base': 'main', 'branch': 'feature', 'cross': False}},"
                 f" {{'number': 150, 'head': '{self.b}', 'base': 'feature', 'branch': 'stack', 'cross': False}}]\n"
-                "rebase.run_repo(config, repo, mine, {150})")
+                "rebase.run_repo(prwatch.HOST, config, repo, mine, selfcarry.review_after_rebase, {150})")
         result = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
         self.assertEqual(result.returncode, 0, result.stderr)
         new_a = self.head("feature")
@@ -302,8 +311,7 @@ class Stack(unittest.TestCase):
         box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
         main = box.push_to("acme/api", {"other.txt": "x\n"})
         box.repo("acme/api", lambda d: d.update(main_sha=main, behind={self.a: 1}))
-        code = ("import json, prwatch, rebasenow; "
-                "print(json.dumps(rebasenow.press(prwatch.load(), {'prs': ['api#199'], 'ask': True})))")
+        code = asking("api#199")
         asked = box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
         self.assertEqual(json.loads(asked.stdout.strip().splitlines()[-1])["prs"][0]["follow"],
                          [{"key": "api#150", "branch": "stack"}], asked.stderr)
@@ -332,8 +340,7 @@ class Stack(unittest.TestCase):
         box.put_state(os.path.join("background", "sessions.json"), {})
         self.heads_read(**{"199": new_a})
         box.repo("acme/api", lambda d: d.update(behind={self.b: 1}))
-        code = ("import json, prwatch, rebasenow; "
-                "print(json.dumps(rebasenow.press(prwatch.load(), {'prs': ['api#150'], 'ask': True})))")
+        code = asking("api#150")
         asked = box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
         fact = json.loads(asked.stdout.strip().splitlines()[-1])["prs"][0]
         self.assertEqual((fact["base"], fact["main"], fact["builtOn"], fact["behind"]), ("feature", new_a[:7], 199, 1),
@@ -343,32 +350,14 @@ class Stack(unittest.TestCase):
         self.assertTrue(summary().startswith(f"api #150: rebased on feature {new_a[:7]}, patches unchanged"), summary())
 
     def test_a_pr_on_another_base_nobody_left_behind_is_still_refused(self):
-        code = ("import json, prwatch, rebasenow; "
-                "print(json.dumps(rebasenow.press(prwatch.load(), {'prs': ['api#150'], 'ask': True})))")
+        code = asking("api#150")
         asked = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
         self.assertEqual(json.loads(asked.stdout.strip().splitlines()[-1])["refused"],
                          ["api #150: its base is feature, not main"], asked.stderr)
 
 
 class Plain(unittest.TestCase):
-    """Which PRs follow, from the records alone (no git)."""
-
-    def test_built_on_lists_the_stack_base_first_and_never_a_fork(self):
-        sys.path.insert(0, BIN)
-        import rebasestack
-        mine = [{"number": 3, "head": "h3", "base": "b", "branch": "c"},
-                {"number": 1, "head": "n", "base": "main", "branch": "a"},
-                {"number": 2, "head": "h", "base": "a", "branch": "b"},
-                {"number": 4, "head": "h4", "base": "a", "branch": "x", "cross": True}]
-        self.assertEqual([pr["number"] for pr in rebasestack.built_on(mine, "a")], [2, 3])
-        self.assertEqual(rebasestack.built_on(mine, "c"), [])
-        results = {1: {"state": "rebased", "head": "o", "newHead": "n", "base": "main"}}
-        push = rebasestack.push_under(mine, mine[2], results)
-        self.assertEqual((push["number"], push["current"]), (1, "n"))
-        self.assertIsNone(rebasestack.push_under(mine, mine[0], results), "its base PR was not rebased")
-        self.assertTrue(rebasestack.tried({"main": "n", "state": "skipped", "head": "h"}, push, "h"))
-        self.assertFalse(rebasestack.tried({"main": "n", "state": "skipped", "head": "h"}, push, "h2"), "its head moved")
-        self.assertTrue(rebasestack.tried({"main": "n", "state": "rebased", "head": "h"}, push, "h3"))
+    """The card's part (no git)."""
 
     def test_the_card_says_which_pr_it_waits_on_until_it_moved(self):
         """dashboard/mine.py: "follows" puts Rebase now on the card of a PR left behind by its base PR's push."""

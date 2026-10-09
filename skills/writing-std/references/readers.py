@@ -5,10 +5,12 @@ A new kind is one more reader in KINDS."""
 import collections
 import json
 import re
+import sys
 from urllib.parse import urljoin
 
-import html2md
-from web import Stop, licensed, page
+sys.dont_write_bytecode = True                     # no __pycache__ beside the skill's files: an app stays as signed
+import html2md                                     # noqa: E402  (beside this file)
+from web import Stop, licensed, page               # noqa: E402
 
 Fetched = collections.namedtuple("Fetched", "files origins version")
 LINK = re.compile(r"(!?)\[([^\]\n]*)\]\(([^)\s]*)\)")

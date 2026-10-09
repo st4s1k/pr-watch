@@ -70,12 +70,14 @@ test('nothing in flight: the open fold says so in one line', () => {
   expect(said(line)).toBe('IN FLIGHT  nothing builds now')
 })
 
-test('Show opens it, Hide folds it; its list scrolls with its ▲ ▼ like the others', async ($, on) => {
+test('Show opens it, Hide folds it; its list scrolls with its ▲ ▼ like the others, once it holds more than it shows', async ($, on) => {
   stubs(on, [WITH])
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'tools-flight' })).toBeUndefined()
   await ui.press({ key: 'tools-fold-b' })
   await has(ui, 'work.md, built by the tools runner')
+  expect(await ui.find({ key: 't-down' })).toBeUndefined()                     // at "fit" all 7 show: no ▲ ▼
+  await ui.select({ plugin: 'devboard', key: 'rows-tools', value: '4' })
   await ui.press({ key: 't-down' })
   await has(ui, 'Tools item 5')
   await ui.press({ key: 'tools-fold-b' })

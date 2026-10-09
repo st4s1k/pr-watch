@@ -98,7 +98,13 @@ could choose which runners to leave going overnight"). One block each:
    (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
-   "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Under them, on Waiting on the side:
+   "building"), the rest numbered from 1; **Bugs** the same for the bug runner. How many items each shows
+   (2026-10-09; the maintainer: "also want a dropdown selection of how many items per queue I see for regular build
+   and bug build, but the tool build queue should occupy dev tools height + the same selector"): a dropdown in its
+   title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
+   first; no blank rows; ▲ ▼ only when items are hidden, and they, the wheel and the keys move by the rows shown. The
+   title line lies over no hit layer (one over its words only), so the dropdown opens where it is, as the settings
+   lines' do. The pick is kept across reloads ($.state, `hooks/listsio.ts`). Under them, on Waiting on the side:
    the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
    item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
@@ -129,7 +135,10 @@ could choose which runners to leave going overnight"). One block each:
     "work.md, built by the tools runner" (or "built by hand"), work.md's item being built (its title, size and kind,
     its stage; never a branch) and its stages a line each, Build, Check (tests and the type check), Merge (into the
     live folder), Live (the runners after their restart; the board reloads by itself); beside it their **Queue**,
-    work.md's queue (never through PR Watch's queue), its first row the item being built. Whoever builds writes
+    work.md's queue (never through PR Watch's queue), its first row the item being built, with Queue's dropdown and
+    one more choice, "fit", its first (2026-10-09; the maintainer: "why doesn't queue occupy maximum available
+    height?"): as many items as In flight beside it is tall, less its title line, never fewer than 4; narrow (one
+    over the other), 4 (`hooks/fit.ts`). Whoever builds writes
     `state/tools-flight.json` at each stage (`runner/tools-flight.py`; the tools runner, specs/tools-runner.md, or by
     hand with `--by hand`); Merge and Live are held (‖) while they wait. Nothing in flight: one line. No Watch of its
     own: the tools runner's sessions are on the Sessions card ("tools build · pid …").

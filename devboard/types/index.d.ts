@@ -5,6 +5,8 @@ declare module 'claude-code' {
       told: string[]
       // The notifications the toasts made, kept until dismissed
       notes: { key: string; text: string; at: number }[]
+      // How many items each queue card shows, by list ("4", "6", "8", "10", "all"; the tools' also "fit")
+      rows: Record<string, string>
     }
   }
 }

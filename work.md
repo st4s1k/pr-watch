@@ -57,6 +57,23 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
    Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
 
+4. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
+   The maintainer, 2026-10-10: "I'd color the queued items with yellow that might not make it into the current claude
+   session limits based on estimated build time, do we have such estimates?", then "or just fading them, idk", then
+   "yes" to fading with a divider. Today the board has one build time (the middle of the last 10 builds, all sizes) and
+   one usual cost in units for the whole Mac. Expected: (1) each queued item (Queue, Bugs, Tools) gets an expected
+   cost in ≈ % of the 5-hour window: the middle own cost (usage/buildcost.py's way, each build session and its agents)
+   of the last 10 builds of its size and kind, else of its size, else all; sizes from the item's text in WORK.md /
+   work.md as it was built (git history). (2) Down each list the costs add up, the three runners' items counted in
+   turn as they take them, plus what each build in flight still needs; where the sum passes what is left of the
+   5-hour window, a dim line "── window resets 03:50 · ≈ 6 % left ──" and the items under it faded (the board's
+   dim); where it passes what is left of the week, a second line "── the week runs out here · resets Mon 08:00 ──"
+   and the items under it fainter. No line when everything fits. Never amber or yellow (amber is waiting or
+   blocked). With the gate on, the week's line is where builds pause (usage.py --gate's pace line), not the limit.
+   Each item's ≈ % in its hover where the surface has one. Tests: the estimate by size and kind and its fallbacks,
+   the round-robin sum over three lanes, both lines, none when all fit, the gate's line.
+   Confirmed: the maintainer, 2026-10-10: "yes" to the faded items under a dim divider (shown as text in the session).
+
 ## Waiting for the maintainer
 
 - **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* Parked by the tools runner on

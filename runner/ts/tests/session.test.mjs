@@ -1,21 +1,22 @@
 // One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
 // .how, the screen rule and guard for every session, the workflows note for a build only, its result and its queue.log
 // line, a session the network or a Pause cut off going on in the same session (at most 6 times; a runner's own Pause
-// cuts only its own), one that cannot, the usage limit (and the line that says when it resets) and the network read
-// from the end of its answer and its stderr, the end its caller reads with the wait for that limit, and charter.md
-// opening every prompt. The bash side: devboard/tests/test_session.py and test_settings.py. Run by node's
-// own test runner (devboard/check.sh runner):
+// cuts only its own), one that ended while claude -p stopped its background task going on too, told to run it in the
+// foreground (and both build prompts' step 4 saying so), one that cannot, the usage limit (and the line that says when
+// it resets) and the network read from the end of its answer and its stderr, the end its caller reads with the wait
+// for that limit, and charter.md opening every prompt. The bash side: devboard/tests/test_session.py and
+// test_settings.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
-import { claudeArgs, cutOffPrompt, endLines, limited, limitLine, offline, resultOf, session, settingsOf, sinceOf,
-  WORKFLOWS_NOTE } from '../session.ts'
+import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, offline,
+  resultOf, session, settingsOf, sinceOf, WORKFLOWS_NOTE } from '../session.ts'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
 const GUARD = '{"hooks":"the screen guard"}'
@@ -212,4 +213,50 @@ test('each runner prompt starts with charter.md, then its task and the screen ru
   const cut = world({ charter: '# Who', runs: [{ err: 'ECONNRESET\n', sid: 's1\n' }, { answer: 'READY x\n' }] })
   await session(cut, 'Do the task.', 'build')
   assert.equal(cut.calls[1].args[1], cutOffPrompt(false))
+})
+
+// claude -p's words as it stopped a build's review agent (2026-10-09), and an older release's
+const BG_STOPPED = 'Background tasks still running 10m after the last turn (subagent "Review part 5 diff"); stopping ' +
+  'them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.\n'
+const BG_TERMINATED = 'Background tasks still running after 600s; terminating. Set ' +
+  'CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.\n'
+
+test('ended while claude -p stopped its background task: it goes on at once in the same session, told to run it in ' +
+  'the foreground', async () => {
+  const w = world({ runs: [{ answer: "The reviewer is still running; I'll act on its findings when it reports.\n",
+    err: BG_STOPPED, sid: 's7\n' }, { answer: 'READY abc build\n' }] })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.equal(w.calls.length, 2)
+  assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', BACKGROUND_PROMPT, '--resume', 's7'])
+  assert.match(BACKGROUND_PROMPT, /Run it again, in the foreground \(run_in_background false\)/)
+  assert.deepEqual(w.slept, [])                                     // no minute: nothing dropped
+  assert.equal(w.said[0], '  build session ended while its background task ran (claude -p stopped it): it goes on ' +
+    'in the same session when it is green')
+  assert.equal(end.result, 'READY abc build')
+})
+
+test("a background task stopped is read from the last 3 lines of its stderr, in claude's words then and now", () => {
+  assert.equal(backgroundStopped(BG_STOPPED), true)
+  assert.equal(backgroundStopped(BG_TERMINATED), true)
+  assert.equal(backgroundStopped(`${BG_STOPPED}1\n2\n3\n`), false)  // too far up
+  assert.equal(backgroundStopped('Background tasks: 1 running\n'), false)
+})
+
+test('a result line wins over a background task stopped after it; a network word does not hide the stop', async () => {
+  const done = world({ runs: [{ answer: 'READY abc build\n', err: BG_STOPPED, sid: 's7' }] })
+  assert.equal((await session(done, 'x', 'build')).result, 'READY abc build')
+  assert.equal(done.calls.length, 1)
+  const both = world({ runs: [{ answer: 'Waiting on the network check.\n', err: BG_STOPPED, sid: 's7' },
+    { answer: 'READY abc build\n' }] })
+  await session(both, 'x', 'build')
+  assert.equal(both.calls[1].args[1], BACKGROUND_PROMPT)
+  assert.deepEqual(both.slept, [])
+})
+
+test("both build prompts' step 4 start the review agent in the foreground", () => {
+  for (const name of ['prompt.md', 'prompt-tools.md']) {
+    const text = readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8')
+    const step4 = text.slice(text.indexOf('\n4. Review:'), text.indexOf('\n5. '))
+    assert.match(step4.replace(/\s+/g, ' '), /Start it with run_in_background false and wait for its answer/, name)
+  }
 })

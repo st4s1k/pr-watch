@@ -1,8 +1,9 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch, its build
 // folder and the queue's own folder; runner/inbox-apply.py and groom.py, the inbox files moved to done; usage.py's
 // gate; the daily groom (groomworld.mjs); a build session in ../pr-watch; the ship beside the next build, in a node of
-// its own; the replay, the park and the queue change's push (shipworld.mjs). Its folders and its STOP file: world.mjs's
-// folders(); what else the lane has of its own (its inbox, list and queue folder) from LANE.
+// its own; the replay, the park and the queue change's push (shipworld.mjs); what the build folder has uncommitted
+// kept on a branch before each build (keepwork.mjs). Its folders and its STOP file: world.mjs's folders(); what else
+// the lane has of its own (its inbox, list and queue folder) from LANE.
 import { spawn } from 'node:child_process'
 import {
   closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync,
@@ -14,6 +15,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { groomDay } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { nowNamed } from './inbox.ts'
+import { keepWork } from './keepwork.mjs'
 import { park } from './park.ts'
 import { pushQueueChange } from './push.ts'
 import { replay } from './rebase.ts'
@@ -124,6 +126,7 @@ export function buildWorld(f) {
     park: (sha, why, title) => park(shipping, sha, why, title),
     pushQueueChange: (sha, from) => pushQueueChange(shipping, sha, from),
     pushQueue: () => quietGit(f.dev, 'push', '-q', 'origin', 'HEAD:main'),
+    keepWork,
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')
       git(f.dev, 'checkout', '-q', '--detach', base)

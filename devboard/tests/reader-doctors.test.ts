@@ -6,6 +6,7 @@ import { test } from './test.ts'
 import type { BoardData, DoctorLane } from '../hooks/model.ts'
 import { doctors, down } from '../hooks/reader/doctors.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
+import { HAND } from '../hooks/reader/watchlanes.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
 import { freeAt, recent } from '../hooks/reader/tries.ts'
 import { at, fakeIo, STATE, type World } from './world.ts'
@@ -98,6 +99,16 @@ test('a runner gone while a step by hand runs is not down; a loop gone then is',
   const push: Proc = { pid: '777', ppid: '1', secs: 60, command: '/bin/bash /x/run-queue.sh push abc1234' }
   expect(await downs(board([RUNNER, TESTS]), { runs: panes() }, [], [push])).toEqual([['runner', false], ['tests', true]])
   expect(await downs(board([RUNNER]), { runs: panes() })).toEqual([['runner', true]])
+})
+
+test('a session whose prompt names a step by hand is none; bash running it by any path is one', () => {
+  const hand = new RegExp(HAND)
+  expect(hand.test('claude -p # Who does what ... run it with run-queue.sh push <sha> ...')).toBe(false)
+  expect(hand.test('/bin/zsh -c eval \'~/Workspace/pr-watch-tools/run-queue.sh push abc\'')).toBe(false)
+  const steps = ['/bin/bash /x/run-queue.sh push abc1234', '/bin/bash ./run-queue.sh park abc why',
+    'bash run-queue.sh fix', '/bin/bash /x/run-queue.sh ship']
+  for (const step of steps) expect(hand.test(step)).toBe(true)
+  expect(hand.test('/bin/bash /x/run-queue.sh pushes')).toBe(false)
 })
 
 test('a runner gone on your STOP or an empty queue is not down; one gone on a stop of its own is', async () => {

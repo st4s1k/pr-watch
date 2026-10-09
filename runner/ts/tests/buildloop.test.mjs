@@ -3,12 +3,13 @@
 // that failed, an item that does not move, one built in parts; the replay onto a fixed item before, a park when it does
 // not replay; WAITING, the usage limit, the network, a build that did not finish; a commit shipped first; the build
 // prompt word for word; the queue change on main before its build, after the item being shipped, its inbox files taken
-// only then.
+// only then; what the build folder has uncommitted kept on a branch before each build.
 // The bash side: devboard/tests/test_buildloop.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildLoop, buildPrompt, NET_WAIT } from '../buildloop.ts'
+import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
 import { LOOK } from '../waits.ts'
@@ -18,14 +19,16 @@ const DEV = '/w/pr-watch-dev'
 
 // A made-up runner: the first item of each pass (its title, or [title, body, its Next line]; none left: STOP comes),
 // each session's end, each ship's answer, the gate's answers, the lines the next apply prints (its commit: q-<base>,
-// one WORK.md-only commit), each queue push's sha on main (none left: the sha it was handed); a session with stop: true
-// presses STOP as it ends. What it did in w.steps, said in w.said, slept in w.slept (seconds in all)
-function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], lane = '', inbox = [], queuePushes = [] } = {}) {
+// one WORK.md-only commit), each queue push's sha on main (none left: the sha it was handed), what each keep before a
+// build found (none left: nothing to keep); a session with stop: true presses STOP as it ends. What it did in w.steps,
+// said in w.said, slept in w.slept (seconds in all), each keep in w.kept
+function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], lane = '', inbox = [], queuePushes = [],
+  left = [] } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
     steps: [], said: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
-    titles: [],                                      // the title each ship and park was handed
+    titles: [], kept: [],                            // the title each ship and park was handed; each keep
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
@@ -88,6 +91,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     takeInbox: (files) => step(`take ${files.join(' ')}`),
     pushQueue: () => (step('push queue'), true),
     setAside: (base) => step(`set aside ${base}`),
+    keepWork: (dir, name, why) => (w.kept.push(`${dir} ${name} · ${why}`), left.shift() ?? null),
   }
   return w
 }
@@ -354,4 +358,19 @@ test('node failing midway: the item being shipped ends first, the error goes on'
   }
   await assert.rejects(buildLoop(w, ''), /EISDIR/)
   assert.equal(shipped, true)
+})
+
+test("before each build, what the build folder has uncommitted goes on a branch, said before the build's start",
+  async () => {
+  const branch = 'stopped/pr-watch-dev-20261009-233000'
+  const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')],
+    left: [{ branch, ok: true }] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.kept, [`${DEV} pr-watch-dev · ${LEFT_BEFORE}`, `${DEV} pr-watch-dev · ${LEFT_BEFORE}`])
+  assert.deepEqual(w.said.slice(0, 2), [`kept what pr-watch-dev had uncommitted: branch ${branch}`, 'start: First.'])
+  assert.equal(w.said[2], 'start: Second. (while the item before is tested)')   // nothing left the second time
+  const failed = world({ items: ['First.', ''], sessions: [ready('sha1')], left: [{ branch, ok: false }] })
+  assert.equal(await buildLoop(failed, ''), 'done')                 // said; the build runs and its step 1 says more
+  assert.deepEqual(failed.said.slice(0, 2), [`could not keep what pr-watch-dev had uncommitted (git -C ${DEV} status)`,
+    'start: First.'])
 })

@@ -23,8 +23,8 @@ function stopWorld(opts = {}) {
     sessions: opts.sessions ?? [], saved: [], kept: [], testsJobOff: 0, cleared: 0,
     alive: (pid) => w.living.has(pid),
     takeSessions: () => w.sessions,
-    keepWork: (dir, name) => {
-      w.kept.push(`${dir} ${name}`)
+    keepWork: (dir, name, why) => {
+      w.kept.push(`${dir} ${name} · ${why}`)
       return dir.endsWith('pr-watch-dev') ? { branch: `stopped/${name}-20261007-180300`, ok: true } : null
     },
     saveQueue: (base) => w.saved.push(base),
@@ -106,8 +106,10 @@ test('the end pushes the queue a killed build took, keeps each build folder work
   endAll(w)
   assert.deepEqual(w.saved, ['abc1234'])
   assert.equal(w.there('.queue-base') || w.there('.queue-base-bugs'), false)
-  assert.deepEqual(w.kept, ['/home/Workspace/pr-watch-dev pr-watch-dev', '/home/Workspace/pr-watch-bugs pr-watch-bugs',
-    '/home/Workspace/pr-watch-fix pr-watch-fix', '/home/Workspace/pr-watch-bugfix pr-watch-bugfix', '/t.wt/runner tools'])
+  const folders = ['/home/Workspace/pr-watch-dev pr-watch-dev', '/home/Workspace/pr-watch-bugs pr-watch-bugs',
+    '/home/Workspace/pr-watch-fix pr-watch-fix', '/home/Workspace/pr-watch-bugfix pr-watch-bugfix',
+    '/t.wt/runner tools']
+  assert.deepEqual(w.kept, folders.map((kept) => `${kept} · Stopped by you`))
   assert.ok(w.said.includes('kept what pr-watch-dev had uncommitted: branch stopped/pr-watch-dev-20261007-180300'))
   assert.equal(w.cleared, 1)
   const merged = stopWorld({ files: { STOPPED: 'x now\n', 'tools-flight.json': '{"by": "runner", "stage": "live"}' } })

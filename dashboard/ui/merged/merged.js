@@ -1,4 +1,4 @@
-// ---------- Merged PRs: a day on the page, in violet (bin/merged/; state.merged: {prs: others', mine: yours}) ----------
+// ---------- Merged PRs: a day on the page (bin/merged/; state.merged: {prs: others', mine: yours}) ----------
 // The acts on a line of ui/mergedlist/'s lists (others' on All, yours on My PRs): its title opening it on GitHub; no
 // Review now, no queue, no channel. × takes it off this page (nothing on GitHub); Delete branch, red and only on the
 // Mac, asks first in the Shut down dialog's layout and deletes its head branch on GitHub. Not offered for a fork's

@@ -57,7 +57,8 @@ const TOUR = (() => {
       {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."}]},
     thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
-    past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: []}}});
+    past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: [],
+      startedAt: ago(3960), endedAt: ago(3600), head: "abc1234"}}});
   function mineSample() {                               // its Auto-fix drawn here: the page draws only a PR of the status
     const card = fromHtml(mineCard(minePr())), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
@@ -153,7 +154,9 @@ const TOUR = (() => {
         text: "Each part starts with its name: Branch, Open, Session, Checks, Merge and Review.", example: opened},
       {at: partOf("open"), title: "Open.", text: "Each open problem, where it is, and who is on it.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "Its checks on GitHub. A check's name opens its page there.", example: opened},
-      {at: partOf("review"), title: "Review.", text: "The review's summary and criteria. Its last line opens the steps.",
+      {at: partOf("review"), title: "Review.", text: "The review's summary and criteria, then one line on how it went.",
+        example: opened},
+      {at: `${partOf("review")} .csdone`, title: "What it did.", text: "It opens the review's steps on the left, each step's actions on the right.",
         example: opened},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session fixes this PR's findings by itself. Off by default.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only

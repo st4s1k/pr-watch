@@ -1397,11 +1397,13 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(lines), ["msay"], "no line inside the opened card but the one under its sentence")
         self.assertEqual(page.js(f"[{card}, {closed}].map(c => getComputedStyle(c, '::before').content)"), ["none", "none"],
                          "no band line beside an opened card")
-        steps = page.js(f"(f => [f.querySelector(':scope > summary').textContent, f.querySelector('.csnotes').firstElementChild.textContent,"
-                        f" !!f.closest('.mpart[data-part=review]'), !f.nextElementSibling])({card}.querySelector('.csfold'))")
-        self.assertEqual(steps, ["3 steps done · at " + page.js("state.myPrs[0].head.slice(0, 7)") + " · Opus · questions until "
-                                 + page.js("when('2026-10-09T23:00:00Z')"), "review done", True, True],
-                         "the review's facts on its steps fold's line, the Review part's last; \"review done\" inside")
+        steps = page.js(f"(f => [f.querySelector('.csline').textContent, f.querySelector('[data-csdid]').textContent,"
+                        f" !!f.closest('.mpart[data-part=review]'), !f.nextElementSibling, {card}.querySelectorAll('.csfold, .csteps').length,"
+                        f" {card}.textContent.includes('review done')])({card}.querySelector('.csdone'))")
+        self.assertEqual(steps, ["Reviewed · 3 steps · 6 actions · at " + page.js("state.myPrs[0].head.slice(0, 7)") + " · Opus · questions until "
+                                 + page.js("when('2026-10-09T23:00:00Z')"), "What it did", True, True, 0, False],
+                         "the review's facts on its one line, the Review part's last, What it did at its right; no steps fold,"
+                         " no \"review done\" beside \"Reviewed\"")
         self.assertEqual(page.js(f"[{card}.querySelectorAll('.mstatus').length, {card}.textContent.includes('Details on GitHub')]"), [0, False],
                          "no grey status line under the folds")
         caret = "(c => [!!c.querySelector('.pwhat > .mcar svg'), getComputedStyle(c.querySelector('.mcar svg')).transform !== 'none'])"
@@ -1576,8 +1578,8 @@ class Components(unittest.TestCase):
     def test_a_reviewing_card_lists_its_steps_and_what_the_review_did_and_folds_them_when_it_ends(self):
         """Item: "A reviewing card shows the review's steps and what it did, live, as the GitHub status does"
         (ui/cardsteps/): six rows, a spinner on the current one, each count, a skipped one's why; the fold of what the
-        review did; a skipped step's bar segment grey; once the review ended, one line "Reviewed · 4 steps done, 2
-        skipped", opened by a click."""
+        review did; a skipped step's bar segment grey. Once the review ended: "A finished review is one line on its
+        card", "✓ Reviewed in 6 min · 4 steps done, 2 skipped · 7 actions" with What it did, no step lines, no table."""
         page = self.dashboard()
         step = lambda name, what, state, actions=None, why=None: dict(name=name, what=what, state=state,  # noqa: E731
                                                                       actions=actions, why=why)
@@ -1612,14 +1614,20 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("cardSteps.segments(cardSteps.parts({step: 2, of: 6}))"), '<i class="done"></i><i class="now"></i>'
                          + '<i class=""></i>' * 4, "a lock read from GitHub: its step alone")
         self.assertEqual(page.js("cardSteps.running('api#1', {step: 2, of: 6})"), "", "a pass run elsewhere: its line only")
-        done = {"title": "4 steps done, 2 skipped", "did": lock["did"], "steps": [
-            dict(one, state="skipped" if one["state"] == "skipped" or one["name"] == "Comments" else "done")
-            for one in lock["steps"]]}
+        done = {"title": "4 steps done, 2 skipped", "did": lock["did"], "startedAt": "2026-10-08T17:04:00Z",
+                "endedAt": "2026-10-08T17:10:00Z", "head": "9c5502d", "steps": [
+                    dict(one, state="skipped" if one["state"] == "skipped" or one["name"] == "Comments" else "done")
+                    for one in lock["steps"]]}
         folded = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = cardSteps.finished('api#158',"
-                         f" {json.dumps(done)}); const f = d.firstElementChild; return [f.tagName, f.open,"
-                         " f.querySelector('summary').textContent, f.querySelectorAll('.cstep').length,"
-                         " f.querySelectorAll('.cs-skipped').length]; })()")
-        self.assertEqual(folded, ["DETAILS", False, "Reviewed · 4 steps done, 2 skipped", 6, 2])
+                         f" {json.dumps(done)}); const f = d.firstElementChild; return [d.children.length, f.className,"
+                         " f.querySelector('.csline').textContent, f.querySelector('[data-csdid]').textContent,"
+                         " d.querySelectorAll('.cstep, table, details').length]; })()")
+        self.assertEqual(folded, [1, "csdone", "Reviewed in 6 min · 4 steps done, 2 skipped · 7 actions", "What it did", 0],
+                         "one line, What it did at its right; no step lines, no table")
+        unknown = dict(done, startedAt=None, endedAt=None, steps=[dict(one, state="done", actions=None) for one in lock["steps"]])
+        self.assertEqual(page.js(f"(d => (d.innerHTML = cardSteps.finished('api#1', {json.dumps(unknown)}),"
+                                 " d.querySelector('.csline').textContent))(document.createElement('div'))"),
+                         "Reviewed · 6 steps", "an older pass: no time and no count known, none said")
         self.assertEqual(page.js("cardSteps.finished('api#1', null)"), "", "no finished pass here: nothing")
         shown = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0];"
                         f" Object.assign(pr, {{turn: 'reviewing', lock: {json.dumps(lock)}}}); renderPrs();"
@@ -1652,6 +1660,97 @@ class Components(unittest.TestCase):
         self.assertEqual([[row[0], row[-1]] for row in lines], [[1, 1]] * 3, "the step and × on one line, header too")
         self.assertGreater(lines[1][1], 1, "what it did wraps")
         self.assertGreater(lines[1][2], 1, "why wraps")
+
+    def test_what_it_did_opens_every_step_left_and_the_picked_steps_rows_right(self):
+        """Item: "A finished review is one line on its card; "What it did" opens its steps in a panel, steps left, rows
+        right" (ui/didpanel/). The maintainer: "I wanna be able to see all the steps if I need to, no more and N ...
+        more", then "D". Every step on the left; it opens on the first step with rows; a click or ↑ ↓ picks one and
+        shows all its rows, the app's bookkeeping faint; a step of 200 rows scrolls in its own pane while the steps
+        stay; Esc closes it."""
+        page = self.dashboard(width=1100, height=700)
+        names = [("Lock", "holds the merge while the review runs"), ("Ticket", "reads the story and its acceptance criteria"),
+                 ("Code", "reads every changed file at the PR head"), ("Find", "looks for problems and tries to disprove each one"),
+                 ("Comments", "posts one comment per problem, on its line, with a fix"),
+                 ("Verdict", "posts the verdict and takes the lock off")]
+        steps = [dict(name=name, what=what, state="skipped" if name == "Ticket" else "done", why="no ticket" if name == "Ticket" else None,
+                      actions=None if name == "Ticket" else 200 if name == "Code" else 1) for name, what in names]
+        book = "to keep the lock and the status current"
+        did = ([["Code", "pr-watch bookkeeping: status", book, 1, "bookkeeping"]]
+               + [["Code", f"read `file{n}.py`", f"to see part {n}", 1, "read"] for n in range(199)]
+               + [[name, f"{name.lower()} row", "", 1, "post"] for name in ("Find", "Comments", "Verdict")])
+        done = {"title": "5 steps done, 1 skipped", "steps": steps, "did": did, "startedAt": "2026-10-08T17:04:00Z",
+                "endedAt": "2026-10-08T17:10:00Z", "head": "9c5502d"}
+        page.js("load = async () => {}; 0")               # no more reads: the PR stays as set here
+        page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {{turn: 'me', background: null,"
+                f" readyAt: null, myOpenThreads: 1, past: {{session: 's-1', at: '2026-10-08T17:10:00Z', reviewed: {json.dumps(done)}}}}});"
+                " renderPrs(); window.shownCard = document.getElementById(`pr-${pr.repo}-${pr.number}`);"
+                " window.shownKey = `${pr.repo} #${pr.number}`; return 0; })()")
+        self.assertEqual(page.js("[shownCard.querySelectorAll('.csdone').length, shownCard.querySelector('.csline').textContent,"
+                                 " shownCard.querySelectorAll('.cstep, .csdid, details.csfold').length]"),
+                         [1, "Reviewed in 6 min · 5 steps done, 1 skipped · 204 actions", 0], "the card: one line, no table")
+        page.js("(b => { b.focus(); b.click(); })(shownCard.querySelector('[data-csdid]')); 0")
+        opened = page.js("[didPanel.shown(), topLayer() === $('didPanel'), document.activeElement.id, $('didTitle').textContent,"
+                         " $('didSub').textContent === `${shownKey} review of 9c5502d · ${when('2026-10-08T17:10:00Z')} · 6 min`,"
+                         " $('didSum').textContent, $('didSum').querySelector('.didres').className,"
+                         " [...document.querySelectorAll('#didSteps .didstep')].map(e => [e.querySelector('b').textContent,"
+                         " e.querySelector('.didn').textContent, e.querySelector('.didwhat').textContent, e.classList.contains('on')])]")
+        self.assertEqual(opened[:7], [True, True, "didTitle", "What the review did", True,
+                                      "5 steps done1 skipped204 actions1 finding", "didres amber"])
+        self.assertEqual(opened[7], [["Lock", "1", names[0][1], False], ["Ticket", "", "no ticket", False],
+                                     ["Code", "200", names[2][1], True], ["Find", "1", names[3][1], False],
+                                     ["Comments", "1", names[4][1], False], ["Verdict", "1", names[5][1], False]],
+                         "every step on the left, a skipped one's why; it opens on the first step with rows: Code")
+        rows = page.js("(r => { const probe = document.createElement('i');"
+                       " probe.style.color = 'var(--faint)'; document.body.append(probe); const faint = getComputedStyle(probe).color; probe.remove();"
+                       " const colour = e => getComputedStyle(e).color;"
+                       " return [r.querySelector('.didrh').textContent, r.querySelectorAll('.didrow').length, r.querySelectorAll('.didrow.bk').length,"
+                       " colour(r.querySelector('.didrow.bk .didw')) === faint, colour(r.querySelector('.didrow:not(.bk) .didw')) !== faint,"
+                       " r.querySelector('.didrow:last-child .didw').textContent, r.textContent.includes('more')]; })($('didRows'))")
+        self.assertEqual(rows, ["Code · reads every changed file at the PR head · 200 actions", 200, 1, True, True, "read file198.py", False],
+                         "all 200 rows of the picked step, the bookkeeping one faint, none cut, no N more")
+        scrolled = page.js("(() => { const rows = $('didRows'), steps = $('didSteps'), sheet = $('didPanel').querySelector('.sheet'),"
+                           " top = steps.getBoundingClientRect().top, last = steps.lastElementChild.getBoundingClientRect();"
+                           " rows.scrollTop = 4000; return [rows.scrollHeight > rows.clientHeight, rows.scrollTop > 0,"
+                           " steps.getBoundingClientRect().top === top, last.bottom <= steps.getBoundingClientRect().bottom,"
+                           " sheet.getBoundingClientRect().bottom <= innerHeight, $('didSum').getBoundingClientRect().top >= 0]; })()")
+        self.assertEqual(scrolled, [True, True, True, True, True, True],
+                         "the rows scroll in their own pane; the steps, the title and the summary stay; it fits the window")
+        picked = "[...document.querySelectorAll('#didSteps .didstep.on')].map(e => e.querySelector('b').textContent).concat($('didRows').scrollTop)"
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js(picked), ["Find", 0], "↓ picks the next step, its rows from the top")
+        self.assertEqual(page.js("[...$('didRows').querySelectorAll('.didrow .didw')].map(e => e.textContent)"), ["find row"])
+        page.key("ArrowUp", 38)
+        page.key("ArrowUp", 38)
+        self.assertEqual(page.js(picked), ["Ticket", 0], "↑ picks the step before")
+        self.assertEqual(page.js("[$('didRows').querySelectorAll('.didrow').length, $('didRows').querySelector('.didnone').textContent]"),
+                         [0, "Skipped: it did nothing here."])
+        page.js("document.querySelector('#didSteps [data-didstep=\"5\"]').click(); 0")
+        self.assertEqual(page.js(picked), ["Verdict", 0], "a click picks a step")
+        page.js("ask({title: 'Sure?', buttons: [{label: 'Cancel', value: 'cancel'}]}); 0")
+        page.key("ArrowUp", 38)
+        page.key("Escape", 27)
+        self.assertEqual(page.js(picked + ".concat($('dialog').classList.contains('open'), didPanel.shown())"), ["Verdict", 0, False, True],
+                         "a dialog over the panel takes the keys: ↑ picks nothing, Esc closes the dialog only")
+        page.js("render(); 0")                            # a read draws the cards again while the panel is open
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[didPanel.shown(), topLayer() !== $('didPanel'), document.activeElement.dataset.csdid === shownKey.replace(' #', '#')]"),
+                         [False, True, True], "Esc closes it; the focus goes back to What it did, drawn again")
+        page.js("shownCard = document.querySelector('[data-csdid]').closest('.card'); shownCard.querySelector('[data-csdid]').click(); 0")
+        page.js("$('didPanel').dispatchEvent(new MouseEvent('click', {bubbles: true})); 0")
+        self.assertFalse(page.js("didPanel.shown()"), "a click beside it closes it")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_panel_puts_the_steps_above_the_rows_on_a_phone(self):
+        """Item: "narrow (a phone), the steps sit above the rows"."""
+        page = self.dashboard(width=390, height=844)
+        steps = [dict(name=name, what="does it", state="done", actions=1, why=None)
+                 for name in ("Lock", "Ticket", "Code", "Find", "Comments", "Verdict")]
+        done = {"title": "all 6 steps done", "steps": steps, "did": [["Code", "read `a.py`", "to see it", 1, "read"]]}
+        page.js(f"didPanel.open({{key: 'api#7', done: {json.dumps(done)}, result: null}}); 0")
+        placed = page.js("(s => [s.bottom <= $('didRows').getBoundingClientRect().top + 1,"
+                         " document.documentElement.scrollWidth <= innerWidth])($('didSteps').getBoundingClientRect())")
+        self.assertEqual(placed, [True, True], "the steps above the rows, nothing wider than the phone")
+        self.assertEqual(page.errors(), [])
 
     def test_a_reviews_five_stages_are_built_from_the_status(self):
         """Item: "Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result"

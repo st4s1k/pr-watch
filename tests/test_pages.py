@@ -4838,8 +4838,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(phone.errors(), [])
 
     MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.",
-                  "Auto-fix.", "Review now.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.", "Auto-fix.", "Review now."]
+                  "What it did.", "Auto-fix.", "Review now.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.", "What it did.", "Auto-fix.", "Review now."]
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
           required: true, url: '#', since: '2026-10-07T10:00:00Z'}]}, behindMain: null, current: true, queued: null, background: null,
@@ -4933,7 +4933,7 @@ class Pages(unittest.TestCase):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
         page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR of yours.'); showTourStep(); 0")
         self.assertEqual(page.js("(c => [c.inert, c.querySelector('.extag').textContent, c.querySelectorAll('.finding').length,"
-                                 " c.querySelectorAll('.ownerline').length, !!c.querySelector('.msay'), !!c.querySelector('.csfold'),"
+                                 " c.querySelectorAll('.ownerline').length, !!c.querySelector('.msay'), !!c.querySelector('.csdone'),"
                                  " !!c.querySelector('.fixslot .switch'), !!c.querySelector('.revnow'),"
                                  " getComputedStyle(document.querySelector('#prs .band.mine > .clear')).display])"
                                  "(document.querySelector('#prs .band.mine > .minecard.open.tourex'))"),

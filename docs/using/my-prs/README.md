@@ -62,8 +62,9 @@ stacks, one step per row, its name after its switch.
   - **Checks**: the failing checks and the required ones that run, or *"all 9 checks passed"*.
   - **Merge**: what Merge waits for, while Merge is on.
   - **Review**: the review's summary, the ticket's criteria (**› AC 3 of 3 met**), what the last push fixed, then
-    one line: **› 6 steps done** with the review's facts after it (*"at 4f1c2a0 · Opus · questions until 14:41"*).
-    Its fold holds *"review done"*, what starts the next review, and each step.
+    one line: **✓ Reviewed in 6 min · 6 steps** with the review's facts after it (*"at 4f1c2a0 · Opus · questions
+    until 14:41"*) and **What it did** at its right, which opens the review's steps and actions in a panel. What
+    starts the next review sits above that line.
   - On a phone each name is a heading above its part.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
   first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
@@ -117,7 +118,7 @@ stacks, one step per row, its name after its switch.
   writes only its findings, and its steps into a status file on this Mac. No lock, no comment, no approval, no
   status on GitHub. Its card shows the steps as a reviewing card of others' PRs does: Lock, Comments and Verdict
   are skipped (*"a private review: no lock on GitHub"*), the others live with their action counts; when it ends,
-  the Review part's last line, **› 3 steps done, 3 skipped**.
+  the Review part's last line, **✓ Reviewed in 4 min · 3 steps done, 3 skipped**.
 - The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its
   parent (the jira-ticket skill's fetch, which only prints them; nothing is written to `tickets_dir`) and judges each
   acceptance criterion met, partly, missed or out of scope, with where in the code and the test it is met. Each one

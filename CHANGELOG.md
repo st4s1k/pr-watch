@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the page's frame
+
+- **Fixed** Nothing changes for you, only a test. `test_the_page_shell_draws_the_frame_and_its_tabs` failed since
+  `v1.122.13`. It still looked for **Check now** and the interval in a bar of their own, under the header. That
+  release put them in the header, after the status, on purpose. The test now checks them there.
+
 ## v1.137.7 · 2026-10-09
 
 ### The tour's Reviewing now example shows its stage bar

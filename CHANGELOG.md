@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Three Tell another session tests pass again
+
+- **Fixed** Nothing changes for you, only tests. Since `v1.117.0`, a test of picking a session of another ticket
+  called a press that no longer exists, `minethread.switch`. It now presses it as the page does, through
+  `minethread.TELLS`.
+- **Fixed** The tests' card helper put your other sessions in the new `claimed` slot, so the menu's list stayed
+  empty. It now names each slot, as the page does. Two more tests of that list pass again.
+
 ## v1.137.0 · 2026-10-09
 
 ### A folded row lights up a little under the mouse

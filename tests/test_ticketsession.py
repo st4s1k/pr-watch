@@ -103,8 +103,8 @@ class Fixture:
     def card(self, number, at=T0):
         shown = self.chosen(number, at)
         return tellcard.card(self.config, "api", number, selfreview.read(self.config, "api", number)["branch"],
-                             shown["sessions"], (), 1, shown["ticket"], shown["ended"],
-                             devsession.besides(self.found, shown["sessions"]))
+                             shown["sessions"], (), 1, shown["ticket"], shown["ended"], claimed=shown["claimed"],
+                             rest=devsession.besides(self.found, shown["sessions"]))
 
     def actions(self):
         try:
@@ -261,7 +261,8 @@ class TicketSession(Fixture, unittest.TestCase):
         self.assertEqual((card["state"], card["also"], [one["session"] for one in card["rest"]]),
                          ("telling", [], ["id-WEB-3"]), "nobody else on the ticket: the menu still has one to pick")
         with mock.patch.object(ticketsession.health, "sessions", return_value=self.found):
-            self.assertEqual(minethread.switch(self.config, "api", 199, "switch", "id-WEB-3", "WEB-3"),
+            pick = {"do": "switch", "session": "id-WEB-3", "name": "WEB-3"}   # the menu's press, as the page sends it
+            self.assertEqual(minethread.TELLS[pick["do"]](self.config, "api", 199, pick),
                              (True, "WEB-3 is the session from now on: every PR of ABC-120 tells it"))
         self.run_once(199, T0 + timedelta(minutes=1))
         self.run_once(200, T0 + timedelta(minutes=1))

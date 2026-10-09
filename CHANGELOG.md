@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An opened card at the end of My PRs keeps space under it
+- **Fixed** In My PRs, an opened card at the end now has 10 px of the list under it, as at its sides.
+  Before, the card's edge sat on the list's own edge. The card's space ran out through the list's bottom; the list
+  now keeps it (`display: flow-root` in `dashboard/ui/minerow/minerow.css`). A folded last row and the Merged list
+  look as before.
+- **Fixed** An opened card's bottom bar, with Auto-fix, Auto-push and Review now, sits 14 px over the card's edge, as
+  at its sides. It had 10 px.
+
 ## v1.146.0 · 2026-10-10
 
 ### Start on a ticket, part 5: a story's subtasks in order, and a stop before the push

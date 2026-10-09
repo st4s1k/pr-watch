@@ -5,7 +5,8 @@
 // the right of it; a stop in a panel or a menu the tour opened counts in that one. settings: a Settings stop, opened at
 // that section (phone: shown on a phone only; the chapter: ui/toursettings/); panel: in a panel or a menu, opened at
 // it (ui/tourpanel/); example: what it draws while its part is empty (ui/tourexample/), put: where, when not first in
-// its `in`. A chapter's tab: the page's tab it walks, opened while it shows (ui/tourtab/). The page walks them
+// its `in`; tile: the menu-bar panel's tile it picks while it shows (ui/tourtile/). A chapter's tab: the page's tab it
+// walks, opened while it shows (ui/tourtab/); where "panel": walked in the menu-bar panel only (ui/tourplace/). The page walks them
 // (index.html: startTour, tourExample); the examples use the page's cardOf, mineCard, quietRow, cardBar,
 // approveButton, locks, queueRow, lineEntries, timelineItem, autofixUi, mergedList, bandFold (ui/bandfold/), nextRound
 // (ui/nextround/), logRow, activityTab, sessionSheet and errorRow.
@@ -185,6 +186,6 @@ const TOUR = (() => {
       {panel: "errors", at: "#errList > .eitem", title: "One error.", text: "Once each, with how often and what to do. Acknowledge says you saw it.", example: error},
     ]},
     tourSettingsChapter,                                // ⚙, then every setting in the order shown (ui/toursettings/)
-    {id: "panel", name: "Menu-bar panel", stops: []},   // its walk comes in its own item; a chapter with no stop is not offered
+    tourMenuBarChapter,                                 // the menu-bar panel, in the desktop app only (ui/tourmenubar/)
   ];
 })();

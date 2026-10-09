@@ -80,7 +80,8 @@ def main():
         print(json.dumps({"loggedIn": logged_in, "authMethod": "claude.ai" if logged_in else "none"}))
         sys.exit(0 if logged_in else 1)
     log({"args": ARGS, "cwd": os.getcwd(),
-         "env": {key: value for key, value in os.environ.items() if key.startswith("PR_WATCH_")}})
+         "env": {key: value for key, value in os.environ.items()
+                 if key.startswith("PR_WATCH_") or key == "GH_BROWSER"}})
     mode = os.environ.get("FAKE_CLAUDE", "pass")
     if mode.endswith(LATER):
         mode = mode[:-len(LATER)]

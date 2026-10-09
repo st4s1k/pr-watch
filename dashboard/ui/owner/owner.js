@@ -1,7 +1,8 @@
 // ---------- Owner: who is on each open item of a My PRs card, and since when ----------
 // One line under a finding or a failing check (bin/owners.py): "API-12 is on it · 3 min", "Sent to API-12 at 14:52",
-// "Waits for a session"; amber when the session said not mine, red when stuck (no answer in 20 min:
-// bin/answerclock.py). The first item of a kind that asks something carries the card's moves: stuck: Open its window
+// "Waits for a session"; amber when the session said not mine or waits for your approval at a prompt in its window
+// (bin/promptwait.py), red when stuck (no answer in 20 min: bin/answerclock.py). The first item of a kind that asks
+// something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
 // (a session PR Watch started) and Send to another session (a menu); not mine: a box of the sessions and "Send f1, f5
 // there"; nobody: a box, "Give #199 to it" and "Start a new one" (only while nobody is on it); boxes and menus are
 // ui/dropdown/'s. A check judged flaky also says PR Watch's re-run (bin/checktell.py). candidates() is also the
@@ -18,6 +19,7 @@ const ownerUi = (() => {
     "sent": (o, v) => [`Sent to ${o.who} at ${v.when(o.at)}`, ""],
     "on it": (o, v) => [`${o.who} is on it · ${v.span(v.seconds(o.since))}`, ""],
     "not mine": (o, v) => [`${o.who} says not mine, ${v.when(o.at)}${(o.acts || o.comment) && o.why ? `: "${o.why}"` : ""}`, "amber"],
+    "approval": () => ["Waits for your approval in its window", "amber"],
     "stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: ${o.who} has not answered${nudged(v, o)}`, "red"],
     "review stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: the review has not answered${nudged(v, o)}`, "red"],
     "waits": () => ["Waits for a session", ""],
@@ -36,11 +38,12 @@ const ownerUi = (() => {
   };
   const link = (what, pr, ids, text, title) => `<button class="olink" data-owner-do="${what}" data-owner="${esc(keyOf(pr))}" data-ids="${
     esc(ids.join(","))}" title="${esc(title)}">${esc(text)}</button>`;
+  const started = t => t.state === "started" || String(t.tmux || "").startsWith("pr-watch+dev-");   // a window PR Watch started
   const ACTS = {                                        // the moves under the first item of a kind
+    approval: (pr, o) => started(tellOf(pr)) ? link("term", pr, o.ids, "Open terminal", "Its window here: answer what it asks") : "",
     stuck: (pr, o) => {
       const t = tellOf(pr), list = candidates(t);
-      const started = t.state === "started" || String(t.tmux || "").startsWith("pr-watch+dev-");   // a window PR Watch started
-      return `${started ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : ""}${list.length
+      return `${started(t) ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : ""}${list.length
         ? dropdown.moves(sessions(list), "Send to another session", `${owned(pr, o.ids, "Send to another session")} data-owner-now="1"`) : ""}`;
     },
     "not mine": (pr, o) => {
@@ -106,11 +109,14 @@ const ownerUi = (() => {
   const shown = (pr, ids) => ids.map(id => `<div class="finding">${html(pr, id, view)}</div>`).join("");
   const stuck = {kind: "stuck", who: "API-12", since: ago(22), nudged: ago(12)};
   const refused = {kind: "not mine", who: "API-7", at: ago(40), why: "#199 is API-12's PR"};
+  const prompted = {kind: "approval", who: "API-12", since: ago(30)};
   return Object.assign(part("owner", {frame: "panel", draw: (el, {pr, ids}) => { el.innerHTML = shown(pr, ids); }, states: {
     "sent, then on it": {pr: card({f5: {kind: "sent", who: "API-12", at: ago(3)}, f6: {kind: "on it", who: "API-12", since: ago(3)}}),
       ids: ["f5", "f6"]},
     "stuck, with its moves": {pr: card({f5: Object.assign({}, stuck, {acts: "stuck", ids: ["f5", "f6"]}), f6: stuck}, {state: "started"}),
       ids: ["f5", "f6"]},
+    "waits for your approval": {pr: card({f5: Object.assign({}, prompted, {acts: "approval", ids: ["f5", "f6"]}), f6: prompted},
+      {state: "started"}), ids: ["f5", "f6"]},
     "not mine, asks where": {pr: card({f1: Object.assign({}, refused, {acts: "not mine", ids: ["f1", "f5", "f6"]}), f5: refused, f6: refused},
       {name: "API-7-web", session: "s7", state: "not mine", others: [{session: "s12", name: "API-12-web", branch: "main"},
         {session: "s9", name: "API-9-web", branch: "main"}]}), ids: ["f1", "f5", "f6"]},

@@ -358,7 +358,7 @@ class TicketSession(Fixture, unittest.TestCase):
 
     def test_a_turn_with_no_session_list_ends_nobody(self):
         ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
-        with mock.patch.object(threadcarry.health, "sessions", return_value=None):
+        with mock.patch.object(sessionlist, "sessions", return_value=None):   # the turn's health.once() reads it
             threadcarry.due(self.config, T0, start=lambda *pr: None, look=self.look)
         self.assertNotIn("ended", ticketsession.read(self.config)["ABC-120"], "no list on this Mac: nobody seen gone")
         self.assertNotIn("ended", self.actions())

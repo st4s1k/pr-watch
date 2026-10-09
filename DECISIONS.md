@@ -731,6 +731,19 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07), on a card with Auto-fix on, a grey "No Claude session on <branch>: the next one
   you open there is told at its first prompt" and nothing happening: "also again unclear ... autofix is on, no
   terminal session, no communication seems to be going on", then "queue it".
+- **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.**
+  Every session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets
+  `--allowedTools` for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your
+  settings or on how a Claude Code version reads them. A session told about a PR that Claude Code's list shows
+  waiting on a prompt (bin/promptwait.py), with an open item of it that waits on it (not answered yet, or taken
+  with no question to the review since): each such item says "Waits for your approval in its window", amber, with
+  Open terminal for a window PR Watch started; the card has a call, notified once per prompt however many PRs it
+  holds; no reminder goes to it, nothing turns red and PR Watch's own session does not take the PR meanwhile. Those
+  items count again from the last time the prompt was seen: the time it waited for you is not its silence. The page
+  grows by 540 bytes for it: tests/architecture.json's dashboard_bytes raised.
+  Why: on 2026-10-09 an Auto-fix session sat from 22:55 on a permission prompt for `pr-watch-ctl.sh ack`, though the
+  user's settings allowed it, and three cards said "Stuck 49 min: … has not answered · nudged at 23:10": nothing said
+  it waited for the maintainer. The maintainer: "maybe PR watch should allow sessions to use it's own commands?".
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs

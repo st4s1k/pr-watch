@@ -26,7 +26,8 @@ It hooks no point: the top calls its api. Each name is typed.
 | `PROBE_SECONDS` | the longest a probe waits | `bin/pr-watchd.py` (each check's first call) |
 | `ready(host, config, claude, now)` | the login check before a background start, a good answer kept 10 min; logged out while Claude's servers do not answer is the pause | `bin/background.py`, `bin/devhands.py` |
 | `setup_line(claude, version)` | the setup page's Claude Code line | `bin/setup.py` |
-| `sessions(folder)` | the Claude Code sessions that run now, one row per session id | `bin/devsession.py`, `bin/caller.py`, the My PRs cards, … |
+| `sessions(folder)` | the Claude Code sessions that run now, one row per session id, with what each waits on in its window | `bin/devsession.py`, `bin/caller.py`, `bin/promptwait.py`, the My PRs cards, … |
+| `once(found)` | a function that gives `sessions()`, read at its first call only (or `found`) | `bin/threadcarry.py`, `bin/answerclock.py`, `bin/needsyou.py`, the My PRs cards |
 | `files_of`, `newest`, `of_pid`, `messaging`, `named` | one session's files, its newest process, the session a process runs, whether it takes messages, its name | `bin/caller.py`, `bin/messenger.py`, `bin/errorsctl.py`, … |
 | `transcript(session)`, `claude_dir()` | the log Claude Code keeps of a session, and its config folder | the cards' hover, the model list, refused steps, … |
 | `TMUX_PREFIX` | the start of every tmux session pr-watch starts | `bin/background.py` (`PREFIX`) |

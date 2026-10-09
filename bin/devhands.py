@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from guard import api as guard  # noqa: E402
 from health import api as health  # noqa: E402
+import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 import sessionenv  # noqa: E402
 import sessionhistory  # noqa: E402
@@ -139,17 +140,20 @@ class Hands:
     def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
         """Claude Code in its window, `text` its first prompt, as a session you open (your settings and permission
         rules; edits in its own worktree go without asking) with the guard on top, its `limits` (guard.limits());
-        flags: its --model and --effort (bin/reviewmodels.py), none for Claude Code's own. The window stays after it
-        ends, for how it ended (the starters' ended())."""
+        flags: its --model and --effort (bin/reviewmodels.py), none for Claude Code's own. PR Watch's own command
+        (pr-watch-ctl.sh) is always allowed, so its answers never wait on a prompt: on 2026-10-09 one sat 49 min on
+        one, though your settings allowed it. The window stays after it ends, for how it ended (the starters'
+        ended())."""
         import background
         if background.server_of(window):
             background.kill(window)
         claude, env = background.tool("claude"), auth(where, repo)
+        own = ["--allowedTools", *jobfiles.ctl_tools(HERE, background.spelled)]
         done = background.tmux("new-session", "-d", "-s", window, "-c", where, "-e",
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                claude, text, "--session-id", session, "--name", name, "--permission-mode", "acceptEdits",
-                               *flags, "--settings", guard.settings(limits),
+                               *own, *flags, "--settings", guard.settings(limits),
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:
             raise Refused("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 160))

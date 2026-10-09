@@ -369,7 +369,7 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
             + [f"Bash({start} *)" for start in myprs.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{folder(config, repo_name)}/**)"]
             + ([f"Edit(/{passloop.status_path(config, repo_name, number)})"] if number is not None else [])
-            + thread_tools(spelled) + jobfiles.report_tools(here, spelled))
+            + thread_tools(spelled) + jobfiles.ctl_tools(here, spelled, "report"))
 
 
 def thread_tools(spelled):

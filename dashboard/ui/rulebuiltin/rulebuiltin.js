@@ -36,7 +36,7 @@ const ruleBuiltin = (() => {
       repo: state.repos.map(repo).join(""),
       everyone: fixed(`PRs <span class="rr-verb">${rulesList.verb(everyone)}</span> `
         + word("level", everyone, rulesList.LEVELS, "How PRs are reviewed")
-        + Object.keys(words).map(key => `<span class="rr-opt"> · ${esc(words[key][0])} `   // wraps with its word
+        + Object.keys(words).map(key => ` <span class="rr-opt">· ${esc(words[key][0])} `   // wraps with its word
           + word(key, state[key] ? "on" : "off", [["on", words[key][1]], ["off", words[key][2]]], words[key][3]) + "</span>").join(""),
         (told.everyone || {}).note, "Automatic review switch · Settings › Reviews"),
     };

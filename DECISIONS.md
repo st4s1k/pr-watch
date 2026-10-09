@@ -2179,6 +2179,9 @@ shipped is in `CHANGELOG.md`.
   changes back.
   And by about 10 KB for My PRs' flow and Merge (`ui/mineflow/`, `ui/mergeline/`, Merge's help words, Settings' My
   PRs section, the tour's words and its two stops): the switches are the header's, drawn with the page.
+  And by about 1.2 KB for a rule's author word (`ui/textwidth/`, shared with the Groups' names column, and the word
+  as wide as its widest choice while it is edited): the app's WebKit draws its list as wide as the word, and the
+  maintainer: "dropdowns for the rules cut off names".
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

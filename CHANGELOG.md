@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.146.2 · 2026-10-10
 
 ### PR Watch's own sessions may always run its own command, and one held by a prompt says so on its card
 - **Fixed** A session PR Watch starts may now always run `pr-watch-ctl.sh`, so its answers never wait on a

@@ -3704,9 +3704,7 @@ function tourTargets(step, real) {                      // the step's elements o
   return [];
 }
 // A stop with nothing of its own to show (no card, nothing in line, nothing lately) shows an example in its place,
-// for that stop only: drawn by the page's own functions from fixed data, tagged Example, inert, its links and
-// actions taken out, gone when the tour moves on or ends. Real data wins.
-function fromHtml(html) { const box = document.createElement("div"); box.innerHTML = html.trim(); return box.firstElementChild; }
+// for that stop only (ui/tourexample/). Real data wins.
 function tourExampleNeeded(step) {
   const ex = step && step.example;
   if (!ex || !document.querySelector(ex.in)) return false;
@@ -3714,20 +3712,11 @@ function tourExampleNeeded(step) {
 }
 function tourExample() {                                // the stop's example while it has nothing of its own; no other
   const step = tourShown() && tourSteps[tourAt], want = tourExampleNeeded(step);
-  document.querySelectorAll(".tourex").forEach(el => { if (!want || el.dataset.stop !== step.title) el.remove(); });
+  tourSample.clear(want ? step.title : "");
   $("tourEx").hidden = !want;
   if (!want) return;
   $("tourEx").textContent = "An example: " + step.example.say;
-  if (document.querySelector(".tourex")) return;
-  const drawn = step.example.draw(), sample = typeof drawn === "string" ? fromHtml(drawn) : drawn;
-  for (const el of [sample, ...sample.querySelectorAll("*")]) {   // nothing in it leads anywhere or does anything
-    for (const attr of [...el.attributes]) if (/^(data-|href$|id$|target$)/.test(attr.name)) el.removeAttribute(attr.name);
-  }
-  sample.classList.add("tourex"); sample.dataset.stop = step.title; sample.inert = true;
-  const tag = document.createElement("span"); tag.className = "tag extag"; tag.textContent = "Example";
-  const at = sample.querySelector(".byline > .repo"); at ? at.after(tag) : (sample.querySelector(".what") || sample).append(" ", tag);
-  const into = document.querySelector(step.example.in), empty = into.querySelector(":scope > .clear, :scope > .item");
-  empty ? empty.before(sample) : into.append(sample);
+  tourSample.show(step);
 }
 const tourNeighbour = by => {                           // the next (1) or the one before (-1) chapter with a stop to show; -1: none
   for (let part = tourPart + by; part >= 0 && part < TOUR.length; part += by) if (TOUR[part].stops.some(tourHas)) return part;

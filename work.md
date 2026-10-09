@@ -63,6 +63,21 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
    other terminal apps" (answer: they keep today's look).
 
+5. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+   The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
+   week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
+   session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
+   sessions (builds, fix and rebase sessions, their agents; usage/buildcost.py's way: each session's transcript and
+   its agents', never queue.log's "M units since"), in % of the week as the Usage card counts it (usage.py's
+   calibration, ≈ when estimated): "● runner: running · ≈ 31 %   ● bug runner: building · ≈ 9 %   ● tools runner:
+   building · ≈ 4 %"; then "others ≈ 6 %" (doctors, errors triage, the tests job's sessions), so the four add up to
+   what the runners used of the week's total. Each In flight card says its build's own cost so far in the same %
+   ("this build ≈ 2.1 %, usual ≈ 0.8 %") instead of M units. Which lane a session belongs to comes from its own
+   record (sessions/<stamp>-build.txt.how or the queue.log line naming its answer file); read with the board's 5 s
+   read, the sums kept per session so a read costs no more as the week grows. Tests: the shares from fixed
+   transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
+   Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

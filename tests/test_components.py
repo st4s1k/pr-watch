@@ -25,8 +25,17 @@ TRIES = 10                                               # a budget takes the be
 # every see-through one above it laid over it (a tint of 18 %). A color-mix() reads as "color(srgb 0.9 0.9 0.9 / a)",
 # its channels 0 to 1. A moved box (a transform: a rule held mid-drag, 14 px to the right) is drawn where it moved, not
 # cut: the boxes are measured without their moves.
+CUT = "(el => getComputedStyle(el).display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)"
+NAMED = "(el => el.className + ' ' + el.textContent.trim().slice(0, 40))"   # a box, as a problem names it
+
+
+def without_moves(scope):
+    """The CSS that measures the boxes under scope without their moves."""
+    return f"{scope} * {{ transform: none !important; }}"
+
+
 PROBLEMS = """(() => { const unmoved = document.head.appendChild(document.createElement('style'));
-  unmoved.textContent = '.gstate * { transform: none !important; }';
+  unmoved.textContent = '""" + without_moves(".gstate") + """';
   try { return [...document.querySelectorAll('.gstate')].flatMap(figure => {
   const where = figure.closest('section').dataset.part + ' · ' + figure.dataset.state, found = [];
   const rgb = text => { const p = (text.match(/[\\d.]+/g) || []).map(Number);
@@ -43,8 +52,8 @@ PROBLEMS = """(() => { const unmoved = document.head.appendChild(document.create
     return laid([255, 255, 255], tints); };
   for (const el of figure.querySelectorAll('div *, div')) {
     const style = getComputedStyle(el);
-    if (style.display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
-      found.push(where + ': cut: ' + el.className + ' ' + el.textContent.trim().slice(0, 40));
+    if (""" + CUT + """(el))
+      found.push(where + ': cut: ' + """ + NAMED + """(el));
     const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (!text || style.visibility === 'hidden' || el.disabled) continue;   // a control that is off: WCAG asks no contrast of it
     const [a, b] = [lum(rgb(style.color)), lum(under(el))].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
@@ -77,15 +86,15 @@ class Components(unittest.TestCase):
         assert installed.returncode == 0, installed.stdout + installed.stderr
         _, cls.base, cls.token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
 
-    def page(self, path, ready):
-        page = browser.Browser(self.box)
+    def page(self, path, ready, **window):               # window: the Browser's width and height
+        page = browser.Browser(self.box, **window)
         self.addCleanup(page.close)
         page.open(f"{self.base}{path}{'&' if '?' in path else '?'}t={self.token}")
         page.wait(ready)
         return page
 
-    def dashboard(self):
-        return self.page("/", "document.querySelectorAll('#repoList .repo-line').length > 1 && !!state")
+    def dashboard(self, **window):
+        return self.page("/", "document.querySelectorAll('#repoList .repo-line').length > 1 && !!state", **window)
 
     def test_the_gallery_shows_every_state_of_every_component_in_every_theme(self):
         """The spec: a test renders the gallery in every theme and fails on a console error, a cut text or a
@@ -111,9 +120,9 @@ class Components(unittest.TestCase):
         page.js("const c = document.querySelector('.gstate .repo-line .count'); c.style.color = getComputedStyle(c).backgroundColor"
                 " === 'rgba(0, 0, 0, 0)' ? getComputedStyle(c.closest('.panel')).backgroundColor : 'red'; 0")
         self.assertTrue(any("contrast 1.00" in problem for problem in page.js(PROBLEMS)), "the check sees a bad colour")
-        page.js("document.querySelector('#gallery > [data-part=rules] .gstate').style.width = '340px'; 0")
-        self.assertTrue(any(problem.startswith("rules · the mockup's rules: cut") for problem in page.js(PROBLEMS)),
-                        "the check sees a cut, its moves off: Rules in the panel's 340 px")
+        page.js("document.querySelector('#gallery > [data-part=rules] .gstate .rr-src').style.width = '40px'; 0")
+        self.assertTrue(any(problem.startswith("rules · the mockup's rules: cut: rr-src") for problem in page.js(PROBLEMS)),
+                        "the check sees a cut, its moves off: a note that never wraps, in 40 px")
 
     def test_the_gallery_shows_one_component_and_only_on_the_mac(self):
         page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate').length > 0")
@@ -128,14 +137,78 @@ class Components(unittest.TestCase):
         """In the panel's 340 px every rule line was cut, while Settings draws Rules 694 px wide in a full sheet. The
         gallery draws it as wide as Settings, so the cut check sees what the page shows."""
         width = "Math.round(document.querySelector('.rulesf').getBoundingClientRect().width)"
-        page = self.dashboard()
-        page.js("openSettings(); 0")
-        page.wait("!!document.querySelector('.rulesf')")
-        page.click('#cfgNav [data-sec="repos"]')
-        settings = page.js(width)
+        settings = self.settings_rules().js(width)
         self.assertGreater(settings, 340)
         gallery = self.page("/gallery?only=rules", "document.querySelectorAll('.gstate').length > 0")
         self.assertEqual(gallery.js(width), settings)
+
+    def settings_rules(self, **window):
+        """The dashboard with Settings › Repos & rules open, its fonts loaded."""
+        page = self.dashboard(**window)
+        page.js("openSettings(); 0")
+        page.wait("!!document.querySelector('.rulesf')")
+        page.click('#cfgNav [data-sec="repos"]')
+        page.js("document.fonts.ready.then(() => 0)")
+        return page
+
+    # the Everyone rules shown in Settings: its own, and the gallery's drawn above it
+    EVERYONE = ("[...document.querySelectorAll('.rulesf [data-fixed=everyone] .rr-src')]"
+                ".filter(note => note.getBoundingClientRect().width > 0).length")
+
+    @staticmethod
+    def draw_gallery_rules(page, state):
+        """One of the gallery's rules states, drawn in Settings just above its own rules, as wide."""
+        page.js("(() => { const mock = document.getElementById('mockRules') || document.createElement('div');"
+                " mock.id = 'mockRules'; document.getElementById('rulesField').before(mock);"
+                f" parts.rules.draw(mock, {json.dumps(state)}); }})(); 0")
+
+    def test_rules_in_settings_in_a_760_px_window_show_no_cut_box(self):
+        """Found on 2026-10-09: in a 760 px window Settings draws Rules 502 px wide, and the Everyone line ran past its
+        box. Settings' own rules, and each of the gallery's rules states drawn in the same place, show no box whose
+        content is wider than it."""
+        page = self.settings_rules(width=760)
+        width = page.js("document.getElementById('rulesField').getBoundingClientRect().width")
+        self.assertTrue(400 < width < 600, f"{width}: drawn, and narrower than in a full sheet (694 px)")
+        cut = f"[...document.querySelectorAll('.rulesf, .rulesf *')].filter({CUT}).map({NAMED})"
+        self.assertEqual(page.js(self.EVERYONE), 1)
+        self.assertEqual(page.js(cut), [], "Settings' own rules")
+        page.js("document.head.appendChild(document.createElement('style')).textContent ="   # as PROBLEMS: a rule held
+                f" '{without_moves('.rulesf')}'; 0")                                     # mid-drag moves on purpose
+        for state in page.js("Object.values(parts.rules.states)"):
+            self.draw_gallery_rules(page, state)
+            self.assertEqual(page.js(self.EVERYONE), 2, state)
+            self.assertEqual(page.js(cut), [], state)
+        self.assertEqual(page.errors(), [])
+
+    def test_on_a_phone_every_part_of_each_rule_row_ends_inside_the_row(self):
+        """Found on 2026-10-09 in a 320 px shot of Settings › Repos & rules: the Everyone rule's note "Automatic review
+        switch · Settings › Reviews" ran off the row's right edge. It goes under the sentence now."""
+        page = self.settings_rules(width=320)
+        outside = ("[...document.querySelectorAll('.rulesf .rr-row')].flatMap(row => [...row.querySelectorAll('*')]"
+                   ".filter(part => part.getBoundingClientRect().width > 0"
+                   " && part.getBoundingClientRect().right > row.getBoundingClientRect().right + 1)"
+                   f".map({NAMED}))")
+        self.assertEqual(page.js(self.EVERYONE), 1, "Rules is drawn")
+        self.assertEqual(page.js(outside), [], "Settings' own rules")
+        self.draw_gallery_rules(page, {"shown": "switches"})
+        self.assertEqual(page.js(self.EVERYONE), 2)
+        self.assertEqual(page.js(outside), [], "the gallery's built-in rules: each repo's and Everyone's")
+
+    def test_the_everyone_rule_puts_its_note_under_its_sentence_when_the_row_has_no_room_for_both(self):
+        """Its note "Automatic review switch · Settings › Reviews" never wraps, so in a field under about 430 px it ran
+        past the row. The row wraps by its own room: the note stays beside the sentence while both fit, and goes under
+        it when they do not, at the right edge both times."""
+        page = self.page("/gallery?only=rules", "document.querySelectorAll('.gstate').length > 0")
+        page.js("document.fonts.ready.then(() => 0)")
+        notes = ("[...document.querySelectorAll('.gstate [data-fixed=everyone] .rr-row')].map(row => {"
+                 " const note = row.querySelector('.rr-src').getBoundingClientRect(), box = row.getBoundingClientRect();"
+                 " const end = box.right - parseFloat(getComputedStyle(row).paddingRight);"
+                 " return [note.top >= row.querySelector('.rr-s').getBoundingClientRect().bottom - 1,"
+                 " Math.abs(note.right - end) <= 1]; })")
+        self.assertEqual(page.js(notes), [[False, True]] * 3, "beside the sentence in a full sheet's 694 px, at the right")
+        page.js("document.querySelectorAll('.gstate').forEach(figure => figure.style.width = '400px'); 0")
+        self.assertEqual([problem for problem in page.js(PROBLEMS) if ": cut: " in problem], [], "nothing cut at 400 px")
+        self.assertEqual(page.js(notes), [[True, True]] * 3, "under the sentence, still at the right")
 
     def test_a_sessions_row_that_owes_your_session_an_answer_names_no_time(self):
         """It stays past its time until it answers: its row said a time already past."""

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Everyone rule's note stays inside its row
+- **Fixed** In Settings › Repos & rules, the Everyone rule's note "Automatic review switch · Settings › Reviews" no
+  longer runs past its row. When the row has no room for both, the note moves under the rule, at the right.
+- **Fixed** This showed on a phone and in a narrow Settings. Rule lines in a 760 px window already wrap since
+  `v1.132.5`.
+- **Added** Two tests. In a 760 px window, nothing in Rules is cut. On a 320 px phone, every part of a rule stays
+  inside its row.
+
 ## v1.132.13 · 2026-10-09
 
 ### A rule's words open our own list, as wide as its widest choice

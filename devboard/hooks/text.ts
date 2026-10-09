@@ -53,6 +53,15 @@ export function fitLine(segs: Seg[], w: number, right?: Seg[], buttons: string[]
   return fitSegs([...left, { t: ' '.repeat(gap) }, ...right], room)
 }
 
+// Parts joined with a grey " · " on one line of `w`: the last parts dropped until it fits, the first kept (its line cuts
+// it with …, never wraps)
+export function fitParts(parts: Seg[][], w: number): Seg[] {
+  const kept = parts.filter((p) => p.length)
+  const joined = (n: number) => kept.slice(0, n).flatMap((p, i) => (i ? [{ t: ' · ', c: 'inactive' as const }, ...p] : p))
+  for (let n = kept.length; n > 1; n--) if (segsWidth(joined(n)) <= w) return joined(n)
+  return kept[0] || []
+}
+
 // Parts joined with " · " on up to `max` lines of `w`: whole parts per line, the last line cut with …
 // (a part longer than a line breaks between its words)
 export function pack(parts: string[], w: number, max = 2) {

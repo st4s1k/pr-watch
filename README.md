@@ -60,10 +60,12 @@ Layout:
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
-  with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (the week's bar with the calendar tick and
-  the pause mark, and the gate: a switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at
-  once, written to state/gate.json after a run of presses, the latest last; beside it "on pace" or "2 % ahead · on pace
-  again about Thu 14:20", and "no pause from Sun 20:00"), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
+  with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
+  the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
+  under it grey lines, each led by its mark: the calendar and when the week resets, where builds pause and the gate: a
+  switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json
+  after a run of presses, the latest last; then "on pace again about Thu 14:20" while builds wait, and "no pause from
+  Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
   commits that name a part), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and

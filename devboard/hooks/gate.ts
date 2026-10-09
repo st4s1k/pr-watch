@@ -10,6 +10,8 @@ type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_
 
 // How far ahead of the calendar the week runs, in points (0 on pace or behind)
 export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
+// How far behind it, in points (0 on pace or ahead)
+export const behindOf = (u: Pick<Usage, 'pace'>) => (/behind/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
 
 // What the gate does now: on (true unless gate.json says false), where builds pause (the calendar plus the points),
 // whether that mark means anything (on, not the week's last 12 h, within the week) and whether builds wait now

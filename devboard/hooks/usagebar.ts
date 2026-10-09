@@ -33,17 +33,19 @@ export function usageShape(u: Usage, columns: number): UsageCell[] {
 }
 
 // The week as Raster cells: used in a green gradient (amber or red when ahead), the track, the calendar tick and the
-// gate's dashed tick
-export function usageCells(u: Usage, columns: number, p: Palette): Cell[] {
+// gate's dashed tick. `thin`: in ─ as the 5-hour window's bar, on the Usage card (the maintainer, 2026-10-09: "can you
+// make something like this for the week"); in text both bars are already one weight
+export function usageCells(u: Usage, columns: number, p: Palette, thin = false): Cell[] {
   const top = p[weekTone(u)]
   const low = mix(top, p.track, 0.45)
+  const [line, tip] = thin ? ['─', '╴'] : ['━', '╸']
   return usageShape(u, columns).map((c): Cell => {
     switch (c.role) {
-      case 'used': return ['━', mix(low, top, (c.full || 0) > 1 ? (c.i || 0) / ((c.full || 0) - 1) : 1), 'body']
-      case 'tip': return ['╸', top, 'body']
+      case 'used': return [line, mix(low, top, (c.full || 0) > 1 ? (c.i || 0) / ((c.full || 0) - 1) : 1), 'body']
+      case 'tip': return [tip, top, 'body']
       case 'gatemark': return ['┇', p.warning, 'mark']
       case 'calendar': return ['┃', p.tick, 'mark']
-      default: return ['━', p.track, 'body']
+      default: return [line, p.track, 'body']
     }
   })
 }

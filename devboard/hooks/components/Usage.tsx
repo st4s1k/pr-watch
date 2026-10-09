@@ -1,17 +1,21 @@
-// Usage: the week against the pace line, its bar with the gate's marks and a legend, when it resets, the gate's box
-// and what the gate does, the 5-hour window. Narrow and calm (not ahead, not near the gate), two lines: the week's
-// bar and words, then the gate. The box (gatebox.tsx) is drawn by its label (the maintainer: "I don't like the
-// placement of the on-off button"); the words beside it give first, the numbers last
+// Usage: two lines of one shape, the 5-hour window and then the week, each its % in one column over a thin bar (the
+// maintainer, 2026-10-09: "can you make something like this for the week under the 5 hour but with extra info
+// things"). Under the week's bar, grey lines led by the mark each names: ┃ the calendar and when the week resets, ┇
+// where builds pause and the gate's box, then when builds go again. A line that does not fit drops its last part;
+// the box always stays. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
+// gate, its box by its label (the maintainer: "I don't like the placement of the on-off button")
 import type { Usage as Week } from '../model.ts'
-import { aheadOf, gateOf, gateParts } from '../gate.ts'
+import { aheadOf, behindOf, gateOf, gateParts } from '../gate.ts'
 import { WIDTH } from '../gatebox.tsx'
-import { pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
+import { fitParts, pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
 import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
+
+const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 
 // The gate's switch and points, a Client of its own
 function gateBox(u: Week): Seg {
@@ -27,34 +31,54 @@ export function gateWords(u: Week, room = 99) {
   return ways.find((w) => textWidth(w) <= room) || ''
 }
 
-// The week's legend: used, the calendar, then where builds pause and from when they never do, in words that fit `w`
-function legendEntries(u: Week, w: number): TextSeg[][] {
+// The calm line's pace: "2 % ahead", "on pace" or "on pace · 20 % behind"
+const paceWords = (u: Week) => (aheadOf(u) > 0 ? aheadOf(u) + ' % ahead' : 'on pace' + (behindOf(u) ? ' · ' + behindOf(u) + ' % behind' : ''))
+
+// The card's: "16 % ahead", "on pace" or "3 % behind"; '' with no pace line
+const weekPace = (u: Week) => (!u.pace ? '' : behindOf(u) > 0 ? behindOf(u) + ' % behind' : paceWords(u))
+
+const percent = (u: Week, n: number) => (u.estimated ? '≈ ' : '') + n + ' %'
+
+// The names' column, where both % start: 16 wide, down to one space after "5-hour window" before the week drops its pace
+const nameWidth = (u: Week, w: number) => Math.max(14, Math.min(16, w - textWidth(percent(u, u.week) + (u.pace ? ' · ' + weekPace(u) : ''))))
+
+// A line's head: its name in grey, then its % in bold, ≈ before an estimate
+const head = (u: Week, name: string, n: number, col: number): Seg[] => [grey(pad(name, col)), { t: percent(u, n), b: true }]
+
+// "5-hour window   44 % · resets 01:49"
+const windowParts = (u: Week, col: number): Seg[][] =>
+  [head(u, '5-hour window', u.window, col), u.window_resets && u.window_resets !== 'none open' ? [grey('resets ' + u.window_resets)] : []]
+
+// "Week            44 % · 16 % ahead", the pace in the week's tone
+const weekParts = (u: Week, col: number): Seg[][] => [head(u, 'Week', u.week, col), u.pace ? [{ t: weekPace(u), c: weekTone(u) }] : []]
+
+// "┃ calendar 28 % · resets Mon 07:59": the week's reset by its weekday and time, no date ("Mon 12 07:59")
+const calendarParts = (u: Week): Seg[][] => [u.calendar != null ? [{ t: '┃ ', b: true }, grey('calendar ' + u.calendar + ' %')] : [],
+  u.week_resets ? [grey('resets ' + u.week_resets.replace(/^(\w+) \d+ /, '$1 '))] : []]
+
+// "┇ pause 53 % · gate [on] 25 % ▲▼": where builds pause (at 0 points the calendar's ┃ is the mark), then the box;
+// off, "┇ gate [off] 25 % ▲▼ · builds never pause". The words give, the box stays
+function gateSegs(u: Week, w: number): Seg[] {
   const g = gateOf(u)
-  const free = ["no pause in the week's last 12 h", 'no pause in the last 12 h', 'no pause now'].find((t) => textWidth(t) <= w) || 'no pause'
-  const pause = !g.pauses ? []
-    : u.gate_points > 0 ? [[{ t: '┇', c: 'warning' as const }, { t: ' builds pause at ' + g.pause + ' %', c: 'warning' as const }]]
-      : [[{ t: 'builds pause past the calendar', c: 'warning' as const }]]
-  return [[{ t: '━', c: weekTone(u) }, { t: ' used', c: 'inactive' }],
-    ...(u.calendar != null ? [[{ t: '┃', b: true }, { t: ' calendar ' + u.calendar + ' %', c: 'inactive' as const }]] : []),
-    ...(!g.on ? [[{ t: 'gate off: builds never pause', c: 'inactive' as const }]]
-      : u.gate_free ? [[{ t: free, c: 'inactive' as const }]]
-        : [...pause, ...(u.gate_opens ? [[{ t: 'no pause from ' + u.gate_opens, c: 'inactive' as const }]] : [])])]
-}
-
-// The legend's entries three spaces apart, on a second line when they do not fit on one
-function legend(entries: TextSeg[][], w: number) {
-  const rows: TextSeg[][] = [[]]
-  for (const e of entries) {
-    const at = rows[rows.length - 1] || []
-    if (at.length && segsWidth(at) + 3 + segsWidth(e) > w) rows.push([...e])
-    else rows[rows.length - 1] = at.length ? [...at, { t: '   ' }, ...e] : [...e]
+  const mark: TextSeg = g.pauses && !u.gate_points ? { t: '┃ ', b: true } : { t: '┇ ', c: g.pauses ? 'warning' : 'inactive' }
+  if (!g.on) {                                         // "gate " gives before "never pause" does
+    const [lead, words] = ['gate ', ''].map((t) => [t, gateWords(u, w - 2 - textWidth(t) - WIDTH - 2)]).find(([, x]) => x) || ['gate ', '']
+    return [mark, grey(lead || ''), gateBox(u), ...(words ? [grey('· ' + words)] : [])]
   }
-  return rows.map((segs, i) => <Line key={'u-legend' + i} width={w} segs={segs} />)
+  const pause = g.pauses ? 'pause ' + g.pause + ' % · ' : ''
+  const lead = [pause + 'gate ', pause, 'gate '].find((t) => 2 + textWidth(t) + WIDTH <= w) ?? ''
+  return [mark, grey(lead), gateBox(u)]
 }
 
-const paceWords = (u: Week) => {
-  const ahead = aheadOf(u)
-  return ahead > 0 ? ahead + ' % ahead' : 'on pace' + (/behind/.test(u.pace) ? ' · ' + parseInt(u.pace, 10) + ' % behind' : '')
+// While builds wait, when the week is on pace again: "on pace again about Thu 14:20"
+const backParts = (u: Week): Seg[][] => (gateOf(u).waits && u.gate_back ? [[grey('on pace again about ' + u.gate_back)]] : [])
+
+// From when nothing pauses, "no pause from Sun 19:59"; in the week's last 12 h, that nothing pauses, in the words that
+// fit; off, nothing
+function freeParts(u: Week, w: number): Seg[][] {
+  if (!gateOf(u).on) return []
+  if (!u.gate_free) return u.gate_opens ? [[grey('no pause from ' + u.gate_opens)]] : []
+  return [[grey(["no pause in the week's last 12 h", 'no pause in the last 12 h', 'no pause now'].find((t) => textWidth(t) <= w) || 'no pause')]]
 }
 
 // Calm: not ahead of the calendar, and not within two points of where builds pause
@@ -65,27 +89,25 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
   if (!u) {
     return (
       <BoardCard key="usage" width={width}>
-        <Eyebrow key="u-h" width={iw} title="Usage this week" />
+        <Eyebrow key="u-h" width={iw} title="Usage" />
         <Line key="u-none" width={iw} segs={[{ t: 'usage.py gave no numbers yet.', c: 'warning' }]} />
       </BoardCard>
     )
   }
-  const about = u.estimated ? '≈ ' : ''
-  const kv = (key: string, k: string, v: TextSeg[]) => <Line key={key} width={iw} segs={[{ t: k, c: 'inactive' }]} right={v} />
-  const resets = u.window_resets && u.window_resets !== 'none open' ? ' · resets ' + u.window_resets : ''
+  const col = nameWidth(u, iw)
+  const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
   return (
     <BoardCard key="usage" width={width}>
-      <Eyebrow key="u-h" width={iw} title="Usage this week" />
-      <Line key="u-pct" width={iw} segs={[{ t: about + u.week + ' %', b: true }, { t: '  ' }, { t: paceWords(u), c: weekTone(u), b: true }]} />
-      <Painted key="week" columns={iw} draw={{ kind: 'usage', usage: u }} />
-      {legend(legendEntries(u, iw), iw)}
-      <Gap key="u-gap" />
-      {kv('u-resets', 'Resets', [{ t: u.week_resets || '–' }])}
-      <Line key="u-gate" width={iw} segs={[{ t: pad('Gate', 7), c: 'inactive' }, gateBox(u),
-        { t: gateWords(u, iw - 7 - WIDTH - 2), c: u.gate_on === false ? 'inactive' : undefined }]} />
-      <Gap key="u-gap2" />
-      {kv('u-win', '5-hour window', [{ t: about + u.window + ' %', b: true }, { t: resets, c: 'inactive' }])}
+      <Eyebrow key="u-h" width={iw} title="Usage" />
+      <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />
       <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />
+      <Gap key="u-gap" />
+      <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col), iw)} />
+      <Painted key="week" columns={iw} draw={{ kind: 'usage', usage: u, thin: true }} />
+      {line('u-cal', calendarParts(u))}
+      <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
+      {line('u-back', backParts(u))}
+      {line('u-free', freeParts(u, iw))}
     </BoardCard>
   )
 }

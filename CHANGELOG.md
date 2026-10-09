@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.146.1 · 2026-10-10
 
 ### An opened card at the end of My PRs keeps space under it
 - **Fixed** In My PRs, an opened card at the end now has 10 px of the list under it, as at its sides.

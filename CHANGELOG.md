@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.136.4 · 2026-10-09
 
 ### The rule grid's tooltip is never cut by its pane
 - **Fixed** In Settings, the tooltip of a cell on the right of **Effective settings** now shows whole. It was cut

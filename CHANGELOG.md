@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.145.0 · 2026-10-09
 
 ### Start on a ticket: PR Watch plans it and builds it after your Build it
 - **Added** My tickets has **Start** on a To Do ticket nobody is on. PR Watch then starts its own Claude session for

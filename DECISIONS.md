@@ -332,3 +332,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   "handing over" for one with every box ticked and no PR. Both read as something running. Now "no branch" ("drafted"
   when it has a draft) and "ready for PR"; coding, testing and verifying stay. Better words, no legend: a legend
   costs rows on every board.
+- **0.30.0 A click on any card's heading folds the card** (the maintainer, on the dev board, 2026-10-09: "I don't want
+  show/hide I want to be able to click the header of any card and collapse it", then "tell it to the ticketboard
+  session as well"; pr-watch-dev brought it). Only Jira and Sessions folded, by a ▾/▸ button on their title, and the
+  choice lasted until a reload. Now every card folds, Story, Next, Planning, Subtasks, Branches, Acceptance, Jira,
+  Slack, Sessions and the Stories view's card, by a click anywhere on its heading line or the border over it. The
+  card's hit layer says which row was clicked (hit.tsx posts y); fold.ts's `headClick` counts the rows scrolled away,
+  since the layer starts under them (0.28.4). The mark is dim text, not a button, so the whole line is the target and
+  the heading's own buttons keep their clicks. A folded heading keeps a summary. The folds are kept in $.store, as
+  Mark read is, for every session. The ▸ on a subtask row and "▸ N ended" stay: they open rows inside a card, not the
+  card. Checked with real mouse clicks in tmux: a heading folds and opens, its top border too, Mark read and ▼ do not
+  fold, a row lower down does not, a heading whose border is scrolled away folds, and the folds come back after a
+  reload.

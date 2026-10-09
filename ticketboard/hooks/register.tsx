@@ -3,6 +3,7 @@
 // lines.ts lays out, components/ draw. The board's own events are here (validate follows $ within one file); features have theirs.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerFacts } from './facts.ts'
+import { registerFold } from './fold.ts'
 import { registerJira } from './jira.ts'
 import { registerMerges } from './merges.ts'
 import { registerPlanning } from './planning.ts'
@@ -69,9 +70,7 @@ async function tick($: EngineInterface) {
   if (now >= board.nextCheck && !board.inflight) {
     board.nextCheck = now + CHECK_EVERY_MS
     refresh($, true)
-  } else if (board.ticks % LOCAL_EVERY_TICKS === 0 && !board.inflight) {
-    refresh($)
-  }
+  } else if (board.ticks % LOCAL_EVERY_TICKS === 0 && !board.inflight) refresh($)
   board.left = Math.max(0, Math.ceil((board.nextCheck - now) / 1000))
   $.ui.invalidate('ui.render')
 }
@@ -186,6 +185,7 @@ export const register: Register = (on) => {
   registerMerges(on)
   registerStart(on)
   registerScroll(on)
+  registerFold(on)
 
   on('session.start', async ($, e, next) => {
     if (!e.isInteractive || !wire.io) return next(e)

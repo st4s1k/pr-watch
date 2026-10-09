@@ -27,6 +27,11 @@ Earlier tries and why they were dropped: `ticketboard.html` (boxes everywhere: "
   and assignee. The story's links are grouped under Jira's word for them, blockers first, the word said once. Every
   closed ticket folds into the last line. With nothing new the card is one line ("nothing new · 4 open · 1 blocked")
   until its heading opens it.
+- Every card folds (0.30.0). A click anywhere on its heading line folds it to that line, another opens it; a dim ▾
+  (open) or ▸ (folded) before the title says so. No Show or Hide buttons. A button on the heading (Mark read, ▲ ▼)
+  keeps its own click. A folded heading still says what the card holds ("61% · 11 of 18 steps", "2 merged · 1
+  running", "4 open PRs"). Which cards are folded is kept for every session and past a reload; until the person
+  chooses, every card is open but Jira and Sessions, which are one line while nothing in them needs the person.
 - Fix from the mockup: a subtask with an open PR has Hand over ✓ (the mockup showed ○ next to "PR #152 opened").
 - Colours from Claude Code's theme, one meaning each on every card: blue doing, amber waiting, red blocked or
   failed, green done, dim closed and the rest. Nothing moves unless something runs.
@@ -73,7 +78,7 @@ and Jira cache in the temp folder).
   the board, with three buttons: Cancel / Show the board only / Start the workflow. Start renames the session first,
   then runs `/ticket-workflow start KEY`, and shows the story, or "Starting KEY" until its export is saved.
 - The Sessions card is one line while no conversation goes on ("14 on this Mac · 2 busy"). Its heading opens and
-  shuts it, as the Jira card's does, and the board keeps the choice until it reloads. Open, it shows six sessions at a time, with ▲ ▼ and "1–6 of 14" in its title, and folds the ended
+  shuts it, as every card's does. Open, it shows six sessions at a time, with ▲ ▼ and "1–6 of 14" in its title, and folds the ended
   conversations into "▸ N ended". As devboard's lists: a click in it selects it (blue edge), then the wheel over it and
   the arrow and page keys move it; a click anywhere else (another card, a gap, a margin), another button or Escape lets
   it go.

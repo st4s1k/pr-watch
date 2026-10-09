@@ -3,7 +3,7 @@
 import type { Step, StepState, Subtask, Tone } from '../model.ts'
 import { chipsWidth, detailSegs, prBtn, prDetails, rowId, stateParts } from './prs.ts'
 import { STEP_MARK } from './story.ts'
-import { card, fit, label, pad, spin, spread, T, tone, widthOf, wrap, type CardNode, type Row, type Seg } from './text.ts'
+import { card, fit, heading, label, mark, pad, spin, spread, T, tone, widthOf, wrap, type CardNode, type Row, type Seg } from './text.ts'
 
 const SEG: Record<StepState, [string, Tone | null]> = { done: ['━', 'green'], now: ['━', 'blue'], failed: ['━', 'red'], todo: ['─', null] }   // thin, as devboard's
 
@@ -17,7 +17,14 @@ function trackSegs(steps: Step[], w: number): Seg[] {
   return segs
 }
 
-export function subtasksCard(subs: Subtask[], w: number, opened: string[]): CardNode {
+// Folded, the heading says how many are in each group, in the story legend's order: "2 merged · 1 running · 4 to do"
+const GROUPS = ['needs you', 'running', 'waiting', 'blocked', 'approved', 'merged', 'to do']
+export function subtasksCard(subs: Subtask[], w: number, opened: string[], open = true): CardNode {
+  if (!open) {
+    const n = (g: string) => subs.filter((s) => s.group === g).length
+    const counts = GROUPS.filter((g) => n(g)).map((g) => `${n(g)} ${g}`).join(' · ')
+    return card('subtasks', [{ key: 'sub-h', segs: spread([T(' '), ...heading('Subtasks', false)], [T(fit(counts, w - 13), { d: true })], w) }])
+  }
   const rows: Row[] = []
   const segW = w >= 86 ? 2 : 1
   const trackW = 6 * segW + 5
@@ -28,7 +35,7 @@ export function subtasksCard(subs: Subtask[], w: number, opened: string[]): Card
   const titleW = Math.max(8, w - fixed)
   rows.push({
     key: 'sub-h',
-    segs: [T('   '), label('Subtask', 12 + titleW), label('Progress', trackW + 8), label('State', 2 + wordW + 2 + detailW)],
+    segs: [T(' '), mark(true), label('Subtask', 12 + titleW), label('Progress', trackW + 8), label('State', 2 + wordW + 2 + detailW)],
   })
   subs.forEach((s, i) => {
     const id = rowId(s)

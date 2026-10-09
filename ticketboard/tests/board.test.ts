@@ -26,7 +26,7 @@ test('two active subtasks carry the edge, the others none', () => {
 test('the branches card: a tree per repo from its default branch, every repo named when there are several, other stories dim', () => {
   const rows = cardOf(board(BOARD, 95, []), 'stack')
   const lines = rows.map((r) => said(r).replace(/ {2,}.*$/, '').trimEnd())
-  expect(lines[0]).toBe('Branches')
+  expect(lines[0]).toBe('▾ Branches')
   expect(lines).toContain('⎇ acme-platform · main')                         // another repo: named
   expect(lines).toContain('⎇ acme-invoices · main')                         // this repo too, as there are two
   expect(rows.find((r) => r.key === 'stack-acme-invoices · main')?.segs.at(-1)).toEqual({ t: 'main', b: true, c: 'blue' })   // the default branch in blue
@@ -61,8 +61,8 @@ test('PR numbers carry a dot in their colour; Needs you lists the PRs to act on,
   const dotBefore = (r: Row | undefined, key: string) => r?.segs[r.segs.findIndex((x) => 'btn' in x && x.btn.key === key) - 1]
   expect(dotBefore(find(rows, 'sub-ABC-102'), 'pr-152')).toEqual({ t: '•', c: 'red' })
   expect(dotBefore(find(rows, 'sub-ABC-101'), 'pr-353')).toEqual({ t: '•', c: 'green' })
-  expect(said(find(rows, 'needs')).trimEnd()).toBe('Needs you  #152 2 comments')
-  expect(said(find(rows, 'approved')).trimEnd()).toBe('Approved   #353')
+  expect(said(find(rows, 'needs')).trimEnd()).toBe('▾ Needs you  #152 2 comments')
+  expect(said(find(rows, 'approved')).trimEnd()).toBe('  Approved   #353')
   expect(said(find(rows, 'ABC-102-pr-152')).trimEnd()).toMatch(/^ {3}├─ #152 +Publish revision[^ ]* .* +2 comments · CI running · 1 optional check failed$/)
 })
 
@@ -94,7 +94,7 @@ test('a long AC range keeps a gap before its text', () => {
 test('acceptance is grouped by state, not one mark per AC', () => {
   const acs = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('acc-')).map(said)
   expect(acs.length).toBe(3)
-  expect(acs[0]).toMatch(/^Acceptance +5 drafted · 1 waiting$/)
+  expect(acs[0]).toMatch(/^▾ Acceptance +5 drafted · 1 waiting$/)
   const g = (state: string, acs: string): AccGroup => ({ state, acs, mark: '', tone: 'dim' as Tone, what: '', need: '' })
   expect(accSummary({ total: 6, met: 0, groups: [g('review', 'AC 1–6')] })).toBe('6 in review')
   expect(accSummary({ total: 7, met: 5, groups: [g('met', 'AC 1–4, 7'), g('loose', 'AC 5–6')] })).toBe('5 met · 2 untracked')

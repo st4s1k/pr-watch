@@ -208,7 +208,7 @@ test('Refresh in the stories view reads again and says so while it reads', async
   await hasNot(ui, ' refreshing')
   await has(ui, /acme-invoices · branches and story folders/)
   const reading = board({ ...BOARD, stories: [] } as never, 95, [], '', { view: 'stories', checking: true })
-  expect(said(allRows(reading)[0])).toMatch(/^Stories +refreshing$/)          // while it reads
+  expect(said(allRows(reading)[0])).toMatch(/^▾ Stories +refreshing$/)          // while it reads
   expect(allRows(reading).at(-1)!.segs.some((s) => 'paint' in s)).toBe(true)    // and a spinner after Refresh
 })
 

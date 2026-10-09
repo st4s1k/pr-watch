@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A conflict pass no longer reads back its own comment
+- **Fixed** Errors no longer shows a refused step after a conflict pass posts its suggestions. The pass read the
+  PR's last comment with `gh api` to check it went whole. Its list has no `gh`, so Errors asked you to send the step
+  to whoever keeps PR Watch. Now `conflict-end` prints the comment's link and says it holds the whole file, so the
+  pass has nothing to read back.
+- **Fixed** `conflict-end` says "the earlier one deleted" only when that delete worked.
+
 ## v1.133.0 · 2026-10-09
 
 ### The Everyone rule's note stays inside its row

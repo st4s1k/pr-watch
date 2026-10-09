@@ -10,22 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
-   *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
-   items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
-   available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
-   bug build, but the tool build queue should occupy dev tools height + the same selector". Where:
-   devboard/hooks/lists.ts QUEUE_ROWS (4 for all three), components/QueueList.tsx, ToolsFold.tsx. Expected: Queue,
-   Bugs and Tools each have a Select in their title line, before ▲ ▼ (`4 ▾`, the board's own dropdown as in the
-   runner settings lines): 4, 6, 8, 10, all; Queue and Bugs start at 4. Tools has one more choice, "fit", and starts
-   there: as many rows as its In flight card beside it is tall, less its title line, never fewer than 4; narrow (one
-   over the other) fit is 4. No blank rows: a card is as tall as its items. ▲ ▼ show only when items are hidden; the
-   scroll (clampTop, the wheel, the keys) uses the chosen count. The pick is kept across board reloads ($.state).
-   Agreed text: "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]". Tests: fit beside an 8-line In flight
-   shows 7 rows and no ▲ ▼ with 6 items; 6 on Queue shows 6 and scrolls by them; narrow fit shows 4; the pick
-   survives a reload.
-
-2. **A runner stopped after its item stays stopped when the runners restart on new files.** *(S · bug)* Pinned:
+1. **A runner stopped after its item stays stopped when the runners restart on new files.** *(S · bug)* Pinned:
    first. On 2026-10-09 at about 02:10 the bug and tools runners were stopped after their items (`run-queue.sh
    stop-bugs`, `stop-tools`): the maintainer wanted only the build runner overnight. At 02:13 the tools runner merged
    runner files and asked for the restart (toolsland.ts goesLive, restart.ts restart): both runners still had their
@@ -38,7 +23,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests (control.test.mjs): a runner with its STOP file before the restart is not marked and restartWait() never
    starts it; one without is restarted as now.
 
-3. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
+2. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
    On 2026-10-09 the board drew In flight over Bugs in flight in the left column, and Queue beside Bugs in a row of
    their own under everything; the maintainer: "can you put build queue under the build in flight and bug queue under
    bug in flight", and "yes" to the mockup (~/Workspace/pr-watch-tools/mockups/queues-under-flight-140.txt, git-ignored; made from the live board at 140
@@ -526,3 +511,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   Released's title shortens to "1 new · 1–6 of 20", then to "1–6 of 20", so where you are in the list stays readable.
   The narrow board is one column as before, 3 releases at a time. The board reloads by itself (devboard 1.14.3); nothing
   waits for the runners' restart.
+- **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.** *(M ·
+  feature)* 1b647bb: Queue, Bugs and the dev tools' Queue each have a dropdown in their title line, before ▲ ▼: "QUEUE
+  10 waiting 4 ▾ [ ▲ ] [ ▼ ]". The choices are 4, 6, 8, 10 or all; Queue and Bugs start at 4. The dev tools' Queue has
+  one more choice, "fit", and starts there: it shows as many items as its In flight card beside it is tall, less the
+  title line, never fewer than 4, and 4 when the two cards are one over the other. A card is as tall as what it shows,
+  with no blank rows, so Queue and Bugs now each end at their own height. ▲ ▼ show only when items are hidden, and they,
+  the wheel and the keys move by the number shown. The dropdown opens where it is, as the runner settings dropdowns do.
+  A click on a card's title or edge still selects the list. The pick is kept when the board reloads. The board is
+  version 1.15.0 and reloads by itself; nothing waits for a runner restart.

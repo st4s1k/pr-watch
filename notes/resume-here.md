@@ -16,6 +16,114 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Hand-over, 2026-10-09 23:30 (pr-watch session c7cdd110, moving from Terminal.app to Ghostty)
+
+- #194 (API-4424, trading) pushed at 13:13 as 8a668da; its merge waits for an approval.
+- Settled and written: DECISIONS "Auto-push needs no dev session" (8f855034, 66525229); ticket-workflow's rule "With a
+  PR's Auto-push on, PR Watch's word to push is the user's yes"; the runner prompt's create-skill / update-skill line
+  (f1edf72, tools).
+- Queued from here today, all applied to WORK.md: ack names the comment (bug), push-is-your-yes, rowhover (B, and
+  one-line rows), flowrow (300 px), writing-std-sources, own-fixer with pr-fix, rulegrid-tip (bug), and My tickets
+  parts 1–4 (spec specs/mytickets.md, picture specs/mytickets-design.png). By 23:30 own-fixer and My tickets part 1
+  shipped; Start on a ticket parts 2–4 (the guard, the claim, Start and Build it) are out in v1.143.0–v1.145.0, part 5
+  (a story's subtasks in order) is next; Plan/Build/Ready and Your instructions after it.
+- My tickets came from a debate (a critic and a rival designer, both forks) after the maintainer's "I'll leave it up
+  to you". The maintainer has the picture, not yet an answer on two picks: the one Jira move (To Do to In Progress
+  when the build starts), and ticket-workflow only as rules or as their own session, never PR Watch's driver.
+- Ghostty 1.3.1 installed (brew cask); the maintainer resumes with `claude --continue` there.
+
+## Hand-over, 2026-10-09 ~14:30 (look session: flow, card, lock comment)
+
+Queued (all with the maintainer's yes):
+- Bugs lane, inbox/bugs/06-mineflow-stepper.item, spec specs/mineflow-stepper.md, picture
+  specs/mineflow-stepper-accepted.png: My PRs' flow as a stepper, switches in one row joined end to end, names only
+  under them ("no need for those hints under the names, make the names hoverable as tooltips"), the "?" words on hover.
+- Queue, inbox/01-mycard-parts.item (M · feature, place 1), spec specs/mycard-parts.md, picture
+  specs/mycard-parts-accepted.png (right column): opened card in named parts (Open, Session, Checks, Merge, Review) in
+  a muted left column, split by space, on its own darker flat surface, a › on every row, the check's name its link.
+  inbox/02-what-it-did.item got one line: its "✓ Reviewed" line sits last in the Review part.
+
+- Queue, inbox/01-lockbody-log.item (M · feature, next after the card build), spec specs/lockbody-log.md, picture
+  specs/lockbody-accepted.png (column I): the review's lock on GitHub shows a mermaid gantt of the steps and each
+  step's log newest first, 8 lines then "N older actions" folded, never "and N more" ("let's try I").
+- The card item started building at 14:24.
+
+Settled since: the lock item's spec and inbox file now say the heading (short title, state in normal text, small
+"Updated …" under it), log "J" (short lines, search cut to its first term with the whole on hover, why as a small
+italic line under), then the time small italic top right above the title and the state line coloured; the maintainer:
+"lgtm" to specs/lockbody-accepted.png.
+- Tried by hand on billing #92's finished lock (review 48076, body built by scratchpad pr92/build.py from the pass's
+  log; old body saved as pr92/old-48076.md). Seen on GitHub: the mermaid chart grey and unreadable (needs an init
+  line with theme colours, tickInterval 1minute); each log line had a blank line under it (GitHub comments turn every
+  newline into a break: join lines with a newline, not "<br>\n"). Fixed and re-posted; then "bookkeeping notes are redundant":
+  bookkeeping dropped (not listed, not counted), re-posted. All three written into specs/lockbody-log.md and the
+  inbox item; the build script is copied at mockups/lockbody/pr92-build.py.
+Then task lists tried on #92 (scratchpad pr92/new-tasks.md, now on the PR): "don't like it, not neat, not slick, not
+  modern, not harmonious". New table shapes from #92's real data: mockups/lockbody/gen7.py (N1 status table + every
+  action in one table, recommended; N2 heading + table per step; N3 one line of steps + one table; no chart).
+  GitHub docs read (subagent): usable in a review body: alerts (top level only), tables with `---:` right-aligned
+  time, <details open>, math in backtick form $`…`$, full SHA autolinks, <sup>; task lists race the minute edits.
+Then "the table can be gynormous" and "what's up with the links, I don't need em": O1 in mockups/lockbody/gen8.py
+  (steps table; then a fold per step with one row per kind: Read, Searched, Checked with why, Posted; no links,
+  plain names; @ must not mention anyone).
+Then "can we rethink the approach instead of building on a broken concept?" and "I liked the progress bar". The
+  lock item was applied to WORK.md (5ad29507) and its build STARTED 15:25 (it drops the progress bar: now ruled out).
+  "stop it": run-queue.sh stop-all now at 15:28 (waited for a push), inbox/remove-lockbody-log.txt drops the item,
+  a background wait runs run-queue.sh start once pr-watch-stop ends ("let it work on something else for now"). The
+  bug runner's stepper build (started 15:27) restarts from scratch. Item text kept at parked/lockbody-log.item.
+  Three-answer mockup: mockups/lockbody/gen9.py. Then the maintainer: "I want to be able to communicate the AI
+  algorithm and thinking for the author, for transparency" -> agreed concept: the lock shows the review's own
+  questions for the change (from the ticket and the diff), each with ✅/❌/⏳ and a one-line answer, the bar, a fixed
+  "How this review works" fold. Needs the pr-review skill to record its questions and answers (not rebuilt from
+  actions). Mockup from #92's real rounds: mockups/lockbody/gen10.py; posted by hand on #92 (review 48076, body
+  scratchpad pr92/new-qa.md; the questions were written by Claude from the tickets and the rounds' comments, two
+  answers not backed by the review: told the maintainer, restore offered with pr92/old-48076.md). The time: italic,
+  right, NORMAL size ("don't make the time sub, too small").
+  Then "is that an exhaustive list?" -> no: the comment gets three parts: Checked on purpose (questions with source:
+  AC n, ticket, the change, always), Searched broadly (every changed file and line, what it found), Not checked (the
+  review's limits). Mockup mockups/lockbody/gen11.py (questions and limits written by Claude for the mockup).
+  Waiting for the maintainer's word; then a spec (pr-review skill: questions at step 2 from the ticket, more at step 3
+  from the diff, answered at step 4; lock shows them). #92 now carries the three-part version (pr92/new-3parts.md),
+  the maintainer asked for it; two answers checked against 060e7bb's code first (config, poller shape).
+  Then: title, bar under it, the time under that (italic, left, normal size), everything else in one fold "What the
+  review checked · 8 questions, 18 files, its limits" (pr92/new-folded.md, posted). "something like that":
+  QUEUED inbox/02-lockqa.item (L · feature, place 2), spec specs/lockqa.md, accepted specs/lockqa-accepted.png/.md.
+  Waiting for the maintainer: nothing. #92 is merged; its lock keeps the hand-made body. Proposed concept: the lock answers three things only: can I merge
+  (headline + the emoji progress bar), what it covered (files read of changed, criteria checked, CI, earlier threads),
+  what it found (comments posted); the per-action trace leaves GitHub (dashboard's What it did panel keeps it).
+Superseded: yes to O1; then rewrite specs/lockbody-log.md and the inbox item (chart likely out),
+  post it on #92 for a look (old bodies: pr92/old-48076.md, new-48076-v3.md).
+
+## Hand-over, 2026-10-09 13:55 (pr-watch-dev session, cleared after this)
+
+Waiting for the maintainer: nothing. Queued at 14:00 (build queue, first after Merged today):
+- "What the review did" (option A of mockups/reviewdid/): a finished review's card shows one line, "✓ Reviewed in
+  6 min · 6 steps · 61 actions" with "What it did" at the right; it opens a panel over the page as Logs does
+  (picked D in mockups/whatitdid3/whatitdid3.png: the steps on the left, never scrolling away; the picked step's
+  every row on the right, its own scroll; nothing cut, no "N more", bookkeeping rows faint, each row with its why and
+  ×N; ↑ ↓ pick; opens on the first step with rows). Replaces the card's
+  six step lines and the 4-column table ("I still hate this"). Live view while a review runs stays. The panel grows to
+  the window's height. The item is inbox/01-what-it-did.item until the runner's next apply.
+
+Settled today (queued or done):
+- Gate: switched off at 11:10 (not by Claude); the maintainer keeps it off: "it's friday, let's ship as much as
+  possible today". Warn before the weekend if the week runs low (63 % at 13:00, reset Mon 08:00).
+- PR Watch build queue: "A PR row shows no steps; its review's result joins the review line" (built 12:29–13:09);
+  "Merged today is the last part of My PRs' band" (building 13:09); "One dropdown of our own replaces every native
+  select and type-ahead list" (L · feature, next; the word picker bug fix shipped as a stopgap, v1.132.5). Move-outs
+  stay after it ("it's invisible").
+- Bugs: Pulse "‹ Dashboard" + ⌘1; the header stays one row while a check runs. Test-failure bugs sort last (groom.py
+  rank, tools 11cd7c7; DECISIONS 91817a9f).
+- On main, ships with the next release: the conflict comment's "_pr-watch, for head … on main …_" footer removed
+  (78c2d319; DECISIONS: nothing posted on GitHub names the app).
+- DECISIONS: no PR row draws the stage line since look A (327a22c3).
+- Tools: restart fix shipped (47b28cf: a stopped runner stays stopped); "Each queue sits under its own In flight" in
+  its check at 13:28; queued: hit-layer bug for scrolled panes (a6ac6ff), then "One In flight view and one queue view
+  for build, bugs and tools" with lanes as definition objects (9f924f7, bc8791e). Usage card spacing done by hand
+  (efde5e7, live).
+- Ticket board session (ticket-board-cc): told it the devboard hit-layer fix is queued and create-mod has the lesson;
+  promised to tell it if devboard's fix ends up different from theirs (ticketboard 0.28.4).
+
 ## Hand-over, 2026-10-09 00:05 (pr-watch-dev session)
 
 In flight:
@@ -429,3 +537,9 @@ writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.10
 
 - Committed as 371a2de5 on `rules-four-groups` in `../pr-watch-dev` (not pushed: the runner checks, pushes and
   releases it). Nothing of it is left in flight.
+
+## Build done, 2026-10-09 (runner build session: "One look across the app", part 5 of 5)
+
+- Committed as f741245b on `one-look-sections-rows-switches` in `../pr-watch-dev` (not pushed: the runner checks,
+  pushes and releases it). The item left the queue; In progress says next: "Long bands fold to one-line rows by
+  themselves." Nothing of it is left in flight. Not run: the new test and the suite (the tests job runs them).

@@ -288,18 +288,21 @@ class Built(Loop):
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".tools-land.lock")))  # let go
 
     def test_runner_files_restart_every_runner_that_runs_and_the_item_is_live_once_they_did(self):
+        # STOP-tools, pressed by the fake claude, is there before the restart: the tools runner stays stopped
         write(self.env["TMUX_ALIVE"], "pr-watch-queue\npr-watch-tools-runner\n")
         self.plan("build runner/new.py")
         self.loop()
         state = os.path.join(self.t, "state")
         self.assertIn("new-session -d -s pr-watch-restart LANE= " + self.t + "/run-queue.sh restart-wait", self.tmux())
-        for name in ("STOP", ".restart-pr-watch-queue", ".restart-pr-watch-tools-runner"):
+        for name in ("STOP", ".restart-pr-watch-queue"):
             self.assertTrue(os.path.exists(os.path.join(state, name)), name)
         self.assertFalse(os.path.exists(os.path.join(state, "STOP-bugs")))                   # not running: left as it is
+        self.assertFalse(os.path.exists(os.path.join(state, ".restart-pr-watch-tools-runner")))  # stopped: stays so
         self.assertEqual((self.flight()["stage"], self.flight()["note"]), ("live", "waits for the runners' restart, each after its item"))
-        self.assertIn("[tools]   restart: the runners start again", self.log())
-        for m in (".restart-pr-watch-queue", ".restart-pr-watch-tools-runner"):              # restarted: live at the next
-            os.remove(os.path.join(state, m))                                                # pass (its gate closed here)
+        self.assertIn("[tools]   restart on the new files (restarts after its item: pr-watch-queue · stays stopped: "
+                      "pr-watch-tools-runner)\n", self.log())
+        os.remove(os.path.join(state, ".restart-pr-watch-queue"))                            # restarted: live at the next
+                                                                                             # pass (its gate closed here)
         self.loop(GATE_RC="1", GATE_STOP=self.env["STOP_FILE"])
         self.assertEqual(self.flight()["stage"], "done")
 

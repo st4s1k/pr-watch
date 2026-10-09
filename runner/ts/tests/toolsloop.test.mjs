@@ -2,7 +2,8 @@
 // fresh worktree on its own branch, then landed (toolsland.ts); a parked item's branch name never taken again; a
 // session that asks or did not finish parks; one cut off is built afresh later, not a try; no worktree stops; an empty
 // queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move, one
-// built in parts; work.md groomed before each item; a STOP-tools while paused ends it before its item. The bash side:
+// built in parts; work.md groomed before each item; a STOP-tools while paused ends it before its item; a live item
+// settled before STOP-tools ends it. The bash side:
 // devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -14,12 +15,13 @@ import { toolsKit, WT } from './toolskit.mjs'
 
 const ITEM = 'First item.'
 
-test('STOP-tools ends the loop at its top, the file gone', async () => {
+test('STOP-tools ends the loop at its top, the file gone, a live item settled first', async () => {
   const w = toolsKit()
   w.stopping = true
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.said, ["started: work.md's queue, one item at a time", 'stopped (STOP-tools file)'])
   assert.deepEqual(w.steps, ['unstop'])
+  assert.deepEqual(w.flights, ['done --if live --note the runners restarted on it'])   // stopped, it settles no more
 })
 
 test('an item built in a fresh worktree on its branch by one session, then landed; then the next look', async () => {

@@ -3851,6 +3851,54 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(widths), [first], "a removed group's name no longer sets it")
         self.assertEqual(page.errors(), [])
 
+    def test_a_rules_author_word_opens_its_list_as_wide_as_its_widest_name(self):
+        """The maintainer: "dropdowns for the rules cut off names, should be to the width of the widest name". The app's
+        WebKit draws a datalist as wide as its field, and the author word ("PRs by mia") was only as wide as "mia". Now,
+        while it is edited, its box is as wide as its widest choice and the list's arrow, at most its line; closed, the
+        word keeps its own width. On a phone a rule's settings wrap one by one, so its line, and the box, stay in the row
+        (" · approval …" held its space inside, so the settings never broke apart and ran past the row)."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        name, long = "backend-release-owners", "everyone-who-reviews-the-mobile-apps-each-week"   # a group's, as a login's
+        box.edit_config(lambda c: c.update(groups={name: ["mia"], long: ["bo"]},
+                                           rules=[{"author": "mia", "review_level": "comments"}]))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.querySelector('#ruleRows .ruleline [data-q=who]')")
+        self.section(page, "repos")
+        who = "document.querySelector('#ruleRows .ruleline [data-q=who]')"
+        box_of = f"(r => [r.left, r.right, r.width].map(Math.round))({who}.closest('.wp').getBoundingClientRect())"
+        line_of = f"(r => [r.left, r.right, r.width].map(Math.round))({who}.closest('.rr-s').getBoundingClientRect())"
+        # a name laid out in the word's own font, beside it and unseen: how wide the list must be to show it whole
+        laid = ("(text => { const s = document.createElement('span'), wp = %s.closest('.wp');"
+                " s.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'; s.textContent = text;"
+                " wp.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })" % who)
+        closed = page.js(box_of)
+        self.assertLess(closed[2], page.js(f"{laid}({json.dumps(name)})"), "closed, the word is as wide as 'mia'")
+        page.js(f"{who}.focus(); 0")
+        self.assertEqual(page.js(f"{who}.getAttribute('list')"), "ruleAuthors")
+        field = page.js(f"{who}.getBoundingClientRect().width")
+        self.assertGreaterEqual(field + 1, page.js(f"{laid}({json.dumps(name)})") + 20, "a 22-letter name shows whole")
+        self.assertGreaterEqual(field + 1, page.js(f"{laid}({json.dumps(long)})") + 20, "the widest one sets it")
+        page.js(f"{who}.blur(); 0")
+        self.assertEqual(page.js(box_of), closed, "closed again, the word keeps its width")
+        self.assertIsNone(page.js(f"{who}.getAttribute('list')"))
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+        page.js("new Promise(done => { const wait = () => innerWidth === 320"
+                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        inside = ("[...document.querySelectorAll('.rulesf .rr-row')].every(row => [...row.querySelectorAll('.rr-s *')]"
+                  ".every(e => e.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1))")
+        self.assertTrue(page.js(inside), "on a phone, every rule's settings wrap inside its row")
+        page.js(f"{who}.focus(); 0")
+        self.assertTrue(page.js(inside), "and the opened word stays in it")
+        opened, line = page.js(box_of), page.js(line_of)
+        self.assertLess(line[2], page.js(f"{laid}({json.dumps(long)})"), "the widest name is wider than a phone's line")
+        self.assertLessEqual(abs(opened[2] - line[2]), 1, "a phone's line caps it: it takes the whole line")
+        self.assertLessEqual(abs(opened[0] - line[0]), 1)
+        self.assertLessEqual(opened[1], line[1] + 1)
+        self.assertEqual(page.errors(), [])
+
     def test_settings_check_as_you_type_says_what_save_says(self):
         """The page checks as you type with its own few lines, Save with the server's; both read the same rules, and
         the same value must get the same answer. Each value goes into its field, then the form goes to the server as
@@ -7907,7 +7955,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox a').getAttribute('href')"),
                          f"/setup?t={self.token}")
         page = self.page()
-        page.js(f"window.lookError = {json.dumps(login)}; renderVersion = (plain => function () {{ state.update ="
+        page.js(f"window.lookError = {json.dumps(name)}; renderVersion = (plain => function () {{ state.update ="
                 " Object.assign({}, state.update, {app: true, error: window.lookError}); plain(); })(renderVersion);"
                 " renderVersion(); showWhatsNew(); 0")
         page.wait(opened)

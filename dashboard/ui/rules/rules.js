@@ -46,7 +46,7 @@ const rulesList = (() => {
       + `<span class="rr-verb">${verb(level)}</span> `
       + wordPick.select({q: "review_level", value: level, label: "How these PRs are reviewed",
         choices: [["", dflt("review_level", defaults.review_level)], ...LEVELS]})
-      + SWITCHES.map(key => `<span class="rr-opt" data-opt="${key}"> · ${esc(RULE_PAGE.words[key][0])} ${pick(key, tri(key))}</span>`).join("")
+      + SWITCHES.map(key => ` <span class="rr-opt" data-opt="${key}">· ${esc(RULE_PAGE.words[key][0])} ${pick(key, tri(key))}</span>`).join("")
       + `<span class="rr-found"></span></span>`
       + `<button type="button" class="rr-x" data-drop aria-label="Remove this rule" title="Remove this rule">${ICON.x}</button></div>`;
   }

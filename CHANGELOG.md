@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A rule's author list shows each name whole
+
+- **Fixed** In Settings › Repos & rules, the list that opens under a rule's author now shows each login and group
+  whole. Before, the list was only as wide as the word, so a long name like "backend-release-owners" was cut.
+- **Changed** While you type an author, its box is as wide as the longest name in the list. In a narrow window it
+  takes at most the whole line. When you leave it, the word is as wide as before.
+- **Fixed** In a narrow window, a rule's settings now wrap one by one inside the row. Before, "· approval … ·
+  conflicts … · checks …" stayed on one line and ran past the edge.
+
 ## v1.132.4 · 2026-10-09
 
 ### My PRs becomes a plugin, part 1: the red line, the ticket's criteria, the text pass and Auto-fix

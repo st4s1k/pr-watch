@@ -3,8 +3,11 @@ trial-merges each open PR into main in pr-watch's own clone (no Claude); only a 
 posts one PR comment (yours: kept for the My PRs card). Against a local bare remote, the fake gh and the fake claude."""
 import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -69,10 +72,11 @@ class Conflicts(unittest.TestCase):
         return json.loads(self.box.state_file(os.path.join("conflicts", "api.json")) or "{}").get(str(number)) or {}
 
     def ended(self, count):
-        """Waits for the count-th conflict pass to be over (its conflict-end)."""
+        """Waits for the count-th conflict pass to be over (its conflict-end); what conflict-end answered."""
         done = lambda: [line for line in self.box.lines("claude.log") if line.get("step") == "conflict-end"]
         self.assertTrue(self.box.wait_for(lambda: len(done()) >= count, timeout=30), self.box.lines("claude.log"))
         self.assertEqual(done()[count - 1]["rc"], 0, done()[count - 1])
+        return done()[count - 1]["out"]
 
     def test_a_conflict_gets_one_pass_and_one_comment_replaced_when_it_changes_and_deleted_when_gone(self):
         before = (self.box.git(self.mine, "rev-parse", "HEAD"), self.box.git(self.mine, "worktree", "list"))
@@ -85,7 +89,9 @@ class Conflicts(unittest.TestCase):
         self.assertIn("conflict-start api 230", prompt)
         tools = started[started.index("--allowedTools") + 1:]
         self.assertFalse([tool for tool in tools if tool.startswith(("Bash(gh", "Bash(git"))], tools)
-        self.ended(1)
+        answer = self.ended(1)
+        self.assertIn(f"/acme/api/pull/230#issuecomment-{self.record()['comment']['id']}, the whole file", answer,
+                      "conflict-end gives the comment's link: the session has nothing to read back")
         [post] = self.posts()
         body = post["fields"]["body"]
         self.assertTrue(body.startswith(MARKER), body)
@@ -124,7 +130,7 @@ class Conflicts(unittest.TestCase):
         self.cycle()
         self.box.push_to("acme/api", {"other.txt": "main\n"}, "Other on main (#12)")
         self.cycle()
-        self.ended(1)
+        self.assertIn("suggestions kept on the My PRs card, the whole file", self.ended(1))
         self.assertEqual(self.posts(199), [], "nothing on GitHub")
         kept = self.record(199)["suggested"]
         self.assertEqual((kept["head"], kept["files"]), (head, ["other.txt"]))
@@ -161,6 +167,59 @@ class Conflicts(unittest.TestCase):
         self.assertIn("review: no conflict pass (off)", event)
         self.assertEqual((self.started(), self.posts()), ([], []))
         self.assertEqual(json.loads(self.box.state_file("background/queue.json") or "[]"), [])
+
+
+class Session(unittest.TestCase):
+    """The pass trusts conflict-end's answer: don't-ask mode refuses a gh read of the comment (Errors filed one as a
+    gap in the list, 2026-10-09). Step 3 says there is nothing to read back, the answer names the comment's link, and
+    the list stays without gh."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(REPO, "bin"))
+        import background
+        import conflicts
+        self.background, self.conflicts = background, conflicts
+        self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "lena"}
+
+    def step3(self, private):
+        text = self.conflicts.prompt({}, self.repo, 230, "s1", "pr-watch-api-230", "/own", private, 10, 5, "/bin")
+        return next(line for line in text.splitlines() if line.startswith("3. Run "))
+
+    def test_step_3_says_there_is_nothing_to_read_back(self):
+        self.assertIn("(it posts the file unchanged as one PR comment and prints its link). There is nothing to read "
+                      "back.", self.step3(False))
+        self.assertIn("(it keeps the file unchanged on the My PRs card). There is nothing to read back.",
+                      self.step3(True))
+
+    def test_the_list_has_no_gh(self):
+        tools = self.conflicts.allowed_tools("/own", self.background.spelled, "/bin")
+        self.assertEqual([tool for tool in tools if tool.startswith("Bash(")],
+                         ["Bash(/bin/watch-prs.py conflict-start *)", "Bash(/bin/watch-prs.py conflict-end *)"])
+
+    def end(self, deleting):
+        """end() on a team PR whose earlier comment 5 is there, gh swapped: deleting(comment id) runs for the delete."""
+        own = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, own)
+        with open(os.path.join(own, self.conflicts.FILE_NAME), "w") as out:
+            out.write("## a.py\nPR: x\nmain: y\nSuggested resolution:\n```\nboth\n```")
+        link = "https://github.com/acme/api/pull/230#issuecomment-6"
+        conflicts, prwatch = self.conflicts, self.conflicts.prwatch
+        with mock.patch.object(conflicts, "record", return_value={"files": ["a.py"], "head": "h1", "main": "m1"}), \
+                mock.patch.object(conflicts, "update"), mock.patch.object(conflicts, "earlier", return_value=[5]), \
+                mock.patch.object(conflicts, "delete_comment", side_effect=lambda repo, one: deleting(one)), \
+                mock.patch.object(prwatch, "login_problem", return_value=None), \
+                mock.patch.object(prwatch, "log_action"), \
+                mock.patch.object(prwatch, "gh", return_value={"id": 6, "html_url": link}):
+            return conflicts.end({"state_dir": own}, self.repo, 230, own, False)
+
+    def test_the_answer_names_the_comments_link_and_a_delete_only_when_it_worked(self):
+        posted = ("suggestions posted as one PR comment: https://github.com/acme/api/pull/230#issuecomment-6, "
+                  "the whole file")
+        self.assertEqual(self.end(lambda one: None), (0, posted + ", the earlier one deleted"))
+
+        def refused(one):
+            raise RuntimeError("HTTP 404: Not Found")
+        self.assertEqual(self.end(refused), (0, posted), "a delete that failed is not said")
 
 
 class Settings(unittest.TestCase):

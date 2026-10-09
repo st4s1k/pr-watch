@@ -278,7 +278,7 @@ since the PR's base, and the conflict hunks of the merge. Read more of the repo 
 2. Write {file} with the Write tool: for each conflicting file a line "## <path>", then one line "PR:" (what the PR \
 changes there), one line "main:" (what main changed), then "Suggested resolution:" and a short code block of the \
 resolved lines. Plain words; suggestions only, the author decides. No other text.
-3. Run {watch} conflict-end {repo} {pr} {session} ({where}).
+3. Run {watch} conflict-end {repo} {pr} {session} ({where}). There is nothing to read back.
 To stop early: {watch} conflict-end {repo} {pr} {session} --none.
 The pass has {limit} minutes. When it is done, say so in one line and wait; this window closes {stay} minutes after."""
 
@@ -289,7 +289,8 @@ def prompt(config, repo, number, session, name, own, private, limit, stay, here)
                          whose="This PR is your person's own: nothing goes to GitHub." if private else
                          "No lock, no review, no approval: one comment on the PR.",
                          watch=watch, repo=repo["name"], file=shlex.quote(os.path.join(own, FILE_NAME)),
-                         where="it keeps them on the My PRs card" if private else "it posts them as one PR comment",
+                         where="it keeps the file unchanged on the My PRs card" if private else
+                         "it posts the file unchanged as one PR comment and prints its link",
                          limit=limit, stay=stay)
 
 
@@ -357,8 +358,8 @@ def comment_body(text, now):
 
 
 def end(config, repo, number, own, private, none=False):
-    """conflict-end: (exit code, message). Your PR: the suggestions kept for the card; else one comment posted, the
-    earlier one deleted. --none: nothing kept or posted."""
+    """conflict-end: (exit code, message). Your PR: the suggestions kept for the card; else one comment posted (its
+    link in the message), the earlier one deleted. --none: nothing kept or posted."""
     if none:
         return 0, "conflict pass ended; nothing posted"
     now = record(config, repo["name"], number)
@@ -374,7 +375,7 @@ def end(config, repo, number, own, private, none=False):
                                                         "main": now["main"], "after": now.get("after") or [],
                                                         "at": stamp})
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: conflict suggestions kept on its card")
-        return 0, "suggestions kept on the My PRs card; nothing went to GitHub"
+        return 0, "suggestions kept on the My PRs card, the whole file; nothing went to GitHub"
     problem = prwatch.login_problem(repo["host"], repo["me"])
     if problem:
         return 1, problem
@@ -383,15 +384,19 @@ def end(config, repo, number, own, private, none=False):
                         "-f", f"body={comment_body(text, now)}") or {}
     update(config, repo["name"], number, comment={"id": posted.get("id"), "files": files, "head": now["head"],
                                                   "at": stamp})
+    deleted = []
     for comment_id in old:
         try:
             delete_comment(repo, comment_id)
+            deleted.append(comment_id)
         except Exception as failure:
             prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: older suggestion comment not "
                                                     f"deleted: {prwatch.one_line(failure, 160)}")
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: conflict suggestions posted"
-                                            + (" (replacing the earlier comment)" if old else ""))
-    return 0, "suggestions posted as one PR comment" + (", the earlier one deleted" if old else "")
+                                            + (" (replacing the earlier comment)" if deleted else ""))
+    link = f": {posted['html_url']}" if posted.get("html_url") else ""   # the session has no gh read of it
+    return 0, (f"suggestions posted as one PR comment{link}, the whole file"
+               + (", the earlier one deleted" if deleted else ""))
 
 
 def earlier(repo, number, known=None):

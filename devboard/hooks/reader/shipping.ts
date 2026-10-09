@@ -1,13 +1,14 @@
-// The item handed to its check, from the items' lines in queue.log: its check (that its scripts parse; before
-// 2026-10-06 the full suite), push and release; what builds, pushes and releases usually take; the item built and
-// not shipped yet; and an item's size and kind from the WORK.md it was built on.
+// The item handed to its check, from the items' lines in queue.log: its check (that its scripts parse, and test_docs
+// when it changed the docs; before 2026-10-06 the full suite), push and release; what builds, pushes and releases
+// usually take; the item built and not shipped yet; and an item's size and kind from the WORK.md it was built on.
 import type { Ship } from '../model.ts'
 import { median, round, secondsBetween, stamp } from './clock.ts'
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
 import { after, escape, newestRelease, plain, RELEASE, title } from './text.ts'
 
-export const CHECKED = /  (\w{7}) (?:parses|does not parse)|  (?:suite|quick checks) (\w{7})/   // an item's check
+export const CHECKED =                              // an item's check
+  /  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})/
 export const PUSHED = /  pushed (?!the queue)(\w+) to main/
 
 
@@ -89,8 +90,8 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
     check: tested ? 'running' : 'waits', push: 'waits', release: 'waits', version: '',
     checked: line !== undefined ? line.slice(17).trim() : '', checked_at: line !== undefined ? line.slice(11, 16) : '' }
   if (!tested) {
-    if (has(new RegExp(`  (${sha} parses|suite ${sha}: ALL CHECKS PASSED|quick checks ${sha}: ALL CHECKS PASSED|quick checks ${sha} \\(text)|  flaky: |  rerun passed`))) state.check = 'done'
-    else if (has(new RegExp(`  (${sha} does not parse|suite ${sha}|quick checks ${sha})`))) state.check = 'failed'
+    if (has(new RegExp(`  (${sha} (?:parses|passes test_docs)|suite ${sha}: ALL CHECKS PASSED|quick checks ${sha}: ALL CHECKS PASSED|quick checks ${sha} \\(text)|  flaky: |  rerun passed`))) state.check = 'done'
+    else if (has(new RegExp(`  (${sha} (?:does not parse|fails test_docs)|suite ${sha}|quick checks ${sha})`))) state.check = 'failed'
   }
   if (has(PUSHED)) [state.push, state.check] = ['done', 'done']
   else if (has(/  push failed \(GitHub/)) state.push = 'running'

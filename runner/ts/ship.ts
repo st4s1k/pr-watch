@@ -1,10 +1,12 @@
-// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), one fix session when it fails, then
-// the push and the release under the ship lock (push.ts); shipping never waits for tests (the tests job tests each
-// release). A check that timed out twice on a file stops the ship with no fix session: the runner stops, the
-// watchdog's doctor looks. Still failing after the fix session, or a fix session that did not finish: the item is
-// parked (park.ts, found by the title its build started with) and the queue goes on. A fix session stopped by the
-// account's usage limit is tried again once the limit resets (limitwait.ts), never parked. Pure: the runner's world
-// comes in as a ShipWorld, the real one in shipworld.mjs.
+// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts) and the docs check (docs.ts), one fix
+// session for each check that fails, then the push and the release under the ship lock (push.ts); shipping never
+// waits for the full suite (the tests job tests each release). A check that timed out twice on a file, or a fix folder
+// that could not be checked out, stops the ship with no fix session: the runner stops, the watchdog's doctor looks.
+// Still failing after its fix session, or a fix session that did not finish: the item is parked (park.ts, found by
+// the title its build started with) and the queue goes on. A fix session stopped by the account's usage limit is
+// tried again once the limit resets (limitwait.ts), never parked. Pure: the runner's world comes in as a ShipWorld,
+// the real one in shipworld.mjs.
+import { docsCheck, type DocsWorld } from './docs.ts'
 import { nameOf } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
@@ -12,40 +14,59 @@ import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
 export const NAMED = 3                              // the files a park names, at most
 
-export type ShipWorld = PushWorld & ParkWorld & CheckWorld & {
+export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & {
   dev: string                                       // the build folder: the next item is being built in it
 }
 
 // How a ship ended: on main and released, parked (the queue goes on), or stopping (the runner stops)
 export type Shipped = 'shipped' | 'parked' | 'stopping'
 
-// The fix session's task, word for word as the bash said it; <fix> and <dev>: the folders' names
-export const fixPrompt = (sha: string, log: string, fix: string, dev: string) => `Scripts of commit ${sha} do not ` +
-  `parse (log: ${log}). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read ` +
-  `WORK.md's Rules for building. The commit is checked out in ../${fix}: fix the syntax there and amend the commit ` +
-  `there; run no tests (the tests job tests each release). Do not touch ../${dev}: the next item is being built in ` +
-  'it, nor ../pr-watch-dev or ../pr-watch-bugs (the two runners build there). Never end your reply while something ' +
-  'of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.'
+// What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
+// the log
+export type Wrong = { check: 'parse' | 'docs'; said: string; todo: string; still: string; log: string }
 
-// <sha> checked, fixed once when it does not parse, pushed and released; <title>: its item's title as its build
+// The parse check's, word for word as the bash said it
+export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'parse',
+  said: `Scripts of commit ${sha} do not parse (log: ${log}).`,
+  todo: 'fix the syntax there and amend the commit there; run no tests (the tests job tests each release)',
+  still: `it still does not parse after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
+
+// The docs check's
+export const docsFailing = (sha: string, log: string): Wrong => ({ check: 'docs',
+  said: `PR Watch's test_docs fails on commit ${sha} (log: ${log}).`,
+  todo: 'fix the README or the docs there (the README stays short: the details go in docs/) and amend the commit ' +
+    'there; run tests/run.sh test_docs there and no other test (the tests job tests each release)',
+  still: `test_docs still fails after a fix session (log ${log})`, log })
+
+// The fix session's task; <fix> and <dev>: the folders' names
+export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.said} You are a fresh pr-watch session ` +
+  `started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ` +
+  `../${fix}: ${wrong.todo}. Do not touch ../${dev}: the next item is being built in it, nor ../pr-watch-dev or ` +
+  '../pr-watch-bugs (the two runners build there). Never end your reply while something of yours runs. End with ' +
+  'exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.'
+
+// <sha> checked, fixed once for each check that fails, pushed and released; <title>: its item's title as its build
 // started ('': by its subject)
 export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipped> {
-  for (let fixes = 0; ;) {
+  const fixed: Wrong['check'][] = []               // the checks a fix session was started for
+  for (;;) {
     const check = syntaxCheck(w, sha)
     if (check.timedOut) {                           // no syntax error: no fix session
       w.say(`  the parse check timed out on ${check.timedOut}: stopping`)
       return 'stopping'
     }
-    if (!check.bad.length) break
-    if (fixes >= 1) {
-      const why = `it still does not parse after a fix session (${check.bad.slice(0, NAMED).join(' ')}; log ${check.log})`
-      if (park(w, sha, why, title)) return 'parked'
+    const docs = check.bad.length ? '' : docsCheck(w, sha)
+    if (docs === null) return 'stopping'
+    const wrong = check.bad.length ? notParsing(sha, check.bad, check.log) : docs ? docsFailing(sha, docs) : null
+    if (!wrong) break
+    if (fixed.includes(wrong.check)) {
+      if (park(w, sha, wrong.still, title)) return 'parked'
       w.say('  still failing after a fix session: stopping')
       return 'stopping'
     }
-    fixes++
+    fixed.push(wrong.check)
     w.fixTree(sha)
-    const end = await w.session(fixPrompt(sha, check.log, nameOf(w.fix), nameOf(w.dev)), 'fix')
+    const end = await w.session(fixPrompt(wrong, nameOf(w.fix), nameOf(w.dev)), 'fix')
     if (end.result.startsWith('READY')) {
       sha = end.result.split(/\s+/)[1] || sha
       continue
@@ -53,10 +74,10 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     if (end.limited) {
       w.say(`  the usage limit stopped the fix session: the check ${end.limitWait.again}`)
       w.sleep(end.limitWait.seconds)
-      fixes = 0
+      fixed.pop()                                   // it gets a fix session of its own again
       continue
     }
-    const why = `the fix session did not finish (${end.result || 'no result line'}); log ${check.log}`
+    const why = `the fix session did not finish (${end.result || 'no result line'}); log ${wrong.log}`
     return park(w, sha, why, title) ? 'parked' : 'stopping'
   }
   return (await pushAndRelease(w, sha)) ? 'shipped' : 'stopping'

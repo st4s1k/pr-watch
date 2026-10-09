@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the Push step in My PRs' flow
+
+- **Fixed** Nothing changes for you, only a test.
+  `test_push_follows_fix_in_the_flow_and_off_hides_every_card_s_auto_push` failed since v1.134.2.
+  It looked for the Fix step in the old flow row, before each step got its own box.
+  It now finds the step before Push, and the greyed Push, in those boxes.
+
 ## v1.142.1 · 2026-10-09
 
 ### Fixed the opened card's test, which could not run

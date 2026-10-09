@@ -637,8 +637,8 @@ class Components(unittest.TestCase):
         title = "document.querySelector('[data-switch=auto-push]')"
         card = "document.querySelector('#mine-api-23 [data-autopush-pr]')"
         self.assertEqual(page.js(f"setPush(true, true), [{title}.checked, {title}.disabled,"
-                                 f" {title}.closest('.switch').previousElementSibling.previousElementSibling"
-                                 f" === document.querySelector('[data-switch=auto-fix]').closest('.switch'),"
+                                 f" {title}.closest('.flowstep').previousElementSibling"
+                                 f" === document.querySelector('[data-switch=auto-fix]').closest('.flowstep'),"
                                  f" {title}.closest('.switch').querySelector('b').textContent,"
                                  f" {title}.closest('.switch').querySelector('.swhelp').dataset.help]"),
                          [True, False, True, "Push", "auto_push"], "after Fix in the flow, its name says what it does")
@@ -650,7 +650,7 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"setPush(true, true, true), [!!{card}, {card}.checked]"), [True, True],
                          "on again: each card's as you left it")
         self.assertEqual(page.js(f"setPush(false, true), [!!{title}, {title}.checked, {title}.disabled,"
-                                 f" {title}.closest('.switch').classList.contains('locked'), !!{card}]"), [True, True, True, True, False],
+                                 f" {title}.closest('.flowstep').classList.contains('locked'), !!{card}]"), [True, True, True, True, False],
                          "Fix off: Push shows greyed, as you left it, and cannot be turned; no card's")
         self.assertEqual(page.js("setPush(true, true), [document.documentElement.outerHTML, JSON.stringify(TOUR)]"
                                  ".filter(text => /push by itself/i.test(text)).length"), 0, "the page and the tour")

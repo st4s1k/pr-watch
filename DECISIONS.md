@@ -1667,6 +1667,10 @@ shipped is in `CHANGELOG.md`.
   breathes. The ring's parts are the lock bar's (cardSteps.parts). The page grows by about 2 KB: dashboard_bytes
   raised. Why: the maintainer (2026-10-07): "this is offcenter ... the spinner, do we need a spinner there? don't
   we have another way to visualize activity?", then "3 steps ring" (stagering-accepted.png, option 3).
+  Since look A (2026-10-09) no PR row draws the line: the stages show in Reviewing now's bar, and on a My PRs row
+  while its review runs; a row's review line ends with the result ("review of f467d3f · yesterday 20:02 · 2
+  findings"). Why: the maintainer, on v1.132.1's Author's turn rows: "the steps design, is this what we agreed on?",
+  then "A" and "yes" to the three-way mockup (pr-watch-tools/mockups/rowsteps/).
 - **The stage ring, its dot and the dot's glow are one SVG.** The ring's arcs, the blue dot and its glow, an SVG
   filter (feDropShadow, 6 px as the CSS glow was, an id of its own per card), are drawn in one SVG: no second SVG,
   no box over the ring, no CSS filter. Why: the maintainer (2026-10-08), on v1.113.0's Review ring: "offcenter

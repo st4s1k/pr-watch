@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour's Settings chapter has a stop for every setting
+- **Changed** The tour's Settings chapter now stops at every setting, in the order you see them. Each section
+  starts at its heading, then walks each setting in it. It still saves nothing.
+- **Changed** In Repos & rules it also stops at each group of rules, at Add rule, at Effective settings and at
+  Groups.
+- **Changed** The last stops follow the screen: Search, the sidebar's foot, then the Save bar. Before, the Save bar
+  came before the foot.
+- **Changed** On a phone, the stops at Search, the foot and the Save bar show the list of sections.
+- **Fixed** A stop in Settings stays in view when a part above it is drawn late, such as the Effective settings grid.
+
 ## v1.131.2 · 2026-10-09
 
 ### A step a private pass is told not to use, such as git grep, is filed in Errors as a gap in its list

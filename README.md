@@ -10,7 +10,9 @@ Layout:
   path, so it is executable in git, as is every script with a #! line: `test_bypath.py`; it refuses release notes
   with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
   and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
-  says "Nothing visible yet": `lookcheck.py`; and sets only its own runner's "Next:" or "Next bug:" line of
+  says "Nothing visible yet": `lookcheck.py`; and a build that adds `cursor: pointer` under `dashboard/` (`vendor/`
+  aside), naming its lines, since a plain control has the arrow, as in a Mac app: `handcheck.py`; both read what the
+  build adds, not committed yet, through `builddiff.py`; and sets only its own runner's "Next:" or "Next bug:" line of
   WORK.md's "## In progress", the bug runner's from `../pr-watch-bugs`: `nextline.py`;
   when the two runners' ships meet, `workmd-merge.py` keeps both new lines with it),
   `prompt.md` (the build sessions' prompt) and `paths.py` (where every Python part finds the folders and the files they

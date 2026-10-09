@@ -91,7 +91,8 @@ class ThePrompt(unittest.TestCase):
             self.assertIn(words.lower(), text.lower())
 
 
-class ShipLook(Folder):
+class Built(Folder):
+    """A git folder that stands for ../pr-watch-dev: WORK.md with this first item, committed; ship.py run on it."""
     def git(self, *args):
         return subprocess.run(["git", "-C", self.dir, *args], env=GIT, capture_output=True, text=True, check=True)
 
@@ -104,6 +105,8 @@ class ShipLook(Folder):
     def ship(self, title, *more):
         return subprocess.run([sys.executable, SHIP, self.dir, "--remove", title, *more], capture_output=True, text=True)
 
+
+class ShipLook(Built):
     def test_a_look_item_without_its_side_by_side_picture_is_refused_and_nothing_is_written(self):
         self.start(LOOK)
         run = self.ship("The My PRs header takes the mockup's look.")

@@ -312,6 +312,27 @@ class Threads(unittest.TestCase):
         with mock.patch.object(threadreview, "busy", return_value=True):
             self.assertEqual(self.card()["waiting"]["f1"]["why"], "it reaches the review once its pass ends")
 
+    def test_a_new_finding_with_an_old_id_shows_only_the_replies_about_it(self):
+        """Bug (2026-10-09): a review numbers new findings on from its highest id, so a fixed f1 came back as a new f1,
+        and the card showed "Fixed: f1, please read it" under it, from hours before it existed."""
+        def raised(hours):
+            stamp = (T0 + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            thread.reviewed(self.config["state_dir"], "api", 199, [{"id": "f1", "since": "new"}], stamp)
+
+        def shown():
+            said = threadcard.replies(thread.of(self.config["state_dir"], "api", 199)).get("f1", [])
+            return [one["parts"][0]["text"] for one in said]
+        self.reply("f1", "Fixed: f1, please read it")
+        self.reply("f1", "read it: fixed", thread.REVIEW, T0 + timedelta(minutes=1))
+        raised(4)
+        self.assertEqual(shown(), [], "the earlier f1's replies are not the new f1's")
+        self.reply("f1", "does the new one loop too?", at=T0 + timedelta(hours=4, minutes=1))
+        self.assertEqual(shown(), ["does the new one loop too?"], "a reply after it shows")
+        self.assertEqual(self.card(T0 + timedelta(hours=5))["threads"]["f1"][0]["parts"][0]["text"],
+                         "does the new one loop too?", "on the card")
+        raised(6)
+        self.assertEqual(shown(), [], "and a third f1 starts empty again")
+
     def test_the_telling_line_shows_with_the_prs_auto_fix_on_or_once_something_was_told(self):
         self.assertIsNone(self.card(), "nothing to show: no thread, Auto-fix off")
         myprs.put_auto_fix(self.config, "api", 199, True, "test")

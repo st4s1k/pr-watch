@@ -77,10 +77,12 @@ class Record(unittest.TestCase):
                          "the earlier f4's telling and not-mine are not the new f4's")
         self.assertEqual(sorted(thread.waiting(self.entry())), ["f3"])
         self.assertEqual(thread.questions(self.entry(), ["f1", "f2"]), [], "nothing to ask the review again")
+        self.assertEqual(sorted(thread.threads(self.entry())), ["f3"], "the new f1 and f2 show no earlier reply")
         self.say(thread.YOU, ["f1"], "does the new one loop too?", 4 * 60 + 1)
         self.assertEqual(sorted(thread.waiting(self.entry())), ["f1", "f3"], "a reply after it is about the new f1")
         self.assertEqual([one["text"] for one in thread.questions(self.entry(), ["f1", "f2"])],
                          ["does the new one loop too?"])
+        self.assertEqual([one["text"] for one in thread.threads(self.entry())["f1"]], ["does the new one loop too?"])
         thread.reviewed(self.state, "api", 200, [{"id": "f1", "since": "new"}], later)
         thread.reviewed(self.state, "api", 199, [{"id": "f1", "since": "earlier"}], "2099-01-01T00:00:00Z")
         self.assertEqual((thread.of(self.state, "api", 200), self.entry()["raised"]["f1"]), ({}, later),

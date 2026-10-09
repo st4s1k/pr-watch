@@ -4,8 +4,9 @@
 // API-12"), "" where the state's own fact stays; sentence() is the opened row's first line, one muted sentence under
 // the row (mockups/card-structure: .mk-sub): what it waits for and on whom, then its checks ("Checks green."). Built
 // from what the status already has: the state (the page's mineState), the session told (pr.thread.tell), what waits
-// for your call (ui/needsyou/), the teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/) and the
-// approval (pr.reviewDecision). A session goes by its short name, as its items' owner lines say it. The page's esc.
+// for your call (ui/needsyou/), the teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the
+// required ones that run: ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as
+// its items' owner lines say it. The page's esc; when is a prop.
 const mineSay = (() => {
   const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const verb = (n, one, many) => n === 1 ? one : many;
@@ -43,13 +44,15 @@ const mineSay = (() => {
     unreviewed: pr => pr.review ? "Changed since its private review." : "No private review yet.",
     clean: pr => red(pr) ? "Nothing open from the review." : pr.reviewDecision === "APPROVED" ? "Approved, nothing open."
       : pr.draft ? "Nothing open. It is a draft." : "Nothing open: it waits for a teammate's approval.",
+    checks: pr => pr.reviewDecision === "APPROVED" ? "Approved and nothing open." : STATE.clean(pr),   // mockups/ci-running
   };
   const CHECKS = {                                      // pr.ci.state (bin/minechecks.py): its words, none for "none"
-    green: () => "Checks green.", running: () => "Checks running.",
+    green: () => "Checks green.", running: pr => ciRunning.sentence(pr) || "Checks running.",
     red: pr => `The check ${ciUi.first(pr).name} failed.`, amber: pr => `The check ${ciUi.first(pr).name} failed, but it is not required.`,
   };
   const WAITS = {                                       // the closed row's line by state kind; the others keep their fact
     findings: pr => `waits for ${open(pr) ? who(pr) : "you"}`,
+    checks: (pr, when) => ciRunning.waits(pr, when),   // "running since 17:24 · then Merge merges it"
     clean: pr => red(pr) ? `${ciUi.first(pr).name} failed` : pr.reviewDecision === "APPROVED" ? "approved"
       : pr.draft ? "" : "waits for an approval",
   };
@@ -61,9 +64,9 @@ const mineSay = (() => {
     return [first, ci && ci(pr)].filter(Boolean).join(" ");
   }
 
-  function waits(pr, s) {                               // plain text: what the closed row waits for, or ""
+  function waits(pr, s, when) {                         // plain text: what the closed row waits for, or ""
     if (!WAITS[s.kind]) return "";
-    return needsYouUi.count(pr) ? "waits for you" : WAITS[s.kind](pr);
+    return needsYouUi.count(pr) ? "waits for you" : WAITS[s.kind](pr, when);
   }
 
   const html = (pr, s) => (text => text ? `<div class="msay">${esc(text)}</div>` : "")(sentence(pr, s));

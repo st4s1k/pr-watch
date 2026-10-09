@@ -7,7 +7,7 @@
 // now's bar (ui/reviewrail/) is under the row, open or folded. The page's esc.
 const mineRowUi = (() => {
   const MARKS = {amber: "you", red: "fix", blue: "run"};   // grey and green: it waits, a hollow ring
-  const mark = s => s.kind === "reviewing" && s.colour !== "red" ? "run" : MARKS[s.colour] || "idle";   // paused: run, amber
+  const mark = s => s.mark || (s.kind === "reviewing" && s.colour !== "red" ? "run" : MARKS[s.colour] || "idle");   // paused: run, amber; a state may name its own (ui/cirunning/: chk)
 
   // s: the page's mineState(pr); fact: the words under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML
   function top(pr, s, {open, fact = "", call = "", time = ""}) {

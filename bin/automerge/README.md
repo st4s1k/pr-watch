@@ -23,7 +23,7 @@ counts no try: it goes up as the step's error and the next check tries again. A 
 
 ## What it takes
 
-- From core: `core.files` (its file, written whole under its lock), `core.clock` (stamps), `core.github`
+- From core: `core.files` (its file, written whole under its lock), `core.clock` (stamps, and times in words), `core.github`
   (`failure_kind`: a refusal or not).
 - From the host: `settings` (its block of config.json, with its defaults), `github.gh_text` (the merge), `clock`,
   `notify` (by the rule every part keeps), `log` (actions.log).
@@ -38,7 +38,7 @@ counts no try: it goes up as the step's error and the next check tries again. A 
 | `register` | hooks `settings`: `auto_merge` = `{"on": false, "method": "squash"}` |
 | `on(config)`, `method(config)` | the switch; how it merges (an unknown method: squash) |
 | `run(host, config, repo, prs, main)` | one repo's turn at a check: merges the ready ones, forgets the PRs no longer open; the actions.log lines |
-| `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| base \| refused \| merged, "text"}`; None while off |
+| `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| checks \| base \| refused \| merged, "text"}` (checks: it waits only for the required checks that run, `rules.only_checks()`); None while off |
 | `records(state_dir)` | what it did, for `line()` |
 | `waits(pr, main)` | `(kind, words)`: what a PR waits for, in order (`rules.py`'s table) |
 | `RULE`, `METHODS`, `DEFAULTS` | Settings' list (`bin/setup.py` RULES), its choices, its defaults |
@@ -53,6 +53,6 @@ counts no try: it goes up as the step's error and the next check tries again. A 
 | File | Job |
 |---|---|
 | `api.py` | the names others may use, `register` |
-| `rules.py` | what a PR waits for, in its card's words: pure |
+| `rules.py` | what a PR waits for, in its card's words |
 | `merge.py` | the merge at a check, and the card's line |
 | `record.py` | its file |

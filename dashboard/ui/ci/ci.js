@@ -1,8 +1,8 @@
 // ---------- CI on My PRs: a card's failing checks (bin/minechecks.py; others' cards: the page's check pills) ----------
 // One line per failing check under the card's first line, "test failed · required · 19:42", the name opening the
-// check's Details on GitHub: red when GitHub requires it, amber when not; running checks say nothing. The card's
-// colour follows: red while a required one fails (the review's word stays), amber for only others over a calm green
-// or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
+// check's Details on GitHub: red when GitHub requires it, amber when not; a required one that runs: ui/cirunning/.
+// The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a
+// calm green or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
 // yours is yours to fix, whoever broke it: no "the choice is yours"), and Copy as prompt; nothing of it goes to
 // GitHub. Under its line its owner (ui/owner/): PR Watch's re-run when judged flaky,

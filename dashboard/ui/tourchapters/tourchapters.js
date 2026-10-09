@@ -43,12 +43,14 @@ const TOUR = (() => {
   const reviewing = pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewing · step 3 of 6 · Code",
     lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: STEPS.map(reviewStep)}}));
 
-  // My PRs: one of yours, opened, as a private review left it: its sentence, two findings with who is on each, its
-  // steps (a private review skips three: bin/reviewsteps.py's PRIVATE), its Auto-fix and Review now; after your PRs
+  // My PRs: one of yours, opened, as a private review left it: its sentence, a required check that runs, two findings
+  // with who is on each, its steps (a private review skips three: bin/reviewsteps.py's PRIVATE), its Auto-fix and
+  // Review now; after your PRs
   const PRIVATE = {Lock: "a private review: no lock on GitHub", Comments: "a private review: its findings show on My PRs",
     Verdict: "a private review: no verdict on GitHub"};
   const privateStep = ([name, what], i) => PRIVATE[name] ? {name, what, state: "skipped", why: PRIVATE[name]} : {name, what, state: "done", actions: i + 2};
-  const minePr = () => Object.assign(tourPr(), {current: true, ci: {state: "green"}, autoFix: {on: false},
+  const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false}, ci: {state: "running", running: 1,
+    passed: 8, runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs: ui/cirunning/
     review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
       {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."}]},
@@ -145,6 +147,8 @@ const TOUR = (() => {
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push and Merge, left to right. Each step is a switch."},
       {at: [`${openCard} > .top`, `${openCard} > .msay`], or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
         text: "Its state, then who owns each open item. A click opens or folds it.", example: mine("you have no open PR right now.")},
+      {at: `${openCard} > .cirun`, title: "A running check.", text: "A required check still runs, and since when. Details on GitHub opens its page.",
+        example: opened},
       {at: [`${openCard} > .findings > .fopen`, `${openCard} > .findings > .finding`], title: "Its findings.",
         text: "One line per problem. Under each, who is on it or what it waits for.", example: opened},
       {at: `${openCard} > :is(.csfold, .csteps)`, title: "Its steps.", text: "What the review did, step by step. Open the fold to see each one.",

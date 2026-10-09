@@ -1,19 +1,54 @@
-"""What a PR of yours waits for before Merge merges it, in its card's words. Pure: the facts come in, the words go out.
+"""What a PR of yours waits for before Merge merges it, in its card's words. The facts come in, the words go out (a
+time in them as the pages say it: core/clock.py).
 
-A PR's facts, as its card has them: base, draft, reviewDecision (GitHub's), ci {"state"} (cardread.ci_of: the
-repo's Stale main check left out), staleMain {"state"} or None, mergeable (GitHub's), and what is open on its card:
-findings (its private review's, of its head), local (fixes in your checkout, not pushed), stale (a review of an
-earlier head left some open), calls (what waits for your call), comments (teammates' open threads), reviewing (its
-private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run again), behind
-(how many of main's commits its head lacks, by the check's compare; None: not known). In a repo without a Stale main
-check, behind is what keeps a head that is not current with main from merging: a PR that removes a method can break
-main with no conflict, when a PR merged before it still calls that method."""
+A PR's facts, as its card has them: base, draft, reviewDecision (GitHub's), ci {"state", "runningChecks"}
+(cardread.ci_of: the repo's Stale main check left out), staleMain {"state"} or None, mergeable (GitHub's), and what is
+open on its card: findings (its private review's, of its head), local (fixes in your checkout, not pushed), stale (a
+review of an earlier head left some open), calls (what waits for your call), comments (teammates' open threads),
+reviewing (its private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run
+again), behind (how many of main's commits its head lacks, by the check's compare; None: not known). In a repo
+without a Stale main check, behind is what keeps a head that is not current with main from merging: a PR that removes
+a method can break main with no conflict, when a PR merged before it still calls that method."""
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import clock  # noqa: E402
 
 READY = "merges when approved and green"
 
 
 def plural(count, word):
     return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def running(pr):
+    """The checks GitHub requires that still run on the PR's head, the oldest first: Merge waits for these by name.
+    One it does not require holds the merge as "waits for checks" without a name."""
+    return [check for check in (pr.get("ci") or {}).get("runningChecks") or [] if check.get("required")]
+
+
+def running_words(pr):
+    """"waits for test (running since 17:24)": their names, and when the oldest started, as the pages say a time."""
+    checks = running(pr)
+    since = checks[0].get("since")
+    names = ", ".join(check["name"] for check in checks)
+    return f"waits for {names}" + (f" (running since {clock.when(since)})" if since else "")
+
+
+# Required checks that run, named. Rebased at this check: they ran on the old head. Stale main pending: it waits for
+# that too, without a name.
+RUNNING = (lambda pr: running(pr) and not pr.get("rebased") and ((pr.get("staleMain") or {}).get("state")) != "pending",
+           running_words)
+COMPARE = (lambda pr: not pr.get("staleMain") and pr.get("behind") is None, lambda pr: "waits for a compare with main")
+MERGEABLE = (lambda pr: pr.get("mergeable") != "MERGEABLE", lambda pr: "waits for GitHub to check it merges")
+
+
+def only_checks(pr):
+    """"checks" when the required checks that run are all Merge waits for: every check that runs is required, none
+    failed, and nothing after them holds, so the card can say "then Merge merges it"; else "waits"."""
+    ci = pr.get("ci") or {}
+    alone = all(check.get("required") for check in ci.get("runningChecks") or []) and not ci.get("failing")
+    return "checks" if alone and not any(holds(pr) for holds, _ in (COMPARE, MERGEABLE)) else "waits"
 
 
 # In order, the first that holds is what the card says: (holds(pr), its words(pr)). A new wait is a new row.
@@ -32,21 +67,25 @@ WAITS = (
     (lambda pr: not pr.get("staleMain") and not pr.get("rebased") and (pr.get("behind") or 0) > 0,
      lambda pr: "waits: behind main"),                 # rebased at this check: the card still has the old head
     (lambda pr: ((pr.get("ci") or {}).get("state")) in ("red", "amber"), lambda pr: "waits: a check failed"),
+    RUNNING,
     (lambda pr: pr.get("rebased") or ((pr.get("ci") or {}).get("state")) != "green"
      or ((pr.get("staleMain") or {}).get("state")) == "pending", lambda pr: "waits for checks"),
-    (lambda pr: not pr.get("staleMain") and pr.get("behind") is None, lambda pr: "waits for a compare with main"),
-    (lambda pr: pr.get("mergeable") != "MERGEABLE", lambda pr: "waits for GitHub to check it merges"),
+    COMPARE,
+    MERGEABLE,
 )
+KINDS = {RUNNING: only_checks}                          # a row's kind on the card when it may not be "waits"
 
 
 def waits(pr, main):
     """(kind, words): "base" for a PR into another branch than `main` (never merged), "waits" with the first thing it
-    waits for, or "ready". No `main` (the repo's default branch not read yet): it waits."""
+    waits for ("checks" when that is only the required checks that run: only_checks()), or "ready". No `main` (the
+    repo's default branch not read yet): it waits."""
     if not main:
         return "waits", "waits for the next check"
     if pr.get("base") != main:
         return "base", f"not merged: its base is {pr.get('base')}"
-    for holds, words in WAITS:
+    for row in WAITS:
+        holds, words = row
         if holds(pr):
-            return "waits", words(pr)
+            return KINDS.get(row, lambda pr: "waits")(pr), words(pr)
     return "ready", READY

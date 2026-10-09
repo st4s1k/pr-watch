@@ -38,8 +38,9 @@ def refusal(failure):
 
 
 def line(config, records, repo_name, pr, main):
-    """A card's line while Merge is on: {"kind": ready | waits | base | refused | merged, "text"}; None while it is
-    off. Merged: until the next check reads it so."""
+    """A card's line while Merge is on: {"kind": ready | waits | checks | base | refused | merged, "text"} (checks:
+    it waits only for the required checks that run, rules.only_checks()); None while it is off. Merged: until the next
+    check reads it so."""
     if not on(config):
         return None
     tried = record.at_head(records, f"{repo_name}#{pr['number']}", pr.get("head"))

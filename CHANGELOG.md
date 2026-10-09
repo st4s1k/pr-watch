@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card says which check still runs and since when
+- **Fixed** Your PR's card now says when a required check still runs. Before, it looked green while Merge waited, and only a muted "waits for checks" hinted at it. Now the row says "Waits for test", with a blue mark, and "running since 17:24" under it.
+- **Added** With Merge on and nothing else to wait for, the row adds "then Merge merges it". When Merge waits for more, it says "approved" if the PR is approved.
+- **Added** Two or more checks say "Waits for 2 checks", with their names under it.
+- **Added** Opened, each such check has its own line. It says since when it runs, how many other checks passed, and has a **Details on GitHub** link.
+- **Changed** Merge's line names the check, for example "waits for test (running since 17:24)".
+- **Changed** A check GitHub does not require changes nothing on the card, and a failed check shows as before.
+- **Added** The tour's My PRs chapter has a stop for the check that runs.
+
 ## v1.130.0 · 2026-10-09
 
 ### The tour's Panels and menus chapter opens each one, walks it and closes it

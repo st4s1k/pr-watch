@@ -121,6 +121,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "CI red should ignore PR size labeler, its non blocking", then "we can display all the checks
   that fail, even those non required, but with another color, not red" (a PR sat under Author must fix with only
   the labeler failing).
+- **A required check that still runs names itself on your PR's row; one GitHub does not require says nothing.** With
+  nothing else open, the row says "Waits for test" with a still blue mark (something moves, nobody acts) and since
+  when, then "then Merge merges it" only when that is all Merge waits for; Merge's line names it too. Opened, each
+  one has its line and its Details on GitHub. A failed check or a call of yours keeps the row as before. The page
+  grows 6 KB (the component, its gallery states, the tour stop): tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-08): "the PR I have is not showing the CI status, all looks green and auto merge is
+  on, but not merged". Confirmed to mockups/ci-running.
 - **Authors can overrule any finding by resolving its thread.** A resolved thread is never raised again.
 - **Leaving a setup run again saves nothing; a first setup has no Cancel.** Cancel, Escape and closing the app's
   window go back to the dashboard, and ask first only when something changed. Only Install saves.
@@ -1139,7 +1146,8 @@ shipped is in `CHANGELOG.md`.
   base merges, and Auto-rebase does that one.
 - **Your PR's card says when its checks fail.** One line per failing check under the card's first line, *"test
   failed · required · 19:42"* (its completedAt), the name opening its Details: red when GitHub requires the check,
-  amber when not; running checks say nothing; the Stale main check keeps its own line. A required one makes the
+  amber when not; a required one that runs names itself (the rule "A required check that still runs names itself
+  on your PR's row"); the Stale main check keeps its own line. A required one makes the
   card's edge and word red (the review's word stays, "Nothing found" too) and the card needs you; only others make a
   green or grey card amber. The panel's row says "test failed" unless a state that needs you, or Reviewing, shows
   there. Nothing goes to GitHub. The check reads your PRs' checks with the others', in the same query
@@ -1744,7 +1752,8 @@ shipped is in `CHANGELOG.md`.
   band and Merged today, then the side column; on a phone the same order. Each band has its stop; a band with no PR
   shows an example band in its place (ui/tourexample/, bandFold.sample): dashboard_bytes raised. Chapter 2 opens
   the My PRs tab (ui/tourtab/) and walks the tab, Auto-rebase and the flow, then one PR of yours from top to bottom:
-  its row and sentence, its findings with their owners, its steps, Auto-fix, Review now, then your merged PRs. They
+  its row and sentence, a required check that runs, its findings with their owners, its steps, Auto-fix, Review now,
+  then your merged PRs. They
   all light the first opened card, and a part it lacks has no stop. With none opened, an Example row with findings
   stands after your PRs (dashboard_bytes raised). Leaving the chapter gives your tab back. An example goes when the
   tour moves on, so what follows may take its place. Chapter 3 opens each panel and menu (ui/tourpanel/), in the

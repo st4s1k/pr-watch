@@ -1776,7 +1776,12 @@ shipped is in `CHANGELOG.md`.
   heading, each group, Add rule, Effective settings, Groups). Then Search, the sidebar's foot and the Save bar, in
   reading order. On a phone: the list of sections first, the frame's stops on the list. The tour opens and closes
   Settings and saves nothing. Every setting has its stop: a new one without fails the tour's test (dashboard_bytes
-  raised, about 8 KB).
+  raised, about 8 KB). Chapter 5 (ui/tourmenubar/) is walked in the menu-bar panel only, in the desktop app: Power,
+  the picker, Check now, the state, each tile picked with its list (an empty one: an example row), the switches, the
+  menu's rows, Quit; the tile you had picked comes back, closing the panel ends it. The app window's menu of chapters
+  offers it (a browser's never): picked, the app opens its panel at #tour/panel (ui/tourplace/). The panel walks it
+  once by itself at its first open with tiles; #tour/main, the first setup's way in, makes it walk it again
+  (dashboard_bytes raised, about 9 KB).
   Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
   Then: "the walkthrough guide needs to do the same" (cover the settings). Then (2026-10-09): "it jumps around",
   "those are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits. Then
@@ -1784,7 +1789,7 @@ shipped is in `CHANGELOG.md`.
   "My PRs: a row, its steps, its findings, Review now, Auto-rebase and Fix". Then (2026-10-09): "doesn't cover the
   whole app", and "go, queue them" to "the tour opens each one, walks it, then closes it". Then (2026-10-09): "the
   settings tour doesn't cover everything", and "go, queue them" to "every setting gets a stop, in the order shown on
-  screen".
+  screen". Then (2026-10-09): "go, queue them" to "Menu-bar panel: its own short walk, shown only in the desktop app".
 - **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
   give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
   dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed

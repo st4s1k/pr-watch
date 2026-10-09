@@ -678,12 +678,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         if panel?.isVisible == true { closePanel(); return }
         if Date().timeIntervalSince(panelClosed) < 0.3 { return }   // the press that closed it (outside the panel)
-        guard let button = status.button, let spot = button.window?.convertToScreen(button.convert(button.bounds, to: nil))
-        else { return }
-        let view = panelWeb ?? buildPanel()
-        loadPanel()
-        openPanel(under: spot)
-        view.evaluateJavaScript("typeof panelShown === 'function' && panelShown(true)")
+        showPanel()
     }
 
     /// Under the icon, on the Space you are on, without activating the app; it closes on a click outside it, Escape,
@@ -783,18 +778,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return view
     }
 
-    /// /panel of the running server; before it answers, "Starting…" and a new try once it is up.
-    func loadPanel() {
-        guard let view = panelWeb else { return }
-        guard let base = dashboard, var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
-            panelStarting(); return
-        }
-        parts.path = "/panel"
-        parts.fragment = nil
-        guard let url = parts.url else { return }
-        if view.url != url || panelWaiting { panelWaiting = false; view.load(URLRequest(url: url)) }
-    }
-
     func panelStarting() {
         guard let view = panelWeb, !panelWaiting else { return }
         panelWaiting = true
@@ -824,6 +807,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             case "uninstalled-all": uninstalledHere(keep: false, trash: true)
             case "uninstall-quit": NSApp.terminate(nil)
             case "state-changed": poll()                  // a press in the window: the icon at once
+            case "panel-tour": showPanel(tour: true)      // the tour's Menu-bar panel chapter, picked in the window (PanelOpen)
             default: break
             }
             return

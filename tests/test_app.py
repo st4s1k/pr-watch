@@ -265,9 +265,12 @@ class Source(unittest.TestCase):
         clicked = self.method("statusClicked")
         for line in ("event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true",
                      "status.menu = menu", "status.button?.performClick(nil)", "status.menu = nil",
-                     "if panel?.isVisible == true { closePanel(); return }", "openPanel(under: spot)", "panelShown(true)"):
+                     "if panel?.isVisible == true { closePanel(); return }", "showPanel()"):
             self.assertIn(line, clicked)
-        self.assertLess(clicked.index("status.menu = nil"), clicked.index("openPanel("), "the right click never opens the panel")
+        self.assertLess(clicked.index("status.menu = nil"), clicked.index("showPanel("), "the right click never opens the panel")
+        shown = self.method("showPanel")
+        for line in ("let view = panelWeb ?? buildPanel()", "loadPanel(tour: tour)", "openPanel(under: spot)", "panelShown(true)"):
+            self.assertIn(line, shown)
         build = self.method("buildPanel")
         for line in ("config.websiteDataStore = .default()", 'config.userContentController.add(self, name: "panel")',
                      "view.navigationDelegate = self", "view.uiDelegate = self"):
@@ -291,6 +294,19 @@ class Source(unittest.TestCase):
         menu = self.method("rebuildMenu")
         for line in ("|| summary?.manual == true", "menuBarIcon(badge: badge, dot: summary?.critical == true, grey: grey)"):
             self.assertIn(line, menu)
+
+    def test_the_tours_menu_bar_chapter_opens_the_panel_at_its_address(self):
+        """Item: "The menu-bar panel has its own short tour." The window's menu of chapters posts "panel-tour": the
+        app opens its panel under the icon at #tour/panel, or sets that hash in the panel's page already there; a
+        click on the icon loads /panel with no hash."""
+        self.assertIn('case "panel-tour": showPanel(tour: true)', self.swift)
+        load = self.method("loadPanel")
+        for line in ('parts.fragment = nil', 'guard let url = parts.url else { return }', 'parts.fragment = tour ? "tour/panel" : nil',
+                     "if view.url != url || panelWaiting { panelWaiting = false; view.load(URLRequest(url: parts.url ?? url)) }",
+                     "else if tour { view.evaluateJavaScript(\"location.hash = 'tour/panel'\") }"):
+            self.assertIn(line, load)
+        self.assertLess(load.index("guard let url = parts.url"), load.index('parts.fragment = tour'), "the page compared with no hash")
+        self.assertIn("func showPanel(tour: Bool = false)", self.swift)
 
     def test_the_menu_bar_icon_says_shut_down_in_its_corner_and_greys_in_manual(self):
         """The maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an

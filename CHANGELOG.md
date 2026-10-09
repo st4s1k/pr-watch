@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The menu-bar panel has its own short tour
+- **Added** The menu-bar panel now explains itself, in the desktop app. Its tour lights Power, how often it checks,
+  Check now and the state, one at a time.
+- **Added** Each tile gets a stop: Your turn, Reviewing, Queued and My PRs. The tour picks the tile, so its list
+  shows under it. An empty list shows an example row.
+- **Added** Then come the switches, the menu's rows and Quit. The tile you had picked comes back after, and closing
+  the panel ends the tour.
+- **Added** The panel takes its tour once by itself, at its first open after the setup. **Take the Tour** offers it
+  again as the chapter **Menu-bar panel**: the panel opens under the icon and starts it.
+- **Changed** A browser's menu of chapters has no **Menu-bar panel** row, since a browser has no menu-bar panel.
+
 ## v1.131.4 · 2026-10-09
 
 ### post-replies can post a reply twice: it trusts the last read, not GitHub, for a reply of yours already there

@@ -6,9 +6,10 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The tour at its stop on a card: the page dims, the card stays lit, a small card says what it is](tour.png)
 
-- The first chapter starts by itself after the first setup.
+- The first chapter starts by itself after the first setup, and the menu-bar panel's at the panel's first open.
 - To take a chapter again, open ⚙ Settings and select **Take the tour**, or use **Take the Tour** in the app's menu.
-  Both open the menu of chapters: one row per chapter, and a click starts it.
+  Both open the menu of chapters: one row per chapter, and a click starts it. A browser has no menu-bar panel, so
+  its menu has no row for it.
 - The chapters, in order:
   1. **Main page**: the header from left to right, then the tabs and the links on their row. Then the PRs from top
      to bottom: Your turn, one card and its buttons, each band and Merged today. Last the review queue, Repos and
@@ -27,7 +28,11 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
      setting in it from top to bottom. In Repos & rules that is the repos, each group of rules, Add rule, Effective
      settings and Groups. Last come Search, the sidebar's foot and the Save bar. On a phone it starts at the list of
      sections. It closes again and saves nothing.
-  5. **Menu-bar panel**: not offered yet.
+  5. **Menu-bar panel**: in the desktop app only. The panel opens under the menu-bar icon and walks itself from top
+     to bottom: Power, how often it checks, Check now and the state. Then each tile, picked with its list under it:
+     Your turn, Reviewing, Queued and My PRs. Last the switches, the menu's rows and Quit. An empty list shows an
+     example row. The tile you had picked comes back after, and closing the panel ends the chapter. The panel walks
+     it once by itself at its first open after the setup.
 - The page dims, one part stays lit, and a small card says what it is in one short line. Its count names the
   chapter: "My PRs · 1 of 10".
 - A chapter's last card has **Next: <the next chapter>** over **Done**. Back on a chapter's first card goes to the

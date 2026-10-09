@@ -16,6 +16,19 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Update, 2026-10-10 ~01:40 (same session, before /clear)
+
+- My PRs card redesign in progress: first proposal mockups/mycard-scan; critic's 10 points (in the transcript: per-item
+  owner and clock, one list with comments/checks/conflicts, real titles from pr-review, blue clickables, keep the named
+  parts, phone, opened row keeps thread + status menu, severity word, overlap with queued session items); rival's
+  mockups/mycard-rival (owner groups, one sentence with the name picker and the action, stage strip Review→Fix→Push→
+  Merge, named parts kept, settled fold). The maintainer: the stage strip "doesn't look polished": being redrawn as the
+  accepted My PRs stepper (dots joined edge to edge, names centred under). Not queued yet: needs the maintainer's yes
+  to the merged design (rival + the critic's additions), then a spec (specs/mycard-owners.md) and an L item in parts.
+- Queued since 00:45: one session picker (stuck findings lose theirs), the session's name as its picker, Manual's
+  status "OK · 14 h ago" (hand kept), main's CI as a dot + two notifications (replaces the red line), the Everyone note,
+  move-out waves 2 and 3, tools: fade items past the window/week. The ⌘Click links merged by hand (3fa123a).
+
 ## Hand-over, 2026-10-10 ~00:45 (pr-watch session c7cdd110, in Ghostty, before /clear)
 
 Waiting for the maintainer (asked, pictures open):

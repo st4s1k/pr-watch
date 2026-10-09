@@ -6,7 +6,8 @@ never on a new one a later review gave the same id). Only items open now count: 
 gone to you: bin/settle/), a check that still fails (bin/checktell.py). Per item and telling:
 
 - after NUDGE: one reminder, a message to that side (thread.NUDGE: carried as any other, bin/threadcarry.py), the
-  items due in one message; the review's quotes your session's messages that wait;
+  items due in one message; the review's quotes your session's messages that wait. Your side gets none when PR
+  Watch's own session takes the PR instead (bin/takeover.py: the PR's Auto-fix on, a session of yours told);
 - after STUCK: the item turns red on the card ("Stuck 22 min: API-12 has not answered · nudged at 15:02",
   bin/owners.py) and one notification says so, by the app's rule (Notifications switch, working hours).
 
@@ -120,6 +121,13 @@ def stopped(config, repo_name, number):
     return devtell.stopped_for(tell, (tell.get("told") or {}).get("session"))
 
 
+def taken_over(config, repo_name, number, ids):
+    """True when your session's silence on these items goes to PR Watch's own session, not to a reminder
+    (bin/takeover.py)."""
+    import takeover                                       # here: it imports this module
+    return takeover.instead(config, repo_name, number, ids)
+
+
 WAITS = {"review": lambda *pr: threadreview.busy(*pr),  # a pass of the PR runs: it answers once it ends
          "you": stopped}                               # you stopped telling your session
 
@@ -141,6 +149,8 @@ def tick(config, key, entry, kept, now):
         when = {one: at for one, at in (clock.get("nudged_when") or {}).items() if one in nudged}
         late = {one: at for one, at in (clock.get("stuck") or {}).items() if owed.get(one) == at}
         remind_ids = due_after(owed, nudged, NUDGE, now)
+        if remind_ids and side == "you" and taken_over(config, repo_name, number, remind_ids):
+            remind_ids = []                               # PR Watch's own session takes it instead
         if remind_ids:
             remind(config, repo_name, number, side, entry, remind_ids, owed[remind_ids[0]], now)
             nudged.update({one: owed[one] for one in remind_ids})

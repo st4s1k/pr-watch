@@ -224,7 +224,8 @@ def retried(config, repo_name, number, tell, listed):
 
 
 def your_side(config, repo_name, number, to_you, now, sessions, send=None, found=()):
-    """What plan() says goes to your side; what it cannot give (nobody there to take it) is passed. First, the review's
+    """What plan() says goes to your side; what it cannot give (nobody there to take it) is passed, but while the
+    ticket's session is one Auto-fix started that is not seen running yet (it waits for it). First, the review's
     answers to a reply of another session than the one told go back to it (bin/threadsender.py; found: Claude Code's
     session list); one whose send failed goes with the rest. Returns (what to log, True when its messages are passed:
     given, or nobody to take them; False when they wait: behind another message, or its send failed)."""
@@ -242,7 +243,7 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     if "owed" in settles and tell.get("owed"):
         devtell.change(config, repo_name, number, {"owed": None})
     if not planned:
-        return [], True
+        return [], not ticketsession.unseen(config, repo_name, number)
     target, what, text, settles, ids, carries = planned
     log = devtell.size(target["session"])
     status, notice = (send or messenger.send)(config, target, text)

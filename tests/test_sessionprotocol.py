@@ -190,6 +190,7 @@ class Protocol(unittest.TestCase):
     # ---------- answer or escalate ----------
 
     def test_no_answer_gets_one_nudge_at_10_min_then_red_and_one_notification_at_20(self):
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")   # on, PR Watch's own takes it: test_takeover
         self.told(["f1", "f2"])
         with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
             self.assertEqual(answerclock.due(self.config, T0 + 9 * MIN), [])
@@ -319,6 +320,7 @@ class Protocol(unittest.TestCase):
                          "nor does the prompt hook tell it")
 
     def test_each_item_gets_its_own_nudge_and_notification_and_an_answer_brings_none_back(self):
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")   # on, PR Watch's own takes it: test_takeover
         self.told(["f1"])
         thread.told(self.config["state_dir"], "api", 199, ["f2"], T0 + 5 * MIN)
         with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:

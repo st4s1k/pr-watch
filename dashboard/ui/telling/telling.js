@@ -12,9 +12,10 @@
 // asks which one is next. Shown while the PR's Auto-fix is on or something was told (dashboard/threadcard.py); the
 // card leaves an empty .tellline with data-tell (slot()). With the PR's Auto-fix on, PR Watch starts one after 10 min
 // with no claim (bin/devstart.py): the line says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open
-// terminal (its window here), or in amber why it could not (also a "needs your call" on the card). Values of the who
-// row from the accepted mockups (mockups/session-protocol, mockups/card-structure: .mk-who). The page's act, esc and
-// openTerminal; ownerUi's candidates.
+// terminal (its window here), or in amber why it could not (also a "needs your call" on the card); one that took the PR
+// from yours, "PR Watch's own session fixes this: <why>" (bin/takeover.py). Values of the who row from the accepted
+// mockups (mockups/session-protocol, mockups/card-structure: .mk-who). The page's act, esc and openTerminal; ownerUi's
+// candidates.
 const tellingUi = (() => {
   const {html, render} = htmPreact;
   const STATUS = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
@@ -30,8 +31,9 @@ const tellingUi = (() => {
     ended: t => `${t.ended.name}, the session on ${about(t)}, ended: nothing is told until ` + (ownerUi.candidates(t).length
       ? "you pick the next one" : `you open one on ${about(t)} and pick it here`),
     starting: t => `Auto-fix: starting ${about(t)}'s session in its own worktree of ${t.branch}…`,
-    started: (t, when) => `Auto-fix: started ${about(t)}'s session${t.ids && t.ids.length ? ` · fixing ${t.ids.join(", ")}`
-      : ""}${t.told ? " · " + told(t, when) : ""}`,
+    started: (t, when) => `${t.because ? `PR Watch's own session fixes this: ${t.because}`
+      : `Auto-fix: started ${about(t)}'s session`}${t.ids && t.ids.length ? ` · fixing ${t.ids.join(", ")}` : ""}${
+      t.told ? " · " + told(t, when) : ""}`,
     "start failed": t => `Auto-fix could not start ${about(t)}'s session: ${t.why}`,
   };
   const CLAIMED = {session: (t, when) => `claimed #${t.number} at ${when(t.claimed.at)}`,
@@ -140,6 +142,8 @@ const tellingUi = (() => {
     "auto-fix started it": line("started", {name: null, session: null, asked: null, ids: ["f1", "f2"]}),
     "auto-fix started it, told": line("started", {name: "ABC-123 · Auto-fix", ids: ["f1", "f2"], told: {at:
       "2026-10-06T22:32:00Z", what: "its first prompt: f1, f2", status: "prompt"}}),
+    "auto-fix took it from your session": line("started", {name: "ABC-123 · Auto-fix", ids: ["f1", "c812"],
+      because: "no session of yours answered in 10 min"}),
     "auto-fix could not start it": line("start failed", {name: null, session: null, asked: null,
       why: "no clone of api here: gh: repository not found"}),
   }}), {mount, slot, note, untold});

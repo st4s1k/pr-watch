@@ -13,7 +13,7 @@ your user's call (bin/needsyou.py: the card, Needs you, the menu bar, one notifi
 "fixed locally" (bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads your local
 work again: your session is told to push it with the findings' fixes once everything is settled (bin/pushready.py). Run
 in a window pr-watch started (a review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or
-a word it does not know.
+a word it does not know, and for a session while one Auto-fix started has the PR (bin/takeover.py: it is taken).
 """
 import os
 import sys
@@ -21,12 +21,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import caller  # noqa: E402
 import cardread  # noqa: E402
 import devtell  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
+import takeover  # noqa: E402
 import teamcarry  # noqa: E402
 import threadcarry  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -45,10 +47,13 @@ def pr_head(config, repo_name, number):
     return next((pr.get("head") for pr in mine if pr.get("number") == int(number)), None)
 
 
-def report(config, repo_name, number, name, state, why, reply="", now=None):
+def report(config, repo_name, number, name, state, why, reply="", now=None, session=None):
     """Keeps your session's word on one comment; a fix told to the review, a call announced: (exit code, what to
-    print)."""
+    print). session: the id of the Claude session that ran the command, None from a terminal."""
     state_dir, now = config["state_dir"], now or prwatch.clock()
+    taken = session and takeover.refusal(config, repo_name, number, session)
+    if taken:
+        return 1, taken
     if state not in teamcomments.STATES:
         return 1, f"say {', '.join(repr(one) for one in teamcomments.STATES)}, not {state!r}"
     if not why.strip():
@@ -90,7 +95,8 @@ def main():
         sys.exit("pr-watch: the word on a teammate's comment is the session's on the PR's branch, not the review's")
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
-    code, said = report(config, repo["name"], int(args[1]), args[2], args[3], args[4], reply)
+    code, said = report(config, repo["name"], int(args[1]), args[2], args[3], args[4], reply,
+                        session=(caller.who() or {}).get("session"))
     print(said)
     told = code == 0 and args[3] == teamcomments.FIXED
     if told and thread.claim(config["state_dir"], repo["name"], int(args[1]), prwatch.clock()):

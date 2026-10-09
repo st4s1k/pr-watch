@@ -642,11 +642,13 @@ shipped is in `CHANGELOG.md`.
   session, Give #N to it), ties the ticket to it for all its PRs (bin/ticketsession.py). Until then PR Watch picks
   the first of your sessions that works on the ticket (on the PR's branch, on a branch of the ticket, or with its key
   in its name) and tells it, but only proposes: the card says "API-12 · picked by PR Watch", and a claim beats it.
-  A pick never replaces a claim. A session that let the PR go or said "not mine" for it is never picked for it
-  again. A session named for the ticket (its story's key, the PR's key, or the story's label: the name after the key in
-  its ticket folder's WORK.md title, bin/ticketlabels.py) goes first when PR Watch picks. One named for another story
-  (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once the PR's story is
-  known; a pick of one made before goes at the next send. A key nothing knows ("API-12") or an epic's names no story.
+  A pick never replaces a claim; neither does a session's claim while a session Auto-fix started has the ticket ("it
+  is taken": "Auto-push needs no dev session"). A session that let the PR go or said "not mine" for it is never
+  picked for it again. A session named for the ticket (its story's key, the PR's key, or the story's label: the name
+  after the key in its ticket folder's WORK.md title, bin/ticketlabels.py) goes first when PR Watch picks. One named
+  for another story (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once
+  the PR's story is known; a pick of one made before goes at the next send. A key nothing knows ("API-12") or an
+  epic's names no story.
   Auto-fix names the session it starts with the label. The card's row: "API-12 is on it" (claimed by it, or given on
   a card, and its last message reached it: "Claimed #199 at 14:52" in its hover; one that did not reach it says
   "API-12 · claimed #199 at 14:52 · not delivered"; "API-12 · picked by PR Watch" while PR Watch only proposes), the
@@ -655,7 +657,8 @@ shipped is in `CHANGELOG.md`.
   first; with none, "No other Claude session of yours runs"; Stop telling or Tell again at its end); another one on
   the ticket gets "API-7 is on this ticket too: it gets nothing". When it
   ends, PR Watch says so once (actions.log) and every card of the ticket asks which is next, telling nobody
-  meanwhile; one that comes back is the ticket's again. Stop telling and Auto-fix stay per PR.
+  meanwhile (with the PR's Auto-fix on, PR Watch's own session takes it 10 min later: "Auto-push needs no dev
+  session"); one that comes back is the ticket's again. Stop telling and Auto-fix stay per PR.
   Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
   changed which got the findings: "this is error prone", then "one dev session per ticket"; and "can you determine
   the ticket automatically without token usage from the subtask in the PR title?". Then (2026-10-08), on #90 and
@@ -677,7 +680,8 @@ shipped is in `CHANGELOG.md`.
   "the session is gone", and the card says "<name> no longer runs, so it was not told". Every message says how
   to claim and how to answer: `pr-watch-ctl.sh ack <repo> <pr>` (taking it), `not-mine <repo> <pr> "<why>"` or a
   reply (bin/answers.py); only the session told, or the ticket's own, may answer. An item open now (a finding not
-  marked, a check still failing), told and not answered any of those ways: one reminder at 10 min; at 20 min it
+  marked, a check still failing), told and not answered any of those ways: one reminder at 10 min (with the PR's
+  Auto-fix on, PR Watch's own session takes the PR instead: "Auto-push needs no dev session"); at 20 min it
   turns red on the card, "Stuck 22 min: API-12 has not answered · nudged at 15:02", with Send to another session
   (and Open its window for a session PR Watch started), and one notification by the app's rule (bin/answerclock.py).
   Each item gets its reminder and its notification once per telling; an answer brings none back. The same clock
@@ -699,15 +703,17 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-09), on a PR whose session was told a teammate's comment and acked with no id: the ack
   named two findings fixed an hour before, never the comment, and the card looked stuck; "yes, queue the ack fix".
 - **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
-  gone to you) and no session on its ticket for 10 min (the rule above; its own not seen gone; a session may claim it
-  first, and "Start a new one" on the card ends the wait: bin/claimwait.py), PR Watch starts one
-  (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of the PR's branch, of PR Watch's own clone
-  (`<state_dir>/checkouts/.dev/<repo>-<PR>`, tracking origin's branch; never your checkout or repos[].folder), in a
+  gone to you) or a teammate's comment that waits for a session, and no session on its ticket for 10 min (the rule
+  above; its own not seen gone; a session may claim it first, and "Start a new one" on the card ends the wait:
+  bin/claimwait.py), PR Watch starts one (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of
+  the PR's branch, of PR Watch's own clone (`<state_dir>/checkouts/.dev/<repo>-<PR>`, tracking origin's branch; never
+  your checkout or repos[].folder), in a
   window of its own on PR Watch's tmux server, named so it is no review's (`pr-watch+dev-<repo>-<PR>`), the open
   findings in its first prompt. It follows PR Watch's own fix skill, `pr-fix`, never your own skills (the rule
   "Auto-push needs no dev session"); without it installed nothing starts, a call. It runs as a session you open (your
-  settings and permission rules, edits in its worktree without asking) and, being the first on the ticket, becomes the ticket's session: it debates, fixes and
-  pushes per Auto-fix's rules. One start per ticket, in a process of its own; at most 3 of them run or start at once;
+  settings and permission rules, edits in its worktree without asking) and, from its launch, has the ticket: it
+  debates, fixes and pushes per Auto-fix's rules. One start per ticket, in a process of its own; at most 3 of them
+  run or start at once;
   one that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. The card says "Auto-fix:
   started ABC-123's session · fixing f1, f2" with Open terminal (its window here); one it cannot start (no clone, 3
   running, the branch gone, Claude Code not logged in, a session that ends within 2 min or before the ticket kept it)
@@ -812,6 +818,16 @@ shipped is in `CHANGELOG.md`.
   Then, on its skill: "PR watch should use it's own version of ticket-workflow when fixing stuff, my current ticket
   workflow is hardly coupled with my filestructure and my local skills, a set of rules of where to look, what to
   check and so on, like a stripped down version of ticket-workflow".
+  How it takes a PR from your session (bin/takeover.py). Your session on the ticket was seen gone: after the same 10
+  min in which a session may claim it. Or an item told to it since it has the ticket, open now, has had no reply, ack
+  or not-mine for 10 min. The clock's reminder is not sent then: it would wake the session the PR is taken from. A
+  teammate's comment alone starts it too. The session it starts has the ticket from its launch, and nothing is told
+  until it is first seen running. On every PR of the ticket, the failing checks and comments yours was told go to it
+  again. Your session's later claim, ack, not-mine, reply or word on a comment is refused: "api #199 is taken: PR
+  Watch's own session fixes it now …". Tell another session on the card gives it back. A session PR Watch started is
+  never taken from, and one that ended is not started again by itself. The card: "PR Watch's own session fixes this:
+  no session of yours answered in 10 min" (or "API-12 ended"). The page grows by 343 bytes for it (the line's words,
+  a gallery state): dashboard_bytes raised by that.
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder your session sits in (one pr-watch told
@@ -1121,7 +1137,8 @@ shipped is in `CHANGELOG.md`.
   core/reviewbody.py, moved out of prwatch.py for it). Copy all as prompt takes them with their URL and
   path:line. With the PR's Auto-fix on, each new comment goes to the PR's ticket's session once, in bin/devtell.py's
   words (who, where, the text, the URL; a thread message of kind "comment": bin/teamcarry.py), as a finding's news
-  does, once a session on the ticket can take it (until then it waits; Auto-fix starts none for comments alone);
+  does, once a session on the ticket can take it (until then it waits; with nobody on the ticket for 10 min,
+  Auto-fix starts one for it: "Auto-push needs no dev session");
   nothing for your own comments, a thread you answered or one you marked. Each comment then takes a finding's settle
   flow: the message names it by its label (c812, the id of the comment that opened the thread), and your session says
   what it did with one command per comment, `pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not

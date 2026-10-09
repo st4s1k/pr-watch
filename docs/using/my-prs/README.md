@@ -180,7 +180,8 @@ row, its name after its switch; every phone keeps the row.
 - **Copy all as prompt** takes the open ones too, each with its place and its link.
 - With the PR's own **Auto-fix** on, each new comment goes to the PR's ticket's session (below), once: who, where,
   what it says and its link. Nothing goes for your own comments, a thread you answered or one you marked. With no
-  session on the ticket it waits for the first one you open there (Auto-fix starts none for comments alone).
+  session on the ticket it waits for the first one there; after 10 min PR Watch starts its own for it, as for a
+  finding (below).
 - Your session then says what it did with each comment, as with a finding: under the comment, *"fixed, staged"*
   (green; *"fixed, pushed 4a1b2c3"* once the push **Auto-push** asked for carried it, *"· replied"* once its reply is
   up), *"your call"* (amber: the card shows **needs your call**, and it counts in **Needs you**, the panel and the
@@ -254,10 +255,11 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   (taking it: *"API-12 is on it · 3 min"*), `pr-watch-ctl.sh not-mine api 199 "<why>"` or a reply; only the
   session told, or the ticket's own, may answer. An ack with no id takes only what is still open; a finding already
   settled keeps its answer. A teammate's comment told to it counts too, by its label (`c14701`), and its owner line
-  shows under the comment; the clock below runs for findings and checks only. No answer in 10 min: one reminder. In
-  20 min: the item says *"Stuck 22 min: API-12 has not answered · nudged at 15:02"* in red, the card turns red (*"2
-  findings · stuck 22 min"*), with **Send to another session** (and **Open its window** for a session PR Watch
-  started), and you get one notification, by your notification settings. Each item gets these once; a finding marked
+  shows under the comment; the clock below runs for findings and checks only. No answer in 10 min: one reminder,
+  or, with the PR's Auto-fix on, PR Watch's own session takes the PR (below). In 20 min: the item says *"Stuck 22
+  min: API-12 has not answered · nudged at 15:02"* in red, the card turns red (*"2 findings · stuck 22 min"*), with
+  **Send to another session** (and **Open its window** for a session PR Watch started), and you get one
+  notification, by your notification settings. Each item gets these once; a finding marked
   or a check turned green owes nothing. The same clock runs for the review: your session's question it has not answered.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
@@ -268,6 +270,14 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   story's label (`UPL-018 · Auto-fix`), else its key. It follows PR Watch's own fix skill, `pr-fix`, never your own
   skills or workflow; without that skill installed it does not start, and the card says why. With the PR's
   Auto-fix off the row shows only once something was sent, and there is no note.
+- **Your session is gone or silent.** With the PR's Auto-fix on, PR Watch's own session can take the PR from the
+  ticket's session of yours. It does so when findings or comments wait and yours has not answered what it was told
+  for 10 min, or ended 10 min ago.
+  The row says *"PR Watch's own session fixes this: no session of yours answered in 10 min"* (or *"API-12 ended"*),
+  with **Open terminal**. It gets what yours was told and has not answered: findings, failing checks and teammates'
+  comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken;
+  **Tell another session** on the card gives it back. A session PR Watch started is never taken from, and one that
+  ended is not started again by itself.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,
   once its short pass read it, goes to the session as a message (Auto-fix on); one judged flaky PR Watch runs again

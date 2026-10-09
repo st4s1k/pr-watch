@@ -1,4 +1,5 @@
-"""GitHub: the one place PR Watch starts gh (gh_run; once for a hint), and what its failures mean (failure_kind).
+"""GitHub: the one place PR Watch starts gh (gh_run; once for a hint), what its failures mean (failure_kind), who gh
+posts as (gh_login, login_problem) and a PR's page (pr_url).
 
 A call that fails on the network is tried again; in a check of the watcher a host out of reach is given up on
 (OUT_OF_REACH). A plain REST read goes through the kept answers the top plugs in (KEPT: bin/ghreads.py, which needs
@@ -211,3 +212,27 @@ def once(host, *args, timeout=10):
     if done.returncode:
         raise RuntimeError(one_line(done.stderr))
     return json.loads(done.stdout)
+
+
+def gh_login(host, timeout=20):
+    """The login gh posts as on this host: `gh api user --jq .login`. Raises when gh is not logged in there."""
+    login = gh_text(host, "api", "user", "--jq", ".login", timeout=timeout)
+    if not login:
+        raise RuntimeError(f"gh gave no login for {host}")
+    return login
+
+
+def login_problem(host, me, what="posted"):
+    """None when gh posts as `me` on `host`; otherwise one line saying why nothing may be posted there."""
+    try:
+        login = gh_login(host)
+    except Exception as failure:
+        return f"cannot tell who gh is logged in as on {host}: {one_line(failure, 160)}"
+    if login != me:
+        return f"gh is logged in as {login}, not {me}: nothing {what} on {host}"
+    return None
+
+
+def pr_url(repo, number):
+    """A PR's page; `repo` is a repo entry ({"host", "repo"})."""
+    return f"https://{repo['host']}/{repo['repo']}/pull/{number}"

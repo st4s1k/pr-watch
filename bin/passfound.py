@@ -18,10 +18,10 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import rebase  # noqa: E402
 import reviewmodels  # noqa: E402
 import selfreview  # noqa: E402
 import sessionhistory  # noqa: E402
+from core import git  # noqa: E402
 
 READS_CODE = {reviewmodels.PRIVATE["full"], reviewmodels.PRIVATE["recheck"]}   # the private passes that read code
 
@@ -52,7 +52,7 @@ def missed(new, since, head, where):
         return len(files)
     if not (where and os.path.isdir(where)):
         return None
-    code, out, _ = rebase.git(where, "diff", "--name-only", since, head, timeout=30)
+    code, out, _ = git.run(where, "diff", "--name-only", since, head, timeout=30)
     if code:
         return None
     changed = set(out.splitlines())

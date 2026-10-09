@@ -1,11 +1,12 @@
-"""What Auto-rebase (bin/rebase.py) says: its PR comment after a push, and the My PRs card's line for a result."""
-import os
+"""What Auto-rebase (steps.py) says: its PR comment after a push, and the My PRs card's line for a result."""
+from __future__ import annotations
+
 import re
 import sys
+from typing import Any, Dict
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import prwatch  # noqa: E402
+from core.host import Host  # noqa: E402
 
 
 FILES = 5                                              # the files the comment names at most, then "and N more"
@@ -69,9 +70,9 @@ def body(result, check):
     return "\n".join(lines)
 
 
-def comment(repo, number, result, check):
-    prwatch.gh(repo["host"], "api", "-X", "POST", f"repos/{repo['repo']}/issues/{number}/comments",
-               "-f", f"body={body(result, check)}")
+def comment(host: Host, repo: Dict[str, Any], number: int, result: Dict[str, Any], check: str) -> None:
+    host.github.gh(repo["host"], "api", "-X", "POST", f"repos/{repo['repo']}/issues/{number}/comments",
+                   "-f", f"body={body(result, check)}")
 
 
 def card_text(result):

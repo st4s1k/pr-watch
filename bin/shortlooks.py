@@ -1,9 +1,9 @@
 """The short passes' looks (bin/shortpass.py), a step of the watcher's check (bin/pr-watchd.py) after every repo was
-read and before the review starts: the conflict check (bin/conflicts.py: each open PR trial-merged into main in
-pr-watch's own clone) and the failing checks (bin/checkpass.py: what the cards' read found red). Each finds in code
-what may need a short pass, says it in one event line and puts the pass in line, decided as an event. Something on
-GitHub changes only where gh posts as you. Never stops the check: a failure is one error record per repo and look,
-closed once it works again."""
+read and before the review starts: the conflict check (bin/conflictpass.py, bin/rebase/: each open PR trial-merged
+into main in pr-watch's own clone) and the failing checks (bin/checkpass.py: what the cards' read found red). Each
+finds in code what may need a short pass, says it in one event line and puts the pass in line, decided as an
+event. Something on GitHub changes only where gh posts as you. Never stops the check: a failure is one error
+record per repo and look, closed once it works again."""
 import importlib
 import os
 import sys

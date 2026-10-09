@@ -54,7 +54,7 @@ keeps it up while someone looks at it.
                            tokens blanked out (prwatch.support_bundle), in <state_dir>/support/, shown in Finder, or
                            {"action": "repo-auto-review-on|-off", "repo": "<short name>"}
                            -> pr-watch-ctl.sh, or {"action": "rebase-now", "prs": ["api#199", …], "ask": true}:
-                           Rebase now (bin/rebasenow.py; ask: what it would do, for its dialog), or
+                           Rebase now (bin/rebase/; ask: what it would do, for its dialog), or
                            {"action": "review-stop|review-close", "repo": "<short name>", "pr": <number>}: a
                            background review session (bin/background.py): Stop ends a running pass (its claim
                            released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
@@ -291,8 +291,7 @@ import minethread  # noqa: E402
 import needsyou  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
-import rebase  # noqa: E402
-import rebasenow  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 import fontfiles, refs, rulescheck  # noqa: E402,E401,F401   (fontfiles, rulescheck: their routes, on import)
 import reviewpress  # noqa: E402
 import runlocks  # noqa: E402
@@ -830,7 +829,7 @@ def status():
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     data["merged"] = merged_api.cards(prwatch.HOST, config, repos)   # merged within merged_keep
     settings = config["auto_review"]
-    data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
+    data["autoRebase"] = dict(rebase.now_state(config), on=rebase.on(config))   # and Rebase now's run
     data.update(mine.title_switches(config))          # My PRs' switches
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
@@ -2801,7 +2800,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 500, {"ok": ok, "message": message, "status": status()})
             return
         if action == "rebase-now":
-            answer = rebasenow.press(settings_now(), request)
+            pressed = settings_now()                    # one config for the press and its review sessions' read
+            answer = rebase.press(prwatch.HOST, pressed, request, lambda: background.listing(pressed)["sessions"])
             self.send(200 if answer["ok"] else 400, dict(answer, status=status()))
             return
         if action == "end-rogue":                       # End it on a red row of the Sessions sheet

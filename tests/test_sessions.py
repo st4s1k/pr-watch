@@ -1971,7 +1971,7 @@ class Background(unittest.TestCase):
         [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
         self.assertEqual(start[start.index("-c") + 1], folder)
         self.assertFalse(os.path.exists(os.path.join(self.box.state, "checkouts", ".passes")), "no pass in a clone of "
-                         "its own (the conflict check keeps one: bin/conflicts.py)")
+                         "its own (the conflict check keeps one: bin/rebase/)")
         self.assertEqual(self.trusted(), [], "your folder: the question stays yours")
         self.assertEqual((self.box.git(folder, "rev-parse", "origin/main"), self.box.git(folder, "rev-parse", "HEAD")),
                          (newer, first), "fetched; your branch stays where it was")

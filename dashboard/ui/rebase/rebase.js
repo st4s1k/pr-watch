@@ -1,4 +1,4 @@
-// ---------- Rebase: Auto-rebase and Rebase now on My PRs (bin/rebase.py, bin/rebasenow.py) ----------
+// ---------- Rebase: Auto-rebase and Rebase now on My PRs (bin/rebase/) ----------
 // A card behind its base: its word and red line, Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now
 // skipped it, when Auto-rebase comes, what a rebase did, the branch's state as a prompt. The heading's and the panel
 // caption's Rebase all behind, the last run's summary (its switch: ui/mineswitches/). RebaseAsk: the question before a
@@ -109,7 +109,7 @@ const rebaseUi = (() => {
       ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: ${esc(lacking(m))}.`}</span>`
       + `<button class="linkbtn" data-rebase="${esc(keyOf(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${nowButton(pr)}${note(pr)}</div>${suggested(pr)}`;
   }
-  function suggested(pr) {                              // the conflict pass's (bin/conflicts.py), never on GitHub
+  function suggested(pr) {                              // the conflict pass's (bin/rebase/), never on GitHub
     const c = pr.conflict;
     if (!c || !c.suggestions) return "";
     return `<div class="csug"><div class="fhead">Suggested resolution · ${esc(when(c.suggestedAt))} · the choice is yours</div><pre>${esc(c.suggestions)}</pre></div>`;

@@ -81,7 +81,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     whole = kind == "full" and not (text_only or who)    # a first review, Review now's, or a PR that changed a lot
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
-        **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/pushcarry.py
+        **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/selfcarry.py
         **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
         **({myprs.TEXT_ONLY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
         **({} if text_only or who else {selfrecheck.KEY: kind}),   # self-end: its fullHead, or a recheck

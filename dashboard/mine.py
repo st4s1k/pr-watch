@@ -12,7 +12,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from myprs import api as myprs  # noqa: E402
 import autohandled  # noqa: E402
 import checkpass  # noqa: E402
-import conflicts  # noqa: E402
 from health import api as health  # noqa: E402
 import localreview  # noqa: E402
 import mergefacts  # noqa: E402
@@ -20,9 +19,7 @@ import minereview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
-import rebase  # noqa: E402
-import rebaseresults  # noqa: E402
-import rebasestack  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 import recency  # noqa: E402
 import selfmark  # noqa: E402
 import selfnews  # noqa: E402
@@ -92,12 +89,12 @@ def cards(config, repos, sessions, past):
     merges = automerge.records(config["state_dir"]) if automerge.on(config) else {}
     for repo in repos:
         records = selfreview.records(config, repo["name"])
-        rebased = rebaseresults.results(config, repo["name"])
-        stack = [dict(pr, cross=pr.get("fork")) for pr in repo.get("mine") or []]   # as rebasestack reads them
+        rebased = rebase.results(config, repo["name"])
+        stack = [dict(pr, cross=pr.get("fork")) for pr in repo.get("mine") or []]   # as bin/rebase/ reads them
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
             record = localreview.record_at(config, by_name.get(repo["name"]), pr["number"], pr["head"], record)
-            conflict = conflicts.card(config, repo["name"], pr["number"], pr["head"])   # the conflict check's
+            conflict = rebase.conflict_card(config, repo["name"], pr["number"], pr["head"])   # the conflict check's
             if conflict and not pr.get("behindMain"):    # trial merge: in conflict before GitHub says so
                 pr = dict(pr, behindMain={"branch": conflict["branch"], "main": conflict["main"], "forked": None,
                                           "conflicts": True})
@@ -118,7 +115,7 @@ def cards(config, repos, sessions, past):
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
                               current=current, edited=selfreview.edited(record, pr["head"]),
                               startsByItself=queues,
-                              rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
+                              rebase=rebase.result_card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
                               settle=pushfixes.top(debates, push), fixPush=push,
@@ -130,8 +127,8 @@ def cards(config, repos, sessions, past):
 
 def follows(stack, number, rebased):
     """The PR this one is built on, when pr-watch's push of it may have left this one behind (Rebase now on its card
-    moves it: bin/rebasestack.py), else None."""
-    push = rebasestack.waits_on(stack, next(pr for pr in stack if pr["number"] == number), rebased)
+    moves it: bin/rebase/), else None."""
+    push = rebase.waits_on(stack, next(pr for pr in stack if pr["number"] == number), rebased)
     return push["number"] if push else None
 
 

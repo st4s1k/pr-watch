@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import findingwords  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
-import rebaseresults  # noqa: E402
 import selfreview  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 
 
@@ -54,4 +54,4 @@ def read(config, repo, pr, sessions):
     current = selfreview.current(record, head) and not selfreview.edited(record, head)
     return of(pr, record, needsyou.of(config, name, number, record, head, current),
               teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
-              rebased(rebaseresults.results(config, name).get(int(number)), head))
+              rebased(rebase.results(config, name).get(int(number)), head))

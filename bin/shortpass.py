@@ -3,8 +3,8 @@ triage note of its own), queued after the full reviews of its queue, apart from 
 Each kind is named by the key that carries its data in its queue entry and its session's record, and is one module of
 the same shape (loaded only when used):
 
-    conflict  bin/conflicts.py   suggests how to resolve a conflict with main
-    checks    bin/checkpass.py   investigates the failing checks at the PR's head and suggests a fix
+    conflict  bin/conflictpass.py   suggests how to resolve a conflict with main (the conflict check: bin/rebase/)
+    checks    bin/checkpass.py      investigates the failing checks at the PR's head and suggests a fix
 
 A kind's module gives NOUN (how the logs name its pass), GONE (why one in line did not start), AGAIN (what starts
 another after one died), SETTING (its switch, bin/shortevent.py), its look for bin/shortlooks.py (look(), READS: what
@@ -14,7 +14,7 @@ allowed_tools(own, spelled, here), and, when some of what that list allows must 
 (launch_flags()); its commands are bin/shortcommands.py's."""
 import importlib
 
-KINDS = {"conflict": "conflicts", "checks": "checkpass"}   # the entry's key: its module
+KINDS = {"conflict": "conflictpass", "checks": "checkpass"}   # the entry's key: its module
 LISTED = {"conflict": "conflicts", "checks": "checks"}     # the queue listing's key per kind (background.listing())
 CARD = {"conflict": "conflictQueued", "checks": "checksQueued"}   # a card's key for its kind's entry in line
 

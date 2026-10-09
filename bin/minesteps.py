@@ -1,5 +1,5 @@
 """Step 5 of the watcher's check (bin/pr-watchd.py), after its reads and the review starts: your own PRs' automatic
-steps, repo by repo: Auto-rebase (bin/rebase.py: each PR of yours behind main rebased and pushed, one at a time,
+steps, repo by repo: Auto-rebase (bin/rebase/: each PR of yours behind main rebased and pushed, one at a time,
 never one a private review runs on now), then Merge (bin/automerge/: each one ready merged). Each only while its
 switch is on (as config.json says now), all inside the working hours (automatic work), not shut down (also asked
 before each repo and each rebase), in a repo whose look worked and where gh posts as you. Never stops the cycle: a
@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import prwatch  # noqa: E402
 from automerge import api as automerge  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 
 FIX_HINTS = {"auto-rebase": "Nothing was pushed. It is tried again at the next check.",
              "auto-merge": "Nothing was merged. It is tried again at the next check."}
@@ -45,7 +46,6 @@ def run(config, rebases, ran_ok, full_list, stop, swapped):
 
 def steps(settings):
     """(Auto-rebase on, Merge on), as config.json says now."""
-    import rebase                                      # loaded only by this step
     return rebase.on(settings), automerge.on(settings)
 
 
@@ -61,9 +61,10 @@ def guarded(settings, source, name, swapped, step):
 
 
 def rebase_repo(settings, repo, rebases, listing, stop, forget):
-    import rebase
+    import selfcarry                                   # its private review after a push: loaded only by this step
     mine = rebases.get(repo["name"], (repo, []))[1]
-    rebase.run_repo(settings, repo, mine, rebase.busy(listing["sessions"], repo["name"]), stop=stop, forget=forget)
+    rebase.run_repo(prwatch.HOST, settings, repo, mine, selfcarry.review_after_rebase,
+                    rebase.busy(listing["sessions"], repo["name"]), stop=stop, forget=forget)
 
 
 def merge_repo(settings, repo, cards, listing):

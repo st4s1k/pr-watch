@@ -32,8 +32,6 @@ import fcntl
 import json
 import os
 import re
-import signal
-import subprocess
 import sys
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -43,59 +41,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
+from core.git import FETCH, ask_origin, fetchable, has, text, unattended  # noqa: E402   (git itself: core/git.py)
 
 STATE_FILE = "refs.json"
 SOURCE = "reference repos"                             # in the Errors panel
-FETCH_TIMEOUT = int(os.environ.get("PR_WATCH_FETCH_TIMEOUT") or 60)
 OLD = timedelta(hours=1)                                # a read notes a last fetch older than this
 # origin's default branch, asked of origin: the branch its HEAD names, and whether it has main or master
 ASK_HEAD = ("ls-remote", "--symref", "origin", "HEAD", "refs/heads/main", "refs/heads/master")
-# only the default branch, into refs/remotes/origin/<it> (the refspec is added): never another branch (a big library
-# has many, a shallow folder would take their history), a local branch (--refmap= ignores the folder's own
-# remote.origin.fetch, which may name one), a tag, a submodule or FETCH_HEAD (the person may merge theirs)
-FETCH = ("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--refmap=", "--no-write-fetch-head", "origin")
-GH_HELPER = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
 LINES = re.compile(r"(\d+)(?:-L?(\d+))?")
 # grep options whose value may be the next word (-A 3); -e takes the pattern the same way
 VALUED = ("-A", "-B", "-C", "-m", "--after-context", "--before-context", "--context", "--max-count", "--max-depth")
-
-
-def git(folder, *args, timeout=30, codes=(0,)):
-    """Runs git in one reference folder: (exit code, output bytes). No terminal and no password prompt, so it never
-    waits for a person; after `timeout` s it is stopped with what it started (ssh, the https helper). Raises
-    RuntimeError, in git's own words, on an exit code not in `codes`."""
-    proc = subprocess.Popen(["git", "-C", folder, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
-                            start_new_session=True)
-    try:
-        out, err = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.communicate()
-        raise RuntimeError(f"no answer in {timeout} s") from None
-    if proc.returncode not in codes:
-        raise RuntimeError(said(err.decode(errors="replace")) or "git failed")
-    return proc.returncode, out
-
-
-def text(folder, *args):
-    return git(folder, *args)[1].decode(errors="replace").strip()
-
-
-def has(folder, commit):
-    """True when this commit (a sha or a ref) is in the folder."""
-    return git(folder, "rev-parse", "--verify", "--quiet", commit + "^{commit}", codes=(0, 1))[0] == 0
-
-
-def said(message):
-    """git's message in plain words: its first line, without "fatal: " or "error: ", a long quoted path or URL cut
-    in its middle so the reason after it stays."""
-    for line in message.splitlines():
-        line = re.sub(r"^(fatal|error): ", "", line.strip())
-        line = re.sub(r"'([^']{16})[^']{25,}([^']{40})'", r"'\1…\2'", line)
-        if line:
-            return line[:200]
-    return ""
 
 
 # ---------- which repos, and what the last syncs recorded ----------
@@ -170,28 +125,6 @@ def readable(path):
         raise RuntimeError("not a git repository") from None
     if inside:
         raise RuntimeError(f"not the top of a git repository (it is {inside.rstrip('/')} inside one)")
-
-
-def fetchable(path):
-    """origin's URL; raises when there is none, or (the test sandbox) when it is not a local folder."""
-    url = text(path, "remote", "get-url", "origin")      # where the fetch really goes (insteadOf applied)
-    if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1" and not url.startswith(("/", "file://")):
-        raise RuntimeError("fetch skipped: origin is not a local folder (test sandbox)")
-    return url
-
-
-def ask_origin(path, url, *args):
-    """git that talks to origin (ASK_HEAD, FETCH): its output. An https remote that finds no login is tried once more
-    with gh as the credential helper, as the updater does. Raises "fetch failed: <why>"."""
-    try:
-        return git(path, *args, timeout=FETCH_TIMEOUT)[1]
-    except RuntimeError as failure:
-        if not url.startswith("https://"):
-            raise RuntimeError(f"fetch failed: {failure}") from None
-    try:
-        return git(path, *GH_HELPER, *args, timeout=FETCH_TIMEOUT)[1]
-    except RuntimeError as failure:
-        raise RuntimeError(f"fetch failed: {failure}") from None
 
 
 def origins_default(listed):
@@ -341,13 +274,13 @@ def reading(config, key):
 
 def show(config, key, target):
     path, _, commit = reading(config, key)
-    sys.stdout.buffer.write(git(path, "show", f"{commit}:{target.strip('/')}")[1])
+    sys.stdout.buffer.write(unattended(path, "show", f"{commit}:{target.strip('/')}")[1])
 
 
 def ls(config, key, folder=""):
     path, _, commit = reading(config, key)
     tree = f"{commit}:{folder.strip('/')}" if folder.strip("/") else commit
-    for entry in git(path, "ls-tree", "-z", tree)[1].decode(errors="replace").split("\0"):
+    for entry in unattended(path, "ls-tree", "-z", tree)[1].decode(errors="replace").split("\0"):
         if entry:
             info, name = entry.split("\t", 1)
             print(name + ("/" if info.split()[1] == "tree" else ""))
@@ -378,7 +311,7 @@ def grep(config, args):
                 raise
             print(f"refs.py: {failure}", file=sys.stderr)   # one repo that cannot be read: search the others
             continue
-        code, out = git(path, "grep", "-n", "-I", *options, *patterns, commit, "--", *paths, codes=(0, 1))
+        code, out = unattended(path, "grep", "-n", "-I", *options, *patterns, commit, "--", *paths, codes=(0, 1))
         for line in out.decode(errors="replace").splitlines():   # "<commit>:<path>:<line>:<text>" -> "<repo>:..."
             print(record["name"] + line[len(commit):] if line.startswith(commit + ":") else line)
         matched = matched or code == 0
@@ -396,7 +329,7 @@ def web_url(remote):
 def permalink(config, key, target, lines=None):
     """The web link to one file or folder at the commit read (a line or a range of lines on a file)."""
     path, record, commit = reading(config, key)
-    remote = git(path, "config", "--get", "remote.origin.url", codes=(0, 1))[1].decode().strip()   # as written
+    remote = unattended(path, "config", "--get", "remote.origin.url", codes=(0, 1))[1].decode().strip()   # as written
     base = web_url(remote)
     if not base:
         raise RuntimeError(f"{record['name']}: origin ({remote or 'none'}) is not a GitHub URL")

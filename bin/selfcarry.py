@@ -1,6 +1,7 @@
 #!/usr/bin/python3
-"""A private review that holds after a rebase of your PR, pr-watch's own (bin/rebase.py) or yours (bin/pushcarry.py):
-its record (bin/selfreview.py) moves to the new head when the patches are unchanged (carry()), or keeps what
+"""A private review that holds after a rebase of your PR, pr-watch's own (review_after_rebase(), the review
+bin/rebase/'s Auto-rebase and Rebase now are given) or yours (carried(): a push that bin/rebase/ finds changed no
+patch): its record (bin/selfreview.py) moves to the new head when the patches are unchanged (carry()), or keeps what
 pr-watch's rebase did so the next pass reads only what changed (rebased(); selfstart.after_rebase() says it at
 self-start). move() is the record's move to a new head with no pass, also for a push of the work the review read
 before it (bin/localreview.py)."""
@@ -12,11 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from filelock import locked  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 
 
 def carry(config, repo, number, old, new, main, base, moved):
     """`new` was pushed for `old` with the PR's patches unchanged (git range-diff), on `main` (the commit of the base
-    branch `base` it sits on): by pr-watch's Auto-rebase, or a rebase of yours (bin/pushcarry.py). The review of `old`
+    branch `base` it sits on): by pr-watch's Auto-rebase, or a rebase of yours (carried()). The review of `old`
     holds for `new`. The record moves there: same findings and marks, each line where main's changes put it
     (moved(path, line)), its link at the new head, "baseHead" `main`; the watcher sees the head it expects and queues
     nothing. Only a record of `old` moves (one of an older head still has its pass to come). Returns True when it
@@ -72,3 +74,42 @@ def rebased(config, repo, number, result):
                             "base": result["base"], "oldBase": result.get("oldBase"), "patches": result["patches"]}
         prwatch.write_json(path, record)
     return True
+
+
+def review_after_rebase(config, repo, number, result, moved):
+    """Its private review after pr-watch's push of a rebase (`result`: bin/rebase/'s, step 7): "carried" when the
+    record moved to the new head (patches unchanged; moved(path, line): where main's changes put a line), "rebased"
+    when it keeps what the rebase did for the next pass, None when there was none of the head the rebase read."""
+    if result["patches"]:
+        moved_there = carry(config, repo, number, result["head"], result["newHead"], result["main"], result["base"],
+                            moved)
+        return "carried" if moved_there else None
+    return "rebased" if rebased(config, repo, number, result) else None
+
+
+def due(record, head):
+    """True when `head` is a push the review has not met: not its head, not one the watcher put in line already, not
+    the one Auto-rebase pushed with the patches changed (it compared them: the pass reads only what changed)."""
+    old = str(record.get("head") or "")
+    return bool(old) and not head.startswith(old) and record.get("pushSeen") != head \
+        and (record.get("rebase") or {}).get("to") != head
+
+
+def carried(config, repo, number, head):
+    """True when the push of `head` changed no patch of the PR (your own rebase by hand, or anyone's: bin/rebase/'s
+    same_patches()) and its private review moved there, as after pr-watch's own Auto-rebase (carry()): no pass.
+    Changed patches, a merge commit, or anything it cannot read (GitHub, the fetch, git): a push as always. GitHub and
+    git are read before the record's lock is taken; carry() moves only a record still at the head compared."""
+    record = selfreview.read(config, repo["name"], number) or {}
+    if not due(record, head):
+        return False                                   # the usual case: no GitHub, no git
+    old = record["head"]
+    try:
+        same = rebase.same_patches(prwatch.HOST, config, repo, number, old, record.get("baseHead"), head)
+    except Exception:                                  # GitHub, the fetch or git failed: a push as always
+        return False
+    if not same:
+        return False
+    clone, base, new_base = same
+    return carry(config, repo, number, old, head, new_base, base,
+                 lambda path, line: rebase.line_map(clone, old, head, path, line))

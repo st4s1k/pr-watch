@@ -23,13 +23,14 @@ only after a change, and checks each field as you type with the rules Save appli
 ## What it takes
 
 - From the host (`core/host.py`): `settings()`, each feature's block of config.json with its defaults. The read of
-  config.json, Save's check and the rules' address take the host first.
+  config.json, Save's check and the rules' address take the host first. Save's check needs the `errors` and
+  `auto_merge` blocks there, and `auto_merge.method` among the rules it is given: the app's host has both.
 - From core: `core.installed` (where this copy is, so where config.json is and the state folder's default),
   `core.log` (`one_line`), `core.host` (the host's type).
 - From the top, as an argument: Save's check takes `SaveParts` from `bin/setup.py`: every field's rule (`FIELDS` and
   the fields other parts keep: each kind's model and effort, the answer kept for a busy queue, how Merge merges),
   automatic review's settings as Save keeps them (`bin/reviewsave.py`), what is wrong with an update branch
-  (`bin/update.py`), and GitHub's checks of a clean config.
+  (the updates' `fetched_ref`), and GitHub's checks of a clean config.
 - From the environment: `PR_WATCH_CONFIG` (where config.json is) and `PR_WATCH_ANY_CONFIG=1` (the uninstall: a
   config.json that does not parse gives the last good one).
 
@@ -38,7 +39,9 @@ only after a change, and checks each field as you type with the rules Save appli
 It hooks one point, `routes`: `POST /api/rules/check` (it is in `FEATURES` in `bin/prwatch.py`). The rest the top
 calls: `bin/prwatch.py` wires the host's `config()` to `settings_or_defaults` and keeps its old names (`prwatch.load`,
 `prwatch.expand`, `prwatch.DEFAULTS`, `prwatch.pr_settings` …) bound to the app's host, so their callers go on as
-before. Each name is typed.
+before. A test that patches `prwatch.load` reaches only the callers of `prwatch.load`: the host's `config()` and
+`prwatch.reread()` read through the feature; patch `prwatch.settings_or_defaults` to reach `config()`. Each name is
+typed.
 
 | Name | What it gives | Who calls it |
 |---|---|---|
@@ -48,14 +51,14 @@ before. Each name is typed.
 | `config_path()`, `read_raw()`, `SETUP_HINT` | where config.json is, config.json as saved, what to do when there is none | prwatch (kept): `bin/setup.py`, `dashboard/server.py`, `dashboard/configundo.py`, … |
 | `load(host, allow_missing)`, `last_good(host)`, `settings_or_defaults(host)` | the config filled in; the version before the last save while config.json does not read; the one or the other | the host's `config()`; prwatch (kept): nearly every part of the top |
 | `config_broken(host)` | what keeps config.json from being read, in one line, or None | prwatch (kept): `bin/setup.py`, `dashboard/server.py`, `dashboard/settingsread.py`, … |
-| `expand(host, raw)`, `repo_entry(config, entry)` | a raw config filled in; one repo's entry filled in | prwatch (kept): `bin/reviewmodels.py`, `bin/minereview.py`, … |
+| `expand(host, raw)`, `repo_entry(config, entry)` | a raw config filled in; one repo's entry filled in | prwatch (kept): `bin/minereview.py`, … |
 | `reread(host, config, repo)` | the switches read again during a check, the rest as the check began | prwatch (kept): `bin/pr-watchd.py`, `bin/background.py`, `bin/shortlooks.py`, … |
 | `HOURS_RULE`, `hhmm`, `hours_of`, `hours_on`, `hours_moved` | the working hours as saved, and the rule of a time of day | prwatch (kept): `dashboard/server.py`, `dashboard/settingsread.py`, prwatch's hours |
 | `FIELDS`, `broken(key, value)` | the rules of the settings' own fields; the rule a value breaks | `bin/setup.py` (`RULES`), `dashboard/intervals.py`, `dashboard/server.py` (presets) |
 | `SaveParts`, `validate(host, parts, raw, remote)` | Save's check of every field: the errors by field, and the config as Save writes it | `bin/setup.py` `validate()`, with the top's parts |
-| `ROW_RULES`, `HOST_OK`, `NAME_OK`, `REPO_OK`, `one_of`, `review_rules` | the rule each row keeps; the patterns of a host, a short name, owner/name; a list's values as a pattern; the groups and rules as Save writes them | `dashboard/settingsread.py`, `dashboard/server.py` (presets), `bin/busyfront.py`, `bin/reviewmodels.py` |
+| `ROW_RULES`, `HOST_OK`, `NAME_OK`, `REPO_OK`, `one_of`, `review_rules` | the rule each row keeps; the patterns of a host, a short name, owner/name; a list's values as a pattern; the groups and rules as Save writes them | `dashboard/settingsread.py`, `dashboard/server.py` (presets), `bin/busyfront.py`, `bin/setup.py` (the reviews' model rules) |
 | `LEVEL_NAMES`, `RULE_KEYS`, `RULE_SWITCHES`, `SWITCH_WORDS`, `AUTO`, `ASKED` | the four answers, the keys a rule may set, its switches and their words, the key of "reviewed by itself", why one waits | prwatch (kept): `bin/watch-prs.py`, `bin/pr-watchd.py`, `dashboard/server.py`, `dashboard/pages.py` |
-| `pr_settings`, `auto_off`, `anyone_on` | a PR's settings and what decided each; why it waits for you to ask; whether any PR starts by itself | prwatch (kept): `bin/background.py`, `bin/watch-prs.py`, `bin/autotakes.py`, `bin/conflicts.py`, … |
+| `pr_settings`, `auto_off`, `anyone_on` | a PR's settings and what decided each; why it waits for you to ask; whether any PR starts by itself | prwatch (kept): `bin/background.py`, `bin/watch-prs.py`, `bin/autotakes.py`, `bin/conflictpass.py`, … |
 | `RULE_PAGE`, `rules_table(config)` | the page's words for the four groups; the rules' check and the effective grid | `dashboard/pages.py`, `tests/test_rules.py` |
 | `SWITCH_ACTIONS`, `flip`, `PAGE_SWITCHES` | the switches the commands flip, the flip, the pages' names of them | `prwatch.py set-auto-…`, `dashboard/server.py` |
 | `switch_words()` | each switch's name and "?" words | `dashboard/pages.py` |
@@ -81,11 +84,11 @@ switch's "?"), `tests/test_kit.py` (the app's host reads its config here, and se
 ## Still at the top, and why
 
 - `prwatch.save_config`, `config_changes`, `change_text` (writing config.json and its settings.log line): they need
-  the reviews' parts, a kind's model as the watcher reads it (`bin/reviewmodels.py`) and the queue's drop of the PRs
-  a switch turned off (`bin/switchoff.py`). They come here once reviews is a feature, through a hook point (a save
-  done), not an import: reviews reads the rules from here, so an import back would be a circle.
+  the reviews' parts, a kind's model as the watcher reads it and the queue's drop of the PRs a switch turned off
+  (`bin/reviews/`). They move here with a hook point (a save done) that reviews hooks, so settings does not depend
+  on reviews.
 - `bin/setup.py` `RULES`, `page_defaults` and `validate()`: they put the fields other parts keep (the reviews' models,
   the busy queue's answer, Merge's method) next to the settings' own, and give Save's check the top's parts.
 - `bin/claudedefaults.py` (Claude Code's own model and effort, for Settings' "Default (…)" choices): it reads the
-  reviews' sessions (`bin/reviewmodels.py`, `bin/sessionhistory.py`), so its home is the reviews', not here.
+  reviews' sessions (`bin/reviews/`: the models, sessions.log), so its home is the reviews', not here.
 - prwatch's `working_hours` (the watcher's hours now) and `set-auto-review-hours` (it saves through `save_config`).

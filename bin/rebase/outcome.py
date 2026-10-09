@@ -29,11 +29,11 @@ def card(result: Any, head: Optional[str]) -> Optional[Dict[str, Any]]:
     return None
 
 
-def ready(config: Dict[str, Any], repo: Dict[str, Any], where: str, number: int, main: str, head: str,
+def ready(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: str, number: int, main: str, head: str,
           busy: Collection[int]) -> bool:
     """True when the PR may be tried now: not tried at this (main head, PR head), no private review of it runs, and
     its head is fetched (else the next check)."""
-    return results.due(config, repo["name"], number, main, head) and number not in busy \
+    return results.due(host, config, repo["name"], number, main, head) and number not in busy \
         and not git.run(where, "cat-file", "-e", f"{head}^{{commit}}")[0]
 
 
@@ -48,15 +48,15 @@ def on_main(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: str
 
 def note_current(host: Host, config: Dict[str, Any], repo_name: str, number: int, main: str, head: str) -> None:
     """Keeps "current": nothing to do for this PR head on `main`; never over what its card shows for that head."""
-    if card(results.results(config, repo_name).get(int(number)), head) is None:
-        results.save(config, repo_name, number, {"state": "current", "main": main, "head": head,
+    if card(results.results(host, config, repo_name).get(int(number)), head) is None:
+        results.save(host, config, repo_name, number, {"state": "current", "main": main, "head": head,
                                                  "at": host.clock().strftime(STAMP)})
 
 
 def record(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, head: str,
            result: Dict[str, Any]) -> str:
     """Keeps a result for the card, its actions.log line and, for a skip, its warning in Errors; returns the line."""
-    results.save(config, repo["name"], number, result)
+    results.save(host, config, repo["name"], number, result)
     tag = f"{repo['name']} PR {number}"
     if result["state"] == "rebased":
         line = f"{tag}: {result['text']}, pushed {head[:7]} -> {result['newHead'][:7]}"

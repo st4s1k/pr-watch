@@ -49,15 +49,15 @@ def alive(pid):
         return False
 
 
-def state(config: Dict[str, Any]) -> Dict[str, Any]:
+def state(host: Host, config: Dict[str, Any]) -> Dict[str, Any]:
     """{"running": ["api#199", …] (while its process lives), "summary": the last run's, or None}, for the page."""
-    data = files.read_json(now_path(config))
+    data = files.read_own(now_path(config), host.report, state_dir=config["state_dir"])
     running = data.get("running") if alive(data.get("pid")) else []
     return {"running": [str(key) for key in running or []], "summary": data.get("summary")}
 
 
-def write(config, **changes):
-    data = files.read_json(now_path(config))
+def write(host, config, **changes):
+    data = files.read_own(now_path(config), host.report, state_dir=config["state_dir"])
     os.makedirs(os.path.dirname(now_path(config)), exist_ok=True)
     files.write_json(now_path(config), dict(data, **changes))
 
@@ -123,7 +123,7 @@ def under(host, config, repo, number, pr, base, listed):
         return None
     built = mine(host, repo, listed)
     me = next((other for other in built if other["number"] == number), None)
-    return stack.waits_on(built, me, results.results(config, repo["name"])) if me else None
+    return stack.waits_on(built, me, results.results(host, config, repo["name"])) if me else None
 
 
 def mine(host, repo, listed):
@@ -143,10 +143,10 @@ def press(host: Host, config: Dict[str, Any], request: Dict[str, Any], sessions:
         return {"ok": False, "message": "which PR?"}
     if not request.get("ask"):
         with PRESSES:
-            if state(config)["running"]:
+            if state(host, config)["running"]:
                 return {"ok": False, "message": "a Rebase now runs already: its results show on the cards"}
-            return start(config, [f"{repo['name']}#{number}" for repo, number in asked])
-    if state(config)["running"]:
+            return start(host, config, [f"{repo['name']}#{number}" for repo, number in asked])
+    if state(host, config)["running"]:
         return {"ok": False, "message": "a Rebase now runs already: its results show on the cards"}
     found, refused, listed = [], [], {}
     for repo, number in asked:
@@ -162,11 +162,11 @@ def press(host: Host, config: Dict[str, Any], request: Dict[str, Any], sessions:
             "message": "; ".join(refused) if refused else f"{len(found)} to rebase"}
 
 
-def start(config, keys):
+def start(host, config, keys):
     with open(os.path.join(config["state_dir"], "rebase-now.log"), "a") as out:
         proc = subprocess.Popen([sys.executable, ENTRY, *keys], stdin=subprocess.DEVNULL,
                                 stdout=out, stderr=out, start_new_session=True)
-    write(config, pid=proc.pid, running=keys)
+    write(host, config, pid=proc.pid, running=keys)
     return {"ok": True, "message": f"Rebasing {', '.join(key.replace('#', ' #') for key in keys)}…"}
 
 
@@ -198,7 +198,7 @@ def one(host, config, repo, number, prepared, listed, sessions, review):
 def built_on(host, config, repo, where, number, pr, push, review):
     """(state, text) of a PR moved onto pr-watch's push of the PR it is built on (stack.py)."""
     me = {"number": number, "head": pr["headRefOid"], "base": pr["baseRefName"], "branch": pr["headRefName"]}
-    last = results.results(config, repo["name"]).get(number) or {}
+    last = results.results(host, config, repo["name"]).get(number) or {}
     upstream = stack.left_behind(host, config, repo, where, me, push, last)
     if not upstream:
         return "current", f"nothing to move onto #{push['number']}'s rebased head"
@@ -250,8 +250,8 @@ def run(host: Host, config: Dict[str, Any], keys: List[str], sessions: Sessions,
                                 lambda: follow(host, config, repo, number, prepared, sessions, review),
                                 "the PRs built on it did not follow", "Its own push stands. Auto-rebase moves the "
                                 "PRs built on it at its next check while it is on; else Copy as prompt on their cards.")
-            write(config, running=[k for k in keys if k not in {d[0] for d in done}])
+            write(host, config, running=[k for k in keys if k not in {d[0] for d in done}])
     text = summary(done) if done else "nothing to rebase"
     host.log(config["state_dir"], f"Rebase now: {text}")
-    write(config, pid=None, running=[], summary={"at": host.clock().strftime(STAMP), "text": text,
+    write(host, config, pid=None, running=[], summary={"at": host.clock().strftime(STAMP), "text": text,
                                                   "prs": [key for key, _ in done]})

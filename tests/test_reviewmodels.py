@@ -39,7 +39,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(sorted(rules), sorted(f"auto_review.models.{kind}.{field}" for kind in KINDS
                                                for field in ("model", "effort")))
         trial = rules["auto_review.models.mine_recheck.model"]
-        self.assertEqual(trial["match"], "^(opus|sonnet|default)$", "Settings' own pattern (bin/listrules.py one_of())")
+        self.assertEqual(trial["match"], "^(opus|sonnet|default)$", "Settings' own pattern (bin/settings/ one_of())")
         self.assertEqual((trial["label"], trial.get("trial"), trial["choices"], trial["rule"]),
                          ("Your private recheck", True, [["opus", "Opus"], ["sonnet", "Sonnet"],
                                                          ["default", "Default (Claude Code's)"]],
@@ -141,10 +141,10 @@ class Found(Case):
         new = [{"file": "a.py", "since": "new"}, {"file": "b.py", "since": "new"},
                {"where": "description", "since": "new"}]
         self.assertEqual(passfound.missed(new, "1" * 40, "1" * 40, None), 2, "the same head: every one on a file")
-        with mock.patch.object(passfound.rebase, "git", return_value=(0, "a.py\nc.py", "")) as git:
+        with mock.patch.object(passfound.git, "run", return_value=(0, "a.py\nc.py", "")) as git:
             self.assertEqual(passfound.missed(new, "1" * 40, "2" * 40, self.state), 1, "b.py did not change")
         git.assert_called_once_with(self.state, "diff", "--name-only", "1" * 40, "2" * 40, timeout=30)
-        with mock.patch.object(passfound.rebase, "git", return_value=(128, "", "bad revision")):
+        with mock.patch.object(passfound.git, "run", return_value=(128, "", "bad revision")):
             self.assertIsNone(passfound.missed(new, "1" * 40, "2" * 40, self.state), "git cannot tell: unknown")
         self.assertIsNone(passfound.missed(new, None, "2" * 40, self.state))
         self.assertEqual(passfound.missed([{"where": "title", "since": "new"}], "1", "2", self.state), 0)
@@ -161,7 +161,7 @@ class Found(Case):
         self.review("2" * 40, "c" * 40, [{"id": 1, "file": "a.py", "since": "new"},   # Auto-rebase carried it to c…
                                          {"id": 2, "file": "b.py", "since": "earlier"}], 65)
         ended = {"repo": "api", "pr": 215, "session": "s-2", "where": self.state, "startedAt": at(60)}
-        with mock.patch.object(passfound.rebase, "git", return_value=(0, "c.py", "")) as git:
+        with mock.patch.object(passfound.git, "run", return_value=(0, "c.py", "")) as git:
             passfound.record(self.config, ended)
         git.assert_called_once_with(self.state, "diff", "--name-only", "1" * 40, "2" * 40, timeout=30)
         self.assertEqual({key: self.log()[-1][key] for key in ("event", "session", "head", "found", "missed", "by")},

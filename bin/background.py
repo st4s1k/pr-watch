@@ -709,9 +709,7 @@ def start(config, repo, entry, where, now, session=None):
     pass_kind = shortpass.module(entry)                   # a short pass (bin/shortpass.py): its own prompt and list
     here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
     kind = selfrecheck.kind(selfreview.read(config, repo["name"], number), entry)   # what a private pass reads
-    flags, choice = reviews.model_chosen(config, reviews.kind_of(   # its kind's model and effort (Settings → Reviews)
-        shortpass.kind(entry), private and kind, not private and reviews.latest(config, repo["name"], number),
-        fullreview.pressed(entry)))
+    flags, choice = reviews.model_chosen(config, sessionjob.pass_kind(config, repo["name"], number, entry, kind))
     prompt = pass_kind.prompt(config, repo, number, session, name, own, private, limit, stay, here) if pass_kind \
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) \
         + reviewowes.start_lines(config, repo["name"], number) if private \

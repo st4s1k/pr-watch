@@ -32,7 +32,7 @@ def run(where: str, *args: str, env: Optional[Mapping[str, str]] = None, timeout
     """(return code, output, error) of one git command in `where`, with AUTH; 124 after `timeout` s."""
     try:
         done = subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, timeout=timeout,
-                              env=dict(os.environ, **AUTH, **(env or {})))
+                              env={**os.environ, **AUTH, **(env or {})})
     except subprocess.TimeoutExpired:
         return 124, "", f"git {args[0]} took over {timeout} s"
     return done.returncode, done.stdout.strip(), done.stderr.strip()

@@ -98,7 +98,7 @@ def run(host, config, repo, where, found, default, main, busy, stop, review):
         number, head = int(pr["number"]), pr["head"]
         if stop():
             break
-        if not outcome.ready(config, repo, where, number, main, head, busy):
+        if not outcome.ready(host, config, repo, where, number, main, head, busy):
             continue
         deleted = gone(where, pr["base"])
         if deleted is None:

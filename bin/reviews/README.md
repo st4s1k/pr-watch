@@ -38,7 +38,7 @@ sessions are held to it", "Each kind of session has its own model and effort", "
 - From the top, as arguments: `gh` (`prwatch.gh`: what is news since a PR's mark, `others_since()`); the windows'
   processes (`rogue.windows`: the memory of a running pass, `sample_memory()`); a queue's kinds of session
   (`reviewqueues.KINDS[queue]`: `memory_per_review()`); which queue entries each switch stops (`autotakes.rows()`:
-  `drop_switched_off()`); Settings' pattern of a list (`listrules.one_of`: `model_rules()`); a pass's short-pass kind,
+  `drop_switched_off()`); Settings' pattern of a list (`settings.api.one_of`: `model_rules()`); a pass's short-pass kind,
   your private review's kind, its latest pass and Review now (`kind_of()`); what a session does, in words
   (`bin/sessionjob.py`: `session_started()`).
 - From the environment: `HOME` (`~/.claude/projects/<project>/<session>.jsonl`, a session's log for the action

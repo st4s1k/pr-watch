@@ -70,11 +70,10 @@ that needs the top's parts takes `Top` second.
 | `running()` | what this copy runs: the commit, or the app's version | `bin/codeswap.py`, `dashboard/server.py` |
 | `job_named(job)` | a running job in a sentence | `bin/jobwait.py` |
 | `unfinished(steps)`, `RELOAD_FAILED` | the watcher not loaded again after a re-apply, and its step | `bin/update.py`, `bin/reapply.py` |
-| `SKIP_IN_COPY` | what is never part of a copy of pr-watch | `bin/jobfiles.py` (the version kept for jobs) |
 | `version(commit)`, `changelog(commit)`, `release_key`, `RELEASE` | a checkout's version and changelog, a release's numbers | `dashboard/whatsnew.py`, `bin/build-app.sh`, `bin/update.py changelog` |
 | `cut_release(release, write)` | the release cut, and why not | `bin/update.py cut` (`bin/release.sh`) |
 | `skill_names(commit)`, `differs(old, new, *paths)` | the skills of a commit; whether paths changed between two | `bin/reapply.py`, `bin/update.py reapply` |
-| `upstream(config)`, `git(*args)` | the upstream (remote, branch, ref); a git command in this copy | `bin/setup.py` (Update from branch) |
+| `fetched_ref(config)` | the upstream ref (`origin/main`) once fetched; RuntimeError when there is none | `bin/setup.py` (Update from branch) |
 | `app_version()`, `app_upstream()`, `own_changelog()` | the desktop app's version, where its releases are, its CHANGELOG.md | `dashboard/whatsnew.py`, `bin/setup.py` |
 | `upstream_of(url)` | a git remote's host and owner/repo | `bin/update.py place` (`bin/release.sh`, `bin/build-app.sh`) |
 | `Top` | what the top's parts must be | `bin/updatetop.py`, `tests/test_updatetop.py` |

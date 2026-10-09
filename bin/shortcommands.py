@@ -54,10 +54,11 @@ def main(config, action, args, pr_args, session_arg):
 
 def conflict(config, action, args, repo, number, session, own):
     from rebase import api as rebase
-    private = rebase.conflict_of(config, repo["name"], number).get("author") == repo["me"]   # yours: nothing on GitHub
+    author = rebase.conflict_of(prwatch.HOST, config, repo["name"], number).get("author")
+    private = author == repo["me"]                     # yours: nothing on GitHub
     if action == "conflict-start":
         os.makedirs(own, exist_ok=True)
-        return rebase.conflict_start(config, repo, number, own), ""
+        return rebase.conflict_start(prwatch.HOST, config, repo, number, own), ""
     try:
         return rebase.conflict_end(prwatch.HOST, config, repo, number, own, private, none=len(args) == 4)
     except Exception as failure:                          # gh: the comment was not posted

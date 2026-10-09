@@ -15,10 +15,10 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
         \                  |                  /
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · health
-                     · myprs · tickets · guard · (the rest)
+             · myprs · tickets · guard · rebase · updates · settings · reviews · (the rest)
                            |
          ----------------- core -------------------
-          clock · commands · files · log · github · jira · reviewbody · host · fakes
+   clock · commands · files · runlocks · log · github · git · jira · installed · reviewbody · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -36,16 +36,20 @@ import that goes up, into a feature's insides, or round in a circle.
 |---|---|---|
 | `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it; the awake clock (`PR_WATCH_AWAKE`) | `fakes.Clock` |
 | `commands.py` | another program's command (launchctl, ps, codesign …), `outside`: never raises for the program; 127 not there, 124 stopped | none yet: a test patches `commands.outside` (`prwatch.outside` for prwatch's callers) |
-| `files.py` | a file written whole or not at all, one writer at a time (`locked`) | the kit's own state folder |
+| `files.py` | a file written whole or not at all, one writer at a time (`locked`); a state file read, a broken one kept aside and said (`read_own`) | the kit's own state folder |
+| `runlocks.py` | what runs now, told by lock files in the state folder: a check (`CHECK`), an update (`UPDATE`) | a test's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
-| `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, a host out of reach, what a failure means | `fakes.GitHub` |
+| `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, a host out of reach, what a failure means; who gh posts as (`gh_login`, `login_problem`), a PR's address, a remote's host | `fakes.GitHub` |
+| `git.py` | git in PR Watch's own clones and the reference folders: `run` never raises, `must` raises in git's words; gh's login for an https origin; a PR's head fetched | none: a test runs git in a folder of its own |
 | `jira.py` | where PR Watch's code reaches Jira (the jira-ticket skill's scripts still reach it themselves): your saved login (`saved`, `login`) and one REST call (`call`); `Refused` (401, 403) and `Failed` say what went wrong | `fakes.Jira` |
 | `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
+| `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), the app's own folder (`APP_SUPPORT`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values; a test names its config with `PR_WATCH_CONFIG` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
 
-Not in core yet: the config's loading (a feature reads the config through the host's `config()`; the loading moves
-with the settings' move-out) and the Claude sessions (tmux, claude; with the reviews' move-out).
+Not in core yet: the Claude sessions (tmux, claude; with the reviews' next part). The config's loading is the
+settings feature's (`bin/settings/loading.py`), not core's: it fills in config.json's own defaults and each repo's
+rule keys, and fires the `settings` point. The host's `config()` is wired to it (`prwatch.HOST`).
 
 ## The host and its hook points
 
@@ -135,9 +139,29 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`, `tickets`); one that hooks nothing (`thread`,
-`settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`) is used through its api alone.
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`, `tickets`, `settings`); one that hooks
+nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`, `rebase`, `updates`, `reviews`)
+is used through its api alone.
 
-Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates (health moved
-first: `bin/health/`; my PRs moves in parts into `bin/myprs/`); then the watcher, `server.py`'s routes and `index.html`
-per feature. Every step: no visible change.
+Wave 1 of the move-outs (four built side by side, then merged):
+
+- `bin/rebase/`: Auto-rebase, Rebase now, the PRs built on one and the conflict check. Left at the top:
+  `bin/rebasenow.py` (the run's command line), `bin/conflictpass.py` (the conflict's short pass, a kind of the review
+  sessions) and the private review's carry-over in `bin/selfcarry.py` (My PRs').
+- `bin/updates/`: the look for a release, Update, the automatic update, the app's download and swap, the release
+  cut. `bin/update.py` is only its command line. What the feature needs of the top comes in as a `Top`
+  (`bin/updates/top.py`), which the app gives as `bin/updatetop.py`. Left at the top: `bin/jobfiles.py`,
+  `bin/jobwait.py` (the running jobs, which the review sessions use), `bin/skillsync.py` (shared with Install) and
+  `bin/updatestep.py` (the watcher's step).
+- `bin/settings/`: the config's loading and defaults, the working hours, the rules and their check, Save's check, the
+  lists' rows, the switches and their help; it hooks `routes` (`POST /api/rules/check`). Left at the top:
+  `prwatch.save_config` (it needs the reviews' parts: a hook point when it moves), `bin/setup.py`'s `RULES` (the
+  fields other parts keep) and `bin/claudedefaults.py` (it reads the reviews' sessions).
+- `bin/reviews/`, part 1: a pass's steps, its status loop, the lock's body and the reviewing card, the PR's mark, the
+  session's calls, the models, sessions.log, memory, switch-off and the record's reads. `bin/background.py` keeps
+  `home`, `load` and `session_name` under its names. Left at the top: the queue, the starts, the turn, reopen and the
+  tmux calls (`bin/background.py`), `bin/review-status.py`'s loop, `bin/readsnow.py`, `bin/startsoon.py`,
+  `bin/sessionend.py`, `bin/rogue.py`: they move in its next part, with tmux in core first.
+
+Next: the reviews' part 2; wave 2, my PRs' parts 2 to 4 and the cards; wave 3, the watcher, `server.py`'s routes and
+`index.html` per feature, one after another: they are the host. Every step: no visible change.

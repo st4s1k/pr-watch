@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
+from core.host import Host  # noqa: E402
 
 FOLDER = "conflicts"
 MARKER = "<!-- pr-watch:conflicts -->"                 # finds its own comment again
@@ -20,8 +21,8 @@ def path(config, repo_name):
     return os.path.join(config["state_dir"], FOLDER, f"{repo_name}.json")
 
 
-def load(config, repo_name):
-    return files.read_json(path(config, repo_name))
+def load(host, config, repo_name):
+    return files.read_own(path(config, repo_name), host.report, state_dir=config["state_dir"])
 
 
 def save(config, repo_name, data):
@@ -29,21 +30,21 @@ def save(config, repo_name, data):
     files.write_json(path(config, repo_name), data)
 
 
-def of(config: Dict[str, Any], repo_name: str, number: int) -> Dict[str, Any]:
+def of(host: Host, config: Dict[str, Any], repo_name: str, number: int) -> Dict[str, Any]:
     """One PR's record ({} for none)."""
-    return load(config, repo_name).get(str(number)) or {}
+    return load(host, config, repo_name).get(str(number)) or {}
 
 
-def update(config, repo_name, number, **changes):
-    data = load(config, repo_name)
+def update(host, config, repo_name, number, **changes):
+    data = load(host, config, repo_name)
     data[str(number)] = dict(data.get(str(number)) or {}, **changes)
     save(config, repo_name, data)
 
 
-def card(config: Dict[str, Any], repo_name: str, number: int, head: str) -> Optional[Dict[str, Any]]:
+def card(host: Host, config: Dict[str, Any], repo_name: str, number: int, head: str) -> Optional[Dict[str, Any]]:
     """Your PR's card: {branch, files, after, main, at, suggestions (text or None), suggestedAt} while it conflicts
     at this head."""
-    data = load(config, repo_name)
+    data = load(host, config, repo_name)
     now = data.get(str(number)) or {}
     if not now.get("files") or now.get("head") != head:
         return None

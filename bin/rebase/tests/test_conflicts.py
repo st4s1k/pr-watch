@@ -96,7 +96,7 @@ class Look(unittest.TestCase):
         told = Told()
         main = self.main("one\ntwo-main\nthree\n", "Two on main (#12)")
         self.assertEqual((self.look(told), told.decided), ([], []), "the first look at a repo only notes")
-        card = api.conflict_card(self.config, "api", 230, self.head)
+        card = api.conflict_card(self.kit, self.config, "api", 230, self.head)
         self.assertEqual((card["files"], card["after"], card["main"], card["suggestions"]), (["app.txt"], ["#12"],
                                                                                            main[:7], None))
         again = self.main("one\ntwo-main-again\nthree\n", "Two again (#13)")
@@ -109,9 +109,9 @@ class Look(unittest.TestCase):
         self.assertEqual((self.look(told), len(told.decided)), ([], 1), "nothing moved: nothing new, no fetch")
         self.main("one\ntwo-pr\nthree\n", "The PR's two on main")
         self.assertEqual(self.look(told), [], "no comment of its own to delete: nothing to say")
-        self.assertEqual((told.dropped, api.conflict_of(self.config, "api", 230)["files"]), ([230], []),
+        self.assertEqual((told.dropped, api.conflict_of(self.kit, self.config, "api", 230)["files"]), ([230], []),
                          "the conflict is gone: its pass leaves the queue")
-        self.assertIsNone(api.conflict_card(self.config, "api", 230, self.head))
+        self.assertIsNone(api.conflict_card(self.kit, self.config, "api", 230, self.head))
 
     def test_off_for_every_pr_and_nothing_said_before_reads_nothing(self):
         self.main("one\ntwo-main\nthree\n", "Two on main")
@@ -133,7 +133,7 @@ class End(unittest.TestCase):
         os.makedirs(own)
         with open(os.path.join(own, api.CONFLICT_FILE), "w") as out:
             out.write(SUGGESTED)
-        conflictrecord.update(kit.config(), "api", 230, files=["a.py"], head="h1", main="m1")
+        conflictrecord.update(kit, kit.config(), "api", 230, files=["a.py"], head="h1", main="m1")
         with mock.patch.object(github, "login_problem", return_value=None):
             return kit, api.conflict_end(kit, kit.config(), API, 230, own, private)
 
@@ -144,7 +144,7 @@ class End(unittest.TestCase):
         deleted = [words[3] for _, words, _ in kit.github.calls if words[:3] == ("api", "-X", "DELETE")]
         self.assertEqual(deleted, ["repos/acme/api/issues/comments/5"], "yours only")
         self.assertEqual(kit.lines, ["api PR 230: conflict suggestions posted (replacing the earlier comment)"])
-        self.assertEqual(api.conflict_of(kit.config(), "api", 230)["comment"]["id"], 6)
+        self.assertEqual(api.conflict_of(kit, kit.config(), "api", 230)["comment"]["id"], 6)
         kit, said = self.end(RuntimeError("HTTP 404: Not Found"))
         self.assertEqual(said, (0, posted), "a delete that failed is not said")
         self.assertIn("api PR 230: older suggestion comment not deleted: HTTP 404: Not Found", kit.lines)
@@ -153,14 +153,14 @@ class End(unittest.TestCase):
         kit, said = self.end({}, private=True)
         self.assertEqual(said, (0, "suggestions kept on the My PRs card, the whole file; nothing went to GitHub"))
         self.assertEqual(kit.github.calls, [])
-        self.assertEqual(api.conflict_card(kit.config(), "api", 230, "h1")["suggestions"], SUGGESTED)
+        self.assertEqual(api.conflict_card(kit, kit.config(), "api", 230, "h1")["suggestions"], SUGGESTED)
 
     def test_conflict_start_stops_a_pass_when_nothing_conflicts_now(self):
         kit = Kit(config={"repos": [API]})
         self.addCleanup(kit.close)
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            self.assertEqual(api.conflict_start(kit.config(), API, 230, kit.folder), 3)
+            self.assertEqual(api.conflict_start(kit, kit.config(), API, 230, kit.folder), 3)
         self.assertIn("stop with conflict-end --none", printed.getvalue())
 
 

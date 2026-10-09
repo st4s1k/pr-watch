@@ -8,7 +8,7 @@ is defined; tests/typecheck.py checks the types."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from updates import appreleases, checkout, hold, jobwords, look, releasefiles, state, swap  # noqa: E402
+from updates import appreleases, checkout, hold, jobwords, look, state, swap  # noqa: E402
 from updates.apply import apply  # noqa: E402,F401
 from updates.auto import auto, retry  # noqa: E402,F401
 from updates.top import Top  # noqa: E402,F401  (what the top's parts must be: bin/updatetop.py, a test's own)
@@ -23,13 +23,12 @@ look_now = hold.look_now
 running, job_named = look.running, jobwords.named
 # an update's re-apply (bin/update.py reapply): the watcher not loaded again, and the step that says so
 unfinished, RELOAD_FAILED = swap.unfinished, swap.RELOAD_FAILED
-SKIP_IN_COPY = releasefiles.SKIP                       # never part of a copy of pr-watch: not compared, not kept
 # a checkout: its version, its changelog, the release cut, the skills of a commit, what differs between two
 version, changelog, cut_release, skill_names = checkout.version, checkout.changelog, checkout.cut_release, \
     checkout.skill_names
 differs, release_key, RELEASE = checkout.changed, checkout.release_key, checkout.RELEASE
-# its upstream (remote, branch, ref) and a git command in it (the settings check Update from branch with them)
-upstream, git = checkout.upstream, checkout.git
+# the upstream ref ("origin/main") once fetched, else RuntimeError (Save checks Update from branch with it)
+fetched_ref = checkout.fetched_ref
 # the desktop app: its version, where its releases are, its own CHANGELOG.md; a git remote's host and owner/repo
 app_version, app_upstream, own_changelog, upstream_of = appreleases.app_version, appreleases.app_upstream, \
     appreleases.own_changelog, appreleases.place

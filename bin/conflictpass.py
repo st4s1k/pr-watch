@@ -61,7 +61,7 @@ def still_due(config, repo, entry):
     """Just before a queued conflict pass starts: None when it is no longer due (the conflict is gone or another one
     replaced it, the PR moved on, the setting is off now), else ""."""
     conflict = entry.get("conflict") or {}
-    now = rebase.conflict_of(config, repo["name"], entry["pr"])
+    now = rebase.conflict_of(prwatch.HOST, config, repo["name"], entry["pr"])
     if not now.get("files") or now.get("head") != conflict.get("head") \
             or sorted(now.get("files") or []) != sorted(conflict.get("files") or []):
         return None

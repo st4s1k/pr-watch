@@ -74,6 +74,8 @@ class Changed(unittest.TestCase):
         self.assertEqual(changed.tests_of(["tests/kit.py"]), kit + ["test_docs"],
                          "test_docs reads its pointer into ARCHITECTURE.md")
         self.assertIn("test_docs", changed.tests_of(["bin/core/host.py"]), "the same")
+        self.assertTrue({"test_update", "test_app"} <= set(changed.tests_of(["bin/updates/swap.py"])),
+                        "the updates run bin/update.py by its path: no import names them")
 
     def test_a_test_file_runs_itself(self):
         self.assertEqual(changed.tests_of(["tests/test_server.py", "bin/errors/tests/test_plugin.py"]),

@@ -1,6 +1,6 @@
 """config.json's keys and their defaults: a key left out, null or empty takes its default (loading.py expand(), and
-Settings shows it). A feature's own block (errors, auto_merge, …) is not here: it gives its defaults through the
-host's settings point."""
+Settings shows it). A feature's own block (auto_merge, …) is not here: it gives its defaults through the host's
+settings point."""
 from __future__ import annotations
 
 import sys
@@ -34,7 +34,7 @@ DEFAULTS: Dict[str, Any] = {
     "repos": [],
     "review_level": "full",                             # what a review may do: EVERYONE_LEVELS; rules: LEVELS
     "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
-    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflicts.py)
+    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflictpass.py)
     "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]

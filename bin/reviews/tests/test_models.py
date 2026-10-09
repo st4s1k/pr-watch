@@ -20,7 +20,7 @@ def config(**review):
 
 
 def listed(choices):
-    """Settings' pattern of a list's values, as bin/listrules.py one_of() makes it: the rules take it from their
+    """Settings' pattern of a list's values, as bin/settings/ one_of() makes it: the rules take it from their
     caller."""
     return "^(" + "|".join(value for value, _ in choices) + ")$"
 

@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 from typing import Dict, Iterable, List, Optional
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.installed import NOT_IN_COPY  # noqa: E402
 
 JOB_PATHS = ("bin/", "skills/", "launchd/")
 APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".gitignore", "ARCHITECTURE.md",
@@ -16,7 +20,6 @@ APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".
              "config.example.json", "install.sh", "uninstall.sh", "support.json",
              "VERSION", "UPSTREAM", "skills.sha256")       # the last three: written into the app by bin/build-app.sh
 WORDS = {"jobs": "review machinery (bin/, skills/)", "app": "app"}   # what a release changes, as the dialog says it
-SKIP = (".DS_Store", "__pycache__", ".git")            # never part of a copy of pr-watch: not compared, not kept
 
 
 def group(path: str) -> Optional[str]:
@@ -36,9 +39,9 @@ def hashes(root: str) -> Dict[str, str]:
     """{relative path: SHA-256} of the files under a copy of pr-watch."""
     found = {}
     for folder, folders, names in os.walk(root):
-        folders[:] = [name for name in folders if name not in SKIP]
+        folders[:] = [name for name in folders if name not in NOT_IN_COPY]
         for name in names:
-            if name in SKIP:
+            if name in NOT_IN_COPY:
                 continue
             path = os.path.join(folder, name)
             with open(path, "rb") as source:

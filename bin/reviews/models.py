@@ -75,7 +75,7 @@ def said(choices: Choices) -> str:
 def rules(match: Callable[[Choices], str], own: Optional[Mapping[str, str]] = None) -> Dict[str, Dict[str, Any]]:
     """Settings' rules (bin/setup.py RULES) of each kind's two lists; a kind's model rule also carries its row's
     label, and the trial's says so ("trial"). match(choices): the pattern a list's value matches (Settings' own,
-    bin/listrules.py one_of()). own: {field: what Claude Code's own is, in words} (bin/claudedefaults.py own()),
+    bin/settings/ one_of()). own: {field: what Claude Code's own is, in words} (bin/claudedefaults.py own()),
     shown in OWN's choice: "Default (Opus 5.5)"."""
     found = {}
     for kind, label in KINDS:

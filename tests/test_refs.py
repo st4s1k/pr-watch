@@ -16,6 +16,7 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
+from core import git  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 from sandbox import REPO, Sandbox  # noqa: E402
@@ -326,8 +327,8 @@ class Refs(unittest.TestCase):
 
     def test_git_messages_keep_the_reason_after_a_long_path(self):
         path = "/private/var/folders/" + "x" * 150 + "/remotes/architecture.git"
-        self.assertEqual(refs.said(f"fatal: '{path}' does not appear to be a git repository\n"
-                                   "fatal: Could not read from remote repository.\n"),
+        self.assertEqual(git.said(f"fatal: '{path}' does not appear to be a git repository\n"
+                                  "fatal: Could not read from remote repository.\n"),
                          f"'{path[:16]}…{path[-40:]}' does not appear to be a git repository")
 
     def test_web_urls_of_every_remote_form(self):

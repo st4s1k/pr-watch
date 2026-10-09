@@ -59,14 +59,14 @@ def run_repo(host: Host, config: Dict[str, Any], repo: Dict[str, Any], mine: Lis
     once the watcher is shut down meanwhile (no further PR starts); forget: drop the results of PRs not in `mine` (not
     when the PR list came back full). Returns the actions.log lines it wrote."""
     if forget:
-        results.forget_closed(config, repo["name"], {int(pr["number"]) for pr in mine})
+        results.forget_closed(host, config, repo["name"], {int(pr["number"]) for pr in mine})
     mine = list(filter(stack.pushable, mine))
     if not mine:
         return []
     base = clone.default_branch(host, repo)
     candidates = [pr for pr in mine if pr.get("base") == base]
     stranded = basemerged.stranded(host, repo, mine, base, busy)
-    if not candidates and not stranded and not stack.waiting(config, repo, mine):
+    if not candidates and not stranded and not stack.waiting(host, config, repo, mine):
         return []
     with turn(config, wait=False) as held:         # None: a Rebase now runs
         return run_turn(host, config, repo, mine, candidates, stranded, base, busy, stop, review) if held else []
@@ -79,9 +79,9 @@ def run_turn(host, config, repo, mine, candidates, stranded, base, busy, stop, r
         number, head = int(pr["number"]), pr["head"]
         if stop():
             break
-        last = results.results(config, repo["name"]).get(number) or {}
+        last = results.results(host, config, repo["name"]).get(number) or {}
         replaced = last.get("state") == "rebased" and last.get("head") == head   # a Rebase now just pushed it
-        if replaced or not outcome.ready(config, repo, where, number, main, head, busy):
+        if replaced or not outcome.ready(host, config, repo, where, number, main, head, busy):
             continue
         if outcome.on_main(host, config, repo, where, number, main, head):
             continue

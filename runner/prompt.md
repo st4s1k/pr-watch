@@ -30,12 +30,13 @@ and never start anything with run_in_background.
    never a whole big module (test_sessions, test_pages, test_server, test_update: minutes each): the runner's quick
    checks and the full suite every 4 items cover them (the maintainer: "man tests take long..."). UI: one screenshot run with
    ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
-   A look item names a mockup or an accepted picture (mockups/<name>, specs/<name>-accepted.png). Copy that
-   mockup's CSS values as they are, from its extra.css (or its .html or .js). An accepted picture's CSS is in the
-   mockups/ folder it was shot from. Use a theme token only where the token has the same value. The maintainer,
-   2026-10-08: "I like the mockup style it's cleaner, more modern". Before the commit, shoot the built part at the
-   mockup's width (shoot.py, or pictures/page-shots.py with --clip). Then put it next to the mockup in one picture:
-   `~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out
+   A look item names a mockup or an accepted picture (mockups/<name>, specs/<name>-accepted.png). Copy that mockup's
+   CSS values as they are, from its extra.css (or its .html or .js). An accepted picture's CSS is in the mockups/
+   folder it was shot from. Leave out a mockup's `cursor: pointer`: a plain control has the arrow, as in a Mac app,
+   and ship.py refuses the hand under dashboard/. Use a theme token only where the token has the same value. The
+   maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Before the commit, shoot the built
+   part at the mockup's width (shoot.py, or pictures/page-shots.py with --clip). Then put it next to the mockup in
+   one picture: `~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out
    ../pr-watch-dev/tests/looks/<item>.png`. Look at it and fix every difference: size, colour, weight, spacing, glow,
    words that wrap. Shoot again until the two match. That picture goes in the commit; ship.py refuses the item
    without one. An item that says "Nothing visible yet" has no part to shoot: it needs no picture.

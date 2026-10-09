@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A skill's helper file no longer writes into the app
+- **Fixed** Nothing changes for you, only a test and a helper file. `test_nothing_it_runs_writes_into_the_app` failed
+  since v1.140.0. Run on its own, `skills/writing-std/references/readers.py` saved a `__pycache__` folder inside the
+  app. It now turns Python's cache off first, as `fetch.py` beside it does.
+- **Changed** The quick check `test_every_script_turns_the_cache_off_before_it_imports_ours` now covers the skills'
+  scripts too. It names such a file and line in a second, before a release.
+
 ## v1.141.0 · 2026-10-09
 
 ### My tickets: your Jira tickets, one line each

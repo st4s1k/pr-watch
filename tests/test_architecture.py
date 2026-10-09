@@ -233,14 +233,23 @@ class ThirdParty(unittest.TestCase):
                 self.assertTrue(os.path.basename(path) in decisions, "a new library needs a line in DECISIONS.md saying why")
 
 
+def skill_scripts():
+    return sorted(os.path.relpath(path, REPO) for path in glob.glob(os.path.join(REPO, "skills", "**", "*.py"),
+                                                                    recursive=True))
+
+
 def cache_left_on():
-    """[path:line]: each script's first import of a pr-watch module (bin/, dashboard/) when no
-    `sys.dont_write_bytecode = True` at the top level comes before it: that import saves a __pycache__ inside the app."""
-    ours = {os.path.splitext(os.path.basename(path))[0] for path in python_files() if path.count("/") == 1} \
+    """[path:line]: each script's first import of a pr-watch module (bin/, dashboard/, or a skill's module beside the
+    script) when no `sys.dont_write_bytecode = True` at the top level comes before it: that import saves a __pycache__
+    inside the app."""
+    app = {os.path.splitext(os.path.basename(path))[0] for path in python_files() if path.count("/") == 1} \
         | {path.split("/")[1] for path in python_files()
            if path.startswith("bin/") and path.count("/") == 2 and path.endswith("/__init__.py")}   # core, features
+    skills = skill_scripts()
     found = []
-    for path in python_files():
+    for path in python_files() + skills:
+        ours = app | {os.path.splitext(os.path.basename(other))[0] for other in skills
+                      if os.path.dirname(other) == os.path.dirname(path)}            # a skill's helpers, beside it
         tree = ast.parse(read(path))
         guard = min((node.lineno for node in tree.body if isinstance(node, ast.Assign)   # one in a def runs too late
                      and any(getattr(target, "attr", "") == "dont_write_bytecode" for target in node.targets)),

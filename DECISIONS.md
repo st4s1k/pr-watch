@@ -327,3 +327,8 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   workflow ], no hotkeys. No timer waits on the person any more. Cancel leaves the board as it was; a key with no folder
   still lands on the Stories view. Closing the pane drops the question. The skill's MCP tool still never asks.
   ticket-workflow's "Started from the board" note names `/ticketboard KEY` too; what the board reads is unchanged.
+- **0.29.1 A subtask's state says what is true** (the maintainer: "those states are unclear, either name them better,
+  or add a legend"). An active subtask's word was its next step made a verb: "branching" for one with no branch,
+  "handing over" for one with every box ticked and no PR. Both read as something running. Now "no branch" ("drafted"
+  when it has a draft) and "ready for PR"; coding, testing and verifying stay. Better words, no legend: a legend
+  costs rows on every board.

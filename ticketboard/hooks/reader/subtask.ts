@@ -135,7 +135,10 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   else if (waiting) [group, tone, words, brief] = ['waiting', 'amber', (drafted ? 'drafted · waits for ' : 'waits for ') + waitsOn, 'waits for ' + waitsOn]
   else if (active) {
     const now = steps.find((s) => s.state === 'now')?.name || ''
-    words = ({ Branch: 'branching', Code: 'coding', Tests: 'testing', Verify: 'verifying', 'Hand over': 'handing over' } as Record<string, string>)[now] || 'working'
+    // What is true now, not a step's name made a verb: "branching" and "handing over" read as something running
+    // (the maintainer, 2026-10-09: "those states are unclear, either name them better, or add a legend")
+    const NOW: Record<string, string> = { Branch: drafted ? 'drafted' : 'no branch', Code: 'coding', Tests: 'testing', Verify: 'verifying', 'Hand over': 'ready for PR' }
+    words = NOW[now] || 'working'
     ;[group, tone, brief] = ['running', 'blue', words]
   } else [group, tone, words, brief] = ['to do', 'dim', 'to do', '']
 

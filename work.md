@@ -35,7 +35,23 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ghostty? performance and UI", then, after the link test in IntelliJ and Terminal.app ("no links"), "ok" to
    queueing links and block bars.
 
-3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
+3. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
+   Today only Errors, Notifications, Sessions and Dev tools fold, by a Show / Hide button on their header line. The
+   maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card and collapse
+   it". Expected: every card's header line (In flight, Queue, Bugs in flight, Bugs, Tests job, Usage, Released,
+   Waiting, Stuck, Errors, Notifications, Sessions, Log, Dev tools) is a click target (the card's hit layer,
+   hooks/hit.tsx, input.ts): a click folds the card to that one line, another opens it. A dim ▾ (open) or ▸ (folded)
+   before the title says it folds. The header keeps its own words, so a folded card still says what it holds
+   ("QUEUE  3 waiting", "ERRORS  3 handled today · 2 in progress"). The Show / Hide buttons go; every other header
+   button stays and keeps its own click (Pause, Watch, Log, the queue's count, Purge): a click on a button never
+   folds. Which cards are folded is remembered across reloads and new sessions (the board's settings,
+   settingsio.ts); first time, as today (Errors, Notifications, Sessions, Dev tools folded, the rest open).
+   Tests: a header click folds each card to one line and opens it again; a button's click does not fold; the folds
+   survive a reload; no Show or Hide label is left.
+   Confirmed: the maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card
+   and collapse it".
+
+4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
    *(M · feature)* Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday

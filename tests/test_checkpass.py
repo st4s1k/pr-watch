@@ -727,11 +727,11 @@ class Session(unittest.TestCase):
                      "the fix: in this PR, or in its own small PR to rebase this one on",
                      'never "not this PR" or "re-run" alone'):
             self.assertIn(said, mine)
-        self.assertNotIn("not this PR)", mine)
+        self.assertNotIn("there: not this PR", mine)
         self.assertNotIn("the PR innocent", mine)
         others = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
         self.assertNotIn("theirs to fix", others, "another's PR keeps today's verdicts")
-        self.assertIn("(the same failure there: not this PR)", others)
+        self.assertIn("main's runs (the same failure there: not this PR", others)
 
     def test_its_prompt_says_slower_since_a_commit_for_a_timing_test_that_climbs(self):
         """Item: "A failing check's pass says "slower since <commit>" when a timing test climbs …". On #74 a pass

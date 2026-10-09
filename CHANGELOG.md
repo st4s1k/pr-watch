@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a red check's pass on your own PR
+- **Fixed** Nothing changes for you, only a test. `test_your_pr_s_prompt_says_a_red_required_check_is_yours_to_fix`
+  failed since `v1.122.20`. That release put a note on each run's attempts after "not this PR", inside the same
+  brackets. The test expected the bracket to close right after those words. It now checks the words alone. Its check
+  for your own PR had stopped catching anything, and now catches the old words again.
+
 ## v1.137.3 · 2026-10-09
 
 ### My PRs' flow stays one row down to 300 px

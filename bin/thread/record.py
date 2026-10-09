@@ -6,7 +6,7 @@ writes it at its end, and what an older version kept reads on.
     {"<repo>#<PR>": {"log": [message, …], "given": {"review": n, "you": n}, "giving": when a run took it,
                      "told": {finding id: when it went to your session}, "folders": [folder, …],
                      "nobody": why the review does not have your session's last messages,
-                     "raised": {finding id: when a review raised a new finding with an id a reply named before},
+                     "raised": {finding id: when a review raised a new finding of an id with replies about it},
                      "askedAgain": when the questions a closed window of the review owed went to it again,
                      "endedByYou": when you ended a window of the review that owed your session an answer}}
 
@@ -118,12 +118,12 @@ def asks(text):
 
 
 def threads(entry):
-    """{finding id: [{"who", "at", "text", "from"}, …]}: the replies that name it, oldest first, each with its
-    "diff" when it came with one."""
+    """{finding id: [{"who", "at", "text", "from"}, …]}: the replies about it (about()), oldest first, each with its
+    "diff" when it came with one: not those about an earlier finding of the same id."""
     found = {}
     for message in entry.get("log") or []:
         if message.get("kind") == REPLY:
-            for one in message.get("ids") or []:
+            for one in about(entry, message):
                 said = {key: message.get(key) for key in ("who", "at", "text", "from")}
                 found.setdefault(one, []).append({**said, "diff": message["diff"]} if message.get("diff") else said)
     return found
@@ -206,8 +206,8 @@ def reviewed(state_dir, repo_name, number, findings, at):
     """A review of the PR recorded `findings` at `at` (a stamp: its pass's end, or its add). It numbers new findings
     on from the highest id its record still has, open or fixed, so once f1 has left both lists a new finding may be f1
     again: what was said about the earlier one is not owed on it. Its telling and your session's answer to it go
-    (unanswered(), answers.py); one whose id a reply named is raised again at `at`, and those replies were about the
-    earlier finding (about())."""
+    (unanswered(), answers.py); one with replies about it (threads()) is raised again at `at`, and those replies were
+    about the earlier finding (about()): its thread on the card starts empty."""
     new = {str(item.get("id")) for item in findings or [] if isinstance(item, dict) and item.get("since") == "new"}
 
     def raise_again(entry):

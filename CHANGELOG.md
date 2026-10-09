@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.131.3 · 2026-10-09
 
 ### The tour's Settings chapter has a stop for every setting
 - **Changed** The tour's Settings chapter now stops at every setting, in the order you see them. Each section

@@ -755,7 +755,7 @@ shipped is in `CHANGELOG.md`.
   force-pushed with a lease on the old head, not added as a second commit; its own rules write the commit message and
   any PR comment (bin/pushfixes.py; "A PR of yours keeps one commit", below). The message names each finding and comment (f1,
   c812) with its few words, and no commit message and no git command; the code never names a skill or a commit style.
-  pr-watch never commits or pushes. A push whose `git diff <reviewed head> <new head>` has the patch id the review read
+  pr-watch never commits or pushes (except with no dev session: "Auto-push needs no dev session", below). A push whose `git diff <reviewed head> <new head>` has the patch id the review read
   counts as reviewed before the push, whatever the commits: a new commit on top, or the PR's commit amended with the
   fixes and force-pushed (with a lease, the session's own rule). Any other change (a newer base, other edits) is a
   recheck, as any push. Your session is not told while your checkout is off the PR's branch or its change over the
@@ -784,6 +784,21 @@ shipped is in `CHANGELOG.md`.
   ("all agreed · ready to push") and your session is not told to push. On again, each PR's Auto-push is as you left it (its switch in `fixpush.json` untouched). It shows
   where Enable Auto-fix does.
   Why: the maintainer (2026-10-07): "Push by itself should be Auto-push with a global toggle as well", "in my PRs".
+- **Auto-push needs no dev session: the switch is your yes, and PR Watch's own session pushes when yours is not
+  there.** With a PR's Auto-fix and Auto-push on. Your dev session open and on the PR: it fixes and pushes, as before.
+  The Auto-push switch is your yes to that push: the word to push says so, and the session does not ask you again. It
+  asks only when its staged work is not what the review read, or the tests fail. No dev session for the PR, or no
+  answer from it in 10 minutes: PR Watch starts its own Claude session in its own checkout of the PR's branch. It
+  fixes, runs the repo's tests, folds the fixes into the PR's one commit, force-pushes with a lease on the old head,
+  and posts the push note and the replies, by the same rules as a dev session. It holds, and the card says why (a
+  call), while your checkout has commits on that branch that are not pushed, or changes the review did not read.
+  Merge stays PR Watch's (Auto-merge). This replaces "pr-watch never commits or pushes" ("Auto-fix pushes once
+  everything is settled", above) for that case only.
+  Why: the maintainer (2026-10-09), on a PR of theirs where a comment came in with Auto-fix, Auto-push and
+  Auto-merge on: "I expect it to be resolved by itself and yet something is stuck". The dev session had the fix
+  staged and waited for a "yes": a word from PR Watch is not the user's. The day before, that PR's dev session had
+  ended overnight, and nothing was told meanwhile. Then: "how coupled the auto/fix/push/merge should be to the dev
+  session, and do we need a dev session when we have those turned on", and "go with your pick".
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder your session sits in (one pr-watch told

@@ -32,6 +32,18 @@ test('an open PR with CI running is handing over; with CI green, Hand over is do
   expect([green.prs[0]!.ci, green.prs[0]!.ci_optional]).toEqual(['CI: 1 passed · 1 optional check failed', 1])
 })
 
+test('an active subtask says what is true: no branch, drafted, ready for PR; never "branching" or "handing over"', async () => {
+  const free: [string, string][] = [['- push only after #353 merges (`0.1.60` not released before that)\n', ''],
+    ['- [ ] bump `schemas.version` 0.1.58 → 0.1.60 once released\n', ''], ['## In progress\n', '## In progress\n\n- **ABC-103**: started.\n']]
+  const drafted = sub(await board({ facts: edited(...free) }), 'ABC-103')
+  const bare = sub(await board({ facts: edited(...free, ['**Drafted: `draft-ABC-103/ABC-103.patch`** (+ README), applies on staged ABC-102.\n', '']) }), 'ABC-103')
+  expect([drafted.state, drafted.tone, bare.state, bare.tone]).toEqual(['drafted', 'blue', 'no branch', 'blue'])
+  const p = prs()
+  delete p['feature/ABC-102']                                 // all ticked, no PR yet
+  const ready = edited(['- [ ] full reactor green → code-style', '- [x] full reactor green → code-style']).with({ prs: p })
+  expect(sub(await board({ facts: ready }), 'ABC-102').state).toBe('ready for PR')
+})
+
 test('failed CI, and a merged PR', async () => {
   const failed = { 'feature/ABC-102': [{ databaseId: 1, status: 'completed', conclusion: 'failure', workflowName: 'ci-deploy', headSha: '637f1c83', event: 'workflow_dispatch' }] }
   const s = sub(await board({ facts: facts({ runs: failed }) }), 'ABC-102')

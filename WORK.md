@@ -136,6 +136,18 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 
 20. **test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.124.1.** *(S · bug)* Found by the tests job, the full suite on release v1.124.1 (2026-10-09 04:05), and it fails alone too. First error: AssertionError: 'the-control-bar' not found in {'how-often-it-checks-th…. Alone: `tests/run.sh test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
+21. **test_architecture.Components.test_one_component_per_file_in_its_own_folder_and_no_shadow_dom fails on v1.126.0.** *(S · bug)* Found by the tests job, the full suite on release v1.126.0 (2026-10-09 06:32), and it fails alone too. First error: AssertionError: 5 not less than or equal to 1 : one componen…. Alone: `tests/run.sh test_architecture.Components.test_one_component_per_file_in_its_own_folder_and_no_shadow_dom`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+22. **test_components.Components.test_a_sessions_row_that_owes_your_session_an_answer_names_no_time fails on v1.126.0.** *(S · bug)* Found by the tests job, the full suite on release v1.126.0 (2026-10-09 06:32), and it fails alone too. First error: AssertionError: False is not true : ['started 14:41 · Opus …. Alone: `tests/run.sh test_components.Components.test_a_sessions_row_that_owes_your_session_an_answer_names_no_time`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+23. **Rules lines are cut in Settings when the window is under about 860 px wide.** *(S · bug)* Found while fixing the
+    gallery test (2026-10-09). In a full Settings sheet the Rules field is 694 px wide; in a window 760 px wide it is 502 px,
+    and its Everyone line ("PRs get Full review · approval manual · conflicts on · checks on") runs past its box. The
+    gallery's Rules states drawn 560 px wide show 23 cut boxes. Why: a rule's settings stay on one line (`.rr-s`, `.rr-opt`
+    nowrap) until `@media (max-width: 700px)` in dashboard/ui/rules/rules.css, which keys on the window, not on the field.
+    Fix: wrap by the field's own width (a container query on `.rulesf`), as the phone already wraps. Test: Settings in a
+    760 px window shows no Rules box whose content is wider than it, with the gallery's mockup rules.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

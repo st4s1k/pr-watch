@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The review reads your fix when your clone has another branch checked out
+- **Fixed** The review now reads a fix your session committed on the PR's branch, even when your clone has another
+  branch checked out. Before, it read PR Watch's own copy at the old head and said "no change".
+- **Fixed** An old copy of the PR's branch is never read as your fix. That is a copy behind the reviewed head, or one
+  that never held it.
+- **Changed** When no folder holds new work, `localreview.py read` names each folder it looked at and where the PR's
+  branch sits there.
+
 ### Health is a plugin: its checks and the list of Claude Code sessions in one folder
 - **Changed** Nothing changes for you. The health check, Claude Code's login check and the list of Claude Code
   sessions now live in one folder, `bin/health/`. It has its own api, README and tests.

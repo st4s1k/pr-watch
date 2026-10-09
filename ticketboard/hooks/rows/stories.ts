@@ -18,6 +18,20 @@ export function openingNodes(o: { key: string; title: string }, w: number): Boar
   ])]
 }
 
+// Whether to start a ticket's workflow (start.ts asks), in place of the board until a button answers: what starts, then
+// the answers, Start last; no hotkey, so that no stray key starts one. A key with no story folder has no board to show.
+export function offerNodes(key: string, stories: readonly StoryRow[], w: number): BoardNode[] {
+  const s = stories.find((x) => x.key === key)
+  const q = s ? `Start the ticket workflow for ${key} (${s.title})?` : `Start the ticket workflow for ${key}, which has no story folder yet?`
+  const btn = (k: string, label: string): Seg => ({ btn: { key: 'offer-' + k, label, press: 'offer:' + k } })
+  return [card('offer', [
+    ...wrap(q, w).map((t, i) => ({ key: 'offer-q' + (i || ''), segs: [T(t, { b: true })] })),
+    blank('offer-g'),
+    ...wrap('Start renames this session, then runs /ticket-workflow start ' + key + '. The skill first checks what is already done.', w)
+      .map((t, i) => ({ key: 'offer-what' + (i || ''), segs: [T(t, { d: true })] })),
+  ]), buttonRow([btn('cancel', 'Cancel'), ...(s ? [btn('show', 'Show the board only')] : []), btn('start', 'Start the workflow')])]
+}
+
 // A ticket started from the board while its story folder is not there yet: the skill's step 1 saves the export
 export function startingNodes(key: string, w: number): BoardNode[] {
   return [card('starting', [

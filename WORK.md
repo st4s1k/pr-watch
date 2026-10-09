@@ -2,7 +2,8 @@
 
 ## Now
 
-Done 2026-10-09: 0.28.4, Refresh in the Stories view takes clicks and spins beside itself; checked with real mouse
+Done 2026-10-09: 0.28.4, Refresh in the Stories view takes clicks and spins beside itself; 0.29.0, the start
+question asks in the pane, and `/ticketboard KEY` asks too for a story with no branch; both checked with real mouse
 events in tmux; see DECISIONS.md. pr-watch-dev took devboard's same fault (queued in pr-watch-tools work.md, a6ac6ff)
 and added the fault and the tmux click check to create-mod; it reports back only if its fix differs. Nothing in
 progress: pick from Open.

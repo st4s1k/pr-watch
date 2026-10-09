@@ -163,6 +163,7 @@ test('Show opens the sessions in two groups with End on the runner\'s own, none 
   await ui.press({ key: 'log' })
   await has(ui, 'RUNNER LOG')
   expect((await ui.find({ type: 'Text', text: /^build session: READY/ }))?.props.color).toBe('success')
+  expect((await ui.find({ type: 'Text', text: /^83201e2 fails test_docs/ }))?.props.color).toBe('warning')
 })
 
 test('Watch: a card of its own, its runner\'s session and last steps, read only; Hide folds it', () => {

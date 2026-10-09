@@ -1,13 +1,13 @@
 // The tests job's world (runner/ts/testsloop.ts, checkout.ts and suite.ts), read and written for real: git in
 // ../pr-watch and ../pr-watch-test and its index.lock (gitlock.mjs), tests/run.sh, the clocks, the switches in state/
 // and .tested-tag; the rest is the bug items' world (world.mjs). Its folders: world.mjs's folders().
-import { appendFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { indexLock, unlock } from './gitlock.mjs'
 import { loopWorld } from './waitsworld.mjs'
-import { bugWorld, firstLine, git, logLines, macSlept, noRunner, ownEnv, quietGit, readText, runInto } from './world.mjs'
+import { bugWorld, firstLine, git, logLines, macSlept, noRunner, quietGit, readText, runTests } from './world.mjs'
 
 // The TestsJobWorld of runner/ts/testsloop.ts
 export function testsWorld(given) {
@@ -32,8 +32,7 @@ export function testsWorld(given) {
     changed: (sha) => splitLines(git(f.test, 'diff', '--name-only', 'origin/main', sha).stdout ?? ''),
     suiteLog: (sha) => join(f.t, 'sessions', `suite-${sha.slice(0, 7)}.log`),
     run: (tests, jobs, log) => {
-      const ran = runInto(log, 'tests/run.sh', tests, { cwd: f.test, env: ownEnv({ TEST_JOBS: String(jobs) }) })
-      if (ran.error) appendFileSync(log, `tests/run.sh: ${ran.error.message}\n`)   // it did not start: the log says why
+      runTests(log, f.test, tests, { TEST_JOBS: String(jobs) })
       return logLines(log)
     },
     seconds: () => Date.now() / 1000,

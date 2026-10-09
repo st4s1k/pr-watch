@@ -75,13 +75,13 @@ state with the board.
 6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`. Done
    2026-10-07: `ts ship <sha>`, `ts park <sha|-> <why> <title>`, `ts push <sha>` (the doctor's push and release),
    `ts replay <folder> <sha> <onto> <from>`, `ts fix-tree <sha>` (`runner/ts/ship.ts`, `syntax.ts`, `push.ts`,
-   `release.ts`, `rebase.ts`, `park.ts`; git, the merge drivers, the parsers, park.py, bin/release.sh and the ship lock
-   in `runner/ts/shipworld.mjs`). Each writes its one-line answer in a file named last, which run-queue.sh's `answer`
-   reads into ANSWER (`ship`: shipped, parked or stopping, still 0, 2 or 1 for the loop); node runs the fix and rebase
-   sessions itself (session.ts's session, with the ship lock as HELD while it holds it). Once one started (after its
-   waits) the answer file names it: node failing then, the bash side does not run the part again (step 4's rule: a
-   session that started is never run again), so `ship` says stopping and the watchdog's doctor settles it, and the
-   loop's replay parks the next item.
+   `release.ts`, `rebase.ts`, `park.ts`, and since 2026-10-09 `docs.ts`: test_docs when the docs changed; git, the
+   merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`). Each writes
+   its one-line answer in a file named last, which run-queue.sh's `answer` reads into ANSWER (`ship`: shipped, parked
+   or stopping, still 0, 2 or 1 for the loop); node runs the fix and rebase sessions itself (session.ts's session,
+   with the ship lock as HELD while it holds it). Once one started (after its waits) the answer file names it: node
+   failing then, the bash side does not run the part again (step 4's rule: a session that started is never run
+   again), so `ship` says stopping and the watchdog's doctor settles it, and the loop's replay parks the next item.
    The retry is common.sh's `answered`, shared with `session`, which no longer tries a wrong call (2) again either. ts hands the shipping W, FIX
    and SHIPPED too; ../pr-watch-ship, ../pr-watch-release and the park folder are node's (shipworld.mjs). The ship lock
    is held by node's own pid, so a node that died mid-push lets go (bash's `$$` would hold it forever). The loop's

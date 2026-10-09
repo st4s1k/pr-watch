@@ -1,6 +1,7 @@
 // The item furthest along, as four stages (Build, Check, Push, Release: ../stages.ts), each waits, running, done or failed, with its
 // number, its words and its weight on the journey bar; and the build after it (running, built or held). The check is
-// that the item's scripts parse; the full suite runs in the tests job, on each release.
+// that the item's scripts parse, and test_docs when it changed the docs; the full suite runs in the tests job, on each
+// release.
 import type { Building, Flight, Rerun, Releasing, Ship, Stage, Testing } from '../model.ts'
 import { hm, plusMinutes, round, secondsBetween, stamp } from './clock.ts'
 import { stepsBy } from './hang.ts'
@@ -29,11 +30,15 @@ export type FlightInput = {
   asleep?: Note[]                                   // the Mac's sleep, as the watchdog noted it (reader/sleep.ts)
 }
 
+// A Check that passed, in words, by its last line: the scripts parse, and test_docs passed when the docs changed
+const checkedWords = (line: string) => (line.includes('passes test_docs') ? 'scripts parse, docs pass'
+  : line.includes('parses') ? 'scripts parse' : CHECK.done)
+
 // This lane's runner sessions (the feature runner's lane is '')
 const ownSessions = (d: FlightInput) => (d.sessions?.runner || []).filter((r) => (r.lane || '') === (d.lane || ''))
 
-// The Check stage of an item handed to its check: that its scripts parse (seconds); an item checked before 2026-10-06
-// shows its full suite, as it ran then
+// The Check stage of an item handed to its check: that its scripts parse, and test_docs (seconds); an item checked
+// before 2026-10-06 shows its full suite, as it ran then
 function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixing: boolean, now: Date): Stage {
   if (t) {
     const exp = round((t.expected || 35 * 60) / 60)
@@ -55,10 +60,11 @@ function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixi
   const suite = /suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$/.exec(line)
   if (s?.check === 'done') {
     if (suite) return { name: 'Check', state: 'done', value: suite[1]!, unit: 'min', detail: 'suite passed ' + s.checked_at, weight: Number(suite[1]) }
-    return { name: 'Check', state: 'done', value: s.checked_at || '✓', unit: '', detail: line.includes('parses') ? 'scripts parse' : CHECK.done, weight: 1 }
+    return { name: 'Check', state: 'done', value: s.checked_at || '✓', unit: '', detail: checkedWords(line), weight: 1 }
   }
   const bad = /does not parse: ?(.*)/.exec(line)
-  const what = bad ? 'does not parse: ' + bad[1]!.split(/\s+/).filter(Boolean).map((f) => f.split('/').pop()).join(' ') : 'failed'
+  const what = bad ? 'does not parse: ' + bad[1]!.split(/\s+/).filter(Boolean).map((f) => f.split('/').pop()).join(' ')
+    : line.includes('fails test_docs') ? 'fails test_docs' : 'failed'
   return { name: 'Check', state: 'failed', value: '✕', unit: '', detail: what + (fixing ? ' · a fix session works on it' : ''), weight: 1 }
 }
 

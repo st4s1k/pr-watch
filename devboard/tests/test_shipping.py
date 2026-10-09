@@ -35,9 +35,9 @@ Nothing.
 CHANGELOG = "# Changelog\n\n## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n\n- Old.\n"
 RELEASE = '#!/bin/bash\necho "$1" >> "$RELEASED"\neval "$RELEASE_TESTS"\n'   # its tests: that its head is the one cut
 
-# The fake claude: one step of $PLAN a call, done in ../pr-watch-fix ("fixparse": bad.py fixed and amended; "noop": the
-# commit as it is; "settle": each conflict keeps both sides, the rebase goes on; "fail <why>"; "die": the node that runs
-# it killed); its call in $CALLS
+# The fake claude: one step of $PLAN a call, done in ../pr-watch-fix ("fixparse": bad.py fixed and amended; "fixdocs":
+# README.md cut to one line and amended; "noop": the commit as it is; "settle": each conflict keeps both sides, the
+# rebase goes on; "fail <why>"; "die": the node that runs it killed); its call in $CALLS
 CLAUDE = r"""#!/usr/bin/python3
 import json, os, signal, subprocess, sys
 plan = os.environ["PLAN"]
@@ -53,6 +53,10 @@ step = lines[0] if lines else "nothing"
 result = None
 if step == "fixparse":
     open(os.path.join(fix, "bad.py"), "w").write("x = 1\n")
+    git("commit", "-q", "-a", "--amend", "--no-edit")
+    result = "READY " + git("rev-parse", "HEAD") + " fix"
+elif step == "fixdocs":
+    open(os.path.join(fix, "README.md"), "w").write("# PR Watch, short\n")
     git("commit", "-q", "-a", "--amend", "--no-edit")
     result = "READY " + git("rev-parse", "HEAD") + " fix"
 elif step == "noop":

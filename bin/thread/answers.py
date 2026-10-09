@@ -4,7 +4,8 @@ mine" with why, per item, by the session that ran the command. An item told and 
 
     talk.json's "<repo>#<PR>": {…, "answers": {item id: {"word", "who", "session", "at", "why"}}}
 
-An item is a finding's id ("f1") or a failing check's ("check:test")."""
+An item is a finding's id ("f1"), a failing check's ("check:test") or a teammate's comment's label ("c14701":
+answered, never owed: it is told outside "told", bin/teamcarry.py)."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed

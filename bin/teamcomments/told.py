@@ -13,7 +13,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
-from teamcomments import marks, read  # noqa: E402
+from teamcomments import marks, read, settled  # noqa: E402
 
 WORDS = 2                                              # the words told now: each comment's label and the command
 
@@ -51,6 +51,21 @@ def take(state_dir, repo_name, number, ready=lambda: True):
         data[key] = {"ids": sorted(ids | {comment["id"] for comment in fresh}, key=str), "words": WORDS}
         files.write_json(where, data)
     return fresh
+
+
+def waiting(state_dir, repo_name, number):
+    """{label: when the newest comment told of it came} of the PR's threads with a comment told to your session that
+    still wait for its word (settled.WAITING): what its ack takes and the card names an owner under (bin/answers.py,
+    bin/owners.py)."""
+    ids = set((files.read_tables(path(state_dir)).get(f"{repo_name}#{int(number)}") or {}).get("ids") or [])
+    if not ids:                                           # nothing told of the PR: no other file read
+        return {}
+    found = {}
+    for thread, mark, word in settled.threads(state_dir, repo_name, number):
+        told = [one.get("at") or "" for one in thread.get("comments") or [] if one.get("id") in ids]
+        if told and settled.waits(thread, mark, word) == settled.WAITING:
+            found[read.label(thread)] = max(told)
+    return found
 
 
 def prune(state_dir, found):

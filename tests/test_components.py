@@ -1046,6 +1046,36 @@ class Components(unittest.TestCase):
         self.assertNotIn("Comment 7.", prompt, "an answered thread is not copied with the open ones")
         self.assertEqual(page.errors(), [])
 
+    def test_a_comment_told_to_your_session_shows_who_is_on_it_under_it(self):
+        """Item: "A session's ack names the comment it was told, not findings already fixed." The session's ack of a
+        teammate's comment shows under it as a finding's owner line, keyed by the comment's label (bin/owners.py):
+        "API-12 is on it · 3 min"; its not-mine with its why, as it has no moves; a comment nobody answered has
+        none."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        said = lambda n: {"id": n, "by": "lena", "at": "2026-10-07T14:05:00Z", "text": f"Comment {n}.",  # noqa: E731
+                          "url": f"https://github.com/acme/api/pull/1#discussion_r{n}", "mine": False}
+        base = {"path": "src/db.py", "line": 42, "outdated": False, "url": "https://github.com/acme/api/pull/1#discussion_r1",
+                "by": "lena", "answered": False, "mark": None}
+        threads = [dict(base, id=f"T{n}", label=f"c{n}", comments=[said(n)]) for n in (1, 2, 3)]
+        team = {"fromReviewers": {"threads": threads, "changesRequested": []}}
+        page.js("""window.setMine = more => { const one = state.myPrs[0];
+            state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []},
+              thread: {threads: {}, told: {}, waiting: {}, owners: {c1: {kind: 'on it', who: 'API-12',
+                since: new Date(Date.now() - 180000).toISOString().replace(/\\.\\d+Z$/, 'Z'), comment: true},
+                c2: {kind: 'not mine', who: 'API-7', at: '2026-10-07T14:10:00Z', why: "#1 is API-12's PR", comment: true}}}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; 0""")
+        lines = page.js(f"setMine({json.dumps(team)}), [...document.querySelectorAll('.minecard .findings.fromreviewers"
+                        " .finding')].map(f => (f.querySelector('.ownerline') || {}).textContent || null)")
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].startswith("API-12 is on it · "), lines[0])
+        self.assertTrue(lines[1].startswith("API-7 says not mine, ") and lines[1].endswith(': "#1 is API-12\'s PR"'),
+                        lines[1])
+        self.assertIsNone(lines[2], "no session answered c3: no owner line")
+        self.assertEqual(page.errors(), [])
+
     def test_a_teammates_comment_shows_your_sessions_word_its_reply_with_post_and_counts_in_the_sentence(self):
         """Item: "A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply
         to post." Under the comment your session's word as a finding's settle line ("fixed, staged · why" green,

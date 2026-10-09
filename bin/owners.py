@@ -12,7 +12,9 @@ check that fails now ("check:<name>"). Its owner, the first of OWNERS that holds
 A finding marked or gone to you says where its debate stands instead (bin/settle/); a check judged flaky also says
 PR Watch's re-run (bin/checktell.py, on the check itself). The first item of a kind that asks something carries the
 card's moves ("acts"): "stuck" (Open its window, Send to another session), "not mine" (Send … there), "waits" (Give
-#N to it, Start a new one), with the ids they move. The page words each kind (dashboard/ui/owner/).
+#N to it, Start a new one), with the ids they move. A teammate's comment told to the session that waits for its word
+("c14701", bin/teamcomments/) has only the session's answer, "on it" or "not mine", and none of the moves. The page
+words each kind (dashboard/ui/owner/).
 
 Why: the maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it"; "ok" to the mockup in
 which every open item says who is on it and since when.
@@ -99,22 +101,24 @@ def waits(at, one):
 
 OWNERS = (("not mine", not_mine), ("stuck", stuck), ("review stuck", review_stuck), ("on it", on_it),
           ("sent", sent), ("waits", waits))
+COMMENT_OWNERS = (("not mine", not_mine), ("on it", on_it))   # a teammate's comment told: the session's answer alone
 
 
-def owner(one, at):
+def owner(one, at, kinds=OWNERS):
     """One item's owner ({kind, …}), or None when the card says it some other way (its thread, its debate)."""
-    return next((dict(found, kind=kind) for kind, find in OWNERS for found in [find(at, one)] if found is not None),
+    return next((dict(found, kind=kind) for kind, find in kinds for found in [find(at, one)] if found is not None),
                 None)
 
 
-def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=()):
-    """{item id: owner} of a card's open items, the first of each asking kind with its "acts" and the ids they move.
-    entry: the PR's threads; clock: bin/answerclock.py's of(); line: the telling line (devtell.card()), None when
-    there is none; told_name: the session the last message went to (else the line's); quiet: the findings marked or
-    gone to you; failing: the names of the checks failing now."""
-    line = line or {}
-    at = {"repo": repo_name, "told": entry.get("told") or {}, "answers": thread.answers_of(entry), "clock": clock,
-          "owed": thread.owed(entry), "waiting": thread.waiting(entry), "state": line.get("state"),
+def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=(), comments=None):
+    """{item id: owner} of a card's open items, the first of each asking kind with its "acts" and the ids they move,
+    then the comments'. entry: the PR's threads; clock: bin/answerclock.py's of(); line: the telling line
+    (devtell.card()), None when there is none; told_name: the session the last message went to (else the line's);
+    quiet: the findings marked or gone to you; failing: the names of the checks failing now; comments: {label: when
+    told} of the teammates' comments told that wait for the session's word (teamcomments.waiting())."""
+    line, comments = line or {}, comments or {}
+    at = {"repo": repo_name, "told": {**(entry.get("told") or {}), **comments}, "answers": thread.answers_of(entry),
+          "clock": clock, "owed": thread.owed(entry), "waiting": thread.waiting(entry), "state": line.get("state"),
           "told_name": told_name or (line.get("name") if line.get("session") else None)}
     shown = {}
     for one in open_items(review, quiet, failing):
@@ -125,4 +129,8 @@ def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=
         ids = [one for one, found in shown.items() if found["kind"] == kind]
         if ids:
             shown[ids[0]] = dict(shown[ids[0]], acts=acts, ids=ids)
+    for one in comments:
+        found = owner(one, at, COMMENT_OWNERS)
+        if found:
+            shown[one] = dict(found, comment=True)      # no moves: its line says the session's why itself
     return shown

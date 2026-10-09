@@ -1,9 +1,10 @@
 """What a My PRs card shows of its teammates' comments: the check's read (read.py) with your marks (marks.py) and
 your session's word on each (said.py).
 
-    {"threads": [a thread as read, with "mark": yours or None, "said": your session's word while it holds (none once
-                 the teammate commented after it: settled.current()) or None, "replied": a reply of yours is its
-                 last on GitHub (its draft and Post go)], "changesRequested": [logins]}, or None when GitHub has
+    {"threads": [a thread as read, with "label": its short name (c812, the key of its owner line: bin/owners.py),
+                 "mark": yours or None, "said": your session's word while it holds (none once the teammate
+                 commented after it: settled.current()) or None, "replied": a reply of yours is its last on GitHub
+                 (its draft and Post go)], "changesRequested": [logins]}, or None when GitHub has
     no thread of a teammate's and no change request
 
 No GitHub call. A thread resolved on GitHub ("resolved"), answered by you ("answered", also once its drafted reply is
@@ -25,7 +26,7 @@ def card(state_dir, repo_name, number, found=None, marked=None, words=None):
     threads = []
     for thread in record.get("threads") or []:
         word = settled.current(thread, pr_words.get(thread["id"]) or {})
-        threads.append(dict(thread, mark=mine.get(thread["id"]), said=word or None,
+        threads.append(dict(thread, label=read.label(thread), mark=mine.get(thread["id"]), said=word or None,
                             replied=bool(thread.get("answered")), answered=not settled.is_open(thread, None, word)))
     if not threads and not record.get("changesRequested"):
         return None

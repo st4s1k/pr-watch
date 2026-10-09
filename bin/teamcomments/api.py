@@ -17,6 +17,7 @@ unresolved = read.unresolved                           # GitHub has the thread o
 newest = read.newest                                   # its newest teammate's comment: what a word has seen
 card = cards.card                                      # (state_dir, repo name, number) -> the card's part, or None
 take = told.take                                       # (state_dir, repo name, number, ready) -> the ones to tell
+waiting = told.waiting                                 # (state_dir, repo name, number) -> {label: when}: told, no word
 found, marked, words = read.read, marks.of, said.of    # (state_dir) -> the read, your marks, your session's words
 say = said.say                                         # your session's word on one thread (bin/commentreport.py)
 flow, calls = settled.flow, settled.calls             # what waits: for Auto-push, and the calls

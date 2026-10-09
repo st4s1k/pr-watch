@@ -4,15 +4,20 @@
     pr-watch-ctl.sh ack <repo> <pr> [<id>[,<id>...]|all]                taking it: "API-12 is on it · 3 min"
     pr-watch-ctl.sh not-mine <repo> <pr> "<why>" [<id>[,<id>...]|all]   not its PR: its words on the items, in amber
 
-Ids: findings ("f1") and failing checks ("check:test") told to the PR's session, and its open findings; none or
-"all": every one of them. Either stops the clock (bin/answerclock.py). After not-mine nothing more about the PR goes
-to that session, PR Watch never picks it for the PR again, and the card asks you where the items go. The session is
-the one that runs the command (bin/caller.py), and the card names it; only the session PR Watch told, or the
-ticket's own, may answer (another claims the PR first). Exit 1 and why from a terminal, from another session, for an
-unknown PR or id.
+Ids: findings ("f1") and failing checks ("check:test") told to the PR's session, its open findings, and the
+teammates' comments told to it that wait for its word ("c14701", as the message named it). None or "all": those still
+open (bin/owners.py open_now(): no finding fixed, marked or settled, no check that passes again; a comment with no
+word of the session yet); an item answered and settled keeps its answer. A not-mine with nothing open still refuses
+the PR, on every known id. Either stops the clock (bin/answerclock.py).
+After not-mine nothing more about the PR goes to that session, PR Watch never picks it for the PR again, and the card
+asks you where the items go. The session is the one that runs the command (bin/caller.py), and the card names it;
+only the session PR Watch told, or the ticket's own, may answer (another claims the PR first). Exit 1 and why from a
+terminal, from another session, for an unknown PR or id, and for none or "all" when nothing is open.
 
 Why: the maintainer (2026-10-08), on a PR whose findings went to a session that said only in its own window that
-another session already had them and it would not act on them: PR Watch kept showing them told.
+another session already had them and it would not act on them: PR Watch kept showing them told. Then (2026-10-09), a
+session told a teammate's comment acked it with no id: the ack named two findings fixed an hour before, never the
+comment, and the card looked stuck.
 """
 import os
 import sys
@@ -23,26 +28,37 @@ sys.path.insert(0, HERE)
 import caller  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+import owners  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 NO_SESSION = "run it from the Claude session PR Watch told: no Claude session runs this command"
 
 
 def known(config, repo_name, number):
-    """The ids a session may answer: those told to it, then the open findings."""
+    """The ids a session may answer: those told to it, the open findings, then the comments told that wait for its
+    word."""
     told = list((thread.of(config["state_dir"], repo_name, number).get("told") or {}))
     found = [str(item.get("id")) for item in findingwords.open_findings(selfreview.read(config, repo_name, number))]
-    return told + [one for one in found if one not in told]
+    return told + [one for one in found + list(teamcomments.waiting(config["state_dir"], repo_name, number))
+                   if one not in told]
 
 
-def ids_of(config, repo_name, number, said):
-    """The ids `said` names ("f1,check:test"; "all" or "": every known one), or None with an unknown one."""
+def still_open(config, repo_name, number, every):
+    """Of the known ids (every), the ones open now: what none or "all" answers."""
+    now = owners.open_now(config, repo_name, number) | set(teamcomments.waiting(config["state_dir"], repo_name, number))
+    return [one for one in every if one in now]
+
+
+def ids_of(config, repo_name, number, said, word=thread.ACK):
+    """The ids `said` names ("f1,check:test,c14701"; "all" or "": the open ones, [] when none is; for not-mine then
+    every known one), or None with an unknown one."""
     every = known(config, repo_name, number)
     if said in ("", "all"):
-        return every or None
+        return still_open(config, repo_name, number, every) or (every if word == thread.NOT_MINE else [])
     named = [one.strip() for one in said.split(",") if one.strip()]
     return named if named and all(one in every for one in named) else None
 
@@ -55,10 +71,10 @@ def answer(config, repo_name, number, word, said, why, who, now=None):
             and not ticketsession.keeps(config, repo_name, number, who["session"]):
         return 1, f"PR Watch told another session about {repo_name} #{number}, not this one: claim it first " \
                   f"({devtell.ctl('claim', repo_name, number)})"
-    ids = ids_of(config, repo_name, number, said)
-    if ids is None:
-        return 1, f"{repo_name} #{number}: nothing told by that name ({said or 'all'}); known: " \
-                  f"{', '.join(known(config, repo_name, number)) or 'none'}"
+    ids = ids_of(config, repo_name, number, said, word)
+    if not ids:
+        refusal = f"nothing told by that name ({said})" if ids is None else "nothing open to answer"
+        return 1, f"{repo_name} #{number}: {refusal}; known: {', '.join(known(config, repo_name, number)) or 'none'}"
     if word == thread.NOT_MINE and not why.strip():
         return 1, "say why it is not yours, in one line: the person reads it on the card"
     now = now or prwatch.clock()

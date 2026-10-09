@@ -10,8 +10,9 @@
 // (green; "fixed, pushed 4a1b2c3 · replied" once Auto-push's push carried it and its reply is up), "your call" (amber:
 // the card needs your call), "not changed", each with why; the reply it drafted shows under that with Post (for a
 // fix, once it is pushed) until a reply of yours is on GitHub; Post posts it there in your name, once (Auto-push on:
-// your session posts a fix's). The page's esc, api, toast, threadUi and findingsUi; Copy as prompt is the page's
-// (data-copy); threadUi.bind() opens the older comments' folds as a finding's; when and the prompt's icon are props.
+// your session posts a fix's). Your session's ack: an owner line under it, "API-12 is on it" (ui/owner/, by label).
+// The page's esc, api, toast, threadUi, findingsUi and ownerUi; Copy as prompt is the page's (data-copy);
+// threadUi.bind() opens the older comments' folds as a finding's; when, the prompt's icon and a view are props.
 const teamUi = (() => {
   const MARKS = [["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -48,12 +49,12 @@ const teamUi = (() => {
   // a thread's comments as a finding's replies (threadUi): the last 3, older folded
   const comments = (pr, t, when) => threadUi.thread({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at,
     parts: [{kind: "text", text: c.text}]}))}}, t.id, when, keyOf(pr));
-  function html(pr, when, icon = "") {                  // the group, under the private review's findings
+  function html(pr, when, icon = "", view) {            // the group, under the private review's findings
     if (!threads(pr).length) return "";
     const key = keyOf(pr);
     return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}">
       <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="This thread on GitHub">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
-        t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>${comments(pr, t, when)}
+        t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>${comments(pr, t, when)}${ownerUi.html(pr, t.label, view)}
       <div class="fside"><select data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub">${MARKS
           .map(([v, w]) => `<option value="${v}"${(t.mark || "") === v ? " selected" : ""}>${w}</option>`).join("")}</select><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`).join("")}</div>`;
   }
@@ -83,13 +84,15 @@ const teamUi = (() => {
 
   const at = (h, m) => `2026-10-07T${h}:${m}:00Z`;
   const said = (id, by, text, h = "14", mine = false) => ({id, by, text, at: at(h, "05"), url: `https://github.com/acme/api/pull/12#discussion_r${id}`, mine});
-  const thread = (more = {}) => Object.assign({id: "PRRT_1", path: "src/orders/OrderService.java", line: 42, outdated: false,
+  const thread = (more = {}) => Object.assign({id: "PRRT_1", label: "c1", path: "src/orders/OrderService.java", line: 42, outdated: false,
     url: "https://github.com/acme/api/pull/12#discussion_r1", by: "lena", answered: false, mark: null,
     comments: [said(1, "lena", "This runs outside the transaction: a failed save leaves the order half written.")]}, more);
-  const pr = list => ({repo: "api", number: 12, fromReviewers: {threads: list, changesRequested: []}});
-  function draw(el, {list}) { el.innerHTML = `<div class="band mine"><div class="card minecard open">${html(pr(list), stamp => stamp.slice(11, 16))}</div></div>`; }
+  const pr = (list, owners) => ({repo: "api", number: 12, fromReviewers: {threads: list, changesRequested: []}, thread: {owners}});
+  const view = {when: stamp => stamp.slice(11, 16), seconds: () => 180, span: () => "3 min", local: false};
+  function draw(el, {list, owners}) { el.innerHTML = `<div class="band mine"><div class="card minecard open">${html(pr(list, owners), view.when, "", view)}</div></div>`; }
   return Object.assign(part("teamcomments", {draw, frame: "fromreviewers-frame", states: {
     "one open comment": {list: [thread()]},
+    "told to your session, on it": {list: [thread()], owners: {c1: {kind: "on it", who: "API-12", since: at("15", "10")}}},
     "answered by you, outdated": {list: [thread({outdated: true, answered: true, replied: true, comments: [thread().comments[0], said(2, "me", "Moved it inside, see 4a1b2c3.", "15", true)]})]},
     "resolved on GitHub": {list: [thread({answered: true, resolved: true, said: {state: "fixed", why: "the save runs in the transaction now",
       reply: "Good catch: the save is inside the transaction now.", at: at("15", "10"), pushed: "4a1b2c3d"}})]},

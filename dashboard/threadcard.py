@@ -6,7 +6,7 @@ PR's Auto-fix on: Send does not send them again); and which Claude session pr-wa
 (bin/ticketsession.py, bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last
 message failed (Tell again sends what waits); with nobody on the ticket, the session Auto-fix starts
 (bin/devstart.py). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says
-none. Every open item's owner line: bin/owners.py."""
+none. Every open item's owner line, a teammate's comment told to your session too: bin/owners.py."""
 import os
 import sys
 from datetime import timedelta
@@ -27,6 +27,7 @@ import replytext  # noqa: E402
 import threadreview  # noqa: E402
 import ticketsession  # noqa: E402
 from settle import api as settle  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 LATE = timedelta(minutes=5)                            # a question with no answer by then says why
@@ -94,5 +95,6 @@ def of(config, repo_name, number, review, listed, now=None):
         shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids)
     shown["owners"] = owners.of(repo_name, review, entry, answerclock.of(config, repo_name, number),
                                 shown.get("tell"), told.get("name"), quiet,
-                                checktell.failing_names(config, repo_name, number))
+                                checktell.failing_names(config, repo_name, number),
+                                teamcomments.waiting(config["state_dir"], repo_name, number))
     return shown if any(shown.values()) else None

@@ -1,15 +1,16 @@
 """My PRs, a plugin (README.md beside it: what it takes, what it gives, the files it owns): your own PRs, the hints
 on their cards, their private reviews and their Auto-fix. Moved in parts: here are the red line of a PR behind its
-base, the ticket's criteria of a private review, the short pass on a PR's title and description, and each PR's
-Auto-fix. The private review's record, its passes and the My PRs card come in the next parts; the names their
-callers use here (criteria and text pass) leave the api when those callers move in.
+base, the ticket's criteria of a private review, the short pass on a PR's title and description, each PR's
+Auto-fix, and the ids of a private review's findings. The private review's record, its passes and the My PRs card
+come in the next parts; the names their callers use here (criteria, text pass and ids) leave the api when those
+callers move in.
 
 It hooks no point yet: the top calls what it gives here. The functions that need the host take it first. Each name
 is typed where it is defined; tests/typecheck.py checks the types."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from myprs import autofix, behind, criteria, textpass  # noqa: E402
+from myprs import autofix, behind, criteria, findingids, textpass  # noqa: E402
 
 # the red line of a PR whose branch lacks its base's head: the base's heads the read knows, what a branch lacks of
 # its base (one gh try, kept per head and base head), a compare kept with the card, and the card's line
@@ -26,3 +27,5 @@ is_text, kept_code = textpass.is_text, textpass.kept
 # Auto-fix: Enable Auto-fix, and each PR's own switch (<state_dir>/autofix.json)
 auto_fix_enabled, auto_fix_on, auto_fixes, auto_fix_switch = autofix.enabled, autofix.active, autofix.read, autofix.card
 put_auto_fix, drop_auto_fixes = autofix.put, autofix.drop
+# a private review's finding ids: the highest number its record has, open or fixed; a new one numbers on from it
+last_id = findingids.last_id

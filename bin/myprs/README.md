@@ -8,6 +8,8 @@ from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one
   each finding's severity.
 - `textpass.py`: the short pass on a PR's title and description alone, at the head reviewed.
 - `autofix.py`: Enable Auto-fix, and each PR's own Auto-fix switch.
+- `findingids.py`: the ids of a private review's findings: a new one numbers on from the highest the record has,
+  open or fixed.
 
 Still at the top, coming in the next parts: the private review's record (`bin/selfreview.py`, `bin/selfcarry.py`),
 its passes (`bin/selfstart.py`, `bin/selfrecheck.py`, `bin/passfound.py`, `bin/localreview.py`) and the My PRs card
@@ -25,8 +27,8 @@ criterion by criterion, critical first", "An edit of only the title or descripti
 
 ## What it gives
 
-It hooks no point yet: the top calls its api. Each name is typed. The criteria and text pass names leave the api
-when their callers (the private review's record and passes) move in.
+It hooks no point yet: the top calls its api. Each name is typed. The criteria, text pass and ids names leave the
+api when their callers (the private review's record and passes) move in.
 
 | Name | What it gives | Who calls it |
 |---|---|---|
@@ -42,6 +44,7 @@ when their callers (the private review's record and passes) move in.
 | `auto_fix_enabled(config)` | Enable Auto-fix (`auto_fix.on`), off unless turned on | `bin/threadhint.py`, the My PRs cards |
 | `auto_fix_on`, `auto_fixes`, `auto_fix_switch` | a PR's Auto-fix on, the PRs whose Auto-fix is on, the card's switch | `bin/devtell.py`, `bin/threadcarry.py`, `dashboard/minethread.py`, … |
 | `put_auto_fix`, `drop_auto_fixes` | a PR's switch set (a `settings.log` line), the switches of PRs merged or closed gone | `dashboard/minethread.py`, `bin/threadcarry.py` |
+| `last_id(record)` | the highest number of a record's finding ids, open or fixed (`f2`: 2; none: 0) | `bin/selfreview.py`, `bin/localreview.py` |
 
 ## The files it owns
 

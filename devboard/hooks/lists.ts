@@ -1,5 +1,6 @@
 // The lists that scroll (Queue, Bugs, Tools, Released): their items, how many show at once, their ▲ ▼ buttons. Pure, no
 // $.
+import { weekCut } from './forecast.ts'
 import type { BoardData, QueueItem, Release } from './model.ts'
 
 export type ListKey = 'queue' | 'bugs' | 'tools' | 'released'
@@ -52,7 +53,7 @@ export function picksOf(kept: unknown): Picks {
 // The rows a list showed as the board last drew it (fit.ts); a list not drawn shows its LISTS rows
 export type Rows = Partial<Record<ListKey, number>>
 
-// Each list's length and window: what the wheel and the keys move within
+// Each list's length and window: what the wheel and the keys move within (the Queue's week line is a row of it)
 export type Lengths = Record<ListKey, { n: number; rows: number }>
 export const lengths = (d: BoardData | null, drawn: Rows = {}): Lengths => Object.fromEntries((Object.keys(LISTS) as ListKey[])
-  .map((k) => [k, { n: LISTS[k].items(d).length, rows: drawn[k] ?? LISTS[k].rows }])) as Lengths
+  .map((k) => [k, { n: LISTS[k].items(d).length + (k === 'queue' && weekCut(d) ? 1 : 0), rows: drawn[k] ?? LISTS[k].rows }])) as Lengths

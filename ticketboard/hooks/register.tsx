@@ -8,7 +8,7 @@ import { registerMerges } from './merges.ts'
 import { registerPlanning } from './planning.ts'
 import { registerRename, sessionName } from './rename.ts'
 import { registerScroll } from './scroll.ts'
-import { registerStart } from './start.ts'
+import { registerStart, unstarted } from './start.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
 import { build } from './reader/build.ts'
@@ -233,18 +233,20 @@ export const register: Register = (on) => {
     if (key) board.pinned = key
     await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
     if (key) wire.refreshJira()
-    if (!board.data || !board.data.ok) {
-      if (key) {
-        board.offer = key                      // no story folder: start.ts asks whether to start it
-        board.pinned = before
-        await read($, false)
-      }
+    const none = !board.data || !board.data.ok                // no board for the key, or with none given for the branch
+    const asked = Boolean(key) && (none || unstarted(board.data!.stories || [], key))
+    if (asked) {                               // no story folder, or no branch yet: start.ts asks first, as its row does
+      board.offer = key
+      board.pinned = before
+      await read($, false)
+    }
+    if (none) {
       if (!board.data || !board.data.service) {
         $.ui.toast(why())
         return {}
       }
       board.view = 'stories'                   // no story here: the repo's stories, to pick or start one
-    } else if (key) await keepPick($)
+    } else if (key && !asked) await keepPick($)
     await show($, false)
     await schedule($)
     return {}                                  // a { text } would go into the transcript, and Claude reads it

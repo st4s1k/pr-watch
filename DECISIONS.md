@@ -318,3 +318,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   layer took Refresh's hover and click; the ticket view's cards rarely scroll that far. Each card's hit layer now
   starts under its scrolled-away rows (`hiddenRows`, lines.ts; the pane redraws on every scroll). And a spinner after
   the buttons while a read runs (`buttonRow`, rows/text.ts): with Refresh in view, the card's "refreshing" is not.
+- **0.29.0 The start question is asked in the pane, and `/ticketboard KEY` asks too** (the maintainer:
+  "/ticketboard API-3940 doesn't ask me to start the workflow, just opens the board", then "maybe make the dialog with
+  choices in the ticketboard view?"). The command asked only for a key with no story folder; a story with a folder but
+  no branch opened at once, though its Stories row asks. Now both follow one rule (`unstarted`, start.ts). The question
+  was a `$.ui.ask` dialog in the conversation column, away from the pane; now the pane shows it in place of the board
+  (`offerNodes`, rows/stories.ts): the story, what Start does, and [ Cancel ] [ Show the board only ] [ Start the
+  workflow ], no hotkeys. No timer waits on the person any more. Cancel leaves the board as it was; a key with no folder
+  still lands on the Stories view. Closing the pane drops the question. The skill's MCP tool still never asks.
+  ticket-workflow's "Started from the board" note names `/ticketboard KEY` too; what the board reads is unchanged.

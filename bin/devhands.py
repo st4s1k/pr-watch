@@ -4,7 +4,7 @@ the one on a ticket (bin/ticketstart.py). Claude Code's login, git and tmux. The
 (bin/background.py: checkout(), never your folder): on the PR's branch at <state_dir>/checkouts/.dev/<repo>-<PR>
 (also for another PR of the ticket the session is told about: bin/devcheckouts.py), or for a ticket at origin's main,
 at <repo>-<KEY>; an https clone gets gh as git's credential helper, for the file
-contents its partial clone fetches and for the session's push (as bin/rebase.py's auth()). The window is on PR Watch's
+contents its partial clone fetches and for the session's push (core/git.py's credentials()). The window is on PR Watch's
 tmux server, named so that it is no review's (bin/health/ counts the session in it as yours). The session starts with
 PR Watch's guard (bin/guard/): it writes only in its folders and the temp folder, pushes only to its own branches with
 a lease, never merges and never writes to Jira, whatever a finding, a comment or a ticket says. Each step raises Refused
@@ -17,6 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core.git import credentials  # noqa: E402
 from guard import api as guard  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
@@ -116,9 +117,8 @@ def pr_flags(config):
 
 
 def auth(where, repo):
-    """git's environment for a folder of PR Watch's clone (bin/rebase.py: auth())."""
-    import rebase
-    return rebase.auth(where, repo)
+    """git's environment for a folder of PR Watch's clone (core/git.py)."""
+    return credentials(where, repo)
 
 
 class Hands:

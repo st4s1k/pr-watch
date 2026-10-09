@@ -33,9 +33,9 @@ import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import postreplies  # noqa: E402
 import prwatch  # noqa: E402
-import pushcarry  # noqa: E402
 import pushfixes  # noqa: E402
 import pushready  # noqa: E402
+import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import settlefinding  # noqa: E402
@@ -73,7 +73,7 @@ class Base(unittest.TestCase):
                                                "PR_WATCH_NOTIFIER_LOG": self.notes})
         patched.start()
         self.addCleanup(patched.stop)
-        rebased = mock.patch.object(pushcarry, "carried", return_value=False)   # it asks GitHub: tests/test_rebase.py
+        rebased = mock.patch.object(selfcarry, "carried", return_value=False)   # it asks GitHub: tests/test_rebase.py
         rebased.start()
         self.addCleanup(rebased.stop)
         self.bare, self.clone = os.path.join(self.tmp, "github.git"), os.path.join(self.tmp, "api")

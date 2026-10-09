@@ -104,7 +104,7 @@ Usage:
                                               again); --none: an early stop, nothing recorded. Either way the
                                               session's pass is over, as with release.
     watch-prs.py conflict-start <repo> <pr> <session>, conflict-end <repo> <pr> <session> [--none]
-                                              a conflict pass (bin/conflicts.py): per conflicting file both sides'
+                                              a conflict pass (bin/conflictpass.py): per conflicting file both sides'
                                               changes and the hunks (exit 3: no conflict now); its end posts the
                                               suggestions as one comment, or keeps them for your card.
     watch-prs.py checks-start|checks-end [--none]|checks-log <run> [--whole]|checks-runs <workflow>|
@@ -131,8 +131,8 @@ With PR_WATCH_COUNT=1, `check <repo>` also prints "# open <n>": the open PRs tha
 reviewer's own (the watcher reads it for its health file), then "# mine <pr> <head> <lines> <base> <branch>
 same|fork <text>" for each of the reviewer's own open PRs (each reviewed in private, again after a push or an edit of
 its title or description, hashed to <text>; Auto-rebase:
-bin/rebase.py), "# other <pr> <head> <lines> <base> <author> draft|ready" for each open PR of someone else
-(the conflict check: bin/conflicts.py), "# listed <pr> ..." when the PR list came back full (prwatch.PR_LIST_LIMIT:
+bin/rebase/), "# other <pr> <head> <lines> <base> <author> draft|ready" for each open PR of someone else
+(the conflict check: bin/rebase/), "# listed <pr> ..." when the PR list came back full (prwatch.PR_LIST_LIMIT:
 older open PRs may be missing from it), and "# reviews <pr> <JSON>" for each PR whose reviews it read (the cards'
 read of the same check takes them: bin/cardread.py); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (core.github.OUT_OF_REACH).
@@ -160,14 +160,13 @@ import passfolder  # noqa: E402
 import passloop  # noqa: E402
 import passmark  # noqa: E402
 import passverdict  # noqa: E402
-import rangediff  # noqa: E402
-import rebase  # noqa: E402
-import refs  # noqa: E402
 import selfreview  # noqa: E402
 import reviewdecision  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfstart  # noqa: E402
 import shortcommands  # noqa: E402
+from core import git  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
 import triagenote  # noqa: E402
 import sidebyside  # noqa: E402
@@ -610,7 +609,7 @@ PR_FIELDS = "number,title,body,state,isDraft,author,headRefOid,headRefName,baseR
 
 def after_update(repo, pr, mark, where=None):
     """start-pass's line for the pass after one that found nothing outstanding, on a branch updated since: git
-    range-diff (in the pass's folder, the PR's heads fetched when missing, as refs.py fetches: no prompt, no ref and
+    range-diff (in the pass's folder, the PR's heads fetched when missing, as core/git.py fetches: no prompt, no ref and
     no FETCH_HEAD written) says whether the PR's own patches are unchanged; then only the rebase (and a conflict's
     resolution) need checking. mark["held"]: that pass held the approval for the update ("after the update");
     mark["clean"] only: the author rebased it ("after the rebase"), and a push that did not move its base (new
@@ -623,14 +622,14 @@ def after_update(repo, pr, mark, where=None):
     since = f"since {old[:7]}, where the last pass found nothing outstanding" + \
         (f" and held the approval ({held})" if held else "")
     try:
-        if not (refs.has(where, old) and refs.has(where, head)):
-            refs.ask_origin(where, refs.fetchable(where), *refs.FETCH, old, head)
-        bases = [rebase.git(where, "merge-base", main, sha, timeout=30) for sha in (old, head)]
+        if not (git.has(where, old) and git.has(where, head)):
+            git.ask_origin(where, git.fetchable(where), *git.FETCH, old, head)
+        bases = [git.run(where, "merge-base", main, sha, timeout=30) for sha in (old, head)]
         if not held and (any(code for code, _, _ in bases) or bases[0][1].strip() == bases[1][1].strip()):
             return None                               # not a rebase (or not told): a full review, no line
-        same = rangediff.compare(rebase.git, where, bases[0][1].strip(), old, bases[1][1].strip(), head)[0] \
+        same = rebase.range_diff(git.run, where, bases[0][1].strip(), old, bases[1][1].strip(), head)[0] \
             if not any(code for code, _, _ in bases) else None
-        if same and rangediff.merges(rebase.git, where, main, head) is not False:
+        if same and rebase.holds_merges(git.run, where, main, head) is not False:
             return f"after the update: the branch was updated with a merge commit {since}: a full review"
     except Exception:
         if not held:
@@ -704,7 +703,7 @@ def start_pass(config, repo, number, session, whole=False):
     print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
     print("verdict: " + passverdict.line(settings))
     footer = commentfooter.line(level, settings["auto_approve"],
-                                lambda: pr.get("baseRefName") == rebase.default_branch(repo))
+                                lambda: pr.get("baseRefName") == rebase.default_branch(prwatch.HOST, repo))
     print(f"comment footer: {footer}" if footer else "comment footer: none (this pass never approves: no last line)")
     print(passloop.status_line(status))
     print(f"status loop: {running}")
@@ -760,7 +759,7 @@ def verdict_refused(config, repo, number, verdict, note=None):
         return (f"Approve by itself is off (set by {why['auto_approve']}): the approval is the person's; end with "
                 "--verdict comment")
     return triagenote.request_refused(verdict, note, lambda: thread_marks(my_threads(repo, number))["open"],
-                                      lambda: pr.get("baseRefName") == rebase.default_branch(repo))
+                                      lambda: pr.get("baseRefName") == rebase.default_branch(prwatch.HOST, repo))
 
 
 def comment_verdict(repo, number, head, level):
@@ -1256,7 +1255,7 @@ def main():
                     print(f"# mine {number} {head} {size} {base} {branch} {fork} {text}")   # after a push or an
                                                                                             # edit; Auto-rebase
                 for number, head, size, base, author, draft in theirs:   # others' PRs: the conflict check
-                    print(f"# other {number} {head} {size} {base} {author} {draft}")   # (conflicts.py)
+                    print(f"# other {number} {head} {size} {base} {author} {draft}")   # (bin/rebase/)
                 if listed is not None:                    # a full list: the PRs it left out are not closed
                     print("# listed " + " ".join(map(str, sorted(listed))))
                 for number, reviews in sorted(reviewed.items()):   # the cards' read of this check reads them no more

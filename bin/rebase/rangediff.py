@@ -1,13 +1,18 @@
 """What git range-diff says about a rebase: whether the PR's own patches stayed the same, and in which files they
 changed. compare() runs it with the caller's git, merges() asks it of a range it skips; read() only reads its
 output."""
-import re
+from __future__ import annotations
 
+import re
+from typing import Callable, List, Optional, Tuple
+
+Git = Callable[..., Tuple[int, str, str]]              # (code, output, error) of one git command: git(where, *args)
 ROW = re.compile(r"^ {0,3}(\d+|-):\s+\S+\s+([=!<>])\s")  # "1:  acb08b9 ! 1:  0e95312 subject": one commit's pair
 SECTION = re.compile(r"^ ## (.+) ##$")                    # a patch's file inside a pair: " ## app.txt ##"
 
 
-def compare(git, where, old_base, old_head, new_base, new_head):
+def compare(git: Git, where: str, old_base: str, old_head: str, new_base: str,
+            new_head: str) -> Tuple[Optional[bool], List[str]]:
     """(same, files) of a rebase from old_base..old_head to new_base..new_head, `git` being (code, out, err) of one
     git command in `where`. A rebase keeps its commits: each one is paired with its old self (--creation-factor=100),
     however much its patch moved."""
@@ -22,7 +27,7 @@ def compare(git, where, old_base, old_head, new_base, new_head):
     return read(out, touched)
 
 
-def merges(git, where, base, head):
+def merges(git: Git, where: str, base: str, head: str) -> Optional[bool]:
     """True when base..head holds a merge commit (it can hold any edit, and range-diff skips it), None when git
     cannot tell."""
     code, out, _ = git(where, "rev-list", "--merges", f"{base}..{head}")

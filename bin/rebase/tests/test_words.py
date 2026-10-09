@@ -1,16 +1,15 @@
-"""The rebase comment's words (bin/rebasewords.py) and what git range-diff says (bin/rangediff.py), as plain
-functions: no install or server; git only in a folder of the test's own."""
+"""The rebase comment's words (bin/rebase/words.py) and what git range-diff says (bin/rebase/rangediff.py), as
+plain functions: no install or server; git only in a folder of the test's own. Seconds."""
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 
-TESTS = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(TESTS)
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import rangediff  # noqa: E402
-import rebasewords  # noqa: E402
+from rebase import rangediff, words  # noqa: E402
 
 RESULT = {"base": "main", "main": "1a2b3c4d5e", "after": "#72 merged", "newHead": "9f8e7d6c5b", "head": "1234567890",
           "patches": True, "changedFiles": [], "check": "passed"}
@@ -49,7 +48,7 @@ class Comment(unittest.TestCase):
     anything else important as well, but not the apps status and stuff"."""
 
     def test_unchanged_patches_and_a_check_that_passed(self):
-        self.assertEqual(rebasewords.body(RESULT, "mvn -q verify"),
+        self.assertEqual(words.body(RESULT, "mvn -q verify"),
                          "Rebased on main 1a2b3c4 after #72 merged: new head 9f8e7d6 (was 1234567).\n"
                          "The changes are the same; only the base moved.\n"
                          "`mvn -q verify` passed after the rebase.")
@@ -59,47 +58,47 @@ class Comment(unittest.TestCase):
         "merged"": ticket-workflow's push note."""
         moved = dict(RESULT, base="feature/x", after=None, check=None,
                      parent={"kind": "moved", "number": 73, "base": "main", "on": "20b8045aaa"})
-        self.assertEqual(rebasewords.body(moved, ""),
+        self.assertEqual(words.body(moved, ""),
                          "Rebased on #73 `1a2b3c4`, which is now on main `20b8045`.\nThis PR's diff is unchanged.")
-        self.assertEqual(rebasewords.body(dict(moved, parent=dict(moved["parent"], on=None)), "").splitlines()[0],
+        self.assertEqual(words.body(dict(moved, parent=dict(moved["parent"], on=None)), "").splitlines()[0],
                          "Rebased on #73 `1a2b3c4`, which is now on main.", "its sha not on record: only the branch")
 
     def test_a_pr_whose_base_pr_merged_says_merged_not_rebased(self):
         merged = dict(RESULT, main="20b8045aaa", after=None, parent={"kind": "merged", "number": 152})
-        self.assertEqual(rebasewords.body(merged, "mvn -q verify"),
+        self.assertEqual(words.body(merged, "mvn -q verify"),
                          "#152 merged; rebased on main `20b8045`.\nThis PR's diff is unchanged.\n"
                          "`mvn -q verify` passed after the rebase.")
-        self.assertEqual(rebasewords.body(dict(merged, patches=False, changedFiles=["a.py"], check=None), ""),
+        self.assertEqual(words.body(dict(merged, patches=False, changedFiles=["a.py"], check=None), ""),
                          "#152 merged; rebased on main `20b8045`.\n"
                          "The rebase changed the patches in `a.py`: worth a second look.")
-        self.assertNotIn("#152 was rebased", rebasewords.body(merged, ""))
+        self.assertNotIn("#152 was rebased", words.body(merged, ""))
 
     def test_no_footer_no_settings_and_no_tool_names(self):
         for result in (RESULT, dict(RESULT, patches=False, changedFiles=["a.py"], check=None, after=None),
                        dict(RESULT, patches=None, check=None)):
             with self.subTest(patches=result["patches"]):
-                text = rebasewords.body(result, "")
+                text = words.body(result, "")
                 for said in ("pr-watch", "Auto-rebase", "check command", "range-diff", "_"):
                     self.assertNotIn(said, text)
                 self.assertNotIn("\n\n", text, "no line set apart for a footer")
                 self.assertTrue(text.startswith("Rebased on main 1a2b3c4"))
-        self.assertEqual(rebasewords.body(dict(RESULT, check=None), "").count("\n"), 1, "no check ran: no line")
+        self.assertEqual(words.body(dict(RESULT, check=None), "").count("\n"), 1, "no check ran: no line")
 
     def test_changed_patches_name_their_files(self):
-        self.assertEqual(rebasewords.changes(dict(RESULT, patches=False, changedFiles=["src/a.py", "b.py"])),
+        self.assertEqual(words.changes(dict(RESULT, patches=False, changedFiles=["src/a.py", "b.py"])),
                          "The rebase changed the patches in `src/a.py`, `b.py`: worth a second look.")
         many = [f"f{n}.py" for n in range(8)]
-        self.assertEqual(rebasewords.changes(dict(RESULT, patches=False, changedFiles=many)),
+        self.assertEqual(words.changes(dict(RESULT, patches=False, changedFiles=many)),
                          "The rebase changed the patches in `f0.py`, `f1.py`, `f2.py`, `f3.py`, `f4.py` and 3 more: "
                          "worth a second look.")
-        self.assertEqual(rebasewords.changes(dict(RESULT, patches=False, changedFiles=[])),
+        self.assertEqual(words.changes(dict(RESULT, patches=False, changedFiles=[])),
                          "The rebase changed the patches: worth a second look.")
-        self.assertEqual(rebasewords.changes(dict(RESULT, patches=None)),
+        self.assertEqual(words.changes(dict(RESULT, patches=None)),
                          "The changes could not be compared with the ones before the rebase: worth a second look.")
 
     def test_a_check_with_backticks_stays_one_code_span(self):
-        self.assertEqual(rebasewords.code("echo `date`"), "`` echo `date` ``")
-        self.assertEqual(rebasewords.code("make test"), "`make test`")
+        self.assertEqual(words.code("echo `date`"), "`` echo `date` ``")
+        self.assertEqual(words.code("make test"), "`make test`")
 
 
 class RangeDiff(unittest.TestCase):

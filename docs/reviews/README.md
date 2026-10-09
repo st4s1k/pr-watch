@@ -319,7 +319,7 @@ makes theirs wait, and theirs never make yours wait.
 ### Conflict passes: a suggested resolution
 
 When main moves, the watcher's check tries each open PR's merge into main in pr-watch's own clone
-(`git merge-tree`, `bin/conflicts.py`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
+(`git merge-tree`, `bin/rebase/`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
 is one event (*"conflicts with main after #12 merged: app.py"*) and, with Suggest how to resolve conflicts with main
 on, one short pass in its queue (PR reviews, or My PRs for yours), after the full reviews there:
 

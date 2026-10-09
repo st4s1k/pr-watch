@@ -83,7 +83,7 @@ test('an empty queue waits, said once; the usage gate pauses 30 min', async () =
   w.items = ['', '']
   w.gates = [false]
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.said.slice(1, 3), ['paused by the usage gate; looking again in 30 min',
+  assert.deepEqual(w.said.slice(1, 3), ['paused by the usage gate; looking again in 30 min, or as soon as the gate changes',
     "the tools' queue is empty: waiting for an item"])
   assert.equal(w.said.length, 4)
   assert.equal(w.slept, GATE_WAIT + 2 * IDLE_WAIT)

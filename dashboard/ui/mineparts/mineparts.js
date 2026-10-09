@@ -8,8 +8,9 @@
 //   Session  who is on it (ui/telling/), what was sent and pushed (ui/autofix/), how a session claims it;
 //   Checks   the failing ones (ui/ci/), the required ones that run (ui/cirunning/), else how many passed;
 //   Merge    what Merge waits for, while it is on (ui/mergeline/);
-//   Review   why Review now did not start, the summary, the criteria, the fixed ones, then one line: the steps fold
-//            with the review's facts on it (ui/cardsteps/), or the steps while it runs and its facts under them.
+//   Review   why Review now did not start, the summary, the criteria, the fixed ones, then one line: "✓ Reviewed in
+//            6 min" with the review's facts and What it did (ui/cardsteps/), or the steps while it runs and its facts
+//            under them.
 // The page's esc, when, ICON, pushNext and reviewMineSaid.
 const mineParts = (() => {
   const short = h => esc(String(h || "").slice(0, 7));
@@ -37,16 +38,17 @@ const mineParts = (() => {
     return {byline: byline.replace(/^ · /, ""), hint};
   }
 
-  // the Review part's last line: the steps fold, its title then the facts ("6 steps done · at 4f1c2a0 · Opus ·
-  // questions until 14:41"), "review done" and what starts the next review inside; with no finished pass here (or
-  // while one runs), the same facts as one muted line
+  // the Review part's last line: "✓ Reviewed in 6 min · 6 steps · at 4f1c2a0 · Opus · questions until 14:41" and
+  // What it did (ui/cardsteps/), what starts the next review above it; with no finished pass here (or while one
+  // runs), the same facts as one muted line, "review done" among them
   function reviewLine(pr, s) {
-    const r = pr.review, {byline, hint} = reviewFacts(pr, s), session = sessionLine.brief(pr, r && pr.current ? short(r.head) : "");
+    const r = pr.review, {byline, hint} = reviewFacts(pr, s), done = running(pr) ? null : (pr.background || pr.past || {}).reviewed;
+    const session = sessionLine.brief(pr, r && pr.current ? short(r.head) : "", !!done);
     const notes = [...session.notes, !tellingUi.note(pr) && hint].filter(Boolean);   // nobody claimed it: how to, in Session
-    const done = running(pr) ? null : (pr.background || pr.past || {}).reviewed;
     const facts = byline && `<span class="mfacts">${byline.replace(/^reviewed at /, "at ")}</span>`;
-    const folded = cardSteps.line(keyOf(pr), done, [facts, ...session.facts].filter(Boolean).join(" · "), notes.join(""));
-    if (folded) return folded;
+    const found = r && pr.current ? stageLine.found((r.findings || []).length) : null;   // the panel's summary
+    const reviewed = cardSteps.line(keyOf(pr), done, [facts, ...session.facts].filter(Boolean).join(" · "), notes.join(""), found);
+    if (reviewed) return reviewed;
     const all = [byline && `<span class="mfacts">${byline}</span>`, ...session.facts, ...notes].filter(Boolean);
     return all.length ? `<div class="rvline">${all.join(" · ")}</div>` : "";
   }

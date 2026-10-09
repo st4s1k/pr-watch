@@ -1,9 +1,10 @@
 // ---------- A reviewing card's steps, live, as the lock on GitHub says them (bin/passcard.py) ----------
 // Under "Reviewing · 3/6 Code": the six steps, each with its mark, name, what it does (a skipped one: why) and its state
 // with its action count; under them the fold "What the review did · N actions" (step, what, why, ×). Once the pass
-// ended, the same folded to one line, "Reviewed · 4 steps done, 2 skipped"; on a My PRs card, "4 steps done, 2
-// skipped" with the review's facts after it (line()). Its bar's segments too (Reviewing now's). Others' PRs and your
-// private reviews alike. The page's esc and ICON.
+// ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
+// PRs card with the review's facts after it (line()). Its "What it did" opens the steps and every row in a panel
+// (ui/didpanel/, given to bind()). Its bar's segments too (Reviewing now's). Others' PRs and your private reviews
+// alike. The page's esc, span and ICON.
 const cardSteps = (() => {
   const shown = new Set();                              // "api#7 did": a fold you opened stays open through a redraw
   const MARK = {done: "✓", waiting: "·", skipped: "–"};      // working: the page's spinner (ICON), read when drawn
@@ -20,8 +21,10 @@ const cardSteps = (() => {
   // a bar's segments, one per part: done green, the current one blue, skipped grey, waiting empty (ui/reviewrail/)
   const segments = list => list.map(kind => `<i class="${kind}"></i>`).join("");
 
-  const row = s => `<div class="cstep cs-${esc(s.state)}"><span class="csmark">${s.state === "working" ? ICON.spinner : MARK[s.state] || ""}</span>`
-    + `<span class="csname">${esc(s.name)}</span><span class="cswhat">${esc(s.state === "skipped" && s.why ? s.why : s.what)}</span>`
+  const says = s => s.state === "skipped" && s.why ? s.why : s.what || "";   // what a step does; a skipped one: why
+  const mark = state => MARK[state] || "";
+  const row = s => `<div class="cstep cs-${esc(s.state)}"><span class="csmark">${s.state === "working" ? ICON.spinner : mark(s.state)}</span>`
+    + `<span class="csname">${esc(s.name)}</span><span class="cswhat">${esc(says(s))}</span>`
     + `<span class="csstate">${esc(words(s))}</span></div>`;
 
   function fold(key, summary, inner) {
@@ -44,15 +47,33 @@ const cardSteps = (() => {
   }
 
   const ran = done => !!done && (done.steps || []).length > 0;
-  function finished(key, done) {                        // done: {steps, title, did} of the PR's last pass here, or none
-    return ran(done) ? fold(`${key} reviewed`, `Reviewed<span class="csrest"> · ${esc(done.title)}</span>`, list(key, done.steps, done.did)) : "";
+  const opens = {};                                     // "api#7": what its What it did opens, from its last draw
+
+  // a finished pass's numbers: took (seconds, null when its start or end is not known), actions, done and skipped
+  function numbers(done) {
+    const took = Date.parse(done.endedAt) - Date.parse(done.startedAt), steps = done.steps || [];
+    return {took: took >= 0 ? Math.round(took / 1000) : null, actions: steps.reduce((n, s) => n + (s.actions || 0), 0),
+      done: steps.filter(s => s.state === "done").length, skipped: steps.filter(s => s.state === "skipped").length};
   }
 
-  // a My PRs card's Review part ends with it (ui/mineparts/): "› 6 steps done · at 4f1c2a0 · Opus · questions until
-  // 14:41"; facts: HTML after the title, notes: HTML inside, above the steps; "" with no finished pass here
-  function line(key, done, facts = "", notes = "") {
-    return ran(done) ? fold(`${key} reviewed`, `<span>${esc(done.title)}${facts ? `<span class="csrest"> · ${facts}</span>` : ""}</span>`,
-      (notes ? `<div class="csnotes">${notes}</div>` : "") + list(key, done.steps, done.did)) : "";
+  // "✓ Reviewed in 6 min · 6 steps · 61 actions", facts (HTML) after it, What it did at its right; result: the card's
+  // {tone, words} for the panel's summary ("1 finding" amber), or null
+  function oneLine(key, done, facts = "", result = null) {
+    const f = numbers(done);
+    opens[key] = {key, done, result};
+    const words = [`Reviewed${f.took === null ? "" : " in " + span(f.took)}`, f.skipped ? done.title : `${done.steps.length} steps`,
+      f.actions ? actions(f.actions) : ""].filter(Boolean).join(" · ");
+    return `<div class="csdone"><span class="csok">✓</span><span class="csline">${esc(words)}${facts ? `<span class="csrest"> · ${facts}</span>` : ""}</span>`
+      + `<button class="linkbtn" data-csdid="${esc(key)}" title="Every step and what it did, in a panel">What it did</button></div>`;
+  }
+
+  // done: {steps, title, did, startedAt, endedAt, head} of the PR's last pass here, or none: "" with none
+  const finished = (key, done, result = null) => ran(done) ? oneLine(key, done, "", result) : "";
+
+  // a My PRs card's Review part ends with it (ui/mineparts/): "✓ Reviewed in 6 min · 6 steps · at 4f1c2a0 · Opus ·
+  // questions until 14:41"; facts: HTML after its words, notes: HTML on a line above it; "" with no finished pass here
+  function line(key, done, facts = "", notes = "", result = null) {
+    return ran(done) ? (notes ? `<div class="csnotes">${notes}</div>` : "") + oneLine(key, done, facts, result) : "";
   }
 
   function follow(prs, cards) {                         // the stream's reviewing cards ({lock}) onto My PRs' running
@@ -66,10 +87,13 @@ const cardSteps = (() => {
     return moved;
   }
 
-  function bind(root) {                                 // a read draws the cards again: a fold stays as you left it
+  // a read draws the cards again: a fold stays as you left it; open(given): What it did's panel (ui/didpanel/), given
+  // {key, done, result} of the card's last draw
+  function bind(root, open) {
     root.querySelectorAll("details[data-csfold]").forEach(d => d.ontoggle = () =>
       d.open ? shown.add(d.dataset.csfold) : shown.delete(d.dataset.csfold));
+    root.querySelectorAll("[data-csdid]").forEach(b => b.onclick = () => opens[b.dataset.csdid] && open(opens[b.dataset.csdid]));
   }
 
-  return {parts, segments, running, finished, line, follow, bind};
+  return {parts, segments, running, finished, line, numbers, says, mark, actions, code, follow, bind};
 })();

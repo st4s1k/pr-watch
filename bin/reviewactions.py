@@ -298,11 +298,31 @@ def actions_table(done, limit):
     return "\n".join(lines + rows)
 
 
+def ran_rows(done):
+    """One step's every row in the order they ran, [(what it did, why, ×, kind)]: repeats of the same row merged where
+    it first ran, nothing cut; pr-watch's bookkeeping as "pr-watch bookkeeping: <what>", kind BOOK."""
+    rows = {}
+    for kind, text, why in done:
+        key = (f"pr-watch bookkeeping: {text}" if kind == BOOK else text, why, kind)
+        rows[key] = rows.get(key, 0) + 1
+    return [(text, why, count, kind) for (text, why, kind), count in rows.items()]
+
+
+def by_step(steps, rows):
+    """[[step name, *row]] step by step; rows(done): one step's rows."""
+    return [[REVIEW_STEPS[number - 1][0], *row] for number in sorted(steps) for row in rows(steps[number])]
+
+
 def card_did(steps, limit=MAX_ROWS):
     """"What the review did" on the reviewing card: [[step name, what it did, why, ×]], the lock's rows step by
     step."""
-    return [[REVIEW_STEPS[number - 1][0], *row] for number in sorted(steps)
-            for row in action_rows(steps[number], limit)]
+    return by_step(steps, lambda done: action_rows(done, limit))
+
+
+def finished_did(steps):
+    """"What the review did" of a finished pass, its card's panel: [[step name, what it did, why, ×, kind]], every row
+    (ran_rows())."""
+    return by_step(steps, ran_rows)
 
 
 def counts(steps):

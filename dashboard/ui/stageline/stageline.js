@@ -5,13 +5,14 @@
 // (ui/reviewrail/) and a My PRs row whose review runs (ui/minerow/) do. stages() builds them from what the status
 // already has (the queue entry and its preparing mark, bin/preparing.py, the review's record and lock); result() is
 // the last review's here, on a PR row's review line (ui/sessionline/): amber findings, green nothing found, red a pass
-// that stopped before its end; nextIn() is the seconds to the next check, the header's chip's. props.page: the page's
-// when and span.
+// that stopped before its end; found(n) the same for n findings; nextIn() is the seconds to the next check, the
+// header's chip's. props.page: the page's when and span.
 const stageLine = (() => {
   const NAMES = ["Next check", "Queue", "Get code", "Review", "Result"];
   const GETTING = {clone: () => "cloning the repo", fetch: head => `fetching ${head}`, start: () => "starting the reviewer"};
   const short = head => String(head || "").slice(0, 7);
   const findings = n => `${n} finding${n === 1 ? "" : "s"}`;
+  const found = n => n ? {tone: "amber", words: findings(n)} : {tone: "green", words: "Nothing found"};   // a review's findings
   const between = (page, from, to) => from && to ? page.span(Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000))) : "";
   const waited = (page, from, to) => between(page, from, to) ? `waited ${between(page, from, to)}` : "taken";   // an older record
   const review = b => b && !b.checks && !b.conflict ? b : null;   // a short pass (a failing check's, a conflict's) is none
@@ -22,8 +23,7 @@ const stageLine = (() => {
     const b = review(pr.background), open = b && b.phase !== "reviewing" ? b : null;
     if (open && !open.reviewed) return {tone: "red", words: "stopped early"};   // its window open, no finished steps
     if (!(open || pr.past)) return null;                // a review of this Mac's
-    return pr.readyAt ? {tone: "green", words: "Nothing found"}
-      : pr.myOpenThreads ? {tone: "amber", words: findings(pr.myOpenThreads)}
+    return pr.readyAt || pr.myOpenThreads ? found(pr.readyAt ? 0 : pr.myOpenThreads)
       : {tone: "green", words: pr.reviewDecision === "APPROVED" ? "Approved" : "Reviewed"};
   }
 
@@ -45,5 +45,5 @@ const stageLine = (() => {
       : {name, state: "wait", words: i === 3 ? "6 steps" : ""});
   }
 
-  return {stages, result, nextIn};
+  return {stages, result, found, nextIn};
 })();

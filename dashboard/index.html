@@ -658,10 +658,10 @@ const ICON = {
   hand: HAND_ICON,                                    // Manual (common.js: the time fields show it too)
 };
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
-  released: ["green", "unlock"], failed: ["red", "error"],
-  recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
+  released: ["green", "unlock"], failed: ["red", "error"], recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 logSheet.mount({remember, giveBack, syncLayers, top: topLayer, toast, local: LOCAL_PAGE, icons: ICON, kinds: KIND, ago,   // ui/logsheet/
   whenAgo, selectOptions, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
+didPanel.mount({remember, giveBack, syncLayers, top: topLayer});   // ui/didpanel/: a card's What it did
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, cardWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
@@ -1111,7 +1111,7 @@ function cardOf(pr) {
   const meta = notes.map(n => ' <span class="msep">·</span> ' + (n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)).join("");
   return card + prRow.html(pr, {kind: prRow.mark(pr.turn, fix), state: prRow.why(`<span>${esc(short)}${asOf}</span>`, full) + facts, notes: meta, time: ageHtml(pr)})
     + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr, "", pr.autoHandled ? stageLine.result(pr) : null) + bar
-    + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed) + "</div>";
+    + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed, stageLine.result(pr)) + "</div>";
 }
 function reviewNowHtml(pr, asked, label) {              // Review now on each card no review runs on, and on its row in the panel
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil, free = pr.turn !== "reviewing" && !pr.claim,
@@ -1680,14 +1680,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 function topLayer() {                                  // Team presets… opens over Settings
   return tourShown() ? $("tour") : $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
     : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel")
-    : logSheet.layer() || sessionSheet.layer();
+    : didPanel.layer() || logSheet.layer() || sessionSheet.layer();
 }
 function syncLayers() {                                 // what is behind the top layer takes no focus and no clicks
   const top = topLayer();
   const inline = PANEL && top === $("dialog");          // the panel's question sits in the page: the rest answers a click with Cancel
   $("page").inert = !!top && !inline; $("toast").inert = !!top;
   $("settings").inert = top === $("dialog") || top === $("presetsPanel");
-  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel"].forEach(id => $(id).inert = top === $("dialog") || top === $("tour"));
+  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel", "didPanel"].forEach(id => $(id).inert = top === $("dialog") || top === $("tour"));
   $("dialog").inert = top === $("tour");                // what the tour opened is lit only: nothing in it takes a key
 }
 function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }
@@ -1706,7 +1706,7 @@ function remember() {                                   // the focused element, 
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const attr = ["data-auto-repo", "data-bg", "data-term", "data-export", "data-cardmenu", "data-action", "data-tab", "data-page",
-    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove", "data-roundnext", "data-roundskip", "data-roundback", "data-bandfold"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
+    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove", "data-roundnext", "data-roundskip", "data-roundback", "data-bandfold", "data-csdid"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
     "data-revmine", "data-approve", "data-copy", "data-rebase", "data-perr-ack", "data-perr-copy"] : []).find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -2002,7 +2002,7 @@ function bindButtons(root) {                            // a card's or a panel r
   const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt,
     export: b => sessionSheet.exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons, ...ciUi.buttons, ...mergedUi.buttons, ...mergedList.buttons};
   for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
-  cardSteps.bind(root); ciUi.bind(root);                // the folds of a card's steps, and of its checks, stay as you left them
+  cardSteps.bind(root, didPanel.open); ciUi.bind(root);   // the folds of a card's steps and checks stay as you left them; What it did
 }
 async function endSession(button) {                     // Stop asks first: the pass is lost; End session does not
   const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;

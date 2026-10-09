@@ -435,14 +435,21 @@ shipped is in `CHANGELOG.md`.
 - **A reviewing card lists the review's six steps and what it did, live, from the pass's own files; a private
   review's too.** Under "Reviewing · 3/6 Code": each step with its mark (✓ done, a spinner, · waiting, – skipped),
   what it does (a skipped one: why) and its action count, then "What the review did · N actions" folded, the lock's
-  rows (step, what, why, ×); a skipped step's bar segment grey. When the pass ends: one line, "Reviewed · 4 steps
-  done, 2 skipped", opened by a click, until the PR's next pass. The loop keeps the counts and rows in
-  `<status>.steps.json`, `--final` the finished steps (also with no lock). A private review has no lock: self-start
-  writes its status file and starts the loop with none (Lock, Comments and Verdict skipped: "a private review: …"),
-  its session may write that one file, self-end keeps the finished steps; nothing of it goes to GitHub. Mockup:
-  `~/Workspace/pr-watch-tools/specs/cardsteps-accepted.png`.
+  rows (step, what, why, ×); a skipped step's bar segment grey. When the pass ends: one line, "✓ Reviewed in 6 min
+  · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped") with "What it did" at its right, no step lines
+  and no table, until the PR's next pass; on a My PRs card it is the Review part's last line. "What it did" opens a
+  panel over the page, as Logs: every step on the left, the picked step's every row on the right in the order they
+  ran, bookkeeping faint, no "N more"; only that pane scrolls; ↑ ↓ pick a step. The loop keeps the counts and rows in
+  `<status>.steps.json`, `--final` the finished steps with every row (also with no lock). A private review has no
+  lock: self-start writes its status file and starts the loop with none (Lock, Comments and Verdict skipped: "a
+  private review: …"), its session may write that one file, self-end keeps the finished steps; nothing of it goes to
+  GitHub. Mockup: `~/Workspace/pr-watch-tools/specs/cardsteps-accepted.png`.
   Why: the maintainer: "it's also weird that I don't see the review steps in the UI except some colored pills", then
   "yep" to the mockup.
+  The finished card's line and panel (2026-10-09): six step lines and a 4-column table of 61 actions on the card, the
+  maintainer: "I still hate this", then A (mockups/reviewdid) and the panel D (mockups/whatitdid3): "I wanna be able
+  to see all the steps if I need to, no more and N ... more". The page grows 13 KB (the panel, its CSS, the card's
+  line): `dashboard_bytes` raised by that much.
 - **A pass of this Mac that ended after its card's GitHub data was read wins over that data**: no Reviewing now, no
   step. The next check reads GitHub again (not in Manual, while shut down or outside the working hours: those keep
   their own rules).

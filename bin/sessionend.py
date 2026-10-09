@@ -189,8 +189,8 @@ def past(config, reopened, repo_name, number, sessions):
     """A PR's latest review session once its window has closed (Open terminal reopens it): {at (its pass's end, or
     its start), startedAt, queuedAt (when its PR went in line, or None), head, session, open (reopened now), why
     (nothing to reopen: why, else None), ended ("session ended: nothing to answer" when it ended so, else None),
-    reviewed (its finished steps: passcard.reviewed())}; None while its pass's window is open, or when it never had a
-    session."""
+    reviewed (its finished steps and when it ran: passcard.reviewed())}; None while its pass's window is open, or when
+    it never had a session."""
     import background                                     # here, not at the top: background imports this module
     if sessions["sessions"].get(f"{repo_name}#{number}"):
         return None
@@ -204,7 +204,7 @@ def past(config, reopened, repo_name, number, sessions):
             "session": record.get("session"), "open": background.reopened_name(repo_name, number) in reopened,
             "why": background.reopenable(config, record) or None, "ended": f"session ended: {NOTHING}" if ended else None,
             "reviewed": passcard.reviewed(background.home(config, background.session_name(repo_name, number),
-                                                          "status"))}
+                                                          "status"), record)}
 
 
 def now(config, repo_name, number):

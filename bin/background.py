@@ -2132,7 +2132,7 @@ def listing(config):
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
                 "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
                 "progress": None if done else progress(config, name),
-                **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status"))) else {}),
+                **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status"), record)) else {}),
                 **({"begun": record["begun"]} if record.get("begun") and not done else {}),
                 **({"private": True} if record.get("private") else {}), **shortpass.taken(record)}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it

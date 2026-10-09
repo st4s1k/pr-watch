@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finished review is one line on its card; What it did opens its steps in a panel
+- **Changed** After a review, its card keeps one line: "✓ Reviewed in 6 min · 6 steps · 61 actions". The six step
+  lines and the table of every action are gone from the card.
+- **Added** What it did, at the right of that line, opens a panel over the page. Every step is on the left. The step
+  you pick shows every action on the right, in the order they ran, with why under each.
+- **Added** In the panel, PR Watch's own bookkeeping shows in faint grey, never hidden. No list is cut with "and N
+  more". Only the right side scrolls; the steps stay in view.
+- **Added** Click a step, or press ↑ or ↓, to pick it. Esc or Close closes the panel. On a phone the steps sit above
+  the actions.
+- **Changed** On a My PRs card the same line ends the Review part, with the review's facts after it. "review done"
+  is no longer said beside it.
+- **Changed** A finished review now keeps every action it took, not the first 15. The panel also says the head it
+  read, when it ended and how long it took.
+
 ## v1.134.2 · 2026-10-09
 
 ### My PRs' flow sits in one row

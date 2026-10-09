@@ -10,7 +10,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
+1. **The board's runner row says "paused by you" while you paused that runner.** *(S · bug)*
+   The maintainer, 2026-10-10, on the banner row "runner: running · bug runner: running · tools runner: building",
+   with the bug and tools runners paused (state/PAUSED-bugs since 01:43, PAUSED-tools since 02:46): "maybe here should
+   be displayed as paused". paused() in devboard/hooks/reader/lanes.ts means only a pause by the usage gate (the
+   log's last line), so the row (states() in devboard/hooks/components/Banner.tsx, through bugRunner() and the tools
+   reader) never reads the Pause you press (state/PAUSED, PAUSED-<lane>), though the In flight cards say "Paused by
+   you since …". Expected: each runner in the row says "paused by you" with an amber dot while its PAUSED-<lane> file
+   or state/PAUSED exists, and the gate's pause as today; the runner (main) the same. Test: PAUSED-bugs present and
+   the log ending in a build line give the bug runner "paused by you"; the same for tools and the main runner.
+
+2. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
    The maintainer, 2026-10-10: "I'd color the queued items with yellow that might not make it into the current claude
    session limits based on estimated build time, do we have such estimates?", then "or just fading them, idk", then
    "yes" to fading with a divider. Today the board has one build time (the middle of the last 10 builds, all sizes) and
@@ -35,7 +45,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    maintainer, 2026-10-10: "make sure the queue knows to finish it when the limit resets": first once the week resets,
    Mon 12 08:00)
 
-2. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -46,7 +56,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    other terminal apps" (answer: they keep today's look).
 
 
-3. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own

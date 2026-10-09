@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An answer on a merged PR is refused and names the open findings
+
+- **Fixed** A session that answers or claims a merged or closed PR is now refused, and nothing changes. Before, its
+  `ack` on a merged PR left the findings told on the ticket's other PRs unanswered.
+- **Changed** `pr-watch-ctl.sh ack`, `not-mine`, `reply` and `claim` on a PR merged or closed exit 1. They print where
+  the ticket's open items are, for example "api #193 is merged. Open for API-3937: #195 f1–f4, #196 f1 f2."
+- **Changed** The PR's own review, replying from its window, is told only that the PR is merged and nothing changed.
+  `unclaim` stays allowed.
+
 ## v1.146.2 · 2026-10-10
 
 ### PR Watch's own sessions may always run its own command, and one held by a prompt says so on its card

@@ -6,7 +6,8 @@
 
 The session is the one that runs the command, found by its process (bin/caller.py), never by its folder, branch or
 name. A claim beats PR Watch's own pick ("picked by PR Watch" on the card) and another session's claim
-(bin/ticketsession.py); the next message goes to it. Run from a terminal (no session): exit 1 and why.
+(bin/ticketsession.py); the next message goes to it. Run from a terminal (no session), or a claim of a PR merged or
+closed (bin/closedpr.py: it says where the ticket's open items are): exit 1 and why.
 
 Why: the maintainer (2026-10-08): "I don't see a robust communication protocol between review and dev sessions";
 that day #90's findings went to a session that said in its own window it was not its PR, and PR Watch kept showing
@@ -19,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import caller  # noqa: E402
+import closedpr  # noqa: E402
 import devtell  # noqa: E402
 import prwatch  # noqa: E402
 import threadcarry  # noqa: E402
@@ -54,6 +56,8 @@ def main():
         sys.exit(__doc__)
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[1])
+    if args[0] == "claim":                              # letting a merged PR go stays allowed
+        closedpr.refuse(config, repo, int(args[2]))
     code, said = COMMANDS[args[0]](config, repo["name"], int(args[2]), caller.who())
     print(said)
     if code == 0:

@@ -848,14 +848,14 @@ function renderChip() {
       offset = full * (1 - Math.min(1, shown / period)); next = "next in " + countdown(left);
     }
   }
-  const running = "checking now" + (w.checking && (w.asked || pressed && againAfter === (w.lastEnd || "")) ? " · again right after" : "");   // Check now pressed during it (until it ends)
-  if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
+  const again = w.checking && (w.asked || pressed && againAfter === (w.lastEnd || "")) ? " · again right after" : "", running = "checking now" + again;   // Check now pressed during it (until it ends)
+  if (checking && h.kind === "ok") text = "checking now";   // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + (stops ? " off"                // shut down: a red dot, never the hand
     : (manual || w.off) && !checking && !updating ? " manual" : "");   // the panel's off: the still hand too
   const long = h.kind === "offline" || h.kind === "slow";   // its words fill the chip: what comes next only in the tooltip
   if (stops) next = "since " + when(w.off.since) + (old ? " · " + old : "");
-  $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old; $("chipStops").textContent = stops;
+  pageShell.status({text, tail: checking && h.kind === "ok" ? again : "", next: (long ? "" : next) || old, nextIsTail: !long && !!next && !stops, stops});
   chip.title = (stops ? `Shut down since ${when(w.off.since)} · ${stops}` + (h.detail ? "\n" : "") : "")
     + (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next && !stops ? `\nNext check: ${next.replace(/^next (?=\d)/, "")}` : "")
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")

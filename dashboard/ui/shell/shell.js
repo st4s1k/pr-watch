@@ -129,6 +129,18 @@ const pageShell = (() => {
     store.subscribe("tabs", list => draw(document.getElementById("tabs"), {list, onChoose}));
   }
 
+  // the status's words into the header: the state and its tail ("· again right after"), what comes next (a tail too
+  // when nextIsTail: never a warning) and what is stopped. A tail is the first part to go when the header lacks room:
+  // ui/headerfit/
+  function status({text, tail, next, nextIsTail, stops}) {
+    const tailOf = words => Object.assign(document.createElement("span"), {className: "tail", textContent: words});
+    document.getElementById("chipText").replaceChildren(text, ...tail ? [tailOf(tail)] : []);
+    const after = document.getElementById("chipNext");
+    after.textContent = next;
+    after.classList.toggle("tail", nextIsTail);
+    document.getElementById("chipStops").textContent = stops;
+  }
+
   const repo = (name, more = {}) => Object.assign({name, prs: []}, more);
   const turn = n => Array.from({length: n}, () => ({turn: "me"}));
   const tabs = more => ({list: slice(Object.assign({repos: [repo("api", {prs: turn(2)}), repo("web")], all: turn(2), chosen: "all",
@@ -140,5 +152,5 @@ const pageShell = (() => {
     "My PRs with findings": tabs({chosen: ":mine", findings: 3}),
     "the panel: no My PRs": tabs({mineTab: ""}),
     "many repos": tabs({repos: ["api", "web", "worker", "billing", "a-repository-with-a-very-long-name"].map(n => repo(n)), all: []}),
-  }}), {slice, mount});
+  }}), {slice, mount, status});
 })();

@@ -1,6 +1,8 @@
-/* The header's words (ui/headerfit/headerfit.js): a button whose words would not fit on the header's one row shows
-   its icon alone, round like the theme button and Settings; Buy me a coffee's first (.cup), then Update's (.updicon) */
+/* The header's one row (ui/headerfit/headerfit.js): the status drops its tail first (.short: "· again right after",
+   "next in 40 s"), then a button whose words would not fit shows its icon alone, round like the theme button and
+   Settings; Buy me a coffee's first (.cup), then Update's (.updicon) */
 @layer components {
+  header.short .chip .tail { display: none; }
   header.cup .coffee { padding: 9px; }
   header.cup .coffee span, header.updicon .updbtn span { display: none; }
   header.updicon .updbtn { width: 34px; height: 34px; padding: 0; justify-content: center; }

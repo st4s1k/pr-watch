@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The header stays one row while a check runs
+
+- **Fixed** The header no longer breaks onto two rows while a check runs. When the row is short, the status drops its
+  second part first, such as `· again right after`. Its tooltip still says it.
+- **Changed** When room is short, the countdown (`next in 40 s`) now goes before Buy me a coffee's words. A header
+  already on two rows stays so while a check runs, so the buttons do not jump.
+
 ## v1.132.11 · 2026-10-09
 
 ### A new finding with an old id shows only its own replies

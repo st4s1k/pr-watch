@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.133.1 · 2026-10-09
 
 ### A conflict pass no longer reads back its own comment
 - **Fixed** Errors no longer shows a refused step after a conflict pass posts its suggestions. The pass read the

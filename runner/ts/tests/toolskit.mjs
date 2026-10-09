@@ -34,6 +34,7 @@ export function toolsKit() {
     editLooks: 0,                                    // looks while someone edits work.md in the live folder
     written: false, writes: true, found: true, committed: true, busy: false, sorted: [],
     restartMarks: false, stopping: false, idling: false,
+    restartSaid: '',                                 // run-queue.sh restart's line
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
@@ -117,7 +118,10 @@ export function toolsKit() {
     firstAfter: () => 'first00000',
     subject: () => 'The item',
     body: () => 'What it did,\nin *plain* words.\n\nCo-Authored-By: Someone <s@example.com>\n',
-    restart: () => step('restart'),
+    restart: () => {
+      step('restart')
+      return w.restartSaid
+    },
     restarting: () => w.restartMarks,
   }
   return w

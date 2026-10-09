@@ -5,7 +5,7 @@
 #   run-queue.sh stop         stop the three runners after the item each runs now (stop-bugs, stop-tools: that one only)
 #   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/ts/stop.ts); start
 #                             starts them all again
-#   run-queue.sh restart      each runner that runs stops after its item and starts again at once (new runner scripts)
+#   run-queue.sh restart      each runner that runs, unless you stopped it, restarts after its item (new runner scripts)
 #   run-queue.sh status       running or not, and the log's last lines
 #   inbox/<pos>-<name>.item   a new queue item, put at <pos> before the next build (no stop needed);
 #   inbox/remove-<name>.txt   its first line: the title start of a queue item to drop

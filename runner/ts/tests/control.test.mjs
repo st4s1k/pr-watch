@@ -1,8 +1,9 @@
 // The switches (runner/ts/control.ts) and the restart (restart.ts) on a made-up world: start starts each loop that does
 // not run, in order, the runners with their STOP files gone; a feature runner that runs is said; stop, stop-bugs and
 // stop-tools; the loops turned off; Pause ends the runners' sessions, a runner's own Pause only its own; status; the
-// restart marks only the runners that run and waits in its own tmux session, the watchdog again at once; restart-wait
-// starts each again once it ended, never twice, then the watchdog, unless turned off; stop-tests marks the tests job
+// restart marks only the runners that run and waits in its own tmux session, the watchdog again at once, and leaves
+// one you stopped after its item (stop-bugs while it waits too); restart-wait starts each again once it ended, never
+// twice, then the watchdog, unless turned off; stop-tests marks the tests job
 // off for the watchdog, start turns it on; unwatch forgets what the watchdog saw.
 // The bash side: devboard/tests/test_restart.py and test_stop.py.
 // Run by node's own test runner (devboard/check.sh runner):
@@ -125,6 +126,55 @@ test('restart marks each runner that runs, waits in its own session, and leaves 
   assert.deepEqual(w.started, [`pr-watch-watchdog ${NICE} /t/run-queue.sh watch`,
     'pr-watch-restart LANE= /t/run-queue.sh restart-wait'])
   assert.deepEqual(w.printed, ['restarts after its item: pr-watch-bugs pr-watch-tools-runner'])
+})
+
+// The runners end after their items: each its tmux session and its STOP file gone
+const endAll = (w) => {
+  for (const name of ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-tools-runner']) w.tmux.delete(name)
+  for (const stop of ['STOP', 'STOP-bugs', 'STOP-tools']) w.files.delete(stop)
+}
+
+test('restart leaves a runner you stopped after its item: no mark, and restart-wait never starts it', () => {
+  const w = controlWorld({ alive: ['pr-watch-queue', 'pr-watch-bugs'], files: { 'STOP-bugs': '' } })
+  restart(w)
+  assert.deepEqual(marks(w), ['.restart-pr-watch-queue', '.restarting', 'STOP', 'STOP-bugs'])
+  assert.deepEqual(w.printed, ['restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs'])
+  endAll(w)
+  restartWait(w)
+  assert.deepEqual(w.started.map((s) => s.split(' ')[0]), ['pr-watch-restart', 'pr-watch-queue', 'pr-watch-watchdog'])
+})
+
+test('the tools runner restarting itself while you stopped it stays stopped; all stopped: no wait at all', () => {
+  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'], files: { 'STOP-bugs': '', 'STOP-tools': '' } })
+  restart(w)
+  assert.deepEqual(marks(w), ['STOP-bugs', 'STOP-tools'])
+  assert.deepEqual([w.started, w.printed], [[], ['stays stopped: pr-watch-bugs pr-watch-tools-runner']])
+})
+
+test('a second restart keeps the runners the first one marked: their STOP files are the restart\'s', () => {
+  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'] })
+  restart(w)
+  restart(w)                                        // the next tools ship, while both are still on their items
+  assert.deepEqual(marks(w), ['.restart-pr-watch-bugs', '.restart-pr-watch-tools-runner', '.restarting', 'STOP-bugs', 'STOP-tools'])
+  assert.deepEqual(w.printed.at(-1), 'restarts after its item: pr-watch-bugs pr-watch-tools-runner')
+})
+
+test('stop-bugs while a restart waits: the bug runner loses its mark and stays stopped', () => {
+  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'] })
+  restart(w)
+  stopAfter(w, 'stop-bugs')
+  assert.deepEqual(marks(w), ['.restart-pr-watch-tools-runner', '.restarting', 'STOP-bugs', 'STOP-tools'])
+  endAll(w)
+  restartWait(w)
+  assert.deepEqual(w.started.map((s) => s.split(' ')[0]), ['pr-watch-restart', 'pr-watch-tools-runner', 'pr-watch-watchdog'])
+})
+
+test('restart-wait leaves a mark a stop took away after it listed the marks: never written again, never started', () => {
+  const w = controlWorld({ alive: ['pr-watch-bugs'], files: { 'STOP-bugs': '' } })
+  const listed = ['.restart-pr-watch-bugs', '.restart-pr-watch-queue']   // listed before stop and stop-bugs took them
+  w.named = () => listed.splice(0)
+  restartWait(w)
+  assert.deepEqual([marks(w), w.started.map((s) => s.split(' ')[0])], [['STOP-bugs'], ['pr-watch-watchdog']])
 })
 
 test('unwatch forgets what the watchdog saw; a restart leaves a watchdog you turned off', () => {

@@ -62,7 +62,8 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
   keepLeft(): void                                  // a rebase there given up, what it has uncommitted committed on its
                                                     // branch
   deleteBranch(branch: string): void
-  restart(): void                                   // run-queue.sh restart: each runner after its item
+  restart(): string                                 // run-queue.sh restart: each runner after its item; its line (who
+                                                    // restarts, who stays stopped)
   restarting(): boolean                             // a runner still waits to restart (state/.restart-*)
 }
 
@@ -166,7 +167,8 @@ export function editWork(w: LandWorld, message: string, args: string[]): boolean
 }
 
 // What waits before a merged item is live: runner files, every runner's restart after its item (in a tmux session of
-// its own, so this runner never waits on itself); else nothing (the maintainer, 2026-10-07: the board is loaded from
+// its own, so this runner never waits on itself); none marked (none runs, or each one runs was stopped by you): live at
+// once, a runner started later runs the new files. Else nothing (the maintainer, 2026-10-07: the board is loaded from
 // its folder, and Claude Code reloads it when its files change)
 export function goesLive(w: LandWorld, changed: string[]) {
   const board = changed.some((f) => f.startsWith('devboard/'))
@@ -174,9 +176,10 @@ export function goesLive(w: LandWorld, changed: string[]) {
     w.flight(['done', '--note', board ? 'the board reloads by itself' : ''])
     return
   }
-  w.say('  restart: the runners start again on the new files, each after its item')
-  w.restart()
+  const said = w.restart()
+  w.say(`  restart on the new files${said ? ` (${said})` : ''}`)
   const also = board ? '; the board reloads by itself' : ''
+  if (!w.restarting()) return w.flight(['done', '--note', `no runner to restart: each starts on the new files${also}`])
   w.flight(['live', '--note', `waits for the runners' restart, each after its item${also}`])
 }
 

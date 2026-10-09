@@ -127,7 +127,7 @@ export function toolsWorld(f) {
     body: (sha) => git(t, 'log', '-1', '--format=%b', sha).stdout ?? '',
     // live
     restart: () => intoLog(f.log, (fd) => spawnSync(join(t, 'run-queue.sh'), ['restart'],
-      { stdio: ['ignore', 'ignore', fd], env: ownEnv() })),
+      { stdio: ['ignore', 'pipe', fd], encoding: 'utf8', env: ownEnv() }).stdout?.trim() ?? ''),
     restarting: () => readdirSync(f.s).some((n) => n.startsWith('.restart-')),
   }
 }

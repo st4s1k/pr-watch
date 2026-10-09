@@ -247,7 +247,7 @@ board's "default (Opus 5.5)" and "default (xhigh)".
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
-not run stays as it is; the watchdog at once); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
+not run stays as it is, one you stopped after its item stays stopped; the watchdog at once); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
 
@@ -282,8 +282,8 @@ in the way), the item under work.md's Done with its commit and the commit's para
 worktree and branch gone. Still failing, a clash with main or a session that asks: the item goes under work.md's
 "Waiting for the maintainer", its branch kept. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/, and the board's reader and statefiles.ts, which
 the runner's TypeScript reads with):
-`run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files; restart-wait
-runs in its own tmux session, so the tools runner never waits on itself); the board reloads by itself. Each stage in
+`run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files, one you stopped
+stays stopped; restart-wait runs in its own tmux session, so the tools runner never waits on itself); the board reloads by itself. Each stage in
 `state/tools-flight.json`, each step in queue.log ("[tools] "). The watchdog starts a tools runner that ended with no
 word of its own again, and gives one that stopped with a reason a doctor (at most 3 in 12 h). Spec:
 `specs/tools-runner.md`.

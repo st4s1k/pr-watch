@@ -10,15 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A runner session cannot schedule a wakeup, so it ends at its answer.** *(S · bug)* 2026-10-10: the bug runner's
-   build answered READY at 23:57, but its claude -p stayed up 17 more minutes. At 23:54 it had called ScheduleWakeup
-   (1200 s) to wait for its background reviewer, and claude -p waits for a wakeup still pending. The watchdog saw it
-   stuck; a doctor ended it at 00:14, and its answer shipped. A headless session has nobody to wake it. Fix:
-   `claudeArgs` (runner/ts/session.ts) passes `--disallowedTools` with ScheduleWakeup, CronCreate and CronDelete to
-   every runner session: builds, fix, rebase, doctor, triage, groom, the tools runner's. Test: claudeArgs has them,
-   with and without --resume.
-
-2. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
+1. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
    Today only Errors, Notifications, Sessions and Dev tools fold, by a Show / Hide button on their header line. The
    maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card and collapse
    it". Expected: every card's header line (In flight, Queue, Bugs in flight, Bugs, Tests job, Usage, Released,
@@ -40,7 +32,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    heading and its top border fold and open; heading buttons and lower rows do not fold; a heading whose border is
    scrolled away still folds; folds come back after a reload. In tmux one wheel tick moved the pane 2 rows.
 
-3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+2. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -50,7 +42,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
    other terminal apps" (answer: they keep today's look).
 
-4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+3. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -614,3 +606,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   changes no doc runs nothing new. The dev board shows the docs result in the In flight Check stage and the log, and the
   watchdog treats the docs fix session as the Check, not a stuck Push. Live at the runners' restart; the board reloads
   by itself.
+- **A runner session cannot schedule a wakeup, so it ends at its answer.** *(S · bug)* e113de9: Every runner session
+  (builds, fix, rebase, doctor, triage, groom, the tools runner's) is now started without ScheduleWakeup, CronCreate and
+  CronDelete, on its first run and when it goes on with --resume. A session can no longer set a wakeup that keeps claude
+  -p up after its answer, so the runner gets the answer at once and the watchdog no longer sees it stuck (2026-10-10: a
+  build said READY at 23:57 and stayed up to 00:14). Live at the runners' restart.

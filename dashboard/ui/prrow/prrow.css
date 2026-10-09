@@ -54,7 +54,7 @@
   /* one line per PR, in a long band (ui/bandfold/): the title, the repo and number, the state's words, the time. The
      picked mockup's values (mockups/layouts-picked, panel 3, extra.css: .lp-one, .lp-rn) */
   .onerow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 96px 220px 50px; gap: 14px;
-    align-items: center; padding: 8px var(--pad); line-height: 1.35; cursor: pointer; }
+    align-items: center; padding: 8px var(--pad); line-height: 1.35; }
   .onerow .otitle { font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .onerow .onum { display: flex; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
   .onerow .onum b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; margin-right: 3px; }

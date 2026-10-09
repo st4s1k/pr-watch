@@ -4,7 +4,7 @@
 @layer components {
   .band > h2 > .bandfold { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; margin: 0; padding: 0;
     border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; letter-spacing: inherit;
-    text-align: left; cursor: pointer; transform: none; transition: none; }
+    text-align: left; transform: none; transition: none; }
   .bandfold .bcaret { width: 14px; flex: none; display: inline-flex; justify-content: center; margin-right: 1px;
     color: var(--blue); font-size: 15px; font-weight: 700; transform: rotate(90deg); }
   .band.shut .bandfold .bcaret { transform: none; }

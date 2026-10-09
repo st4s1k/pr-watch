@@ -743,6 +743,90 @@ class Components(unittest.TestCase):
                          "nothing runs off; the repo and number are the card's")
         self.assertEqual(page.errors(), [])
 
+    # the wash under a row (the theme's text at 5 %), the text's colour and the muted one, from a probe on the page
+    WASH = ("(p => { document.body.append(p); p.style.cssText = 'background: color-mix(in srgb, var(--text) 5%, transparent);"
+            " color: var(--text); border-color: var(--muted)'; const s = getComputedStyle(p), seen = [s.backgroundColor, s.color,"
+            " s.borderTopColor]; p.remove(); return seen; })(document.createElement('i'))")
+    CLEAR = "rgba(0, 0, 0, 0)"
+    QUIET = "listening.stop(); clearTimeout(rereading); readSoon = () => {}; "   # no read redraws the rows under the mouse
+
+    def test_a_one_line_row_lights_up_a_little_under_the_mouse(self):
+        """Item: "A folded row lights up a little under the mouse" (mockups/rowhover, look B; the maintainer 2026-10-09:
+        "yes, one-line rows too"). Under the mouse a long band's line gets a faint wash, the text at 5 %, 6 px in from
+        the surface's sides with 8 px corners, behind its words; the faint lines over and under it fade. It goes when
+        the mouse leaves. The arrow, as on every plain control."""
+        page = self.dashboard()
+        page.js(self.QUIET + self.LONG)
+        page.js("setLong()")
+        wash = page.js(self.WASH)[0]
+        row = ("(r => [getComputedStyle(r, '::after').backgroundColor, getComputedStyle(r, '::before').opacity,"
+               " getComputedStyle(r.nextElementSibling, '::before').opacity, getComputedStyle(r.previousElementSibling, '::before').opacity])"
+               "(document.getElementById('pr-web-202'))")
+        self.assertEqual(page.js(row), [self.CLEAR, "1", "1", "1"], "no wash and every line before the mouse comes")
+        page.hover("#pr-web-202")
+        page.wait(f"{row}[0] === {json.dumps(wash)}")
+        self.assertEqual(page.js(row), [wash, "0", "0", "1"], "the wash; the lines over and under it fade, the one above the row before stays")
+        self.assertEqual(page.js("(r => (a => [a.top, a.left, a.right, a.bottom, a.borderTopLeftRadius, a.zIndex, getComputedStyle(r).zIndex,"
+                                 " getComputedStyle(r).cursor])(getComputedStyle(r, '::after')))(document.getElementById('pr-web-202'))"),
+                         ["1px", "6px", "6px", "1px", "8px", "-1", "0", "default"], "6 px in, round, behind the row's words; the arrow")
+        page.hover("#prs > .band.author > h2")
+        page.wait(f"{row}[0] === {json.dumps(self.CLEAR)}")
+        self.assertEqual(page.js(row), [self.CLEAR, "1", "1", "1"], "the mouse gone: as before")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_folded_row_of_mine_lights_up_a_little_under_the_mouse_an_opened_one_does_not(self):
+        """Item: "A folded row lights up a little under the mouse" (mockups/rowhover, look B; the maintainer 2026-10-09:
+        "go with your pick"). Under the mouse a folded My PRs row gets a faint wash, the text at 5 %, 6 px in from the
+        surface's sides with 8 px corners; its › turns from grey to the text's colour; the faint lines over and under it
+        fade. A row whose review runs keeps the line under its bar, and its bar under the mouse lights nothing. An
+        opened card does not change, and a lit one (a link's) keeps its own look."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js(self.QUIET + """window.setMine = () => { const one = state.myPrs[0];
+            const pr = (number, problems, background = null) => Object.assign({}, one, {number, ci: null, behindMain: null, current: true,
+              queued: null, background, startsByItself: false, conflict: null, rebase: null, follows: null, review: {head: one.head,
+              reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: problems.map((p, i) => ({id: 'f' + i, file: 'a.py', line: 1, problem: p}))}});
+            state.myPrs = [pr(1, ['P.']), pr(2, []), pr(3, []), pr(4, []),
+              pr(5, [], {phase: 'reviewing', startedAt: '2026-10-06T10:00:00Z', name: 'pr-watch-api-5', attach: 'tmux attach'})];
+            tab = MINE_TAB; renderPrs(); return 0; }; setMine()""")
+        self.assertEqual(page.js("[...document.querySelectorAll('.band.mine > .minecard')].map(c => [c.classList.contains('open'), !!c.querySelector(':scope > .minerail')])"),
+                         [[True, False], [False, True], [False, False], [False, False], [False, False]],
+                         "the one with a finding opened, the running one folded with its bar, the clean ones folded")
+        wash, text, muted = page.js(self.WASH)
+        opened, running, _, folded, last = page.js("[...document.querySelectorAll('.band.mine > .minecard')].map(c => c.id)")
+        row = ("(c => (t => [getComputedStyle(t.querySelector('.caret')).backgroundColor, getComputedStyle(t.querySelector('.mcar')).color,"
+               " getComputedStyle(c, '::before').opacity, c.nextElementSibling ? getComputedStyle(c.nextElementSibling, '::before').opacity : null,"
+               " getComputedStyle(t.querySelector('.caret')).left])(c.querySelector(':scope > .top')))(document.getElementById('{}'))")
+        look = lambda card, fill, colour: f"(r => r[0] === {json.dumps(fill)} && r[1] === {json.dumps(colour)})({row.format(card)})"
+        self.assertEqual(page.js(row.format(folded)), [self.CLEAR, muted, "1", "1", "6px"], "no wash, a grey ›, every line before the mouse comes")
+        page.hover(f"#{folded} > .top")
+        page.wait(look(folded, wash, text))
+        self.assertEqual(page.js(row.format(folded)), [wash, text, "0", "0", "6px"],
+                         "the wash, the › in the text's colour, the lines over and under it gone")
+        self.assertEqual(page.js(f"(s => [s.top, s.right, s.bottom, s.borderTopLeftRadius])(getComputedStyle(document.querySelector('#{folded} .caret')))"),
+                         ["1px", "6px", "1px", "8px"], "6 px in from the surface's sides, round")
+        page.hover(f"#{running} > .top")
+        page.wait(look(running, wash, text))
+        self.assertEqual(page.js(row.format(running))[2:4], ["0", "1"], "the line over the row fades; the one under its bar stays")
+        page.hover(f"#{running} > .minerail")
+        page.wait(look(running, self.CLEAR, muted))
+        self.assertEqual(page.js(row.format(running))[2:4], ["1", "1"], "the bar under the mouse: nothing lights up, no line fades")
+        page.hover(f"#{folded} > .top")
+        page.wait(look(folded, wash, text))
+        page.hover(f"#{opened} > .top")
+        page.wait(look(folded, self.CLEAR, muted))        # by then a transition the move started is through
+        self.assertEqual(page.js(row.format(opened))[:2] + page.js(row.format(opened))[4:], [self.CLEAR, muted, "0px"],
+                         "an opened card does not change")
+        page.hover(f"#{folded} > .top")
+        page.wait(look(folded, wash, text))
+        page.js(f"document.getElementById('{last}').classList.add('lit')")
+        page.hover(f"#{last} > .top")
+        page.wait(look(folded, self.CLEAR, muted))
+        self.assertEqual(page.js(f"document.querySelector('#{last} > .top').matches(':hover')"), True)
+        self.assertEqual(page.js(row.format(last))[:3] + page.js(row.format(last))[4:], [self.CLEAR, muted, "1", "0px"],
+                         "a lit one keeps its own look: no wash over its blue one, a grey ›, its line, no inset")
+        self.assertEqual(page.errors(), [])
+
     def test_each_band_folds_at_its_heading_and_stays_so_after_a_reload(self):
         """Item: each band folds at its heading: a blue caret and Fold on the right; folded, its count, "· nothing needs
         you" where that is true (not on Your turn with PRs) and Show <n>, nothing under it. It stays as you left it

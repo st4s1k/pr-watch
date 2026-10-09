@@ -64,8 +64,8 @@ const mergedList = (() => {
     root.querySelectorAll("[data-mergedlist] details.molder").forEach(d => d.ontoggle = () => {
       of(d.closest("[data-mergedlist]").dataset.mergedlist).olderOpen = d.open; });
   }
-  const sample = () => html([mergedUi.fixture({repo: "payments", number: 120, title: "Retry the payment call", mergedBy: "alex-kim",
-    mergedAt: new Date(Date.now() - 3600e3).toISOString()})], {when, local: false});   // the tour's example
+  const sample = (more = {}) => html([mergedUi.fixture(Object.assign({repo: "payments", number: 120, title: "Retry the payment call",
+    mergedBy: "alex-kim", mergedAt: new Date(Date.now() - 3600e3).toISOString()}, more))], {when, local: false});   // the tour's example; byYou: My PRs'
 
   async function clearAll(button) {                     // off the page at once; back with a toast if the server says no
     const list = of(button.dataset.mergedclear).drawn.slice(), keys = list.map(mergedUi.keyOf);

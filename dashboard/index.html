@@ -698,11 +698,11 @@ function parseHash() {                                  // #api, #api/209 (a car
   try { tab = localStorage.getItem("prwatch.tab") || "all"; } catch (e) { tab = "all"; }
 })();
 if (PANEL) tab = "all";
-function chooseTab(name) {
+function chooseTab(name, address = true) {             // address false: the tour gives your tab back (ui/tourtab/)
   tab = name; recentPage = 1;
   if (cardWanted && cardWanted.name !== name) cardWanted = null;   // a card asked for on another tab: you went elsewhere
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
-  history.replaceState(null, "", name === "all" ? location.pathname + location.search
+  if (address) history.replaceState(null, "", name === "all" ? location.pathname + location.search
     : name === MINE_TAB ? "#my-prs" : "#" + encodeURIComponent(name));
   render();
 }
@@ -3739,12 +3739,12 @@ function startTour(chapter) {                           // a chapter's id (ui/to
 }
 function openChapterMenu() {                            // nothing lit: the card is the menu of chapters (ui/tourpick/)
   tourSteps = []; tourAt = 0;
-  tourExample(); tourMenu(null); tourSettings(null);
+  tourExample(); tourMenu(null); tourSettings(null); tourTab.show(null);
   if (!tourPick.open(TOUR.filter(c => c.stops.some(tourHas)).map(({id, name}) => ({id, name})), startTour)) endTour();
 }
 function tourBegin(part, atEnd) {
   tourPick.close();
-  tourPart = part; tourSteps = TOUR[part].stops.filter(tourHas);
+  tourPart = part; tourTab.show(TOUR[part]); tourSteps = TOUR[part].stops.filter(tourHas);   // on its tab: what it shows there
   if (!tourSteps.length) { endTour(); return; }
   tourAt = atEnd ? tourSteps.length - 1 : 0; tourMissed = 0;
   showTourStep();
@@ -3804,7 +3804,7 @@ function tourBack() {
 function endTour() {
   if (!tourShown()) return;
   $("tour").hidden = true; clearInterval(tourTimer); tourTimer = null;
-  tourPick.close(); tourExample(); tourMenu(null); tourSettings(null);
+  tourPick.close(); tourExample(); tourMenu(null); tourSettings(null); tourTab.show(null);
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;
   if (tourOpened) { tourOpened = false; if ($("settings").classList.contains("open")) tryCloseSettings(); }   // edits: it asks

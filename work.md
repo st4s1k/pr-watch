@@ -18,21 +18,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    every runner session: builds, fix, rebase, doctor, triage, groom, the tools runner's. Test: claudeArgs has them,
    with and without --resume.
 
-2. **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* The mod API's `Link`
-   element (claude-code types, LinkProps) draws a link the terminal opens: tested 2026-10-09, Ghostty and IntelliJ's
-   terminal open them on ⌘Click, Terminal.app draws plain words (no harm). Make links of: a release version (its
-   GitHub release page, the repo from pr-watch's origin), a commit hash (its commit page), a queue item's spec
-   (`specs/<name>.md` as a file:// URL), an error record (its `link`, already in model.ts). How: `TextSeg` gets an
-   optional `href` (hooks/text.ts); `Segment`/`Words` (hooks/ui/) draw a `Link` around such a run; widths and
-   cutting stay the same (fitParts). First read in the API docs how a Link and a Client's pointer share a click
-   (the pane's hit layers, hooks/hit.tsx, take the mouse); the build cannot click, so its note asks the maintainer
-   to ⌘Click one in Ghostty and in IntelliJ once it is live.
-   Tests: a seg with href draws a Link, one without does not; the four kinds get the right URL.
-   Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that we use
-   ghostty? performance and UI", then, after the link test in IntelliJ and Terminal.app ("no links"), "ok" to
-   queueing links and block bars.
-
-3. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
+2. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
    Today only Errors, Notifications, Sessions and Dev tools fold, by a Show / Hide button on their header line. The
    maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card and collapse
    it". Expected: every card's header line (In flight, Queue, Bugs in flight, Bugs, Tests job, Usage, Released,
@@ -54,7 +40,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    heading and its top border fold and open; heading buttons and lower rows do not fold; a heading whose border is
    scrolled away still folds; folds come back after a reload. In tmux one wheel tick moved the pane 2 rows.
 
-4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -64,7 +50,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
    other terminal apps" (answer: they keep today's look).
 
-5. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -80,6 +66,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
 
 ## Waiting for the maintainer
+
+- **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* Parked by the tools runner on
+  2026-10-10 00:46: it clashes with main (devboard/.claude-plugin/plugin.json): rebase it by hand. Its branch:
+  tools/the-dev-board-s-versions-commits-specs-a (git -C ~/Workspace/pr-watch-tools log -p
+  main..tools/the-dev-board-s-versions-commits-specs-a). Back into the Queue by hand once settled. The item: The mod
+  API's `Link` element (claude-code types, LinkProps) draws a link the terminal opens: tested 2026-10-09, Ghostty and
+  IntelliJ's terminal open them on ⌘Click, Terminal.app draws plain words (no harm). Make links of: a release version
+  (its GitHub release page, the repo from pr-watch's origin), a commit hash (its commit page), a queue item's spec
+  (`specs/<name>.md` as a file:// URL), an error record (its `link`, already in model.ts). How: `TextSeg` gets an
+  optional `href` (hooks/text.ts); `Segment`/`Words` (hooks/ui/) draw a `Link` around such a run; widths and cutting
+  stay the same (fitParts). First read in the API docs how a Link and a Client's pointer share a click (the pane's hit
+  layers, hooks/hit.tsx, take the mouse); the build cannot click, so its note asks the maintainer to ⌘Click one in
+  Ghostty and in IntelliJ once it is live. Tests: a seg with href draws a Link, one without does not; the four kinds get
+  the right URL. Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that
+  we use ghostty? performance and UI", then, after the link test in IntelliJ and Terminal.app ("no links"), "ok" to
+  queueing links and block bars.
 
 ## Done
 

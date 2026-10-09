@@ -1,14 +1,16 @@
 #!/usr/bin/python3
-"""The steps of an Auto-fix start (bin/devstart.py) that reach outside: Claude Code's login, git and tmux. The worktree
-is of PR Watch's own clone (bin/background.py: checkout(), never your folder), on the PR's branch, at
-<state_dir>/checkouts/.dev/<repo>-<PR>; an https clone gets gh as git's credential helper, for the file contents its
-partial clone fetches and for the session's push (as bin/rebase.py's auth()). The window is on PR Watch's tmux server,
-named so that it is no review's (bin/health/ counts the session in it as yours). The session starts with PR Watch's
-guard (bin/guard/): it writes only in its worktree and the temp folder, pushes only to the PR's branch with a lease,
-never merges and never writes to Jira, whatever a finding or a comment says. Each step raises Refused with why, in the
-card's words. The tests give bin/devstart.py fakes of Hands.
+"""The steps that reach outside when PR Watch starts a session of its own on code: Auto-fix's (bin/devstart.py) and
+the one on a ticket (bin/ticketstart.py). Claude Code's login, git and tmux. The worktree is of PR Watch's own clone
+(bin/background.py: checkout(), never your folder): on the PR's branch at <state_dir>/checkouts/.dev/<repo>-<PR>, or
+for a ticket at origin's main, at <repo>-<KEY>; an https clone gets gh as git's credential helper, for the file
+contents its partial clone fetches and for the session's push (as bin/rebase.py's auth()). The window is on PR Watch's
+tmux server, named so that it is no review's (bin/health/ counts the session in it as yours). The session starts with
+PR Watch's guard (bin/guard/): it writes only in its folders and the temp folder, pushes only to its own branch with a
+lease, never merges and never writes to Jira, whatever a finding, a comment or a ticket says. Each step raises Refused
+with why, in the card's or the row's words. The tests give the starters fakes of Hands.
 """
 import os
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,9 +20,11 @@ from guard import api as guard  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import sessionenv  # noqa: E402
+import sessionhistory  # noqa: E402
 
-DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR>
-SKILL = "pr-fix"                                       # PR Watch's own fix skill, the one its session follows
+DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR> or <repo>-<KEY>
+PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (health.TMUX_PREFIX)
+SKILL = "pr-fix"                                       # PR Watch's own fix skill, the one Auto-fix's session follows
 
 
 class Refused(Exception):
@@ -43,9 +47,30 @@ def drop_worktree(config, repo_name, number):
         background.drop_copy(config, {"repo": repo_name, "copy": where}, kinds=(DEV,))
 
 
-def guard_settings(config, where, branch):
-    """--settings for the session: the guard's hook, with its worktree and the PR's branch as its own."""
-    return guard.settings(guard.limits([where], branches=[branch], jira_site=config.get("jira_site") or ""))
+def spawn(script, state_dir, *args):
+    """`script run <args> <state_dir>` in a process of its own that outlives the turn or the press (a fetch and a
+    worktree take seconds to minutes), for the state folder its start was claimed in (same_state())."""
+    subprocess.Popen([sys.executable, "-B", script, "run", *args, state_dir], cwd=HERE, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def same_state(config, given):
+    """True when `given` is the config's state folder: a config that names another one meanwhile (a test's) starts
+    nothing."""
+    return os.path.realpath(config["state_dir"]) == os.path.realpath(given)
+
+
+def how_ended(name):
+    """How the session in PR Watch's window `name` ended ("exited with status 1", "its window is gone"); "" while it
+    runs. The window stays after its session ends (remain-on-exit), for this."""
+    import background
+    server = background.server_of(name)
+    return (background.dead(name, server) or "") if server else sessionhistory.GONE
+
+
+def pr_limits(config, where, branch):
+    """The guard's limits for Auto-fix's session: its worktree, and the PR's branch as its own."""
+    return guard.limits([where], branches=[branch], jira_site=config.get("jira_site") or "")
 
 
 def auth(where, repo):
@@ -57,15 +82,15 @@ def auth(where, repo):
 class Hands:
     """What a start does outside; bin/devstart.py's run() takes another for the tests."""
 
-    def ready(self, config, now):
-        """Claude Code, tmux and the pr-fix skill are there (without the skill the session would have no rules of
+    def ready(self, config, now, skill=SKILL):
+        """Claude Code, tmux and the session's skill are there (without the skill the session would have no rules of
         PR Watch's to follow), and Claude Code is logged in (else it would wait at its login screen)."""
         import background
         claude = background.tool("claude")
         if not claude or not background.tool("tmux"):
             raise Refused("Claude Code or tmux is not installed")
-        if not os.path.isfile(background.skill_file(SKILL)):
-            raise Refused(f"the {SKILL} skill is not installed (⚙ Settings → Re-run setup → Extras, Install the review "
+        if not os.path.isfile(background.skill_file(skill)):
+            raise Refused(f"the {skill} skill is not installed (⚙ Settings → Re-run setup → Extras, Install the review "
                           "skills)")
         logged_in, why = health.ready(prwatch.HOST, config, claude, now)
         if not logged_in:
@@ -75,10 +100,7 @@ class Hands:
         """Its folder, on the PR's branch tracking origin's. One an earlier start left is taken up, moved to origin's
         branch when that goes fast-forward: what it has staged stays."""
         import background
-        try:
-            clone = background.checkout(config, dict(repo, folder=None))
-        except Exception as failure:
-            raise Refused(f"no clone of {repo['name']} here: {prwatch.one_line(failure, 160)}")
+        clone = self.clone(config, repo)
         if git(clone, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").returncode != 0:
             raise Refused(f"the branch {branch} is gone from GitHub")
         where, env = worktree_path(config, repo["name"], number), auth(clone, repo)
@@ -93,10 +115,32 @@ class Hands:
         background.trust(config, where)
         return where
 
-    def launch(self, config, repo, window, where, session, name, text, branch):
+    def clone(self, config, repo):
+        """PR Watch's own clone of the repo, fetched."""
+        import background
+        try:
+            return background.checkout(config, dict(repo, folder=None))
+        except Exception as failure:
+            raise Refused(f"no clone of {repo['name']} here: {prwatch.one_line(failure, 160)}")
+
+    def at_main(self, config, repo, where):
+        """A worktree at `where` at origin's main (its default branch), detached: the session makes its own branch.
+        One an earlier start left is taken up as it is, its branch and its work with it."""
+        import background
+        clone = self.clone(config, repo)
+        if not os.path.exists(os.path.join(where, ".git")):
+            git(clone, "worktree", "prune")
+            made = git(clone, "worktree", "add", "--quiet", "--detach", where, "origin/HEAD", env=auth(clone, repo))
+            if made.returncode != 0:
+                raise Refused(f"its worktree was not made: {prwatch.one_line(made.stderr or made.stdout, 160)}")
+        background.trust(config, where)
+        return where
+
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
         """Claude Code in its window, `text` its first prompt, as a session you open (your settings and permission
-        rules; edits in its own worktree go without asking) with the guard on top (guard_settings()); the window
-        stays after it ends, for how it ended (bin/devstart.py: ended())."""
+        rules; edits in its own worktree go without asking) with the guard on top, its `limits` (guard.limits());
+        flags: its --model and --effort (bin/reviewmodels.py), none for Claude Code's own. The window stays after it
+        ends, for how it ended (the starters' ended())."""
         import background
         if background.server_of(window):
             background.kill(window)
@@ -105,7 +149,7 @@ class Hands:
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                claude, text, "--session-id", session, "--name", name, "--permission-mode", "acceptEdits",
-                               "--settings", guard_settings(config, where, branch),
+                               *flags, "--settings", guard.settings(limits),
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:
             raise Refused("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 160))

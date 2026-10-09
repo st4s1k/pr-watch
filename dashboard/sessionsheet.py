@@ -44,7 +44,9 @@ def opened(said):
 
 def live_state(config, row, found):
     """({state, until, owes}, its record's kind) of a session the log has not ended: "running", "open" (opened()), or
-    "ended" when no record holds it any more."""
+    "ended" when no record holds it any more; "running" while its ender (bin/sessionhistory.py) has not ended it."""
+    if row.get("ender"):
+        return {"state": "running"}, None
     name, session = row["tmux"], row.get("session")
     record = found["sessions"].get(name)
     if record and record.get("session") == session:
@@ -87,7 +89,7 @@ def from_book(config, found, exportable, flagged):
         if not row["endedAt"]:
             state, kind = live_state(config, row, found)
             row.update(state)
-            if not kind:
+            if not kind and not row.get("ender"):
                 row["why"] = sessionhistory.NO_RECORD
             mark = flagged.pop(row["tmux"], None) if kind else None
             if mark:

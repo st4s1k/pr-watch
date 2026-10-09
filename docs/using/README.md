@@ -25,10 +25,18 @@ priority, and who is on it. That is your PR, your Claude session, your claim or 
 can also be a teammate's PR, or a branch on origin with the key. It takes both columns. Each active sprint has a
 heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*; the next sprints and the backlog fold under **Later**. A click on
 a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens that PR's card. PR Watch reads Jira after a check, at
-most every 5 minutes, and when you open the tab; it never writes to Jira. It needs the Jira login of Settings, **Jira &
-references**; without it the tab says *"Connect Jira to see your tickets."* The check after each read looks for branches
-with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>` says you are on a ticket, for the ticket board or any tool.
-PR Watch's own session on it then stops before its next step; `unclaim-ticket <KEY>` lets it go.
+most every 5 minutes, and when you open the tab. It needs the Jira login of Settings, **Jira & references**; without it
+the tab says *"Connect Jira to see your tickets."* The check after each read looks for branches with the tickets' keys.
+`pr-watch-ctl.sh claim-ticket <KEY>` says you are on a ticket, for the ticket board or any tool. PR Watch's own session
+on it then stops before its next step; `unclaim-ticket <KEY>` lets it go.
+
+**Start** on a To Do ticket nobody is on starts PR Watch's own Claude session for it. There is one per story, in PR
+Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`: it reads the ticket and the
+reference repos, picks the repo and plans one test per acceptance criterion. The line says where it is: *"Planning ·
+writing the plan"*, *"Asks you: …"*, then *"Plan ready · 4 criteria"* with **Build it**. Build it tells the session to
+build, and moves the ticket from To Do to In Progress: PR Watch's one write to Jira. The session then opens a draft PR,
+*"Draft PR #201 · private review"*, and My PRs takes over. One that could not start says why, with Start; one whose
+session ended has **Resume**. Its model is Settings › Reviews › Model per review, **Implementing a ticket**.
 
 ## Every part
 

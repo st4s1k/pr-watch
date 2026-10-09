@@ -1,0 +1,160 @@
+#!/usr/bin/python3
+"""Start on My tickets: PR Watch's own Claude session on a ticket, one per story, the steps outside the tickets plugin
+(bin/tickets/start.py keeps the start and calls these through ACTS: launch, tell, ended).
+
+The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
+never your checkout; a Resume takes up the one there), in a window on PR Watch's tmux server
+(pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its draft PR opens, the PR's card finds it as the
+ticket's dev session (bin/ticketsession.py), so no second one starts there. It follows PR Watch's skill pr-implement
+(reads, plans, asks you, waits for Build it), with the model of Settings › Reviews › Model per review's "Implementing
+a ticket" (bin/reviewmodels.py), and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
+folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name, never
+merges and never writes to Jira. Its start and end are lines in sessions.log (Activity's models of the week), its
+end written here (ended()), as no review record holds it.
+
+    ticketstart.py run <STORY> <state folder>
+"""
+import os
+import sys
+import traceback
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+from guard import api as guard  # noqa: E402
+import devhands  # noqa: E402
+import messenger  # noqa: E402
+import prwatch  # noqa: E402
+import reviewmodels  # noqa: E402
+import sessionhistory  # noqa: E402
+from tickets import plan, starts, work  # noqa: E402
+
+SOURCE = "My tickets"                                  # in the Errors panel
+SKILL = "pr-implement"                                 # PR Watch's own skill, the one its session follows
+ENDER = "tickets"                                      # sessions.log: this module writes its end
+INTRO = ("pr-watch started this session to implement {key}: {title}{story}. Your user pressed {pressed} on My tickets. "
+         "The repo pr-watch picked: {repo} ({why}). You work in a worktree of {repo} at origin's main made for you "
+         "({where}), never the person's own checkout; they may watch here. The ticket's folder, $WORK in the skill: "
+         "{folder}. Follow the {skill} skill, pr-watch's own rules: never the person's own skills or workflow, which "
+         "are tied to their folders. pr-watch's folder, $PRW in that skill: {prw}. {now}")
+PLAN_NOW = "Plan now: read, plan, then stop and wait for pr-watch's word Build it."
+GO_ON = ("A session of pr-watch's worked on it before: its plan is $WORK/plan.md, its notes $WORK/notes.md, its "
+         "branch may be in your worktree. Go on from where they stop.")
+BUILT = " Your user said Build it before: go on with the build."
+WAIT = " Build only on pr-watch's word Build it."
+
+
+def window_name(repo_name, story):
+    return f"{devhands.PREFIX}{repo_name}-{story}"
+
+
+def worktree_path(config, repo_name, story):
+    return os.path.join(config["state_dir"], "checkouts", devhands.DEV, f"{repo_name}-{story}")
+
+
+def session_name(story):
+    """Its name carries the story's key: the ticket's sessions are found by it (bin/ticketsession.py)."""
+    return f"{story} · Implementing"
+
+
+def first_prompt(config, story, held, where):
+    """The session's first prompt: the ticket, the repo and why, its folders, the skill; a Resume says to go on."""
+    key, folder = held["key"], work.folder(config["state_dir"], held["key"])
+    again = os.path.exists(os.path.join(folder, plan.FILE))
+    now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
+    return INTRO.format(key=key, title=held.get("title") or "", story=f", a subtask of {story}" if story != key else "",
+                        pressed="Resume" if again else "Start", repo=held["repo"], why=held.get("why") or "",
+                        where=where, folder=folder, skill=SKILL, prw=prwatch.REPO_DIR, now=now)
+
+
+def spawn(config, story):
+    """run() in a process of its own that outlives the press (devhands.spawn())."""
+    devhands.spawn(os.path.abspath(__file__), config["state_dir"], story)
+
+
+def run(config, story, now=None, hands=None):
+    """The story's start, claimed by Start ("starting"): (True, what it did) or (False, why). A why is kept as the
+    start's failure, which the row says with Start again; what broke unforeseen is also a warning in Errors."""
+    hands, now = hands or devhands.Hands(), now or prwatch.clock()
+    held = starts.kept(config["state_dir"]).get(story) or {}
+    if held.get("state") != "starting":
+        return False, "not claimed"
+    try:
+        record = begin(config, story, held, now, hands)
+    except Exception as failure:
+        refused = isinstance(failure, devhands.Refused)
+        why = str(failure) if refused else f"it broke: {prwatch.one_line(failure, 160)}"
+        if not refused:
+            prwatch.report(SOURCE, "warning", f"{held['key']}: the start of PR Watch's session broke: "
+                           f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
+                           state_dir=config["state_dir"])
+        starts.settle(config["state_dir"], story, held, dict(held, state="failed", error=why,
+                                                             at=now.strftime(prwatch.STAMP)))
+        prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch could not start its session: {why}")
+        return False, why
+    if not starts.settle(config["state_dir"], story, held, record):   # its start was given up meanwhile
+        import background
+        background.kill(record["tmux"])
+        return False, "given up"
+    sessionhistory.started(config, {"tmux": record["tmux"], "session": record["session"], "repo": record["repo"],
+                                    "kind": record["kind"], "model": record["model"], "effort": record["effort"]},
+                           now, job=f"implementing {held['key']}", ender=ENDER)
+    prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch started its session in {record['where']} "
+                                            f"(tmux {record['tmux']}, {reviewmodels.word(record) or 'its model'})")
+    return True, f"started {held['key']}'s session"
+
+
+def begin(config, story, held, now, hands):
+    """The steps of a start, cheapest first: the started record. Raises Refused with why."""
+    repo = next((one for one in config.get("repos") or [] if one["name"] == held.get("repo")), None)
+    if not repo:
+        raise devhands.Refused(f"{held.get('repo')} is no longer watched")
+    hands.ready(config, now, SKILL)
+    where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
+    folder = work.folder(config["state_dir"], held["key"])
+    os.makedirs(folder, exist_ok=True)
+    limits = guard.limits([where, folder], keys=[held["key"]], jira_site=config.get("jira_site") or "")
+    flags, model = reviewmodels.chosen(config, reviewmodels.IMPLEMENTING)
+    session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
+    hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where), limits, flags)
+    return dict(held, state="started", session=session, name=name, tmux=window, where=where,
+                at=now.strftime(prwatch.STAMP), **model)
+
+
+class Acts:
+    """What the dashboard does for the tickets plugin's starts (bin/tickets/start.py: Acts)."""
+
+    def launch(self, config, story):
+        spawn(config, story)
+
+    def tell(self, config, record, text):
+        """Build it, through the messenger (bin/messenger.py), to the session's own socket."""
+        return messenger.send(config, {"name": record.get("name"), "session": record.get("session"),
+                                       "cwd": record.get("where")}, text)
+
+    def ended(self, config, record):
+        """How its session ended, "" while it runs. Once said, its window closes and sessions.log has its end; its
+        worktree stays, for Resume."""
+        how = devhands.how_ended(record["tmux"])
+        if how:
+            import background                             # here: its import is heavy, and the tab needs none of it
+            background.kill(record["tmux"])
+            sessionhistory.ended(config, {"tmux": record["tmux"]}, how)
+        return how
+
+
+ACTS = Acts()
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) != 3 or args[0] != "run":
+        sys.exit(__doc__)
+    config = prwatch.load()
+    if devhands.same_state(config, args[2]):
+        run(config, args[1])
+
+
+if __name__ == "__main__":
+    main()

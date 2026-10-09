@@ -168,7 +168,7 @@ Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minut
 
 Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
 your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict
-pass, the failing-check pass and the session that answers yours (the review's session, reopened for a question your session asks). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
+pass, the failing-check pass, the session that answers yours (the review's session, reopened for a question your session asks), and PR Watch's own session on a ticket you start on My tickets ("Implementing a ticket"). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
 or Low to Max. Each Default says what it is, as Claude Code picks it: "Default (Opus 5.5)" (the env `ANTHROPIC_MODEL`,
 else `model` in Claude Code's settings.json, else the model a background session of PR Watch ran on), "Default
 (high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel`), "Default (Claude Code's)" when PR Watch cannot
@@ -183,7 +183,7 @@ uses less of your plan.
 
 Key `auto_review.models.<kind>` = `{"model", "effort"}`, kinds `full`, `recheck`, `mine_first`, `mine_recheck`,
 `description`, `conflict`, `checks` (the failing-check pass), `channel` (the session that answers yours; its key kept from when it answered on a
-channel); default Opus (Sonnet for `mine_recheck`) and Claude Code's effort. Rules: model
+channel), `implementing` (PR Watch's own session on a ticket); default Opus (Sonnet for `mine_recheck`) and Claude Code's effort. Rules: model
 opus, sonnet or default; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
 each kind's value, as every setting keeps its default once saved.
 

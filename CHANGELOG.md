@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start on a ticket: PR Watch plans it and builds it after your Build it
+- **Added** My tickets has **Start** on a To Do ticket nobody is on. PR Watch then starts its own Claude session for
+  it, in its own clone, never your checkout. A second Start on a story it already works on is refused for now.
+- **Added** The session plans one test per acceptance criterion. The line says where it is, such as "Asks you: …" or
+  "Plan ready · 4 criteria". A start that failed says why; a session that ended has **Resume**.
+- **Added** **Build it** tells the session to build. Then PR Watch moves the ticket from To Do to In Progress in Jira,
+  its one write there. The line then shows "Building · tests, 3 of 4 criteria" and "Draft PR #201 · private review".
+- **Added** Settings › Reviews › Model per review has a new row, "Implementing a ticket", Opus by default. Activity
+  counts these sessions in the week's models.
+
 ## v1.144.1 · 2026-10-09
 
 ### The gh call guard passes again

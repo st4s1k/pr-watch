@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import devhands  # noqa: E402
 import sessionend  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
@@ -178,7 +179,8 @@ def check(config, now):
         found = scan(config, now)
         if found is None:
             return
-        sessionhistory.tidy(config, now, [background.home(config, f"{kept}.json") for kept in ("sessions", "reopened")])
+        sessionhistory.tidy(config, now, [background.home(config, f"{kept}.json") for kept in ("sessions", "reopened")],
+                            how=devhands.how_ended)
         path = background.home(config, "rogue.json")
         seen, before = rogues(config, found, now), set(background.load(path, {}).get("seen") or [])
         shown = [rogue for rogue in seen if words(rogue) in before]

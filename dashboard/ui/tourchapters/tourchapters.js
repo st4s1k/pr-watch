@@ -108,7 +108,7 @@ const TOUR = (() => {
       {at: "#powerBtn", title: "Shut down.", text: "It stops every check, review and update, after it asks. Click again to power on."},
       // the tabs, and the links on their row (under them on a phone)
       {at: "#tabs", title: "The tabs.", text: "All shows every repo's PRs. A repo's tab shows its own. My PRs shows yours."},
-      {at: '[data-tab=":tickets"]', title: "My tickets.", text: "Your Jira tickets that are not done, one line each, and who is on each."},
+      {at: '[data-tab=":tickets"]', title: "My tickets.", text: "Your Jira tickets not done. Start one: PR Watch plans it, you say Build it."},
       {at: "#logsBtn", title: "Logs.", text: "What the watcher saw, what PR Watch did and every error, in one sheet."},
       {at: "#checkUpd", title: "Check for updates.", text: "It looks for a new release now."},
       {at: "#activityBtn", title: "Activity.", text: "Everything PR Watch did under your name, newest first."},

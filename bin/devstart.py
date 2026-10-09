@@ -34,7 +34,6 @@ you open there is told at its first prompt", nothing happening: "also again uncl
 session, no communication seems to be going on", then "queue it".
 """
 import os
-import subprocess
 import sys
 import traceback
 import uuid
@@ -58,7 +57,6 @@ from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "devstarts.json"                                # in the state folder
-PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (health.TMUX_PREFIX)
 AT_ONCE = 3                                            # sessions Auto-fix started that run at once
 AGAIN = timedelta(minutes=10)                          # a start that failed is tried again
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
@@ -87,7 +85,7 @@ def stamp(now):
 
 
 def window_name(repo_name, number):
-    return f"{PREFIX}{repo_name}-{int(number)}"
+    return f"{devhands.PREFIX}{repo_name}-{int(number)}"
 
 
 def label_of(ticket, repo_name, number):
@@ -215,11 +213,8 @@ def ended(config, now):
 
 
 def spawn(config, repo_name, number):
-    """This script's run, in a process of its own that outlives the turn, for the state folder it was claimed in
-    (main(): a config that names another one meanwhile starts nothing)."""
-    subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "run", repo_name, str(int(number)),
-                      config["state_dir"]], cwd=HERE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+    """This script's run, in a process of its own that outlives the turn (devhands.spawn())."""
+    devhands.spawn(os.path.abspath(__file__), config["state_dir"], repo_name, str(int(number)))
 
 
 # ---------- the start ----------
@@ -298,7 +293,8 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, labels
     told = {"session": session, "name": name, "cwd": where, "repo": repo_name}   # before it starts: the hook at its
     devtell.remember(config, repo_name, number, told, now, f"its first prompt: {', '.join(ids)}", "prompt", ids=ids)
     try:                                                                         # first prompt then adds nothing
-        hands.launch(config, repo, window_name(repo_name, number), where, session, name, text, branch)
+        hands.launch(config, repo, window_name(repo_name, number), where, session, name, text,
+                     devhands.pr_limits(config, where, branch))
     except Exception:
         untell(config, repo_name, number, session, ids)
         raise
@@ -390,7 +386,7 @@ def main():
     if len(args) != 4 or args[0] != "run" or not args[2].isdigit():
         sys.exit(__doc__)
     config = prwatch.load()
-    if os.path.realpath(config["state_dir"]) == os.path.realpath(args[3]):   # else another config's turn (a test's)
+    if devhands.same_state(config, args[3]):
         run(config, args[1], int(args[2]))
 
 

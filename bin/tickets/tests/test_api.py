@@ -1,6 +1,6 @@
 """My tickets' contract (api.py): what it gives, each name typed, pyright finds no fault in its modules (on this Mac
-only), and its two addresses: GET answers from the kept read, POST reads Jira first when due; `on` is asked only with
-a login. On the test kit: seconds."""
+only), and its addresses: GET answers from the kept read, POST reads Jira first when due; `on` is asked only with a
+login (Start and Build it: test_start.py). On the test kit: seconds."""
 import os
 import sys
 import unittest
@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, fields, search  # noqa: E402
+from tickets.tests.test_start import FakeActs  # noqa: E402
 import typecheck  # noqa: E402
 
 GIVES = ["answer", "ask", "claim", "register", "routes", "step", "taken", "unclaim", "work"]
@@ -25,8 +26,9 @@ class Contract(unittest.TestCase):
                                 and getattr(value, "__module__", "") == api.__name__),
                          GIVES, "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
-        self.assertEqual((api.FOLDER, api.SOURCE, api.TICKETS, api.READ),
-                         ("tickets", "Jira", "/api/tickets", "/api/tickets/read"))
+        self.assertEqual((api.FOLDER, api.SOURCE, api.TICKETS, api.READ, api.START, api.BUILD),
+                         ("tickets", "Jira", "/api/tickets", "/api/tickets/read", "/api/tickets/start",
+                          "/api/tickets/build"))
 
     @unittest.skipUnless(typecheck.pyright(), "pyright is not on this Mac: it is never shipped")
     def test_pyright_finds_no_fault_in_its_modules(self):
@@ -42,7 +44,8 @@ class Routes(unittest.TestCase):
         kit = Kit(config={"jira_site": "https://acme.atlassian.net"}, jira=self.jira).plug(api)
         self.addCleanup(kit.close)
         self.asked = []
-        self.table = api.routes(kit, lambda config: self.asked.append(config["state_dir"]) or {"API-1": {"session": "x"}})
+        self.table = api.routes(kit, lambda config: self.asked.append(config["state_dir"]) or {"API-1": {"session": "x"}},
+                                FakeActs())
         return kit
 
     def test_get_answers_from_the_kept_read_and_post_reads_jira_when_due(self):

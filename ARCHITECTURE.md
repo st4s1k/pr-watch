@@ -89,7 +89,7 @@ A feature's own part of the page (`dashboard/ui/<part>/`) may stay out of the pa
 `dashboard/pages.py` lists it in `LATER`, and the page asks for it with `GET /api/later?name=<part>` and adds its style
 and code (My tickets' `ui/mytickets/`, added by `ui/tickettab/` when the tab opens). The gallery has it with every
 other part. Its addresses the dashboard wires itself when they need the dashboard's own facts (`dashboard/mytickets.py`
-gives `bin/tickets/` what is on each ticket).
+gives `bin/tickets/` what is on each ticket, and `bin/ticketstart.py`'s acts: Start's session, Build it's message).
 
 ## The test kit
 

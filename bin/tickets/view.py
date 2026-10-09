@@ -3,8 +3,9 @@ sprint, "Sprint 42" and "ends Wed 14 Oct · 9", the one that ends first first; t
 and backlog · 3": future sprints and no sprint, closed. A closed sprint does not count (search.sprint()). Without a
 sprint field, one list with no heading. In a group: tickets that ask you first, then running, then with a PR, then the rest in
 Jira's rank (ORDER). Each row: key, title (its hover: the parent and the type), status and its tone, points,
-priority, and what happens now: who is on it (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your
-session is on it"; "You claimed it"; "Branch ABC-123-void on origin")."""
+priority, and what happens now: PR Watch's own session on it (own.py: "Plan ready · 4 criteria" and Build it), else
+who is on it (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it";
+"Branch ABC-123-void on origin"), else Start on a To Do ticket."""
 from __future__ import annotations
 
 import sys
@@ -12,11 +13,12 @@ from datetime import datetime
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
-from tickets import search, who  # noqa: E402
+from tickets import own, search, who  # noqa: E402
 
 TONES = {"to do": "todo", "in progress": "prog", "in review": "rev"}   # by the status's name; others muted
 HIGH = {"highest", "high"}                             # priorities shown amber
-ORDER = {"asks": 0, "running": 1, "pr": 2, "teammate": 2}   # what happens now, in a group's order; the rest after
+# what happens now (own.py's kinds, then who.py's), in a group's order; the rest after
+ORDER = {"asks": 0, "stopped": 0, "running": 1, "pr": 2, "teammate": 2}
 
 
 def points(value: float | None) -> str:
@@ -50,13 +52,17 @@ def now_line(on: tuple | None, now: datetime) -> dict | None:
     return {"kind": kind, **WORDS[kind](what, now, story)}
 
 
-def line(row: dict, on: tuple | None, now: datetime) -> dict:
+def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None) -> dict:
+    """One row's words; mine: own.line() while PR Watch's session is on the ticket, its button the row's."""
     parent = row.get("parent")
     hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type")) if part)
+    said = dict(mine or {}) or now_line(on, now)
+    act = said.pop("button", None) if said else \
+        own.button("Start", own.START) if row.get("category") == search.TODO else None
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": TONES.get(row["status"].strip().lower(), ""), "points": points(row.get("points")),
             "priority": row.get("priority") or "", "high": (row.get("priority") or "").strip().lower() in HIGH,
-            "now": now_line(on, now)}
+            "now": said, "button": act}
 
 
 def ordered(rows: list) -> list:
@@ -117,13 +123,14 @@ def note(read: dict, login: bool, now: datetime) -> str:
     return "Reading Jira…"
 
 
-def view(read: dict, login: bool, on: dict, now: datetime) -> dict:
+def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None) -> dict:
     """The tab's answer: {"login", "note", "stale" (the rows are an older read's), "refused", "count", "points" (the
     column shows), "groups", "later"}. read: the kept read of the config's site ({} for none); on: who is on each
-    ticket, who.facts()' {key: {kind: what}}."""
-    read = read if login else {}
+    ticket, who.facts()' {key: {kind: what}}; mine: {key: own.line()} of the tickets PR Watch's sessions are on."""
+    read, mine = (read, mine or {}) if login else ({}, {})
     rows = read.get("rows") or []
-    lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now) for one in rows}
+    lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now, mine.get(one["key"]))
+             for one in rows}
     shown, later = groups(read, lines, now)
     return {"login": login, "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),
             "refused": bool(read.get("refused")), "count": len(rows), "points": bool(read.get("points")),

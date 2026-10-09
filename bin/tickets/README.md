@@ -2,8 +2,9 @@
 
 My tickets: the Jira tickets assigned to you and not done, for the dashboard's My tickets tab
 (`dashboard/ui/mytickets/`). It reads Jira after a check of the watcher, at most once every 5 minutes, and at once
-when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Read only:
-nothing goes to Jira.
+when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Start on a
+To Do ticket starts PR Watch's own Claude session on it (`start.py`), and Build it moves the ticket from To Do to In
+Progress (`move.py`): its one write to Jira.
 
 Only with a Jira login: the site in Settings › Jira & references (`jira_site`), the email and the token in
 `~/.config/jira/credentials`. Without one the tab says "Connect Jira to see your tickets." and reads nothing.
@@ -12,28 +13,33 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 - From core: `core.jira` through the host (`login`, `call`; the fake in tests), `core.files` (files written whole),
   `core.clock` (stamps, "14:41", "Tue 14 Oct"), `core.log` (`one_line`).
-- From the host: `check` (after each check of the watcher), `jira`, `github` (`gh`: the branches on origin),
-  `report` / `recovered` (the Errors panel, sources "Jira" and "My tickets").
+- From the host: `check` (after each check of the watcher), `jira` (the reads, and Build it's move), `github` (`gh`:
+  the branches on origin), `log` (actions.log: Start, Build it, the move, a session that ended), `report` /
+  `recovered` (the Errors panel, sources "Jira" and "My tickets").
 - From the dashboard, for the tab: `on(config)`, who is on each ticket from its side, `{key: {kind: what}}`: `"pr":
   {repo, number}` for your PR that names the key, `"session": its name` for a Claude session of yours on it,
   `"work": the folder's key` for your WORK.md in the tickets folder, `"teammate": {repo, number, author}` for a
-  teammate's open PR that names it (`dashboard/mytickets.py`).
+  teammate's open PR that names it (`dashboard/mytickets.py`); `"pr"` also says whether it is a draft.
+- From the dashboard, for a start: `acts` (`start.Acts`, `bin/ticketstart.py`'s `ACTS`): `launch(config, story)`
+  starts the story's session in a process of its own; `tell(config, record, text)` sends it a message through the
+  messenger; `ended(config, record)` says how its session ended, `""` while it runs.
 
 ## What it gives
 
 | Name | What it does |
 |---|---|
 | `register` | hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
-| `routes(host, on)` | the tab's addresses, `GET /api/tickets` (the kept read's words) and `POST /api/tickets/read` (Jira read first when due: the tab opened) |
-| `answer(host, state_dir, on, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}` |
+| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it; `{ok, message, answer}`) |
+| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now` and `button` |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
 | `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
 | `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
 | `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
-| `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`; Start asks it). Its branches are the last look's; Start looks again first and leaves out its own session's branch and PR (part 4) |
+| `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`). Its branches are the last look's; Start looks again first (`branches.one()`), and Resume leaves out its own session's branch and PR |
 | `Claimed` | what `step` and `ask` raise on a ticket you claimed: `pr-watch-ctl.sh` then says "Stop: …" and exits 3 |
-| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `STEPS` | its folder in the state folder, its source in the Errors panel, its two addresses, the steps its own session on a ticket reports |
+| `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
+| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `STEPS` | its folder in the state folder, its source in the Errors panel, its four addresses, the steps its own session on a ticket reports |
 
 ## The files it owns
 
@@ -51,6 +57,11 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   step nor a question.
 - `<state_dir>/tickets/claims.json`: your claims, written whole: `{KEY: {by, at}}`. `by` is the Claude session that
   ran `claim-ticket`, else the tool `PR_WATCH_BY` names, else "a terminal". The first claim stays.
+- `<state_dir>/tickets/starts.json`: PR Watch's own sessions on your tickets, one per story, written whole under its
+  lock (`starts.py`): `{STORY: {key, title, repo, why, state, at}}`. A ticket that is no subtask is its own story.
+  `state` is `starting` (Start was pressed), `started` (with `session`, `name`, `tmux`, `where`, `kind`, `model`,
+  `effort`), `failed` or `ended` (with `error`). Build it adds `build` (when, kept before the message goes), `moved`
+  (the move in words) and, while Claude Code holds the message for your approval, `held` (its notice).
 - `<state_dir>/tickets/branches.json`: the branches on origin that name your tickets' keys, written whole: `{read:
   the Jira read's "at" they answer, keys: {KEY: [{repo, branch}]}}`. Read at the first check after each Jira read
   that worked, from every watched repo, 100 names a call, at most 20 calls a repo. A repo that fails keeps the
@@ -76,3 +87,25 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   it"; "You claimed it"; "Your WORK.md for ABC-123"; "PR #201 by Alex", a link to its card; "Branch ABC-123-void on
   origin". A subtask's story counts too for its claim, its session and its WORK.md ("You claimed ABC-1"); a story's
   epic is no story. Words are dim with a hover, links bright.
+
+## Start and Build it
+
+- **Start** shows on a To Do ticket nobody is on. It looks again at the ticket's branches on origin, one call a repo
+  (`branches.one()`), then asks `who.py`: anyone on it, no start, and the row says who. Start after a failed start
+  checks all again; only Resume, after a session that ended, leaves out the branches and PR that name the key. A story PR Watch's session
+  already holds refuses a second start for now: one session per story, its subtasks in order come later.
+- The repo (`pick.py`): the watched repo with the most PRs and branches of the ticket's parent and its other
+  children; else the only repo watched; else the first, and the session checks it and asks you.
+- The session (`bin/ticketstart.py`): a worktree of PR Watch's clone at origin's main,
+  `<state_dir>/checkouts/.dev/<repo>-<STORY>`, its window `pr-watch+dev-<repo>-<STORY>`, its name `<STORY> ·
+  Implementing`, the skill `pr-implement`, the model of Settings' "Implementing a ticket", and the guard: its worktree
+  and the ticket's folder, a branch with the key, no merge, no Jira write.
+- **Build it** shows on a plan that is ready (`planned`). It tells the session first; when that went, it moves the
+  ticket to In Progress, only from To Do (`move.py`: the transition to In Progress by name, else the first into "in
+  progress"). A message that did not reach the session moves nothing and the row says why. One Claude Code holds
+  for your approval: the row says "Approve Build it in its session", and the move waits until the session says it
+  builds (`sweep()`). A second press while the first tells is refused.
+- The row (`own.py`): "Starting its session", "Planning · reading the ticket", "Asks you: …", "Plan ready · 4
+  criteria" with Build it, "Building · tests, 3 of 4 criteria", "Draft PR #201 · private review" (a link to its card).
+  One that could not start says why, with Start; one whose session ended, with Resume (`sweep()` finds it as the tab
+  draws). A Resume keeps its repo, and says in the first prompt whether Build it was said.

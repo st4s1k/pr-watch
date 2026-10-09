@@ -16,6 +16,7 @@ PAGES = 50                                             # 5,000 tickets: a hard l
 BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks")
 BLOCKED_BY = "is blocked by"                           # Jira's Blocks link, read from the blocked ticket
 DONE = "done"                                          # a status category: the work is over
+TODO = "new"                                           # a status category: not started (To Do)
 
 
 def issues(host: Host, site: str, ids: dict) -> list:

@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, files, jira  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, fields, read, search  # noqa: E402
+from tickets.tests.test_start import FakeActs  # noqa: E402
 
 SITE = "https://acme.atlassian.net"
 SPRINT, POINTS, NUMBER = "customfield_10020", "customfield_10016", "customfield_10028"
@@ -169,9 +170,10 @@ class Read(unittest.TestCase):
         self.check(kit)
         kit.settings_now["jira_site"] = "https://other.atlassian.net"
         self.jira.answers[search.SEARCH] = pages([issue("OTH-1")])
-        answer = api.answer(kit, kit.state_dir, lambda config: {})
+        answer = api.answer(kit, kit.state_dir, lambda config: {}, FakeActs())
         self.assertEqual((answer["count"], answer["note"]), (0, "Reading Jira…"), "the kept read is the old site's")
-        self.assertEqual(api.answer(kit, kit.state_dir, lambda config: {}, fresh=True)["count"], 1, "read at once")
+        self.assertEqual(api.answer(kit, kit.state_dir, lambda config: {}, FakeActs(), fresh=True)["count"], 1,
+                         "read at once")
 
     def test_a_full_disk_is_reported_and_the_check_goes_on(self):
         kit = self.kit([issue("API-1")])

@@ -141,6 +141,32 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js(f"{state}('API-7')")[:2], ["pstate m-idle", "PR #199 · on My PRs"], "a link: not dim")
         self.assertEqual(page.errors(), [])
 
+    def test_start_on_a_to_do_ticket_its_refusal_and_a_start_that_failed_says_why_amber_with_start(self):
+        page = self.page(self.url + "#my-tickets")
+        button = "(key => (b => b && [b.className, b.textContent])(document.querySelector(`.tkrow[data-key=\"${key}\"] .tstate button`)))"
+        self.assertEqual(page.js(f"{button}('API-8')"), ["small", "Start"], "To Do, nobody on it")
+        self.assertIsNone(page.js(f"{button}('API-7')"), "your PR is on it")
+        claims = os.path.join(self.box.state, "tickets", "claims.json")   # meanwhile, from a terminal: no launch
+        files.write_json(claims, {"API-8": {"by": "a terminal", "at": datetime.now(timezone.utc).strftime(clock.STAMP)}})
+        page.click('.tkrow[data-key="API-8"] .tstate button')
+        state = "(s => s && [s.className, s.textContent.trim()])(document.querySelector('.tkrow[data-key=\"API-8\"] .pstate'))"
+        page.wait(f"({state} || [])[1] === 'You claimed it'")
+        self.assertEqual(page.js(state), ["pstate m-you", "You claimed it"], "the server's refusal, said on the row")
+        self.assertIsNone(page.js(f"{button}('API-8')"))
+        os.remove(claims)
+        starts = os.path.join(self.box.state, "tickets", "starts.json")
+        files.write_json(starts, {"API-8": {"key": "API-8", "repo": "api", "why": "the only repo PR Watch watches",
+                                            "state": "failed", "at": datetime.now(timezone.utc).strftime(clock.STAMP),
+                                            "error": "Claude Code or tmux is not installed"}})
+        self.addCleanup(os.remove, starts)
+        page = self.page(self.url + "#my-tickets")
+        self.assertEqual(page.js("(r => [r.querySelector('.pstate').className, r.querySelector('.pstate').textContent.trim()])"
+                                 "(document.querySelector('.tkrow[data-key=\"API-8\"]'))"),
+                         ["pstate m-you", "Could not start: Claude Code or tmux is not installed"])
+        self.assertEqual(page.js(f"{button}('API-8')"), ["small", "Start"])
+        self.assertEqual(page.js(ROWS)[0], "API-8", "it needs you: first")
+        self.assertEqual(page.errors(), [])
+
     def test_a_phone_keeps_key_title_and_what_happens_now(self):
         page = self.page(self.url + "#my-tickets", width=390)
         self.assertEqual(page.js("(r => [...r.children].filter(c => getComputedStyle(c).display !== 'none')"
@@ -185,9 +211,10 @@ class WhatIsOnATicket(unittest.TestCase):
                              {"number": 199, "title": "API-7 and API-8: two at once", "branch": "x"}]},
             "web": {"mine": [{"number": 5, "title": "WEB-1: a page", "branch": "main-fix"}]}}})
         config = {"state_dir": self.state}
-        self.assertEqual(mytickets.prs(config), {"API-7": {"pr": {"repo": "api", "number": 199}},
-                                                 "API-8": {"pr": {"repo": "api", "number": 199}},
-                                                 "WEB-1": {"pr": {"repo": "web", "number": 5}}}, "the lowest number first")
+        self.assertEqual(mytickets.prs(config), {"API-7": {"pr": {"repo": "api", "number": 199, "draft": False}},
+                                                 "API-8": {"pr": {"repo": "api", "number": 199, "draft": False}},
+                                                 "WEB-1": {"pr": {"repo": "web", "number": 5, "draft": False}}},
+                         "the lowest number first")
         found = [{"session": "s1", "name": "API-9 notes", "cwd": "/a"}, {"session": "s2", "name": "", "cwd": "/b"},
                  {"session": "s3", "name": "API-7 fix", "cwd": "/c"}, {"session": "s4", "name": "API-5", "cwd": "/d",
                                                                        "pr_watch": True}]
@@ -216,7 +243,7 @@ class WhatIsOnATicket(unittest.TestCase):
                           "API-9": {"teammate": {"repo": "api", "number": 205, "author": "sam"}}}, "the lowest number first")
         with unittest.mock.patch.object(mytickets, "sessions", return_value={"API-1": {"session": "api-1"}}):
             found = mytickets.on(config)
-        self.assertEqual(found["API-7"], {"pr": {"repo": "api", "number": 199},
+        self.assertEqual(found["API-7"], {"pr": {"repo": "api", "number": 199, "draft": False},
                                           "teammate": {"repo": "api", "number": 211, "author": "Alex Doe"}})
         self.assertEqual(found["API-1"], {"session": "api-1", "work": "API-1"}, "every kind kept: the row picks")
         self.assertEqual(mytickets.works({"state_dir": self.state}), {}, "no tickets folder: none")

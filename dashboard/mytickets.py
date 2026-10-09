@@ -1,9 +1,10 @@
-"""My tickets on the dashboard (bin/tickets/: the read of Jira and the tab's words): its two addresses, with who is on
-each ticket from the dashboard's side, {key: {kind: what}} (bin/tickets/who.py picks what the row says). Your PR that
-names the ticket's key, in its branch or its title (the cards the check read, bin/cardread.py; the keys as
-bin/ticketkey.py finds them), the lowest number first; a Claude session of yours whose branch or name names the key
-(bin/devsession.py); your WORK.md for it in the tickets folder (bin/ticketlabels.py: the folder named after the key);
-a teammate's open PR whose title names it."""
+"""My tickets on the dashboard (bin/tickets/: the read of Jira, the tab's words, Start and Build it): its addresses,
+with who is on each ticket from the dashboard's side, {key: {kind: what}} (bin/tickets/who.py picks what the row
+says), and what a start does outside the plugin (bin/ticketstart.py's ACTS: the session's launch, Build it through the
+messenger, its end). Your PR that names the ticket's key, in its branch or its title (the cards the check read,
+bin/cardread.py; the keys as bin/ticketkey.py finds them), the lowest number first, and whether it is a draft; a
+Claude session of yours whose branch or name names the key (bin/devsession.py); your WORK.md for it in the tickets
+folder (bin/ticketlabels.py: the folder named after the key); a teammate's open PR whose title names it."""
 import os
 import sys
 
@@ -15,6 +16,7 @@ from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import ticketkey  # noqa: E402
 import ticketlabels  # noqa: E402
+import ticketstart  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 
@@ -35,8 +37,9 @@ def from_cards(config, listed, fact):
 
 
 def prs(config):
-    """{key: {"pr": {repo, number}}} of your open PRs the cards hold."""
-    return from_cards(config, "mine", lambda name, pr: {"pr": {"repo": name, "number": pr["number"]}})
+    """{key: {"pr": {repo, number, draft}}} of your open PRs the cards hold."""
+    return from_cards(config, "mine", lambda name, pr: {"pr": {"repo": name, "number": pr["number"],
+                                                               "draft": bool(pr.get("draft"))}})
 
 
 def teammates(config):
@@ -73,4 +76,4 @@ def on(config):
     return found
 
 
-ROUTES = tickets.routes(prwatch.HOST, on)              # GET /api/tickets, POST /api/tickets/read
+ROUTES = tickets.routes(prwatch.HOST, on, ticketstart.ACTS)   # GET /api/tickets; POST read, start, build

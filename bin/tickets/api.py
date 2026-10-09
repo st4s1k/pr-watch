@@ -1,9 +1,11 @@
-"""My tickets: your Jira tickets that are not done, read at a check and kept in the state folder, and the tab's words
-(README.md beside it: what it takes, what it gives, the files it owns). Read only: it writes nothing to Jira.
-register(host) reads Jira after each check of the watcher, when due (read.py); routes(host, on) are the tab's
-addresses, wired by the dashboard with what is on each ticket from its side (`on`); step(), ask() and work() are what
-PR Watch's own session on a ticket reports in its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py);
-claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket (who.py)."""
+"""My tickets: your Jira tickets that are not done, read at a check and kept in the state folder, the tab's words, and
+Start and Build it: PR Watch's own session on a ticket (README.md beside it: what it takes, what it gives, the files
+it owns). Its one Jira write: Build it moves the ticket from To Do to In Progress (move.py).
+register(host) reads Jira after each check of the watcher, when due (read.py); routes(host, on, acts) are the tab's
+addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
+(`acts`: start.Acts); step(), ask() and work() are what PR Watch's own session on a ticket reports in its folder
+(work.py), through pr-watch-ctl.sh (bin/ticketctl.py); claim() and unclaim() are yours (claims.py,
+bin/ticketclaim.py); taken() says who is on a ticket (who.py)."""
 from __future__ import annotations
 
 import sys
@@ -12,33 +14,53 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import branches, claims, fields, read, view, who, work as ticketwork  # noqa: E402
+from tickets import branches, claims, fields, own, read, start, view, who, work as ticketwork  # noqa: E402
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
 SOURCE = read.SOURCE                                   # its failures' source in the Errors panel
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
+START, BUILD = "/api/tickets/start", "/api/tickets/build"
+Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 
 
-def answer(host: Host, state_dir: str, on: Callable[[dict], dict], fresh: bool = False) -> dict:
+def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, fresh: bool = False) -> dict:
     """The tab's answer (view.view()): the kept read, or with `fresh` Jira read first when it is due (the tab opened).
     on(config) -> {key: {kind: what}}, who is on each ticket from the dashboard's side (who.py), asked only with a
-    Jira login."""
+    Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep())."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.fresh(host, config, state_dir) if fresh else read.kept(state_dir)
     if kept.get("site") != read.site_of(config):
         kept = {}                                         # another site's read: none of yours
-    return view.view(kept, login, who.facts(state_dir, on(config)) if login else {}, host.clock())
+    if not login:
+        return view.view(kept, login, {}, host.clock())
+    start.sweep(host, state_dir, acts)
+    found = who.facts(state_dir, on(config))
+    return view.view(kept, login, found, host.clock(), own.lines(state_dir, found))
 
 
-def routes(host: Host, on: Callable[[dict], dict]) -> dict:
+def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
+    """The handler of Start or Build it: the request's {"key"}; its answer {"ok", "message" when not, "answer": the
+    tab's answer after it}."""
+    def handle(request: dict, state_dir: str) -> tuple:
+        key = str((request or {}).get("key") or "")
+        status, said = start.start(host, state_dir, on, acts, key) if which == START else \
+            start.build(host, state_dir, acts, key)
+        return status, dict(said, answer=answer(host, state_dir, on, acts))
+    return handle
+
+
+def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     """{(method, path): handler(request, state_dir) -> (status, answer)}:
-        GET  /api/tickets        the tab's answer from the kept read
-        POST /api/tickets/read   the same, Jira read first when its read is EVERY s old: the tab opened"""
-    return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on)),
-            ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, fresh=True))}
+        GET  /api/tickets         the tab's answer from the kept read
+        POST /api/tickets/read    the same, Jira read first when its read is EVERY s old: the tab opened
+        POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it (start.start())
+        POST /api/tickets/build   Build it on {"key"}: its session told, the ticket moved to In Progress"""
+    return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
+            ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
+            ("POST", START): _act(host, on, acts, START), ("POST", BUILD): _act(host, on, acts, BUILD)}
 
 
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
@@ -67,7 +89,7 @@ def unclaim(state_dir: str, key: str) -> dict | None:
 def taken(host: Host, state_dir: str, on: Callable[[dict], dict], key: str) -> dict | None:
     """Who is on ticket `key`, as its row says it ({kind, text, href or title}), or None: PR Watch may start on it.
     on: as answer()'s. A subtask's story counts too (who.FROM_STORY). The branches are those of the last look (after
-    each Jira read); part 4's Start looks again first, and leaves out its own session's branch and PR."""
+    each Jira read); Start looks again first (start.start()), and Resume leaves out its own session's branch and PR."""
     found = who.facts(state_dir, on(dict(host.config(), state_dir=state_dir)))
     return view.now_line(who.first(found, key, read.story_of(state_dir, key)), host.clock())
 

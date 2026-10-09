@@ -25,6 +25,9 @@ QUERY = """query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) { refs(refPrefix: "refs/heads/", first: %d, after: $after) {
     pageInfo { hasNextPage endCursor } nodes { name } } }
 }""" % PAGE
+ONE = """query($owner: String!, $name: String!, $key: String!) {
+  repository(owner: $owner, name: $name) { refs(refPrefix: "refs/heads/", query: $key, first: %d) { nodes { name } } }
+}""" % PAGE                                            # one key's: GitHub's loose match, then naming() as fresh()'s
 
 
 def path(state_dir: str) -> str:
@@ -57,6 +60,32 @@ def naming(key: str, branches: list) -> list:
     """The branches that name `key` on its own, in any case: not "ABC-1230", not "XABC-123" (core/jirakey.py)."""
     alone = jirakey.standing(re.escape(key))
     return [branch for branch in branches if alone.search(branch)]
+
+
+def one(host: Host, config: dict, state_dir: str, key: str) -> list:
+    """Start looks again at one ticket's branches, in every watched repo, one call each: [{"repo", "branch"}], kept
+    for the row. A repo that fails keeps what the last look found there; nothing is reported (the row's look after the
+    next Jira read says it). Never raises."""
+    had, found = kept(state_dir).get(key) or [], []
+    for repo in config.get("repos") or []:
+        owner, name = repo["repo"].split("/", 1)
+        try:
+            page = host.github.gh(repo["host"], "api", "graphql", "-f", f"query={ONE}", "-f", f"owner={owner}",
+                                  "-f", f"name={name}", "-f", f"key={key}")
+        except Exception:                                 # gh failed: this repo keeps what it had
+            found += [one for one in had if one.get("repo") == repo["name"]]
+            continue
+        refs = (((page or {}).get("data") or {}).get("repository") or {}).get("refs") or {}
+        listed = [node["name"] for node in refs.get("nodes") or [] if node and node.get("name")]
+        found += [{"repo": repo["name"], "branch": branch} for branch in naming(key, listed)]
+    try:
+        with files.locked(path(state_dir)):
+            data = files.read_json(path(state_dir))
+            keys = {**(data.get("keys") or {}), key: found}
+            files.write_json(path(state_dir), {**data, "keys": {name: named for name, named in keys.items() if named}})
+    except OSError:                                       # a full disk: Start still goes by what it found
+        pass
+    return found
 
 
 def fresh(host: Host, config: dict, state_dir: str) -> dict:

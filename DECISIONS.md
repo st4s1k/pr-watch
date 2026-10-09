@@ -6,11 +6,11 @@ shipped is in `CHANGELOG.md`.
 ## Product
 
 - **PR Watch is one developer's tool.** It helps a developer review many PRs, their own included, and shows the
-  developer's own Jira tickets (My tickets); no team-lead view for now (load per person, other reviewers' queues).
-  Its purpose may be discussed again later.
+  developer's own Jira tickets (My tickets); it starts the ones they press Start on. No team-lead view for now (load
+  per person, other reviewers' queues). Its purpose may be discussed again later.
   Why: the maintainer (2026-10-03): "no team lead view, it's a tool to help a dev review multiple PRs including his
   own". Then (2026-10-09): "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff,
-  not much, enough to fit in a line".
+  not much, enough to fit in a line", and "I want a feature to start implementing it".
 - **The word stays "check"** for the watcher's look at GitHub: Check now, checking, last check, every 1m. The button
   says "Check now" in words, never an icon.
   Why: the maintainer rejected Refresh and asked for a debate; four agents (plain words, developer, Mac conventions,
@@ -85,7 +85,9 @@ shipped is in `CHANGELOG.md`.
   the rest of what is yours (logs, errors, review state).
 - **pr-watch writes nothing into your repos.** The PR list for Claude sessions you open is one hook in
   `~/.claude/settings.json` that finds the repo by its git origin; backups of files it edits go to
-  `<state_dir>/backups/`; its own copies keep `.claude/` out of git.
+  `<state_dir>/backups/`; its own copies keep `.claude/` out of git. Its session on a ticket you start works in PR
+  Watch's own clone, never your checkout: its writes are a branch of its own and a draft PR on origin, and Build it's
+  one Jira move.
   Why: the maintainer: "I don't want the user to accidentally commit .claude".
 - **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
   (inside tmux), and the dashboard has a terminal for it.
@@ -1875,7 +1877,7 @@ shipped is in `CHANGELOG.md`.
   in `ui/rowhover/`; the page grows about 2 KB (`dashboard_bytes` raised).
   Why: the maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit", then "go with your
   pick" (look B, mockups/rowhover) and "yes, one-line rows too".
-- **My tickets: your Jira tickets not done, one line each, read only.** A tab after My PRs (`#my-tickets`), never in
+- **My tickets: your Jira tickets not done, one line each.** A tab after My PRs (`#my-tickets`), never in
   the menu-bar panel, across both columns of the page: a ticket's line needs the room. Jira's
   `assignee = currentUser() AND statusCategory != Done`, through `/rest/api/3/search/jql` with `nextPageToken`, every
   ticket. Read at a check, at most every 5 min, and at once when the tab opens with an older read; one read kept in
@@ -1885,11 +1887,12 @@ shipped is in `CHANGELOG.md`.
   and backlog · 3", closed. A row: key, title, status, points, priority, and your PR on it ("PR #194 · on My PRs",
   a link to its card) or your session on it. No login: "Connect Jira to see your tickets." with a button to
   Settings › Jira & references. Jira down: the last read greyed, "Jira did not answer at 14:46", and an error in
-  the Errors panel. On a phone: key, title, what happens now. Nothing is written to Jira. A plugin: `bin/tickets/`,
+  the Errors panel. On a phone: key, title, what happens now. The read writes nothing to Jira. A plugin: `bin/tickets/`,
   with Jira reached through `core/jira.py` (the host's `jira`); its part `ui/mytickets/` is not in the page and
   loads when the tab opens (`dashboard/pages.py` `LATER`, `GET /api/later`); the page grows about 4 KB (its tab, the
-  loader `ui/tickettab/`, the tour's stop): `dashboard_bytes` raised by that. "1 pt" for one point (the mockup said
-  "1 pts").
+  loader `ui/tickettab/`, the tour's stop): `dashboard_bytes` raised by that. Start and Build it add about 0.6 KB
+  to the loader (their press, the answer it draws) and the tour's words: raised again by that. "1 pt" for one point
+  (the mockup said "1 pts").
   Why: the maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint
   and stuff, not much, enough to fit in a line", then "I'll leave it up to you to improve and brainstorm about it"
   (the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).
@@ -1910,7 +1913,7 @@ shipped is in `CHANGELOG.md`.
   in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a ticket, a finding or a comment says, the
   call is refused and the session reads why. It also never deletes a branch (a deleted PR branch closes the PR) or
   changes one through the API. The own fixer has it from its launch: its worktree and the temp folder are its
-  folders, the PR's branch its own. The session that implements a ticket gets it at its start (part 4). Its folders
+  folders, the PR's branch its own. The session that implements a ticket has it from its launch too. Its folders
   are its worktree and its ticket's folder; its own branch has the ticket's key (the claim keeps others off it). The
   guard reads plain commands as Bash does; it is no sandbox. A path it cannot tell is refused for a write, and what a
   script does inside is not seen. A call it cannot read, or fails on, is refused. The session never writes to Jira.
@@ -1932,6 +1935,21 @@ shipped is in `CHANGELOG.md`.
   Why: a critic and a rival designer argued over the first draft of "Start on a ticket"
   (specs/mytickets-design.png). They put a claim before any PR exists, so PR Watch never starts on a ticket someone
   is on. The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+- **Start on a ticket: one PR Watch session per story, in its own clone; Build it makes the one Jira move.** Start
+  shows on a To Do ticket nobody is on. It looks again at the ticket's branches first, then asks who is on it (the
+  rule above). The repo is the watched one with most PRs and branches of the ticket's parent and its children; else
+  the only one; else the first, and the session asks. The session runs in a worktree of PR Watch's clone at origin's
+  main, `<state_dir>/checkouts/.dev/<repo>-<STORY>`, named `<STORY> · Implementing`, so the PR's card later finds it
+  as the ticket's dev session. Its model is a new row of Model per review, "Implementing a ticket" (Opus by
+  default); its start and end are lines in `sessions.log`, so Activity's models of the week count it. Build it tells
+  the session first, through the messenger. Only when that went does PR Watch move the ticket from To Do to In
+  Progress: the transition to "In Progress" by name, else the first into Jira's "in progress" category. A ticket not
+  in To Do is never moved. A message Claude Code holds for your approval moves nothing until the session builds. The row says each state; one that could not start has Start, one that ended has Resume,
+  which keeps its repo. A second Start on a story PR Watch's session holds is refused until its subtasks run in
+  order (a later part).
+  Why: specs/mytickets.md (part 2), after a critic and a rival designer argued over the first draft: one session
+  per story, a plan before the build, the one Jira move at the build "so your team and a second PR Watch see it
+  taken". The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
 
 ## How we build
 

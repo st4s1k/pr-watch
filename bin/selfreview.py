@@ -2,8 +2,8 @@
 status. The pass runs as a background review session does (bin/background.py: in tmux, in the My PRs queue, its
 own number side by side: auto_review.at_once.mine), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr
 view/diff/checks/list, gh run view/list), git's reading commands in its folder, the reference repos through refs.py,
-reading files, listing its record folder (launch_flags()), and writing only its findings into
-<state_dir>/self-review/<repo>/.
+a dependency jar's files through jarentry.py, reading files, listing its record folder (launch_flags()), and
+writing only its findings into <state_dir>/self-review/<repo>/.
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.start.json the head `watch-prs.py self-start` printed and the PR's title and description it read
@@ -79,7 +79,8 @@ Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, 
 the person reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr \
 view, diff, checks and list, gh run view and list), git's reading commands in this folder (no git -C: git runs here; \
 not git grep: the Grep tool, or git show <commit>:<path>), the reference repos only through {refs} (sync first, then \
-grep, show, ls), and reading files.
+grep, show, ls), a file inside a dependency jar in ~/.m2/repository through {jar} <jar> [<entry>] (no entry: its \
+list), and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...), VAR=value or a backslash before a space (quote that argument).
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
@@ -335,7 +336,7 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
     one of KINDS, what the pass reads."""
     values = dict(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
                   repo=repo["name"], watch=shlex.quote(os.path.join(here, "watch-prs.py")),
-                  refs=shlex.quote(os.path.join(here, "refs.py")),
+                  refs=shlex.quote(os.path.join(here, "refs.py")), jar=shlex.quote(jobfiles.jar(here)),
                   ctl=shlex.quote(jobfiles.ctl(here)),
                   draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay,
                   since=str((read(config, repo["name"], number) or {}).get("head") or "")[:7])   # a recheck's
@@ -348,8 +349,8 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
     view (a failed job's log too: gh run view <run> --log-failed) and gh run list (a repo's past runs, to check a
     claim about them), git's reading commands (git fetch only plain: an option of it runs a command; no -C: the
     prompt says git runs in its folder), watch-prs.py self-start and self-end, refs.py (the reference repos, fetched
-    and read), the skill's config.sh and the ticket's fetch (printed only:
-    denied_tools()), writing only in its repo's self-review
+    and read), jarentry.py (a file inside a dependency jar), the skill's config.sh and the ticket's fetch (printed
+    only: denied_tools()), writing only in its repo's self-review
     folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), what it needs
     to answer your session (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices); pr-watch's
     scripts in `here`."""
@@ -360,8 +361,8 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
             + ["Bash(git fetch)", "Bash(git fetch origin)"]
             + [f"Bash({start} {what} *)" for start in spelled(os.path.join(here, "watch-prs.py"))
                for what in ("self-start", "self-end")]
-            + [f"Bash({start} *)" for path in (os.path.join(here, "refs.py"), f"{skills}/pr-review/config.sh")
-               for start in spelled(path)]
+            + [f"Bash({start} *)" for path in (os.path.join(here, "refs.py"), jobfiles.jar(here),
+                                               f"{skills}/pr-review/config.sh") for start in spelled(path)]
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
             + [f"Bash({start} *)" for start in selfcriteria.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{folder(config, repo_name)}/**)"]

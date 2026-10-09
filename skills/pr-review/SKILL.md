@@ -63,7 +63,7 @@ user is leaving themselves comments".
 - **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
   session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`, git's reading commands in
   its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: the Grep tool, or `git show
-  <commit>:<path>`), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
+  <commit>:<path>`), `refs.py`, `jarentry.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
   findings file and its status file (below); anything else is refused.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
   add `--recheck` or `--text`). It prints the head, the
@@ -338,10 +338,10 @@ on its fixed list is refused, and nobody is there to allow it. A compound comman
 refused this way; the session found another way for five, but its finished lock stayed on the PR in full. A
 backslash before a space is refused whatever the list says (seen live: `git blame -L /a\ ==\ b/,+1`): quote that
 argument (`-L '/a == b/,+1'`). So each call is one command with its values written in: `<owner/repo>`, `<pr>` and
-`<session>` from the prompt, `<repo>` its short name there, `<watch-prs.py>`, `<review-status.py>` and `<refs.py>`
-the paths the prompt gives for pr-watch's scripts, written exactly as it spells them (quoted when they have a space;
-never a path built from a folder: the list does not match it), and what an earlier call printed (`<head>`,
-`<marker-id>`).
+`<session>` from the prompt, `<repo>` its short name there, `<watch-prs.py>`, `<review-status.py>`, `<refs.py>` and
+`<jarentry.py>` the paths the prompt gives for pr-watch's scripts, written exactly as it spells them (quoted when they
+have a space; never a path built from a folder: the list does not match it), and what an earlier call printed
+(`<head>`, `<marker-id>`).
 Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
 prompt names: the status file is the one it names, and a review, a reply or a note to post is a file you write
 there first. Search with the Grep tool; look for files and folders with the Glob tool (a pattern like
@@ -560,6 +560,19 @@ Never `cat`, `Read` or `grep` those folders themselves: they hold the checked-ou
 **A fetch that failed** (exit 1; its line says why): go on with what is there, write it in the record's
 Scope ("platform: fetch failed (<why>); read main at def5678 as of 2026-09-23 10:01 UTC"), and end every
 finding that rests on that repo with "(platform as of 2026-09-23 10:01 UTC)", in the comment and in the record.
+
+**What the version the service pins really ships: its jar, through `jarentry.py`.** Why: the reference repos are
+read at their latest main, so they cannot answer for an older version the service pins (1.6.0 when main is 1.9);
+a review was refused `unzip -p` on that jar and could not confirm its point (2026-10-08). Find the jar under
+`~/.m2/repository` with the Glob tool, then, the path as the prompt gives it:
+
+```bash
+"$PRW/bin/jarentry.py" <jar>                  # its entries, one per line
+"$PRW/bin/jarentry.py" <jar> META-INF/        # the entries under a folder
+"$PRW/bin/jarentry.py" <jar> <entry>          # one entry's text
+```
+
+It reads only a jar in `~/.m2/repository`; no `unzip`: it is not on the list.
 
 ## 4. Find, disprove, then check it is not a decision already taken
 

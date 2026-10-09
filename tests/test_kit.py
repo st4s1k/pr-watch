@@ -155,7 +155,9 @@ class TheAppsHost(unittest.TestCase):
     def test_the_errors_feature_is_plugged_in(self):
         self.assertEqual(sorted(prwatch.HOST.routes()), [
             ("GET", "/api/errors"), ("POST", "/api/errors/acknowledge"), ("POST", "/api/merged/branch"),
-            ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"), ("POST", "/api/merged/remove"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post")])
+            ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"), ("POST", "/api/merged/remove"),
+            ("POST", "/api/pulse/visit"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post")],
+            "each feature's addresses: the errors feature's, Merged's, the pulse page's visit and team comments'")
         self.assertEqual(prwatch.HOST.settings(), {"errors": {"still_failing_minutes": 30},
                                                    "auto_merge": {"on": False, "method": "squash"}},
                          "each feature's block of config.json: the errors feature's and Merge's")

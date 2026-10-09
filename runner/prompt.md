@@ -60,9 +60,11 @@ and never start anything with run_in_background.
    "<one line: the next item>"`; it sets only your runner's line of "## In progress" ("Next:", or "Next bug:" for
    the bug runner) and keeps the other. It refuses a section with an untagged line or a sentence over 25 words (the
    skill's check.py), and names the lines. Fix the file and run it again. An item built in parts stays in its list
-   until its last part: no `--remove`; write "Part N built <date>: <what>" in its own text, and `--in-progress` names
-   the next part. The runner counts an item's builds by its text and that line: when neither changes, it stops as "no
-   progress". Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message plain, no
+   until its last part: no `--remove`. The build that splits it writes "Built in <N> parts" in its text. Each part
+   writes "Part N built <date>: <what>" there, its commit's subject is "<title before its colon>, part N: <what>",
+   and `--in-progress` names the next part the same way: "<title before its colon>, part N+1: <what>". The dev board
+   reads these words. The runner counts an item's builds by its text and that line: when neither changes, it stops as
+   "no progress". Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message plain, no
    attribution) on your branch. Do not push.
 6. Keep usage low: read only the parts of big files you need; no long explorations.
 7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only

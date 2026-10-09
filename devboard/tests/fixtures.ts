@@ -107,6 +107,13 @@ export const queueBuilding = (d: BoardData): BoardData =>
   ({ ...d, queue: { ...d.queue!, next: d.queue!.next.map((i, k) => ({ ...i, building: k === 0 })) } })
 
 export const SHIPPING: BoardData = { ...RUNNING, flight: SHIPPING_FLIGHT, tests_job: JOB_RUNNING }
+// An item built in parts: part 2 of 5 being built, part 1 shipped (reader/parts.ts)
+export const IN_PARTS: BoardData = queueBuilding({
+  ...RUNNING,
+  flight: { ...BUILDING_FLIGHT, item: "One look across the app, part 2 of 5: the main page's rows, Reviewing now, the header row and the side column" },
+  queue: { ...RUNNING.queue!, next: [{ n: 1, title: 'One look across the app: each section one surface, PRs as rows, slim switches', size: 'L',
+    kind: 'polish', building: false, parts: { total: 5, shipped: 1 } }, ...RUNNING.queue!.next.map((i) => ({ ...i, n: i.n + 1 }))] },
+})
 export const FAILING: BoardData = { ...SHIPPING, tests_job: JOB_FAILED }
 export const JOB_IDLE_FAILED: BoardData = { ...SHIPPING, tests_job: { ...JOB_FAILED, state: 'idle' } }
 export const STOPPING: BoardData = {
@@ -185,7 +192,7 @@ export const OWN_PAUSES: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, tools: 
 export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD, flight: null }, lane_pauses: { queue: '20:30', tools: '21:05' } }
 
 // Every state the board draws, for the checks that run over all of them
-export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
+export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null }, IN_PARTS,
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
   { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD }, { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER },

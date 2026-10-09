@@ -77,7 +77,10 @@ export type Runner = {
 // The bug runner's state: building, shipping, running, waiting, paused, stopping, stopped, off
 export type BugRunner = Runner & { state: string }
 
-export type QueueItem = { n: number; title: string; size: string; kind: string; building: boolean }
+export type QueueItem = {
+  n: number; title: string; size: string; kind: string; building: boolean
+  parts?: { total: number; shipped: number }          // an item built in parts: how many, how many shipped (reader/parts.ts)
+}
 export type Flaky = { time: string; commit: string; test: string }
 
 // The daily groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about

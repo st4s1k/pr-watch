@@ -3,6 +3,9 @@
 // A title without its closing dots
 export const plain = (t: string) => t.replace(/\.+$/, '')
 
+// A text to match as it is inside a regular expression
+export const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 // The text after the first <sep>, "" when it is not there
 export const after = (s: string, sep: string) => (s.includes(sep) ? s.slice(s.indexOf(sep) + sep.length) : '')
 

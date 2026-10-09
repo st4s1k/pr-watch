@@ -53,7 +53,9 @@ Layout:
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
   the stages Build, Check, Push, Release, the build's cost against the usual one; its edge pulses green while the
   runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
-  restarts, red only when it stopped; the bug runner's and the tools' In flight the same), Bugs in flight under it (the bug
+  restarts, red only when it stopped; the bug runner's and the tools' In flight the same; an item built in parts names
+  the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
+  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Bugs in flight under it (the bug
   runner's item, a stage a line, its state; red stopped, amber not running), Tests job beside them (the full
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
@@ -63,7 +65,8 @@ Layout:
   once, written to state/gate.json after a run of presses, the latest last; beside it "on pace" or "2 % ahead · on pace
   again about Thu 14:20", and "no pause from Sun 20:00"), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
-  numbered from 1), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and
+  numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
+  commits that name a part), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and
   what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their In flight beside their Queue: work.md's item
@@ -206,7 +209,8 @@ An item built twice that comes a third time unchanged stops it: "no progress on 
 Unchanged means its whole text, title and body, and the runner's own "Next:" line of "## In progress", in WORK.md at
 the pass's base (`inbox.ts`'s itemState; the tools runner: the item's text in work.md). A part built writes "Part N
 built" in its item and names the next part on that line, so each part counts from 1 again (2026-10-08: the one-look
-item stopped the runner after two parts).
+item stopped the runner after two parts). The build prompt also asks for "Built in <N> parts" in the item and
+"<title before its colon>, part N: <what>" as the commit's subject and on the "Next:" line: the dev board reads them.
 The state files it writes are described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with
 the same types.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).

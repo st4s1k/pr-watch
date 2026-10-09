@@ -6,6 +6,7 @@ import { hm, plusMinutes, round, secondsBetween, stamp } from './clock.ts'
 import { stepsBy } from './hang.ts'
 import type { Io } from './io.ts'
 import { startItem } from './lanes.ts'
+import { partInFlight } from './parts.ts'
 import { CHECKED, medians, nextVersion, PUSHED, sizeKind } from './shipping.ts'
 import type { Note } from './sleep.ts'
 import { markStuck, stuckStage } from './stuckstage.ts'
@@ -114,6 +115,10 @@ function building(b: Building, now: Date, push: number, release: number) {
   return { item: plain(b.item), commit: '', units: b.cost ?? null, replies: null, release_eta: eta, stages }
 }
 
+// The commit of an item built and waiting to ship, from its READY line
+const readySha = (log: string[], item: string) =>
+  [...log].reverse().find((l) => l.includes('build session: READY ') && l.includes(item))?.split('READY ')[1]!.split(' ')[0]
+
 // The item furthest along and the build after it; null when nothing is in flight. <log>: the items' lines only
 export async function flight(io: Io, log: string[], d: FlightInput): Promise<Flight | null> {
   const { testing: t, building: b, ship: s, rerunning: rerun } = d
@@ -125,13 +130,19 @@ export async function flight(io: Io, log: string[], d: FlightInput): Promise<Fli
   const stuck = stuckStage(log, isShipping ? s : null, isShipping ? null : b, io.now, !!d.held, !!d.theirLock, steps,
     d.asleep)
   if (stuck) markStuck(subject.stages, stuck, d.watched === false ? 'off' : d.gaveUp ? 'gaveUp' : 'on')
-  const [size, kind] = await sizeKind(io, subject.item, subject.commit, d.folder || 'pr-watch-dev')
+  const folder = d.folder || 'pr-watch-dev'
+  const [size, kind] = await sizeKind(io, subject.item, subject.commit, folder)
+  const said = isShipping ? { subject: (s || t)!.title, sha: subject.commit } : {}   // a part says which (reader/parts.ts)
+  const item = await partInFlight(io, subject.item, { folder, ...said })
   let next: Flight['next'] = null
-  if (isShipping && b) next = { state: 'building', item: plain(b.item), minutes: b.minutes, expected: b.expected ?? null }
-  else if (isShipping && d.waiting) next = { state: 'built', item: plain(d.waiting) }
-  else if (d.runner.stopping || !d.runner.running) {
+  if (isShipping && b) {
+    next = { state: 'building', item: await partInFlight(io, plain(b.item), { folder }), minutes: b.minutes, expected: b.expected ?? null }
+  } else if (isShipping && d.waiting) {
+    const sha = readySha(log, d.waiting)
+    next = { state: 'built', item: sha ? await partInFlight(io, plain(d.waiting), { folder, sha }) : plain(d.waiting) }
+  } else if (d.runner.stopping || !d.runner.running) {
     const queued = d.queue?.next || []
-    if (queued.length) next = { state: 'held', item: queued[0]!.title }
+    if (queued.length) next = { state: 'held', item: await partInFlight(io, queued[0]!.title, { folder }) }
   }
-  return { ...subject, size, kind, stages: subject.stages, next }
+  return { ...subject, item, size, kind, stages: subject.stages, next }
 }

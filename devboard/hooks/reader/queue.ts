@@ -9,6 +9,7 @@ import { asRecord, out, readJson, splitLines, str, type Io } from './io.ts'
 import { after, plain } from './text.ts'
 import { inboxTitle, stillAsked, titlesIn } from './asks.ts'
 import { itemsIn } from './parked.ts'
+import { queueParts } from './parts.ts'
 import type { Files } from './paths.ts'
 import { tagOf } from './shipping.ts'
 
@@ -33,8 +34,8 @@ async function inboxFiles(io: Io, folder: string, test: (name: string) => boolea
   return files
 }
 
-// A runner's list as it works it, the item it builds first and marked; and every title in it, tagged or not (for the
-// groom's asks: reader/asks.ts)
+// A runner's list as it works it, the item it builds first and marked, an item built in parts with its parts; and every
+// title in it, tagged or not (for the groom's asks: reader/asks.ts)
 async function laneList(io: Io, f: Files, head: string, folder: string, inbox: string, building: string | null) {
   const texts = f.work ? [(await io.read(f.work)) ?? ''] : [await out(io, 'git', '-C', folder, 'show', 'HEAD:WORK.md'),
     await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md')]
@@ -65,7 +66,11 @@ async function laneList(io: Io, f: Files, head: string, folder: string, inbox: s
     now = { title: plain(building), size: tag?.size ?? '', kind: tag?.kind ?? '' }
     found = found.filter((i) => !same(i.title, building))
   }
-  const list = [...(now ? [now] : []), ...found].map((i, n): QueueItem => ({ ...i, n: n + 1, building: !!now && n === 0 }))
+  const list: QueueItem[] = []
+  for (const [n, i] of [...(now ? [now] : []), ...found].entries()) {
+    const parts = await queueParts(io, text, i.title)          // "5 parts · 1 shipped" (the item's own text)
+    list.push({ ...i, n: n + 1, building: !!now && n === 0, ...(parts ? { parts } : {}) })
+  }
   return { list, titles: [...titles, ...(now ? [now.title] : [])] }
 }
 

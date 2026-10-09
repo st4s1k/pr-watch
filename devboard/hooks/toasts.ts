@@ -1,5 +1,6 @@
 // What deserves a toast, each with the key it is told once by, and the tone its notification is shown in. Pure, no $.
 import type { BoardData, Tone } from './model.ts'
+import { partKey } from './reader/parts.ts'
 import { cut, plural, shortTest } from './text.ts'
 
 // `quiet`: not said on a session's first read (a release that shipped before it)
@@ -39,12 +40,12 @@ export function toasts(d: BoardData): Toast[] {
     if (/^(stopped|bugs-stopped|failed):/.test(x.key) || (x.key.startsWith('doctors:') && x.tone !== 'error')) continue
     out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
   }
-  // A build at twice its usual cost, once per item (the maintainer: "yes" to a toast for it, after one cost 29.9 M
-  // against a usual 5.4 M and nobody saw it until it was done)
+  // A build at twice its usual cost, once per item, or per part of an item built in parts (the maintainer: "yes" to a
+  // toast for it, after one cost 29.9 M against a usual 5.4 M and nobody saw it until it was done)
   const runners = [['', d.flight, d.usual_build], ['Bug runner: ', d.bugs && d.bugs.flight, d.bugs && d.bugs.usual_build]] as const
   for (const [who, f, usual] of runners) {
     if (f && f.item && f.units && usual && f.units >= 2 * usual) {
-      out.push({ key: 'costly:' + f.item, text: who + cut(f.item, 60) + ' has cost ' + f.units.toFixed(1) + ' M, twice a usual build (' + usual.toFixed(1) + ' M)' })
+      out.push({ key: 'costly:' + partKey(f.item), text: who + cut(f.item, 60) + ' has cost ' + f.units.toFixed(1) + ' M, twice a usual build (' + usual.toFixed(1) + ' M)' })
     }
   }
   return out

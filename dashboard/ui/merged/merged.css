@@ -2,8 +2,7 @@
    refusal, the dialog's commits. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   button.mbranch { font-size: 12px; white-space: nowrap; }
-  .merged .mx { min-width: 14px; font-size: 13px; line-height: 1; padding: 0; text-align: left;
-    color: var(--muted); }                              /* not --faint: a button's text keeps a contrast of 4.5 */
+  .merged .mx { min-width: 14px; font-size: 13px; line-height: 1; padding: 0; text-align: left; color: var(--muted); }
   .merged .mx:hover { color: var(--text); text-decoration: none; }
   .merged .mline { color: var(--muted); font-size: 12.5px; }
   .merged .mline.bad { color: var(--red); overflow-wrap: anywhere; }

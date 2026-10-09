@@ -26,7 +26,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes.
-Next bug: test_architecture.Components.test_one_component_per_file_in_its_own_folder_and_no_shadow_dom fails on v1.126.0.
+Next bug: test_components.Components.test_a_sessions_row_that_owes_your_session_an_answer_names_no_time fails on v1.126.0.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -50,11 +50,9 @@ Next bug: test_architecture.Components.test_one_component_per_file_in_its_own_fo
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_architecture.Components.test_one_component_per_file_in_its_own_folder_and_no_shadow_dom fails on v1.126.0.** *(S · bug)* Found by the tests job, the full suite on release v1.126.0 (2026-10-09 06:32), and it fails alone too. First error: AssertionError: 5 not less than or equal to 1 : one componen…. Alone: `tests/run.sh test_architecture.Components.test_one_component_per_file_in_its_own_folder_and_no_shadow_dom`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+1. **test_components.Components.test_a_sessions_row_that_owes_your_session_an_answer_names_no_time fails on v1.126.0.** *(S · bug)* Found by the tests job, the full suite on release v1.126.0 (2026-10-09 06:32), and it fails alone too. First error: AssertionError: False is not true : ['started 14:41 · Opus …. Alone: `tests/run.sh test_components.Components.test_a_sessions_row_that_owes_your_session_an_answer_names_no_time`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
-2. **test_components.Components.test_a_sessions_row_that_owes_your_session_an_answer_names_no_time fails on v1.126.0.** *(S · bug)* Found by the tests job, the full suite on release v1.126.0 (2026-10-09 06:32), and it fails alone too. First error: AssertionError: False is not true : ['started 14:41 · Opus …. Alone: `tests/run.sh test_components.Components.test_a_sessions_row_that_owes_your_session_an_answer_names_no_time`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-3. **test_architecture.Ratchet.test_the_dashboard_loads_no_more_code_than_before fails on v1.131.4.** *(S · bug)* Found by the tests job, the full suite on release v1.131.4 (2026-10-09 10:43), and it fails alone too. First error: AssertionError: 910122 not less than or equal to 909965 : the page's always-l…. Alone: `tests/run.sh test_architecture.Ratchet.test_the_dashboard_loads_no_more_code_than_before`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+2. **test_architecture.Ratchet.test_the_dashboard_loads_no_more_code_than_before fails on v1.131.4.** *(S · bug)* Found by the tests job, the full suite on release v1.131.4 (2026-10-09 10:43), and it fails alone too. First error: AssertionError: 910122 not less than or equal to 909965 : the page's always-l…. Alone: `tests/run.sh test_architecture.Ratchet.test_the_dashboard_loads_no_more_code_than_before`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 
 

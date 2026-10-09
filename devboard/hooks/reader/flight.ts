@@ -1,4 +1,4 @@
-// The item furthest along, as four stages (Build, Check, Push, Release), each waits, running, done or failed, with its
+// The item furthest along, as four stages (Build, Check, Push, Release: ../stages.ts), each waits, running, done or failed, with its
 // number, its words and its weight on the journey bar; and the build after it (running, built or held). The check is
 // that the item's scripts parse; the full suite runs in the tests job, on each release.
 import type { Building, Flight, Rerun, Releasing, Ship, Stage, Testing } from '../model.ts'
@@ -11,6 +11,13 @@ import { CHECKED, medians, nextVersion, PUSHED, sizeKind } from './shipping.ts'
 import type { Note } from './sleep.ts'
 import { markStuck, stuckStage } from './stuckstage.ts'
 import { plain } from './text.ts'
+import { BUILD_STAGES, waiting } from '../stages.ts'
+
+const stage = (key: string) => BUILD_STAGES.find((s) => s.key === key)!   // a stage's words, by its key
+const BUILD = stage('build')
+const CHECK = stage('check')
+const PUSH = stage('push')
+const RELEASE = stage('release')
 
 export type FlightInput = {
   testing: Testing | null; building: Building | null; ship: Ship | null; rerunning: Rerun | null; releasing: Releasing | null
@@ -48,14 +55,14 @@ function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixi
   const suite = /suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$/.exec(line)
   if (s?.check === 'done') {
     if (suite) return { name: 'Check', state: 'done', value: suite[1]!, unit: 'min', detail: 'suite passed ' + s.checked_at, weight: Number(suite[1]) }
-    return { name: 'Check', state: 'done', value: s.checked_at || '✓', unit: '', detail: line.includes('parses') ? 'scripts parse' : 'checks passed', weight: 1 }
+    return { name: 'Check', state: 'done', value: s.checked_at || '✓', unit: '', detail: line.includes('parses') ? 'scripts parse' : CHECK.done, weight: 1 }
   }
   const bad = /does not parse: ?(.*)/.exec(line)
   const what = bad ? 'does not parse: ' + bad[1]!.split(/\s+/).filter(Boolean).map((f) => f.split('/').pop()).join(' ') : 'failed'
   return { name: 'Check', state: 'failed', value: '✕', unit: '', detail: what + (fixing ? ' · a fix session works on it' : ''), weight: 1 }
 }
 
-const PUSH_WORDS: Record<string, string> = { waits: 'after the check', running: 'GitHub not reachable · retrying', done: 'to main', failed: 'main moved: by hand' }
+const PUSH_WORDS: Record<string, string> = { waits: PUSH.waits, running: 'GitHub not reachable · retrying', done: PUSH.done, failed: 'main moved: by hand' }
 
 // The stages of an item handed to its check, and what it is
 async function shipped(io: Io, log: string[], d: FlightInput, push: number, release: number) {
@@ -76,7 +83,7 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   const to = ready !== null ? stamp(log[ready]!) : null
   const built = from && to ? round(secondsBetween(from, to) / 60) : null
   const stages: Stage[] = [{ name: 'Build', state: 'done', value: built !== null ? String(built) : '✓', unit: built !== null ? 'min' : '',
-    detail: from && to ? hm(from) + ' – ' + hm(to) + ' · ready' : 'ready', weight: built || d.build_minutes || 30 }]
+    detail: (from && to ? hm(from) + ' – ' + hm(to) + ' · ' : '') + BUILD.done, weight: built || d.build_minutes || BUILD.weight }]
   const fixing = ownSessions(d).some((r) => r.label === 'fix')
   stages.push(checkStage(t, rerun, s, fixing, now))
   const [kind, version] = await nextVersion(io, sha)
@@ -88,8 +95,8 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
     stages.push({ name: 'Release', state: 'running', value: String(rel.minutes), unit: 'of ~' + release + ' min',
       fraction: Math.min(0.95, rel.seconds / (release * 60)), detail: rel.version + ' · being cut', weight: Math.max(release, rel.minutes) })
   } else {
-    const words: Record<string, string> = { waits: version ? 'next ' + kind + ', ' + version : 'after the push', running: 'being cut',
-      done: 'released', failed: 'see the release log' }
+    const words: Record<string, string> = { waits: version ? 'next ' + kind + ', ' + version : RELEASE.waits, running: 'being cut',
+      done: RELEASE.done, failed: 'see the release log' }
     stages.push({ name: 'Release', state: r, value: s?.version || '–', unit: '', detail: s?.later ? 'with the next release' : words[r]!, weight: release })
   }
   let eta = ''
@@ -107,9 +114,7 @@ function building(b: Building, now: Date, push: number, release: number) {
   const stages: Stage[] = [
     { name: 'Build', state: 'running', value: String(b.minutes), unit: 'of ~' + exp + ' min', fraction: Math.min(0.95, b.seconds / (exp * 60)),
       detail: 'ready ~' + hm(plusMinutes(now, Math.max(0, exp - b.minutes))), weight: Math.max(exp, b.minutes) },
-    { name: 'Check', state: 'waits', value: '–', unit: '', detail: 'seconds after the build', weight: 1 },
-    { name: 'Push', state: 'waits', value: '–', unit: '', detail: 'after the check', weight: push },
-    { name: 'Release', state: 'waits', value: '–', unit: '', detail: 'after the push', weight: release },
+    waiting(CHECK), waiting(PUSH, push), waiting(RELEASE, release),
   ]
   const eta = hm(plusMinutes(now, Math.max(0, exp - b.minutes) + push + release))
   return { item: plain(b.item), commit: '', units: b.cost ?? null, replies: null, release_eta: eta, stages }

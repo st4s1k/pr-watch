@@ -2,29 +2,23 @@
 // the tool stuff ... into a spoiler", "tools should be at the bottom, below sessions"): folded, one line, what is built
 // now and how many wait ("DEV TOOLS  building: Watch as its own card…    1 parked · 3 waiting  [ Show ]", the counts at
 // the edge, the title cut first; "devboard updated to 1.6.0" first, after the board loaded a newer version, until the
-// read after the next); open, their In flight
-// beside their Queue, each ending at its own height (narrow: one over the other), named as the PR Watch cards above.
-// The Queue at "fit" shows as many items as the In flight card beside it is tall, less its title line, never fewer than
-// 4 (fit.ts; the maintainer, 2026-10-09: "why doesn't queue occupy maximum available height?"); narrow, 4.
+// read after the next); open, their lane (lanes.ts's TOOLS_LANE), as the lanes above: their In flight over their Queue,
+// each as wide as the fold (the maintainer, 2026-10-09: "you can move the queue for dev tools below the in flight dev
+// tools and get rid of the fit option, make it as any other queue").
 // All of it in one card ("would be nice to have the spoiler in a card"): a plain Card, not a BoardCard, so it lays no
 // hit layer over the cards inside it; its Stack's lies under them, for its border
+import type { RenderElement } from 'claude-code'
 import type { BoardData } from '../model.ts'
-import { besideRows } from '../fit.ts'
-import { asNode } from '../layout.ts'
+import { STAGE_WORDS, TOOLS_LANE, type LaneDef } from '../lanes.ts'
 import { LISTS } from '../lists.ts'
 import { Card, inside } from '../ui/Card.tsx'
-import { Beside, BoardLine, Stack } from '../ui/layers.tsx'
-import { type ListProps, type PickProps } from './QueueList.tsx'
-import { Tools } from './Tools.tsx'
-import { ToolsFlight } from './ToolsFlight.tsx'
+import { BoardLine, Stack } from '../ui/layers.tsx'
 
-type ToolsFoldProps = { data: BoardData; width: number; wide: boolean; open: boolean; onFold: () => void; list: Omit<ListProps, 'width'> & PickProps
-  updated?: string; onPause: () => void }
+// `lane` places a lane `width` wide, as the board places its own (Board.tsx)
+type ToolsFoldProps = { data: BoardData; width: number; open: boolean; onFold: () => void; updated?: string
+  lane: (l: LaneDef, width: number) => RenderElement[] }
 
-// What the tools item in flight is doing, in a word
-export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live', done: 'live' }
-
-export function ToolsFold({ data: d, width, wide, open, onFold, list, updated, onPause }: ToolsFoldProps) {
+export function ToolsFold({ data: d, width, open, onFold, updated, lane }: ToolsFoldProps) {
   const f = d.tools?.flight
   const waiting = LISTS.tools.items(d).filter((i) => !i.building).length
   const parked = d.tools?.waiting?.length || 0
@@ -38,21 +32,8 @@ export function ToolsFold({ data: d, width, wide, open, onFold, list, updated, o
     <Stack key="tools-all" width={width}>
       <Card key="tools-card" width={width}>
         {head}
-        {open ? body(d, iw, wide, list, onPause) : null}
+        {open ? lane(TOOLS_LANE, iw) : null}
       </Card>
     </Stack>
-  )
-}
-
-// Open: In flight beside the Queue, the Queue at "fit" as tall as In flight; narrow, one over the other
-function body(d: BoardData, iw: number, wide: boolean, list: ToolsFoldProps['list'], onPause: () => void) {
-  if (!wide) return [<ToolsFlight data={d} width={iw} onPause={onPause} />, <Tools data={d} width={iw} {...list} />]
-  const half = Math.floor((iw - 1) / 2)
-  const flight = <ToolsFlight data={d} width={half} onPause={onPause} />
-  return (
-    <Beside key="row-tools" gap={1}>
-      <Stack key="tools-left" width={half}>{flight}</Stack>
-      <Stack key="tools-right" width={iw - 1 - half}><Tools data={d} width={iw - 1 - half} fit={besideRows(asNode(flight))} {...list} /></Stack>
-    </Beside>
   )
 }

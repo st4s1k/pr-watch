@@ -10,23 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
-   bug)* On 2026-10-09 the ticket board's session (ticketboard 0.28.4) found that a Client hit layer over a tall card
-   scrolled partly out of view keeps its full height counted from the window's top: it reaches past the card's
-   bottom by the rows scrolled away and takes the hover and clicks of what lies below (their Refresh button under a
-   scrolled Stories card went dead; scrolled one row, the layer covered exactly one row below the card). devboard
-   lays the same layer (devboard/hooks/ui/layers.tsx HitLayer, block(), ListCard, Stack: top 0 over the whole
-   block) in a pane that scrolls (layout.ts wheel: `offset`, the pane's own scroll). Expected: each hit layer starts
-   at its block's first visible row: its Box's `top` = the pane's scroll offset minus the block's top, kept between
-   0 and the block's height (the pane hook redraws on every scroll, so the offset is current); nothing changes
-   unscrolled. Check with real clicks first, then after the fix (plugin tests press by key and never show it): tmux
-   new-session -d -s t -x 140 -y 50 -c <a scratch folder> "claude --plugin-dir <a copy of devboard>"; open the
-   board; wheel down $'\e[<65;X;YM' until In flight's top is out of view; hover $'\e[<35;X;YM' and click
-   $'\e[<0;X;YM' then $'\e[<0;X;Ym' on Bugs in flight's Pause and Watch, just under it; tmux capture-pane -p -e
-   shows a hovered button as \e[7m. Tests: block()'s layer top for a scroll offset inside, above and below the
-   block. create-mod's gotchas have the lesson (2026-10-09).
-
-2. **One In flight view and one queue view for build, bugs and tools; the tools' queue sits under their In flight.**
+1. **One In flight view and one queue view for build, bugs and tools; the tools' queue sits under their In flight.**
    *(M · polish)* On 2026-10-09, while "Each queue sits under its own In flight card" was in its check, the
    maintainer: "a main column with inflight, then queue below, then bugs in flight, then bugs queue, next to that main
    column is the side column with test jobs, usage, released, expanded to fit, waiting on the side occupies both
@@ -557,3 +541,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   flight, Queue, Bugs in flight, Bugs, then Tests job, Usage, Released and Waiting. preview.txt redrawn; README and
   specs/devboard.md say the new order (devboard 1.15.1). The board reloads by itself; nothing waits for the runners'
   restart.
+- **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** eb06e45:
+  With the dev board scrolled down, each card's click layer now starts at the card's first row in view, so a card partly
+  scrolled away no longer steals the hover and clicks of the rows under it (such as Pause and Watch under a tall In
+  flight card); unscrolled, nothing changes. The board sets this from the pane's own scroll each time it draws (new
+  hooks/ui/scrolled.ts), with tests for a scroll inside, above and below a card. Board version 1.15.2, live at
+  /reload-plugins. Not run here: the real-click check in tmux (a build may not start a tmux session).

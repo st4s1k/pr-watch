@@ -1747,7 +1747,8 @@ class Background(unittest.TestCase):
                       "printed>", prompt)
         self.assertIn(f"{here}/watch-prs.py release api 215 {session}. That tells pr-watch", prompt)
         self.assertIn(f"pr-watch's scripts, written exactly so in each call: {here}/watch-prs.py, "
-                      f"{here}/review-status.py and {here}/refs.py (the reference repos: only it).", prompt)
+                      f"{here}/review-status.py, {here}/refs.py (the reference repos: only it) and "
+                      f"{here}/jarentry.py <jar> [<entry>] (a file inside a dependency jar", prompt)
         self.assertIn(f"Write files only in {self.box.home}/tickets (the review record) and "
                       f"{self.box.state}/background/pr-watch-api-215 (the status file", prompt)
         self.assertEqual(run["args"][run["args"].index("--permission-mode") + 1], "dontAsk", "off the list: refused")

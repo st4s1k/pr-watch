@@ -203,7 +203,8 @@ call that is not one plain command is refused. So each call is one command with 
 $(...), VAR=value or a backslash before a space (quote that argument); git runs in this folder: no git -C (the \
 skill's "In a background session" has each step). Report a PR Watch problem you notice with {ctl} report.
 {why}
-pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs} (the reference repos: only it).
+pr-watch's scripts, written exactly so in each call: {watch}, {review_status}, {refs} (the reference repos: only it) \
+and {jar} <jar> [<entry>] (a file inside a dependency jar in ~/.m2/repository, as the version the service pins has it).
 Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
 nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them. Its \
@@ -222,7 +223,7 @@ ask questions. This window closes {stay} minutes after the release."""
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "threadreply.py", "selfmark.py",
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "jarentry.py", "config.sh", "threadreply.py", "selfmark.py",
              "localreview.py", "threadread.py", "settlefinding.py", "pr-watch-ctl.sh")   # pr-watch's own: no why
 
 
@@ -320,8 +321,7 @@ def tmux(*args, server=SERVER):
 
 
 def server_of(name):
-    """The server a session runs on: SERVER, OLD_SERVER (a version before SERVER started it there), or None when it
-    runs on neither."""
+    """The server a session runs on: SERVER, OLD_SERVER (a version before SERVER started it there), else None."""
     for server in (SERVER, OLD_SERVER):
         if tmux("has-session", "-t", f"={name}", server=server).returncode == 0:
             return server
@@ -803,9 +803,9 @@ def prompt_of(config, repo, number, session, own, here, flag=""):
     """The session's prompt, its scripts in `here`; flag: start-pass's (Review now's full review: bin/fullreview.py).
     A path with a space (the desktop app's) is quoted as in a shell, the scripts' as the list spells them (spelled()):
     a session that writes them as given is not refused."""
-    watch, review_status, refs_py, ctl = (shlex.quote(path) for path in jobfiles.scripts(here) + [jobfiles.ctl(here)])
+    watch, review_status, refs_py, jar, ctl = (shlex.quote(path) for path in jobfiles.scripts(here) + [jobfiles.ctl(here)])
     return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, flag=flag,
-                         name=session_name(repo["name"], number), repo=repo["name"], watch=watch,
+                         name=session_name(repo["name"], number), repo=repo["name"], watch=watch, jar=jar,
                          review_status=review_status, refs=refs_py, ctl=ctl, tickets=shlex.quote(config["tickets_dir"]),
                          own=shlex.quote(own), status=shlex.quote(own) + "/status", why=WHY_LINE,
                          limit=minutes(config, "session_minutes"), stay=minutes(config, "stay_open_minutes"))

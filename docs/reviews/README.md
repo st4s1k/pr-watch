@@ -160,8 +160,9 @@ that PR, with the claim and release steps and the session's id.
 **What it may do without asking.** `--allowedTools`, a fixed list:
 
 - The skill; reading files (Read, Grep, Glob); `gh`; `git`.
-- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`), `pr-watch-ctl.sh report` (only that one of
-  its commands: a PR Watch problem the review notices) and the skills' helpers (also written `~/.claude/skills/...`).
+- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`, `jarentry.py`: a file inside a dependency
+  jar in `~/.m2/repository`), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
+  notices) and the skills' helpers (also written `~/.claude/skills/...`).
 - Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
   folder.
 - While the skill runs, its own list (`allowed-tools` in `skills/pr-review/SKILL.md`) counts too, and so do the allow

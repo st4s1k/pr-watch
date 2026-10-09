@@ -80,6 +80,8 @@ TICKET_WHY = "to know what the PR must do"
 BOOK_WHY = "to keep the lock and the status current"
 LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
 MAX_ROWS = 15
+READS = ((r"\brefs\.py['\"]?\s+(?:sync|status|ls|show|grep|permalink)\b", "read the reference repos"),   # no why given
+         (r"\bjarentry\.py['\"]?\s", "read a file inside a dependency jar"))
 _TOPLEVEL = {}
 
 
@@ -217,9 +219,7 @@ def act(name, given, roots):
         return "check", "read the diff"
     if "gh pr checks" in command:
         return "check", "read the CI checks"
-    if re.search(r"\brefs\.py['\"]?\s+(?:sync|status|ls|show|grep|permalink)\b", command):
-        return "read", "read the reference repos"
-    return None
+    return next((("read", what) for pattern, what in READS if re.search(pattern, command)), None)
 
 
 def pass_start(calls, before):

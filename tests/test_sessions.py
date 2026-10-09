@@ -4231,7 +4231,7 @@ class NoSecondEntry(unittest.TestCase):
                       self.box.state_file("actions.log"))
 
     def test_an_edit_alone_queues_a_short_pass_and_a_push_into_it_makes_it_full(self):
-        """bin/selfdescribe.py: an edit of the title or description at the head reviewed queues a pass on the text
+        """bin/myprs/textpass.py: an edit of the title or description at the head reviewed queues a pass on the text
         alone (another edit keeps it short; its retry after a time limit too); a push into its entry, a full one."""
         self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 215]))
         os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
@@ -4565,7 +4565,7 @@ class SelfReviewRecord(unittest.TestCase):
         self.assertEqual([(f["id"], f.get("where")) for f in later["fixed"]], [("f1", "description"), ("f2", None)])
 
     def test_a_pass_on_the_text_alone_keeps_the_code_findings_and_adds_only_text_ones(self):
-        """bin/selfdescribe.py: the code was not read again, so its findings stay as they are (a mark, "fixed
+        """bin/myprs/textpass.py: the code was not read again, so its findings stay as they are (a mark, "fixed
         locally" too, and the work read before the push); only the text's are named again, fixed or new."""
         import selfreview
         old = {"head": "a" * 40, "local": {"patch": "p1"}, "summary": "the retry never stops", "findings": [
@@ -4591,12 +4591,12 @@ class SelfReviewRecord(unittest.TestCase):
         self.assertEqual([item["id"] for item in full["fixed"]], ["f1", "f3", "f4"], "a full pass reads them all")
 
     def test_a_pass_on_the_text_alone_needs_the_head_reviewed_and_says_so_in_its_prompt(self):
-        import selfdescribe
+        from myprs import api as myprs
         import selfreview
         record = {"head": "a" * 40}
-        self.assertIsNone(selfdescribe.refusal(record, {"headRefOid": "a" * 40}))
-        self.assertIn("the head moved from aaaaaaa to bbbbbbb", selfdescribe.refusal(record, {"headRefOid": "b" * 40}))
-        self.assertIn("never reviewed in private", selfdescribe.refusal({}, {"headRefOid": "a" * 40}))
+        self.assertIsNone(myprs.text_refusal(record, {"headRefOid": "a" * 40}))
+        self.assertIn("the head moved from aaaaaaa to bbbbbbb", myprs.text_refusal(record, {"headRefOid": "b" * 40}))
+        self.assertIn("never reviewed in private", myprs.text_refusal({}, {"headRefOid": "a" * 40}))
         config = {"state_dir": "/tmp/state"}
         short, full = (selfreview.prompt(config, self.REPO, 5, "s1", "pr-watch-api-5", 30, 30, "/h", kind)
                        for kind in ("description", "full"))
@@ -4606,7 +4606,7 @@ class SelfReviewRecord(unittest.TestCase):
         self.assertTrue(full.startswith("Review your own PR 5 of acme/api "))
         self.assertIn("Start the pass in one call: /h/watch-prs.py self-start api 5 s1 --text (it prints", short)
         self.assertIn("Start the pass in one call: /h/watch-prs.py self-start api 5 s1 (it prints", full)
-        lines = selfdescribe.start_lines({"head": "a" * 40, "findings": [
+        lines = myprs.text_lines({"head": "a" * 40, "findings": [
             {"id": "f1", "file": "a.py", "line": 1, "problem": "one"}, {"id": "f2", "where": "title", "problem": "two"}]},
             {"title": "Retry", "body": "Fixes ABC-1.\r\nTests: test_limit."}, lambda item: f"  {item['id']}")
         self.assertEqual(lines, ["title: Retry", "description:\nFixes ABC-1.\nTests: test_limit.",
@@ -4669,7 +4669,7 @@ class SelfReviewRecord(unittest.TestCase):
         said, record = review()
         self.assertIn("ticket: ABC-7 (named in the title)", said)
         self.assertIn("ticket's text: ~/.claude/skills/jira-ticket/jira-fetch.sh ABC-7 prints it", said,
-                      "the first review fetches the ticket and its parent (bin/selfcriteria.py)")
+                      "the first review fetches the ticket and its parent (bin/myprs/criteria.py)")
         self.assertNotIn("noTicket", record)
         self.assertEqual(record["ticket"], "ABC-7", "the key its table is of")
 

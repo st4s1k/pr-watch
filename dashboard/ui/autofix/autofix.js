@@ -1,6 +1,6 @@
 // ---------- Auto-fix: each PR's own Auto-fix on its My PRs card, while Fix (auto_fix.on) is on in the flow ----------
 // Fix, in My PRs' flow (ui/mineflow/), sends nothing by itself: on, each My PRs card with open findings (or its own
-// on) gets its own Auto-fix switch (bin/autofix.py, off by default). A PR's Auto-fix on sends its open findings to its ticket's Claude
+// on) gets its own Auto-fix switch (bin/myprs/, off by default). A PR's Auto-fix on sends its open findings to its ticket's Claude
 // session now (bin/ticketsession.py), then each new wave by itself, to fix them, run the repo's tests and stage the change; off stops
 // that, so you read a wave and mark what you do not want first. Beside it, while it is on, Auto-push
 // (bin/pushfixes.py, on by default): once every finding is settled the session is told to push them in the PR's one

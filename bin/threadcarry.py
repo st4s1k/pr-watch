@@ -2,7 +2,7 @@
 """pr-watch carries each PR's threads (bin/thread/) to the side it is for, so no side watches anything: what your
 session says (bin/threadreply.py) goes to the review (bin/threadreview.py), and what the review says, a private review's
 result and a mark you set on the card go to the PR's ticket's Claude session through Claude Code's messaging
-(bin/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/autofix.py): the open findings when a session is
+(bin/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/myprs/): the open findings when a session is
 first told (or you turn it on), then each new message. Off: only the findings you send from the card (Send to my
 session) and the review's answers to what your session said. The one told is the session of the PR's ticket, the
 same for all its PRs (bin/ticketsession.py); the review's answer to a reply goes back to the session that sent it
@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import answerclock  # noqa: E402
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
 import claimwait  # noqa: E402
 import devstart  # noqa: E402
@@ -95,17 +95,17 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
         said += checktell.again(config, now)              # a flaky check re-run that failed again: to your side
         said += answerclock.due(config, now)              # no answer in 10 min: a nudge; in 20: red, a notification
         said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
-        for key in autofix.read(config):                  # all settled: your side is told to push them
+        for key in myprs.auto_fixes(config):              # all settled: your side is told to push them
             pushfixes.offer(config, *thread.pr_of(key), now)
         teamcarry.due(config, now, takes)                 # a teammate's new comment: to your side, Auto-fix on
-        fixing, tells, threads = autofix.read(config), devtell.read(config), thread.read(config["state_dir"])
+        fixing, tells, threads = myprs.auto_fixes(config), devtell.read(config), thread.read(config["state_dir"])
         for key in keys(config, fixing, tells):
             repo_name, number = thread.pr_of(key)
             entry, tell = threads.get(key) or {}, tells.get(key) or {}
             if repo_name is None or not claimable(entry, now):
                 continue
             tell = retried(config, repo_name, number, tell, sessions)
-            auto = autofix.active(config, repo_name, number, fixing)
+            auto = myprs.auto_fix_on(config, repo_name, number, fixing)
             to_review = (thread.due(entry, thread.REVIEW)[0]   # or what a window owed when it ended
                          or reviewowes.unheard(config, repo_name, number, entry, now)) \
                 and not threadreview.busy(config, repo_name, number)
@@ -168,7 +168,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
 
 def switches(config, repo_name, number):
     """(the PR's Auto-fix on, your session pushes the settled fixes itself: its Auto-push on too)."""
-    auto = autofix.active(config, repo_name, number)
+    auto = myprs.auto_fix_on(config, repo_name, number)
     return auto, auto and pushfixes.active(config, repo_name, number)
 
 
@@ -308,7 +308,7 @@ def reviewed(config, repo_name, number, record, now=None):
     what is new, fixed and still open, by id (the new ones in its words). Never raises: the review is recorded
     already, and its pass must end."""
     try:
-        if not autofix.active(config, repo_name, number):
+        if not myprs.auto_fix_on(config, repo_name, number):
             return
         findings = findingwords.open_findings(record)
         new = [item for item in findings if item.get("since") == "new"]
@@ -331,7 +331,7 @@ def reviewed(config, repo_name, number, record, now=None):
 def marked(config, repo_name, number, finding, mark, now=None):
     """A mark you set on the card is final: with the PR's Auto-fix on, your side hears it (the review's command refuses
     to change it)."""
-    if not autofix.active(config, repo_name, number):
+    if not myprs.auto_fix_on(config, repo_name, number):
         return
     text = f"{finding} marked {mark} on the card by the person: final" if mark else \
         f"{finding} open again, set on the card"
@@ -358,15 +358,15 @@ def forget(config, repos):
     well (repos: the last read's, each with "mine"). Returns what to log."""
     read = {repo["name"]: {pr["number"] for pr in repo.get("mine") or []} for repo in repos
             if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo}
-    kept = set(thread.read(config["state_dir"])) | set(settle.read(config["state_dir"])) | set(autofix.read(config)) \
-        | set(devtell.read(config)) | set(fixpush.read(config["state_dir"]))
+    kept = set(thread.read(config["state_dir"])) | set(settle.read(config["state_dir"])) \
+        | set(myprs.auto_fixes(config)) | set(devtell.read(config)) | set(fixpush.read(config["state_dir"]))
     gone = sorted(key for key, (repo_name, number) in ((key, thread.pr_of(key)) for key in kept)
                   if repo_name in read and number not in read[repo_name])
     if not gone:
         return []
     thread.drop(config["state_dir"], gone)
     settle.drop(config["state_dir"], gone)
-    autofix.drop(config, gone)
+    myprs.drop_auto_fixes(config, gone)
     devtell.drop(config, gone)
     ticketsession.drop(config, gone)
     devstart.drop(config, gone)

@@ -101,7 +101,7 @@ from core.files import sweep_temp, write_json, write_text  # noqa: E402,F401
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
                          gh_text, give_up, out_of_reach, reach)
 from core.host import Host  # noqa: E402
-from core.log import log_action, one_line  # noqa: E402,F401
+from core.log import SETTINGS_LOG, log_action, one_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
                              is_lock)
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
@@ -1562,9 +1562,6 @@ def describe(text, source="event"):
 
 ACTIVITY_KINDS = ("guard", "review", "update", "config")   # the Activity panel's filter; guard: the old Stale-main
                                                        # guard's lines, and the release of its holds after the update
-SETTINGS_LOG = "settings.log"                          # one line per save of config.json that changed something,
-                                                       # and per other change of this install: a team preset, an
-                                                       # import, the watcher moved here (SETTINGS_LINES)
 SETTINGS_LINES = ("team preset", "settings imported from ", "watcher moved here from ")
 LINK_AT_END = re.compile(r" · (https?://\S+)$")         # what the watcher posted or dismissed, when GitHub names it:
                                                        # "... · https://github.com/acme/api/pull/7#pullrequestreview-9"

@@ -14,7 +14,7 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import answerclock  # noqa: E402
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
 import devsession  # noqa: E402
 import devstart  # noqa: E402
@@ -74,7 +74,7 @@ def of(config, repo_name, number, review, listed, now=None):
     """The card's threads, or None when there is nothing to show: {"threads": replies(), "waiting": {id:
     {since, why}}, "told": {id: when}, "tell": the telling line}. listed(): Claude Code's session list, read once for
     all cards and only when a card needs it."""
-    entry, auto = thread.of(config["state_dir"], repo_name, number), autofix.active(config, repo_name, number)
+    entry, auto = thread.of(config["state_dir"], repo_name, number), myprs.auto_fix_on(config, repo_name, number)
     settled = settle.of(config["state_dir"], repo_name, number)
     quiet = settle.quiet((review or {}).get("findings"), settled)
     unanswered = {key: at for key, at in thread.unanswered(entry).items() if key not in quiet} if auto else {}

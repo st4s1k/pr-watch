@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Move-out: my PRs into a plugin.
+Next: Move-out, part 2: my PRs' private review record and its carry over a rebase, into bin/myprs/
 Next bug: A rule's word pickers open their list as wide as the widest name in it.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -152,6 +152,12 @@ item says its size and kind after its title; a new item goes in by the same rule
    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
+   Built in 4 parts, into `bin/myprs/`: 1 the red line, the ticket's criteria, the text pass and Auto-fix; 2 the
+   private review's record (selfreview.py, selfcarry.py); 3 its passes (selfstart.py, selfrecheck.py, passfound.py,
+   localreview.py); 4 the My PRs card (dashboard/mine.py), through the host's card point. What a part needs of the
+   top comes in as an argument, through the host, or moves to core.
+   Part 1 built 2026-10-09: behind.py, criteria.py, textpass.py and autofix.py moved in, with the api, README and
+   tests.
 
 2. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve

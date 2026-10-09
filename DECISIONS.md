@@ -577,7 +577,7 @@ shipped is in `CHANGELOG.md`.
   then "ok" to "thread", GitHub's own word (a review thread), and Slack's.
 - **Auto-fix is per PR: a switch on each My PRs card with open findings (or with its own on, to turn it off), shown
   while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both off by default.** `auto_fix.on` is Enable
-  Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/autofix.py; each flip a
+  Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/myprs/autofix.py; each flip a
   settings.log line) turned on sends that PR's open findings (none marked Done, Not relevant, Left as is or fixed
   locally) to the session on the PR's branch at once (below; while its review runs, or with nothing open, only the
   switch moves), then each new wave of that PR by itself; the card's status line says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session

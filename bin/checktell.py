@@ -26,7 +26,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -92,7 +92,7 @@ def found(config, repo, number, head, read, now=None, rerun_it=None):
     """The pass's end for your PR: with its Auto-fix on, each check it read (read: {name: {verdict, details}}) re-run
     once when flaky, else told to your side. Returns (what to log, True when a re-run went to GitHub)."""
     state_dir, now = config["state_dir"], now or prwatch.clock()
-    if not autofix.active(config, repo["name"], number):
+    if not myprs.auto_fix_on(config, repo["name"], number):
         return [], False
     kept = failingchecks.of(state_dir, repo["name"], number)
     failing = {check.get("name"): check for check in kept.get("failing") or []}
@@ -123,7 +123,7 @@ def again(config, now):
     said = []
     for repo in config.get("repos") or []:
         for key, kept in failingchecks.read(config["state_dir"], repo["name"]).items():
-            if not key.isdigit() or not kept.get("mine") or not autofix.active(config, repo["name"], int(key)):
+            if not key.isdigit() or not kept.get("mine") or not myprs.auto_fix_on(config, repo["name"], int(key)):
                 continue
             failing, found = {check.get("name"): check for check in kept.get("failing") or []}, kept.get("found") or {}
             reruns = dict(kept.get("reruns") or {})

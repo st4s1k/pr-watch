@@ -31,7 +31,7 @@ def rebased(result, head):
 
 def behind(pr):
     """How many of its base's commits the head lacks (main's, for a PR into main), from the compare the check kept
-    with the card (bin/behind.py compared(): {"tip", "behind", "base"}); None when the check has no compare of it."""
+    with the card (myprs.compared(): {"tip", "behind", "base"}); None when the check has no compare of it."""
     count = (pr.get("compared") or {}).get("behind")
     return count if isinstance(count, int) else None
 

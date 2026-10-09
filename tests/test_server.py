@@ -68,7 +68,8 @@ class Client:
 
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
-KINDS = ("full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel")   # Model per review
+KINDS = ("full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel",
+         "implementing")                       # Model per review
 MODELS_BY_DEFAULT = {kind: {"model": "sonnet" if kind == "mine_recheck" else "opus", "effort": "default"} for kind in KINDS}
 
 

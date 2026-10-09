@@ -4,10 +4,11 @@
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
 // and adds them, as a terminal adds xterm.js. Each open asks for the tickets with a read of Jira when the kept one is
 // 5 min old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
-// /api/tickets). The page's renderPrs calls place() on every draw.
+// /api/tickets). Start and Build it post to /api/tickets/start or /build; the answer they give is drawn. The page's
+// renderPrs calls place() on every draw.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
-  let code = null, answer = null, failed = false, askedAt = 0, asking = false, box = null;
+  let code = null, answer = null, failed = false, askedAt = 0, asking = false, box = null, actedAt = 0;
 
   const load = () => code || (code = api.get("/api/later", {name: "mytickets"}).then(({css, js}) => {
     if (!js) throw new Error("no part");
@@ -21,16 +22,23 @@ const ticketTab = (() => {
       box.innerHTML = `<div class="empty">${failed ? "My tickets did not load. It tries again in a minute." : "Reading your tickets…"}</div>`;
       return;
     }
-    myTickets.draw(box, {answer, onSettings: () => { location.hash = SETTINGS; }});
+    myTickets.draw(box, {answer, onSettings: () => { location.hash = SETTINGS; }, onAct: act});
+  }
+
+  async function act(key, which) {                      // {ok, message}, its answer drawn
+    const got = await api.post(`/api/tickets/${which}`, {key});
+    if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
+    return got;
   }
 
   async function ask(fresh) {                           // fresh: the tab opened, Jira read first when it is due
     if (asking) return;
-    asking = true; askedAt = Date.now();
+    asking = true; const sent = askedAt = Date.now();
     try {
       const [, got] = await Promise.all([load(), fresh ? api.post("/api/tickets/read") : api.get("/api/tickets")]);
       if (!got || !Array.isArray(got.groups)) throw new Error((got && got.message) || "no answer");
-      answer = got; failed = false;
+      if (sent > actedAt) answer = got;                  // else a press's newer answer stays
+      failed = false;
     } catch (e) { failed = !answer; }                    // the last answer stays; none yet: says so, and asks again
     asking = false; draw();
   }

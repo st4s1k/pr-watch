@@ -1501,9 +1501,12 @@ shipped is in `CHANGELOG.md`.
   waits for its end, and one stopped meanwhile starts none (`dashboard/newcode.py`, Restart), so it never starts on
   files still being replaced nor cuts off a re-apply that runs in it. A server on older code also restarts at its next
   request (any request) and at its own loop's turn (15 s). The review timer starts again on new code, in its place
-  (exec), before its next turn (`codeswap.turns`).
+  (exec), before its next turn (`codeswap.turns`). The watcher's start whose update swapped the code skips its skill
+  step (`bin/skilltalk.py`): the next start runs it on the new code. A skill clash is marked asked before its
+  message goes, so a failure after the send never sends it twice.
   Why: 2026-10-07, after the update to v1.91.4 a process on the old code failed two minutes later on a module the
-  release had renamed: "background failed: No module named 'talkcarry'".
+  release had renamed: "background failed: No module named 'talkcarry'". Then the new skill step met the old
+  messenger in the start that installed it, and failed after its message went (`messenger.MISSED`).
 - **With auto-update on, a new release is never announced as "Update available"; one that waits says why.** The
   automatic update sends the one notification (updated, or refused and why). One that cannot install now (a review
   runs, a download that failed its checks) says why on Update's tooltip and dialog with its next try, writes one

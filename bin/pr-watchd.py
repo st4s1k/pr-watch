@@ -46,7 +46,8 @@ Each cycle, for each repo, each open PR into the default branch that is not the 
    ("Update available: v1.2.0") and one line in events.log. A failing fetch is recorded (update.json, errors.log),
    tried again after 30 min at most, and never stops the PR checks. Manual stops the PR checks, never this step: a
    start Check now did not ask for runs step 3 alone. A pause an older version left counts as Manual. Then each
-   skill edit that clashes with an update moves one step on (bin/skilltalk.py).
+   skill edit that clashes with an update moves one step on (bin/skilltalk.py); after an update swapped the code,
+   at the next start: a new module never meets the old ones this one loaded (codeswap).
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
@@ -500,7 +501,7 @@ def main():
                 if not dry_run:                        # after this end, not at the next tick
                     mark(prwatch.DONE_FILE, prwatch.clock().strftime(prwatch.STAMP))
     check_for_update()                                 # the check's lock let go: an update it starts swaps the code
-    if not dry_run:
+    if not dry_run and not codeswap.change():          # an update swapped the code: the next start, on the new code
         import skilltalk                               # loaded only by this step
         skilltalk.follow(CONFIG)
     if not dry_run and check_now():

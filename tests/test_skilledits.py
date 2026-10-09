@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from contextlib import redirect_stdout
 from datetime import timedelta
@@ -371,6 +372,16 @@ class Clash(Skills):
         clash = self.follow(NOW + timedelta(minutes=1))
         self.assertEqual((clash["status"], clash["why"]), ("waits", "notes asks you: mine is the newer rule"))
 
+    def test_a_step_that_fails_after_the_message_went_never_sends_it_again(self):
+        """The new skilltalk met the messenger loaded before an update: no messenger.MISSED, after the send."""
+        self.edited_by("notes")
+        with mock.patch.object(skilltalk, "messenger", types.SimpleNamespace()):
+            skilltalk.follow(self.config, NOW, sessions=self.live(), send=self.send)
+        self.assertIn("not followed", self.actions())
+        clash = self.follow(NOW + timedelta(minutes=5))
+        self.assertEqual((len(self.sent), clash["status"]), (1, "asked"), "one message, asked")
+        self.assertTrue(os.path.isfile(clash["channel"]))
+
     def test_a_clash_that_fails_does_not_stop_the_others(self):
         self.edit("x.sh", "echo one\n", "echo mine\n")
         self.change_release("x.sh", "echo one\n", "echo the release\n")
@@ -395,6 +406,8 @@ class Clash(Skills):
         self.assertEqual(len(self.said()), 2, "said once")
 
     def test_the_watcher_carries_the_clashes_after_the_update_step(self):
+        """On the code it started on: after an update swapped the code, skilltalk is loaded at the next start, never
+        new next to the old modules this start loaded (codeswap.change() guards the import)."""
         import ast
         with open(os.path.join(REPO, "bin", "pr-watchd.py")) as source:
             tree = ast.parse(source.read())
@@ -402,7 +415,10 @@ class Clash(Skills):
         found = sorted((node for node in ast.walk(main) if isinstance(node, ast.Call)), key=lambda node: node.lineno)
         calls = [ast.unparse(node.func) for node in found]
         self.assertIn("skilltalk.follow", calls)
-        self.assertLess(calls.index("check_for_update"), calls.index("skilltalk.follow"))
+        [step] = [node for node in ast.walk(main) if isinstance(node, ast.If) and any(
+            isinstance(line, ast.Import) and [alias.name for alias in line.names] == ["skilltalk"] for line in node.body)]
+        self.assertIn("codeswap.change()", ast.unparse(step.test))
+        self.assertLess(calls.index("check_for_update"), calls.index("codeswap.change"))
 
     def test_a_notification_outside_the_hours_waits_for_a_later_start(self):
         self.edited_by("notes")

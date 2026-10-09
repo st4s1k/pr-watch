@@ -3,19 +3,20 @@ means, and its default, in that order (DECISIONS: "Every option says what it giv
 One row per switch; dashboard/pages.py puts words() into the page, ui/switchhelp/ shows it on hover, focus or a tap.
 Settings keeps its own help line under each field and shows no circle.
 
-A row's default is a config key read from prwatch's defaults, so the words follow a changed default, or True/False
-for a switch kept outside them: a repo's two switches are on unless turned off there (bin/switches.py), a PR's own
-Auto-fix is off until you turn it on (bin/myprs/autofix.py), its Auto-push on until you turn it off
-(bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own).
+A row's default is a config key read from config.json's defaults (defaults.py), so the words follow a changed
+default, or True/False for a switch kept outside them: a repo's two switches are on unless turned off there
+(switches.py), a PR's own Auto-fix is off until you turn it on (bin/myprs/autofix.py), its Auto-push on until you
+turn it off (bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".
 """
-import os
+from __future__ import annotations
+
 import sys
+from typing import Any, Dict, Union
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import prwatch  # noqa: E402
+from settings.defaults import AUTO_DEFAULTS, DEFAULTS  # noqa: E402
 
 # (id the page asks for, the switch's name, its default: a config key or True/False, on, off)
 SWITCHES = (
@@ -64,22 +65,22 @@ SWITCHES = (
 )
 
 
-def default_of(default):
-    """A row's default as True or False: a config key ("auto_review.enabled") read from prwatch's defaults, or the
-    row's own value."""
+def default_of(default: Union[str, bool]) -> bool:
+    """A row's default as True or False: a config key ("auto_review.enabled") read from config.json's defaults, or
+    the row's own value."""
     if isinstance(default, bool):
         return default
-    value = dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS)
+    value: Any = dict(DEFAULTS, auto_review=AUTO_DEFAULTS)
     for part in default.split("."):
         value = value[part]
     return value is True
 
 
-def text(on, off, default):
+def text(on: str, off: str, default: Union[str, bool]) -> str:
     """The tooltip's three lines."""
     return f"On: {on}\nOff: {off}\n{'On' if default_of(default) else 'Off'} by default."
 
 
-def words():
+def words() -> Dict[str, Dict[str, str]]:
     """{id: {"name", "text"}} for the page: every switch's name and its tooltip."""
     return {key: {"name": name, "text": text(on, off, default)} for key, name, default, on, off in SWITCHES}

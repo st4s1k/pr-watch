@@ -2,9 +2,12 @@
 set-auto-rebase, set-auto-fix, set-auto-push, set-auto-merge, set-mine-review): Automatic review, everywhere or for
 one repo, and Auto-rebase, Auto-fix, Auto-push, Merge (bin/automerge/) and My PRs' Auto review (bin/minereview.py),
 everywhere only. A repo's switch is on unless turned off there: on is not written."""
+from __future__ import annotations
+
+from typing import Any, Dict, Optional
 
 
-def repo_review(entry, on):
+def repo_review(entry: Dict[str, Any], on: bool) -> None:
     if on:
         entry.pop("auto_review", None)
     else:
@@ -33,7 +36,7 @@ PAGE_NAMES = {"auto-review": "Automatic review", "notify": "Notifications", "aut
               "auto-fix": "Auto-fix", "auto-push": "Auto-push", "auto-merge": "Merge", "mine-review": "My PRs Auto review"}
 
 
-def put(raw, key, value):
+def put(raw: Dict[str, Any], key: str, value: Any) -> None:
     """Sets the dotted `key` ("auto_review.mine.on") in raw, a dict made on the way where there is none."""
     *parents, last = key.split(".")
     for part in parents:
@@ -42,7 +45,7 @@ def put(raw, key, value):
     raw[last] = value
 
 
-def flip(raw, action, on, name=None):
+def flip(raw: Dict[str, Any], action: str, on: bool, name: Optional[str] = None) -> str:
     """Sets the switch in raw (config.json as read) and returns the line to print; an unknown repo exits."""
     key, words, setter, more = SWITCHES[action]
     if name is None:

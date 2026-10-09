@@ -14,7 +14,7 @@ As a command (used by the shell scripts):
     prwatch.py folders                   each repo a Claude session may sit in: <name> <tab> <folder>, one per line
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
-    prwatch.py set-auto-rebase|-fix|-push|-merge <true|false>   My PRs' switches (bin/switches.py), for every repo
+    prwatch.py set-auto-rebase|-fix|-push|-merge <true|false>   My PRs' switches (bin/settings/), for every repo
     prwatch.py set-mine-review <true|false>   My PRs' Auto review on/off: private reviews by themselves (minereview.py)
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
@@ -101,14 +101,15 @@ from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_tex
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
                          gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach, remote_address)
 from core.host import Host  # noqa: E402
-from core.installed import APP, APP_PART, REPO_DIR, app_of  # noqa: E402,F401
+from core.installed import APP, APP_PART, APP_SUPPORT, REPO_DIR, app_of  # noqa: E402,F401
 from core.log import SETTINGS_LOG, log_action, one_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
                              is_lock)
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
-from prsettings import (EVERYONE_LEVELS, LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
-                        ASKED, SWITCH_WORDS, anyone_on, auto_off, pr_settings, rule_rank, rule_repo)
-import switches  # noqa: E402
+from settings.api import (ASKED, AT_ONCE_MOST, AT_ONCE_QUEUES, AUTO_DEFAULTS, DEFAULTS, HOURS_RULE,  # noqa: E402,F401
+                          LEVEL_NAMES, RULE_KEYS, RULE_SWITCHES, SETUP_HINT, SWITCH_WORDS, anyone_on, auto_off,
+                          config_path, hhmm, hours_moved, hours_of, hours_on, pr_settings, read_raw, repo_entry)
+import settings.api as settings_api  # noqa: E402
 import automerge.api as automerge_api, errors.api as errors_api, pulse.api as pulse_api, tickets.api as tickets_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
@@ -131,50 +132,9 @@ def gh_writes(command):
     return bool(GH_FIELDS.search(command)) and not re.search(r"(?:-X|--method)\s*GET\b", command)
 
 
-APP_SUPPORT = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "PR Watch")
-DEFAULTS = {
-    "title": "PR watch",
-    "github_host": "github.com",
-    "me": "",
-    "state_dir": "~/Library/Application Support/PR Watch/state" if APP else "~/.pr-watch",
-    "check_interval": 60,
-    "working_hours": {"on": False, "from": "08:00", "to": "19:00"},   # off: always working
-    "after_hours_interval": 3600,
-    "notifications": True,
-    "label": "local.pr-watch",
-    "jira_site": "", "jira_team": "",
-    "tickets_dir": "~/tickets",
-    "reference_repos": [],
-    "approval_skip_checks": [],
-    "update_check_interval": 21600, "update_branch": "",
-    "auto_update": False, "update_beta": False,         # update_beta: pre-releases too (Beta updates, bin/updates/)
-    "update_show_whats_new": True,                      # What's new opens by itself after an update
-    "session_list": False,
-    "merged_keep": 86400,                               # s a merged PR stays on the page; 0: none (bin/merged/)
-    "phone_access": False,                              # Open on your phone, on the same Wi-Fi (phone.py)
-    "auto_review": {},
-    "errors": {},
-    "repos": [],
-    "review_level": "full",                             # what a review may do: EVERYONE_LEVELS; rules: LEVELS
-    "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
-    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (conflictpass.py)
-    "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)
-    "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
-    "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
-    "auto_rebase": {"on": False}, "auto_fix": {"on": False}, "auto_push": {"on": True},   # My PRs' title switches
-}
-AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
-                 "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "",
-                 "effort": "", "at_once": {"prs": 1, "mine": 1},   # model, effort: "": Claude Code's
-                 "mine": {"on": True}, "when_busy": "ask"}   # My PRs' Auto review (bin/minereview.py); bin/busyfront.py
-AT_ONCE_MOST = 8                                       # auto_review.at_once: passes at once per queue, 1 to this
-AT_ONCE_QUEUES = {"prs": "PR reviews", "mine": "My PRs"}   # prs: other people's PRs; mine: your private reviews
 AT_ONCE_FILE = "at-once.json"                          # in the state folder: when a raise asks again (raise_quiet)
 AT_ONCE_QUIET = (1, 7, 28)                             # days a raise asks nothing after the 1st, 2nd, 3rd+ OK
-HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
-HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
 LINES = re.compile(r"\((\d+) lines?\)")
-PATH_KEYS = ("state_dir", "tickets_dir")
 GUARD = "Stale-main guard"                             # the source of the old guard's records in errors.log
 STALE_MAIN = "stale main"                              # the repos' own check (a workflow's commit status), any case
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
@@ -225,173 +185,6 @@ def stale_main_of(rollup):
         return {"state": state, "text": (item.get("description") or "")[:200] or None,
                 "at": item.get("startedAt") or item.get("completedAt") or item.get("createdAt")}
     return None
-
-
-def config_path():
-    default = os.path.join(APP_SUPPORT if APP else REPO_DIR, "config.json")
-    return os.path.expanduser(os.environ.get("PR_WATCH_CONFIG") or default)
-
-
-SETUP_HINT = ("open PR Watch: its setup page writes it" if APP else
-              "double-click \"Install PR Watch.command\", or ./install.sh in a terminal")
-
-
-def load(allow_missing=False):
-    """The config with defaults filled in. allow_missing: no config file yet (the setup wizard) gives the defaults.
-    One that does not parse raises, except under PR_WATCH_ANY_CONFIG=1 (uninstall.sh: it must stop everything all
-    the same), which gives last_good()."""
-    path = config_path()
-    try:
-        with open(path) as source:
-            raw = json.load(source)
-    except OSError:
-        if not allow_missing:
-            sys.exit(f"pr-watch: no config at {path}. Run the setup: {SETUP_HINT}.")
-        raw = {}
-    except ValueError:
-        if os.environ.get("PR_WATCH_ANY_CONFIG") != "1":
-            raise
-        return last_good()
-    if not isinstance(raw, dict) and os.environ.get("PR_WATCH_ANY_CONFIG") == "1":
-        return last_good()
-    return expand(raw)
-
-
-def last_good():
-    """The settings to go on with while config.json does not read (a typo by hand): the version before the last
-    save (config.json.bak) when it reads, else the defaults. Its label and state folder are the ones most likely in
-    use. Never raises."""
-    try:
-        with open(config_path() + ".bak") as source:
-            raw = json.load(source)
-        if isinstance(raw, dict):
-            return expand(raw)
-    except Exception:
-        pass
-    return expand({})
-
-
-def settings_or_defaults():
-    """The config, or last_good() when config.json cannot be read (reporting that must still work)."""
-    try:
-        return load(allow_missing=True)
-    except Exception:
-        return last_good()
-
-
-def config_broken():
-    """What keeps config.json from being read, in one line ("config.json does not parse: line 12: Expecting ','
-    delimiter"); None when it reads, or when there is none yet."""
-    try:
-        raw = read_raw()
-    except FileNotFoundError:
-        return None
-    except json.JSONDecodeError as failure:
-        return f"config.json does not parse: line {failure.lineno}: {failure.msg}"
-    except (OSError, ValueError) as failure:
-        return f"config.json cannot be read: {one_line(failure, 160)}"
-    if not isinstance(raw, dict):
-        return "config.json is not a JSON object"
-    try:
-        expand(raw)
-    except Exception as failure:                        # a shape Settings never writes
-        return f"config.json cannot be read: {one_line(failure, 160)}"
-    return None
-
-
-def expand(raw):
-    """A raw config (as saved) with the defaults filled in, paths expanded and every repo entry complete. A key left
-    out, null or empty takes its default, as in the dashboard's Settings."""
-    raw = {key: value for key, value in raw.items() if not key.startswith("_")   # "_help" and friends
-           and value not in (None, "")}
-    config = dict(DEFAULTS, **raw)
-    for key in PATH_KEYS:
-        config[key] = os.path.expanduser(config[key])
-    config["reference_repos"] = [os.path.expanduser(path) for path in config["reference_repos"]]
-    review = {key: value for key, value in (config["auto_review"] or {}).items()
-              if value is not None and key != "hours"}  # the working hours before they were the whole checker's
-    config["auto_review"] = dict(AUTO_DEFAULTS, **review)
-    config["working_hours"] = dict({end: hhmm(hours_of(raw).get(end)) or DEFAULTS["working_hours"][end]
-                                    for end in ("from", "to")}, on=hours_on(raw))
-    for key, defaults in HOST.settings().items():      # each feature's block: its defaults filled in
-        given = config.get(key) if isinstance(config.get(key), dict) else {}
-        config[key] = dict(defaults, **{name: value for name, value in given.items() if value not in (None, "")})
-    config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
-    rebasing = config["auto_rebase"] if isinstance(config["auto_rebase"], dict) else {}
-    config["auto_rebase"] = {"on": rebasing.get("on") is True}
-    return config
-
-
-def reread(config, repo=None):
-    """`config` with its switches read again from config.json, as they are now: a check takes a while, and a switch
-    may have changed since `config` was read. Only the switches: automatic review's settings, Auto-rebase, Merge, the working hours,
-    the review level, Approve by itself, the groups and the rules, and each repo's Auto review and Auto-rebase check (a repo no longer there is left out); the rest (the state folder, a repo's names)
-    stays as the cycle began with it. As it was when config.json does not read (gone, half written). With repo:
-    (config, that repo's entry, by its name, or None when it is no longer watched)."""
-    try:
-        now = load()
-    except (SystemExit, Exception):
-        now = config
-    switches = {entry["name"]: entry.get("auto_review", True) for entry in now["repos"]}
-    own = {entry["name"]: {key: entry.get(key) for key in RULE_KEYS + ("auto_rebase",)} for entry in now["repos"]}
-    fresh = dict(config, auto_review=now["auto_review"], working_hours=now["working_hours"], auto_rebase=now["auto_rebase"],
-                 **{key: now.get(key) for key in RULE_KEYS + ("groups", "rules", "auto_merge")},
-                 repos=[dict(entry, auto_review=switches[entry["name"]], **own[entry["name"]])
-                        for entry in config["repos"] if entry["name"] in switches])
-    if repo is None:
-        return fresh
-    return fresh, next((entry for entry in fresh["repos"] if entry["name"] == repo["name"]), None)
-
-
-def hours_of(raw):
-    """The working hours as saved: "working_hours", or from a config before it, "auto_review.hours" ({} for none)."""
-    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
-    for hours in (raw.get("working_hours"), review.get("hours")):
-        if isinstance(hours, dict) and hours:
-            return hours
-    return {}
-
-
-def hours_on(raw):
-    """Whether the working hours are on: their "on" as saved; without one, on when hours are saved (a config from
-    before the switch keeps working as it did), else off (a new install: always working)."""
-    hours = hours_of(raw)
-    return hours["on"] if isinstance(hours.get("on"), bool) else any(str(hours.get(end) or "").strip()
-                                                                     for end in ("from", "to"))
-
-
-def hours_moved(raw):
-    """A raw config with the working hours of a config from before (auto_review.hours) under "working_hours", and
-    their switch ("on") as it is in force, as Settings shows them and Save writes them."""
-    if not isinstance(raw, dict) or not hours_of(raw):
-        return raw
-    review = raw.get("auto_review")
-    moved = dict(raw)
-    if isinstance(review, dict) and "hours" in review:
-        moved["auto_review"] = {key: value for key, value in review.items() if key != "hours"}
-    moved["working_hours"] = dict(hours_of(raw), on=hours_on(raw))
-    return moved
-
-
-def hhmm(text):
-    """A 24-hour time of day ("8:05" or "08:05") as "08:05"; None when it is not one."""
-    found = HHMM.match(text.strip()) if isinstance(text, str) else None
-    return f"{int(found.group(1)):02d}:{found.group(2)}" if found else None
-
-
-def repo_entry(config, entry):
-    """A repo with every optional field filled from the top level."""
-    owner_repo = entry["repo"]
-    return {
-        "repo": owner_repo,
-        "name": entry.get("name") or owner_repo.split("/")[-1],
-        "host": entry.get("host") or config["github_host"],
-        "me": entry.get("me") or config["me"],
-        "auto_review": entry.get("auto_review", True),
-        **{key: entry[key] for key in RULE_KEYS if entry.get(key) is not None},   # this repo's own review settings
-        "folder": os.path.expanduser(entry["folder"]) if entry.get("folder") else None,   # the local clone, optional
-        **({"auto_rebase": entry["auto_rebase"]} if isinstance(entry.get("auto_rebase"), dict) else {}),   # its check
-    }
 
 
 def repo_folders(config):
@@ -1789,7 +1582,7 @@ def review_decision(config, repo, lines, done_today=None, now=None, hours=True, 
 
 def auto_review_line(config):
     settings = config["auto_review"]
-    if not settings.get("enabled", True):               # a rule may still turn it on for some (prsettings.anyone_on)
+    if not settings.get("enabled", True):               # a rule may still turn it on for some (anyone_on)
         return f"Automatic review: off (events only notify you{'; a rule turns it on for some authors' if anyone_on(config) else ''})"
     hours = working_hours(config)
     window = hours["text"] if hours["window"] in ("all day", "always") else f"{hours['window']} ({hours['text']})"
@@ -1924,11 +1717,6 @@ def save_config(raw, backup=False, by=None):
         switchoff.drop(config, {key for key, before, after in changed if before is not False and after is False})
 
 
-def read_raw():
-    with open(config_path()) as source:
-        return json.load(source)
-
-
 def gh_path():
     """The gh the watcher should run, found like install.sh finds it: the caller's PATH first, then Homebrew's
     usual places (a bare launchd environment lacks them)."""
@@ -2005,7 +1793,12 @@ def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=F
 github.KEPT = kept_answers
 HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
             log=log_action, jira=jira)                 # clock and config through this module: a test's patch reaches them
-FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api, pulse_api, tickets_api)   # the plugins
+# config.json read and filled in, each feature's block from the settings point (bin/settings/): the host's config()
+load, last_good, settings_or_defaults, config_broken, expand, reread = (functools.partial(found, HOST) for found in (
+    settings_api.load, settings_api.last_good, settings_api.settings_or_defaults, settings_api.config_broken,
+    settings_api.expand, settings_api.reread))
+FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api, pulse_api, tickets_api,
+            settings_api)                              # the plugins
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point
@@ -2062,9 +1855,9 @@ def main():
         raw = read_raw()
         raw["session_list"] = sys.argv[2] == "true"
         save_config(raw)
-    elif action in switches.SWITCHES:                  # the switches the pages flip (bin/switches.py)
+    elif action in settings_api.SWITCH_ACTIONS:        # the switches the pages flip (bin/settings/)
         raw = read_raw()
-        said = switches.flip(raw, action, sys.argv[2:3] == ["true"], sys.argv[3] if len(sys.argv) > 3 else None)
+        said = settings_api.flip(raw, action, sys.argv[2:3] == ["true"], sys.argv[3] if len(sys.argv) > 3 else None)
         save_config(raw)
         print(said)
     elif action == "set-auto-review-hours":

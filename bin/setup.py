@@ -53,10 +53,10 @@ import automerge.api as automerge, netpause.api as netpause  # noqa: E402,E401
 from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
 from core import jira as jira_core  # noqa: E402
-from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
 import reviewmodels  # noqa: E402
 import reviewsave  # noqa: E402
 from core import runlocks  # noqa: E402
+import settings.api as settings_api  # noqa: E402
 from skillfiles import WHY as SKILL_WHY  # noqa: E402
 import skillsync  # noqa: E402
 from updates import api as update  # noqa: E402  (its old name: the settings' lines that use it move out next)
@@ -414,50 +414,13 @@ def report(items):
     return 1 if bad else 0
 
 
-# ---------- Settings: every field of config.json checked (the dashboard's Settings and setup page) ----------
+# ---------- Settings: every field of config.json checked (bin/settings/), with what the other parts keep ----------
 
-LABEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
-# The rules of the fields Settings checks as you type (GET /api/config sends them) and validate() applies on Save:
-# one set, so the page and the server never disagree. "least": a whole number of at least this; "off": 0 too (Manual,
-# off, no limit); "most": and at most this; "match": a pattern the text matches; "required": not empty. An empty
-# field is its default, which is checked instead. "rule" is what the field says under it when its value breaks it. "choices": [value, label]
-# for a field the page shows as a list (empty: Default); its "match" takes only those values.
-RULES = {
-    "github_host": {"match": HOST_OK.pattern, "rule": "a host name, e.g. github.com"},
-    "me": {"required": True, "rule": "required"},
-    "label": {"match": LABEL_OK.pattern, "rule": "letters, digits, dots, dashes only"},
-    "check_interval": {"least": 30, "off": True, "rule": "at least 30 seconds, or Manual"},
-    **{f"working_hours.{end}": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE} for end in ("from", "to")},
-    "after_hours_interval": {"least": 60, "off": True, "rule": "at least 1 min, or Manual"},
-    "errors.still_failing_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
-    "jira_site": {"match": "^https://[^/]", "rule": "starts with https://"},   # and a site after it: Save drops a last /
-    "auto_review.max_lines": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
-    "auto_review.max_per_day": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
-    "auto_review.session_minutes": {"least": 1, "rule": "a whole number of minutes, 1 or more"},
-    "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
-    "auto_review.quiet_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
-    "auto_review.max_wait": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},
-    **{f"auto_review.at_once.{queue}": {"least": 1, "most": prwatch.AT_ONCE_MOST, "rule": "a whole number from 1 to "
-                                        f"{prwatch.AT_ONCE_MOST}"} for queue in prwatch.AT_ONCE_QUEUES},
-    "auto_review.when_busy": busyfront.RULE,           # a PR sent to the front of a full queue (bin/busyfront.py)
-    "review_level": {"match": one_of(prwatch.EVERYONE_LEVELS), "choices": prwatch.EVERYONE_LEVELS,   # its Only when
-                     "rule": "Full review, Comments only or Not reviewed"},                         # you ask: the switch off
-    "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
-    "merged_keep": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},   # Merged PRs stay for (bin/merged/)
-    "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
-    **reviewmodels.rules(), "auto_merge.method": automerge.RULE,   # each kind's model and effort; how Merge merges
-}
-
-
-def whole(value):
-    """A whole number (5, 5.0 or "5") as an int; None for anything else (True, 5.5, "5 s")."""
-    if isinstance(value, bool) or isinstance(value, float) and not value.is_integer():
-        return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
+# Every field's rule, as the page checks it as you type and Save applies it: the settings' own (bin/settings/ FIELDS)
+# and the ones other parts keep: the answer kept for a PR sent to the front of a full queue (bin/busyfront.py), each
+# kind's model and effort (bin/reviewmodels.py), how Merge merges (bin/automerge/).
+RULES = {**settings_api.FIELDS, "auto_review.when_busy": busyfront.RULE, **reviewmodels.rules(),
+         "auto_merge.method": automerge.RULE}
 
 
 def page_defaults(raw):
@@ -467,157 +430,22 @@ def page_defaults(raw):
         prwatch.AUTO_DEFAULTS, models=reviewmodels.defaults((raw or {}).get("auto_review"))))
 
 
-def broken(key, value):
-    """The rule (RULES) that the value of field `key` breaks, or None. The caller puts in the default for an empty
-    value first; the page does the same check as you type."""
-    rule = RULES[key]
-    text = "" if value is None else str(value).strip()
-    if not text:
-        return rule["rule"] if rule.get("required") else None
-    if "match" in rule:
-        return None if re.search(rule["match"], text) else rule["rule"]
-    if "least" not in rule:
-        return None
-    number = whole(value)
-    fits = number is not None and (number >= rule["least"] or rule.get("off") and number == 0) \
-        and number <= rule.get("most", number)
-    return None if fits else rule["rule"]
-
-
-def creatable(path):
-    """True when the folder exists or its nearest existing parent is writable."""
-    path = os.path.expanduser(path)
-    while path and not os.path.exists(path):
-        path = os.path.dirname(path)
-    return bool(path) and os.path.isdir(path) and os.access(path, os.W_OK)
+def update_branch_problem(config):
+    """What Save says of config's update_branch, or None when this copy has that branch (bin/update.py finds it)."""
+    try:
+        _, _, ref = update.upstream(config)
+        update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
+    except Exception:
+        return "no such branch here yet (leave empty for the current branch's upstream)"
+    return None
 
 
 def validate(raw, remote=True):
-    """Returns (errors {field: message}, cleaned config). Field names match the Settings form. A field left out,
-    null or empty takes its default (prwatch.DEFAULTS), which the cleaned config then holds: only a wrong value is
-    an error. remote=False asks GitHub nothing (the health check, and Settings when it opens): the shape only."""
-    errors, clean = {}, {key: value for key, value in dict(raw).items() if not key.startswith("_")}
-
-    def given(key, source=raw, defaults=prwatch.DEFAULTS):   # left out, null, "" or only spaces: its default
-        value = source.get(key)
-        return defaults[key] if value is None or isinstance(value, str) and not value.strip() else value
-
-    def text(key):
-        value = str(raw.get(key) or "").strip() or prwatch.DEFAULTS[key]
-        clean[key] = value
-        return value
-
-    def check(field, value):                              # the field's rule (RULES), as the page checks it as you type
-        problem = broken(field, value)
-        if problem:
-            errors[field] = problem
-        return not problem
-
-    def number(field, source=raw, defaults=prwatch.DEFAULTS):   # a whole number; empty: its default
-        value = given(field.split(".")[-1], source, defaults)
-        return whole(value) if check(field, value) else value
-    text("title")
-    host = text("github_host")
-    check("github_host", host)
-    check("me", text("me"))
-    check("label", text("label"))
-    clean["check_interval"] = number("check_interval")
-    for switch in ("notifications", "auto_update", "update_beta", "update_show_whats_new", "session_list", "phone_access"):
-        clean[switch] = bool(given(switch))
-    for key in ("state_dir", "tickets_dir"):
-        if not creatable(text(key)):
-            errors[key] = "cannot be created here"
-    site = text("jira_site").rstrip("/")
-    clean["jira_site"] = site
-    check("jira_site", site)
-    text("jira_team")
-    refs = raw.get("reference_repos") or []
-    if isinstance(refs, str):
-        refs = [line.strip() for line in refs.splitlines() if line.strip()]
-    missing = [path for path in refs if not os.path.isdir(os.path.expanduser(path))]
-    real = [os.path.realpath(os.path.expanduser(path)) for path in refs]
-    twice = [path for index, path in enumerate(refs) if real[index] in real[:index]]
-    if missing:
-        errors["reference_repos"] = "not found: " + ", ".join(missing)
-    elif twice:
-        errors["reference_repos"] = "listed twice: " + ", ".join(twice)
-    clean["reference_repos"] = refs
-    skips = raw.get("approval_skip_checks") or []
-    if isinstance(skips, str):
-        skips = [line for line in skips.splitlines() if line.strip()]
-    if isinstance(skips, list) and all(isinstance(name, str) and name.strip() for name in skips):
-        clean["approval_skip_checks"] = [name.strip() for name in skips]
-    else:
-        errors["approval_skip_checks"] = "check names, one per line"
-    clean["auto_review"] = reviewsave.cleaned(raw, given, number, check)   # automatic review's (bin/reviewsave.py)
-    clean["review_level"] = level = str(given("review_level")).strip()
-    check("review_level", level)
-    check("auto_merge.method", given("method", dict(raw.get("auto_merge") or {}), automerge.DEFAULTS))   # bin/automerge/
-    clean["auto_approve"] = bool(given("auto_approve"))
-    clean.update({key: given(key) is not False for key in prwatch.ON_BY_DEFAULT})   # on by default
-    for key in ("auto_rebase", "auto_fix", "auto_push"):    # My PRs' title switches: left out, prwatch's default
-        switch = raw[key] if isinstance(raw.get(key), dict) else {}
-        clean[key] = {"on": given("on", switch, prwatch.DEFAULTS[key]) is True}
-    groups, rules, problem = review_rules(raw)
-    clean["groups"], clean["rules"] = groups, rules
-    if problem:
-        errors[problem[0]] = problem[1]
-    hours = prwatch.hours_of(raw)                           # a config from before: auto_review.hours, moved here
-    clean["working_hours"] = {"on": prwatch.hours_on(raw)}   # off: always working; the times are kept
-    for key in ("from", "to"):
-        value = given(key, hours, prwatch.DEFAULTS["working_hours"])
-        clean["working_hours"][key] = prwatch.hhmm(value) or value
-        check(f"working_hours.{key}", value)
-    clean["after_hours_interval"] = number("after_hours_interval")
-    told = raw.get("errors") if isinstance(raw.get("errors"), dict) else {}
-    minutes = number("errors.still_failing_minutes", told, prwatch.ERRORS_DEFAULTS)
-    clean["errors"] = dict(told, still_failing_minutes=minutes)
-    clean["update_check_interval"], clean["merged_keep"] = number("update_check_interval"), number("merged_keep")
-    branch = text("update_branch")
-    if check("update_branch", branch) and branch:
-        try:
-            _, _, ref = update.upstream(dict(clean, update_branch=branch))
-            update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
-        except Exception:
-            errors["update_branch"] = "no such branch here yet (leave empty for the current branch's upstream)"
-    repos, names = [], set()
-    for index, entry in enumerate(raw.get("repos") or []):
-        repo = str(entry.get("repo", "")).strip()
-        name = str(entry.get("name", "") or repo.split("/")[-1]).strip()
-        repo_host = str(entry.get("host", "") or "").strip()
-        field = f"repos.{index}"
-        problem = repo_problem(repo, name, repo_host, names)
-        if problem:
-            errors[field] = problem
-        names.add(name)
-        cleaned = {"repo": repo, "name": name}                 # "blocker" (the old Stale-main guard) is dropped
-        if entry.get("auto_review") is False:                 # on is the default and is not written
-            cleaned["auto_review"] = False
-        if entry.get("review_level") in prwatch.LEVEL_NAMES:   # this repo's own review settings (its repo layer)
-            cleaned["review_level"] = entry["review_level"]
-        for key in prwatch.RULE_SWITCHES:
-            if isinstance(entry.get(key), bool):
-                cleaned[key] = entry[key]
-        rebasing = entry.get("auto_rebase") if isinstance(entry.get("auto_rebase"), dict) else {}
-        check = str(rebasing.get("check") or "").strip()
-        if check:                                             # Auto-rebase's check, run before its push; an "on" an
-            cleaned["auto_rebase"] = {"check": check}         # earlier version wrote (its switch per repo) is dropped
-        folder = str(entry.get("folder", "") or "").strip()
-        if folder:                                            # where its background reviews run; optional
-            cleaned["folder"] = folder
-            if not os.path.exists(os.path.join(os.path.expanduser(folder), ".git")) and field not in errors:
-                errors[field] = f"local folder: {folder} is not a git folder"
-        if repo_host and repo_host != host:
-            cleaned["host"] = repo_host
-        if str(entry.get("me", "") or "").strip() and entry["me"].strip() != clean.get("me"):
-            cleaned["me"] = entry["me"].strip()
-        repos.append(cleaned)
-    if not repos:
-        errors["repos"] = "add at least one repo"
-    clean["repos"] = repos
-    if remote and not errors:                             # only ask GitHub once the shape is right
-        errors.update(github_checks(clean))
-    return errors, clean
+    """(errors {field: message}, cleaned config): Save's check of every field (bin/settings/), with what the other
+    parts keep: their fields' rules (RULES), automatic review's settings (bin/reviewsave.py), the update branch and
+    GitHub's checks. remote=False asks GitHub nothing (the health check, and Settings when it opens): the shape only."""
+    parts = settings_api.SaveParts(RULES, reviewsave.cleaned, update_branch_problem, github_checks)
+    return settings_api.validate(prwatch.HOST, parts, raw, remote)
 
 
 def github_checks(clean):

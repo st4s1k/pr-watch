@@ -7,7 +7,7 @@
 // ui/tourchapters/, which takes this chapter as its fourth.
 const tourSettingsChapter = (() => {
   const field = key => `.field:has(#f_${key.replace(/\./g, "_")})`;   // a setting of FIELDS, by its key
-  const group = key => `#ruleRows .rr-grp[data-grp="${key}"]`;          // a group of the rules list (bin/rulemodel.py GROUPS)
+  const group = key => `#ruleRows .rr-grp[data-grp="${key}"]`;          // a group of the rules list (bin/settings/ GROUPS)
   const section = (id, title, text, settings) => [{settings: id, at: [`#sh_${id}`, `#sec_${id} > .secsub`], title, text},
     ...settings.map(([at, title, text]) => ({settings: id, at, title, text}))];
 

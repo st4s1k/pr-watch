@@ -1,11 +1,11 @@
 // ---------- Settings → Repos & rules, the rules: four groups, the most specific on top (Repo + author, Authors, Each
-// repo, Everyone: RULE_PAGE.groups, from bin/rulemodel.py), the higher winning within one; inside a group, a zone per
+// repo, Everyone: RULE_PAGE.groups, from bin/settings/), the higher winning within one; inside a group, a zone per
 // kind (a login's above a group's). Each rule reads as a sentence whose words are its dropdowns (ui/wordpick/); a new
 // rule, on no repo and no author yet, waits under the list and moves to the top of its group once its words name one.
 // Each rule answers one question, how its PRs are reviewed (RULE_PAGE.levels: four answers). config.json keeps the
 // rules lowest first: lines() reads them back in that order. The built-in rules (the switches, Settings › Reviews)
 // are ui/rulebuiltin's, the lowest line of their group. esc: common.js ----------
-const RULE_PAGE = /*{{RULE_PAGE}}*/{};                 // bin/rulemodel.py PAGE, as served
+const RULE_PAGE = /*{{RULE_PAGE}}*/{};                 // bin/settings/ RULE_PAGE, as served
 const rulesList = (() => {
   const ICON = {
     grip: '<svg class="ic" viewBox="0 0 16 16" fill="currentColor"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg>',
@@ -19,7 +19,7 @@ const rulesList = (() => {
   // four answers as a word's choices: [value, its name in the menu, its word in the sentence where that differs]
   const verb = level => (RULE_PAGE.verbs || {})[level] || "get";   // "are" Not reviewed, "are reviewed" only when you ask
 
-  // how specific a rule is, as prsettings.rule_rank: a repo 1, a group 2, a login 3, a repo and a group 4, a repo and a login 5
+  // how specific a rule is, as settings' rule_rank: a repo 1, a group 2, a login 3, a repo and a group 4, a repo and a login 5
   function rank(repo, who, groups) {
     const author = !who ? 0 : Object.prototype.hasOwnProperty.call(groups, who) ? 2 : 3;
     return author + (repo ? (author ? 2 : 1) : 0);
@@ -109,7 +109,7 @@ const rulesList = (() => {
     return found.concat(...Object.keys(zones).sort((a, b) => a - b).map(rank => zones[rank]));
   }
 
-  // the rows as the list shows them, the most specific on top: Save's "rule 2" is the second (bin/listrules.py)
+  // the rows as the list shows them, the most specific on top: Save's "rule 2" is the second (bin/settings/)
   function shown(root = document) { return [...root.querySelectorAll("#ruleRows .ruleline")]; }
 
   // a row whose words now make it another kind moves to the top of its zone: it wins over the others there. Not while
@@ -127,7 +127,7 @@ const rulesList = (() => {
     });
   }
 
-  // what the check found (bin/rulemodel.py), on each rule it was sent (sent: their rows, in config order): amber under
+  // what the check found (bin/settings/), on each rule it was sent (sent: their rows, in config order): amber under
   // it, or a plain "wins over"; and the value each "default" stands for. A row not sent (blank now) says nothing
   function found(result, sent) {
     const list = (sent.find(line => line.isConnected) || {closest: () => null}).closest("#ruleRows");

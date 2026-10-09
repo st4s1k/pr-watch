@@ -4,7 +4,7 @@ guard (startguard.js, its own script before every other: a page that cannot star
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
 policy runs inline code only). A plugin's own parts (LATER) are not in the page: the page asks for them the first
 time they show (GET /api/later?name=…, later()); the gallery has them all. Then the saved theme, so the page paints in it, the words of each switch's "?"
-(bin/switchhelp.py), a rule's switch words (bin/prsettings.py), and the title."""
+and a rule's switch words (bin/settings/), and the title."""
 import json
 import os
 import sys
@@ -13,9 +13,7 @@ from html import escape
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
-import prsettings  # noqa: E402
-import rulemodel  # noqa: E402
-import switchhelp  # noqa: E402
+import settings.api as settings_api  # noqa: E402
 
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # each may use the ones before it
@@ -105,7 +103,7 @@ def page(name, ui, title):
         if mark in html:
             html = html.replace(mark, text())
     html = html.replace("/*{{UI}}*/null", json.dumps(ui))   # the saved theme, before the page paints
-    html = html.replace("/*{{SWITCH_HELP}}*/{}", json.dumps(switchhelp.words()))
-    html = html.replace("/*{{RULE_SWITCH_WORDS}}*/{}", json.dumps(prsettings.SWITCH_WORDS))   # common.js's
-    html = html.replace("/*{{RULE_PAGE}}*/{}", json.dumps(rulemodel.PAGE))   # ui/rules/'s groups and words
+    html = html.replace("/*{{SWITCH_HELP}}*/{}", json.dumps(settings_api.switch_words()))
+    html = html.replace("/*{{RULE_SWITCH_WORDS}}*/{}", json.dumps(settings_api.SWITCH_WORDS))   # common.js's
+    html = html.replace("/*{{RULE_PAGE}}*/{}", json.dumps(settings_api.RULE_PAGE))   # ui/rules/'s groups and words
     return html.replace("{{TITLE}}", escape(title))

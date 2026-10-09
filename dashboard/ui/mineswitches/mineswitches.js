@@ -1,6 +1,6 @@
 // ---------- My PRs' switches: Auto-rebase by My PRs' title, Review, Fix, Push and Merge in its flow (ui/mineflow/),
 // and rows of the menu-bar panel ----------
-// One row per switch: its id (its "?" words, bin/switchhelp.py), its name, the ids of its label and box where a test
+// One row per switch: its id (its "?" words, bin/settings/), its name, the ids of its label and box where a test
 // or the tour looks for them, the state's key that holds its {on} (/api/status; none there: its default), the action
 // that flips it (<action>-on|-off, dashboard/server.py), the switch it needs on (needs: greyed and locked while
 // that one is off) and whether it sends to GitHub by itself (writes). title() draws the title's switch; step(action)

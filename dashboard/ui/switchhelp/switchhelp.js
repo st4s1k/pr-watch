@@ -1,5 +1,5 @@
 // ---------- a "?" after each switch's name, on the dashboard and the panel: what it does on, off, its default ----------
-// The words come with the page, one row per switch (bin/switchhelp.py, put in by dashboard/pages.py). Circle is the
+// The words come with the page, one row per switch (bin/settings/, put in by dashboard/pages.py). Circle is the
 // component, circle(id) the same markup for a part built from strings, attrs(id) what makes another element show
 // them (My PRs' flow: a step's name, ui/mineflow/). One tooltip serves every circle, at the end of
 // the page so no box clips it: hover, keyboard focus or a tap shows it, under the circle (above where the window has

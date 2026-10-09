@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.137.0 · 2026-10-09
 
 ### A folded row lights up a little under the mouse
 - **Added** A folded row on My PRs gets a faint wash under the mouse, so you see that a click opens it. Its › turns

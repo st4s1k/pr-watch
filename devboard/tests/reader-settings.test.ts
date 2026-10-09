@@ -1,7 +1,8 @@
 // The board's read of the runners' session settings and what a running session runs on (the board's part of
 // test_settings.py): state/sessions.json each part checked, the defaults otherwise; a runner session found by its pid
 // with its .how and its last steps. Made-up files and processes only.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { sessions } from '../hooks/reader/sessions.ts'
 import { readSettings } from '../hooks/reader/sessionsettings.ts'

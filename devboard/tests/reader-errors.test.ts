@@ -1,6 +1,7 @@
 // The board's Errors card from a made-up state/errors.json and queue.log lines (the board's part of test_errorwatch.py):
 // how far a bug the triage queued got, which rows are finished, newest first with this Mac's times, and the counts.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { errors } from '../hooks/reader/errors.ts'
 import { fakeIo, STATE } from './world.ts'
 

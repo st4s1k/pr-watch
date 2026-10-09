@@ -1,5 +1,6 @@
 // Toasts and the notifications they leave: each event once per session, from the 30 s timer, kept until dismissed.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { inFlow } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { endQuestion } from '../hooks/prompts.ts'
@@ -25,9 +26,9 @@ test('toasts: a stop, a failed test, a new release and a Stuck row, each once; r
   expect(calls.toasts.length).toBe(4)
 })
 
-// 60 s of the pane's frames: near 5 s on a busy Mac, so 10 s
-test('toasts come from the 30 s timer even while the pane is open, and say nothing new twice', { timeoutMs: 10000 }, async ($, on) => {
-  const { calls, clock } = stubs(on, [FAILING])
+// still: the pane open without its frames, which took over the mock clock's 10 s of real time on a busy Mac
+test('toasts come from the 30 s timer even while the pane is open, and say nothing new twice', async ($, on) => {
+  const { calls, clock } = stubs(on, [FAILING], { still: true })
   await opened($, 95)
   await clock.advance(5000)
   expect(calls.toasts).toEqual([])

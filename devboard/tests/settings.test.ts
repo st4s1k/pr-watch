@@ -1,7 +1,8 @@
 // The runners' session settings: a line each under the board's top, the model and the effort dropdowns (Claude Code's
 // own list; default to max), workflows a button, "default" saying which; a pick shows at once and is written to
 // state/sessions.json, the latest last; Watch says what a running session runs on.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData, Settings } from '../hooks/model.ts'
 import { changed, options } from '../hooks/settings.ts'
 import { selectFace } from '../hooks/layout.ts'

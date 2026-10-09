@@ -1,7 +1,8 @@
 // Which model and which effort "default" is, a lane each (the port of test_defaultmodel.py): the latest session of the
 // lane that ran on the default says it (<answer>.model and .effort beside its .how), else Claude Code's own setting
 // (settings.json under CLAUDE_CONFIG_DIR, ANTHROPIC_MODEL), else not known; and a model in words. Made-up files only.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { Settings } from '../hooks/model.ts'
 import { defaults, name } from '../hooks/reader/defaultmodel.ts'
 import { DEFAULT } from '../hooks/settings.ts'

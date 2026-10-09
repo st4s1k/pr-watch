@@ -1,7 +1,8 @@
 // The item in flight: its check, push and release from the items' lines (passed, failed, retrying, the other runner's
 // tag, nothing to release, parked), what pushes and releases usually take, the next release, the item built and not
 // shipped yet, and the four stages with their times. Made-up lines and git answers only.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
 import { builtWaiting, medians, nextVersion, shipping } from '../hooks/reader/shipping.ts'

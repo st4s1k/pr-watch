@@ -1,6 +1,7 @@
 // What the reader reads with: each command once per read, a file's lines, a log past what one read takes read from
 // its end, and the .how files kept between reads.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { DEFAULT } from '../hooks/settings.ts'
 import { defaults } from '../hooks/reader/defaultmodel.ts'
 import { logLines, memo, replace, splitLines } from '../hooks/reader/io.ts'

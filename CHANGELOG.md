@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A folded row lights up a little under the mouse
+- **Added** A folded row on My PRs gets a faint wash under the mouse, so you see that a click opens it. Its › turns
+  from grey to the text colour, and the lines over and under the row fade. An opened card does not change.
+- **Added** A long band's one-line rows light up the same way.
+- **Changed** One-line rows and band headings show the arrow, not the hand, as every plain control in PR Watch does.
+
 ## v1.136.4 · 2026-10-09
 
 ### The rule grid's tooltip is never cut by its pane

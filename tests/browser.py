@@ -257,6 +257,13 @@ class Browser:
                 event["text"] = "\r"                     # what makes Enter press a button
             self.call("Input.dispatchKeyEvent", event)
 
+    def hover(self, selector):
+        """A real mouse move to the middle of what `selector` names, scrolled into view first, so the page sees :hover."""
+        self.wait(f"!!document.querySelector({json.dumps(selector)})")
+        x, y = self.js(f"(e => (e.scrollIntoView({{block: 'center'}}), (r => [r.left + r.width / 2, r.top + r.height / 2])"
+                       f"(e.getBoundingClientRect())))(document.querySelector({json.dumps(selector)}))")
+        self.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+
     def click(self, selector):
         """A click where a person can click: a hidden element (Settings' Save before a change) fails the test."""
         self.wait(f"!!document.querySelector({json.dumps(selector)})")

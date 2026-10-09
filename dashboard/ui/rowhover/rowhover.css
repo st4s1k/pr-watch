@@ -1,0 +1,23 @@
+/* A folded row lights up a little under the mouse (mockups/rowhover, look B, extra.css: .rh-b; the maintainer
+   2026-10-09: "go with your pick", then "yes, one-line rows too"): a faint wash under it, the theme's text at 5 %,
+   6 px in from the surface's sides with 8 px corners, and the faint lines over and under it (ui/hairline/) fade.
+   My PRs' folded rows (ui/minerow/): the wash is the row's button, and the › turns the text's colour; under the
+   mouse means the row, not Reviewing now's bar under it (ui/reviewrail/), which keeps the line under the card.
+   A long band's one-line rows (ui/prrow/'s .onerow, ui/bandfold/): their ::before is the line, so the wash is a
+   layer of its own behind the words. An opened card and a lit one (ui/cardfocus/, ui/nextround/) keep their look.
+   No hand: a plain control has the arrow, as in a Mac app (DECISIONS.md). Flat selectors: no CSS nesting before
+   Safari 16.5 */
+@layer components {
+  .minecard:not(.open, .lit, .onround) > .top > .caret { inset: 1px 6px; transition: background-color .12s; }
+  .minecard:not(.open, .lit, .onround) > .top:hover > .caret { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .minecard:not(.open, .lit, .onround) > .top:hover .mcar { color: var(--text); }
+  .minecard .mcar { transition: color .12s; }
+  .band.mine > .minecard:not(.open, .lit, .onround):has(> .top:hover)::before,
+  .band.mine > .minecard:not(.open, .lit, .onround):has(> .top:hover):not(:has(> .minerail)) + .minecard::before { opacity: 0; }
+
+  .onerow { z-index: 0; }                               /* its own stacking context: the wash goes under its words */
+  .onerow::after { content: ""; position: absolute; inset: 1px 6px; z-index: -1; border-radius: 8px;
+    transition: background-color .12s; }
+  .onerow:hover::after { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  #prs > .band > .onerow:hover::before, #prs > .band > .onerow:hover + :is(.card, .row, .onerow)::before { opacity: 0; }
+}

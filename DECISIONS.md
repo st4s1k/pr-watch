@@ -1830,6 +1830,14 @@ shipped is in `CHANGELOG.md`.
   scroll that brought the cell into view. The page grows 723 bytes: `dashboard_bytes` raised by that alone.
   Why: the maintainer (2026-10-09), on a right-hand cell's tooltip cut mid-word at the Settings pane's edge:
   "tooltips get cut".
+- **A folded row lights up a little under the mouse; an opened card does not.** My PRs' folded rows and a long
+  band's one-line rows: a faint wash under the row (the theme's text at 5 %, no new token), 6 px in from the
+  surface's sides with 8 px corners, and the faint lines over and under it fade. On My PRs the › turns from grey to
+  the text's colour. A lit card (a link's, Next's) keeps its own look. Both rows show the arrow, as every plain
+  control does (PR Watch feels like a Mac app): the one-line rows and the bands' headings lost their hand. All of it
+  in `ui/rowhover/`; the page grows about 2 KB (`dashboard_bytes` raised).
+  Why: the maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit", then "go with your
+  pick" (look B, mockups/rowhover) and "yes, one-line rows too".
 
 ## How we build
 

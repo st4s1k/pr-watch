@@ -72,6 +72,13 @@ class Order(unittest.TestCase):
         self.assertEqual(titles(G.groomed(blocks)[0]),
                          ["S bug", "S polish", "S polish two", "M bug", "L feature", "Move-out: a part"])
 
+    def test_the_tests_jobs_bugs_go_after_every_other_bug_whatever_its_size(self):
+        blocks = [item(1, "test_a.A.test_b fails on v1.2.3", "S · bug"), item(2, "S bug", "S · bug"),
+                  item(3, "M bug", "M · bug"), item(4, "test_c.C.test_d fails on v1.2.4", "S · bug"),
+                  item(5, "S bug two", "S · bug")]
+        self.assertEqual(titles(G.groomed(blocks)[0]), ["S bug", "S bug two", "M bug",
+                                                        "test_a.A.test_b fails on v1.2.3", "test_c.C.test_d fails on v1.2.4"])
+
     def test_pinned_first_on_top_other_pins_and_untagged_items_stay_where_they_are(self):
         blocks = [item(1, "S polish", "S · polish"), item(2, "Pinned L", "L · behaviour", "Pinned: first, until it is built."),
                   item(3, "Here", "XL · feature", "Pinned: after the foundation."), item(4, "S bug", "S · bug"),

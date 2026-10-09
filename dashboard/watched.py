@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import background  # noqa: E402
 import cardread  # noqa: E402
 from merged import api as merged_api  # noqa: E402
+from pulse import api as pulse_api  # noqa: E402
 from teamcomments import api as teamcomments_api  # noqa: E402
 import prwatch  # noqa: E402
 
@@ -40,6 +41,8 @@ STATE = (                                                 # in the state folder:
     ("failing-checks", "pr"),                             # what a failing-check pass found (bin/checkpass.py)
     (merged_api.FOLDER, "pr"),                            # the merged PRs read, a card removed (bin/merged/)
     (teamcomments_api.FOLDER, "pr"),                      # teammates' comments read, one marked (bin/teamcomments/)
+    (pulse_api.LOG, "pulse"),                             # what moved: only the pulse page reads it (bin/pulse/)
+    (os.path.join(pulse_api.FOLDER, pulse_api.VISIT), "pulse"),   # the dashboard looked at: the pulse page's "Since"
     ("autofix.json", "pr"),                               # a PR's own Auto-fix, flipped in another page
     ("talk.json", "pr"),                                  # what your session and the review said (bin/thread/)
     ("tell.json", "pr"),                                  # what came of a message to your session (bin/devtell.py)

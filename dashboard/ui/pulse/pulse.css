@@ -1,0 +1,57 @@
+/* The pulse page (ui/pulse/): panel B of mockups/pulse, its values as they are. Look A's surfaces, flat as the
+   dashboard's (no shadow); the dots in --muted as the PR rows' separators, so they keep their contrast. While it shows,
+   the dashboard under it is hidden. Narrow, as on the phone, the parts stack in one column. */
+@layer components {
+  body.pulse-on #page { display: none; }
+  .pulselink { padding: 4px 2px; font-weight: 550; text-decoration: none; }   /* its link in the header, as a link button */
+  .pulselink:hover { text-decoration: underline; }
+  .pulse { padding: 20px 28px 28px; font-size: 13px; line-height: 1.35; font-feature-settings: "tnum" 1;
+    container-type: inline-size; }                    /* narrow (the phone, the gallery): one column, the lines wrap */
+  .pulse[hidden] { display: none; }
+  .pulse .ps-top { display: flex; align-items: baseline; padding: 4px 4px 10px; }
+  .pulse h2 { margin: 0; font-family: var(--font-title); color: var(--title); }
+  .pulse .ps-top h2 { font-size: 20px; font-weight: 700; letter-spacing: -.015em; }
+  .pulse .ps-live { margin-left: auto; color: var(--muted); font-size: 12.5px; display: flex; gap: 7px; align-items: center; }
+  .pulse .ps-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent); }
+  .pulse .ps-live.off i { background: var(--muted); box-shadow: 0 0 0 3px color-mix(in srgb, var(--muted) 20%, transparent); }
+  .pulse .ps-sec { background: var(--panel); border-radius: var(--r-surface); padding: 14px 0 6px; margin-top: 18px; }
+  .pulse .ps-sec.first { margin-top: 0; }
+  .pulse .ps-sh { display: flex; align-items: baseline; gap: 7px; padding: 0 var(--pad) 6px; }
+  .pulse .ps-sh h2 { font-size: 15.5px; font-weight: 650; letter-spacing: -.01em; }
+  .pulse .ps-sh .n { font-size: 15.5px; font-weight: 400; color: var(--muted); }
+  .pulse .ps-since { padding: 4px var(--pad) 12px; font-size: 14px; color: var(--text); }
+  .pulse .ps-since b { font-weight: 650; color: var(--title); margin-right: 6px; white-space: nowrap; }
+  .pulse .ps-since a { color: var(--blue); white-space: nowrap; }   /* each word whole: breaks after a dot */
+  .pulse .ps-since a.on { text-decoration: underline; text-underline-offset: 3px; }
+  .pulse .ps-since .red { color: var(--red); }
+  .pulse .ps-since .ps-dot { color: var(--muted); margin: 0 6px; }
+  .pulse .ps-since .none { color: var(--muted); }
+  .pulse .ps-list { border-top: 1px solid var(--line); padding-top: 4px; }
+  .pulse .ps-cols { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 0 28px; margin-top: 16px; }
+  .pulse .ps-col { min-width: 0; }
+  .pulse .ps-ev { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 12px; padding: 9px var(--pad);
+    align-items: start; }
+  .pulse .ps-ev + .ps-ev::before { content: ""; position: absolute; top: 0; left: var(--pad); right: var(--pad); height: 1px; background: var(--hair); }
+  .pulse .ps-ev svg { width: 16px; height: 16px; margin-top: 1px; color: var(--faint); fill: none; stroke: currentColor;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .pulse .ps-ev.red svg { color: var(--red); }
+  .pulse .ps-ev.ok svg { color: var(--green); }
+  .pulse .ps-ev.mg svg { color: var(--merged); }
+  .pulse .ps-et { font-size: 13px; font-weight: 550; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pulse .ps-et .who { color: var(--muted); font-weight: 400; }
+  .pulse .ps-ev .m { font-size: 12px; margin-top: 2px; color: var(--muted); }
+  .pulse .ps-repo { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 7px var(--pad); font-size: 13px; }
+  .pulse .ps-repo .nm { font-weight: 600; }
+  .pulse .ps-repo .m { font-size: 12.5px; margin-top: 3px; color: var(--muted); }
+  .pulse .ps-repo .m > span { white-space: nowrap; }  /* "1 red" never breaks; the line breaks at a dot */
+  .pulse .ps-repo .red { color: var(--red); }
+  .pulse .ps-repo .ok { color: var(--green); }
+  .pulse .ps-none { padding: 7px var(--pad); color: var(--muted); }
+  .pulse .ps-ev:hover .ps-et, .pulse .ps-repo:hover .nm { color: var(--blue); }   /* a click opens its card, as a PR title's hover */
+  @container (max-width: 760px) {
+    .pulse .ps-cols { grid-template-columns: minmax(0, 1fr); }
+    .pulse .ps-et { white-space: normal; }
+  }
+  @media (max-width: 620px) { .pulse { padding: 20px 16px 40px; } }   /* the dashboard's own edge on the phone */
+}

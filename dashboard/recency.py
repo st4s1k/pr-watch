@@ -24,10 +24,10 @@ def moment(text):
 
 
 def resolved(events):
-    """The times of the watcher's events.log lines ([(time, reason)]) that say a thread was resolved: GitHub's
-    updatedAt does not count a resolve. Its other lines are not read: each is stamped when a check saw it (a first
-    look logs every open PR as new), and GitHub's own time of a push, a reply or an opening is in updatedAt."""
-    return [at for at, reason in events or () if prwatch.describe(f"{LINE}{reason}")["kind"] == "resolved"]
+    """The times of the watcher's events.log lines ([(time, reason, decision)]) that say a thread was resolved:
+    GitHub's updatedAt does not count a resolve. Its other lines are not read: each is stamped when a check saw it (a
+    first look logs every open PR as new), and GitHub's own time of a push, a reply or an opening is in updatedAt."""
+    return [at for at, reason, *_ in events or () if prwatch.describe(f"{LINE}{reason}")["kind"] == "resolved"]
 
 
 def last(pr, events=()):

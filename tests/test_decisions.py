@@ -1141,7 +1141,9 @@ class CardsFile(unittest.TestCase):
         folder = temp_folder(self)
         saved = server.WATCH_DIR
         with open(os.path.join(folder, "events.log"), "w") as out:
-            out.write("2026-09-25T13:05:31Z api PR 209 (291 lines): new replies or reviews from james · review: auto\n")
+            out.write("2026-09-25T13:05:31Z api PR 209 (291 lines): new replies or reviews from james · review: auto\n"
+                      "2026-09-25T13:00:00Z web PR 81 (12 lines): new · review: notify only (first look)\n"
+                      "2026-09-25T12:00:00Z web PR 77: an old line, no decision\n")
         with open(os.path.join(folder, "actions.log"), "w") as out:
             out.write(f"2026-09-25T14:10:49Z api PR 209: request changes: {HOLD}\n")
         try:
@@ -1149,7 +1151,10 @@ class CardsFile(unittest.TestCase):
             lines = server.event_lines()
         finally:
             server.WATCH_DIR = saved
-        self.assertEqual(lines, {("api", 209): [("2026-09-25T13:05:31Z", "new replies or reviews from james")]})
+        self.assertEqual(lines, {("api", 209): [("2026-09-25T13:05:31Z", "new replies or reviews from james", "auto")],
+                                 ("web", 81): [("2026-09-25T13:00:00Z", "new", "notify only (first look)")],
+                                 ("web", 77): [("2026-09-25T12:00:00Z", "", "")]},
+                         "each line's review decision kept: a first look's tells its card (bin/autohandled.py)")
 
 
 class Spans(unittest.TestCase):

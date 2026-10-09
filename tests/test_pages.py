@@ -4084,6 +4084,24 @@ class Pages(unittest.TestCase):
         self.assertEqual(pills({"state": "green", "failing": [], "running": 0}), [])
         self.assertEqual(page.errors(), [])
 
+    def test_a_card_from_a_repos_first_look_says_its_review_starts_at_the_next_push(self):
+        """The maintainer, on a repo just added: "why it is not starting, if higher overrides?". Its first look reviews
+        nothing by itself: while that is a PR's last event, the server's review text says so (bin/autohandled.py) and
+        the card shows it where it said "review: auto". A notify-only text shows as it was."""
+        page = self.page()
+
+        def notes(review):
+            return page.js("(review => { const box = document.createElement('div');"
+                           " box.innerHTML = cardOf({repo: 'web', number: 1, title: 't', url: 'https://x/pull/1', turn: 'author',"
+                           " reason: 'r', review});"
+                           " return [...box.querySelectorAll('.byline .note')].map(n => n.textContent); })("
+                           + json.dumps(review) + ")")
+        self.assertEqual(notes({"auto": True, "text": "from the next push (repo just added)"}),
+                         ["review: from the next push (repo just added)"])
+        self.assertEqual(notes({"auto": True, "text": "auto"}), ["review: auto"], "after a push: the rules' words")
+        self.assertEqual(notes({"auto": False, "text": "notify only (over 400 lines)"}), ["notify only (over 400 lines)"])
+        self.assertEqual(page.errors(), [])
+
     def test_a_card_shows_the_repos_stale_main_check_as_a_red_pill_not_ci_red(self):
         """The Stale-main check is the repo's own workflow: web #80 (its status red in the fixture) shows a red Stale
         main pill linking the PR's page, where GitHub's Update branch is, its hover the status's words, apart from the

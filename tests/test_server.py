@@ -2047,6 +2047,23 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual(data["autoReview"]["hours"]["text"], "active now")
         self.assertEqual(pr(data, "api", 215)["review"], {"auto": True, "text": "auto"})
 
+    def test_a_pr_from_a_repos_first_look_waits_for_its_next_push(self):
+        """The maintainer, on a repo just added: "why it is not starting, if higher overrides?". The first look reviews
+        nothing by itself: while it is the PR's last event, its card says the review starts at the next push, not
+        "review: auto"; rules that keep it from review say so as before; a push gives the rules' words back."""
+        log = os.path.join(self.box.state, "events.log")
+        with open(log, "a") as out:
+            out.write("2026-09-25T12:00:00Z api PR 215 (2 lines): new · review: notify only (first look)\n")
+        self.assertEqual(pr(self.api.status(), "api", 215)["review"],
+                         {"auto": False, "text": "notify only (outside 08:00–19:00)"}, "21:30: the rules' words")
+        self.now("2026-09-25T23:00:00Z")                  # 08:00 in Tokyo: in the hours
+        self.assertEqual(pr(self.api.call("/api/status")[1], "api", 215)["review"],
+                         {"auto": True, "text": "from the next push (repo just added)"})
+        with open(log, "a") as out:
+            out.write("2026-09-25T23:00:00Z api PR 215 (2 lines): pushed 2150000 -> 2150001 · review: auto\n")
+        self.assertEqual(pr(self.api.call("/api/status")[1], "api", 215)["review"], {"auto": True, "text": "auto"},
+                         "a push: what the rules say")
+
     def test_outside_the_hours_the_chip_gets_the_next_slow_check(self):
         checks(self.box, finished=utc("2026-09-25T12:00:00Z"))   # 21:00 in Tokyo
         self.assertEqual(self.api.status()["watcher"]["afterHours"],
@@ -2855,6 +2872,8 @@ class BackgroundSessions(unittest.TestCase):
             code, answer = self.api.call("/api/action", {"action": "review-now", "repo": repo, "pr": number})
             return code, answer["message"]
         self.assertEqual(review_now("api", 209), (400, "api #209: its review runs already"))
+        with open(os.path.join(self.box.state, "events.log"), "a") as out:   # web found when its repo was just added: its
+            out.write(f"{self.started} web PR 81 (12 lines): new · review: {prwatch.FIRST_LOOK}\n")   # Review now as ever
         self.box.repo("acme/web", lambda data: [pr.update(headRefOid="8" * 40) for pr in data["prs"] if pr["number"] == 81])
         self.assertEqual(review_now("web", 81),
                          (200, "web #81 is first in the queue: it starts at the first check after the review that runs now"))

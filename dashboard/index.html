@@ -1106,8 +1106,8 @@ function cardOf(pr) {
     ? `review: at ${hoursStart()}, in the background`
     : pr.queued.retried ? "review: once more in the background (stopped at its time limit)"
     : "review: next in the background" + (pr.queued.waitingSince ? ` · waited ${span(secondsSince(pr.queued.waitingSince))}, goes first` : ""));
-  else if (pr.review && !asked && pr.turn !== "reviewing" && !reviewNowSaid[key])   // in line: its queue line alone says what next
-    notes.push(pr.review.auto ? "review: auto" : pr.review.text);
+  else if (pr.review && !asked && pr.turn !== "reviewing" && !reviewNowSaid[key])   // in line: its queue line says what next
+    notes.push((pr.review.auto ? "review: " : "") + pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
   const session = sessionLine.buttons(pr);              // the bar: Approve, Review now, the session's; the rare ones in ⋯

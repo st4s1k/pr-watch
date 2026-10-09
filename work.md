@@ -10,14 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The ship check runs test_docs when a build changed the README or docs.** *(S · behaviour)* Found 2026-10-09 by
-   the bug runner: three feature builds on 2026-10-09 each added a line to README.md, none ran a test (test
-   later), and `test_docs.Docs.test_the_readme_is_short_and_the_details_are_in_docs` (130 lines at most) failed only
-   on the tests job, after the release; a bug build then had to cut the lines. test_docs reads files only (no
-   browser, seconds). Build: when a build's diff touches README.md or docs/, the runner's parse check also runs
-   `tests/run.sh test_docs` in the build folder; a failure gets the usual one short fix session, then parks. Tests: a
-   build that grows README.md past the limit is caught before the push; one that changes no doc does not run it.
-
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
@@ -538,3 +530,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   queues ("fit" is gone, a kept "fit" goes back to 4); nothing in flight, the tools' card says "Nothing builds now." A
   new lane or a new stage is a new entry in the definitions, no new component. preview.txt redrawn; README and
   specs/devboard.md say it (devboard 1.16.0). The board reloads by itself; nothing waits for the runners' restart.
+- **The ship check runs test_docs when a build changed the README or docs.** *(S · behaviour)* f43a49b: When a build
+  changes README.md or anything under docs/, the runner's ship check now also runs PR Watch's own tests/run.sh test_docs
+  on the commit in the fix folder (cleaned first), after the scripts parse; a README grown past its limit is caught
+  before the push, not on the tests job after the release. queue.log says "<sha> passes test_docs" or "fails test_docs"
+  (log in sessions/docs-<sha>.log); a failure gets one fix session of its own, then the item parks, and a build that
+  changes no doc runs nothing new. The dev board shows the docs result in the In flight Check stage and the log, and the
+  watchdog treats the docs fix session as the Check, not a stuck Push. Live at the runners' restart; the board reloads
+  by itself.

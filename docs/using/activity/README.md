@@ -37,7 +37,8 @@ More than a page: ‹ 1 2 › under the rows, at the right.
 
 One row per session: a review pass, a private review or recheck, a conflict pass, a failing-check pass, a reopened session (also one
 reopened to answer your session). Each row says its PR, its job and its head, then what it is now: **running**,
-**idle, open for questions until 18:27**, or **ended** with when and why (**finished: 2 findings**, **replaced by a
+**idle, open for questions until 18:27** (**idle, open until it answers your session** while it owes your session an
+answer), or **ended** with when and why (**finished: 2 findings**, **replaced by a
 newer review**, **Stop from the dashboard**, **time limit**, **died: exit 1**, **its window is gone**). Then when it started, the model it runs with (**Sonnet**, **Opus · high effort**), how many actions it took
 and how much of your Claude usage it used, in units from its
 own session file (output 5, input 1, cache write 1.25 or 2, cache read 0.1; Sonnet 0.6, Haiku 0.2). The buttons that

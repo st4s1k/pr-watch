@@ -14,6 +14,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
 import answerclock  # noqa: E402
 import background  # noqa: E402
@@ -23,6 +24,8 @@ import reviewowes  # noqa: E402
 import rogue  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfreview  # noqa: E402
+import sessionhistory  # noqa: E402
+import sessionsheet  # noqa: E402
 import threadcarry  # noqa: E402
 import test_sessionend as sessionend_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 from thread import api as thread  # noqa: E402
@@ -133,6 +136,50 @@ class Owes(sessionend_tests.Finished):
         self.assertEqual(reviewowes.unheard(self.config, "api", 215, thread.of(self.state, "api", 215),
                                             stamp("2026-10-04T12:01:00Z")), [], "not reopened for what it owed then")
         self.assertEqual(reviewowes.owed(self.config, "api", 215), {}, "nor is another window held for it")
+
+    def said(self):
+        """What the PR's card (background.listing()) and its Sessions row say of its window's end."""
+        with mock.patch.object(background, "active", return_value=(True, None)), \
+                mock.patch.object(prwatch, "live_claims", return_value={}):
+            card = background.listing(self.config)["sessions"]["api#215"]
+        [row] = sessionsheet.rows_of(self.config, stamp(sessionend_tests.NEXT_TURN), None)
+        return (card["closesAt"], card.get("owes", False)), (row["state"], row["until"], row["owes"])
+
+    def test_a_held_window_names_no_past_time_on_its_card_or_its_sessions_row(self):
+        """The bug: at 12:00 its card said "review done · open for questions until 10:30" while it stayed for the
+        answer it owed."""
+        self.review("")
+        sessionhistory.started(self.config, self.sessions()[NAME], stamp(sessionend_tests.STARTED), "private review")
+        self.assertEqual(self.said(),
+                         (("2026-10-04T10:30:00Z", False), ("open", "2026-10-04T10:30:00Z", False)),
+                         "it owes nothing: its 30 min from its pass's end")
+        self.ask()
+        self.assertEqual(self.said(), ((None, True), ("open", None, True)),
+                         "it owes an answer: no time, it stays until it answers")
+        self.answer("2026-10-04T12:01:00Z")
+        self.assertEqual(self.said()[0], ("2026-10-04T10:30:00Z", False), "answered: its time")
+
+    def test_a_held_window_s_time_counts_from_your_session_s_last_message_as_its_close_does(self):
+        """Your session wrote to it at 10:10, after its pass: it stays until 10:40 (close_why()), and says so."""
+        self.review("")
+        self.ask("2026-10-04T10:10:00Z")
+        self.answer("2026-10-04T10:12:00Z")
+        sessionhistory.started(self.config, self.sessions()[NAME], stamp(sessionend_tests.STARTED), "private review")
+        self.assertEqual(self.said(), (("2026-10-04T10:40:00Z", False), ("open", "2026-10-04T10:40:00Z", False)))
+        self.assertEqual(self.turn("2026-10-04T10:39:00Z"), [sessionend_tests.STAYS], "open until 10:40")
+        self.assertEqual(self.turn("2026-10-04T10:40:00Z"), [OVER])
+
+    def test_a_reopened_window_that_owes_says_no_time_on_its_sessions_row(self):
+        self.review("")
+        self.sessions({})                                 # its pass's window closed
+        self.reopened(lastInput="2026-10-04T10:00:00Z")
+        sessionhistory.started(self.config, background.load(background.home(self.config, "reopened.json"), {})[REOPENED],
+                               stamp("2026-10-04T09:46:00Z"), "review answering your session")
+        [row] = sessionsheet.rows_of(self.config, stamp("2026-10-04T10:05:00Z"), None)
+        self.assertEqual((row["state"], row["until"], row["owes"]), ("open", "2026-10-04T10:30:00Z", False))
+        self.ask()
+        [row] = sessionsheet.rows_of(self.config, stamp("2026-10-04T12:00:00Z"), None)
+        self.assertEqual((row["state"], row["until"], row["owes"]), ("open", None, True))
 
 
 class Reopens(unittest.TestCase):

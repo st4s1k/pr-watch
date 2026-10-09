@@ -22,7 +22,7 @@ const sessionLine = (() => {
       const running = b.phase === "reviewing";
       const tip = `${b.attach} in a terminal opens it` + (running && b.endsAt ? `; stopped at ${when(b.endsAt)} if still running` : "");   // paused: no limit
       const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
-        : running ? "" : `review done · open for questions until ${when(b.closesAt)}`;   // its tmux name: Open terminal's hover
+        : running ? "" : `review done · open ${b.owes ? "until it answers your session" : `for questions until ${when(b.closesAt)}`}`;   // its tmux name: Open terminal's hover
       return line([what && meta(what, tip), b.model && meta(b.model, "The model it runs with: Settings → Reviews, Model per review"),
         pr.claim && claim(pr)]);
     }

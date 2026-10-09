@@ -1,10 +1,10 @@
 """The Sessions sheet: every Claude session PR Watch started, live or ended (bin/sessionhistory.py's sessions.log),
 and any rogue one (bin/rogue.py), one row each, live first, then the ended ones, newest first. Each row: its PR, its
-job, its head, started, ended and why, its state now (running; idle and open for questions until 18:27; ended), its
-model (bin/reviewmodels.py), its actions and its use of your Claude usage (units, from its own
-session file: bin/sessionfile.py), and the buttons that apply: Open terminal, Stop or End session, Export (the page's
-own), End it on a red row. Also the count on the Sessions button and the menu-bar panel (badge()), and Export
-(export()).
+job, its head, started, ended and why, its state now (running; idle and open for questions until 18:27, or until it
+answers your session while it owes one an answer; ended), its model (bin/reviewmodels.py), its actions and its use of
+your Claude usage (units, from its own session file: bin/sessionfile.py), and the buttons that apply: Open terminal,
+Stop or End session, Export (the page's own), End it on a red row. Also the count on the Sessions button and the
+menu-bar panel (badge()), and Export (export()).
 """
 import os
 import re
@@ -20,6 +20,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import rogue  # noqa: E402
+import sessionend  # noqa: E402
 import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
 import sessionlog  # noqa: E402
@@ -35,20 +36,31 @@ def plus(text, minutes):
         return None
 
 
+def opened(said):
+    """An idle window's row from sessionend.closing(): its time open for questions ends at `until`, or it owes your
+    session an answer (owes: it stays until it answers, no time)."""
+    return {"state": "open", "until": said["closesAt"], "owes": bool(said.get("owes"))}
+
+
 def live_state(config, row, found):
-    """(state, until, its record's kind) of a session the log has not ended: "running", "open" (idle, open for
-    questions until), or "ended" when no record holds it any more."""
+    """({state, until, owes}, its record's kind) of a session the log has not ended: "running", "open" (opened()), or
+    "ended" when no record holds it any more."""
     name, session = row["tmux"], row.get("session")
     record = found["sessions"].get(name)
     if record and record.get("session") == session:
         if not record.get("passEndedAt"):
-            return "running", None, "sessions"
-        return "open", plus(record["passEndedAt"], record.get("stay")), "sessions"
+            return {"state": "running"}, "sessions"
+        try:
+            said = sessionend.pass_closing(config, record)
+        except (KeyError, TypeError, ValueError):         # a record written by hand: no time
+            said = {"closesAt": None}
+        return opened(said), "sessions"
     record = found["reopened"].get(name)
     if record and record.get("session") == session:
         stay = background.minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]
-        return "open", plus(record.get("lastInput") or record.get("openedAt"), stay), "reopened"
-    return "ended", None, None
+        return opened(sessionend.closing(config, record, plus(record.get("lastInput") or record.get("openedAt"), stay))), \
+            "reopened"
+    return {"state": "ended"}, None
 
 
 def buttons(row, kind, exportable, found):
@@ -70,10 +82,11 @@ def from_book(config, found, exportable, flagged):
     flagged: the rogue ones by window, each taken by its row."""
     rows = []
     for row in sessionhistory.book(config):
-        row, kind = dict(row, state="ended", rogue="", until=None, own="", pid=None,
+        row, kind = dict(row, state="ended", rogue="", until=None, owes=False, own="", pid=None,
                          model=reviewmodels.word(row)), None   # its model in words: "Sonnet", "Opus · high effort"
         if not row["endedAt"]:
-            row["state"], row["until"], kind = live_state(config, row, found)
+            state, kind = live_state(config, row, found)
+            row.update(state)
             if not kind:
                 row["why"] = sessionhistory.NO_RECORD
             mark = flagged.pop(row["tmux"], None) if kind else None

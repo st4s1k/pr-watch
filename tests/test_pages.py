@@ -5564,6 +5564,10 @@ class Pages(unittest.TestCase):
         self.assertIn("tmux pr-watch-web-77", menu[0][1], "the session's name on Open terminal's hover")
         self.assertIn("review: next in the background", page.js("document.querySelector('#pr-api-215 .byline').textContent"))
         self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .byline').textContent"))
+        owes = ("(() => { state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 77) Object.assign(p.background, {owes: true, closesAt: null}); }));"
+                " render(); return [...document.querySelectorAll('#pr-web-77 .bgline > :not(.dot)')].map(e => e.textContent); })()")
+        self.assertEqual(page.js(owes), ["review done · open until it answers your session"],
+                         "it owes your session an answer: it stays past its time, so no time")
         path = os.path.join(box.state, "background", "sessions.json")
         with open(path) as source:
             sessions = json.load(source)

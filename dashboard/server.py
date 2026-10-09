@@ -220,7 +220,7 @@ it was turned on in, the listener stops; back there it starts again.
 "atOnceMost", "raiseQuiet"}: whether the watcher starts the review sessions itself, {why, since} while no PR can start
 (not logged in), the passes that run ["web#77"] (and per queue: {"prs": [...], "mine": [...]}), how many of each queue
 run at once and at most, and until when a higher number saves without the question;
-each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, asking, attach}
+each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, owes, asking, attach}
 (asking: since when a pass with no claim may wait for an answer; progress: what its status file says, which the
 card's lock shows ahead of GitHub's copy: the lock then has "actions" and "local") and its "queued" entry {why auto|hours, at, asked,
 place (in its own queue: PR reviews or My PRs), waitingSince (it waited auto_review.max_wait or

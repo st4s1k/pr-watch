@@ -9,7 +9,7 @@ const sessionSheet = (() => {
   const EVERY = 5000;                                   // a read while the sheet is open
   const STATE = {                                       // a row's state now, in words
     running: () => "running",
-    open: (row, when) => "idle, open for questions" + (row.until ? ` until ${when(row.until)}` : ""),
+    open: (row, when) => "idle, open " + (row.owes ? "until it answers your session" : "for questions" + (row.until ? ` until ${when(row.until)}` : "")),
     ended: (row, when) => "ended" + (row.endedAt ? ` ${when(row.endedAt)}` : "") + (row.why ? `: ${row.why}` : ""),
   };
   const UNITS = 1e6;
@@ -137,7 +137,7 @@ const sessionSheet = (() => {
   return Object.assign(part("sessions", {draw, frame: "panel sessions-frame", states: {
     "live and ended": list([row(),
       row({repo: "web", pr: 77, job: "private review", state: "open", until: "2026-10-06T18:27:00Z", tmux: "pr-watch-web-77", can: {term: true, end: "review-close", export: true}}),
-      row({repo: "billing", pr: 73, job: "review answering your session", state: "open", until: "2026-10-06T18:40:00Z", tmux: "pr-watch-billing-73-reopened", can: {term: true, end: "review-close", export: true}}),
+      row({repo: "billing", pr: 73, job: "review answering your session", state: "open", owes: true, tmux: "pr-watch-billing-73-reopened", can: {term: true, end: "review-close", export: true}}),
       row({pr: 209, state: "ended", endedAt: "2026-10-06T13:02:00Z", why: "finished: 2 findings", can: {export: true}}),
       row({pr: 205, job: "conflict pass", state: "ended", endedAt: "2026-10-06T11:15:00Z", why: "died: exit 1", actions: 3, units: 52000, can: {}})]),
     "a rogue one": list([row({rogue: "no record holds it", job: "", head: null, actions: null, units: null, tmux: "pr-watch-api-12", pr: 12, can: {endIt: true}}),

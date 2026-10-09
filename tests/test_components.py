@@ -836,6 +836,9 @@ class Components(unittest.TestCase):
         page = self.dashboard()
         head = ("(h => [h.querySelector('.btitle').textContent, h.querySelector('.n').textContent, (h.querySelector('.bsaid') || {}).textContent || '',"
                 " h.querySelector('.bfw').textContent, h.getAttribute('aria-expanded')])(document.querySelector('#prs > .band.%s > h2 > .bandfold'))")
+        # the new page drawn: `state` is declared only once its script runs, so it is read only when it exists
+        reloaded = ("!window.before && typeof state !== 'undefined' && !!state"
+                    " && document.querySelectorAll('#prs > .band').length > 2")
         self.assertEqual(page.js(head % "quiet"), ["Quiet", "2", "· nothing needs you", "Show 2", "false"], "Quiet starts folded")
         self.assertEqual(page.js("document.querySelectorAll('#prs > .band.quiet > :not(h2)').length"), 0, "nothing under a folded heading")
         self.assertEqual(page.js(head % "me"), ["Your turn", "2", "", "Fold", "true"])
@@ -853,7 +856,7 @@ class Components(unittest.TestCase):
         page.click("#prs > .band.me > h2 > .bandfold")
         self.assertEqual(page.js(head % "me")[2:], ["", "Show 2", "false"], "Your turn's PRs need you: no such words")
         page.js("window.before = true; location.reload()")
-        page.wait("!window.before && !!state && document.querySelectorAll('#prs > .band').length > 2")
+        page.wait(reloaded)
         self.assertEqual(page.js("['me', 'author', 'quiet'].map(b => document.querySelector(`#prs > .band.${b}`).classList.contains('shut'))"),
                          [True, True, False], "as you left them, after a reload")
         self.assertEqual(page.js("document.querySelectorAll('#prs > .band.quiet > .row').length"), 2, "Quiet open: its two PRs")
@@ -864,7 +867,7 @@ class Components(unittest.TestCase):
         page.js("render(); 0")
         self.assertFalse(page.js("document.querySelector('#prs > .band.author').classList.contains('shut')"), "and the band stays open")
         page.js("history.replaceState(null, '', location.pathname + location.search); window.before = true; location.reload()")
-        page.wait("!window.before && !!state && document.querySelectorAll('#prs > .band').length > 2")
+        page.wait(reloaded)
         self.assertTrue(page.js("document.querySelector('#prs > .band.author').classList.contains('shut')"),
                         "a band a link opened is not kept: after a reload it is folded, as you left it")
         self.assertEqual(page.errors(), [])

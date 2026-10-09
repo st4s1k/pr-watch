@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of folded bands after a reload
+
+- **Fixed** Nothing changes for you, only a test. `test_each_band_folds_at_its_heading_and_stays_so_after_a_reload`
+  failed with `ReferenceError: state is not defined`. `v1.123.0` added it, and it was never run. After a reload it
+  read `state` before the new page had made it. It now waits until `state` exists, as the Pulse page's tests do. Its
+  assertions stay.
+
 ## v1.137.4 · 2026-10-09
 
 ### Fixed a failing test of a red check's pass on your own PR

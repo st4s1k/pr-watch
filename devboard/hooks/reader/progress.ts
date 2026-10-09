@@ -5,6 +5,7 @@
 // `json` reads what only the board shows too (the sessions, every release, the log, the errors, Stuck, costs) and
 // fetches pr-watch's main at most once a minute; without it (/progress) it fetches each time.
 import type { BoardData, Bugs } from '../model.ts'
+import { webOf } from '../links.ts'
 import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
 import { costsOf } from './cost.ts'
 import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
@@ -118,6 +119,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   if (opts.json) {
     data.sessions = { runner: people.own, other: people.other, elsewhere: people.elsewhere }
     data.releases = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
+    data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
     data.log = log.filter((l) => stamp(l)).slice(-30).reverse().map((l) => when(stamp(l)!, io.now) + ' ' + l.slice(17, 240))
     ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)
   }

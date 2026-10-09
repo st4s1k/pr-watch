@@ -100,6 +100,7 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
   if (released) [state.release, state.version] = released[1] ? ['done', released[1]] : ['failed', released[2]!]
   else if (state.push === 'done' && releaseNow) [state.release, state.version] = ['running', releaseNow.version]
   const pushed = rest.map((l) => PUSHED.exec(l)).find((m) => m)?.[1]
+  if (pushed) state.pushed = pushed                                  // on GitHub now: the board links its commit page
   if (pushed && (state.release === 'failed' || state.release === 'waits')) {   // the other runner's release took it, or nothing to release
     const tag = (await out(io, 'git', '-C', repo, 'tag', '--contains', pushed, '--sort=v:refname')).split(/\s+/)
       .find((t) => RELEASE.test(t))                                  // (a test-only fix writes no changelog section)

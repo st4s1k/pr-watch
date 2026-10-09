@@ -5,6 +5,7 @@
 // configurable for that common in flight component, template design pattern or something like that"): a new lane is a
 // new entry here, no new component. Pure, no $.
 import type { BoardData, Flight, Tone } from './model.ts'
+import { releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
 import type { PauseLane } from './reader/watchlanes.ts'
 import type { Fold } from './state.ts'
@@ -18,10 +19,11 @@ export type Said = { key: string; segs: Seg[] }
 
 // What a lane's card says now: its item in flight; its runner's state, beside its title (`word`, in `tone`); what it
 // says before the item (why it stopped, how to start it); what it says with nothing in flight; the usual build's cost;
-// what follows the item's kind and cost (the tools': their stage, since when); a stage the watchdog unstuck
+// what follows the item's kind and cost (the tools': their stage, since when); a stage the watchdog unstuck; where its
+// commit's link goes (PR Watch's lanes: pr-watch on GitHub; the tools have no GitHub)
 export type LaneState = {
   flight: Flight | null; word?: string; tone?: Tone; notes?: Said[]; idle?: Said[]; usual?: number | null; status?: TextSeg[]
-  unstuck?: string
+  unstuck?: string; web?: string | null
 }
 
 export type LaneDef = {
@@ -42,8 +44,9 @@ export const BUILD_LANE: LaneDef = {
   title: 'In flight', keys: { card: 'flight', short: 'f', stage: '', journey: 'journey' }, stages: BUILD_STAGES, noun: 'build',
   read: (d) => {
     const last = (d.releases || [])[0]
-    const idle = [NOTHING, ...(last ? [{ key: 'last', segs: [{ t: 'Last release ', d: true }, { t: last.tag, b: true }, { t: ' · ' + last.when, d: true }] }] : [])]
-    return { flight: d.flight || null, idle, usual: d.usual_build, unstuck: d.runner.unstuck }
+    const idle = [NOTHING, ...(last ? [{ key: 'last', segs: [{ t: 'Last release ', d: true }, { t: last.tag, b: true, href: releaseLink(d.web, last.tag) },
+      { t: ' · ' + last.when, d: true }] }] : [])]
+    return { flight: d.flight || null, idle, usual: d.usual_build, unstuck: d.runner.unstuck, web: d.web }
   },
   edge: runnerEdge, pause: 'queue', watch: { fold: 'watch', lane: '' },
   queue: { list: 'queue', title: 'Queue', empty: 'The queue is empty.' },
@@ -80,7 +83,7 @@ function readBugs(d: BoardData): LaneState | null {
   const idle = r.state === 'waiting' ? [{ key: 'wait', segs: [{ t: 'No bug queued. It looks at main every 5 min.', d: true }] }]
     : quiet ? [] : [NOTHING]
   return { flight: b.flight || null, word: word + (stopped && s.time ? ' at ' + s.time : ''), tone, notes, idle, usual: b.usual_build,
-    unstuck: r.unstuck }
+    unstuck: r.unstuck, web: d.web }
 }
 
 export const BUGS_LANE: LaneDef = {

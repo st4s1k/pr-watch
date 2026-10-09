@@ -20,10 +20,11 @@
   .rr-grip { background: none; border: 0; padding: 0; margin: 0; display: inline-flex; color: var(--muted); opacity: .8;
     cursor: grab; touch-action: none; border-radius: 3px; }
   .rr-new .rr-grip { visibility: hidden; }
+  .rr-row.fixed { flex-wrap: wrap; row-gap: 2px; }    /* by the row's own room: its note goes under the sentence */
   .rr-row.fixed .rr-s { color: color-mix(in srgb, var(--text) 82%, var(--muted)); }
   .rr-s { flex: 1; }                                  /* the line height of the page, as mockups/rules-defaults */
   .rr-opt { white-space: nowrap; }   /* a setting wraps with its word, never the word alone; the space before it may break */
-  .rr-src { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .rr-src { font-size: 12px; color: var(--muted); white-space: nowrap; margin-left: auto; }   /* at the right, beside or under */
   .rr-x { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; }
   .rr-x .ic { width: 14px; height: 14px; }
   .rr-x:hover { color: var(--red); }
@@ -46,6 +47,5 @@
   .rulesf .rr-row > .err, .rulesf .gline > .err { flex-basis: 100%; padding-left: 25px; }
   .rulesf #groupRows .gline input.bad { color: var(--red); }
   #ruleGrid { margin-top: 26px; }
-  @media (max-width: 700px) { .rr-s { white-space: normal; } }
   @media (prefers-reduced-motion: reduce) { .rr-row.rr-moved { animation: none; } }
 }

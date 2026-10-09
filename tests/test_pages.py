@@ -5263,6 +5263,12 @@ class Pages(unittest.TestCase):
                                          [examples[now["title"]], 1, ["Example"], True, 0])
                     else:
                         self.assertEqual([now["said"], now["n"]], [None, 0], "no example where the page has its own")
+                if now["title"] == "Reviewing now.":      # its card draws the review's stages, its Review part in steps
+                    rail = page.js("(box => [[...box.querySelectorAll('.rail > .stg')].map(s => [s.querySelector('b').textContent, s.className]),"
+                                   " [...box.querySelectorAll('.stg.now .bar > i')].map(i => i.className)])"
+                                   "(document.querySelector('#prs > .band.tourex .lockbox'))")
+                    self.assertEqual(rail, [[["Next check", "stg done"], ["Queue", "stg done"], ["Get code", "stg done"],
+                                             ["Review", "stg now split"], ["Result", "stg wait"]], ["done", "done", "now", "", "", ""]])
                 if now["title"] == "A PR.":
                     card = page.js("(c => [c.closest('.band.me') !== null, c.querySelector('.title').textContent,"
                                    " [...c.querySelectorAll('.pill')].map(p => p.textContent), [...c.querySelectorAll('button')].map(b => b.textContent),"

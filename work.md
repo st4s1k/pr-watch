@@ -38,6 +38,27 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    shows a hovered button as \e[7m. Tests: block()'s layer top for a scroll offset inside, above and below the
    block. create-mod's gotchas have the lesson (2026-10-09).
 
+3. **One In flight view and one queue view for build, bugs and tools; the tools' queue sits under their In flight.**
+   *(M · polish)* On 2026-10-09, while "Each queue sits under its own In flight card" was in its check, the
+   maintainer: "a main column with inflight, then queue below, then bugs in flight, then bugs queue, next to that main
+   column is the side column with test jobs, usage, released, expanded to fit, waiting on the side occupies both
+   columns, you can move the queue for dev tools below the in flight dev tools and get rid of the fit option, make it
+   as any other queue, could be a reusable component, hope you don't repeat code for the devboard, reuse the views
+   for the inflight and queue for build, bugs and tools". Today: Queue, Bugs and Tools already share QueueList.tsx;
+   In flight is three components (InFlight.tsx, BugFlight.tsx, ToolsFlight.tsx) over Flight.tsx's parts, each
+   laying them out its own way; ToolsFold.tsx puts the tools' In flight beside their Queue, which has a "fit" choice
+   (fit.ts). Expected: one In flight component and one queue component, each given its lane (build, bugs, tools):
+   what differs is data only (the lane's title, its stages: Build, Check, Push, Release, or the tools' Build, Check,
+   Merge, Live; its state words; its edge; its Pause and Watch), never a second layout; the same rule for every lane
+   shows the stages as cards where wide and as lines where narrow. A lane is its In flight over its queue: the main
+   column is build, then bugs; the Dev tools fold is tools, the same pair, one over the other. The tools' queue picks
+   4, 6, 8, 10 or all like the others; "fit" and its code go. The side column stays Tests job, Usage, Released
+   filling to the main column's bottom; Waiting spans both columns. Files stay at 300 lines or under; Board.tsx and
+   ToolsFold.tsx only place lanes. preview.txt redrawn; the tests that named the three components name the one.
+   Tests: the three lanes draw through the same component (one render path, lane data differing); the tools' queue
+   sits under their In flight and has no "fit"; a lane's queue is as wide as its In flight.
+   Confirmed: the maintainer's own words above (2026-10-09), on top of the accepted queues-under-flight mockup.
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

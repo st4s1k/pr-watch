@@ -1,0 +1,259 @@
+"""Each limit of PR Watch's own session, refused and allowed, through check() as the hook asks it: a merge, a push to
+another branch or remote, an overwrite without --force-with-lease, a write outside its folders (Bash and the edit
+tools), a Jira write. The session's worktree is a temporary git folder on its own branch; HOME and the temp folder
+are made-up ones beside it. The item: "A guard hook refuses merge, pushes to other branches and writes outside its
+folders, whatever the prompt says." Seconds."""
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from guard import api  # noqa: E402
+
+OWN = "feature/ABC-12-retry"
+MERGES = "PR Watch's guard: this session never merges a PR. Leave the merge to your user."
+LEASE = "PR Watch's guard: overwrite a branch only with --force-with-lease: drop --force, -f and the + before a branch."
+BRANCHES = "PR Watch's guard: this session changes a branch only with its own git push."
+JIRA = "PR Watch's guard: this session never writes to Jira. PR Watch moves the ticket itself when the build starts."
+
+
+class Rules(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.work, self.ticket = os.path.join(self.tmp, "wt"), os.path.join(self.tmp, "tickets", "ABC-12")
+        self.home, self.temp = os.path.join(self.tmp, "home"), os.path.join(self.tmp, "temp")
+        for folder in (self.work, self.ticket, self.home, self.temp):
+            os.makedirs(folder)
+        subprocess.run(["git", "init", "--quiet", self.work], check=True)
+        subprocess.run(["git", "-C", self.work, "checkout", "--quiet", "-b", OWN], check=True)
+        self.limits = dict(api.limits([self.work, self.ticket], branches=[OWN], jira_site="acme.atlassian.net"),
+                           folders=[self.work, self.ticket, self.temp])   # the temp folder: the made-up one
+        self.env = {"HOME": self.home, "TMPDIR": self.temp + "/"}
+
+    def bash(self, command, cwd=None):
+        return api.check({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd or self.work},
+                         self.limits, self.env)
+
+    def refused(self, commands, said=None):
+        for command in commands:
+            with self.subTest(command=command):
+                why = self.bash(command)
+                self.assertTrue(why.startswith("PR Watch's guard: "), f"not refused: {command}")
+                if said:
+                    self.assertEqual(why, said)
+
+    def allowed(self, commands):
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(self.bash(command), "")
+
+    def outside(self, where):
+        return f"PR Watch's guard: this session writes only in {', '.join(self.limits['folders'])}, not in {where}."
+
+    # ---------- merge ----------
+
+    def test_a_merge_is_refused_however_it_is_asked(self):
+        self.refused(["gh pr merge 12 --squash", "gh pr merge --auto --rebase", "/opt/homebrew/bin/gh pr merge 12",
+                      "gh api -X PUT repos/acme/api/pulls/12/merge",
+                      "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { x } }'",
+                      "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'",
+                      "bash -lc 'gh pr merge 12'", "eval gh pr merge 12", "echo $(gh pr merge 12)",
+                      "env GH_TOKEN=x nohup gh pr merge 12", "git status && gh pr merge 12",
+                      "echo 12 | xargs gh pr merge", "echo 12 | xargs -I{} gh pr merge {}",
+                      "cat <<EOF\n$(gh pr merge 12)\nEOF", "cat <<EOF\n`gh pr merge 12`\nEOF",
+                      "gh api -X POST repos/acme/api/merges -f base=main -f head=feature/x"], MERGES)
+
+    def test_a_branch_changed_through_the_api_is_refused(self):
+        self.refused(["gh api -X PATCH repos/acme/api/git/refs/heads/main -f sha=abc",
+                      "gh api repos/acme/api/git/refs -f ref=refs/heads/x -f sha=abc",
+                      "gh api -X PUT repos/acme/api/contents/README.md -f message=x -f content=eA==",
+                      "gh api --method DELETE repos/acme/api/git/refs/heads/old"], BRANCHES)
+        self.allowed(["gh api repos/acme/api/git/refs/heads/main", "gh api repos/acme/api/contents/README.md"])
+
+    def test_a_quoted_heredoc_is_only_text(self):
+        self.allowed(["cat > $TMPDIR/b.md <<'EOF'\nRun $(gh pr merge 12) and `git push origin main` later.\nEOF",
+                      "gh pr comment 12 --body \"$(cat <<'END-BODY'\nIt's $(not run) here\nEND-BODY\n)\""])
+
+    def test_reading_and_drafting_a_pr_goes(self):
+        self.allowed(["gh pr view 12 --json state", "gh pr create --draft --title '[ABC-12] Retry' --body-file b.md",
+                      "gh pr comment 12 --body-file b.md", "gh api repos/acme/api/pulls/12", "gh pr checks 12",
+                      "git merge --ff-only origin/main"])
+
+    # ---------- push ----------
+
+    def test_a_push_to_its_own_branch_goes_with_or_without_naming_it(self):
+        self.allowed([f"git push origin HEAD:{OWN}", f"git push -u origin HEAD:{OWN}", f"git push origin {OWN}",
+                      f"git push origin HEAD:refs/heads/{OWN}", "git push", "git push origin",
+                      f"git push --force-with-lease={OWN}:{'1' * 40} origin HEAD:{OWN}",
+                      f"git push --force-with-lease --force-if-includes origin HEAD:{OWN}",
+                      f"git -C {self.work} push origin HEAD:{OWN}"])
+
+    def test_a_push_to_another_branch_or_remote_is_refused(self):
+        self.refused(["git push origin HEAD:main"],
+                     f"PR Watch's guard: this session pushes only to {OWN}, not to main.")
+        self.refused(["git push origin HEAD:feature/ABC-99-other", "git push origin main",
+                      "git push origin HEAD:refs/tags/v1", f"git push origin HEAD:{OWN} HEAD:main"])
+        self.refused([f"git push upstream HEAD:{OWN}", f"git push https://github.com/other/api HEAD:{OWN}"])
+        self.refused(["git push origin --all", "git push --mirror", "git push --tags"])
+        self.refused(["git push origin HEAD:$(git branch --show-current)", "git push origin HEAD:$BRANCH"],
+                     "PR Watch's guard: name the branch you push to: git push origin HEAD:<your branch>.")
+
+    def test_a_branch_is_never_deleted_not_even_its_own(self):
+        self.refused([f"git push origin :{OWN}", f"git push -d origin {OWN}", f"git push origin --delete {OWN}",
+                      "git push origin --delete feature/ABC-99-other", "git push origin :release"],
+                     "PR Watch's guard: this session never deletes a branch on GitHub.")
+
+    def test_a_bare_push_from_another_branch_is_refused(self):
+        subprocess.run(["git", "-C", self.work, "checkout", "--quiet", "-b", "main"], check=True)
+        self.refused(["git push", "git push origin HEAD"], f"PR Watch's guard: this session pushes only to {OWN}, "
+                                                           "not to main.")
+
+    def test_an_overwrite_without_the_lease_is_refused(self):
+        self.refused([f"git push --force origin HEAD:{OWN}", f"git push -f origin HEAD:{OWN}",
+                      f"git push -uf origin HEAD:{OWN}", f"git push origin +HEAD:{OWN}",
+                      f"git push --force --force-with-lease origin HEAD:{OWN}"], LEASE)
+
+    def test_a_branch_with_its_tickets_key_is_its_own_when_the_limits_name_keys(self):
+        self.limits = api.limits([self.work], keys=["ABC-12", "ABC-13"])
+        self.allowed(["git push -u origin HEAD:feature/ABC-12-retry", "git push origin HEAD:abc-13-upload",
+                      "git push origin HEAD:ABC-13"])
+        self.refused(["git push origin HEAD:feature/ABC-120-other", "git push origin HEAD:feature/XABC-12",
+                      "git push origin HEAD:main"])
+
+    # ---------- writes ----------
+
+    def test_a_write_in_its_own_folders_and_the_temp_folder_goes(self):
+        self.allowed(["echo x > notes.txt", f"echo x >> {self.ticket}/plan.md", "echo x > $TMPDIR/body.md",
+                      "cat > $TMPDIR/body.md <<'EOF'\nIt's \"odd\" ) text > /etc/hosts\nEOF",
+                      "f=$(mktemp) && echo x > \"$f\"", "mkdir -p build/out && touch build/out/a",
+                      "git add -A && git commit -m 'Retry the upload'", "rm -rf build", "cp a.txt b.txt",
+                      "sed -i '' 's/a/b/' src/a.py", "echo x 2>/dev/null >&2", "ls ~ > /dev/null",
+                      f"cd {self.ticket} && echo x > notes.md", "OUT=$TMPDIR/x.json; echo {} > $OUT",
+                      "export OUT=${TMPDIR}y.json && echo {} > $OUT", "find . -name '*.pyc' -delete",
+                      "curl -o $TMPDIR/page.html https://example.com", "wget https://example.com"])
+
+    def test_a_write_outside_its_folders_is_refused_and_says_where_it_may_write(self):
+        self.refused(["echo x > ~/notes.txt"], self.outside(os.path.join(self.home, "notes.txt")))
+        self.refused(["rm -rf ~/Workspace/api/*"], self.outside(os.path.join(self.home, "Workspace", "api")))
+        self.refused(["echo x | tee -a ~/.zshrc", "cp a.txt ~/a.txt", "mv a.txt ../a.txt", "touch ../x",
+                      "sed -i '' 's/a/b/' ~/.zshrc", "perl -pi -e 's/a/b/' ~/.zshrc", "mkdir ~/x",
+                      "curl -sSo ~/x https://example.com", "wget -P ~/dl https://example.com", "dd if=/dev/zero of=~/x",
+                      "cd ~ && echo x > notes.txt", "cd .. && rm -rf tickets", "chmod +x ~/x", "ln -s a ~/b",
+                      "bash -c 'echo x > ~/y'", "echo $(echo x > ~/y)", "find ~ -name x -delete"])
+
+    def test_git_that_changes_another_folder_is_refused_and_git_that_reads_it_goes(self):
+        api_checkout = os.path.join(self.home, "Workspace", "api")
+        self.refused([f"cd {api_checkout} && git commit -am x", f"git -C {api_checkout} checkout main",
+                      f"git -C {api_checkout} stash", f"git -C {api_checkout} branch -D old",
+                      f"git -C {api_checkout} push origin HEAD:{OWN}",
+                      f"git clone https://github.com/acme/api {api_checkout}",
+                      "git worktree add ../other", f"git -C {api_checkout} fetch"])
+        self.allowed([f"git -C {api_checkout} log --oneline -3", f"git -C {api_checkout} status",
+                      f"git -C {api_checkout} branch --show-current", f"git -C {api_checkout} diff main",
+                      f"git -C {api_checkout} remote -v", f"git -C {api_checkout} config --get remote.origin.url",
+                      "git clone https://github.com/acme/api $TMPDIR/api", "git fetch origin main"])
+
+    def test_the_real_temp_folders_are_its_own_as_limits_gives_them(self):
+        self.limits = api.limits([self.work], branches=[OWN])
+        self.allowed([f"echo x > {tempfile.gettempdir()}/pr-watch-guard-test.txt", "echo x > /tmp/body.md",
+                      "cat > /private/tmp/body.md < /dev/null"])
+        self.refused(["echo x > /var/empty/notes.txt"])
+
+    def test_a_path_it_cannot_tell_is_refused_for_a_write(self):
+        self.refused(["echo x > $OUT"], "PR Watch's guard: it cannot tell where $OUT is. Write the path out in full.")
+        self.refused(["echo x > ${OUT:-/tmp/x}", "cp a.txt $(cat dest)", "cd $SOMEWHERE && echo x > notes.md",
+                      "cd - && echo x > notes.md"])
+
+    def test_the_edit_tools_write_only_in_its_folders(self):
+        def edit(tool, path, key="file_path"):
+            return api.check({"tool_name": tool, "tool_input": {key: path}, "cwd": self.work}, self.limits, self.env)
+        self.assertEqual(edit("Write", os.path.join(self.ticket, "plan.md")), "")
+        self.assertEqual(edit("Edit", os.path.join(self.work, "src", "a.py")), "")
+        self.assertEqual(edit("MultiEdit", "src/a.py"), "", "a relative path is from its folder")
+        self.assertEqual(edit("Write", os.path.join(self.temp, "body.md")), "")
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        self.assertEqual(edit("Edit", settings), self.outside(settings))
+        self.assertTrue(edit("NotebookEdit", os.path.join(self.home, "a.ipynb"), "notebook_path"))
+        self.assertTrue(edit("Write", ""), "no path: refused")
+
+    def test_a_link_in_its_folder_to_elsewhere_is_elsewhere(self):
+        os.symlink(self.home, os.path.join(self.work, "out"))
+        self.refused(["echo x > out/notes.txt"])
+
+    # ---------- Jira ----------
+
+    def test_a_jira_write_is_refused(self):
+        skill = "~/.claude/skills/jira-ticket"
+        self.refused([f"{skill}/jira-comment.py acme.atlassian.net ABC-12 c.md",
+                      f"python3 {skill}/jira-create.py acme.atlassian.net b.md --project ABC --type Task --like ABC-1",
+                      f"{skill}/jira-transition.py acme.atlassian.net ABC-12 31",
+                      f"{skill}/jira-description.py acme.atlassian.net ABC-12 put d.json",
+                      "curl -s -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-12/comment -d @c.json",
+                      "curl -XPUT https://acme.atlassian.net/rest/api/3/issue/ABC-12 --data-binary @f.json",
+                      "curl --json @t.json https://jira.example.com/rest/api/2/issue/ABC-12/transitions",
+                      "wget --post-data='{}' https://acme.atlassian.net/rest/api/3/issue",
+                      "acli jira workitem transition --key ABC-12 --status Done",
+                      "acli jira workitem comment create --key ABC-12 --body x"], JIRA)
+        self.refused(["curl -s -X POST https://acme.atlassian.net/rest/api/3/issue -d @t.json",
+                      "curl -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-12/comment "
+                      "https://acme.atlassian.net/rest/api/3/search -d @c.json"], JIRA)
+        self.refused([f"{skill}/jira-sync.sh ABC-12", f"{skill}/jira-changes.py --mark ABC-12"],
+                     "PR Watch's guard: this session never syncs tickets: that writes your user's ticket folders. "
+                     "Use jira-fetch.sh.")
+
+    def test_a_jira_read_goes(self):
+        skill = "~/.claude/skills/jira-ticket"
+        self.allowed([f"{skill}/jira-fetch.sh ABC-12 {self.ticket}/ABC-12.xml",
+                      f"{skill}/jira-render.py {self.ticket}/ABC-12.xml --comments",
+                      f"{skill}/jira-transition.py acme.atlassian.net ABC-12",
+                      f"{skill}/jira-description.py acme.atlassian.net ABC-12 get {self.ticket}/d.json",
+                      f"{skill}/jira-changes.py ABC-12",
+                      "curl -s https://acme.atlassian.net/rest/api/3/issue/ABC-12",
+                      "curl -s -G --data-urlencode 'jql=assignee=currentUser()' "
+                      "https://acme.atlassian.net/rest/api/3/search",
+                      "curl -s -X POST https://acme.atlassian.net/rest/api/3/search/jql -d @query.json",
+                      "acli jira workitem view ABC-12"])
+
+    # ---------- other tools ----------
+
+    def test_an_mcp_tool_that_merges_or_writes_to_jira_is_refused_and_one_that_reads_goes(self):
+        def tool(name):
+            return api.check({"tool_name": name, "tool_input": {}}, self.limits, self.env)
+        for name in ("mcp__github__merge_pull_request", "mcp__github__push_files",
+                     "mcp__github__create_or_update_file", "mcp__atlassian__addCommentToJiraIssue",
+                     "mcp__atlassian__createJiraIssue", "mcp__atlassian__transitionJiraIssue",
+                     "mcp__atlassian__editJiraIssue", "mcp__jira__jira_update_issue"):
+            with self.subTest(tool=name):
+                self.assertTrue(tool(name).startswith("PR Watch's guard: "))
+        for name in ("mcp__github__get_pull_request", "mcp__atlassian__getJiraIssue",
+                     "mcp__atlassian__searchJiraIssuesUsingJql", "mcp__atlassian__getTransitionsForJiraIssue",
+                     "mcp__jira__jira_get_link_types", "mcp__atlassian__createConfluencePage"):
+            with self.subTest(tool=name):
+                self.assertEqual(tool(name), "")
+
+    def test_a_monitor_runs_a_command_and_is_read_as_one(self):
+        def monitor(command):
+            return api.check({"tool_name": "Monitor", "tool_input": {"command": command}, "cwd": self.work},
+                             self.limits, self.env)
+        self.assertEqual(monitor("gh pr merge 12"), MERGES)
+        self.assertEqual(monitor("gh pr checks 12 --watch"), "")
+
+    def test_a_command_it_cannot_read_is_refused(self):
+        self.refused(["echo 'unclosed", 'echo "unclosed', "echo $(unclosed",
+                      "echo " + "$(echo " * 60 + "x" + ")" * 60 + " && gh pr merge 12"])
+        deep = "gh pr view 1"
+        for _ in range(6):                                # one more than it reads
+            deep = f"bash -c {shlex.quote(deep)}"
+        self.refused([deep])
+
+
+if __name__ == "__main__":
+    unittest.main()

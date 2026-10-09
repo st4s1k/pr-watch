@@ -9,8 +9,8 @@ const whatsNew = (() => {
     : /^\*\*.+\*\*$/.test(bit) ? html`<strong>${bit.slice(2, -2)}</strong>` : bit);   // tiny markdown: `code`, **bold**
   const bullets = lines => lines.length ? html`<ul>${lines.map(line => {
     const bullet = line.replace(/^\s*[-*]\s+/, ""), tag = bullet.match(TAG);
-    return tag ? html`<li><span class=${"tag " + tag[1].toLowerCase()}>${tag[1]}</span><span>${inline(tag[2])}</span></li>`
-      : html`<li><span>${inline(bullet)}</span></li>`;
+    return tag ? html`<li><span class=${"tag " + tag[1].toLowerCase()}>${tag[1]}</span><span class="text">${inline(tag[2])}</span></li>`
+      : html`<li><span class="text">${inline(bullet)}</span></li>`;
   })}</ul>` : null;
   const named = (version, betas) => (betas || []).includes(version) ? `${version} beta` : version;
   const entry = (e, betas) => html`<div class="entry" key=${e.title} tabindex="-1">
@@ -49,7 +49,9 @@ const whatsNew = (() => {
 
   const draw = (el, props) => render(html`<${Releases} ...${props}/>`, el);
   const note = (title, lines, more) => Object.assign({version: title, date: "2026-10-03", title, lines: [], parts: [{title: "A change", lines}]}, more);
-  const two = [note("v1.64.0", ["- **Added** Rebase now, after a question."]), note("v1.63.0", ["- **Changed** `bin/`: **job files**.", "- **Fixed** A long line that wraps over the width of the dialog and goes on."])];
+  const two = [note("v1.64.0", ["- **Added** Rebase now, after a question."]), note("v1.63.0", ["- **Changed** `bin/`: **job files**.",
+    "- **Fixed** A long line that wraps over the width of the dialog and goes on.",
+    "- **Fixed** A test name breaks inside the note: `test_a_features_file_runs_its_own_tests_its_old_module_those_that_import_it`."])];
   return Object.assign(part("whatsnew", {draw, frame: "panel wn-frame", states: {
     "since the last one seen": {entries: two, more: true},
     "a beta": {entries: two, more: false, betas: ["v1.64.0"]},

@@ -2442,6 +2442,45 @@ class Pages(unittest.TestCase):
                                  f" detail: {json.dumps(line)}}}).match(/data-release=\"([^\"]+)\"/)[1]"), "v1.63.0")
         self.assertEqual(page.errors(), [])
 
+    def test_a_long_test_name_wraps_inside_whats_new_earlier_releases_and_the_update_dialog(self):
+        """The maintainer: "would be nice to wrap words here, fixed popup width afterall", "I don't want vertical
+        scrolling, it's weird how it wraps". A note's 90-character test name has no space, as code or as plain text
+        (older notes): it breaks onto the next line inside the note, and the dialog keeps its width with no sideways
+        scroll, in Earlier releases too. So does a commit's title in the update dialog."""
+        name = "test_a_features_file_runs_its_own_tests_its_old_module_those_that_import_it_and_the_guards"
+        self.assertEqual(len(name), 90)
+        release = lambda title: {"title": title, "version": title, "date": "2026-10-09", "lines": [], "parts": [
+            {"title": "A change", "lines": [f"- **Fixed** The suite ran `{name}` twice.", f"- **Fixed** {name} failed now and then."]}]}
+        page = self.page()
+        page.js("api.get = (real => (path, params) => path !== '/api/whatsnew' ? real.call(api, path, params)"
+                f" : Promise.resolve(params.before ? {{ok: true, entries: [{json.dumps(release('v1.0.1'))}], more: false}}"
+                f" : {{ok: true, entries: [{json.dumps(release('v1.0.2'))}], more: true}}))(api.get);"
+                " showWhatsNew({at: 'v1.0.2'}); 0")
+        page.wait(self.WN_OPEN + " && !!$('dlgBody').querySelector('.earlier')")
+        # [no sideways scroll, per note or commit: [its text inside its row, a code span on two lines inside the row]]
+        fits = ("[$('dlgBody').scrollWidth === $('dlgBody').clientWidth, [...$('dlgBody').querySelectorAll('li')].map(li => {"
+                " const text = li.querySelector('.text'), code = li.querySelector('code'), row = li.getBoundingClientRect().right + 0.5;"
+                " return [text.getBoundingClientRect().right <= row,"
+                " !code || code.getClientRects().length > 1 && code.getBoundingClientRect().right <= row]; })]")
+        fit = [True, True]
+        self.assertEqual(page.js(fits), [True, [fit] * 2], "What's new")
+        page.click("#dlgBody .earlier")
+        page.wait("$('dlgBody').querySelectorAll('.entry').length === 2")
+        self.assertEqual(page.js(fits), [True, [fit] * 4], "Earlier releases")
+        page.key("Escape", 27)
+        page.wait("!$('dialog').classList.contains('open')")
+        commits = json.dumps([{"sha": "def5678", "title": name}])
+        # the update dialog: the commits as its "Changes" (no release notes), then under the notes in "All 1 commit"
+        for changes, rows in (([], 1), ([release("v1.0.2")], 3)):
+            page.js("state.update = Object.assign({}, state.update, {version: 'v1.0.0', newVersion: 'v1.0.2', behind: 1,"
+                    f" ahead: 0, dirty: [], autoWait: null, autoResult: null, changes: {json.dumps(changes)}, commits: {commits}}});"
+                    " showUpdate(); $('dlgBody').querySelectorAll('details').forEach(d => d.open = true); 0")
+            page.wait("$('dialog').classList.contains('open') && $('dlgTitle').textContent === 'Update available'")
+            self.assertEqual(page.js(fits), [True, [fit] * rows], f"the update dialog, {rows} rows")
+            page.key("Escape", 27)
+            page.wait("!$('dialog').classList.contains('open')")
+        self.assertEqual(page.errors(), [])
+
     def test_dont_show_after_updates_gives_the_short_note_and_settings_turns_it_back(self):
         """The opened-by-itself What's new has "Don't show this after updates" left of Close, with a "?" whose
         tooltip says how to turn it back on (hover, Tab, tap). Checked and closed: update_show_whats_new false, and

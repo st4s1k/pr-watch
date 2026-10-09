@@ -2192,7 +2192,9 @@ shipped is in `CHANGELOG.md`.
   read outside the clock, colour values outside the tokens, the dashboard's always-loaded code. A new source file stays
   within 400 lines; components reach the server only through `ui/api.js`, one per file, no shadow DOM, htm's `${…}`
   only. The big files (index.html, server.py, prwatch.py, background.py) only shrink: what an item touches moves out
-  when that is reasonable; the move-outs are queue items, one component or module each, parents first.
+  when that is reasonable; the move-outs are queue items, one component or module each, parents first. The `gh` and
+  clock counts read only the app's code: a plugin's own tests (`bin/<name>/tests/`) are left out, as `tests/` is.
+  Their expected words, such as `["gh", "pr", "merge", "1"]` in the guard's tests, start no `gh`.
   Why: the same; a rule that no test holds drifts.
 - **PR Watch has a plugin architecture: a small core, its hook points, features as plugins; tests by feature**
   (ARCHITECTURE.md). Three layers, calls go down only. Core (`bin/core/`) is the only part that touches the outside

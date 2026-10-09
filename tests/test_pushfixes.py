@@ -170,6 +170,16 @@ class ThePush(Base):
         self.assertEqual(self.on_github(), self.head, "nothing pushed")
         self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "still staged")
 
+    def test_the_word_to_push_says_the_switch_is_your_yes_so_your_session_does_not_ask_you(self):
+        """A word from pr-watch alone is not the user's: a session waited for a yes with everything settled."""
+        self.settle_all()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        [told] = self.told()
+        self.assertTrue(told["text"].startswith(
+            "Your user turned Auto-push on for this PR: that is their yes to this push. Push now, without asking "
+            "them. Ask them only when what is staged is not what the review read, or a test fails. Everything on "
+            "this PR is settled"), told["text"])
+
     def test_a_folded_commit_force_pushed_is_reviewed_before_the_push(self):
         self.settle_all()
         self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
@@ -321,6 +331,7 @@ class ThePush(Base):
         self.assertEqual(logged, ["config changed: auto_push of api #199: true → false (test)"])
         self.settle_all()
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(self.told(), [], "no word to push, so no yes said for you")
         self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py")
         card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
         self.assertEqual((card["on"], card["ready"]), (False, False))
@@ -686,6 +697,18 @@ class Words(unittest.TestCase):
         text = devtell.first("api", 199, {"head": "1" * 40, "findings": [{"id": "f1", "problem": "x", "mark": ""}]},
                              BRANCH, True, push=True)
         self.assertIn("pr-watch tells you to push them", text)
+
+    def test_the_word_to_push_as_sent_says_only_push_now(self):
+        """Auto-push's word alone: no finding's line, whose "do not commit or push yet" would undo "push now"."""
+        word = {"kind": thread.PUSH, "who": "PR Watch", "text": fixpush.offer([("f1", "at most 3 tries")])}
+        text = devtell.carried("api", 199, BRANCH, [word], True, push=True)
+        self.assertIn("that is their yes to this push. Push now, without asking them.", text)
+        self.assertNotIn("do not commit or push yet", text)
+        self.assertNotIn("Auto-fix is on:", text)
+        answer = {"kind": thread.REPLY, "who": "the review", "ids": ["f1"], "text": "Checked the staged fix: agreed."}
+        both = devtell.carried("api", 199, BRANCH, [answer, word], True, push=True)
+        self.assertIn("Push now, without asking them.", both)
+        self.assertNotIn("do not commit or push yet", both, "the review's last answer goes in the same turn")
 
     def test_a_teammates_comment_says_who_posts_the_reply(self):
         message = {"kind": thread.COMMENT, "who": "lena on GitHub", "text": "c5 · src/db.py:9 · x"}

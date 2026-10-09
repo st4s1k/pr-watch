@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: One dropdown of our own replaces every native select and type-ahead list, part 3: the time fields and the setup page
+Next: A folded row lights up a little under the mouse: My PRs' rows and the long lists' one-line rows.
 Next bug: test_architecture.Ratchet.test_the_big_files_only_shrink_and_a_new_file_stays_small fails on v1.120.5.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -81,22 +81,19 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **The word to push says the Auto-push switch is your yes, so your session pushes without asking you.** *(S · behaviour)* A PR sat with its fix staged and settled while its session asked "Fold and push now? On your yes …", with Auto-fix, Auto-push and Auto-merge on. Expected: PR Watch's push message begins "Your user turned Auto-push on for this PR: that is their yes to this push. Push now, without asking them."; the session asks only when what is staged is not what the review read, or a test fails.
-   Confirmed: the maintainer, 2026-10-09: "I expect it to be resolved by itself and yet something is stuck", then "go with your pick" (DECISIONS: "Auto-push needs no dev session").
-   Spec: specs/push-is-your-yes.md
-2. **A folded row lights up a little under the mouse: My PRs' rows and the long lists' one-line rows.** *(S · feature)* Today nothing shows that a click on a folded row opens it. Expected: under the mouse, a faint wash under the row (the text colour at 5 %, 6 px in from the surface's sides), the pointer is a hand, the lines over and under the row fade; on My PRs the › also turns from grey to the text colour (one-line rows have no ›). An opened card does not change. Every theme.
+1. **A folded row lights up a little under the mouse: My PRs' rows and the long lists' one-line rows.** *(S · feature)* Today nothing shows that a click on a folded row opens it. Expected: under the mouse, a faint wash under the row (the text colour at 5 %, 6 px in from the surface's sides), the pointer is a hand, the lines over and under the row fade; on My PRs the › also turns from grey to the text colour (one-line rows have no ›). An opened card does not change. Every theme.
    Confirmed: the maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit, mockup a browser example", then "go with your pick" (B, specs/rowhover-accepted.html), then "yes, one-line rows too".
    Spec: specs/rowhover.md
-3. **My PRs' flow stays one row down to 300 px.** *(S · polish)* In a 546 px window the flow stands one switch per row: it stacks below 560 px, a width set before it became one row of slim switches. Expected: one row from 300 px up (every phone too); below 300 px one switch per row, as today.
+2. **My PRs' flow stays one row down to 300 px.** *(S · polish)* In a 546 px window the flow stands one switch per row: it stacks below 560 px, a width set before it became one row of slim switches. Expected: one row from 300 px up (every phone too); below 300 px one switch per row, as today.
    Confirmed: the maintainer, 2026-10-09: "I think this doesn't need to be vertical so soon anymore", then "yes queue it" (specs/flowrow-accepted.png).
    Spec: specs/flowrow.md
-4. **writing-std carries the standards it is built on, from their official sources.** *(M · feature)* Today the skill holds only our own short rules; the standards behind them (Simplified Technical English, plain language ISO 24495, Microsoft and Google style, Diátaxis, a reading grade) are not in it. Expected: a references folder per source, fetched from its official site with its URL, date and licence: Google style, Diátaxis, the US Plain Language Guidelines and the GOV.UK style guide in full where relevant; ASD-STE100 and ISO 24495 cannot be passed on, so only where to get them and our own summary; Microsoft only if its licence allows. Each rule cites its source. A fetch script keeps them fresh.
+3. **writing-std carries the standards it is built on, from their official sources.** *(M · feature)* Today the skill holds only our own short rules; the standards behind them (Simplified Technical English, plain language ISO 24495, Microsoft and Google style, Diátaxis, a reading grade) are not in it. Expected: a references folder per source, fetched from its official site with its URL, date and licence: Google style, Diátaxis, the US Plain Language Guidelines and the GOV.UK style guide in full where relevant; ASD-STE100 and ISO 24495 cannot be passed on, so only where to get them and our own summary; Microsoft only if its licence allows. Each rule cites its source. A fetch script keeps them fresh.
    Confirmed: the maintainer, 2026-10-09: "writing-std is pretty small and doesn't have those standards downloaded from official sources as references".
    Spec: specs/writing-std-sources.md
-5. **With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes.** *(L · behaviour)* Today Auto-fix and Auto-push need your Claude session open on the PR; when it is closed or does not answer, nothing happens (a PR's session ended overnight on 2026-10-08 and its comment waited for the morning). Expected: your session first, as today; none there, or no answer in 10 minutes, PR Watch starts its own session in its own checkout of the branch: it fixes, tests, folds into the one commit, force-pushes with a lease, posts the push note and replies. It follows PR Watch's own fix skill (pr-fix: where to look, what to check, how to push; every PR Watch part it touches: the findings, teammates' comments and their threads, failing checks, the title and description, the push note, Jira read only, the reference docs set in Settings › Jira & references, the card and its calls), a stripped-down ticket-workflow with nothing of your folders or local skills. It holds, as a call on the card, while your copy has unpushed work on that branch. Merge stays Auto-merge's.
+4. **With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes.** *(L · behaviour)* Today Auto-fix and Auto-push need your Claude session open on the PR; when it is closed or does not answer, nothing happens (a PR's session ended overnight on 2026-10-08 and its comment waited for the morning). Expected: your session first, as today; none there, or no answer in 10 minutes, PR Watch starts its own session in its own checkout of the branch: it fixes, tests, folds into the one commit, force-pushes with a lease, posts the push note and replies. It follows PR Watch's own fix skill (pr-fix: where to look, what to check, how to push; every PR Watch part it touches: the findings, teammates' comments and their threads, failing checks, the title and description, the push note, Jira read only, the reference docs set in Settings › Jira & references, the card and its calls), a stripped-down ticket-workflow with nothing of your folders or local skills. It holds, as a call on the card, while your copy has unpushed work on that branch. Merge stays Auto-merge's.
    Confirmed: the maintainer, 2026-10-09: "do we need a dev session when we have those turned on", then "go with your pick" (DECISIONS: "Auto-push needs no dev session"), then "PR watch should use it's own version of ticket-workflow when fixing stuff … like a stripped down version of ticket-workflow", then "make sure to cover all relevant parts that exist in PR Watch, like jira, github description, comments, etc".
    Spec: specs/own-fixer.md
-6. **One dropdown of our own replaces every native select and type-ahead list.** *(L · feature)* On 2026-10-09 a rule's
+5. **One dropdown of our own replaces every native select and type-ahead list.** *(L · feature)* On 2026-10-09 a rule's
    author field showed the system's type-ahead list as narrow as the field ("bayv", "Dani", "Nicc"); the maintainer:
    "how about we create a plugin or component whatever for the dropdown ... this way we have more control and don't
    rely on macos", then "makes it a feature, and removes the bug fix". Today: 9 native selects (ui/wordpick/ under every
@@ -120,10 +117,10 @@ item says its size and kind after its title; a new item goes in by the same rule
    Part 1 built 2026-10-09: the component (ui/dropdown/) and Settings → Rules (word pickers, author and group fields).
    Part 2 built 2026-10-09: the page's other lists (the Errors, Logs and Activity filters, Settings' lists and Model
    per review, a finding's and a teammate's comment's mark, the card's moves, Tell another session).
-7. **The review's lock shows its questions, its broad search and its limits, all in one fold under the heading.** *(L · feature)* On 2026-10-09 the lock's action log was "not neat, not slick, not modern", grew with every review, and showed keystrokes, not thinking. The maintainer: "I want to be able to communicate the AI algorithm and thinking for the author, for transparency, so that they would understand what is happening and why", then on … #92's hand-made version: "something like that". Expected: heading ("🟢 Reviewed 060e7bb · nothing to fix"), the emoji bar, a blank line, the italic time, then one closed fold "What the review checked · 8 questions, 18 files, its limits": Checked on purpose (the review's own questions, each with its source and a one-line answer), Searched broadly (every changed file and line, what it found), Not checked (its limits), and a "How this review works" fold. The pr-review skill writes the questions after the ticket and the diff, answers them as it goes, through a small helper the lock reads. No action log on GitHub.
+6. **The review's lock shows its questions, its broad search and its limits, all in one fold under the heading.** *(L · feature)* On 2026-10-09 the lock's action log was "not neat, not slick, not modern", grew with every review, and showed keystrokes, not thinking. The maintainer: "I want to be able to communicate the AI algorithm and thinking for the author, for transparency, so that they would understand what is happening and why", then on … #92's hand-made version: "something like that". Expected: heading ("🟢 Reviewed 060e7bb · nothing to fix"), the emoji bar, a blank line, the italic time, then one closed fold "What the review checked · 8 questions, 18 files, its limits": Checked on purpose (the review's own questions, each with its source and a one-line answer), Searched broadly (every changed file and line, what it found), Not checked (its limits), and a "How this review works" fold. The pr-review skill writes the questions after the ticket and the diff, answers them as it goes, through a small helper the lock reads. No action log on GitHub.
    Confirmed: the maintainer, 2026-10-09: "something like that" (specs/lockqa-accepted.png, specs/lockqa-accepted.md).
    Spec: specs/lockqa.md
-8. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+7. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -139,7 +136,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    Part 1 built 2026-10-09: behind.py, criteria.py, textpass.py and autofix.py moved in, with the api, README and
    tests.
 
-9. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+8. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -149,17 +146,17 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-10. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
+9. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+   development speed, remove coupling, independent components can be tested and developed independently and in
+   parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+   docs and suite stay green; the item says how long its tests take.
+   Confirmed: "yes to all" (2026-10-06).
 
-11. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+10. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -169,7 +166,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-12. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+11. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -179,7 +176,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-13. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+12. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -189,7 +186,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-14. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+13. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -199,7 +196,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-15. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+14. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -209,7 +206,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-16. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+15. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it

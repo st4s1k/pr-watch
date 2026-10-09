@@ -144,8 +144,8 @@ export const LONG: BoardData = { ...RUNNING, queue: { ...RUNNING.queue!, count: 
 export const releases = (n: number) => Array.from({ length: n }, (_, i) =>
   ({ tag: 'v1.72.' + (n + 1 - i), when: '00:36', titles: ['Release ' + i], cost: 1 }))
 export const MANY_RELEASES = releases(8)
-// Wide, a left column far taller than the side (no usage read yet): Released fills the room under it, 20 to scroll
-export const FILLED: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, usage: null, releases: releases(20) }
+// Wide, a left column far taller than the side (no usage read yet): Released fills the room under it, 40 to scroll
+export const FILLED: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, usage: null, releases: releases(40) }
 
 // Paused (run-queue.sh ready, 2026-10-06): by you (Pause, until Resume) or by the health check (no network, until green)
 export const BY_YOU: BoardData = { ...SHIPPING, pause: { by: 'you', since: '17:42', waiting_for: [] } }

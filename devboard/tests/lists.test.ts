@@ -6,7 +6,7 @@ import { boardRow, place, STEP_MS, wheel } from '../hooks/layout.ts'
 import { isList } from '../hooks/lists.ts'
 import { shimmerCells } from '../hooks/paint.ts'
 import { PALETTES } from '../hooks/palette.ts'
-import { BUGS_BUILDING, LONG, MANY_RELEASES, queueBuilding, RUNNING, SHIPPING } from './fixtures.ts'
+import { BUGS_BUILDING, LONG, queueBuilding, releases, RUNNING, SHIPPING } from './fixtures.ts'
 import { board, click, drawBoard, drawn, edge, find, findAll, has, must, opened, rgb, said, stubs, texts } from './kit.tsx'
 
 test('Queue holds the whole queue four at a time, numbered, its counts in its title; ▲ ▼ move it, and stop at the ends', async ($, on) => {
@@ -24,7 +24,7 @@ test('Queue holds the whole queue four at a time, numbered, its counts in its ti
 })
 
 test('a click in a list selects it, highlighted; then its keys scroll it a row or a page; one list at a time', async ($, on) => {
-  stubs(on, [{ ...LONG, bugs: BUGS_BUILDING, releases: MANY_RELEASES }])
+  stubs(on, [{ ...LONG, bugs: BUGS_BUILDING, releases: releases(30) }])                  // more than Released shows
   const ui = await opened($, 140)
   expect(await edge(ui, 'queue')).toBeUndefined()
   await click(ui, 'queue')
@@ -39,7 +39,7 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
   expect(await edge(ui, 'released')).toBe('#93a5ff')
   expect(await edge(ui, 'queue')).toBeUndefined()                                         // one at a time
   await ui.key({ key: 'down', in: 'hit-released' })
-  expect(await drawn(ui, 'released')).toMatch(/2–4 of 8.*v1\.72\.8/)
+  expect(await drawn(ui, 'released')).toMatch(/2–\d+ of 30.*v1\.72\.30/)
   await ui.press({ key: 'show' })                                                        // a button lets it go
   expect(await edge(ui, 'released')).toBeUndefined()
 })
@@ -47,7 +47,7 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
 test('a click anywhere but the selected list lets it go: the background, a plain card, a line, another list', async ($, on) => {
   stubs(on, [{ ...LONG, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  for (const elsewhere of ['bg-root', 'bg-row-queues', 'flight', 'usage', 'tests', 'waiting', 'states', 'head', 'bg-board']) {
+  for (const elsewhere of ['bg-root', 'bg-main', 'flight', 'usage', 'tests', 'waiting', 'states', 'head', 'bg-board']) {
     await click(ui, 'queue')
     expect(await edge(ui, 'queue')).toBe('#93a5ff')
     await click(ui, elsewhere)
@@ -129,7 +129,7 @@ test('the wheel over a list moves it a row a step, slowly; at its ends it stays 
   expect(wheel({ ...base, pointer: { row: flight.top + 1 + pad.y, column: flight.left + 3 + pad.x }, tops: {}, by: 1, selected: 'queue' })).toBe(null)
 })
 
-test('Bugs beside Queue: its counts, its first row the bug being built (a spinner, its title in the running blue with a light along it, "building"), the rest numbered from 1', async ($, on) => {
+test('Bugs: its counts, its first row the bug being built (a spinner, its title in the running blue with a light along it, "building"), the rest numbered from 1', async ($, on) => {
   const { tree, moving } = drawBoard({ ...SHIPPING, bugs: BUGS_BUILDING }, 140)
   const list = must(tree, 'bugs')
   expect(texts(list).slice(0, 2).join('|')).toBe('BUGS|  1 building · 5 waiting')

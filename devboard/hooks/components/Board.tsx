@@ -1,14 +1,15 @@
 // The board: every part in its place. Under its top line, the runners' session settings; under the banner, Stuck,
-// Notifications and Errors across it. At WIDE columns and more, In flight over the bug runner's In flight, beside the
-// Tests job over Usage over Released, each column ending at its own height (no card stretches to the other's: the
-// maintainer, "usage occupies so much empty space"); Released shows as many releases as reach the left column's
-// bottom, never fewer than 3 (fit.ts; the maintainer, 2026-10-09: "there's also some extra space here ... below usage,
-// above bugs queue"). Under them Watch across the full width (both open: side by side); then Queue beside Bugs (each
-// as tall as what it shows: the maintainer, 2026-10-09, picks how many from its dropdown), then
-// Waiting ("Waiting on the side") alone across the full width, then Sessions and the log, and at the very bottom the
-// tools in one fold.
-// Narrower, one column, Released after Bugs, each Watch under its In flight card. Every line fits its width (cut with
-// …, never wrapped).
+// Notifications and Errors across it. At WIDE columns and more, the left column: In flight, Queue under it, Bugs in
+// flight, Bugs under it, each queue under its own In flight card (the maintainer, 2026-10-09: "can you put build
+// queue under the build in flight and bug queue under bug in flight"), each queue as tall as what it shows (the
+// maintainer, 2026-10-09, picks how many from its dropdown). Beside it the Tests job over Usage over Released, each
+// column ending at its own height (no card stretches to the other's: the maintainer, "usage occupies so much empty
+// space"); Released shows as many releases as reach the left column's bottom, never fewer than 3 (fit.ts; the
+// maintainer, 2026-10-09: "there's also some extra space here ... below usage, above bugs queue"). Under them Watch
+// across the full width (both open: side by side); then Waiting ("Waiting on the side") alone across the full width,
+// then Sessions and the log, and at the very bottom the tools in one fold.
+// Narrower, one column: In flight, Queue, Bugs in flight, Bugs (each Watch under its In flight card), then the Tests
+// job, Usage, Released and Waiting. Every line fits its width (cut with …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey, Picks, QueueKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
@@ -86,11 +87,12 @@ function wideRows(p: Parts) {
   const { data: d, width: cols, view, on } = p
   const left = Math.floor(((cols - 1) * 2) / 3)
   const right = cols - 1 - left
-  const half = Math.floor((cols - 1) / 2)
   const main = (
     <Stack key="main" width={left}>
       <InFlight data={d} width={left} wide watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />
+      <Queue data={d} width={left} {...queue('queue', p)} />
       <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />
+      <Bugs data={d} width={left} {...queue('bugs', p)} />
     </Stack>
   )
   const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} />]
@@ -103,10 +105,6 @@ function wideRows(p: Parts) {
       </Stack>
     </Beside>,
     ...watchRow(p),
-    <Beside key="row-queues" gap={1}>
-      <Queue data={d} width={half} {...queue('queue', p)} />
-      <Bugs data={d} width={cols - 1 - half} {...queue('bugs', p)} />
-    </Beside>,
     <Waiting data={d} width={cols} />,
   ]
 }
@@ -117,12 +115,12 @@ function narrowColumn(p: Parts) {
   return [
     <InFlight data={d} width={cols} wide={false} watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />,
     ...(view.folds.watch ? [<Watch sessions={d.sessions?.runner || []} lane="" width={cols} />] : []),
+    <Queue data={d} width={cols} {...queue('queue', p)} />,
     <BugFlight data={d} width={cols} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />,
     ...(view.folds.watchBugs ? [<Watch sessions={d.sessions?.runner || []} lane="bugs" width={cols} />] : []),
+    <Bugs data={d} width={cols} {...queue('bugs', p)} />,
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
-    <Queue data={d} width={cols} {...queue('queue', p)} />,
-    <Bugs data={d} width={cols} {...queue('bugs', p)} />,
     <Released data={d} width={cols} {...list('released', p)} />,
     <Waiting data={d} width={cols} />,
   ]

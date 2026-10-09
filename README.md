@@ -55,7 +55,7 @@ Layout:
   runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
   restarts, red only when it stopped; the bug runner's and the tools' In flight the same; an item built in parts names
   the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
-  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Bugs in flight under it (the bug
+  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it, Bugs in flight under Queue (the bug
   runner's item, a stage a line, its state; red stopped, amber not running), Tests job beside them (the full
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
@@ -65,13 +65,14 @@ Layout:
   under it grey lines, each led by its mark: the calendar and when the week resets, where builds pause and the gate: a
   switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json
   after a run of presses, the latest last; then "on pace again about Thu 14:20" while builds wait, and "no pause from
-  Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
+  Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each under its own In flight card, Queue
+  under In flight, Bugs under Bugs in flight; each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
   commits that name a part; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
   8, 10 or all, 4 at first; ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
   $.state, `hooks/listsio.ts`), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
-  left column, never fewer than 3: `hooks/fit.ts`), Waiting (across the full width under Queue and Bugs: the inbox,
+  left column, never fewer than 3: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
   flaky tests, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their In flight beside their Queue: work.md's item

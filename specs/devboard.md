@@ -104,8 +104,8 @@ could choose which runners to leave going overnight"). One block each:
    title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
    first; no blank rows; ▲ ▼ only when items are hidden, and they, the wheel and the keys move by the rows shown. The
    title line lies over no hit layer (one over its words only), so the dropdown opens where it is, as the settings
-   lines' do. The pick is kept across reloads ($.state, `hooks/listsio.ts`). Under them, on Waiting on the side:
-   the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
+   lines' do. The pick is kept across reloads ($.state, `hooks/listsio.ts`). Waiting on the side, under the two top
+   columns: the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
    item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
    not shown here nor in /progress (reader/asks.ts); the next groom starts its record afresh.
@@ -150,11 +150,18 @@ card. The two top columns end at their own height: no card stretches to match th
 
 Released and Waiting (2026-10-09; the maintainer: "there's also some extra space here ... below usage, above bugs
 queue", then "yes, queue it, let's try" to the sketch): wide, the side column is Tests job, Usage, then Released, and
-Released shows as many releases as reach the bottom of the left column (In flight and Bugs in flight as they show
-now), never fewer than 3, no blank rows (`hooks/fit.ts`); its ▲ ▼, the wheel and the keys move by that many. Its title
+Released shows as many releases as reach the bottom of the left column (In flight, Queue, Bugs in flight and Bugs as
+they show now), never fewer than 3, no blank rows (`hooks/fit.ts`); its ▲ ▼, the wheel and the keys move by that many. Its title
 says "1 new since you last looked · 1–6 of 20" where it fits, else "1 new · 1–6 of 20", else "1–6 of 20". Waiting
-("Waiting on the side") runs alone across the full width under Queue and Bugs. Narrow: one column, Released after
-Bugs, 3 at a time, as before.
+("Waiting on the side") runs alone across the full width under the two top columns. Narrow: one column, Released
+after Usage, 3 at a time, as before.
+
+Each queue under its own In flight card (2026-10-09; the maintainer: "can you put build queue under the build in
+flight and bug queue under bug in flight", then "yes" to the mockup): wide, the left column is In flight, Queue, Bugs
+in flight, Bugs, each as wide as the column and as tall as what it shows; the side column stays Tests job, Usage,
+Released, and Released reaches further down now that the left column is taller. Watch stays under the two top
+columns. Narrow, one column: In flight (its Watch), Queue, Bugs in flight (its Watch), Bugs, then Tests job, Usage,
+Released and Waiting.
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default

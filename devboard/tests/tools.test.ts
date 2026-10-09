@@ -15,7 +15,7 @@ test('folded by default: one line at the very bottom, below Sessions and the log
   expect(said(must(b, 'tools-fold'))).toMatch(/^DEV TOOLS  building: Tools card and Tools in flight on the dev board +6 waiting *$/)
   expect(labels(b, 'tools-fold')).toEqual(['Show'])
   expect([find(b, 'tools-flight'), find(b, 'tools')]).toEqual([undefined, undefined])
-  expect(blocks(must(b, 'row-queues')).map((c) => [keyOf(c), c.props?.width])).toEqual([['queue', 69], ['bugs', 70]])
+  expect(blocks(must(b, 'main')).map(keyOf)).toEqual(['flight', 'queue', 'bug-flight', 'bugs'])
   expect(said(must(board({ ...SHIPPING, tools: TOOLS_HELD }, 95), 'tools-fold'))).toMatch(/^DEV TOOLS  waits to merge: Tools card.*… +6 waiting *$/)   // the title cut, never the count
   expect(said(must(board(SHIPPING, 95), 'tools-fold'))).toMatch(/^DEV TOOLS  nothing builds +0 waiting *$/)
 })

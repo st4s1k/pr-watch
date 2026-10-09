@@ -18,7 +18,7 @@ test('a left column 8 lines taller than the side gives Released those lines as r
   expect([fitRows(14, 2, 3), fitRows(4, 2, 3)]).toEqual([7, 3])
 })
 
-test('wide: Released under Usage fills down to the bottom of In flight and Bugs in flight, no blank rows', () => {
+test('wide: Released under Usage fills down to the bottom of the left column, its two queues in it, no blank rows', () => {
   const b = board(FILLED, 140)
   const h = (key: string) => place(b, 140, key)!.height
   const rows = Math.floor((h('main') - h('tests') - h('usage') - 3) / 2)
@@ -27,13 +27,14 @@ test('wide: Released under Usage fills down to the bottom of In flight and Bugs 
   expect(h('released')).toBe(3 + 2 * rows)                           // as tall as what it shows
   expect(h('main') - h('side')).toBeLessThan(2)                     // ends level, or a line short of a release
   expect(drawnRows(b).released).toBe(rows)                         // what the scroll moves by
-  expect(said(must(b, 'rel-h'))).toBe('RELEASED  1 new · 1–' + rows + ' of 20')   // the short words where the long do not fit
+  expect(said(must(b, 'rel-h'))).toBe('RELEASED  1 new · 1–' + rows + ' of 40')   // the short words where the long do not fit
   const narrower = board(FILLED, 110)
-  expect(said(must(narrower, 'rel-h'))).toBe('RELEASED  1–' + rowsOf(narrower) + ' of 20')   // narrower still: where it is, alone
+  expect(said(must(narrower, 'rel-h'))).toBe('RELEASED  1–' + rowsOf(narrower) + ' of 40')   // narrower still: where it is, alone
 })
 
 test('wide: a side column taller than the left shows 3; fewer releases than room, only those', () => {
-  const tall = board({ ...SHIPPING, releases: MANY_RELEASES }, 140)
+  const short = { ...SHIPPING, flight: null, queue: { ...SHIPPING.queue!, next: [], count: 0 }, bugs: null }   // nothing builds or waits
+  const tall = board({ ...short, releases: MANY_RELEASES }, 140)
   expect(place(tall, 140, 'side')!.height).toBeGreaterThan(place(tall, 140, 'main')!.height)
   expect([rowsOf(tall), drawnRows(tall).released]).toEqual([3, 3])
   const few = board({ ...FILLED, releases: MANY_RELEASES.slice(0, 2) }, 140)
@@ -44,19 +45,19 @@ test('wide: a side column taller than the left shows 3; fewer releases than room
 test('narrow: Released shows 3 in the one column, as before', () => {
   const b = board(FILLED, 95)
   expect([rowsOf(b), drawnRows(b).released]).toEqual([3, 3])
-  expect(said(must(b, 'rel-h'))).toMatch(/^RELEASED  1 new since you last looked · 1–3 of 20/)
+  expect(said(must(b, 'rel-h'))).toMatch(/^RELEASED  1 new since you last looked · 1–3 of 40/)
 })
 
 test('its ▲ ▼ and keys move it by the rows it shows, and stop at its end', async ($, on) => {
   stubs(on, [FILLED])
   const ui = await opened($, 140)
-  const rows = Number(/1–(\d+) of 20/.exec(await drawn(ui, 'released'))?.[1])
+  const rows = Number(/1–(\d+) of 40/.exec(await drawn(ui, 'released'))?.[1])
   expect(rows).toBeGreaterThan(3)
   await ui.press({ key: 'r-down' })                                  // a page: as many as it shows
-  expect(await drawn(ui, 'released')).toMatch(new RegExp((rows + 1) + '–' + 2 * rows + ' of 20'))
+  expect(await drawn(ui, 'released')).toMatch(new RegExp((rows + 1) + '–' + 2 * rows + ' of 40'))
   await click(ui, 'released')
   await ui.key({ key: 'up', in: 'hit-released' })
-  expect(await drawn(ui, 'released')).toMatch(new RegExp(rows + '–' + (2 * rows - 1) + ' of 20'))
+  expect(await drawn(ui, 'released')).toMatch(new RegExp(rows + '–' + (2 * rows - 1) + ' of 40'))
   for (let i = 0; i < 4; i++) await ui.key({ key: 'pagedown', in: 'hit-released' })
-  expect(await drawn(ui, 'released')).toMatch(new RegExp((21 - rows) + '–20 of 20'))   // its last page, full
+  expect(await drawn(ui, 'released')).toMatch(new RegExp((41 - rows) + '–40 of 40'))   // its last page, full
 })

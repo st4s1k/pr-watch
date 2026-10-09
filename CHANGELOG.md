@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a reviewing card's steps
+
+- **Fixed** Nothing changes for you, only a test.
+  `test_a_reviewing_card_lists_its_steps_and_what_the_review_did_and_folds_them_when_it_ends` found no grey part for a
+  skipped step in the card's bar. Since `v1.122.13` that bar shows only while a review runs. The test's PR had a lock
+  but no sign that a review ran, which real data never has. Its PR now has both. Its assertions stay.
+
 ## v1.137.5 · 2026-10-09
 
 ### Fixed a failing test of folded bands after a reload

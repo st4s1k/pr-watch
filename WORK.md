@@ -26,7 +26,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: Start on a ticket, part 2: the guard: a hook refuses merge, pushes to another branch, a force without the lease and writes outside its folders
-Next bug: test_docs.Docs.test_the_readme_is_short_and_the_details_are_in_docs fails on v1.140.0.
+Next bug: test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in fails on v1.140.0.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -50,9 +50,7 @@ Next bug: test_docs.Docs.test_the_readme_is_short_and_the_details_are_in_docs fa
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_docs.Docs.test_the_readme_is_short_and_the_details_are_in_docs fails on v1.140.0.** *(S · bug)* Found by the tests job, the full suite on release v1.140.0 (2026-10-09 20:18), and it fails alone too. First error: AssertionError: 133 not less than or equal to 130. Alone: `tests/run.sh test_docs.Docs.test_the_readme_is_short_and_the_details_are_in_docs`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-2. **test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in fails on v1.140.0.** *(S · bug)* Found by the tests job, the full suite on release v1.140.0 (2026-10-09 20:18), and it fails alone too. First error: AssertionError: Lists differ: [('GE[196 chars]/api/pulse/visit'), ('POST', '/api/teamcomment[4…. Alone: `tests/run.sh test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+1. **test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in fails on v1.140.0.** *(S · bug)* Found by the tests job, the full suite on release v1.140.0 (2026-10-09 20:18), and it fails alone too. First error: AssertionError: Lists differ: [('GE[196 chars]/api/pulse/visit'), ('POST', '/api/teamcomment[4…. Alone: `tests/run.sh test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

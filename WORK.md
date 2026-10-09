@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Start on a ticket, part 5: a story's subtasks in order
+Next: Start on a ticket, part 6: the card: the question and your answer through the messenger, the steps, the repo, the criteria, Stop and Resume
 Next bug: none: the Bugs list is empty.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -89,6 +89,12 @@ item says its size and kind after its title; a new item goes in by the same rule
    Plan ready + Build it, Building, Draft PR, Could not start + Start, ended + Resume); "Implementing a ticket" in
    Model per review. Not yet: a second Start on a story PR Watch holds is refused (part 5); the phone hides Build it
    until the card (part 6).
+   Part 5 built 2026-10-09: a story's subtasks in order. Start on another subtask while the story's session runs or
+   its draft PR is open waits ("Waits for ABC-11's PR"); after each check, once that PR merged or closed, or the
+   ticket left you, the next one (blockers first, then Jira's rank) starts in a new session in the same worktree
+   (bin/tickets/subtasks.py, order.py, prs.py; the watcher's check through ticketstart.register; the facts moved to
+   bin/ticketfacts.py). Before the push, `step <KEY> pr` asks Jira (left.py): reassigned, Done or out of its sprint
+   stops it, and the row says "Stopped before the push: …".
    Pinned: right after "My tickets: your Jira tickets, one line each."
 2. **Plan, Build and Ready: My tickets' flow runs by itself.** *(M · feature)* At the top of My tickets, a stepper like My PRs' flow: Plan (PR Watch plans by itself each To Do ticket of your active sprints that nobody is on and nothing blocks, inside the working hours), Build (it builds after the plan without your Build it, for tickets up to 3 points), Ready (it marks the draft PR ready once the private review leaves nothing open and the tests ran), then "then My PRs: Review, Fix, Push, Merge". All off by default. Sessions at once 1 to 4, default 1.
    Confirmed: the maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff, not much, enough to fit in a line, and I want a feature to start implementing it … another universal skill like pr-fix inspired by ticket-workflow", "with toggles like auto-implement", "that new flow should accept extensions, like prompts / skills … I could connect my ticket workflow skill to it, or select a MD file on my mac with rules", then "I'll leave it up to you to improve and brainstorm about it" and "feel free to use adversareal debating whenever you see fit" (the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).

@@ -2,9 +2,11 @@
 from work.py), and the one button the row then has. Its words, in the order the session goes: "Starting its session";
 "Planning · reading the ticket"; "Asks you: …"; "Plan ready · 4 criteria" with Build it ("Approve Build it in its
 session" while Claude Code holds that message for your approval); "Building · tests, 3 of 4 criteria"; "Draft PR #201
-· private review", a link to its card ("PR #201 · on My PRs" once you mark it ready). One that could not start says
-why, with Start; one whose session ended, with Resume (a new session goes on from the plan). The kinds order the rows
-of a group (view.ORDER): asks, then running, then a PR; their tone colours the dot (amber yours, blue running)."""
+· private review", a link to its card ("PR #201 · on My PRs" once you mark it ready); "Stopped before the push:
+reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start; one whose
+session ended, with Resume (a new session goes on from the plan). A story's other subtask you pressed Start on: "Waits
+for ABC-11's PR", dim. The kinds order the rows of a group (view.ORDER): asks, then running, then a PR; their tone
+colours the dot (amber yours, blue running, none for one that waits)."""
 from __future__ import annotations
 
 import sys
@@ -15,7 +17,7 @@ from tickets import starts, work  # noqa: E402
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the draft PR"}
 START, BUILD = "start", "build"                        # the row's acts: POST /api/tickets/start, /api/tickets/build
-TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run"}   # the dot: amber yours, blue running
+TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run", "waits": ""}   # amber yours, blue running
 
 
 def criteria(number: int) -> str:
@@ -36,6 +38,9 @@ def started(record: dict, said: dict, pr: dict | None) -> dict:
     """The row's words for a session that runs (state "started"); said: what it reported (work.record())."""
     step, plan = said.get("step"), said.get("plan") or {}
     listed = plan.get("criteria") or []
+    if said.get("stopped"):
+        return {"kind": "stopped", "text": f"Stopped before the push: {said['stopped']}",
+                "title": "Its branch, worktree and plan stay"}
     if said.get("question"):
         return {"kind": "asks", "text": f"Asks you: {said['question']}", "title": said["question"]}
     if step in PLANNING:
@@ -78,8 +83,23 @@ def line(record: dict, said: dict, pr: dict | None) -> dict:
     return dict(found, tone=TONES[found["kind"]])
 
 
+def waiting(record: dict) -> dict:
+    """{key: its row's words} of the story's other subtasks that wait for the record's ticket."""
+    first = record["key"]
+    return {key: {"kind": "waits", "tone": TONES["waits"], "text": f"Waits for {first}'s PR",
+                  "title": f"PR Watch's session takes it once {first}'s PR is merged or closed"}
+            for key in record.get("waiting") or []}
+
+
 def lines(state_dir: str, found: dict) -> dict:
-    """{key: line()} of each ticket a start of PR Watch's holds; found: who.facts() (your PR of the key)."""
-    return {record["key"]: line(record, work.record(state_dir, record["key"]),
-                                (found.get(record["key"]) or {}).get("pr"))
-            for record in starts.kept(state_dir).values() if record.get("key")}
+    """{key: line()} of each ticket a start of PR Watch's holds, and of those that wait for it while it holds its
+    story (starts.holds()); found: who.facts() (your PR of the key)."""
+    shown = {}
+    for record in starts.kept(state_dir).values():
+        if not record.get("key"):
+            continue
+        said = work.record(state_dir, record["key"])
+        if starts.holds(record, said):
+            shown.update(waiting(record))
+        shown[record["key"]] = line(record, said, (found.get(record["key"]) or {}).get("pr"))
+    return shown

@@ -1,0 +1,71 @@
+// A lane (lanes.ts): its In flight card over its queue, as wide as each other, the same for every lane; narrow, its
+// Watch card between them when open. The In flight card draws any lane's definition: its title, its runner's state
+// beside it, Pause (that runner only) and Watch (where the lane has one); what its runner says (why it stopped, how to
+// start it); then its item: its title, its kind, commit and cost, a "now" over its journey bar, and its stages in the
+// lane's order, as cards where wide (none stuck) and as lines where narrow or with a stage stuck (its words need a whole
+// line), what comes after it; nothing in flight, what the lane says then. A stuck stage is amber, "unstuck at …" for an
+// hour after (reader/hang.ts). Its edge is the lane's: pulsing green while that runner works (working.ts)
+import type { BoardData } from '../model.ts'
+import { journeyShape, nowAt } from '../journey.ts'
+import type { LaneDef, Said } from '../lanes.ts'
+import { filled } from '../stages.ts'
+import { Eyebrow, inside } from '../ui/Card.tsx'
+import { Gap, Line, type Press } from '../ui/Line.tsx'
+import { BoardCard } from '../ui/layers.tsx'
+import { drawing } from '../ui/context.ts'
+import { NOT_READ } from '../ui/segs.ts'
+import { After, Journey, meta, OwnPause, pauseButton, StageCard, StageLine, Unstuck } from './Flight.tsx'
+import { LaneQueue, type ListProps, type PickProps } from './QueueList.tsx'
+import { Watch } from './Watch.tsx'
+
+type FlightProps = { lane: LaneDef; data: BoardData; width: number; wide: boolean; watching: boolean; onWatch: () => void; onPause: () => void }
+
+const lines = (said: Said[], short: string, iw: number) => said.map((s) => <Line key={short + '-' + s.key} width={iw} segs={s.segs} />)
+
+export function LaneFlight({ lane, data: d, width, wide, watching, onWatch, onPause }: FlightProps) {
+  const iw = inside(width)
+  const k = lane.keys.short
+  const s = lane.read(d)
+  const buttons: Press[] = [pauseButton(d, lane.pause, onPause),
+    ...(lane.watch ? [{ key: 'watch' + (lane.watch.lane ? '-' + lane.watch.lane : ''), label: watching ? 'Hide' : 'Watch', onPress: onWatch }] : [])]
+  const head = <Eyebrow key={k + '-h'} width={iw} title={lane.title} extra={s?.word} tone={s?.tone} buttons={s ? buttons : undefined} />
+  if (!s) return <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)}>{head}<Line key={k + '-none'} width={iw} segs={[NOT_READ]} /></BoardCard>
+  const f = s.flight
+  const stages = f ? filled(lane.stages, f.stages) : []
+  const now = f ? nowAt(journeyShape(stages, iw)) : null
+  const cards = wide && !stages.some((x) => x.stuck)
+  const n = stages.length
+  const stageWidth = Math.floor((iw - (n - 1)) / Math.max(1, n))
+  const { Box } = drawing().el
+  return (
+    <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)}>
+      {head}
+      <OwnPause key={k + '-paused'} d={d} lane={lane.pause} width={iw} />
+      {lines(s.notes || [], k, iw)}
+      {f ? [
+        <Line key={k + '-title'} width={iw} segs={[{ t: f.item, b: true }]} />,
+        <Line key={k + '-meta'} width={iw} segs={[...meta(f, s.usual), ...(s.status || [])]} />,
+        now != null ? <Line key={k + '-now'} width={iw} segs={[{ t: ' '.repeat(Math.max(0, Math.min(iw - 3, now - 1))) + 'now', d: true }]} />
+          : <Gap key={k + '-gap'} />,
+        <Journey key={lane.keys.journey} stages={stages} width={iw} />,
+        ...(cards ? [<Gap key={k + '-gap2'} />, <Box key={k + '-stages'} flexDirection="row" columnGap={1}>
+          {stages.map((x) => <StageCard stage={x} width={stageWidth} lane={lane.keys.stage} />)}</Box>]
+          : stages.map((x) => <StageLine stage={x} width={iw} lane={lane.keys.stage} />)),
+        <After key={k + '-next'} next={f.next} width={iw} noun={lane.noun} />,
+      ] : lines(s.idle || [], k, iw)}
+      <Unstuck key={k + '-unstuck'} words={s.unstuck} width={iw} />
+    </BoardCard>
+  )
+}
+
+// A lane's place on the board: its In flight card, its Watch card under it when open and `watchHere` (narrow), its
+// queue; `list` is its queue's scroll and dropdown
+export type LaneProps = FlightProps & { list: Omit<ListProps, 'width'> & PickProps; watchHere: boolean }
+export function lane({ list, watchHere, ...p }: LaneProps) {
+  const w = p.lane.watch
+  return [
+    <LaneFlight {...p} />,
+    ...(w && watchHere && p.watching ? [<Watch sessions={p.data.sessions?.runner || []} lane={w.lane} width={p.width} />] : []),
+    <LaneQueue lane={p.lane} data={p.data} width={p.width} {...list} />,
+  ]
+}

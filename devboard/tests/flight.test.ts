@@ -42,8 +42,8 @@ test('cost: the build so far against the usual build, amber at twice it; each re
   expect(runs(must(board(RUNNING, 140), 'r0')).at(-1)).toEqual(['3.20 M units', 'inactive'])
 })
 
-test('the bug runner: its own In flight, a stage a line, and its state in words', () => {
-  const { tree, moving } = drawBoard({ ...SHIPPING, bugs: BUGS_BUILDING }, 140)
+test('the bug runner: its own In flight, a stage a line where narrow, and its state in words', () => {
+  const { tree, moving } = drawBoard({ ...SHIPPING, bugs: BUGS_BUILDING }, 95)
   const card = must(tree, 'bug-flight')
   expect(said(must(card, 'bf-h'))).toBe('BUGS IN FLIGHT  building')
   expect(said(must(card, 'bf-title'))).toBe('Bug number 1')

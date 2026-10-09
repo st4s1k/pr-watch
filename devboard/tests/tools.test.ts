@@ -1,6 +1,6 @@
 // The dev tools' own list and their item in flight, in one fold at the very bottom of the board, "DEV TOOLS": folded to
-// one line by default; open, their In flight (Build, Check, Merge, Live) beside their Queue; the item named, never a
-// branch.
+// one line by default; open, their lane: their In flight (Build, Check, Merge, Live) over their Queue; the item named,
+// never a branch.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { journeyShape, nowAt } from '../hooks/journey.ts'
@@ -20,12 +20,14 @@ test('folded by default: one line at the very bottom, below Sessions and the log
   expect(said(must(board(SHIPPING, 95), 'tools-fold'))).toMatch(/^DEV TOOLS  nothing builds +0 waiting *$/)
 })
 
-test('open, wide: their In flight beside their Queue; narrow, one over the other', () => {
-  const b = board(WITH, 140, { tools: true })
-  expect(labels(b, 'tools-fold')).toEqual(['Hide'])
-  expect(blocks(must(b, 'row-tools')).map((c) => [keyOf(c), c.props?.width, blocks(c).map(keyOf)]))
-    .toEqual([['tools-left', 67, ['tools-flight']], ['tools-right', 68, ['tools']]])   // inside their card; neither stretches
-  expect(blocks(must(board(WITH, 95, { tools: true }), 'tools-card')).map(keyOf)).toEqual(['tools-fold', 'tools-flight', 'tools'])
+test('open: their In flight over their Queue, each as wide as the fold, wide or narrow', () => {
+  for (const cols of [140, 95]) {
+    const b = board(WITH, cols, { tools: true })
+    expect(labels(b, 'tools-fold')).toEqual(['Hide'])
+    expect(blocks(must(b, 'tools-card')).map((c) => [keyOf(c), c.props?.width]))
+      .toEqual([['tools-fold', cols - 4], ['tools-flight', cols - 4], ['tools', cols - 4]])
+    expect(find(b, 'row-tools')).toBeUndefined()
+  }
 })
 
 test('their Queue: its first row the item being built, in the running blue, the rest numbered from 1', () => {
@@ -38,8 +40,8 @@ test('their Queue: its first row the item being built, in the running blue, the 
   expect(texts(must(board(SHIPPING, 95, { tools: true }), 'tools')).join('|')).toBe("QUEUE|work.md's queue is empty.")
 })
 
-test('their In flight names the work.md item, its size and kind and its stage, never a branch; a line per stage', () => {
-  const { tree, moving } = drawBoard(WITH, 140, { tools: true })
+test('their In flight names the work.md item, its size and kind and its stage, never a branch; a line per stage narrow', () => {
+  const { tree, moving } = drawBoard(WITH, 95, { tools: true })
   const card = must(tree, 'tools-flight')
   expect(isCard(card)).toBe(true)
   expect(texts(must(card, 'tf-h'))[0]).toBe('IN FLIGHT')
@@ -51,10 +53,12 @@ test('their In flight names the work.md item, its size and kind and its stage, n
   expect(moving.find((m) => m.key === 'spin-tools-build')?.draw).toEqual({ kind: 'spin' })
   expect(moving.find((m) => m.key === 'journey-tools')?.draw).toMatchObject({ kind: 'journey', live: true })
   expect(drawBoard(WITH, 140).moving.filter((m) => /tools/.test(m.key))).toEqual([])        // folded: nothing of it moves
+  const wide = must(board(WITH, 140, { tools: true }), 'tf-stages')                         // wide: a card per stage
+  expect(blocks(wide).map((c) => [keyOf(c), c.props?.width])).toEqual(['Build', 'Check', 'Merge', 'Live'].map((x) => ['st-tools-' + x, 32]))
 })
 
 test('a stage that waits for the maintainer is held: its mark, its words, the tick at its start; nothing moves', () => {
-  const { tree, moving } = drawBoard({ ...RUNNING, tools: TOOLS_HELD }, 140, { tools: true })
+  const { tree, moving } = drawBoard({ ...RUNNING, tools: TOOLS_HELD }, 95, { tools: true })
   const card = must(tree, 'tools-flight')
   expect(said(must(card, 'st-tools-Build'))).toBe('✓ Build   40 min          built')
   expect(said(must(card, 'st-tools-Merge'))).toBe('‖ Merge   –               waits for the layout switch')
@@ -65,10 +69,11 @@ test('a stage that waits for the maintainer is held: its mark, its words, the ti
   expect(texts(must(tree, 'tools')).slice(0, 3).join('|')).toBe('QUEUE|  6 waiting| 1  ')
 })
 
-test('nothing in flight: the open fold says so in one line', () => {
-  const line = must(board(SHIPPING, 140, { tools: true }), 'tools-flight')
-  expect(isCard(line)).toBe(false)
-  expect(said(line)).toBe('IN FLIGHT  nothing builds now')
+test('nothing in flight: their In flight card says so, their Queue under it', () => {
+  const b = board(SHIPPING, 140, { tools: true })
+  expect(isCard(must(b, 'tools-flight'))).toBe(true)
+  expect(texts(must(b, 'tools-flight')).join('|')).toBe('IN FLIGHT|  work.md|Nothing builds now.')
+  expect(blocks(must(b, 'tools-card')).map(keyOf)).toEqual(['tools-fold', 'tools-flight', 'tools'])
 })
 
 test('Show opens it, Hide folds it; its list scrolls with its ▲ ▼ like the others, once it holds more than it shows', async ($, on) => {
@@ -77,8 +82,7 @@ test('Show opens it, Hide folds it; its list scrolls with its ▲ ▼ like the o
   expect(await ui.find({ key: 'tools-flight' })).toBeUndefined()
   await ui.press({ key: 'tools-fold-b' })
   await has(ui, 'work.md, built by the tools runner')
-  expect(await ui.find({ key: 't-down' })).toBeUndefined()                     // at "fit" all 7 show: no ▲ ▼
-  await ui.select({ plugin: 'devboard', key: 'rows-tools', value: '4' })
+  expect(await ui.find({ type: 'Text', text: 'Tools item 5' })).toBeUndefined()   // 4 of 7 show, as on any queue
   await ui.press({ key: 't-down' })
   await has(ui, 'Tools item 5')
   await ui.press({ key: 'tools-fold-b' })

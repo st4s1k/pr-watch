@@ -8,7 +8,7 @@ import { Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { chip, startWith } from '../ui/segs.ts'
 import { toolsState } from '../toolsrunner.ts'
-import { bugState } from './BugFlight.tsx'
+import { bugState } from '../lanes.ts'
 
 type BannerProps = { data: BoardData; width: number }
 

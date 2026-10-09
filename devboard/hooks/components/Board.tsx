@@ -1,15 +1,15 @@
 // The board: every part in its place. Under its top line, the runners' session settings; under the banner, Stuck,
-// Notifications and Errors across it. At WIDE columns and more, the left column: In flight, Queue under it, Bugs in
-// flight, Bugs under it, each queue under its own In flight card (the maintainer, 2026-10-09: "can you put build
-// queue under the build in flight and bug queue under bug in flight"), each queue as tall as what it shows (the
-// maintainer, 2026-10-09, picks how many from its dropdown). Beside it the Tests job over Usage over Released, each
+// Notifications and Errors across it. At WIDE columns and more, the left column: the runner's lane, then the bug
+// runner's (lanes.ts), each its In flight card over its queue (the maintainer, 2026-10-09: "a main column with
+// inflight, then queue below, then bugs in flight, then bugs queue"), each queue as tall as what it shows (picked
+// from its dropdown). Beside it the Tests job over Usage over Released, each
 // column ending at its own height (no card stretches to the other's: the maintainer, "usage occupies so much empty
 // space"); Released shows as many releases as reach the left column's bottom, never fewer than 3 (fit.ts; the
 // maintainer, 2026-10-09: "there's also some extra space here ... below usage, above bugs queue"). Under them Watch
 // across the full width (both open: side by side); then Waiting ("Waiting on the side") alone across the full width,
 // then Sessions and the log, and at the very bottom the tools in one fold.
-// Narrower, one column: In flight, Queue, Bugs in flight, Bugs (each Watch under its In flight card), then the Tests
-// job, Usage, Released and Waiting. Every line fits its width (cut with …, never wrapped).
+// Narrower, one column: the same two lanes (each Watch under its In flight card), then the Tests job, Usage, Released
+// and Waiting. Every line fits its width (cut with …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey, Picks, QueueKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
@@ -18,15 +18,13 @@ import type { Note } from '../toasts.ts'
 import { releasedRows } from '../fit.ts'
 import { asNode } from '../layout.ts'
 import { Beside, Stack } from '../ui/layers.tsx'
+import { MAIN_LANES, type LaneDef } from '../lanes.ts'
 import { Banner } from './Banner.tsx'
-import { BugFlight } from './BugFlight.tsx'
-import { Bugs } from './Bugs.tsx'
 import { Errors } from './Errors.tsx'
 import { Header, Problem } from './Header.tsx'
-import { InFlight } from './InFlight.tsx'
+import { lane } from './Lane.tsx'
 import { Log } from './Log.tsx'
 import { Notifications } from './Notifications.tsx'
-import { Queue } from './Queue.tsx'
 import { Released } from './Released.tsx'
 import { SessionSettings } from './SessionSettings.tsx'
 import { Sessions } from './Sessions.tsx'
@@ -71,30 +69,29 @@ const queue = (key: QueueKey, p: Parts) => ({ ...list(key, p), pick: p.view.pick
 
 const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.tests_job.tag)
 
+// A lane in its place, `width` wide: its In flight card, its Watch under it when narrow, its queue
+function placed(l: LaneDef, p: Parts, width: number, wide: boolean) {
+  const fold = l.watch?.fold
+  return lane({ lane: l, data: p.data, width, wide, watching: !!fold && p.view.folds[fold], onWatch: () => fold && p.on.toggle(fold),
+    onPause: p.on.pause, list: queue(l.queue.list, p), watchHere: !wide })
+}
+
 // The Watch cards open: wide, across the full width, both side by side
 function watchRow({ data: d, width: cols, view }: Parts) {
   const sessions = d.sessions?.runner || []
-  const open = (['', 'bugs'] as const).filter((lane) => view.folds[lane ? 'watchBugs' : 'watch'])
-  if (open.length < 2) return open.map((lane) => <Watch sessions={sessions} lane={lane} width={cols} />)
+  const open = MAIN_LANES.flatMap((l) => (l.watch && view.folds[l.watch.fold] ? [l.watch.lane] : []))
+  if (open.length < 2) return open.map((w) => <Watch sessions={sessions} lane={w} width={cols} />)
   const half = Math.floor((cols - 1) / 2)
   return [<Beside key="row-watch" gap={1}>
-    <Watch sessions={sessions} lane="" width={half} />
-    <Watch sessions={sessions} lane="bugs" width={cols - 1 - half} />
+    {open.map((w, i) => <Watch sessions={sessions} lane={w} width={i ? cols - 1 - half : half} />)}
   </Beside>]
 }
 
 function wideRows(p: Parts) {
-  const { data: d, width: cols, view, on } = p
+  const { data: d, width: cols } = p
   const left = Math.floor(((cols - 1) * 2) / 3)
   const right = cols - 1 - left
-  const main = (
-    <Stack key="main" width={left}>
-      <InFlight data={d} width={left} wide watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />
-      <Queue data={d} width={left} {...queue('queue', p)} />
-      <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />
-      <Bugs data={d} width={left} {...queue('bugs', p)} />
-    </Stack>
-  )
+  const main = <Stack key="main" width={left}>{MAIN_LANES.flatMap((l) => placed(l, p, left, true))}</Stack>
   const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} />]
   return [
     <Beside key="row-top" gap={1}>
@@ -110,15 +107,10 @@ function wideRows(p: Parts) {
 }
 
 function narrowColumn(p: Parts) {
-  const { data: d, width: cols, view, on } = p
+  const { data: d, width: cols } = p
   const u = d.usage
   return [
-    <InFlight data={d} width={cols} wide={false} watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />,
-    ...(view.folds.watch ? [<Watch sessions={d.sessions?.runner || []} lane="" width={cols} />] : []),
-    <Queue data={d} width={cols} {...queue('queue', p)} />,
-    <BugFlight data={d} width={cols} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />,
-    ...(view.folds.watchBugs ? [<Watch sessions={d.sessions?.runner || []} lane="bugs" width={cols} />] : []),
-    <Bugs data={d} width={cols} {...queue('bugs', p)} />,
+    ...MAIN_LANES.flatMap((l) => placed(l, p, cols, false)),
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
     <Released data={d} width={cols} {...list('released', p)} />,
@@ -146,8 +138,8 @@ export function Board(p: BoardProps) {
       <Sessions data={d} width={cols} wide={wide} open={view.folds.sessions} logOpen={view.folds.log}
         onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />
       {view.folds.log ? <Log data={d} width={cols} /> : null}
-      <ToolsFold data={d} width={cols} wide={wide} open={view.folds.tools} onFold={() => on.toggle('tools')} list={queue('tools', parts)}
-        updated={view.updated} onPause={on.pause} />
+      <ToolsFold data={d} width={cols} open={view.folds.tools} onFold={() => on.toggle('tools')} updated={view.updated}
+        lane={(l, width) => placed(l, parts, width, wide)} />
     </Stack>
   )
 }

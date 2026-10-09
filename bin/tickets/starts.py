@@ -3,7 +3,10 @@ written whole under its lock, {STORY: {"key": the ticket it works on, "title", "
 "state", "at", ...}}. A ticket that is no subtask is its own story. The states: "starting" (Start was pressed, its
 process makes the worktree and the window), "started" (its session runs: "session", "name", "tmux", "where", "kind",
 "model", "effort"), "failed" (it could not start: "error"), "ended" (its window ended: "error" says how). Build it adds
-"build" (when it was told) and "moved" (what the one Jira move did, in words)."""
+"build" (when it was told) and "moved" (what the one Jira move did, in words). "sprint": the active sprint the ticket
+was in at its start (left.py: out of it, it stops before the push). "waiting": the story's other subtasks you
+pressed Start on, while this one holds the story (holds()); "after": the subtask the session took this one after
+(subtasks.py)."""
 from __future__ import annotations
 
 import os
@@ -24,6 +27,12 @@ def path(state_dir: str) -> str:
 def kept(state_dir: str) -> dict:
     """{STORY: record} as kept, {} before the first start."""
     return files.read_json(path(state_dir))
+
+
+def holds(record: dict, said: dict) -> bool:
+    """True while the story's record keeps its other subtasks waiting: its session starts or runs, or its ticket's
+    draft PR is open (said: work.record() of its ticket, at step "pr" and not stopped)."""
+    return record.get("state") in RUNNING or (said.get("step") == "pr" and not said.get("stopped"))
 
 
 def of(state_dir: str, key: str, story: str | None = None) -> tuple:

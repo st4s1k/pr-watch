@@ -2,7 +2,8 @@
 worktree of PR Watch's clone at origin's main, keyed by the story, named for it, with the pr-implement skill, the
 "Implementing a ticket" model and the guard (its worktree and the ticket's folder, a branch with the key, no Jira
 write); its first prompt says Start or Resume and whether Build it was said; a start that cannot be made is kept with
-why; its start and end are lines in sessions.log that its own check ends, never the review records'. No sandbox:
+why; its start and end are lines in sessions.log that its own check ends, never the review records'; a story's next
+subtask closes the one before and says so in its first prompt; the watcher's check gets the tickets' turn. No sandbox:
 temporary folders, fake hands for git and tmux (one test makes a real worktree of a local clone), the clock given."""
 import os
 import shutil
@@ -158,6 +159,31 @@ class Run(unittest.TestCase):
         books = [os.path.join(self.tmp, name) for name in ("sessions.json", "reopened.json")]
         self.assertEqual(sessionhistory.tidy(self.config, T0, books, how=lambda name: "exited with status 1"), 1)
         self.assertEqual(self.log()[-1]["why"], "exited with status 1")
+
+    def test_the_next_subtask_s_first_prompt_says_which_came_before_and_to_branch_from_a_fresh_main(self):
+        self.hold(dict(HELD, key="ABC-12", after="ABC-11"))
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        text = hands.launched[0]["text"]
+        self.assertIn(ticketstart.PLAN_NOW + ticketstart.AFTER.format(after="ABC-11"), text)
+        self.assertIn("implement ABC-12", text)
+
+    def test_close_ends_its_window_and_writes_its_end(self):
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands())
+        record, gone = self.kept(), set()
+        with mock.patch.object(background, "kill", side_effect=gone.add):
+            ticketstart.ACTS.close(self.config, record, "ABC-11: its PR #201 merged; ABC-12 is next")
+        self.assertEqual((gone, self.log()[-1]["why"]), ({record["tmux"]}, "ABC-11: its PR #201 merged; ABC-12 is next"))
+
+    def test_register_gives_the_watcher_s_check_the_tickets_turn(self):
+        host = mock.Mock()
+        ticketstart.register(host)
+        point, hook = host.on.call_args.args
+        self.assertEqual(point, "check")
+        with mock.patch.object(ticketstart.tickets, "follow") as follow:
+            hook(self.config, self.config["state_dir"], T0)
+        self.assertEqual(follow.call_args.args, (host, self.config["state_dir"], ticketstart.ticketfacts.on,
+                                                 ticketstart.ACTS))
 
     def test_build_it_goes_to_the_sessions_own_socket(self):
         record = dict(HELD, state="started", session="s1", name="ABC-1 · Implementing", where="/w")

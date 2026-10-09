@@ -1945,11 +1945,18 @@ shipped is in `CHANGELOG.md`.
   the session first, through the messenger. Only when that went does PR Watch move the ticket from To Do to In
   Progress: the transition to "In Progress" by name, else the first into Jira's "in progress" category. A ticket not
   in To Do is never moved. A message Claude Code holds for your approval moves nothing until the session builds. The row says each state; one that could not start has Start, one that ended has Resume,
-  which keeps its repo. A second Start on a story PR Watch's session holds is refused until its subtasks run in
-  order (a later part).
+  which keeps its repo. A story's subtasks go one at a time. Start on another one, while the story's session runs
+  or its draft PR is open, makes the same checks; then it waits, and its row says "Waits for ABC-11's PR". After
+  each check of the watcher, once that PR merged or closed, or its ticket left you, the next one starts: blockers
+  first, then Jira's rank. A closed PR counts too, so a story never waits for a PR that will not merge. A new
+  session takes it in the same worktree, as the guard names one ticket; the one before ends first. Before the push,
+  `step <KEY> pr` asks Jira whether the ticket is still yours. Reassigned, Done, or out of the active sprint it was
+  in at its start: the session stops there and keeps its branch, worktree and plan, and the row says why. A Jira
+  that does not answer leaves it to the kept read.
   Why: specs/mytickets.md (part 2), after a critic and a rival designer argued over the first draft: one session
   per story, a plan before the build, the one Jira move at the build "so your team and a second PR Watch see it
-  taken". The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+  taken", the subtasks in order, "the next one only once the previous PR is merged", and a ticket that leaves you
+  stopped "before the push". The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
 
 ## How we build
 

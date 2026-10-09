@@ -6,7 +6,9 @@
     pr-watch-ctl.sh ask <KEY> "<question>"                        one question for you; it then waits for your answer
 
 Prints what was kept; a key, a step or a question that is not one: exit 2 and why. A ticket your user claimed
-(pr-watch-ctl.sh claim-ticket): exit 3, nothing kept, and the words that tell the session to stop there.
+(pr-watch-ctl.sh claim-ticket): exit 3, nothing kept, and the words that tell the session to stop there. So too
+for `step <KEY> pr` on a ticket that left your user since the start, reassigned, Done or out of its sprint: Jira is
+asked first, and the session stops before the push.
 
 Why: the maintainer (2026-10-09): "I want a feature to start implementing it, so it will be really like ticket
 workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow".
@@ -25,6 +27,8 @@ SAID = {"step": lambda key, words: f"{key}: step {words}",
 CLAIMED = 3                                            # the exit of a ticket your user claimed: the session stops
 STOP = ("Stop: your user claimed {key} ({by}). Run nothing more for it: leave your branch, your folder and the plan as "
         "they are. PR Watch shows the ticket as theirs.")
+LEFT = ("Stop: {key} is no longer your user's to push: {why}. Push nothing and run nothing more for it: leave your "
+        "branch, your folder and the plan as they are. PR Watch shows why on its row.")
 
 
 def run(state_dir, args, at):
@@ -33,11 +37,15 @@ def run(state_dir, args, at):
         return 2, __doc__
     command, key, words = args
     try:
+        if (command, words) == ("step", tickets.PUSH):
+            tickets.before_push(prwatch.HOST, state_dir, key)
         getattr(tickets, command)(state_dir, key, words, at)
     except ValueError as wrong:
         return 2, str(wrong)
     except tickets.Claimed as claimed:
         return CLAIMED, STOP.format(key=claimed.key, by=claimed.claim.get("by") or "a terminal")
+    except tickets.Left as left:
+        return CLAIMED, LEFT.format(key=left.key, why=left.why)
     return 0, SAID[command](key, words)
 
 

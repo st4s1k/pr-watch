@@ -10,7 +10,9 @@ ticket's dev session (bin/ticketsession.py), so no second one starts there. It f
 a ticket" (bin/reviewmodels.py), and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
 folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name, never
 merges and never writes to Jira. Its start and end are lines in sessions.log (Activity's models of the week), its
-end written here (ended()), as no review record holds it.
+end written here (ended(), close()), as no review record holds it. A story's next subtask, once the one before is
+over, gets a new session in the same worktree (bin/tickets/subtasks.py): the guard's limits name one ticket.
+register(host) gives the watcher's check that turn (bin/pr-watchd.py), so it comes without the tab open.
 
     ticketstart.py run <STORY> <state folder>
 """
@@ -28,7 +30,8 @@ import messenger  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import sessionhistory  # noqa: E402
-from tickets import plan, starts, work  # noqa: E402
+import ticketfacts  # noqa: E402
+from tickets import api as tickets, plan, starts, work  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
 SKILL = "pr-implement"                                 # PR Watch's own skill, the one its session follows
@@ -43,6 +46,9 @@ GO_ON = ("A session of pr-watch's worked on it before: its plan is $WORK/plan.md
          "branch may be in your worktree. Go on from where they stop.")
 BUILT = " Your user said Build it before: go on with the build."
 WAIT = " Build only on pr-watch's word Build it."
+AFTER = (" The story's subtask {after} came before it: your worktree may still hold its branch and its changes. If "
+         "`git status` shows changes, keep them first with `git stash push -u -m {after}`. Then start yours from a "
+         "fresh origin/main.")
 
 
 def window_name(repo_name, story):
@@ -63,6 +69,7 @@ def first_prompt(config, story, held, where):
     key, folder = held["key"], work.folder(config["state_dir"], held["key"])
     again = os.path.exists(os.path.join(folder, plan.FILE))
     now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
+    now += AFTER.format(after=held["after"]) if held.get("after") else ""
     return INTRO.format(key=key, title=held.get("title") or "", story=f", a subtask of {story}" if story != key else "",
                         pressed="Resume" if again else "Start", repo=held["repo"], why=held.get("why") or "",
                         where=where, folder=folder, skill=SKILL, prw=prwatch.REPO_DIR, now=now)
@@ -143,8 +150,20 @@ class Acts:
             sessionhistory.ended(config, {"tmux": record["tmux"]}, how)
         return how
 
+    def close(self, config, record, why):
+        """Its session ends, `why` its end in sessions.log: the story's next subtask takes its worktree, which stays."""
+        import background
+        background.kill(record["tmux"])
+        sessionhistory.ended(config, {"tmux": record["tmux"]}, why)
+
 
 ACTS = Acts()
+
+
+def register(host):
+    """The watcher's turn for My tickets' starts after each check (tickets.follow()): the sessions that ended, and a
+    story's next subtask once the one before is over."""
+    host.on("check", lambda config, state_dir, at: tickets.follow(host, state_dir, ticketfacts.on, ACTS))
 
 
 def main():

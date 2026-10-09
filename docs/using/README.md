@@ -38,6 +38,12 @@ build, and moves the ticket from To Do to In Progress: PR Watch's one write to J
 *"Draft PR #201 · private review"*, and My PRs takes over. One that could not start says why, with Start; one whose
 session ended has **Resume**. Its model is Settings › Reviews › Model per review, **Implementing a ticket**.
 
+A story's subtasks go one at a time. Start on another subtask while the first one is on makes it wait: *"Waits for
+ABC-11's PR"*. Once that PR is merged or closed, the next one starts by itself, the one that blocks others first,
+then in Jira's order. Before it pushes the draft PR, PR Watch asks Jira whether the ticket is still yours.
+Reassigned, Done or out of its sprint: the session stops, keeps its work, and the line says *"Stopped before the
+push: …"*.
+
 ## Every part
 
 Each has its own page, with its picture:

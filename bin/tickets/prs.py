@@ -1,0 +1,50 @@
+"""Whether the draft PR of PR Watch's session on a ticket is over, merged or closed: then the story's next subtask may
+start (subtasks.py). One GitHub read: your PRs in the ticket's repo that GitHub's search finds for the key, kept when
+their branch names the key (the guard lets the session push only to such a branch) and they were opened after the
+session's step "pr" (an hour's leeway for the Mac's clock), the newest counted: an old PR for a reopened ticket is no
+answer."""
+from __future__ import annotations
+
+import sys
+from datetime import datetime, timedelta
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import clock  # noqa: E402
+from core.host import Host  # noqa: E402
+from tickets import branches  # noqa: E402
+
+OVER = ("merged", "closed")                            # GitHub's states of a PR no longer open, in its own words
+LISTED = 20                                            # PRs read: a ticket's, never more than a few
+LEEWAY = timedelta(hours=1)                            # the Mac's clock against GitHub's
+
+
+def _opened_after(pr: dict, since: str) -> bool:
+    """Whether the PR was opened after `since` (a clock.STAMP), less the leeway; always with no `since`."""
+    if not since:
+        return True
+    try:
+        opened = datetime.strptime(pr.get("createdAt") or "", clock.STAMP)
+        began = datetime.strptime(since, clock.STAMP)
+    except ValueError:
+        return True                                       # a time it cannot read: the branch decides alone
+    return opened >= began - LEEWAY                    # both read as UTC
+
+
+def over(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
+    """{"number", "state": "merged" or "closed"} of the newest PR of yours whose branch names `key`, opened after
+    `since` (the step "pr"'s time), once it is no longer open; None while it is open, when there is none, or when
+    GitHub did not answer (the next check asks again). repo: a watched repo of the config ({name, repo:
+    "owner/name", host})."""
+    try:
+        listed = host.github.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--author", "@me", "--state", "all",
+                                "--search", key, "--json", "number,state,headRefName,createdAt",
+                                "--limit", str(LISTED)) or []
+    except Exception:                                     # GitHub did not answer: the next check asks again
+        return None
+    mine = [pr for pr in listed
+            if branches.naming(key, [pr.get("headRefName") or ""]) and _opened_after(pr, since)]
+    if not mine:
+        return None
+    newest = max(mine, key=lambda pr: int(pr["number"]))
+    state = (newest.get("state") or "").lower()
+    return {"number": int(newest["number"]), "state": state} if state in OVER else None

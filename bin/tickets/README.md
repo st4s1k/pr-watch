@@ -13,16 +13,20 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 - From core: `core.jira` through the host (`login`, `call`; the fake in tests), `core.files` (files written whole),
   `core.clock` (stamps, "14:41", "Tue 14 Oct"), `core.log` (`one_line`).
-- From the host: `check` (after each check of the watcher), `jira` (the reads, and Build it's move), `github` (`gh`:
-  the branches on origin), `log` (actions.log: Start, Build it, the move, a session that ended), `report` /
-  `recovered` (the Errors panel, sources "Jira" and "My tickets").
+- From the host: `check` (after each check of the watcher), `jira` (the reads, Build it's move, and the look before
+  the push), `github` (`gh`: the branches on origin, and whether a subtask's PR is over), `log` (actions.log: Start,
+  Build it, the move, a session that ended, a stop before the push, the next subtask), `report` / `recovered` (the
+  Errors panel, sources "Jira" and "My tickets").
 - From the dashboard, for the tab: `on(config)`, who is on each ticket from its side, `{key: {kind: what}}`: `"pr":
   {repo, number}` for your PR that names the key, `"session": its name` for a Claude session of yours on it,
   `"work": the folder's key` for your WORK.md in the tickets folder, `"teammate": {repo, number, author}` for a
   teammate's open PR that names it (`dashboard/mytickets.py`); `"pr"` also says whether it is a draft.
 - From the dashboard, for a start: `acts` (`start.Acts`, `bin/ticketstart.py`'s `ACTS`): `launch(config, story)`
   starts the story's session in a process of its own; `tell(config, record, text)` sends it a message through the
-  messenger; `ended(config, record)` says how its session ended, `""` while it runs.
+  messenger; `ended(config, record)` says how its session ended, `""` while it runs; `close(config, record, why)` ends
+  it for the story's next subtask.
+- From the watcher: `bin/ticketstart.py`'s `register(host)` hooks `follow` to `check` with `on` (`bin/ticketfacts.py`)
+  and `acts`, so a story's next subtask starts without the tab open.
 
 ## What it gives
 
@@ -31,6 +35,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `register` | hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
 | `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it; `{ok, message, answer}`) |
 | `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now` and `button` |
+| `follow(host, state_dir, on, acts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`). Never raises |
+| `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
 | `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
@@ -38,8 +44,9 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
 | `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`). Its branches are the last look's; Start looks again first (`branches.one()`), and Resume leaves out its own session's branch and PR |
 | `Claimed` | what `step` and `ask` raise on a ticket you claimed: `pr-watch-ctl.sh` then says "Stop: …" and exits 3 |
+| `Left` | what `before_push` raises on a ticket that left you, with `why`: `pr-watch-ctl.sh` says "Stop: …" and exits 3 |
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
-| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `STEPS` | its folder in the state folder, its source in the Errors panel, its four addresses, the steps its own session on a ticket reports |
+| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its four addresses, the steps its own session on a ticket reports, the one before the push |
 
 ## The files it owns
 
@@ -50,7 +57,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/fields.json`: the ids of the sprint and story points fields, read once a day from
   `/rest/api/3/field` by their schema, never by a name: `{at, site, sprint, points}`.
 - `<state_dir>/tickets/<KEY>/`: a ticket PR Watch's own session works on (`work.py`; the session follows
-  `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question.
+  `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question. A
+  ticket that left you before the push adds `stopped` (why) and `stoppedAt`, until a next step.
   `plan.md`, the session's plan, read by `plan.py`: the lines `Repo:`, `Why this repo:`, `Also needs:`, `Tests not
   run here:`, then one `- [planned|test written|done] <criterion>` with `  Test: <its test>` right under it.
   `notes.md` is the session's alone. A key that is no Jira key names no folder. A ticket you claimed keeps neither a
@@ -61,7 +69,9 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   lock (`starts.py`): `{STORY: {key, title, repo, why, state, at}}`. A ticket that is no subtask is its own story.
   `state` is `starting` (Start was pressed), `started` (with `session`, `name`, `tmux`, `where`, `kind`, `model`,
   `effort`), `failed` or `ended` (with `error`). Build it adds `build` (when, kept before the message goes), `moved`
-  (the move in words) and, while Claude Code holds the message for your approval, `held` (its notice).
+  (the move in words) and, while Claude Code holds the message for your approval, `held` (its notice). `sprint`: the
+  active sprint the ticket was in at its start. `waiting`: the story's other subtasks you pressed Start on while
+  this one holds the story; `after`: the subtask this one came after.
 - `<state_dir>/tickets/branches.json`: the branches on origin that name your tickets' keys, written whole: `{read:
   the Jira read's "at" they answer, keys: {KEY: [{repo, branch}]}}`. Read at the first check after each Jira read
   that worked, from every watched repo, 100 names a call, at most 20 calls a repo. A repo that fails keeps the
@@ -92,8 +102,17 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 - **Start** shows on a To Do ticket nobody is on. It looks again at the ticket's branches on origin, one call a repo
   (`branches.one()`), then asks `who.py`: anyone on it, no start, and the row says who. Start after a failed start
-  checks all again; only Resume, after a session that ended, leaves out the branches and PR that name the key. A story PR Watch's session
-  already holds refuses a second start for now: one session per story, its subtasks in order come later.
+  checks all again; only Resume, after a session that ended, leaves out the branches and PR that name the key.
+- **One session per story, its subtasks in order.** Start on a story's other subtask, while its session runs or its
+  draft PR is open, makes the same checks, then the subtask waits: "Waits for ABC-11's PR", dim. After each check,
+  once that PR merged or closed, or the ticket left you, the next one starts: blockers first, then Jira's rank. It
+  starts in a new session in the same worktree, as the guard names one ticket; the one before ends first. A waiting
+  one that is no longer To Do, yours, or free drops out, with why in Activity. A session that ended before its PR
+  holds nothing: Start on another subtask starts it, and the rest still wait.
+- **Before the push** (`step <KEY> pr`), Jira is asked whether the ticket is still yours (`left.py`). Reassigned,
+  moved to Done, or out of the active sprint it was in at its start: the session stops there, its branch, worktree
+  and plan stay, and the row says "Stopped before the push: reassigned to Ana". Jira down or no login: the kept read
+  decides.
 - The repo (`pick.py`): the watched repo with the most PRs and branches of the ticket's parent and its other
   children; else the only repo watched; else the first, and the session checks it and asks you.
 - The session (`bin/ticketstart.py`): a worktree of PR Watch's clone at origin's main,

@@ -39,10 +39,11 @@ def refs(*names):
 
 
 class FakeActs:
-    """start.Acts as said: `told` the status the messenger gives; `gone` the records whose session ended."""
+    """start.Acts as said: `told` the status the messenger gives; `gone` the records whose session ended; `closed` the
+    sessions ended for the story's next subtask, with why."""
 
     def __init__(self, told=("sent", "")):
-        self.launched, self.messages, self.told, self.gone = [], [], told, {}
+        self.launched, self.messages, self.told, self.gone, self.closed = [], [], told, {}, []
 
     def launch(self, config, story):
         self.launched.append((config["state_dir"], story))
@@ -53,6 +54,9 @@ class FakeActs:
 
     def ended(self, config, record):
         return self.gone.get(record.get("session"), "")
+
+    def close(self, config, record, why):
+        self.closed.append((record.get("session"), why))
 
 
 class Setup(unittest.TestCase):
@@ -107,12 +111,48 @@ class Start(Setup):
         self.assertEqual(self.start(kit, "ABC-8")[0], 404)
         self.assertEqual(self.acts.launched, [])
 
-    def test_one_session_per_story_a_second_start_on_it_is_refused(self):
+    def test_one_session_per_story_a_second_subtask_waits_for_it(self):
         kit = self.kit([row("ABC-11", parent="ABC-1", subtask=True), row("ABC-12", parent="ABC-1", subtask=True)])
         self.assertEqual(self.start(kit, "ABC-11")[0], 200)
         self.assertEqual(list(starts.kept(self.state)), ["ABC-1"], "kept under its story")
-        self.assertEqual(self.start(kit, "ABC-12"), (409, {"ok": False, "message": "PR Watch's session is on ABC-1 already"}))
+        self.assertEqual(self.start(kit, "ABC-11"), (409, {"ok": False, "message": "PR Watch's session is on ABC-1 already"}))
+        self.assertEqual(self.start(kit, "ABC-12"), (200, {"ok": True}))
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["waiting"]), ("ABC-11", ["ABC-12"]), "it waits in the story's record")
+        self.assertEqual(self.start(kit, "ABC-12"), (409, {"ok": False, "message": "ABC-12 waits for ABC-11's PR already"}))
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")], "no second session")
+        self.assertEqual(kit.lines[-1], "ABC-12: Start on My tickets: it waits for ABC-11's PR; PR Watch's session on "
+                                        "ABC-1 takes it next")
+
+    def test_a_waiting_subtask_is_checked_as_a_start_first(self):
+        kit = self.kit([row("ABC-11", parent="ABC-1", subtask=True), row("ABC-12", "In Progress", "indeterminate",
+                                                                         parent="ABC-1", subtask=True),
+                        row("ABC-13", parent="ABC-1", subtask=True)])
+        self.start(kit, "ABC-11")
+        self.assertEqual(self.start(kit, "ABC-12")[1]["message"], "ABC-12 is not in To Do: it is In Progress")
+        claims.claim(self.state, "ABC-13", "a terminal", kit.clock())
+        self.assertEqual(self.start(kit, "ABC-13")[1]["message"], "You claimed it")
+        self.assertNotIn("waiting", starts.kept(self.state)["ABC-1"])
+
+    def test_a_story_whose_session_ended_before_its_pr_starts_the_other_subtask_and_keeps_the_rest_waiting(self):
+        kit = self.kit([row("ABC-11", parent="ABC-1", subtask=True), row("ABC-12", parent="ABC-1", subtask=True)])
+        files.write_json(starts.path(self.state), {"ABC-1": {"key": "ABC-11", "repo": "api", "state": "ended",
+                                                              "error": "exit 1", "waiting": ["ABC-12", "ABC-13"]}})
+        work.step(self.state, "ABC-11", "build", kit.clock())
+        self.assertEqual(self.start(kit, "ABC-12"), (200, {"ok": True}))
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["state"], kept["waiting"]), ("ABC-12", "starting", ["ABC-13"]))
+        self.assertEqual(kept["after"], "ABC-11", "its session is told the worktree may hold ABC-11's work")
         self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+
+    def test_a_start_keeps_the_active_sprint_it_was_in(self):
+        sprint = {"id": 42, "name": "Sprint 42", "state": "active", "end": None}
+        kit = self.kit([dict(row("ABC-8"), sprint=sprint), dict(row("ABC-9", parent="ABC-2"),
+                                                                sprint=dict(sprint, state="future"))])
+        self.start(kit, "ABC-8")
+        self.start(kit, "ABC-9")
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["sprint"], "Sprint 42")
+        self.assertNotIn("sprint", starts.kept(self.state)["ABC-9"], "a future sprint is none to leave")
 
     def test_resume_keeps_its_repo_and_leaves_out_its_own_branch_and_pr(self):
         kit = self.kit([row("ABC-8", "In Progress", "indeterminate")], answers={("api", "graphql"): refs("abc-8-void")})

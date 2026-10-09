@@ -1,6 +1,7 @@
 """The row while PR Watch's own session is on a ticket (own.py) and the row's one button (view.py): each state's words
 and tone, Build it on a plan that is ready, the draft PR as a link, Start or Resume on one that could not start or
-ended; Start on a To Do ticket nobody is on, none on one someone is on or not in To Do; a row that asks you first in
+ended; a ticket that left you stopped before the push; a story's other subtask that waits, only while the story is
+held; Start on a To Do ticket nobody is on, none on one someone is on or not in To Do; a row that asks you first in
 its group. Pure words, and a temporary state folder for lines(); seconds."""
 import os
 import shutil
@@ -76,6 +77,30 @@ class Words(unittest.TestCase):
         got = own.lines(state, {"ABC-11": {"pr": PR}})
         self.assertEqual(list(got), ["ABC-11"], "keyed by the ticket it works on, not its story; one with no key: none")
         self.assertEqual(got["ABC-11"]["text"], "Draft PR #201 · private review")
+
+    def test_a_ticket_that_left_you_says_why_it_stopped_before_the_push(self):
+        got = own.line(STARTED, {"step": "test", "stopped": "reassigned to Ana", "plan": PLAN}, None)
+        self.assertEqual((got["kind"], got["tone"], got["text"], got["title"], "button" in got),
+                         ("stopped", "you", "Stopped before the push: reassigned to Ana",
+                          "Its branch, worktree and plan stay", False))
+        self.assertEqual(own.line(dict(STARTED, state="ended"), {"stopped": "moved to Done"}, None)["text"],
+                         "Its session ended", "an ended one has Resume, which checks again before the push")
+
+    def test_the_story_s_other_subtasks_wait_dim_only_while_its_ticket_holds_the_story(self):
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11", waiting=["ABC-12", "ABC-13"])})
+        work.step(state, "ABC-11", "build", NOW)
+        got = own.lines(state, {})
+        self.assertEqual(sorted(got), ["ABC-11", "ABC-12", "ABC-13"])
+        self.assertEqual((got["ABC-12"]["kind"], got["ABC-12"]["tone"], got["ABC-12"]["text"], "button" in got["ABC-12"]),
+                         ("waits", "", "Waits for ABC-11's PR", False), "dim: no tone, no button")
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11", state="ended", waiting=["ABC-12"])})
+        self.assertEqual(list(own.lines(state, {})), ["ABC-11"], "ended before its PR: the others have Start again")
+        work.step(state, "ABC-11", "pr", NOW)
+        self.assertIn("ABC-12", own.lines(state, {}), "ended with its draft PR open: they still wait for it")
+        work.stop(state, "ABC-11", "out of Sprint 42", NOW)
+        self.assertEqual(list(own.lines(state, {})), ["ABC-11"], "stopped: it holds nothing")
 
 
 def row(key, category="new", status="To Do"):

@@ -1,6 +1,6 @@
 """pr-watch-ctl.sh step and ask (bin/ticketctl.py): PR Watch's own session on a ticket says the step it starts and asks
 you one question, kept in the ticket's folder for its row and card (bin/tickets/work.py); on a ticket you claimed,
-both say stop (exit 3). claim-ticket and unclaim-ticket (bin/ticketclaim.py): you are on the ticket, with who ran
+both say stop (exit 3), and so does `step pr` on a ticket no longer yours. claim-ticket and unclaim-ticket (bin/ticketclaim.py): you are on the ticket, with who ran
 it. And the skill that session follows, skills/pr-implement: shipped neutral, it names each command it reports with,
 as the ctl takes them, and stops on a claim. A sandbox HOME; nothing reaches launchctl, gh or Jira."""
 import atexit
@@ -64,6 +64,17 @@ class Commands(unittest.TestCase):
             self.assertEqual(code, 2, words)
             self.assertIn("pr-watch-ctl.sh step" if why == "usage" else why, said, words)
         self.assertFalse(os.path.exists(os.path.join(self.state, "tickets")), "nothing kept")
+
+    def test_step_pr_on_a_ticket_no_longer_yours_says_stop_and_keeps_no_step(self):
+        tickets.step(self.state, "ABC-7", "test", T0)
+        with open(os.path.join(self.state, "tickets", "read.json"), "w") as out:   # no Jira login: the kept read
+            json.dump({"at": "2026-10-09T14:00:00Z", "rows": [{"key": "ABC-8", "sprint": None}]}, out)
+        code, said = ticketctl.run(self.state, ["step", "ABC-7", "pr"], T0)
+        self.assertEqual(code, ticketctl.CLAIMED)
+        self.assertIn("Stop: ABC-7 is no longer your user's to push: no longer among your open tickets.", said)
+        kept = tickets.work(self.state, "ABC-7")
+        self.assertEqual((kept["step"], kept["stopped"]), ("test", "no longer among your open tickets"))
+        self.assertEqual(ticketctl.run(self.state, ["step", "ABC-8", "pr"], T0), (0, "ABC-8: step pr"), "still yours")
 
     def test_its_usage_names_both(self):
         done = self.ctl("nothing-such")

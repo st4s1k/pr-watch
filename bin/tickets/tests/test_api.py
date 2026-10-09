@@ -15,7 +15,7 @@ from tickets import api, fields, search  # noqa: E402
 from tickets.tests.test_start import FakeActs  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["answer", "ask", "claim", "register", "routes", "step", "taken", "unclaim", "work"]
+GIVES = ["answer", "ask", "before_push", "claim", "follow", "register", "routes", "step", "taken", "unclaim", "work"]
 
 
 class Contract(unittest.TestCase):

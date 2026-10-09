@@ -8,8 +8,10 @@ ended, has Start or Resume: the same start, in the repo it had, its own branch a
 Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger), then the ticket moves
 from To Do to In Progress (move.py), the one Jira write. Each act is one line in actions.log.
 
-A session that ended, or a start that never finished, is found as the tab draws (sweep()): its row has Resume.
-Not yet: a story's subtasks one after the other (a second Start on the story is refused for now)."""
+A story's other subtask, while its session holds the story (starts.holds()), waits: Start keeps it in the record's
+"waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR
+is over. A session that ended, or a start that never finished, is found as the tab draws and after each check
+(sweep()): its row has Resume."""
 from __future__ import annotations
 
 import os
@@ -47,6 +49,10 @@ class Acts(Protocol):
         """How the record's session ended, "" while it runs; its window closes once said."""
         ...
 
+    def close(self, config: dict, record: dict, why: str) -> None:
+        """The record's session ends, `why` its end: the story's next subtask takes its worktree."""
+        ...
+
 
 def no(text: str) -> dict:
     return {"ok": False, "message": text}
@@ -62,6 +68,22 @@ def row_of(state_dir: str, key: str) -> tuple:
     return next((one for one in rows if one.get("key") == key), None), rows
 
 
+def sprint_of(row: dict) -> dict:
+    """{"sprint": its name} for a ticket in an active sprint, else {}: the start keeps it (left.py)."""
+    sprint = row.get("sprint") or {}
+    return {"sprint": sprint["name"]} if sprint.get("state") == "active" and sprint.get("name") else {}
+
+
+def nobody_on(host: Host, config: dict, state_dir: str, found: dict, key: str, row: dict, skip: tuple = ()) -> str:
+    """"" when nobody is on ticket `key` after a fresh look at its branches (kept in `found`, who.facts()'), else who,
+    in the row's words."""
+    fresh = branches.one(host, config, state_dir, key)
+    if fresh:                                             # what the look found counts, kept or not
+        found.setdefault(key, {})["branch"] = fresh
+    on_it = view.now_line(who.first(found, key, search.story(row), skip=skip), host.clock())
+    return on_it["text"] if on_it else ""
+
+
 def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str) -> tuple:
     """Start (or Resume) on ticket `key`: (200, {"ok": True}) once its start is kept and launched, else (4xx,
     {"ok": False, "message": why, in the row's words})."""
@@ -71,18 +93,20 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
         return 404, no(f"{key} is not among your tickets")
     story = search.story(row) or key
     held = starts.kept(state_dir).get(story) or {}
-    if held.get("state") in starts.RUNNING:
+    if held.get("state") in starts.RUNNING and held.get("key") == key:
         return 409, no(f"PR Watch's session is on {story} already")
+    waits = held.get("key") not in (None, key) and starts.holds(held, work.record(state_dir, held["key"]))
+    if waits and key in (held.get("waiting") or []):
+        return 409, no(f"{key} waits for {held['key']}'s PR already")
     again = held.get("key") == key and held.get("state") == "ended"   # Resume: its own session ran on it
     if not again and row.get("category") != search.TODO:
         return 409, no(f"{key} is not in To Do: it is {row.get('status') or 'started'}")
-    fresh = branches.one(host, config, state_dir, key)
     found = who.facts(state_dir, on(config))
-    if fresh:                                             # what the look found counts, kept or not
-        found.setdefault(key, {})["branch"] = fresh
-    on_it = view.now_line(who.first(found, key, search.story(row), skip=OWN if again else ()), now)
+    on_it = nobody_on(host, config, state_dir, found, key, row, skip=OWN if again else ())
     if on_it:
-        return 409, no(on_it["text"])
+        return 409, no(on_it)
+    if waits:
+        return wait(host, state_dir, story, held, key)
     watched = [repo["name"] for repo in config.get("repos") or []]
     try:
         repo, why = (held["repo"], held.get("why") or "") if again and held.get("repo") in watched else \
@@ -90,14 +114,27 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     except ValueError as failure:
         return 409, no(str(failure))
     told = {name: held[name] for name in ("build", "moved") if again and name in held}   # Build it said before
+    waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
+    after = {"after": held["key"]} if held.get("key") not in (None, key) else {}   # its worktree held another's work
     record = {"key": key, "title": row.get("title") or "", "repo": repo, "why": why, "state": "starting",
-              "at": now.strftime(clock.STAMP), **told}
+              "at": now.strftime(clock.STAMP), **sprint_of(row), **told, **after,
+              **({"waiting": waiting} if waiting else {})}
     if not starts.claim(state_dir, story, record):
         return 409, no(f"PR Watch's session is on {story} already")
     os.makedirs(work.folder(state_dir, key), exist_ok=True)
     acts.launch(config, story)
     host.log(state_dir, f"{key}: {'Resume' if again else 'Start'} on My tickets: PR Watch starts its session in "
                         f"{repo} ({why})")
+    return 200, {"ok": True}
+
+
+def wait(host: Host, state_dir: str, story: str, held: dict, key: str) -> tuple:
+    """Ticket `key` waits for the story's session, on `held`'s ticket until its PR is over: (200, {"ok": True}) once
+    kept, (409, why) when the story changed meanwhile."""
+    if not starts.settle(state_dir, story, held, dict(held, waiting=[*(held.get("waiting") or []), key])):
+        return 409, no(f"PR Watch's session on {story} changed meanwhile: press Start again")
+    host.log(state_dir, f"{key}: Start on My tickets: it waits for {held['key']}'s PR; PR Watch's session on {story} "
+                        "takes it next")
     return 200, {"ok": True}
 
 

@@ -1,0 +1,166 @@
+"""A story's subtasks, one at a time (subtasks.py, order.py, prs.py, api.follow()): the waiting ones in order, blockers
+first, then Jira's rank; the story's next subtask starts once the PR before it merged or closed, or the ticket left
+you, in a new session after the one before ends; one that may not start any more drops out with why; an open PR, no
+PR yet or GitHub down keep them waiting; nothing without a Jira login. On the test kit, with fake acts; seconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import files  # noqa: E402
+from kit import Kit  # noqa: E402
+from tickets import api, claims, order, pick, prs, read, starts, work  # noqa: E402
+from test_start import REPOS, SITE, FakeActs, refs, row  # noqa: E402
+
+HELD = {"key": "ABC-11", "title": "ABC-11's title", "repo": "api", "why": pick.ONLY, "state": "started",
+        "at": "2026-10-06T09:00:00Z", "session": "s-11", "tmux": "pr-watch+dev-api-ABC-1", "build": "x",
+        "moved": "Moved to In Progress", "waiting": ["ABC-13", "ABC-12"]}
+LIST = ("pr", "list")                                  # the fake GitHub's answer to the merge look
+
+
+def sub(key, blocked=(), status="To Do", category="new"):
+    return dict(row(key, status, category, parent="ABC-1", subtask=True), blockedBy=list(blocked))
+
+
+def pr(number, state, branch):
+    return {"number": number, "state": state, "headRefName": branch}
+
+
+class Order(unittest.TestCase):
+
+    def test_blockers_first_then_jira_s_rank(self):
+        rows = [sub("ABC-11"), sub("ABC-12", blocked=["ABC-14"]), sub("ABC-13"), sub("ABC-14")]
+        self.assertEqual(order.ordered(["ABC-13", "ABC-12", "ABC-14"], rows), ["ABC-13", "ABC-14", "ABC-12"])
+        self.assertEqual(order.ordered(["ABC-12", "ABC-13"], rows), ["ABC-12", "ABC-13"], "a blocker that does not wait")
+
+    def test_a_loop_of_blocks_goes_by_rank_and_an_unknown_key_last(self):
+        rows = [sub("ABC-12", blocked=["ABC-13"]), sub("ABC-13", blocked=["ABC-12"])]
+        self.assertEqual(order.ordered(["ABC-9", "ABC-13", "ABC-12", "ABC-13"], rows), ["ABC-12", "ABC-13", "ABC-9"])
+
+
+class MergeLook(unittest.TestCase):
+
+    def look(self, answer):
+        kit = Kit(answers={LIST: answer})
+        self.addCleanup(kit.close)
+        return prs.over(kit, REPOS[0], "ABC-11"), kit
+
+    def test_the_newest_pr_whose_branch_names_the_key(self):
+        found, kit = self.look([pr(7, "MERGED", "abc-11-void"), pr(9, "CLOSED", "feature/ABC-11-again"),
+                                pr(12, "MERGED", "ABC-110-other"), pr(13, "OPEN", "main")])
+        self.assertEqual(found, {"number": 9, "state": "closed"})
+        self.assertEqual(kit.github.calls[0][1][:4], ("pr", "list", "-R", "acme/api"))
+        self.assertIn("@me", kit.github.calls[0][1], "your PRs only")
+
+    def test_open_none_or_github_down_say_nothing_yet(self):
+        self.assertIsNone(self.look([pr(7, "MERGED", "abc-11-a"), pr(8, "OPEN", "abc-11-b")])[0], "the newest is open")
+        self.assertIsNone(self.look([pr(7, "MERGED", "abc-12")])[0], "none names the key")
+        self.assertIsNone(self.look(RuntimeError("gh pr list: HTTP 502"))[0])
+
+
+    def test_a_pr_opened_before_its_step_pr_is_an_old_one(self):
+        kit = Kit(answers={LIST: [dict(pr(150, "MERGED", "abc-11-void"), createdAt="2026-09-20T09:00:00Z")]})
+        self.addCleanup(kit.close)
+        self.assertIsNone(prs.over(kit, REPOS[0], "ABC-11", "2026-10-06T10:00:00Z"), "a reopened ticket's old PR")
+        self.assertEqual(prs.over(kit, REPOS[0], "ABC-11", "2026-09-20T09:30:00Z"), {"number": 150, "state": "merged"},
+                         "within the hour the Mac's clock may be off")
+        self.assertIn("createdAt", kit.github.calls[0][1][-3])
+
+
+class Next(unittest.TestCase):
+
+    def kit(self, answer, rows=None, held=None):
+        rows = rows or [sub("ABC-11"), sub("ABC-12"), sub("ABC-13")]
+        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1]},
+                  answers={LIST: answer, ("api", "graphql"): refs()})
+        self.addCleanup(kit.close)
+        self.state, self.acts = kit.state_dir, FakeActs()
+        files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE, "rows": rows})
+        files.write_json(starts.path(self.state), {"ABC-1": held or HELD})
+        work.step(self.state, "ABC-11", "pr", kit.clock())
+        return kit
+
+    def follow(self, kit, on=None):
+        api.follow(kit, self.state, lambda config: on or {}, self.acts)
+
+    def test_once_its_pr_merged_the_next_in_order_starts_in_a_new_session(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")])
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual(kept, {"key": "ABC-12", "title": "ABC-12's title", "repo": "api", "why": pick.ONLY,
+                                "state": "starting", "at": "2026-10-06T10:00:00Z", "after": "ABC-11",
+                                "waiting": ["ABC-13"]}, "Jira's rank: ABC-12 first; nothing of ABC-11's build")
+        self.assertEqual(self.acts.closed, [("s-11", "ABC-11: its PR #201 merged; ABC-12 is next")])
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+        self.assertEqual(kit.lines[-1], "ABC-12: ABC-11: its PR #201 merged, so PR Watch's session on ABC-1 takes it, "
+                                        f"in api ({pick.ONLY})")
+
+    def test_a_closed_pr_or_a_ticket_that_left_you_lets_the_next_go_too(self):
+        kit = self.kit([pr(201, "CLOSED", "abc-11-void")])
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
+        kit = self.kit([], held=dict(HELD, state="ended"))
+        work.stop(self.state, "ABC-11", "moved to Done", kit.clock())
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
+        self.assertEqual(self.acts.closed, [], "its session had ended: nothing to close")
+        self.assertEqual([call[1][:2] for call in kit.github.calls if call[1][:2] == LIST], [], "no look needed")
+
+    def test_an_open_pr_no_pr_yet_or_github_down_keep_them_waiting(self):
+        for answer in ([pr(201, "OPEN", "abc-11-void")], [], RuntimeError("gh pr list: HTTP 502")):
+            kit = self.kit(answer)
+            self.follow(kit)
+            self.assertEqual(starts.kept(self.state)["ABC-1"], HELD, answer)
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")])
+        work.step(self.state, "ABC-11", "test", kit.clock())
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"], HELD, "no draft PR yet: no look")
+        self.assertEqual(self.acts.launched, [])
+
+    def test_one_that_may_not_start_drops_out_with_why(self):
+        rows = [sub("ABC-11"), sub("ABC-12", status="In Review", category="indeterminate"), sub("ABC-14"),
+                sub("ABC-15")]
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], rows,
+                       held=dict(HELD, waiting=["ABC-12", "ABC-13", "ABC-14", "ABC-15"]))
+        claims.claim(self.state, "ABC-14", "a terminal", kit.clock())
+        self.follow(kit, on={"ABC-15": {"session": "abc-15 notes"}})
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual(kept, {name: value for name, value in HELD.items() if name != "waiting"},
+                         "none could start: the story keeps its ticket, nothing waits")
+        self.assertEqual(self.acts.launched, [])
+        self.assertEqual(sorted(kit.lines), [
+            "ABC-12: no longer waits for PR Watch's session on ABC-1: not in To Do: it is In Review",
+            "ABC-13: no longer waits for PR Watch's session on ABC-1: no longer among your open tickets",
+            "ABC-14: no longer waits for PR Watch's session on ABC-1: You claimed it",
+            "ABC-15: no longer waits for PR Watch's session on ABC-1: Your session is on it"])
+
+    def test_your_session_on_the_next_keeps_it_off_and_the_one_after_starts(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")])
+        self.follow(kit, on={"ABC-12": {"session": "abc-12 notes"}})
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], "waiting" in kept), ("ABC-13", False))
+        self.assertEqual(kit.lines[0], "ABC-12: no longer waits for PR Watch's session on ABC-1: Your session is on it")
+
+    def test_no_jira_login_follows_nothing(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")])
+        kit.jira.signed = None
+        self.follow(kit)
+        self.assertEqual((starts.kept(self.state)["ABC-1"], self.acts.launched), (HELD, []))
+
+    def test_what_breaks_goes_to_the_errors_panel_and_the_check_goes_on(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")])
+
+        def broken(config, record, why):
+            raise OSError("disk full")
+        self.acts.close = broken
+        self.follow(kit)
+        self.assertEqual(kit.reported[-1][1][:2], ("My tickets", "warning"))
+        self.assertIn("disk full", kit.reported[-1][1][2])
+
+
+if __name__ == "__main__":
+    unittest.main()

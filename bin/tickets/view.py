@@ -3,7 +3,8 @@ sprint, "Sprint 42" and "ends Wed 14 Oct · 9", the one that ends first first; t
 and backlog · 3": future sprints and no sprint, closed. A closed sprint does not count (search.sprint()). Without a
 sprint field, one list with no heading. In a group: tickets that ask you first, then running, then with a PR, then the rest in
 Jira's rank (ORDER). Each row: key, title (its hover: the parent and the type), status and its tone, points,
-priority, and what happens now: PR Watch's own session on it (own.py: "Plan ready · 4 criteria" and Build it), else
+priority, and what happens now: PR Watch's own session on it (own.py: "Plan ready · 4 criteria" and Build it, "Waits
+for ABC-11's PR"), else
 who is on it (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it";
 "Branch ABC-123-void on origin"), else Start on a To Do ticket."""
 from __future__ import annotations
@@ -18,7 +19,7 @@ from tickets import own, search, who  # noqa: E402
 TONES = {"to do": "todo", "in progress": "prog", "in review": "rev"}   # by the status's name; others muted
 HIGH = {"highest", "high"}                             # priorities shown amber
 # what happens now (own.py's kinds, then who.py's), in a group's order; the rest after
-ORDER = {"asks": 0, "stopped": 0, "running": 1, "pr": 2, "teammate": 2}
+ORDER = {"asks": 0, "stopped": 0, "running": 1, "pr": 2, "teammate": 2, "waits": 2}
 
 
 def points(value: float | None) -> str:

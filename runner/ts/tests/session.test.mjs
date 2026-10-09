@@ -4,8 +4,8 @@
 // cuts only its own), one that ended while claude -p stopped its background task going on too, told to run it in the
 // foreground (and both build prompts' step 4 saying so), one that cannot, the usage limit (and the line that says when
 // it resets) and the network read from the end of its answer and its stderr, the end its caller reads with the wait
-// for that limit, and charter.md opening every prompt. The bash side: devboard/tests/test_session.py and
-// test_settings.py. Run by node's own test runner (devboard/check.sh runner):
+// for that limit, charter.md opening every prompt, and no wakeup or timer for any session. The bash side:
+// devboard/tests/test_session.py and test_settings.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,8 +15,8 @@ import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
-import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, offline,
-  resultOf, session, settingsOf, sinceOf, WORKFLOWS_NOTE } from '../session.ts'
+import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS,
+  offline, resultOf, session, settingsOf, sinceOf, WORKFLOWS_NOTE } from '../session.ts'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
 const GUARD = '{"hooks":"the screen guard"}'
@@ -58,7 +58,7 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   const w = world({ lane: 'tools', pauses: 'tools' })
   const end = await session(w, 'Do the task.', 'build')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--model', 'opus', '--permission-mode', 'auto',
-    '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--settings', GUARD])
+    '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
   assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
@@ -70,7 +70,7 @@ test('"default" passes no --model and no --effort; the feature runner is "runner
   const w = world({ said: 'default default off' })
   await session(w, 'Do it.', 'fix')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--permission-mode', 'auto', '--output-format', 'stream-json',
-    '--verbose', '--settings', GUARD])
+    '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
   assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'default · default · workflows off\nrunner\nqueue\n')
   assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
   assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }, GUARD).slice(0, 4), ['-p', 'x', '--resume', 's1'])
@@ -96,6 +96,17 @@ test('every session gets the screen rule after its task and the screen guard; on
   const cut = world({ runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc build\n' }] })
   await session(cut, 'Do it.', 'build')
   assert.deepEqual(cut.calls[1].args.slice(-2), ['--settings', GUARD])   // its rule: in the session it goes on in
+})
+
+// 2026-10-10: a build called ScheduleWakeup (1200 s) for its reviewer, said READY, and claude -p stayed up 17 min more
+// for the wakeup, so no session may set one
+test('no session may schedule a wakeup or a timer: not its first run, not one that goes on with --resume', async () => {
+  const w = world({ runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc build\n' }] })
+  await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.calls.map((run) => run.args.slice(2, 4)), [['--model', 'opus'], ['--resume', 's1']])
+  for (const run of w.calls) {
+    assert.equal(run.args[run.args.indexOf('--disallowedTools') + 1], 'ScheduleWakeup,CronCreate,CronDelete')
+  }
 })
 
 test('cut off by the network: it goes on in the same session after a minute, told so, and its result counts', async () => {

@@ -5,8 +5,14 @@ are the Everyone rule, the very last; a repo's Auto review switch and its own ke
 Each repo; rules on a repo, an author (a login or a named group) or both set the rest. The most specific wins
 (rule_rank); of two of the same rank, the later in config.json (Settings shows it higher), and a repo's built-in rule
 is below every rule on that repo. Plain functions of the config: no file, no GitHub."""
+from __future__ import annotations
 
-ASK = "ask"                                            # Only when you ask: no automatic pass; Review now runs a full one
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+
+Config = Dict[str, Any]                                # a config with its defaults (loading.py expand()), or a part
+Layer = Tuple[int, str, Dict[str, Any], Any]           # matching()'s (rank, name, values, source)
+
+ASK = "ask"                                           # Only when you ask: no automatic pass; Review now runs a full one
 LEVELS = [["full", "Full review"], ["comments", "Comments only"], [ASK, "Only when you ask"], ["none", "Not reviewed"]]
 LEVEL_NAMES = dict(LEVELS)
 EVERYONE_LEVELS = [level for level in LEVELS if level[0] != ASK]   # Settings › Reviews': its ask is the switch off
@@ -23,13 +29,13 @@ SWITCH_WORDS = {"auto_approve": ("auto approve", "manual approve"),   # a rule's
 GLOBAL, OWN = "global", "repo"                         # the sources of the built-in rules (matching())
 
 
-def rule_repo(rule, repo):
+def rule_repo(rule: Dict[str, Any], repo: Dict[str, Any]) -> bool:
     """True when the rule's repo part is this repo (owner/name, its short name or host/owner/name, any case)."""
     given = str(rule.get("repo") or "").strip().lower()
     return given in (repo["repo"].lower(), repo["name"].lower(), f"{repo['host']}/{repo['repo']}".lower())
 
 
-def rule_rank(rule):
+def rule_rank(rule: Dict[str, Any]) -> int:
     """How specific a rule is, from the least: on a repo 1, a group 2, a login 3, a repo and a group 4, a repo and a
     login 5; 0 for a rule on nothing (never applied: Everyone holds only the built-in rule)."""
     author = 2 if str(rule.get("group") or "").strip() else 3 if str(rule.get("author") or "").strip() else 0
@@ -37,32 +43,32 @@ def rule_rank(rule):
     return author + (2 if on_repo and author else 1 if on_repo else 0)
 
 
-def groups_of(config, login):
+def groups_of(config: Config, login: Optional[str]) -> Set[str]:
     """The names of the groups `login` is in (any case)."""
     login = str(login or "").strip().lower()
-    groups = config.get("groups") if isinstance(config.get("groups"), dict) else {}
+    groups = config["groups"] if isinstance(config.get("groups"), dict) else {}
     return {name.strip() for name, members in groups.items()
             if login and login in {str(member).strip().lower() for member in members or []}}
 
 
-def valid(given):
+def valid(given: Dict[str, Any]) -> Dict[str, Any]:
     """The keys of RULE_KEYS `given` (a rule, a repo's entry) sets to a value they take."""
     return {key: given[key] for key in RULE_KEYS if key == "review_level" and given.get(key) in LEVEL_NAMES
             or key != "review_level" and isinstance(given.get(key), bool)}
 
 
-def everyone_on(config):
+def everyone_on(config: Config) -> bool:
     """The Automatic review switch."""
-    review = config.get("auto_review") if isinstance(config.get("auto_review"), dict) else {}
+    review = config["auto_review"] if isinstance(config.get("auto_review"), dict) else {}
     return review.get("enabled", True) is not False
 
 
-def field_level(config):
+def field_level(config: Config) -> str:
     """What a review may do in Settings › Reviews."""
-    return config.get("review_level") if config.get("review_level") in LEVEL_NAMES else "full"
+    return config["review_level"] if config.get("review_level") in LEVEL_NAMES else "full"
 
 
-def global_values(config):
+def global_values(config: Config) -> Dict[str, Any]:
     """The Everyone rule: the settings in Reviews; Only when you ask while the Automatic review switch is off, but for
     Not reviewed (never, as before the switches were rules)."""
     level = field_level(config)
@@ -70,7 +76,7 @@ def global_values(config):
             "auto_approve": bool(config.get("auto_approve")), **{key: config.get(key) is not False for key in ON_BY_DEFAULT}}
 
 
-def repo_values(config, repo):
+def repo_values(config: Config, repo: Dict[str, Any]) -> Dict[str, Any]:
     """A repo's built-in rule: its own keys; its Auto review switch off answers Only when you ask, but where its PRs
     are Not reviewed. While the Automatic review switch is off for all (the repos' switches greyed), an answer of its
     own that starts reviews gives way to Everyone's. Both as before the switches were rules."""
@@ -85,7 +91,7 @@ def repo_values(config, repo):
     return found
 
 
-def asked_level(config, repo, layer):
+def asked_level(config: Config, repo: Dict[str, Any], layer: Layer) -> str:
     """The level a Review now runs at where `layer` answers Only when you ask: a rule's, a Full review; a switch's, the
     level it gives when on (the repo's own, else the one in Settings › Reviews), so Comments only stays Comments only."""
     if isinstance(layer[3], int):
@@ -94,14 +100,15 @@ def asked_level(config, repo, layer):
     return own if own in REVIEWED else field if field in REVIEWED else "full"
 
 
-def matching(config, repo, login, groups=None):
+def matching(config: Config, repo: Dict[str, Any], login: Optional[str],
+             groups: Optional[Iterable[str]] = None) -> List[Layer]:
     """Every rule that applies to a PR by `login` (in `groups`: by default the ones it is in) in `repo` (its entry),
     from the least specific to the most, the later winning: [(rank, name, values, source)]. source: GLOBAL (the
     Everyone rule), OWN (the repo's built-in rule: below every rule on that repo) or a rule's index in
     config["rules"]. login None: anyone with no rule of their own."""
     login = str(login or "").strip().lower()
     groups = groups_of(config, login) if groups is None else set(groups)
-    found = [(0, GLOBAL, global_values(config), GLOBAL), (1, repo["name"], repo_values(config, repo), OWN)]
+    found: List[Layer] = [(0, GLOBAL, global_values(config), GLOBAL), (1, repo["name"], repo_values(config, repo), OWN)]
     for index, rule in enumerate(config.get("rules") or []):
         if not isinstance(rule, dict) or not rule_rank(rule):
             continue
@@ -115,10 +122,10 @@ def matching(config, repo, login, groups=None):
     return sorted(found, key=lambda layer: layer[0])   # sorted() keeps the order within a rank
 
 
-def resolve(layers):
+def resolve(layers: List[Layer]) -> Dict[str, Tuple[Any, Layer]]:
     """{key: (value, layer)} of RULE_KEYS: the last of `layers` (matching()) that sets each; AUTO from the answer
     that wins, with its layer."""
-    won = {}
+    won: Dict[str, Tuple[Any, Layer]] = {}
     for layer in layers:
         for key, value in layer[2].items():
             won[key] = (value, layer)
@@ -127,7 +134,7 @@ def resolve(layers):
     return won
 
 
-def pr_settings(config, repo, author):
+def pr_settings(config: Config, repo: Dict[str, Any], author: Optional[str]) -> Dict[str, Any]:
     """The per-PR settings (RULE_KEYS), AUTO and PASS of a PR by `author` in `repo` (its entry), the most specific rule
     winning (matching()). Each reader calls this one. With "why": {key: what decided it, "global", "api", "Other
     team" or "api · Other team"}."""
@@ -137,7 +144,7 @@ def pr_settings(config, repo, author):
     return dict({key: value for key, (value, _) in won.items()}, why={key: layer[1] for key, (_, layer) in won.items()})
 
 
-def auto_off(config, repo, author):
+def auto_off(config: Config, repo: Dict[str, Any], author: Optional[str]) -> str:
     """Why automatic review does not take a PR by `author` in `repo` by itself while it is Only when you ask: ""
     (another answer: Not reviewed is refused by the pass itself), "off" (the Automatic review switch decides), "repo
     off" (its repo's Auto review switch) or "rule" (a rule says it)."""
@@ -145,12 +152,12 @@ def auto_off(config, repo, author):
     return "" if level != ASK else {GLOBAL: ASKED[0], OWN: ASKED[1]}.get(layer[3], ASKED[2])
 
 
-def anyone_on(config):
+def anyone_on(config: Config) -> bool:
     """True while automatic review may take some PR by itself: its switch on, or a rule that answers Full review or
     Comments only on a watched repo (or any) and on a group with members (or a login, or anyone)."""
-    groups = config.get("groups") if isinstance(config.get("groups"), dict) else {}
+    groups = config["groups"] if isinstance(config.get("groups"), dict) else {}
 
-    def reaches(rule):
+    def reaches(rule: Dict[str, Any]) -> bool:
         repo, group = str(rule.get("repo") or "").strip(), str(rule.get("group") or "").strip()
         return (not repo or any(rule_repo(rule, entry) for entry in config.get("repos") or [])) \
             and (not group or any(str(login).strip() for login in groups.get(group) or []))

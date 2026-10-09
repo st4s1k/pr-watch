@@ -6,7 +6,7 @@ function esc(text) {                                    // text as HTML, also in
   return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
 const EXT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>';   // a link out: the page's ICON.ext
-const RULE_SWITCH_WORDS = /*{{RULE_SWITCH_WORDS}}*/{};   // a rule's switch: [on, off] words (bin/prsettings.py), as served
+const RULE_SWITCH_WORDS = /*{{RULE_SWITCH_WORDS}}*/{};   // a rule's switch: [on, off] words (bin/settings/), as served
 
 // ---------- pages of a list (Recent) ----------
 function pageSlice(items, page, per) {                  // {page (kept inside 1..pages), pages, items on that page}

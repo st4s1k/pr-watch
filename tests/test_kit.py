@@ -1,5 +1,6 @@
 """The host (bin/core/host.py), core's fakes (bin/core/fakes.py), the test kit (tests/kit.py), and the app's own host
 (prwatch.HOST): the hook points, their contracts and what each fake keeps. No process started."""
+import json
 import os
 import sys
 import unittest
@@ -149,15 +150,17 @@ class TheKit(unittest.TestCase):
 
 
 class TheAppsHost(unittest.TestCase):
-    """prwatch.HOST: the errors feature plugged in, core's GitHub given its kept answers, and the notification rule
-    every part keeps."""
+    """prwatch.HOST: the errors feature plugged in, its config read by the settings feature (bin/settings/), core's
+    GitHub given its kept answers, and the notification rule every part keeps."""
 
     def test_the_errors_feature_is_plugged_in(self):
         self.assertEqual(sorted(prwatch.HOST.routes()), [
             ("GET", "/api/errors"), ("POST", "/api/errors/acknowledge"), ("POST", "/api/merged/branch"),
             ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"), ("POST", "/api/merged/remove"),
-            ("POST", "/api/pulse/visit"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post")],
-            "each feature's addresses: the errors feature's, Merged's, the pulse page's visit and team comments'")
+            ("POST", "/api/pulse/visit"), ("POST", "/api/rules/check"), ("POST", "/api/teamcomments/mark"),
+            ("POST", "/api/teamcomments/post")],
+            "each feature's addresses: the errors feature's, Merged's, the pulse page's visit, the rules' check and "
+            "team comments'")
         self.assertEqual(prwatch.HOST.settings(), {"errors": {"still_failing_minutes": 30},
                                                    "auto_merge": {"on": False, "method": "squash"}},
                          "each feature's block of config.json: the errors feature's and Merge's")
@@ -166,6 +169,20 @@ class TheAppsHost(unittest.TestCase):
         self.assertIs(prwatch.gh_run, github.gh_run, "one place starts gh")
         self.assertIs(prwatch.HOST.jira, jira, "one place reaches Jira")
         self.assertIn("tickets", [feature.__name__.split(".")[0] for feature in prwatch.FEATURES], "My tickets reads at a check")
+
+    def test_the_config_is_the_settings_feature_s_read_on_this_host(self):
+        state = Kit()                                  # only for its folder
+        self.addCleanup(state.close)
+        path = os.path.join(state.folder, "config.json")
+        with open(path, "w") as out:
+            json.dump({"me": "octo", "repos": [{"repo": "acme/api"}], "errors": {"still_failing_minutes": None}}, out)
+        with mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": path}):
+            for read in (prwatch.HOST.config(), prwatch.load(), prwatch.settings_or_defaults()):
+                self.assertEqual((read["me"], read["errors"], read["auto_merge"]["method"]),
+                                 ("octo", {"still_failing_minutes": 30}, "squash"), "each feature's block filled in")
+            self.assertIsNone(prwatch.config_broken())
+        self.assertEqual(prwatch.expand({"me": "octo"})["auto_merge"], {"on": False, "method": "squash"},
+                         "prwatch's names of bin/settings/ read on the app's host")
 
     def test_the_notification_rule(self):
         state = Kit()                                  # only for its folder

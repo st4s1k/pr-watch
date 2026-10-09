@@ -1,0 +1,92 @@
+"""Save's check of every field (bin/settings/savecheck.py, fields.py): a field left out takes its default, a wrong one
+says its rule, and what other parts keep comes from them (SaveParts: their rules, automatic review's settings, the
+update branch, GitHub), GitHub asked only once the shape is right. On the test kit, the other parts stand-ins: seconds.
+Save itself, with the top's parts (bin/setup.py validate()): tests/test_decisions.py, test_reviewmodels.py, …"""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from settings import api  # noqa: E402
+from kit import Kit  # noqa: E402
+
+MERGE_RULE = {"match": "^(squash|merge)$", "rule": "Squash or Merge"}   # a rule another part keeps
+NO_BRANCH = "no such branch here yet"
+
+
+class Save(unittest.TestCase):
+
+    def setUp(self):
+        self.kit = Kit()
+        self.addCleanup(self.kit.close)
+        self.kit.on("settings", lambda: {"errors": {"still_failing_minutes": 30},
+                                         "auto_merge": {"on": False, "method": "squash"}})
+        self.calls, self.github = [], {}
+        self.parts = api.SaveParts(
+            rules=dict(api.FIELDS, **{"auto_merge.method": MERGE_RULE}),
+            auto_review=lambda raw, given, number, check: self.calls.append("auto_review") or {
+                "enabled": bool(given("enabled", raw.get("auto_review") or {}, {"enabled": True}))},
+            branch=lambda config: self.calls.append(("branch", config["update_branch"])) or (
+                NO_BRANCH if config["update_branch"] != "main" else None),
+            github=lambda clean: self.calls.append("github") or dict(self.github))
+        self.base = {"me": "octo", "repos": [{"repo": "acme/api"}], "state_dir": self.kit.state_dir,
+                     "tickets_dir": self.kit.folder}
+
+    def check(self, remote=False, **more):
+        return api.validate(self.kit, self.parts, dict(self.base, **more), remote)
+
+    def test_a_field_left_out_takes_its_default_and_each_part_gives_what_it_keeps(self):
+        errors, clean = self.check()
+        self.assertEqual(errors, {})
+        self.assertEqual((clean["check_interval"], clean["review_level"], clean["auto_push"]),
+                         (60, "full", {"on": True}))
+        self.assertEqual(clean["working_hours"], {"on": False, "from": "08:00", "to": "19:00"})
+        self.assertEqual(clean["errors"], {"still_failing_minutes": 30}, "its default from the host's settings point")
+        self.assertEqual(clean["auto_review"], {"enabled": True}, "automatic review's settings: the part's")
+        self.assertEqual(clean["repos"], [{"repo": "acme/api", "name": "api"}])
+        self.assertEqual(self.calls, ["auto_review"], "no branch to look for, GitHub not asked")
+
+    def test_a_wrong_field_says_its_rule_and_github_is_asked_only_once_the_shape_is_right(self):
+        errors, _ = self.check(remote=True, me="", check_interval=10, repos=[])
+        self.assertEqual(errors, {"me": "required", "check_interval": "at least 30 seconds, or Manual",
+                                  "repos": "add at least one repo"})
+        self.assertNotIn("github", self.calls)
+        self.github = {"me": "gh is logged in as someone else"}
+        self.assertEqual(self.check(remote=True)[0], self.github)
+        self.assertIn("github", self.calls)
+
+    def test_a_rule_another_part_keeps_is_checked_like_the_settings_own(self):
+        self.assertEqual(self.check(auto_merge={"method": "rebase"})[0], {"auto_merge.method": "Squash or Merge"})
+        self.assertEqual(self.check(auto_merge={"method": "merge"})[0], {})
+
+    def test_the_update_branch_is_the_part_s_to_judge(self):
+        errors, clean = self.check(update_branch="release/x")
+        self.assertEqual(errors, {"update_branch": NO_BRANCH})
+        self.assertIn(("branch", "release/x"), self.calls)
+        self.assertEqual(self.check(update_branch="main")[0], {})
+        self.assertEqual(self.check(update_branch="no spaces")[0],
+                         {"update_branch": "a branch name, e.g. main or origin/main"},
+                         "its own rule first: the part is not asked")
+
+
+class Fields(unittest.TestCase):
+
+    def test_each_of_the_settings_own_fields_says_its_rule(self):
+        self.assertIsNone(api.broken("check_interval", 0), "0: Manual")
+        self.assertIsNone(api.broken("check_interval", "45"))
+        self.assertEqual(api.broken("check_interval", 10), "at least 30 seconds, or Manual")
+        self.assertEqual(api.broken("working_hours.from", "25:00"), api.HOURS_RULE)
+        self.assertEqual(api.broken("auto_review.at_once.prs", api.AT_ONCE_MOST + 1),
+                         f"a whole number from 1 to {api.AT_ONCE_MOST}")
+        self.assertEqual(api.FIELDS["review_level"]["choices"],
+                         [["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]],
+                         "its Only when you ask: the switch off")
+        self.assertFalse({"auto_review.when_busy", "auto_merge.method"} & set(api.FIELDS),
+                         "the rules other parts keep come from them (bin/setup.py RULES)")
+
+
+if __name__ == "__main__":
+    unittest.main()

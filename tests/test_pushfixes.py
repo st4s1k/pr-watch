@@ -748,44 +748,43 @@ class Words(unittest.TestCase):
         self.assertNotIn("more", said, "a fix's first line only")
 
     def test_the_switch_is_on_by_default_and_explained(self):
-        import switchhelp
-        self.assertIn("pr_auto_push", switchhelp.words())
-        self.assertTrue(switchhelp.words()["pr_auto_push"]["text"].endswith("On by default."))
-        self.assertEqual(switchhelp.words()["pr_auto_push"]["name"], "Auto-push for this PR")
-        self.assertIn("in the PR's one commit", switchhelp.words()["pr_auto_push"]["text"])
+        from settings import api as settings
+        self.assertIn("pr_auto_push", settings.switch_words())
+        self.assertTrue(settings.switch_words()["pr_auto_push"]["text"].endswith("On by default."))
+        self.assertEqual(settings.switch_words()["pr_auto_push"]["name"], "Auto-push for this PR")
+        self.assertIn("in the PR's one commit", settings.switch_words()["pr_auto_push"]["text"])
 
     def test_enable_auto_push_is_on_by_default_explained_and_flipped_like_the_others(self):
         import setup
-        import switches
-        import switchhelp
+        from settings import api as settings
         self.assertEqual([fixpush.enabled(config) for config in ({}, {"auto_push": {}}, {"auto_push": {"on": True}},
                                                                  {"auto_push": {"on": False}})],
                          [True, True, True, False], "on unless turned off")
         self.assertEqual(prwatch.DEFAULTS["auto_push"], {"on": True})
-        help_words = switchhelp.words()["auto_push"]
+        help_words = settings.switch_words()["auto_push"]
         self.assertEqual(help_words["name"], "Enable Auto-push")
         self.assertTrue(help_words["text"].endswith("On by default."))
         raw = {}
-        self.assertEqual(switches.flip(raw, "set-auto-push", False), "Enable Auto-push off")
+        self.assertEqual(settings.flip(raw, "set-auto-push", False), "Enable Auto-push off")
         self.assertEqual(raw, {"auto_push": {"on": False}})
-        self.assertTrue(switches.flip(raw, "set-auto-push", True).startswith("Enable Auto-push on: "))
+        self.assertTrue(settings.flip(raw, "set-auto-push", True).startswith("Enable Auto-push on: "))
         with self.assertRaises(SystemExit):
-            switches.flip(raw, "set-auto-push", False, "api")                # no switch per repo
+            settings.flip(raw, "set-auto-push", False, "api")                # no switch per repo
         base = {"me": "octo", "repos": []}
         self.assertEqual([setup.validate(dict(base, **more), remote=False)[1]["auto_push"]
                           for more in ({}, {"auto_push": {"on": False}}, {"auto_push": {"on": True}})],
                          [{"on": True}, {"on": False}, {"on": True}], "Settings' Save keeps it, on by default")
 
     def test_no_page_help_or_doc_says_push_by_itself_or_that_pr_watch_commits_the_fixes(self):
-        import switchhelp
-        sources = ["dashboard/index.html", "dashboard/ui/autofix/autofix.js", "bin/switchhelp.py",
+        from settings import api as settings
+        sources = ["dashboard/index.html", "dashboard/ui/autofix/autofix.js", "bin/settings/switchhelp.py",
                    "docs/using/my-prs/README.md", "README.md"]
         for path in sources:
             with open(os.path.join(REPO, path), encoding="utf-8") as source, self.subTest(path=path):
                 text = source.read().lower()
                 for words in ("push by itself", "never a force push", "review fixes:"):
                     self.assertNotIn(words, text)
-        self.assertNotIn("push by itself", json.dumps(switchhelp.words()).lower())
+        self.assertNotIn("push by itself", json.dumps(settings.switch_words()).lower())
 
 
 if __name__ == "__main__":

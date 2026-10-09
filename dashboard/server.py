@@ -275,7 +275,7 @@ import prwatch  # noqa: E402
 import qr  # noqa: E402
 import sessionend  # noqa: E402
 import shortpass  # noqa: E402
-import switches  # noqa: E402
+import settings.api as settings_api  # noqa: E402
 import threadcarry  # noqa: E402
 import merged.api as merged_api, netpause.api as netpause_api, pulse.api as pulse_api  # noqa: E402,E401
 sys.path.insert(0, HERE)
@@ -292,7 +292,7 @@ import needsyou  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
 from rebase import api as rebase  # noqa: E402
-import fontfiles, refs, rulescheck  # noqa: E402,E401,F401   (fontfiles, rulescheck: their routes, on import)
+import fontfiles, refs  # noqa: E402,E401,F401   (fontfiles: its routes, on import)
 import reviewpress  # noqa: E402
 from core import runlocks  # noqa: E402
 import configundo  # noqa: E402
@@ -314,7 +314,7 @@ IDLE_SECONDS = 15 * 60
 LOCK_SLOW, LOCK_STUCK = 300, 600                     # a "reviewing" lock with no update for this long
 AGE_OLD = 3 * 3600                                   # a card's age turns amber after this
 ACTIONS = {action: action for action in ("run", "shutdown", "power-on") + tuple(
-    f"{switch}-{way}" for switch in switches.PAGE_NAMES for way in ("on", "off"))}   # notify-on, auto-fix-off, …
+    f"{switch}-{way}" for switch in settings_api.PAGE_SWITCHES for way in ("on", "off"))}   # notify-on, …
 REPO_ACTIONS = {f"repo-{action}": action for action in ("auto-review-on", "auto-review-off")}   # Auto-rebase: one switch
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
@@ -1382,7 +1382,7 @@ def preset_checks(preset, local=False):
     checks = []
     if not str(preset.get("title") or "").strip():
         checks.append(("title", "no title"))
-    if "host" in preset and not setup.HOST_OK.match(str(preset["host"] or "")):
+    if "host" in preset and not settings_api.HOST_OK.match(str(preset["host"] or "")):
         checks.append(("host", "a host name, e.g. github.com"))
     if not isinstance(preset.get("jira_team") or "", str):
         checks.append(("jira_team", "jira_team is not text"))
@@ -1399,13 +1399,13 @@ def preset_checks(preset, local=False):
             continue
         repo, name, host = str(entry["repo"]), str(entry["name"]), str(entry.get("host") or "")
         where = ((host or str(preset.get("host") or "")).lower(), repo.lower())
-        if not setup.REPO_OK.match(repo):
+        if not settings_api.REPO_OK.match(repo):
             checks.append((field, "not owner/name"))
         elif where in seen:
             checks.append((field, "listed twice"))
-        if not setup.NAME_OK.match(name) or name in names:
+        if not settings_api.NAME_OK.match(name) or name in names:
             checks.append((field, "short name must be unique, letters/digits/dashes"))
-        if host and not setup.HOST_OK.match(host):
+        if host and not settings_api.HOST_OK.match(host):
             checks.append((field, "host must be a host name"))
         if not isinstance(entry["auto_review"], bool):
             checks.append((field, "auto_review is true or false"))
@@ -1417,10 +1417,10 @@ def preset_checks(preset, local=False):
     if hours is not None and not (isinstance(hours, dict) and all(prwatch.hhmm(hours.get(end)) for end in ("from", "to"))):
         checks.append(("hours", f"from and to, {prwatch.HOURS_RULE}"))
     every = preset.get("check_interval")
-    if every is not None and (not isinstance(every, int) or setup.broken("check_interval", every)):
-        checks.append(("check_interval", setup.RULES["check_interval"]["rule"]))
+    if every is not None and (not isinstance(every, int) or settings_api.broken("check_interval", every)):
+        checks.append(("check_interval", settings_api.FIELDS["check_interval"]["rule"]))
     if preset.get("groups") is not None or preset.get("rules") is not None:
-        _, _, problem = setup.review_rules({"groups": preset.get("groups") or {}, "rules": preset.get("rules") or []})
+        _, _, problem = settings_api.review_rules({"groups": preset.get("groups") or {}, "rules": preset.get("rules") or []})
         if problem or not isinstance(preset.get("rules") or [], list):
             checks.append(("rules", problem[1] if problem else "rules: a list"))
     return checks
@@ -1439,7 +1439,7 @@ def preset_problems(raw, local=False):
     if not isinstance(raw, dict):
         return ["not a JSON object"]
     problems = []
-    if not local and not setup.HOST_OK.match(str(raw.get("host") or "")):
+    if not local and not settings_api.HOST_OK.match(str(raw.get("host") or "")):
         problems.append("host: a host name, e.g. github.com")
     hidden = raw.get("hidden", [])
     if local and not (isinstance(hidden, list) and all(isinstance(title, str) for title in hidden)):
@@ -1947,7 +1947,7 @@ def setup_fix(action):
         return {"ok": True, "message": "Follow the macOS dialog, then press Check again."}
     if action.startswith("login:") or action.startswith("scopes:"):
         kind, _, host = action.partition(":")
-        if not setup.HOST_OK.match(host):
+        if not settings_api.HOST_OK.match(host):
             return {"ok": False, "message": "not a host name"}
         current = SETUP["logins"].get(host)
         if current is None or current.done:
@@ -2910,7 +2910,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(400, {"error": "unknown action"})
             return
-        switch = switches.PAGE_NAMES.get(action.removeprefix("repo-").rsplit("-", 1)[0])
+        switch = settings_api.PAGE_SWITCHES.get(action.removeprefix("repo-").rsplit("-", 1)[0])
         page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"   # settings.log: who
         by = f"{page}: {'Repos' if action in REPO_ACTIONS else switch} switch" if switch else f"{page}: {action}"
         result = subprocess.run(command, capture_output=True, text=True, timeout=90 if action == "shutdown" else 60,

@@ -1,4 +1,4 @@
-"""My PRs' Auto review (bin/minereview.py), its flip (bin/switches.py) and what a switch turned off takes off the
+"""My PRs' Auto review (bin/minereview.py), its flip (bin/settings/) and what a switch turned off takes off the
 queue (bin/switchoff.py): on unless turned off, it stops only the private reviews in line by themselves, the flip
 writes auto_review.mine.on and keeps the rest, and off takes those off the queue with one line each. No sandbox:
 plain functions, a temporary folder (the watcher and the pages: test_sessions.PrivateReview, test_pages)."""
@@ -14,7 +14,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
-import switches  # noqa: E402
+from settings import api as settings  # noqa: E402
 import switchoff  # noqa: E402
 
 MINE = {"repo": "api", "pr": 199, "why": "auto", "private": True}
@@ -38,14 +38,14 @@ class Switch(unittest.TestCase):
 
     def test_the_flip_writes_auto_review_mine_on_and_keeps_the_rest(self):
         raw = {"auto_review": {"enabled": True, "quiet_minutes": 5}}
-        self.assertEqual(switches.flip(raw, "set-mine-review", False), "Auto review for My PRs off")
+        self.assertEqual(settings.flip(raw, "set-mine-review", False), "Auto review for My PRs off")
         self.assertEqual(raw["auto_review"], {"enabled": True, "quiet_minutes": 5, "mine": {"on": False}})
-        self.assertTrue(switches.flip(raw, "set-mine-review", True).startswith("Auto review for My PRs on: "))
+        self.assertTrue(settings.flip(raw, "set-mine-review", True).startswith("Auto review for My PRs on: "))
         self.assertEqual(raw["auto_review"]["mine"], {"on": True})
         with self.assertRaises(SystemExit):
-            switches.flip(raw, "set-mine-review", False, "api")             # no switch per repo
+            settings.flip(raw, "set-mine-review", False, "api")             # no switch per repo
         raw = {}
-        switches.flip(raw, "set-auto-review", False)                        # the others, as before
+        settings.flip(raw, "set-auto-review", False)                        # the others, as before
         self.assertEqual(raw, {"auto_review": {"enabled": False}})
 
 

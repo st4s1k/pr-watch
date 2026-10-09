@@ -22,7 +22,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fullreview  # noqa: E402
-from listrules import one_of  # noqa: E402
+from settings.api import one_of  # noqa: E402
 import shortpass  # noqa: E402
 
 OWN = "default"                                        # Claude Code's own: no flag

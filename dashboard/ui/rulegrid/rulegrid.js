@@ -1,6 +1,6 @@
 // ---------- Settings → Rules, Effective settings: what each PR gets, repos down and authors across (each group with
 // rules, a login named in a rule or in two such groups, anyone else), as the check of the rules as edited answers it
-// (POST /api/rules/check: bin/rulemodel.py). Hovering or focusing a cell names the rule that decided and why it won.
+// (POST /api/rules/check: bin/settings/). Hovering or focusing a cell names the rule that decided and why it won.
 // The approval is said once in the key when it is the same in every Full review cell, else in each. esc: common.js ----------
 const ruleGrid = (() => {
   const LOOK = {full: "full", comments: "com", ask: "off", none: "off"};

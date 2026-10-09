@@ -388,7 +388,7 @@ class Components(unittest.TestCase):
     def test_a_settings_row_says_what_save_says_and_only_on_itself(self):
         """Item: one mistake in a rule or a group turned the whole Rules block red, and the red stayed until a Save.
         Now each row of Settings' lists is checked as you type by the rule Save applies (ui/rowcheck/, plain
-        functions of the table bin/listrules.py sends): each row gets Save's words, Save names the row it is about
+        functions of the table bin/settings/rows.py sends): each row gets Save's words, Save names the row it is about
         ("rules.1" or "groups.ops", never "rules"), and the page points at the control at fault."""
         page = self.page("/gallery?only=repos", "typeof rowCheck === 'object'")
         page.js("window.both = async (change, mine) => { const got = await api.get('/api/config'), rules = got.rowRules;"

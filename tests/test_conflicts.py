@@ -202,8 +202,8 @@ class Settings(unittest.TestCase):
     def setUp(self):
         sys.path.insert(0, os.path.join(REPO, "bin"))
         import prwatch
-        import setup
-        self.prwatch, self.setup = prwatch, setup
+        from settings import api as settings
+        self.prwatch, self.settings = prwatch, settings
 
     def test_on_by_default_and_a_rule_on_a_repo_or_an_author_wins(self):
         repo = {"name": "api", "repo": "acme/api", "host": "github.com"}
@@ -215,7 +215,7 @@ class Settings(unittest.TestCase):
         self.assertFalse(self.prwatch.pr_settings({}, dict(repo, suggest_conflicts=False), "lena")["suggest_conflicts"])
 
     def test_a_rule_that_sets_only_it_saves(self):
-        groups, rules, problem = self.setup.review_rules({"rules": [{"author": "mia", "suggest_conflicts": False}]})
+        groups, rules, problem = self.settings.review_rules({"rules": [{"author": "mia", "suggest_conflicts": False}]})
         self.assertEqual((rules, problem), ([{"author": "mia", "suggest_conflicts": False}], None))
 
 

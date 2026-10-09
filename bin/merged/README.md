@@ -14,7 +14,7 @@ pass and never notifies: it is not one of the cards the watcher reads, only this
 - From the host: `check` (after each check of the watcher: the read, and the old marks dropped), `routes` (×,
   Delete branch, Clear all, Delete merged branches…), `github.gh` (the search, the reads of open PRs on a branch, the
   delete), `clock`, `config`, `report` / `recovered` (the Errors panel), `log` (actions.log).
-- `merged_keep` is a key of config.json of its own (`prwatch.DEFAULTS`, `setup.RULES`), not a block.
+- `merged_keep` is a key of config.json of its own (`DEFAULTS` and `FIELDS` of bin/settings/), not a block.
 
 ## What it gives
 

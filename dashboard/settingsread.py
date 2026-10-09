@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import claudedefaults  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
+import settings.api as settings_api  # noqa: E402
 import setup  # noqa: E402
 
 
@@ -39,4 +40,4 @@ def answer(config):
     return {"config": prwatch.hours_moved(raw), "broken": broken, "path": path, "home": os.path.expanduser("~"),
             "hasBackup": os.path.exists(path + ".bak"), "defaults": setup.page_defaults(raw),
             "rules": dict(setup.RULES, **reviewmodels.rules(own(config))),
-            "rowRules": setup.ROW_RULES, "permissionRules": setup.rules(config), "errors": problems(raw)}
+            "rowRules": settings_api.ROW_RULES, "permissionRules": setup.rules(config), "errors": problems(raw)}

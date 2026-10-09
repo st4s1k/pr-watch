@@ -9,7 +9,7 @@ const ruleBuiltin = (() => {
   const ASK = "ask";
   const FIELDS = {auto: "f_auto_review_enabled", review_level: "f_review_level", auto_approve: "f_auto_approve",
     suggest_conflicts: "f_suggest_conflicts", investigate_checks: "f_investigate_checks"};
-  let told = {repos: {}, everyone: {}}, drawn = null;   // the check's last word on them (bin/rulemodel.py builtins());
+  let told = {repos: {}, everyone: {}}, drawn = null;   // the check's last word on them (bin/settings/ builtins());
                                                         // the last redraw()'s arguments, noted() draws with them
 
   const answer = level => rulesList.LEVELS.find(([value]) => value === level) || [level, level];   // a word's choice

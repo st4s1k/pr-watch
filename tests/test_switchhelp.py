@@ -1,24 +1,20 @@
-"""The "?" after each switch's name (bin/switchhelp.py, dashboard/ui/switchhelp/): every switch's words say what on
-gives, what off means and its default, the default read from prwatch's; the page carries them; a guard finds a switch
-of the dashboard or the panel with no circle, and Settings' switches keep their help line instead. Plain functions
-and the sources: no sandbox, no server, no browser (the circle's hover, focus and tap: test_components)."""
+"""The "?" after each switch's name (bin/settings/switchhelp.py, dashboard/ui/switchhelp/): the page carries every
+switch's words; a guard finds a switch of the dashboard or the panel with no circle, and Settings' switches keep their
+help line instead. What the words say and their defaults: bin/settings/tests/test_switchhelp.py. The sources and the
+page as served: no sandbox, no server, no browser (the circle's hover, focus and tap: test_components)."""
 import json
 import os
 import re
 import sys
 import unittest
-from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import pages  # noqa: E402
-import prwatch  # noqa: E402
-import switchhelp  # noqa: E402
+from settings import api as settings  # noqa: E402
 
-IDS = ["auto_review", "notifications", "working_hours", "auto_rebase", "mine_review", "auto_fix", "auto_push",
-       "auto_merge", "repo_auto_review", "pr_auto_fix", "pr_auto_push"]    # Auto-rebase has no switch per repo
 SWITCH = re.compile(r'<label class=(?:"|\$\{")switch\b')   # a switch's label, as the markup writes it
 CIRCLE = re.compile(r'\bCircle\}|switchHelp\.(?:circle|attrs)\(')   # the component, its markup for a string-built
 # part, or the words on the switch's name (My PRs' flow)
@@ -53,38 +49,12 @@ def switches_without_circle(text):
 
 
 class Words(unittest.TestCase):
-    def test_every_switch_says_what_on_gives_what_off_means_and_its_default(self):
-        words = switchhelp.words()
-        self.assertEqual(list(words), IDS)
-        for key, row in words.items():
-            with self.subTest(switch=key):
-                on, off, default = row["text"].split("\n")
-                self.assertTrue(row["name"].strip())
-                self.assertRegex(on, r"^On: [A-Z].{20,}\.$")
-                self.assertRegex(off, r"^Off: [A-Z].{10,}\.$")
-                self.assertIn(default, ("On by default.", "Off by default."))
-
-    def test_the_default_is_prwatch_s_or_the_switch_s_own(self):
-        defaults = {key: row["text"].rsplit("\n", 1)[1] for key, row in switchhelp.words().items()}
-        self.assertEqual(defaults, {"auto_review": "On by default.", "notifications": "On by default.",
-                                    "working_hours": "Off by default.", "auto_rebase": "Off by default.",
-                                    "mine_review": "On by default.", "auto_fix": "Off by default.", "auto_push": "On by default.",
-                                    "auto_merge": "Off by default.", "repo_auto_review": "On by default.",
-                                    "pr_auto_fix": "Off by default.", "pr_auto_push": "On by default."})
-
-    def test_a_changed_default_changes_the_words(self):
-        with mock.patch.dict(prwatch.DEFAULTS, notifications=False), \
-                mock.patch.dict(prwatch.AUTO_DEFAULTS, enabled=False):
-            words = switchhelp.words()
-        self.assertTrue(words["notifications"]["text"].endswith("\nOff by default."))
-        self.assertTrue(words["auto_review"]["text"].endswith("\nOff by default."))
-
     def test_the_page_carries_the_words(self):
         for name in ("index.html", "gallery.html"):
             with self.subTest(page=name):
                 served = pages.page(name, {}, "PR Watch")
                 self.assertNotIn("{{SWITCH_HELP}}", served)
-                self.assertIn(f"const WORDS = {json.dumps(switchhelp.words())};", served)
+                self.assertIn(f"const WORDS = {json.dumps(settings.switch_words())};", served)
 
 
 class Circles(unittest.TestCase):
@@ -92,21 +62,23 @@ class Circles(unittest.TestCase):
         for path, text in markup().items():
             with self.subTest(path=path):
                 self.assertEqual(switches_without_circle(text), [], "a switch with no ?: add switchHelp.Circle after "
-                                 "its name, and its row in bin/switchhelp.py")
+                                 "its name, and its row in bin/settings/switchhelp.py")
 
     def test_settings_keeps_its_help_line_and_shows_no_circle(self):
         index = markup()["dashboard/index.html"]
         labels = [index[found.start():index.index("</label>", found.start())] for found in SWITCH.finditer(index)]
-        settings = [label for label in labels if any(marker in label for marker in SETTINGS)]
-        self.assertEqual(len(settings), 4, "Settings' fields, its phone switch, a repo's Auto review and a preset's repo")
-        self.assertFalse(any(CIRCLE.search(label) for label in settings))
+        settings_labels = [label for label in labels if any(marker in label for marker in SETTINGS)]
+        self.assertEqual(len(settings_labels), 4,
+                         "Settings' fields, its phone switch, a repo's Auto review and a preset's repo")
+        self.assertFalse(any(CIRCLE.search(label) for label in settings_labels))
 
     def test_every_circle_asks_for_a_switch_of_the_table_and_every_row_is_shown(self):
+        ids = list(settings.switch_words())                 # the table's rows (bin/settings/switchhelp.py)
         sources = "\n".join(text for path, text in markup().items() if "/switchhelp/" not in path)   # not its gallery
         asked = set(re.findall(r'switchHelp\.Circle\}\s+id="(\w+)"|switchHelp\.circle\("(\w+)"\)', sources))
         asked = {key for pair in asked for key in pair if key}
-        self.assertLessEqual(asked, set(IDS))
-        for key in IDS:
+        self.assertLessEqual(asked, set(ids))
+        for key in ids:
             with self.subTest(switch=key):
                 self.assertIn(f'"{key}"', sources, "a row no switch shows")
 

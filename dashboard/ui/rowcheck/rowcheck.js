@@ -1,4 +1,4 @@
-// ---------- Settings' list rows (groups, rules, repos): the rule Save applies to each (bin/listrules.py, sent with the
+// ---------- Settings' list rows (groups, rules, repos): the rule Save applies to each (bin/settings/, sent with the
 // config as rowRules), checked as you type. One mistake marks its own row: its rule under it, the control at fault red.
 // What only Save can check (a folder, what gh reads) stays on its row until the row changes ----------
 const rowCheck = (() => {

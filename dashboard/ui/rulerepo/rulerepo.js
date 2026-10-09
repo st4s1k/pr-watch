@@ -8,7 +8,7 @@ const ruleRepo = (() => {
     return list.filter(r => r.repo).map(r => ({repo: r.repo, name: r.name || r.repo.split("/").pop(), host: r.host || host}));
   }
 
-  // the repo a rule's text names, as prwatch.rule_repo matches it: short name, owner/name or host/owner/name, any case
+  // the repo a rule's text names, as settings' rule_repo matches it: short name, owner/name or host/owner/name, any case
   function named(text, repos) {
     return String(text || "").trim() ? repos.find(r => [r.name, r.repo, r.host + "/" + r.repo].some(k => same(k, text))) : undefined;
   }

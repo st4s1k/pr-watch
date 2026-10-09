@@ -1,5 +1,5 @@
-// A made-up shipping world for the tests of runner/ts/ship.ts and the parts it calls (syntax, release, rebase, push,
-// park): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
+// A made-up shipping world for the tests of runner/ts/ship.ts and the parts it calls (syntax, docs, release, rebase,
+// push, park): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
 // which a test changes before the call. Everything goes well unless a test says otherwise.
 import { NO_RESET } from '../limitwait.ts'
 
@@ -29,6 +29,7 @@ export function shipKit() {
     matches: () => true,                             // park.py finds an item by that name
     parked: true,                                    // the park's commit pushed
     at: {},                                          // the sha checked out in each folder
+    noTree: false,                                   // the fix folder cannot be checked out
     say: (line) => w.said.push(line),
     sleep: (s) => w.slept.push(s),
     session: async (task, label) => {
@@ -50,6 +51,7 @@ export function shipKit() {
     },
     fixTree: (sha) => {
       step(`fix tree ${sha}`)
+      if (w.noTree) return false
       w.at[FIX] = sha
       return true
     },
@@ -73,6 +75,11 @@ export function shipKit() {
         : { ok: true, said: '', timedOut: false }
     },
     syntaxLog: (sha) => `/t/sessions/syntax-${sha.slice(0, 7)}.log`,
+    testDocs: () => {                                // fails when a file at the fix folder's sha says TOO LONG
+      step(`test_docs at ${w.at[FIX]}`)
+      return !Object.values(w.files[w.at[FIX]] ?? {}).some((text) => text?.includes('TOO LONG'))
+    },
+    docsLog: (sha) => `/t/sessions/docs-${sha.slice(0, 7)}.log`,
     write: (path, text) => {
       w.written[path] = text
     },

@@ -1,7 +1,7 @@
-// The shipping's world (runner/ts/ship.ts, syntax.ts, push.ts, release.ts, rebase.ts, park.ts), read and written for
-// real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-ship, ../pr-watch-release, the park folder)
-// with the merge drivers, rebase-resolve.sh, the parsers, park.py, bin/release.sh, the ship lock, a Claude session in
-// ../pr-watch. Its folders: world.mjs's folders().
+// The shipping's world (runner/ts/ship.ts, syntax.ts, docs.ts, push.ts, release.ts, rebase.ts, park.ts), read and
+// written for real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-ship, ../pr-watch-release, the
+// park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, park.py,
+// bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -14,7 +14,7 @@ import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { sleep } from './waitsworld.mjs'
-import { git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, python, quietGit, runInto, sayer }
+import { git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, python, quietGit, runInto, runTests, sayer }
   from './world.mjs'
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
@@ -61,7 +61,7 @@ export function shipWorld(f, end = '') {
     checkout: (dir, sha) => ok(dir, 'checkout', '-q', '--detach', sha),
     fixTree: (sha) => {
       if (isDir(f.fix)) git(f.fix, 'rebase', '--abort')
-      return at(f.fix, sha)
+      return at(f.fix, sha) && ok(f.fix, 'clean', '-fdq')   // no file a session left: test_docs reads the folder
     },
     rebase: (dir, sha, onto, from) => (ok(dir, 'checkout', '-q', '--detach', sha)
       && ok(dir, ...cl, 'rebase', '-q', ...(from ? ['--onto', onto, from] : [onto])))
@@ -83,6 +83,9 @@ export function shipWorld(f, end = '') {
       mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, text)
     },
+    // the docs check: test_docs in the fix folder (fixTree put the commit there)
+    testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
+    docsLog: (sha) => join(f.t, 'sessions', `docs-${sha.slice(0, 7)}.log`),
     // the push and the release
     shipTree: () => {
       if (!isDir(ship)) git(f.repo, 'worktree', 'add', '-q', '--detach', ship, 'origin/main')

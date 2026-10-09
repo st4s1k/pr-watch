@@ -5,8 +5,9 @@ import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 
-const OK = /READY|ALL CHECKS PASSED|released v|pushed \w+ to main|quick checks|\w{7} parses|^tests v\S+: passed/
-const WARN = /stopping|stopped|watchdog|failed|FAIL|parked|no result line|paused|limit|does not parse|already queued|: place \d+ of/
+const OK = /READY|ALL CHECKS PASSED|released v|pushed \w+ to main|quick checks|\w{7} (?:parses|passes test_docs)|^tests v\S+: passed/
+const WARN =
+  /stopping|stopped|watchdog|failed|FAIL|parked|no result line|paused|limit|does not parse|fails test_docs|already queued|: place \d+ of/
 
 export function Log({ data: d, width }: { data: BoardData; width: number }) {
   const iw = inside(width)

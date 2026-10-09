@@ -127,7 +127,7 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
   for (const l of lines) {
     const at = stamp(l)
     if (!at || at.getTime() < from) continue
-    if (/  \w{7} does not parse/.test(l)) r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
+    if (/  \w{7} (?:does not parse|fails test_docs)/.test(l)) r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
     else if (/  fix session: /.test(l)) r = { stage: 'Check', since: at, usual: u.Check }
     else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
     else if (/  \w{7} parses|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }

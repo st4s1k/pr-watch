@@ -175,10 +175,14 @@ the usage gate; a fresh headless session builds and commits the first item in ..
 `runner/prompt.md`) and ends with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
 shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds; each file from a temp file, its parser
 killed after 60 s, `runner/ts/parsefile.mjs`: a file that timed out is checked once more, a second timeout stops the
-ship with "the parse check timed out on <file>" and no fix session), pushes and releases (minor with an **Added**,
-else patch; a cut that another push moved main under is cut again at the new head, 3 times at most, "main moved
-during the cut: cut again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-failed-<HHMM>.log`,
-named in its "failed" line): shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the
+ship with "the parse check timed out on <file>" and no fix session); when the item changed README.md or docs/, PR
+Watch's own `tests/run.sh test_docs` runs on it in the fix folder too (`runner/ts/docs.ts`, seconds: the README stays
+short, every link lands; "<sha> passes test_docs" or "fails test_docs", its log `sessions/docs-<sha>.log`; found
+2026-10-09: three builds each added a README line and test_docs failed only after the release); each check that
+fails gets one fix session, then the item parks; it pushes and releases (minor with an **Added**, else patch; a cut
+that another push moved main under is cut again at the new head, 3 times at most, "main moved during the cut: cut
+again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-failed-<HHMM>.log`, named in its "failed"
+line): shipping never waits for the full suite. The tests job (tmux `pr-watch-tests`, started by `start`; the
 maintainer, 2026-10-06: "tests can be a separate parallel job on the release tag or something, and you can add
 bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between

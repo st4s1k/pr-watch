@@ -5,7 +5,7 @@ import { median, round } from './clock.ts'
 import type { Io } from './io.ts'
 
 const COST = /(build|fix) session: READY ([0-9a-f]{7,40}) .*?· ([\d.]+) M units since \S+ \((\d+) replies\)/
-const FAILED = /  (?:suite|quick checks) (\w{7})[ :].*[Ff][Aa][Ii][Ll]|  (\w{7}) does not parse/   // its check failed
+const FAILED = /  (?:suite|quick checks) (\w{7})[ :].*[Ff][Aa][Ii][Ll]|  (\w{7}) (?:does not parse|fails test_docs)/   // its check failed
 
 export type Costs = { usual: number | null; by_subject: Record<string, number> }
 

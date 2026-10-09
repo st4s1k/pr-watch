@@ -60,6 +60,15 @@ test("not stuck while it waits on purpose: the other runner's turn at the ship l
   expect((await flight(io(), fixing, input({ ship: f, held: true })))?.stages[1]?.stuck).toBeUndefined()
 })
 
+test("a fix session after test_docs failed is the Check at the fix's usual time, not a stuck Push", async () => {
+  const fixing = [...LOG, at('11:50', '  3cf1224 parses (the tests job tests its release)'),
+    at('11:50', '  3cf1224 fails test_docs')]
+  const s = await shipping(io(), fixing, '', null, { sha: '3cf1224abc', secs: 600 })
+  const stages = (await flight(io(), fixing, input({ ship: s })))?.stages
+  expect(stages?.some((x) => x.stuck)).toBe(false)
+  expect(stages?.[1]).toMatchObject({ name: 'Check', state: 'failed', detail: 'fails test_docs' })
+})
+
 test('once the watchdog gave up on it, the stuck stage says so', async () => {
   const s = await shipping(io(), LOG, '', null, { sha: '3cf1224abc', secs: 4 * 3600 })
   expect((await flight(io(), LOG, input({ ship: s, gaveUp: true })))?.stages[1]?.detail)

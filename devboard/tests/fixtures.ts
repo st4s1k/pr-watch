@@ -99,7 +99,8 @@ export const RUNNING: BoardData = {
   stuck: [],
   flight: BUILDING_FLIGHT,
   tests_job: JOB,
-  log: ['11:15 build session: READY 83201e2 The tests never show a notification', '00:37 watchdog: left for the maintainer: no result line'],
+  log: ['11:15 build session: READY 83201e2 The tests never show a notification', '11:16 83201e2 fails test_docs',
+    '00:37 watchdog: left for the maintainer: no result line'],
   bugs: BUGS_IDLE,
 }
 

@@ -86,3 +86,13 @@ test('a fix after a check that did not parse takes the build with it', async () 
   const paid = await costs(fakeIo({ runs: shown({ '1111111': 'Old name', '3333333': 'New name' }), now: NOW }), log, '/repo')
   expect(paid.by_subject).toEqual({ 'New name': 1.86 })
 })
+
+test('a fix after test_docs failed takes the build with it too', async () => {
+  const log = [
+    '2026-10-06 01:11   build session: READY 1111111aaaa first (x) · 1.66 M units since 2026-10-06T19:00:00Z (80 replies)',
+    '2026-10-06 01:11   1111111 parses (the tests job tests its release)',
+    '2026-10-06 01:11   1111111 fails test_docs',
+    '2026-10-06 01:15   fix session: READY 3333333bbbb fix · 0.20 M units since 2026-10-06T20:00:00Z (12 replies)']
+  const paid = await costs(fakeIo({ runs: shown({ '1111111': 'Old name', '3333333': 'New name' }), now: NOW }), log, '/repo')
+  expect(paid.by_subject).toEqual({ 'New name': 1.86 })
+})

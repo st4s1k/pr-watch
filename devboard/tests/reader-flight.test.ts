@@ -91,6 +91,19 @@ test('a failed check names its files, and a fix session working on it', async ()
   expect(f?.stages[1]).toMatchObject({ state: 'failed', detail: 'does not parse: a.py b.py · a fix session works on it' })
 })
 
+test('test_docs after the parse: its fail is the Check failing, a fix session on it; its pass says the docs pass', async () => {
+  const failed = [...BUILT, CHECKED, '2026-10-07 11:41   abc1234 fails test_docs']
+  const s = await shipping(io(), failed, '', null)
+  expect(s?.check).toBe('failed')
+  const f = await flight(io(), failed, input({ ship: s, sessions: { runner: [{ label: 'fix' }] } }))
+  expect(f?.stages[1]).toMatchObject({ state: 'failed', detail: 'fails test_docs · a fix session works on it' })
+  const passed = [...BUILT, CHECKED, '2026-10-07 11:41   abc1234 passes test_docs']
+  const p = await shipping(io(), passed, '', null)
+  expect([p?.check, p?.checked_at]).toEqual(['done', '11:41'])
+  const g = await flight(io(), passed, input({ ship: p }))
+  expect(g?.stages[1]).toMatchObject({ state: 'done', detail: 'scripts parse, docs pass' })
+})
+
 test('an item being built: Build runs with its minutes of the usual, the rest wait; the next one held while stopped', async () => {
   const b: Building = { item: 'The item.', minutes: 10, seconds: 600, note: '', label: 'build', cost: 1.5, expected: 30 }
   const f = await flight(io(), BUILT.slice(0, 1), input({ building: b }))

@@ -101,6 +101,14 @@ export function runInto(log, cmd, args, how) {
   }
 }
 
+// PR Watch's tests/run.sh <tests> in <folder>, what it prints into <log> (written afresh), with <extra> in its
+// environment: what spawnSync said; one that did not start says why in the log
+export function runTests(log, folder, tests, extra = {}) {
+  const ran = runInto(log, 'tests/run.sh', tests, { cwd: folder, env: ownEnv(extra) })
+  if (ran.error) appendFileSync(log, `tests/run.sh: ${ran.error.message}\n`)
+  return ran
+}
+
 const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on
 
 const GIT = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }

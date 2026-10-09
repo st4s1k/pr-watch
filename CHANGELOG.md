@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.124.0 · 2026-10-09
 
 ### A review can read a file inside a dependency jar
 - **Fixed** A background review can now check what the library version the service pins really ships. Before, it

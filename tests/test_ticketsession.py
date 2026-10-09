@@ -19,7 +19,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import answerclock  # noqa: E402
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
@@ -81,7 +81,7 @@ class Fixture:
         os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", number)), exist_ok=True)
         with open(selfreview.record_path(self.config, "api", number), "w") as out:
             json.dump(review, out)
-        autofix.put(self.config, "api", number, True, "test")
+        myprs.put_auto_fix(self.config, "api", number, True, "test")
 
     def look(self, folder):
         return {"/work/api": ("api", RETRY), "/work/api-2": ("api", DB), "/work/api-3": ("api", "feature/ABC-200-x"),

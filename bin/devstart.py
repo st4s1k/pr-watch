@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Auto-fix starts the ticket's dev session itself when none exists. With a PR's Auto-fix on (bin/autofix.py), open
+"""Auto-fix starts the ticket's dev session itself when none exists. With a PR's Auto-fix on (bin/myprs/), open
 findings (none gone to you) and no Claude session on its ticket (bin/ticketsession.py) for 10 min (bin/claimwait.py:
 a session may claim it first, "Start a new one" on the card ends the wait), PR Watch starts one: Claude
 Code in a worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone,
@@ -43,7 +43,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devtell  # noqa: E402
@@ -112,7 +112,7 @@ def open_ids(config, repo_name, number, review):
 def wants(config, repo_name, number, review, chosen):
     """True when the PR's ticket needs a session started: its Auto-fix on, open findings, and nobody on the ticket,
     its own not seen gone (then the card asks which one is next)."""
-    return autofix.active(config, repo_name, number) and not chosen["sessions"] and not chosen["ended"] \
+    return myprs.auto_fix_on(config, repo_name, number) and not chosen["sessions"] and not chosen["ended"] \
         and bool(open_ids(config, repo_name, number, review))
 
 
@@ -155,9 +155,9 @@ def due(config, now, found, look=None, start=None):
 def starts(config, now, found, look, start):
     """due()'s starts, the PRs whose Auto-fix is on in turn. Returns what to log."""
     said = []
-    for key in sorted(autofix.read(config)):
+    for key in sorted(myprs.auto_fixes(config)):
         repo_name, number = thread.pr_of(key)
-        listed = found() if repo_name and autofix.active(config, repo_name, number) else None
+        listed = found() if repo_name and myprs.auto_fix_on(config, repo_name, number) else None
         if listed is None:                                # off, or no session list on this Mac
             continue
         review = selfreview.read(config, repo_name, number) or {}
@@ -295,7 +295,7 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, now, h
         devtell.first(repo_name, number, settle.work(review, settle.of(config["state_dir"], repo_name, number)),
                       branch, True, push=pushfixes.active(config, repo_name, number))
     own = ticketsession.read(config).get(ticket) or {}
-    if read(config).get(ticket) != claimed or not autofix.active(config, repo_name, number) \
+    if read(config).get(ticket) != claimed or not myprs.auto_fix_on(config, repo_name, number) \
             or own.get("session") and not own.get("ended"):  # meanwhile: claimed again, off, or a session of yours
         settle_claim(config, ticket, claimed, None)
         raise devhands.Refused("")
@@ -353,7 +353,7 @@ def card(config, repo_name, number, review, tell, ids):
 
 def call(config, repo_name, number):
     """[{"key", "id", "text"}]: the call of a start that failed for this PR, while its Auto-fix is on."""
-    if not autofix.active(config, repo_name, number):
+    if not myprs.auto_fix_on(config, repo_name, number):
         return []
     key = thread.key_of(repo_name, number)
     return [{"key": f"start:{ticket}:{kept.get('why')}", "id": "",

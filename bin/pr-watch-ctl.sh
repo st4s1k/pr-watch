@@ -15,7 +15,7 @@
 #                   auto-rebase-on | auto-rebase-off     Auto-rebase (bin/rebase.py): your PRs behind main rebased
 #                                        and pushed by the watcher's check, in every repo (a repo named is refused:
 #                                        no switch per repo); on starts a check at once (not while off, nor in Manual)
-#                   auto-fix-on | auto-fix-off           Enable Auto-fix: each My PRs card's own Auto-fix (bin/autofix.py)
+#                   auto-fix-on | auto-fix-off           Enable Auto-fix: each My PRs card's own Auto-fix (bin/myprs/)
 #                                        fixes, tests and stages the findings; pushes only with its Auto-push
 #                   auto-push-on | auto-push-off         Enable Auto-push (on by default): each My PRs card's own
 #                                        Auto-push (bin/fixpush/); off, the settled fixes stay staged for your push

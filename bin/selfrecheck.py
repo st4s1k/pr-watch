@@ -16,8 +16,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import fullreview  # noqa: E402
 import prwatch  # noqa: E402
-import selfcriteria  # noqa: E402
-import selfdescribe  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 
 KEY = "pass"                                           # self-start's file: "full" or "recheck"; self-end reads it
 FLAG = "--recheck"                                     # self-start's: the prompt's own command says the kind
@@ -36,7 +35,7 @@ KIND = {                                               # its prompt's own parts 
             "behaviour, data loss, a race, security), wherever it is; anything minor only in the changed lines. When "
             "self-start's pass line says a full review, review the whole PR as a first review instead. With no ticket "
             "named there is no ticket to read: review the PR against its description.",
-    "rule": selfcriteria.RULE,
+    "rule": myprs.CRITERIA_RULE,
 }
 
 
@@ -46,7 +45,7 @@ def kind(record, entry):
     and Go first on it after). Go first alone only moves a pass ahead: a recheck still, its retry too."""
     if fullreview.pressed(entry):                     # Review now, also over a short pass on the text in line
         return "full"
-    if entry.get(selfdescribe.KEY):
+    if entry.get(myprs.TEXT_ONLY):
         return "description"
     return "recheck" if (record or {}).get("head") else "full"
 

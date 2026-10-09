@@ -178,7 +178,7 @@ import reviewmodels  # noqa: E402
 import reviewowes  # noqa: E402
 import reviewtools  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
-import selfdescribe  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
@@ -407,7 +407,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
     head the pass of that PR that runs now reads is kept, never shown (shown(): it runs only if that pass records
     nothing). short_pass: a short pass (bin/shortpass.py: {kind: its data}; {kind: True} with why None to take one
     off), an entry of its own next to the PR's review. text_only: a private pass on the title and description alone
-    (bin/selfdescribe.py), unless its entry in line reads more. Returns what to log: a wait that starts, or ends at
+    (bin/myprs/textpass.py), unless its entry in line reads more. Returns what to log: a wait that starts, or ends at
     this event, or that the running pass reads it."""
     path = home(config, "queue.json")
     if not why and not os.path.exists(path):
@@ -449,7 +449,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                          **({"retried": True} if retried else {}), **({"asked": True} if asked else {}),
                          **({"front": True} if front else {}), **({fullreview.KEY: True} if full else {}),
                          **({"placed": rank} if rank is not None else {}), **({"private": True} if private else {}),
-                         **({selfdescribe.KEY: True} if text_only and all(e.get(selfdescribe.KEY) for e in old) else {}),
+                         **({myprs.TEXT_ONLY: True} if text_only and all(e.get(myprs.TEXT_ONLY) for e in old) else {}),
                          **({shortpass.kind(short_pass): shortpass.data(short_pass)} if shortpass.data(short_pass) else {}),
                          **({"head": head} if head else {}), **({"text": text} if head and text else {}))
             if pushed and not asked and not retried and prwatch.quiet_minutes(config):   # you push: one pass once
@@ -784,7 +784,7 @@ def start(config, repo, entry, where, now, session=None):
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
                 **({fullreview.KEY: True} if fullreview.pressed(entry) else {}),   # a full review: its retry too
                 **({"private": True} if private else {}),                # My PRs: no claim, no lock
-                **({selfdescribe.KEY: True} if private and kind == "description" else {}),   # self-start reads it
+                **({myprs.TEXT_ONLY: True} if private and kind == "description" else {}),   # self-start reads it
                 **shortpass.slot(entry),                               # a short pass: no claim, no lock
                 **netpause.counted_from(config["state_dir"]))           # its time limit: awake, unpaused time only
 
@@ -1375,7 +1375,7 @@ def settle_one(config, sessions, name, now):
         if again:
             queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True,
                   asked=bool(record.get("asked")), private=bool(record.get("private")), short_pass=shortpass.slot(record),
-                  text_only=bool(record.get(selfdescribe.KEY)), full=fullreview.pressed(record))
+                  text_only=bool(record.get(myprs.TEXT_ONLY)), full=fullreview.pressed(record))
         over = OVER.format(tag=tag, what=what, limit=record["limit"])
         failed(config, record, "warning", over, f"tmux {name}{note}",
                OVER_HINT.format(off=POSTED_NOTHING if private or shortpass.kind(record) else CAME_OFF, then=then))

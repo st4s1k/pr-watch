@@ -9,11 +9,10 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import autohandled  # noqa: E402
 import checkpass  # noqa: E402
 import conflicts  # noqa: E402
-import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
 import localreview  # noqa: E402
 import mergefacts  # noqa: E402
@@ -66,7 +65,7 @@ def starts_by_itself(config, repo, pr, hands):
 
 def title_switches(config):
     """My PRs' flow, as the page reads it: Auto review, Enable Auto-fix, Enable Auto-push and Merge."""
-    return {"autoFix": {"on": findingwords.auto_fix(config)}, "autoPush": {"on": fixpush.enabled(config)},
+    return {"autoFix": {"on": myprs.auto_fix_enabled(config)}, "autoPush": {"on": fixpush.enabled(config)},
             "mineReview": {"on": minereview.on(config)}, "autoMerge": {"on": automerge.on(config)}}
 
 
@@ -76,7 +75,7 @@ def cards(config, repos, sessions, past):
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), its
-    own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off) the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
+    own Auto-fix switch (bin/myprs/; None while Enable Auto-fix is off) the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
     line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not), what
     waits for your call (bin/needsyou.py: of the review of its head alone, and the comments left to you) and its
     teammates' open comments with your session's word on each and change requests ("fromReviewers":
@@ -127,8 +126,8 @@ def cards(config, repos, sessions, past):
                               thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
                               settle=pushfixes.top(debates, push), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
-                              autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr),
-                              fromReviewers=reviewers))
+                              autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
+                              activeAt=recency.last(pr), fromReviewers=reviewers))
     return found
 
 

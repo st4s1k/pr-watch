@@ -19,7 +19,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import claimwait  # noqa: E402
 import devhands  # noqa: E402
@@ -108,7 +108,7 @@ class DevStart(unittest.TestCase):
         os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", number)), exist_ok=True)
         with open(selfreview.record_path(self.config, "api", number), "w") as out:
             json.dump(review, out)
-        autofix.put(self.config, "api", number, on, "test")
+        myprs.put_auto_fix(self.config, "api", number, on, "test")
 
     def look(self, folder):
         return {"/work/api": ("api", RETRY), "/work/api-main": ("api", "main"),
@@ -187,9 +187,9 @@ class DevStart(unittest.TestCase):
         self.assertIn("for ABC-120", hands.launched[0]["text"])
 
     def test_with_auto_fix_off_or_nothing_open_nothing_starts(self):
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.assertEqual((self.due(), self.started), ([], []))
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         with mock.patch.dict(self.config, auto_fix={"on": False}):
             self.assertEqual((self.due(), self.started), ([], []), "Enable Auto-fix off")
         review = selfreview.read(self.config, "api", 199)

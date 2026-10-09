@@ -1,0 +1,58 @@
+# myprs
+
+Your own PRs on the My PRs page: the hints on their cards, their private reviews and their Auto-fix. It moves in
+from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one job per module:
+
+- `behind.py`: the red line of a PR whose branch lacks its base's head, and how many commits it lacks.
+- `criteria.py`: the ticket, criterion by criterion, in a private review: the prompt's parts, the record's table,
+  each finding's severity.
+- `textpass.py`: the short pass on a PR's title and description alone, at the head reviewed.
+- `autofix.py`: Enable Auto-fix, and each PR's own Auto-fix switch.
+
+Still at the top, coming in the next parts: the private review's record (`bin/selfreview.py`, `bin/selfcarry.py`),
+its passes (`bin/selfstart.py`, `bin/selfrecheck.py`, `bin/passfound.py`, `bin/localreview.py`) and the My PRs card
+(`dashboard/mine.py`). DECISIONS.md: "Auto-fix is per PR", "The first private review goes through the ticket
+criterion by criterion, critical first", "An edit of only the title or description gets a short pass on the text".
+
+## What it takes
+
+- From the host (`core/host.py`): `github.once` (one gh try, for the red line's compare and a base's head) and
+  `clock()` (how long a failed compare is not asked again).
+- From core: `core.files` (a file written whole, under its lock), `core.log` (one line in `settings.log`, one line of
+  text).
+- From the thread feature's api: `key_of` (a PR's key, `"<repo>#<PR>"`).
+- From the top, as an argument: the queue (`background.queue`) a refused text pass puts its review of the code in.
+
+## What it gives
+
+It hooks no point yet: the top calls its api. Each name is typed. The criteria and text pass names leave the api
+when their callers (the private review's record and passes) move in.
+
+| Name | What it gives | Who calls it |
+|---|---|---|
+| `base_tips(listed, branch, main)` | the heads a PR's base is known by from the read: main's, each open PR's branch | `bin/cardread.py` |
+| `lacks(host, config, base, tip, head)` | what a PR's branch lacks of its base: `{"behind", "base", "pr", "tip"}`, one gh try, kept per head and base head | `bin/cardread.py` |
+| `keep_compare`, `compared`, `compare_wanted` | a compare the last check kept with the card; the one to keep now; whether the card needs one | `bin/cardread.py` |
+| `behind_main(pr, branch, main, …)` | the card's red line, or None | `bin/cardread.py` |
+| `CRITERIA_RULE`, `CRITERIA_FILE_PART` | the prompt's rule and its findings-file part | `bin/selfreview.py`, `bin/selfrecheck.py` |
+| `criteria_table`, `criteria_fields`, `mark_critical`, `check_criteria` | the record's table of criteria, a finding's severity and criterion, each gap a critical finding | `bin/selfreview.py` |
+| `criteria_lines`, `fetch_starts` | self-start's lines about the ticket, the fetch command's allowed starts | `bin/selfstart.py`, `bin/selfreview.py` |
+| `TEXT_ONLY`, `TEXT_KIND`, `ONLY_TEXT` | the text pass's key, its prompt's parts, self-end's refusal of a finding with a file | `bin/background.py`, `bin/selfreview.py`, … |
+| `text_refusal`, `text_instead(queue, …)`, `text_lines`, `is_text`, `kept_code` | why self-start refuses a text pass, the review put in line instead, its lines, the findings it keeps | `bin/selfstart.py`, `bin/selfreview.py` |
+| `auto_fix_enabled(config)` | Enable Auto-fix (`auto_fix.on`), off unless turned on | `bin/threadhint.py`, the My PRs cards |
+| `auto_fix_on`, `auto_fixes`, `auto_fix_switch` | a PR's Auto-fix on, the PRs whose Auto-fix is on, the card's switch | `bin/devtell.py`, `bin/threadcarry.py`, `dashboard/minethread.py`, … |
+| `put_auto_fix`, `drop_auto_fixes` | a PR's switch set (a `settings.log` line), the switches of PRs merged or closed gone | `dashboard/minethread.py`, `bin/threadcarry.py` |
+
+## The files it owns
+
+- `<state_dir>/autofix.json`: `{"<repo>#<PR>": true}`, the PRs whose Auto-fix is on; off is the default, kept as
+  nothing.
+
+It writes one line per flip of a PR's Auto-fix in `<state_dir>/settings.log` (the Activity panel's), a file it shares
+with the settings.
+
+## Its tests
+
+`tests/` in this folder, on the test kit or plain functions: seconds, no install, no Chrome. `test_api.py` checks the
+contract: the names above, each typed, and pyright finds no fault in the modules (`tests/typecheck.py`, on this Mac
+only). The top's parts that use it keep their tests: `tests/test_selfcriteria.py`, `tests/test_sessions.py`, … .

@@ -5,7 +5,7 @@ Settings keeps its own help line under each field and shows no circle.
 
 A row's default is a config key read from prwatch's defaults, so the words follow a changed default, or True/False
 for a switch kept outside them: a repo's two switches are on unless turned off there (bin/switches.py), a PR's own
-Auto-fix is off until you turn it on (bin/autofix.py), its Auto-push on until you turn it off
+Auto-fix is off until you turn it on (bin/myprs/autofix.py), its Auto-push on until you turn it off
 (bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".

@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
@@ -151,7 +151,7 @@ class ReadsTheLocalWork(Base):
         git(self.clone, "checkout", "-q", "main")
         git(self.clone, "worktree", "add", "-q", tree, "feature/retry")
         self.config["auto_fix"] = {"on": True}            # the hook speaks only with Auto-fix on, and the PR's own
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         self.assertTrue(threadhint.line(self.config, "s-1", tree, T0))
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["folders"], [tree])
         with open(os.path.join(tree, "src", "retry.py"), "w") as out:
@@ -291,7 +291,7 @@ class ThePush(Base):
         self.assertIsNone(localreview.news(self.config, self.repo, 199, new), "and nothing at the next look")
 
     def test_the_tickets_criteria_move_with_the_push_as_the_findings_do(self):
-        """A criterion's row has no id: its line moves by its place (bin/selfcriteria.py), as a finding's does."""
+        """A criterion's row has no id: its line moves by its place (bin/myprs/criteria.py), as a finding's does."""
         record = self.record()
         record["acs"] = [{"ac": "1", "says": "Closes the connection", "verdict": "met", "file": "src/db.py", "line": 9,
                           "link": f"https://github.com/acme/api/blob/{self.head}/src/db.py#L9"},

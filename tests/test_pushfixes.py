@@ -24,7 +24,7 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import cardread  # noqa: E402
 import commentreport  # noqa: E402
 import devtell  # noqa: E402
@@ -105,7 +105,7 @@ class Base(unittest.TestCase):
                            {"head": self.head, "summary": "one line", "findings": FINDINGS, "fixed": []})
         code, message = selfreview.end(self.config, self.repo, 199)
         self.assertEqual(code, 0, message)
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         prwatch.write_json(cardread.path(self.config), {"fetchedAt": None, "repos": {"api": {   # the last check's cards
             "prs": [], "mine": [{"number": 199, "head": self.head, "title": PR["title"]}]}}})
 
@@ -296,7 +296,7 @@ class ThePush(Base):
         self.pushed_after(lambda: self.config.update(auto_push={"on": False}))
 
     def test_the_prs_auto_fix_turned_off_between_the_word_and_the_push_keeps_it_yours(self):
-        self.pushed_after(lambda: autofix.put(self.config, "api", 199, False, "test"))
+        self.pushed_after(lambda: myprs.put_auto_fix(self.config, "api", 199, False, "test"))
 
     def test_a_finding_gone_to_you_blocks_it_and_is_your_call(self):
         settle.settle(self.config["state_dir"], "api", 199, "f1", "agreed", ["at most 3 tries"], T0)

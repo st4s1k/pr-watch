@@ -14,7 +14,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import devtell  # noqa: E402
 import messenger  # noqa: E402
 import selfreview  # noqa: E402
@@ -44,7 +44,7 @@ class TeamCarry(unittest.TestCase):
         os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", 199)), exist_ok=True)
         with open(selfreview.record_path(self.config, "api", 199), "w") as out:
             json.dump({"head": "1" * 40, "branch": BRANCH, "findings": []}, out)   # nothing of its own open
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         self.found = [{"pid": 1001, "session": "id-API-12", "name": "API-12", "cwd": "/work/api", "busy": False,
                        "tmux": "", "pr_watch": False, "headless": False, "messaging": True,
                        "since": "2026-10-07T08:00:00Z"}]
@@ -116,11 +116,11 @@ class TeamCarry(unittest.TestCase):
         self.assertIn("Wrap it in a transaction.", self.sent[0][1])
 
     def test_auto_fix_off_tells_nothing_and_turned_on_later_tells_what_is_still_open(self):
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.turn()
         self.assertEqual(self.sent, [])
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199).get("log"), None, "nothing kept for it")
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         self.turn(T0 + timedelta(minutes=1))
         self.assertEqual(len(self.sent), 1)
         self.assertIn("Wrap it in a transaction.", self.sent[0][1])

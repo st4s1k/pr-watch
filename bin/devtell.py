@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """pr-watch tells your PR's ticket's Claude session (bin/ticketsession.py) what the PR's threads have for it
-(bin/thread/), through Claude Code's session messaging: with the PR's Auto-fix on (bin/autofix.py), the open findings
+(bin/thread/), through Claude Code's session messaging: with the PR's Auto-fix on (bin/myprs/), the open findings
 when it is first found or when you turn it on, then each new review's result, a mark you set on the card and each answer
 of the review (bin/threadcarry.py); off, only what you send from the card (Send to my session). Every message says how
 to answer: one pr-watch command (bin/threadreply.py), which pr-watch types into the review's window. The message is
@@ -24,7 +24,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import devsession  # noqa: E402
 import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
@@ -350,7 +350,7 @@ def press(config, repo_name, number, do, session, name=None):
     if do == "stop":
         return True, PRESSES["stop"].format(name=name)
     told_again(config, repo_name, number)
-    return True, (PRESSES["again"] if autofix.active(config, repo_name, number) else AGAIN_OFF).format(name=name)
+    return True, (PRESSES["again"] if myprs.auto_fix_on(config, repo_name, number) else AGAIN_OFF).format(name=name)
 
 
 def told_again(config, repo_name, number):
@@ -377,7 +377,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     (devsession.besides()), the same shape as also, no key when there are none. The card's selects offer also,
     others, then rest (Tell another session on every line drawn, also Auto-fix's starting line, which "none" becomes:
     bin/devstart.py; Send to another session, Give #N to it)."""
-    tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
+    tell, auto = of(config, repo_name, number), myprs.auto_fix_on(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",
              "ticket": ticket}
     rows = lambda some: [{"session": one["session"], "name": one["name"] or UNNAMED,   # noqa: E731

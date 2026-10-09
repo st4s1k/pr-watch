@@ -1,4 +1,4 @@
-"""The first private review goes through the ticket criterion by criterion, critical first (bin/selfcriteria.py): the
+"""The first private review goes through the ticket criterion by criterion, critical first (bin/myprs/criteria.py): the
 prompt asks for the table and the severities, self-start says how to fetch the ticket (or prints the earlier table),
 the record keeps the table and each finding's severity, a criterion partly met or missed is a critical finding, and the
 pass may print the ticket but never write it into a file; a wait for another service is a heads-up in the skill, never
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import prwatch  # noqa: E402
 import selfcarry  # noqa: E402
-import selfcriteria  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import selfreview  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
@@ -54,21 +54,21 @@ class Prompt(unittest.TestCase):
         self.assertIn('"acs"', selfreview.FINDINGS_FILE, "the reading of a push by the review answering your session writes the same file")
 
     def test_self_start_says_how_to_fetch_the_ticket_and_its_parent_until_a_table_is_there(self):
-        first = selfcriteria.start_lines(("ABC-7", "branch"), {})
+        first = myprs.criteria_lines(("ABC-7", "branch"), {})
         self.assertEqual(len(first), 1)
         self.assertIn("ticket's text: ~/.claude/skills/jira-ticket/jira-fetch.sh ABC-7 prints it (XML; read only, "
                       "never into a file), then the same for its parent", first[0])
-        self.assertEqual(selfcriteria.start_lines(("ABC-7", "branch"), {"head": HEAD, "findings": []}), first,
+        self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), {"head": HEAD, "findings": []}), first,
                          "a review from before the table: the next one makes it")
-        self.assertEqual(selfcriteria.start_lines(None, {}), [], "no ticket: the ticket line says so already")
-        self.assertEqual(selfcriteria.start_lines(("ABC-7", "branch"), {}, fetch=False), [],
+        self.assertEqual(myprs.criteria_lines(None, {}), [], "no ticket: the ticket line says so already")
+        self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), {}, fetch=False), [],
                          "a pass on the title and description alone fetches nothing")
         record = selfreview.merge(API, 5, None, draft(ticket="ABC-7"), "2026-10-06T10:00:00Z")
         self.assertEqual(record["ticket"], "ABC-7", "the key the table is of")
-        self.assertEqual(selfcriteria.start_lines(("ABC-8", "title"), record)[0], first[0].replace("ABC-7", "ABC-8"),
+        self.assertEqual(myprs.criteria_lines(("ABC-8", "title"), record)[0], first[0].replace("ABC-7", "ABC-8"),
                          "another ticket now: its own table, from its own text")
         for fetch in (True, False):
-            self.assertEqual(selfcriteria.start_lines(("ABC-7", "branch"), record, fetch), [
+            self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), record, fetch), [
                 'acceptance criteria, at 1990000 (ac, verdict, what it asks): write again in "acs" only the rows the '
                 "change touches; the others stay as they are",
                 "  AC 1 met Retries three times", "  AC 2 partly Drops a message older than max_age",
@@ -83,7 +83,7 @@ class Prompt(unittest.TestCase):
         self.assertGreater(len(says), 160)
         record = selfreview.merge(API, 5, None, draft(ticket="ABC-7", acs=[{"ac": "2", "says": says,
                                                                             "verdict": "met"}]), "2026-10-06T10:00:00Z")
-        self.assertEqual(selfcriteria.start_lines(("ABC-7", "branch"), record)[1:], [f"  AC 2 met {says}"])
+        self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), record)[1:], [f"  AC 2 met {says}"])
 
 
 class Record(unittest.TestCase):
@@ -118,10 +118,8 @@ class Record(unittest.TestCase):
         record = selfreview.merge(API, 5, None, draft(findings=FINDINGS + [text]), "now")
         self.assertEqual(record["findings"][-1]["severity"], "minor")
 
-    def test_a_criterion_is_named_by_its_number_whatever_the_ticket_calls_it(self):
-        for name in ("3", "AC 3", "AC-3", "ac3", "AC: 3", "AC #3", "Acceptance criterion 3", "acceptance criteria 3"):
-            self.assertEqual(selfcriteria.label(name), "3", name)
-        self.assertEqual(selfcriteria.label("ACME-3"), "ACME-3", "a word that starts with ac is kept")
+    def test_a_criterion_is_kept_by_its_number_whatever_the_ticket_calls_it(self):
+        """Each name it may have: bin/myprs/tests/test_criteria.py."""
         findings = [dict(item, ac="AC-2") if item.get("ac") == "2" else item for item in FINDINGS]
         self.assertEqual(selfreview.merge(API, 5, None, draft(findings=findings), "now")["findings"][0]["ac"], "2")
 
@@ -171,7 +169,8 @@ class Record(unittest.TestCase):
         for row in ({"says": "no number", "verdict": "met"}, {"ac": "1", "verdict": "done"}, "AC 1 met"):
             with self.subTest(row=row), self.assertRaises(ValueError) as refused:
                 selfreview.merge(API, 5, None, draft(acs=[row]), "now")
-            self.assertEqual(str(refused.exception), selfcriteria.ROW)
+            self.assertEqual(str(refused.exception),
+                             'each row of "acs" needs "ac" and a "verdict": met, partly, missed or out of scope')
         with self.assertRaises(ValueError):
             selfreview.merge(API, 5, None, draft(acs={"1": "met"}), "now")
 

@@ -10,12 +10,19 @@ Every criterion partly met or missed is a finding about its code ("ac"), critica
 Why: the maintainer, "convergence is preferable, but I would hope all the critical issues related to the ticket would
 be caught in the first review run": a criterion's gap on a PR of theirs came on the 4th pass, as the private review
 read the ticket only when its files were already in tickets_dir and never made the table."""
+from __future__ import annotations
+
 import os
 import re
 import sys
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import prwatch  # noqa: E402
+from core.log import one_line  # noqa: E402
+
+Row = Dict[str, Any]                                   # one row of the table: {"ac", "says", "verdict", "file", …}
+Clip = Callable[[Any, int], str]                       # a field's text, cut at a limit
+Locate = Callable[[Dict[str, Any]], Dict[str, Any]]    # a row's "file", "line" and "link", or {}
 
 VERDICTS = ("met", "partly", "missed", "out of scope")
 GAPS = ("partly", "missed")                            # each one a finding about it, critical
@@ -36,13 +43,13 @@ RULE = (" Critical first: go through the ticket's acceptance criteria one by one
         "wording are never findings.")             # a full pass's rule (selfreview.KINDS)
 
 
-def label(value):
+def label(value: Any) -> str:
     """A criterion's name as the card shows it after "AC": "AC 3", "AC-3", "Acceptance criterion 3" and "3" are "3"."""
     words = str(value if value is not None else "").strip()
     return re.sub(r"(?i)^(?:acceptance\s+criteri(?:on|a)|ac)(?![a-z])[\s#:._-]*", "", words)[:40].strip()
 
 
-def finding_fields(item, before=None):
+def finding_fields(item: Dict[str, Any], before: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
     """A finding's "severity" (critical or minor; none given: the earlier finding's, else none) and "ac" (the criterion
     it is about; none given: the earlier finding's), for the record."""
     before = before or {}
@@ -52,7 +59,7 @@ def finding_fields(item, before=None):
     return {**({"severity": severity} if severity else {}), **({"ac": ac} if ac else {})}
 
 
-def row(item, clip, locate):
+def row(item: Any, clip: Clip, locate: Locate) -> Row:
     """One row of the table, as the record keeps it; clip(value, limit): a field's text, locate(item): its "file",
     "line" and "link" (the line on GitHub at the head read), or nothing. Raises ValueError for one that is not a row."""
     if not isinstance(item, dict):
@@ -64,7 +71,8 @@ def row(item, clip, locate):
             **({"test": test} if test else {})}
 
 
-def table(old, draft, clip, locate, keep=False, again=False):
+def table(old: Dict[str, Any], draft: Dict[str, Any], clip: Clip, locate: Locate, keep: bool = False,
+          again: bool = False) -> List[Row]:
     """The record's "acs": the draft's rows over the earlier ones, by "ac" (a recheck writes only the ones its change
     touches; a new one goes last); a draft without "acs", or keep (a pass on the title and description alone): the
     earlier table as it is. The earlier table only of the same ticket ("ticket": the key self-start read): another
@@ -89,17 +97,17 @@ def table(old, draft, clip, locate, keep=False, again=False):
     return rows
 
 
-def gaps(rows):
+def gaps(rows: List[Row]) -> Dict[str, str]:
     """{ac: verdict} of the criteria partly met or missed."""
     return {item["ac"]: item["verdict"] for item in rows if item.get("verdict") in GAPS}
 
 
-def about_code(findings):
+def about_code(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The findings about the code: one about the PR's title or description ("where") never stands for a criterion."""
     return [item for item in findings if not item.get("where")]
 
 
-def mark_critical(rows, findings):
+def mark_critical(rows: List[Row], findings: List[Dict[str, Any]]) -> None:
     """Each finding about the code that names a criterion partly met or missed is critical (set in place)."""
     open_ones = gaps(rows)
     for item in about_code(findings):
@@ -107,7 +115,7 @@ def mark_critical(rows, findings):
             item["severity"] = "critical"
 
 
-def check(rows, findings):
+def check(rows: List[Row], findings: List[Dict[str, Any]]) -> None:
     """Raises ValueError naming the first criterion partly met or missed with no finding about the code that names it."""
     named = {item.get("ac") for item in about_code(findings)}
     for ac, verdict in gaps(rows).items():
@@ -116,13 +124,14 @@ def check(rows, findings):
                              "write its row again if this head meets it")
 
 
-def fetch_starts(spelled):
+def fetch_starts(spelled: Callable[[str], List[str]]) -> List[str]:
     """The fetch (it prints the ticket) as a command starts with it: as the prompt writes it (~ unquoted, so the shell
     expands it), and its path as spelled() gives it (bin/background.py)."""
     return [FETCH] + spelled(os.path.join(os.path.expanduser("~"), FETCH[2:]))
 
 
-def start_lines(ticket, record, fetch=True, again=False):
+def start_lines(ticket: Optional[Tuple[str, str]], record: Optional[Dict[str, Any]], fetch: bool = True,
+                again: bool = False) -> List[str]:
     """What self-start prints after its ticket line: with a ticket and no table of it yet, or again (a full review:
     the table made again, table()), how to read it and its parent (not with fetch false: a pass on the title and
     description alone, or the answering review's reading of a push, reads no ticket); with its table, the rows, for
@@ -135,7 +144,7 @@ def start_lines(ticket, record, fetch=True, again=False):
     if rows:
         return ([f"acceptance criteria, at {str(record.get('head'))[:7]} (ac, verdict, what it asks): write again in "
                  "\"acs\" only the rows the change touches; the others stay as they are"]
-                + [f"  AC {item['ac']} {item['verdict']} {prwatch.one_line(item.get('says') or '', None)}".rstrip()
+                + [f"  AC {item['ac']} {item['verdict']} {one_line(item.get('says') or '', None)}".rstrip()
                    for item in rows])
     if not fetch:
         return []

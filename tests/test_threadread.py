@@ -130,7 +130,7 @@ class RecordsThePushItReads(Base):
         self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)))
 
     def test_it_reads_the_push_and_never_fetches_the_ticket(self):
-        """The first private review fetches the ticket (bin/selfcriteria.py); the reading of a push reads only what the
+        """The first private review fetches the ticket (bin/myprs/); the reading of a push reads only what the
         push changed: no fetch line, also for a PR with a ticket and no table yet."""
         code, said = self.start(dict(PR, title="ABC-7: Retry the upload"))
         self.assertEqual(code, 0, said)

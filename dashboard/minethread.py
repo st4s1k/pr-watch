@@ -1,5 +1,5 @@
 """The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
-PR's Auto-fix switch (bin/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
+PR's Auto-fix switch (bin/myprs/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
 telling, Tell again and Tell another session (bin/devtell.py, bin/ticketsession.py). Which PR of yours, its
 private review, and what the press may do; what it owes the PR's ticket's session goes at once (bin/threadcarry.py,
 in a background thread)."""
@@ -9,7 +9,7 @@ import threading
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import checktell  # noqa: E402
 import claimwait  # noqa: E402
@@ -91,7 +91,7 @@ def send(config, repos, request):
     if not set(asked) <= set(ids):
         return False, f"{name} #{number}: no open finding {', '.join(asked)}"
     waiting = thread.unanswered(thread.of(config["state_dir"], name, number)) \
-        if autofix.active(config, name, number) else {}
+        if myprs.auto_fix_on(config, name, number) else {}
     fresh = [one for one in asked if one not in waiting]
     if not fresh:
         return True, f"Already with your session since {prwatch.when(min(waiting[one] for one in asked))}"
@@ -102,7 +102,7 @@ def send(config, repos, request):
 
 
 def auto_fix(config, repos, request):
-    """A PR's own Auto-fix switch (bin/autofix.py; "on": true or false): (ok, message). On, its open findings go to
+    """A PR's own Auto-fix switch (bin/myprs/; "on": true or false): (ok, message). On, its open findings go to
     its ticket's Claude session now, then each new wave by itself; off, nothing more by itself. While its review
     runs, or with nothing open, only the switch moves: what comes next goes by itself."""
     try:
@@ -110,9 +110,9 @@ def auto_fix(config, repos, request):
     except Refused as why:
         return False, str(why)
     name, on = repo["name"], request.get("on") is True
-    if not findingwords.auto_fix(config):
+    if not myprs.auto_fix_enabled(config):
         return False, f"{name} #{number}: Fix is off, in My PRs' flow under its title"
-    autofix.put(config, name, number, on, "dashboard: its My PRs card")
+    myprs.put_auto_fix(config, name, number, on, "dashboard: its My PRs card")
     if not on:
         return True, f"{name} #{number}: Auto-fix off: nothing goes to its Claude session by itself"
     who = stopped_on(config, name, number)
@@ -137,7 +137,7 @@ def auto_push(config, repos, request):
     name, on = repo["name"], request.get("on") is True
     if not fixpush.enabled(config):
         return False, f"{name} #{number}: {fixpush.ENABLE_OFF}"
-    if not autofix.active(config, name, number):
+    if not myprs.auto_fix_on(config, name, number):
         return False, f"{name} #{number}: its Auto-fix is off: nothing is pushed by itself"
     fixpush.put(config["state_dir"], name, number, on, "dashboard: its My PRs card",
                 lambda line: prwatch.log_action(config["state_dir"], line, prwatch.SETTINGS_LOG))
@@ -191,7 +191,7 @@ def start_now(config, name, number, request):
     claim (bin/claimwait.py); only while nobody is on the ticket."""
     review = selfreview.read(config, name, number)
     ticket = ticketsession.of_pr(config, name, number, review)
-    if not autofix.active(config, name, number):
+    if not myprs.auto_fix_on(config, name, number):
         return False, f"{name} #{number}: its Auto-fix is off: open a session on it and claim it"
     if not ticket["key"]:
         return False, f"{ticket['ticket']}'s story is being read from Jira: try again in a minute"

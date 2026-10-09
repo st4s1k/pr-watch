@@ -27,10 +27,10 @@ class Clock:
 
 
 class GitHub:
-    """The host's github: gh and gh_text as core/github.py has them, answered from `answers` ({a call's words, as a
-    tuple: its answer}; the longest that starts the call wins, so ("pr", "view") answers every PR). An answer that
-    is an exception is raised; a call with no answer raises RuntimeError, as a gh that failed does. Every call is
-    kept in `calls`: (host, the call's words, payload)."""
+    """The host's github: gh, gh_text and once as core/github.py has them, answered from `answers` ({a call's words,
+    as a tuple: its answer}; the longest that starts the call wins, so ("pr", "view") answers every PR). An answer
+    that is an exception is raised; a call with no answer raises RuntimeError, as a gh that failed does. Every call
+    is kept in `calls`: (host, the call's words, payload)."""
 
     def __init__(self, answers=None):
         self.answers, self.calls = dict(answers or {}), []
@@ -48,6 +48,9 @@ class GitHub:
 
     def gh(self, host, *args, payload=None, timeout=120):
         return self.answer(host, args, payload)
+
+    def once(self, host, *args, timeout=10):
+        return self.answer(host, args)
 
     def gh_text(self, host, *args, timeout=30):
         found = self.answer(host, args)

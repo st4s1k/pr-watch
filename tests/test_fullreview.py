@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import fullreview  # noqa: E402
 import prwatch  # noqa: E402
-import selfcriteria  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import selfreview  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
@@ -124,12 +124,12 @@ class Table(unittest.TestCase):
 
     def test_self_start_prints_the_fetch_for_a_full_review_and_the_rows_for_a_recheck(self):
         record = {"head": HEAD, "ticket": "ABC-7", "acs": TABLE}
-        again = selfcriteria.start_lines(("ABC-7", "branch"), record, again=True)
+        again = myprs.criteria_lines(("ABC-7", "branch"), record, again=True)
         self.assertEqual(len(again), 1)
         self.assertIn("ticket's text: ~/.claude/skills/jira-ticket/jira-fetch.sh ABC-7 prints it", again[0])
-        self.assertTrue(selfcriteria.start_lines(("ABC-7", "branch"), record)[0].startswith("acceptance criteria, at "
+        self.assertTrue(myprs.criteria_lines(("ABC-7", "branch"), record)[0].startswith("acceptance criteria, at "
                                                                                              "1990000"), "a recheck")
-        self.assertEqual(selfcriteria.start_lines(("ABC-7", "branch"), record, fetch=False, again=True), [],
+        self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), record, fetch=False, again=True), [],
                          "the title and description alone: nothing fetched")
 
     def test_a_full_review_s_table_replaces_the_earlier_one(self):

@@ -19,7 +19,7 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import authors  # noqa: E402
-import behind  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import checkstate  # noqa: E402
 import mainci  # noqa: E402
 import minechecks  # noqa: E402
@@ -271,10 +271,10 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              for login, author in {pr["author"]["login"]: pr["author"] for pr in others}.items()}
     main = head.result()["sha"]
     for pr in (before or {}).get("mine") or []:        # the compares the last check kept: asked again only after a
-        behind.known(repo["repo"], pr.get("head"), pr.get("compared"))   # push or a move of the base
-    known = behind.tips(listed, branch, main)          # the base's head: main's, or the PR whose branch it is
-    lacks = {pr["number"]: pool.submit(behind.lacks, repo, pr["base"], known.get(pr["base"]), pr["head"])
-             for pr in mine if behind.wanted(pr)}
+        myprs.keep_compare(repo["repo"], pr.get("head"), pr.get("compared"))   # push or a move of the base
+    known = myprs.base_tips(listed, branch, main)      # the base's head: main's, or the PR whose branch it is
+    lacks = {pr["number"]: pool.submit(myprs.lacks, prwatch.HOST, repo, pr["base"], known.get(pr["base"]), pr["head"])
+             for pr in mine if myprs.compare_wanted(pr)}
     authors.remember(state_dir, repo["name"], others)
     locks = {pr.get("number"): pr.get("lock") for pr in (before or {}).get("prs") or []}
     parts = {number: node for part in checks for number, node in part.result().items()}
@@ -298,8 +298,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
             "verdicts": pulse_api.verdicts(reviews, pr["author"]["login"])}))
     for pr in mine:
         lacked = lacks[pr["number"]].result() if pr["number"] in lacks else {}
-        pr["behindMain"] = behind.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))
-        pr["compared"] = behind.compared(repo["repo"], pr["head"], lacked.get("tip"))
+        pr["behindMain"] = myprs.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))
+        pr["compared"] = myprs.compared(repo["repo"], pr["head"], lacked.get("tip"))
         pr["ci"] = minechecks.ci(pr, ci, last)
         pr["commits"] = minecommits.of(pr, parts, counted)
         try:                                           # who reviewed it, for the pulse only: a failed read is none

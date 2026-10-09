@@ -21,7 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
@@ -38,7 +38,7 @@ FROM = " (from pr-watch's hook)"
 
 
 def pr_on_branch(config, repo, branch, fixing):
-    """(number, its private review) of the PR of `repo` whose own Auto-fix is on (fixing: autofix.read()) and whose
+    """(number, its private review) of the PR of `repo` whose own Auto-fix is on (fixing: myprs.auto_fixes()) and whose
     head branch is `branch`, or None."""
     for key in fixing:
         name, number = thread.pr_of(key)
@@ -75,7 +75,7 @@ def read(path):
 def line(config, session, folder, now=None):
     """The findings for this session in `folder`, or "" (nothing open on its branch, or heard already). No PR's
     Auto-fix on: no git call (every prompt of every session asks)."""
-    fixing = autofix.read(config) if findingwords.auto_fix(config) else {}
+    fixing = myprs.auto_fixes(config) if myprs.auto_fix_enabled(config) else {}
     if not fixing:
         return ""
     repo = prwatch.session_repo(config, folder)

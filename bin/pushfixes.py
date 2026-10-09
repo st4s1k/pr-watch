@@ -16,7 +16,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import devsession  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
@@ -45,7 +45,7 @@ def off(config, repo_name, number):
     all three are on."""
     if not fixpush.enabled(config):
         return fixpush.ENABLE_OFF
-    if not autofix.active(config, repo_name, number):
+    if not myprs.auto_fix_on(config, repo_name, number):
         return FIX_OFF
     return None if fixpush.on(config["state_dir"], repo_name, number) else PUSH_OFF
 

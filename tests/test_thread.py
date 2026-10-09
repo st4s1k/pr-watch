@@ -18,7 +18,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import devtell  # noqa: E402
 import minethread  # noqa: E402
@@ -314,13 +314,13 @@ class Threads(unittest.TestCase):
 
     def test_the_telling_line_shows_with_the_prs_auto_fix_on_or_once_something_was_told(self):
         self.assertIsNone(self.card(), "nothing to show: no thread, Auto-fix off")
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         self.assertEqual(self.card()["tell"], {"state": "none", "number": 199, "branch": BRANCH, "ticket": None, "waits": 1,
                                                "others": []},
                          "f1 waits for a session on the branch; f2 is done")
         with mock.patch.object(threadcard.settle, "of", return_value={"f1": {"state": "your call"}}):
             self.assertEqual(self.card()["tell"]["waits"], 0, "a finding gone to you is never sent: it waits for nobody")
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         devtell.change(self.config, "api", 199, {"told": {"session": "id-API-12", "name": "API-12", "at": "x",
                                                           "status": "sent"}})
         self.assertEqual(self.card()["tell"]["state"], "off", "told by Send: the line says so")
@@ -346,7 +346,7 @@ class Threads(unittest.TestCase):
         self.assertEqual(self.press(repo="api", pr=7), (False, "api #7 is not one of your open PRs"))
 
     def test_with_the_prs_auto_fix_on_a_finding_told_by_itself_is_not_sent_again(self):
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         thread.told(self.config["state_dir"], "api", 199, ["f1"], T0)
         ok, said = self.press(id="f1")
         self.assertTrue(ok)

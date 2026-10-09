@@ -210,5 +210,28 @@ class Answers(unittest.TestCase):
         self.assertTrue(github.is_write(["pr", "review", "1", "--approve"]))
 
 
+class OneTry(unittest.TestCase):
+    """github.once: a hint the page can do without (the My PRs red line, bin/myprs/behind.py): one try, no kept
+    answer, no out-of-reach mark on the host, 10 s at most."""
+
+    def test_one_try_only_and_a_short_wait(self):
+        seen = []
+
+        def run(args, **kw):
+            seen.append((args, kw["timeout"]))
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 502: Bad Gateway")
+        with mock.patch.object(github.subprocess, "run", run), mock.patch.dict(github.UNREACHED, clear=True), \
+                mock.patch.object(github, "KEPT", lambda host, args: self.fail("a hint keeps no answer")):
+            with self.assertRaises(RuntimeError):
+                github.once("github.com", "api", "repos/acme/web/compare/a...b")
+            self.assertNotIn("github.com", github.UNREACHED)
+        self.assertEqual(seen, [(["gh", "api", "repos/acme/web/compare/a...b"], 10)])
+
+    def test_its_answer_is_parsed(self):
+        done = subprocess.CompletedProcess([], 0, '{"behind": 2}', "")
+        with mock.patch.object(github.subprocess, "run", lambda args, **kw: done):
+            self.assertEqual(github.once("github.com", "api", "repos/acme/web/compare/a...b"), {"behind": 2})
+
+
 if __name__ == "__main__":
     unittest.main()

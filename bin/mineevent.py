@@ -1,7 +1,7 @@
 """A PR of yours seen by the watcher's check (bin/pr-watchd.py), the one place that decides: what it
 means for the My PRs queue (bin/background.py). One never reviewed in private (new), one pushed since its review (a
 private review), or one whose title or description alone was edited at the head reviewed (a short pass on the text:
-bin/selfdescribe.py) goes in line, decided as an event: the working hours, the size and daily limits, its repo's Auto
+bin/myprs/textpass.py) goes in line, decided as an event: the working hours, the size and daily limits, its repo's Auto
 review; counted when "auto" (once in line). With automatic review or My PRs' Auto review off (bin/minereview.py) none
 does, and nothing is marked seen: on again, the next check queues what came meanwhile."""
 import os
@@ -41,7 +41,7 @@ def seen(config, repo, number, head, lines, text=None):
         what = "pushed" if waiting else what              # in line already: a push into its entry
     event, called = EVENTS[what]
     event = event.format(head=head[:7])
-    kind = dict(private=True, pushed=True, head=head, text=text, text_only=what == "edited")   # selfdescribe.py
+    kind = dict(private=True, pushed=True, head=head, text=text, text_only=what == "edited")   # bin/myprs/textpass.py
     read = readsnow.already_read(readsnow.reads_now(config, repo["name"], number), head, text)   # kept, never
     auto, words = prwatch.review_decision(config, repo, lines, author=repo["me"])   # shown: it runs only if that pass records nothing
     if auto:

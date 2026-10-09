@@ -22,7 +22,7 @@ import launches  # noqa: E402
 import prwatch  # noqa: E402
 import reviewowes  # noqa: E402
 import rogue  # noqa: E402
-import selfdescribe  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import selfreview  # noqa: E402
 import sessionhistory  # noqa: E402
 import sessionsheet  # noqa: E402
@@ -99,7 +99,7 @@ class Owes(sessionend_tests.Finished):
         description started there and never saw it."""
         self.review("")
         self.ask()
-        prompt = self.start(**{selfdescribe.KEY: True})
+        prompt = self.start(**{myprs.TEXT_ONLY: True})
         self.assertIn("Before you start the pass, answer what a window of this review that closed owes your session:",
                       prompt)
         self.assertIn(ASKED, prompt)
@@ -107,7 +107,7 @@ class Owes(sessionend_tests.Finished):
         self.assertLess(prompt.index("Check the title and description of your own PR 215"), prompt.index(ASKED),
                         "a description pass: its own lines, then the question")
         self.answer("2026-10-04T10:05:00Z")
-        self.assertNotIn(ASKED, self.start(**{selfdescribe.KEY: True}), "answered: nothing to carry")
+        self.assertNotIn(ASKED, self.start(**{myprs.TEXT_ONLY: True}), "answered: nothing to carry")
 
     def reopened(self, **more):
         """The PR's reopened window runs, opened at 09:46."""
@@ -120,11 +120,11 @@ class Owes(sessionend_tests.Finished):
         self.review("")
         self.ask()                                        # 09:45
         self.reopened(thread=True)                        # reopened at 09:46 to answer it
-        self.assertNotIn(ASKED, self.start(**{selfdescribe.KEY: True}), "it answers there: not twice")
+        self.assertNotIn(ASKED, self.start(**{myprs.TEXT_ONLY: True}), "it answers there: not twice")
         self.reopened()                                   # Open terminal at 09:46: nothing given to it
-        self.assertIn(ASKED, self.start(**{selfdescribe.KEY: True}), "a window only opened answers nothing")
+        self.assertIn(ASKED, self.start(**{myprs.TEXT_ONLY: True}), "a window only opened answers nothing")
         self.windows.discard(REOPENED)
-        self.assertIn(ASKED, self.start(**{selfdescribe.KEY: True}), "once it is gone, the pass answers it")
+        self.assertIn(ASKED, self.start(**{myprs.TEXT_ONLY: True}), "once it is gone, the pass answers it")
 
     def test_a_window_held_for_an_answer_is_no_rogue_and_ending_it_is_your_choice(self):
         self.review("")

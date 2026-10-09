@@ -17,15 +17,14 @@ Each cycle, for each repo, each open PR into the default branch that is not the 
    line not reported before goes to events.log, prefixed with the repo's short name and ending with the
    automatic-review decision ("api PR 47 (215 lines): pushed ... · review: auto", or "· review: notify
    only (over 400 lines)"), and to a macOS notification with the same decision. A resolved-comments line
-   is news only when someone new resolved: one more comment resolved by the same people is not, as a
-   second reply from the same person is not. The first time a repo is watched, its PRs are logged one by
-   one but notified once, as a count, all as "review: notify only (first look)": the first look reviews
-   nothing by itself and uses up none of max_per_day. A coding-agent session starts a review pass only
-   for "review: auto" lines (config "auto_review": on/off, working hours, max_lines, max_per_day; per repo
-   "auto_review": false; the switches read again from config.json when a repo's lines are written, so one
-   turned off during the check says so). Outside the hours a line says "review: notify only (outside
-   08:00–19:00)". Then the cards' read (bin/cardread.py): what every PR card shows, read once and written whole to
-   dashboard-cards.json; the dashboard draws that file and never reads GitHub for the cards.
+   is news only when someone new resolved (bin/eventnews.py). The first time a repo is watched, its PRs
+   are logged one by one but notified once, as a count, all as "review: notify only (first look)": the
+   first look reviews nothing by itself and uses up none of max_per_day. A coding-agent session starts a
+   review pass only for "review: auto" lines (config "auto_review": on/off, working hours, max_lines,
+   max_per_day; per repo "auto_review": false; the switches read again from config.json when a repo's lines
+   are written, so one turned off during the check says so). Outside the hours a line says "review: notify
+   only (outside 08:00–19:00)". Then the cards' read (bin/cardread.py): what every PR card shows, read once and
+   written whole to dashboard-cards.json; the dashboard draws that file and never reads GitHub for the cards.
 2. The sweep after an update (.pr-watchd.tidied, once per round: prwatch.TIDY_ROUND): prwatch.tidy goes over every
    open PR of the watched repos, releases a hold the old Stale-main guard left standing (it left pr-watch: each repo
    has its own "Stale main" workflow now; never a real finding, never a hold on top of your own change request)
@@ -94,7 +93,6 @@ Each change on GitHub is one line in actions.log ("api PR 77: released from the 
 """
 import json
 import os
-import re
 import sys
 import traceback
 from datetime import datetime, timezone
@@ -110,6 +108,7 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 import background  # noqa: E402
 import cardread  # noqa: E402
 import codeswap, pausedstart  # noqa: E402,E401
+import eventnews  # noqa: E402
 from core import pagelink  # noqa: E402
 from health import api as health  # noqa: E402
 import mineevent  # noqa: E402
@@ -158,17 +157,6 @@ def notify(text, url=None, group=None, subtitle=None, card=None):
     prwatch.notify(CONFIG, text, url=url, group=group, subtitle=subtitle, card=card)
 
 
-RESOLVED = re.compile(r"(PR \d+) \(\d+ lines\): ([^\s,]+(?:, [^\s,]+)*) resolved "
-                      r"(?:your comment on |\d+ of your comments$)")
-
-
-def news(line):
-    """What makes a line news: the line itself; for resolved comments, the PR and who resolved them
-    ("lena resolved 2 of your comments" after "lena resolved your comment on a.py" is not news)."""
-    found = RESOLVED.match(line)
-    return f"{found.group(1)} resolved by {found.group(2)}" if found else line
-
-
 def watch(repo, reported):
     """Reports each new line of `watch-prs.py check <repo>` once. Returns its current lines and what it read (looked)."""
     prwatch.reach(repo["host"])                        # out of reach earlier in this check: at once, no wait
@@ -213,8 +201,8 @@ def watch(repo, reported):
     # the desktop app's "your turn" count: these, less the ones a review pass claimed (/api/summary)
     HEALTH["repos"][repo["name"]]["waiting"] = [int(line.split()[1]) for line in current if line.startswith("PR ")]
     first_time = repo["name"] not in reported
-    seen = {news(line) for line in reported.get(repo["name"], [])}
-    fresh = [line for line in current if news(line) not in seen]
+    seen = {eventnews.news(line) for line in reported.get(repo["name"], [])}
+    fresh = [line for line in current if eventnews.news(line) not in seen]
     # the switches as they are now: one turned off while this repo was read writes no "review: auto"
     settings, now_repo = prwatch.reread(CONFIG, repo) if fresh and not first_time else (CONFIG, repo)
     by = {pr["number"]: pr["author"] for pr in CONFLICTS.get(repo["name"], (repo, []))[1]}   # whose: their rules

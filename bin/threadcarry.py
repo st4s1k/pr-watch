@@ -15,9 +15,8 @@ same for all its PRs (bin/ticketsession.py); the review's answer to a reply goes
   (bin/pushfixes.py: offer()), and a teammate's new comment goes to your side (bin/teamcarry.py). A PR with its
   Auto-fix on and nobody on its ticket gets its session started
   (bin/devstart.py).
-- reviewed(): a private review recorded: its result goes to your side. marked(): a mark you set on the card. Both
-  only with the PR's Auto-fix on. picked(): your pick on the card for a finding the review and your session did not
-  agree on: also with it off (a press is yours, and your session asked: it debated).
+- What pr-watch says by itself, a private review's result, a mark you set on the card and your pick for a finding
+  gone to you, is a message of the thread like any other (bin/threadsays.py).
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
 - forget(): the threads, debates, Auto-fix, telling, Auto-push and calls of PRs merged or closed go.
@@ -47,6 +46,7 @@ import pushfixes  # noqa: E402
 import reviewowes  # noqa: E402
 import selfreview  # noqa: E402
 import teamcarry  # noqa: E402
+import tellcard  # noqa: E402
 import threadreview  # noqa: E402
 import threadsender  # noqa: E402
 import ticketsession  # noqa: E402
@@ -217,7 +217,7 @@ def retried(config, repo_name, number, tell, listed):
         return tell
     devtell.change(config, repo_name, number, {"told": None})
     if told.get("pressed"):                               # a Send press: yours, owed again
-        devtell.owe(config, repo_name, number, told.get("ids") or [])
+        tellcard.owe(config, repo_name, number, told.get("ids") or [])
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: what did not reach "
                                             f"{told.get('name') or 'its session'} goes again")
     return devtell.of(config, repo_name, number)
@@ -238,7 +238,7 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     planned = plan(config, repo_name, number, tell, to_you, sessions)
     settles = {planned[3]} if planned else {"findings", "owed"}
     if "findings" in settles and tell.get("findings"):
-        devtell.owe(config, repo_name, number, tell["findings"], paid=True)
+        tellcard.owe(config, repo_name, number, tell["findings"], paid=True)
     if "owed" in settles and tell.get("owed"):
         devtell.change(config, repo_name, number, {"owed": None})
     if not planned:
@@ -299,58 +299,6 @@ def ticket_sessions(config, repo_name, number, found, look=None):
     line may be owed to one); none while the ticket's own is gone (bin/ticketsession.py)."""
     review = selfreview.read(config, repo_name, number)
     return ticketsession.told(ticketsession.chosen(config, repo_name, number, review, found, look))
-
-
-# ---------- what pr-watch says by itself ----------
-
-def reviewed(config, repo_name, number, record, now=None):
-    """A private review recorded `record`: with the PR's Auto-fix on, its result goes to your side, as pr-watch → you:
-    what is new, fixed and still open, by id (the new ones in its words). Never raises: the review is recorded
-    already, and its pass must end."""
-    try:
-        if not myprs.auto_fix_on(config, repo_name, number):
-            return
-        findings = findingwords.open_findings(record)
-        new = [item for item in findings if item.get("since") == "new"]
-        left = [item for item in findings if item.get("since") != "new"]
-        fixed = record.get("fixed") or [] if record.get("previousHead") else []
-        parts = [findingwords.by_id(new)] if new else []
-        parts += [f"Still open: {', '.join(str(item.get('id')) for item in left)}"] if left else []
-        parts += [f"Fixed: {', '.join(str(item.get('id')) for item in fixed)}"] if fixed else []
-        head = str(record.get("head") or "")[:7]
-        text = (f"private review at {head}: {len(new)} new, {len(fixed)} fixed, {len(left)} still open\n\n"
-                + ("\n\n".join(parts) or "Nothing left open."))
-        thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU,
-                   [str(item.get("id")) for item in new], text, now or prwatch.clock(), kind=thread.RESULT)
-    except Exception as failure:
-        prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: the private review's result did not go to your "
-                       f"session: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
-                       state_dir=config["state_dir"])
-
-
-def marked(config, repo_name, number, finding, mark, now=None):
-    """A mark you set on the card is final: with the PR's Auto-fix on, your side hears it (the review's command refuses
-    to change it)."""
-    if not myprs.auto_fix_on(config, repo_name, number):
-        return
-    text = f"{finding} marked {mark} on the card by the person: final" if mark else \
-        f"{finding} open again, set on the card"
-    thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [finding], text,
-               now or prwatch.clock(), kind=thread.MARK)
-
-
-PICKED = ("{finding}: the person picked {whose}: {fix}. That is their say, also with Auto-fix off: build it in this "
-          "checkout, run the repo's tests, stage it (git add) and say so to the review with the staged diff (git diff "
-          "--cached); {end}")
-
-
-def picked(config, repo_name, number, finding, side, fix, now=None):
-    """Your pick on the card for a finding gone to you (bin/settle/): your side hears it and builds it, also with the
-    PR's Auto-fix off (a press is yours, as Send's)."""
-    text = PICKED.format(finding=finding, whose="the review's fix" if side == "review" else "your fix", fix=fix,
-                         end=findingwords.ENDS[pushfixes.active(config, repo_name, number)])
-    thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [finding], text,
-               now or prwatch.clock(), kind=thread.SETTLE)
 
 
 def forget(config, repos):

@@ -339,7 +339,7 @@ def of_ticket(config, repo_name, number, review):
 
 
 def card(config, repo_name, number, review, tell, ids):
-    """The telling line (devtell.card()'s `tell`) with what Auto-fix's start did for the PR's ticket: "starting" or
+    """The telling line (tellcard.card()'s `tell`) with what Auto-fix's start did for the PR's ticket: "starting" or
     "start failed" with why while nobody is on the ticket; "started" with what it fixes (`ids`) while nobody is, or
     while it is the one told; else `tell` as it is (Stop telling's words, another session's)."""
     kept = of_ticket(config, repo_name, number, review)

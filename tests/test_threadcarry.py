@@ -26,11 +26,13 @@ from health import api as health, sessionlist  # noqa: E402
 import messenger  # noqa: E402
 import paneinput  # noqa: E402
 import selfreview  # noqa: E402
+import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
 import threadcard  # noqa: E402
 import threadreply  # noqa: E402
 import threadreview  # noqa: E402
+import threadsays  # noqa: E402
 import ticketsession  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -196,8 +198,8 @@ class Carry(unittest.TestCase):
         self.run_once()
         self.review["findings"].append({"id": "f3", "file": "a.py", "line": 1, "problem": "New.", "fix": "", "since": "new"})
         self.save_review()
-        threadcarry.reviewed(self.config, "api", 199, self.review, T0)
-        threadcarry.marked(self.config, "api", 199, "f2", "not relevant", T0)
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
+        threadsays.marked(self.config, "api", 199, "f2", "not relevant", T0)
         self.run_once(T0 + timedelta(minutes=1))
         self.assertEqual(len(self.sent), 2)
         text = self.sent[1][1]
@@ -212,13 +214,13 @@ class Carry(unittest.TestCase):
     def test_auto_fix_off_tells_nothing_by_itself_and_a_send_press_still_goes(self):
         self.config["auto_fix"] = {"on": False}
         self.run_once()
-        threadcarry.reviewed(self.config, "api", 199, self.review, T0)
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
         self.run_once(T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, [], "off: no message by itself")
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199).get("log"), None, "no result kept for it")
         self.assertEqual(threadhint.line(self.config, "id-API-12", "/work/api"), "", "and no hook line either")
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "off")
-        devtell.owe(self.config, "api", 199, ["f2"])          # a Send press (dashboard/minethread.py)
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["state"], "off")
+        tellcard.owe(self.config, "api", 199, ["f2"])          # a Send press (dashboard/minethread.py)
         self.run_once(T0 + timedelta(minutes=2))
         self.assertEqual(len(self.sent), 1)
         text = self.sent[0][1]
@@ -233,15 +235,15 @@ class Carry(unittest.TestCase):
         """The card's switch on (dashboard/minethread.py): the open findings owed to the session on the branch, to fix,
         though a Send told it before; then each new message by itself."""
         myprs.put_auto_fix(self.config, "api", 199, False, "test")
-        devtell.owe(self.config, "api", 199, ["f2"])          # a Send press while it was off
+        tellcard.owe(self.config, "api", 199, ["f2"])          # a Send press while it was off
         self.run_once()
         self.assertIn("Auto-fix is off", self.sent[0][1])
         myprs.put_auto_fix(self.config, "api", 199, True, "test")
-        devtell.owe(self.config, "api", 199, ["f1", "f2"])    # what turning it on owes
+        tellcard.owe(self.config, "api", 199, ["f1", "f2"])    # what turning it on owes
         self.run_once(T0 + timedelta(minutes=1))
         self.assertIn("sent from its My PRs card, 2 findings of the private review at 1111111.", self.sent[1][1])
         self.assertIn("Auto-fix is on: for each finding, take the review's fix", self.sent[1][1])
-        threadcarry.marked(self.config, "api", 199, "f2", "not relevant", T0)
+        threadsays.marked(self.config, "api", 199, "f2", "not relevant", T0)
         self.run_once(T0 + timedelta(minutes=2))
         self.assertIn("f2 marked not relevant on the card by the person: final", self.sent[2][1], "then by itself")
 
@@ -249,7 +251,7 @@ class Carry(unittest.TestCase):
         self.found = [session("main", "/work/api-main")]
         self.run_once()
         self.assertEqual(self.sent, [])
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, []),
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, []),
                          {"state": "none", "number": 199, "branch": BRANCH, "ticket": None, "waits": 0, "others": []})
 
     def test_with_none_on_the_branch_the_sessions_in_the_repo_on_another_branch_are_named_with_theirs(self):
@@ -261,17 +263,17 @@ class Carry(unittest.TestCase):
         self.assertEqual(others, [{"session": "id-main", "name": "main", "branch": "main"},
                                   {"session": "id-", "name": "an unnamed session", "branch": "main"}],
                          "each with its session id: the card's select gives the PR to one")
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, [], others, 2),
                          {"state": "none", "number": 199, "branch": BRANCH, "ticket": None, "waits": 2,
                           "others": others})
         self.assertEqual(devsession.elsewhere(self.config, "api", BRANCH, [session("API-12")], self.look), [],
                          "one on the PR's branch is not elsewhere")
         self.assertEqual(devsession.elsewhere(self.config, "api", "", [session("API-12")], self.look), [],
                          "no branch known: nobody is on another one")
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2)["others"], others,
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2)["others"], others,
                          "a session on the branch is told: the others are what Tell another session offers")
         myprs.put_auto_fix(self.config, "api", 199, False, "test")
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, [], others, 2),
                          {"state": "off", "number": 199, "branch": BRANCH, "ticket": None},
                          "Auto-fix off: no note, so nobody named")
 
@@ -279,7 +281,7 @@ class Carry(unittest.TestCase):
         self.found = [session("API-12", messaging=False)]
         self.run_once()
         self.assertEqual(self.sent, [])
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "no messaging")
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["state"], "no messaging")
 
     # ---------- several, stop ----------
 
@@ -288,49 +290,49 @@ class Carry(unittest.TestCase):
         self.found = [session("API-12"), session("API-7", "/work/api-2", since="2026-10-06T07:00:00Z")]
         self.run_once()
         self.assertEqual(self.sent[0][0], "API-12")
-        card = devtell.card(self.config, "api", 199, BRANCH, threadcarry.ticket_sessions(self.config, "api", 199,
-                                                                                         self.found, self.look))
+        card = tellcard.card(self.config, "api", 199, BRANCH, threadcarry.ticket_sessions(self.config, "api", 199,
+                                                                                          self.found, self.look))
         self.assertEqual((card["name"], [one["name"] for one in card["also"]]), ("API-12", ["API-7"]),
                          "API-7 is named: it gets nothing")
         self.found = [session("API-12", "/work/api-main"), session("API-7", "/work/api-2")]   # API-12 left the branch
-        threadcarry.reviewed(self.config, "api", 199, self.review, T0)
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
         self.run_once(T0 + timedelta(minutes=1))
         self.assertEqual([name for name, _ in self.sent], ["API-12", "API-12"], "still the PR's own: no switch by itself")
 
     def test_stop_telling_says_so_once_then_nothing_and_tell_again_sends_the_findings(self):
         self.run_once()
-        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        tellcard.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
         self.run_once(T0 + timedelta(minutes=1))
         self.assertIn("pr-watch stops telling you about this PR", self.sent[1][1])
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
-        threadcarry.reviewed(self.config, "api", 199, self.review, T0)
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
         self.run_once(T0 + timedelta(minutes=2))
         self.assertEqual(len(self.sent), 2, "stopped: nothing more")
-        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        tellcard.press(self.config, "api", 199, "again", "id-API-12", "API-12")
         self.run_once(T0 + timedelta(minutes=3))
         self.assertIn("2 open findings", self.sent[2][1])
-        self.assertEqual(devtell.press(self.config, "api", 199, "go", "x"), (False, "which session?"))
+        self.assertEqual(tellcard.press(self.config, "api", 199, "go", "x"), (False, "which session?"))
 
     def test_after_stop_telling_a_result_an_answer_and_findings_owed_send_nothing(self):
         """The maintainer (2026-10-08): after Stop telling, the PR's findings and the review's answer still reached
         the session. Nothing goes to it until you pick it again, also with Auto-fix off."""
         self.run_once()                                   # API-12 told the findings
-        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        tellcard.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
         self.run_once(T0 + timedelta(minutes=1))          # the stop, said once
         self.reply_from("API-12", "f1", "why does it never stop?", T0 + timedelta(minutes=1))
         with self.window():
             self.run_once(T0 + timedelta(minutes=2), type_into=lambda *args: paneinput.SENT)
         self.review_answers("f1", "it retries on every error", T0 + timedelta(minutes=3))
-        threadcarry.reviewed(self.config, "api", 199, self.review, T0 + timedelta(minutes=3))
-        devtell.owe(self.config, "api", 199, ["f1", "f2"])   # what a Send press or Auto-fix turned on owes
+        threadsays.reviewed(self.config, "api", 199, self.review, T0 + timedelta(minutes=3))
+        tellcard.owe(self.config, "api", 199, ["f1", "f2"])   # what a Send press or Auto-fix turned on owes
         self.run_once(T0 + timedelta(minutes=4))
         self.assertEqual(len(self.sent), 2, "stopped: no result, no answer, no findings")
         self.assertNotIn("findings", devtell.of(self.config, "api", 199), "what was owed meanwhile is dropped")
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
         myprs.put_auto_fix(self.config, "api", 199, False, "test")
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped",
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped",
                          "Auto-fix off: still stopped, so its line offers Tell it again")
-        self.assertEqual(devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12"),
+        self.assertEqual(tellcard.press(self.config, "api", 199, "again", "id-API-12", "API-12"),
                          (True, "Telling API-12 again: Auto-fix is off for this PR, so Send to my session tells it"),
                          "with Auto-fix off no findings go by themselves")
 
@@ -339,14 +341,14 @@ class Carry(unittest.TestCase):
     def test_a_held_message_is_said_and_one_info_record_and_the_next_still_goes(self):
         self.answer = ("held", "waits for approval in API-12")
         self.run_once()
-        card = devtell.card(self.config, "api", 199, BRANCH, self.found)
+        card = tellcard.card(self.config, "api", 199, BRANCH, self.found)
         self.assertEqual((card["told"]["status"], card["told"]["notice"]), ("held", "waits for approval in API-12"))
         with open(os.path.join(self.config["state_dir"], "errors.log")) as source:
             records = [json.loads(line) for line in source if line.strip()]
         self.assertEqual([(one["severity"], one["message"]) for one in records],
                          [("info", "api #199: pr-watch's message to API-12 waits for your approval there (api)")])
         self.answer = ("sent", "")
-        threadcarry.reviewed(self.config, "api", 199, self.review, T0)
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
         self.run_once(T0 + timedelta(minutes=1))
         self.assertEqual(len(self.sent), 2, "the next message still goes")
 
@@ -392,10 +394,10 @@ class Carry(unittest.TestCase):
     def test_the_reviews_answer_reaches_your_session_also_with_auto_fix_off(self):
         """Off, nothing goes by itself; an answer to what your session asked is no "by itself"."""
         myprs.put_auto_fix(self.config, "api", 199, False, "test")
-        devtell.owe(self.config, "api", 199, ["f1"])      # a Send press
+        tellcard.owe(self.config, "api", 199, ["f1"])      # a Send press
         self.run_once()
         self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
-        threadcarry.marked(self.config, "api", 199, "f2", "done", T0)
+        threadsays.marked(self.config, "api", 199, "f2", "done", T0)
         self.run_once(T0 + timedelta(minutes=1))
         self.assertEqual(len(self.sent), 2)
         self.assertIn("review (f1): it matters", self.sent[1][1])
@@ -475,8 +477,8 @@ class Carry(unittest.TestCase):
         self.run_once(T0 + timedelta(minutes=1))
         self.assertEqual(self.due(T0 + timedelta(minutes=2)), [], "no new try each turn")
         self.assertEqual(len(self.sent), 1)
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "failed")
-        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "failed")
+        tellcard.press(self.config, "api", 199, "again", "id-API-12", "API-12")
         self.run_once(T0 + timedelta(minutes=3))
         self.assertEqual(len(self.sent), 2)
         self.assertIn("review (f1): it matters: the upload retries forever", self.sent[1][1], "nothing lost")
@@ -487,7 +489,7 @@ class Carry(unittest.TestCase):
         self.answer = ("failed", "the messenger did not start")
         self.run_once(T0 + timedelta(minutes=1))
         self.answer = ("sent", "")
-        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        tellcard.press(self.config, "api", 199, "again", "id-API-12", "API-12")
         self.run_once(T0 + timedelta(minutes=2))
         self.assertIn("2 open findings", self.sent[2][1], "the findings first, as for a session told the first time")
         self.assertNotIn("it matters", self.sent[2][1])
@@ -519,7 +521,7 @@ class Carry(unittest.TestCase):
         try each turn."""
         self.answer = ("not reached", messenger.GONE)
         self.run_once()
-        card = devtell.card(self.config, "api", 199, BRANCH, self.found)
+        card = tellcard.card(self.config, "api", 199, BRANCH, self.found)
         self.assertEqual((card["told"]["status"], card["told"]["name"], card["told"]["notice"]),
                          ("not reached", "API-12", messenger.GONE))
         self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
@@ -543,7 +545,7 @@ class Carry(unittest.TestCase):
         self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
         self.assertEqual(self.due(T0 + timedelta(minutes=1)), [], "renamed in the process it missed: it waits")
         self.answer = ("sent", "")
-        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12-web")
+        tellcard.press(self.config, "api", 199, "again", "id-API-12", "API-12-web")
         self.run_once(T0 + timedelta(minutes=2))
         told = devtell.of(self.config, "api", 199)["told"]
         self.assertEqual((self.sent[1][0], told["session"], told["pid"], told["status"]),
@@ -566,7 +568,7 @@ class Carry(unittest.TestCase):
 
     def test_with_auto_fix_off_a_send_press_that_did_not_reach_its_session_goes_again(self):
         myprs.put_auto_fix(self.config, "api", 199, False, "test")
-        devtell.owe(self.config, "api", 199, ["f1"])           # Send on f1
+        tellcard.owe(self.config, "api", 199, ["f1"])           # Send on f1
         self.answer = ("not reached", messenger.GONE)
         self.run_once()
         self.answer = ("sent", "")
@@ -620,7 +622,7 @@ class Carry(unittest.TestCase):
         self.run_once(T0 + timedelta(minutes=3))
         self.assertEqual([name for name, _ in self.sent], ["API-12", "API-7"])
         self.assertIn("review (f1): it retries on every error", self.sent[1][1])
-        threadcarry.marked(self.config, "api", 199, "f2", "done", T0 + timedelta(minutes=4))
+        threadsays.marked(self.config, "api", 199, "f2", "done", T0 + timedelta(minutes=4))
         self.run_once(T0 + timedelta(minutes=5))
         self.assertEqual(self.sent[2][0], "API-12", "what pr-watch says by itself still goes to the ticket's own")
         self.assertNotIn("it retries", self.sent[2][1], "the answer went once")
@@ -661,7 +663,7 @@ class Carry(unittest.TestCase):
         thread.release(self.config["state_dir"], "api", 199)
         self.run_once()
         self.assertEqual(self.due(T0 + timedelta(minutes=1)), [], "told, and nothing new")
-        threadcarry.reviewed(self.config, "api", 199, self.review, T0)
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
         self.assertEqual(self.due(T0 + timedelta(minutes=2)), [("api", 199)], "a new message")
 
     def test_a_session_opened_on_the_branch_later_is_found_by_the_turn(self):
@@ -705,7 +707,7 @@ class Carry(unittest.TestCase):
                 mock.patch.object(devsession, "branch_of", return_value=BRANCH), \
                 mock.patch.object(health, "messaging", return_value=True):
             self.run_once()
-            devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+            tellcard.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
             self.answer = ("failed", "the messenger did not start")
             self.run_once(T0 + timedelta(minutes=1))     # the stop's line did not go: told_it() is False
             self.assertEqual(threadhint.line(self.config, "id-API-12", "/work/api", T0 + timedelta(minutes=2)), "",

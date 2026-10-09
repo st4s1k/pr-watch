@@ -314,8 +314,8 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
         settle.reviewed(config["state_dir"], repo["name"], number, old.get("findings"), record["findings"])
         thread.reviewed(config["state_dir"], repo["name"], number, record["findings"], record["reviewedAt"])
     drop(draft, started)
-    import threadcarry                                    # here, not at the top: it imports this module
-    threadcarry.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)
+    import threadsays                                     # here, not at the top: it imports this module (pushfixes)
+    threadsays.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)
     fixed = len(record["fixed"]) if record["previousHead"] else 0
     new = sum(1 for item in record["findings"] if item["since"] == "new")
     what = what or ("private review of the title and description" if text_only else "private review")

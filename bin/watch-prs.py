@@ -159,6 +159,7 @@ import prwatch  # noqa: E402
 import passfolder  # noqa: E402
 import passloop  # noqa: E402
 import passmark  # noqa: E402
+import passverdict  # noqa: E402
 import rangediff  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
@@ -701,7 +702,7 @@ def start_pass(config, repo, number, session, whole=False):
         "session": session, "repo": repo["name"], "pr": number, "head": head})   # "2 reading the ticket"; no ticket: 3
     print(f"lock: {marker}")
     print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
-    print("verdict: " + verdict_line(settings))
+    print("verdict: " + passverdict.line(settings))
     footer = commentfooter.line(level, settings["auto_approve"],
                                 lambda: pr.get("baseRefName") == rebase.default_branch(repo))
     print(f"comment footer: {footer}" if footer else "comment footer: none (this pass never approves: no last line)")
@@ -736,18 +737,6 @@ def start_pass(config, repo, number, session, whole=False):
     except Exception as failure:
         print(f"threads: not read ({prwatch.one_line(failure, 160)})")
     return 0
-
-
-def verdict_line(settings):
-    """What a pass of this level may end with, for start-pass's output (the skill follows it)."""
-    if settings["pass_level"] == "comments":
-        return ("Comments only: post findings in COMMENT reviews, never a REQUEST_CHANGES of your own (the lock is "
-                "pr-watch's) or APPROVE; end with end-pass --verdict comment")
-    if settings["auto_approve"]:
-        return "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request" + triagenote.ALONE
-    return (f"Approve by itself is off (set by {settings['why']['auto_approve']}): the approval is the person's. "
-            "Nothing outstanding: end-pass --verdict comment (\"ready for approval\"); findings stand: --verdict request"
-            + triagenote.ALONE)
 
 
 def verdict_refused(config, repo, number, verdict, note=None):

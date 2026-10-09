@@ -30,7 +30,7 @@ import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import threadcard  # noqa: E402
-import threadcarry  # noqa: E402
+import threadsays  # noqa: E402
 from automerge import api as automerge  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -140,7 +140,7 @@ def follows(stack, number, rebased):
 
 def mark_finding(config, request):
     """mark-finding: a finding's box on its card (selfmark.mark(), by hand: final), your session told
-    (threadcarry.marked(), with the PR's Auto-fix on), and its finished review's window ended when that left nothing
+    (threadsays.marked(), with the PR's Auto-fix on), and its finished review's window ended when that left nothing
     open (sessionend.now()); a pick for a finding gone to you: pick_fix(). (ok, message)."""
     name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
     if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
@@ -149,16 +149,16 @@ def mark_finding(config, request):
         return pick_fix(config, name, number, finding, settle.PICKS[request["mark"]])
     ok, message = selfmark.mark(config, name, number, finding, request.get("mark"), by_hand=True)
     if ok:
-        threadcarry.marked(config, name, number, finding, request.get("mark"))
+        threadsays.marked(config, name, number, finding, request.get("mark"))
         sessionend.now(config, name, number)              # its last open finding: the review's window ends now
     return ok, message
 
 
 def pick_fix(config, name, number, finding, side):
     """Your pick for a finding the review and your session did not agree on: that side's fix is agreed (bin/settle/),
-    and your session told to build it (threadcarry.picked(), also with the PR's Auto-fix off). (ok, message)."""
+    and your session told to build it (threadsays.picked(), also with the PR's Auto-fix off). (ok, message)."""
     ok, message = settle.pick(config["state_dir"], name, number, finding, side, prwatch.clock())
     if ok:
-        threadcarry.picked(config, name, number, finding, side,
-                           (settle.of(config["state_dir"], name, number).get(finding) or {}).get("fix"))
+        threadsays.picked(config, name, number, finding, side,
+                          (settle.of(config["state_dir"], name, number).get(finding) or {}).get("fix"))
     return ok, f"{name} #{number}: {message}"

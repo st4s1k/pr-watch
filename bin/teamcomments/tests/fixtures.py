@@ -1,0 +1,73 @@
+"""What the teammates' comments tests share (test_teamcomments.py, test_posts.py): GitHub's answers as the kit
+gives them, and the steps of a test: the check, its read, the card, the posts, your session's word."""
+import json
+import os
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from kit import Kit  # noqa: E402
+from teamcomments import api, fresh, post  # noqa: E402
+
+NOW = "2026-10-07T16:00:00Z"
+REPOS = [{"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}]
+READ = ("api", "graphql")
+FRESH = READ + ("-f", "query=" + fresh.QUERY)          # one thread read again just before a post
+WRITE = READ + ("-f", "query=" + post.REPLY)           # a post
+
+
+def said(number, by, text):
+    return {"databaseId": number, "url": f"https://github.com/acme/api/pull/12#discussion_r{number}",
+            "createdAt": "2026-10-07T14:05:00Z", "body": text, "author": {"login": by}}
+
+
+def thread(id_, *comments, resolved=False, outdated=False, path="src/db.py", line=42):
+    return {"id": id_, "isResolved": resolved, "isOutdated": outdated, "path": path, "line": line,
+            "originalLine": line, "comments": {"nodes": list(comments)}}
+
+
+def pr(*threads, reviews=()):
+    return {"data": {"repository": {"pullRequest": {
+        "reviews": {"nodes": [{"state": state, "author": {"login": by}} for by, state in reviews]},
+        "reviewThreads": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": list(threads)}}}}}
+
+
+def on_github(kit, *threads):
+    """GitHub's answer to the read of one thread just before a post (fresh.py), for each of these threads."""
+    for one in threads:
+        kit.github.answers[FRESH + ("-f", f"thread={one['id']}")] = {"data": {"node": one}}
+
+
+class Fixture:
+    """The steps of a test, for a TestCase."""
+
+    def kit(self, answer):
+        kit = Kit(at=NOW, config={"repos": REPOS, "me": "me"}, answers={READ: answer}).plug(api)
+        self.addCleanup(kit.close)
+        return kit
+
+    def cards(self, kit, updated="2026-10-07T15:00:00Z", error=None, mine=12):
+        """The cards the check read: one PR of yours, #12, with its updated time."""
+        with open(os.path.join(kit.state_dir, "dashboard-cards.json"), "w") as out:
+            json.dump({"repos": {"api": {"name": "api", "error": error, "stale": False,
+                                         "mine": [{"number": mine, "updatedAt": updated}] if mine else []}}}, out)
+
+    def check(self, kit):
+        kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
+
+    def reads(self, kit):
+        return [words for _, words, _ in kit.github.calls if words[:2] == READ]
+
+    def card(self, kit):
+        return api.card(kit.state_dir, "api", 12)
+
+    def writes(self, kit):
+        """The posts sent to GitHub: the call's words."""
+        return [words for _, words, _ in kit.github.calls if words[:4] == WRITE]
+
+    def said_by_session(self, kit, thread_id, state, why="because", reply="", head="h1", at=NOW):
+        """Your session's word on a thread, having seen every comment of it the check read."""
+        seen = api.newest(next(one for one in api.found(kit.state_dir)["api#12"]["threads"] if one["id"] == thread_id))
+        api.say(kit.state_dir, "api#12", thread_id, state, why, reply, at, head=head, seen=seen)

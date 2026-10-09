@@ -1,4 +1,4 @@
-"""A conflict pass's view of the merge (bin/conflicts.py's conflict-start): the conflict hunks of a merged file with
+"""A conflict pass's view of the merge (conflict-start, bin/conflictstart.py): the conflict hunks of a merged file with
 the lines around them, and a long diff cut short."""
 CONTEXT = 6                                            # lines kept around each conflict hunk
 MAX_PRINT = 400                                        # lines per diff that conflict-start prints at most

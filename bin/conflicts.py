@@ -13,10 +13,11 @@ folder), for each open PR whose (main head, PR head) pair it has not looked at y
     there). Decided as an event: automatic review, the working hours, its repo's Auto review, the size limit (the
     PR's diff in the conflicting files only) and the daily limit (counted). The setting suggest_conflicts (global,
     per repo, per author: prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not reviewed: no event either).
-The pass (a session with only the two commands below, Read, Grep and Glob): `watch-prs.py conflict-start` prints,
-per file, the PR's change, main's change since the PR's base and the merge's conflict hunks; the session writes its
-suggestions into one file; `watch-prs.py conflict-end` posts them as ONE PR comment (replacing its earlier one), or,
-on your own PR, keeps them for the My PRs card (nothing on GitHub). No lock, approval, change request or triage note.
+The pass (a session with only the two commands below, Read, Grep and Glob): `watch-prs.py conflict-start`
+(bin/conflictstart.py) prints, per file, the PR's change, main's change since the PR's base and the merge's conflict
+hunks; the session writes its suggestions into one file; `watch-prs.py conflict-end` posts them as ONE PR comment
+(replacing its earlier one), or, on your own PR, keeps them for the My PRs card (nothing on GitHub). No lock,
+approval, change request or triage note.
 State: <state_dir>/conflicts/<repo>.json: {"_default": the default branch, "<pr>": {main, head, files, after, at,
 lines, done (the "<head> <files>" a pass was queued for), comment (the posted comment's id, files, head), suggested
 (yours: text, files, head, main, at)}}.
@@ -34,7 +35,6 @@ import passfolder  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import shortevent  # noqa: E402
-from conflicthunks import cut, hunks  # noqa: E402
 
 FOLDER = "conflicts"
 MARKER = "<!-- pr-watch:conflicts -->"                 # finds its own comment again
@@ -300,39 +300,6 @@ def allowed_tools(own, spelled, here):
     return (["Read", "Grep", "Glob"]
             + [f"Bash({start} {step} *)" for start in spelled(watch) for step in ("conflict-start", "conflict-end")]
             + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
-
-
-def start_info(config, repo, number, own):
-    """conflict-start: what the session needs, printed. 0, or 3 when nothing is in conflict any more."""
-    now = record(config, repo["name"], number)
-    files, main, head = now.get("files") or [], now.get("main"), now.get("head")
-    if not files or not main or not head:
-        print(f"PR {number} has no conflict with main now: stop with conflict-end --none.")
-        return 3
-    where = os.path.join(config["state_dir"], "checkouts", repo["name"])
-    rebase.AUTH.clear()
-    rebase.AUTH.update(rebase.auth(where, repo))
-    base = now.get("base") or rebase.git(where, "merge-base", main, head)[1]
-    code, out, _ = rebase.git(where, "merge-tree", "--write-tree", "--no-messages", main, head, timeout=120)
-    tree = out.splitlines()[0] if out else ""
-    print(f"PR {number} of {repo['repo']}: head {head[:12]}, main {main[:12]}, the PR's base on main {base[:12]}.")
-    print(f"In conflict: {', '.join(files)}." + (f" Merged into main since: {', '.join(now['after'])}."
-                                                    if now.get("after") else ""))
-    try:                                              # an older pass's file is never posted again
-        os.remove(os.path.join(own, FILE_NAME))
-    except OSError:
-        pass
-    print(f"Write the suggestions to: {os.path.join(own, FILE_NAME)}\n")
-    for name in files:
-        print(f"=== {name}\n--- the PR's change (git diff {base[:7]}..{head[:7]})")
-        print(cut(rebase.git(where, "diff", "--no-color", f"{base}..{head}", "--", name, timeout=60)[1]) or "(none)")
-        print(f"--- main's change since the PR's base (git diff {base[:7]}..{main[:7]})")
-        print(cut(rebase.git(where, "diff", "--no-color", f"{base}..{main}", "--", name, timeout=60)[1]) or "(none)")
-        merged = rebase.git(where, "show", f"{tree}:{name}", timeout=60)[1] if tree and code in (0, 1) else ""
-        print("--- the merge's conflict hunks (line numbers of the merged file)")
-        print(cut(hunks(merged)) or "(the file itself conflicts: deleted on one side, or added on both)")
-        print()
-    return 0
 
 
 def read_file(own, files):

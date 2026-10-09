@@ -1,6 +1,6 @@
 """The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
 PR's Auto-fix switch (bin/myprs/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
-telling, Tell again and Tell another session (bin/devtell.py, bin/ticketsession.py). Which PR of yours, its
+telling, Tell again and Tell another session (bin/tellcard.py, bin/ticketsession.py). Which PR of yours, its
 private review, and what the press may do; what it owes the PR's ticket's session goes at once (bin/threadcarry.py,
 in a background thread)."""
 import os
@@ -19,6 +19,7 @@ from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
+import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
 import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
@@ -95,7 +96,7 @@ def send(config, repos, request):
     fresh = [one for one in asked if one not in waiting]
     if not fresh:
         return True, f"Already with your session since {prwatch.when(min(waiting[one] for one in asked))}"
-    devtell.owe(config, name, number, fresh)
+    tellcard.owe(config, name, number, fresh)
     kept = [one for one in asked if one in waiting]
     return True, f"{name} #{number}: {', '.join(fresh)} to your session" \
         + (f" ({', '.join(kept)} there already)" if kept else "") + hears(config, name, number)
@@ -122,7 +123,7 @@ def auto_fix(config, repos, request):
         _, _, ids = open_ids(config, repos, request)
     except Refused:
         return True, f"{name} #{number}: Auto-fix on: each new finding goes to its ticket's Claude session"
-    devtell.owe(config, name, number, ids)
+    tellcard.owe(config, name, number, ids)
     return True, f"{name} #{number}: Auto-fix on: {', '.join(ids)} {'goes' if len(ids) == 1 else 'go'} to its Claude " \
         "session now, then each new finding" + hears(config, name, number)
 
@@ -176,11 +177,11 @@ def give(config, name, number, request):
     (bin/checktell.py). Picking one you stopped telling is its Tell it again."""
     ok, message = ticketsession.switch(config, name, number, request.get("session"), request.get("name"))
     if ok and devtell.stopped_for(devtell.of(config, name, number), request.get("session")):
-        devtell.press(config, name, number, "again", request["session"], request.get("name"))
+        tellcard.press(config, name, number, "again", request["session"], request.get("name"))
     ids = [str(one) for one in request.get("ids") or []]
     findings = [one for one in ids if not one.startswith(thread.check_id(""))]
     if ok and findings:
-        devtell.owe(config, name, number, findings)
+        tellcard.owe(config, name, number, findings)
     if ok and len(findings) < len(ids):
         checktell.resend(config, name, number, ids)
     return ok, message
@@ -203,8 +204,8 @@ def start_now(config, name, number, request):
 
 
 def told_press(config, name, number, request):
-    """Stop telling or Tell again, the PR's own (devtell.press)."""
-    return devtell.press(config, name, number, request.get("do"), request.get("session"), request.get("name"))
+    """Stop telling or Tell again, the PR's own (tellcard.press)."""
+    return tellcard.press(config, name, number, request.get("do"), request.get("session"), request.get("name"))
 
 
 TELLS = {"switch": give, "give": give, "start": start_now, "stop": told_press, "again": told_press}   # by "do"

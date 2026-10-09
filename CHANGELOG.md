@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The code's size guard passes again
+- **Fixed** Nothing changes for you, only how the code is laid out.
+  `test_architecture.Ratchet.test_the_big_files_only_shrink_and_a_new_file_stays_small` failed since v1.120.5,
+  because seven files had grown past their limits.
+- **Changed** Four big files shrink, because one part of each moves into a file of its own. The app's icons go to
+  `app/Icon.swift`, and `conflict-start` goes to `bin/conflictstart.py`.
+- **Changed** Which lines of a check are news goes to `bin/eventnews.py`, and the verdict line of `start-pass` goes
+  to `bin/passverdict.py`. The limits of the four files in `tests/architecture.json` go down with them.
+- **Changed** Three new files over 400 lines are split by job. The card's telling line and its buttons go to
+  `bin/tellcard.py`, and what PR Watch says by itself in a thread goes to `bin/threadsays.py`.
+- **Changed** The tests of posting a reply to a teammate's comment move to their own file, `test_posts.py`.
+
 ## v1.136.2 · 2026-10-09
 
 ### Your session pushes the settled fixes without asking you, when Auto-push is on

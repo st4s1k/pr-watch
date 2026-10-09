@@ -6,8 +6,9 @@ The order: an item Pinned first (its "Pinned: first …" line) at the top, in th
 after "<title>" right after the item of that title (where it is, when that item is not in the list); another Pinned
 item, and one with no *(size · kind)* tag, where it is; the rest by the queue rule (DECISIONS): size ascending (S, M, L,
 XL), then kind (bug, behaviour, feature, docs, polish), move-outs after every visible item (the maintainer,
-2026-10-06: "yes reorder the queue, move-outs last"); equal ones keep the order they came in, so a new item goes after
-the ones of its own size and kind.
+2026-10-06: "yes reorder the queue, move-outs last"), the tests job's "<test> fails on vX.Y.Z." bugs after every other
+bug (the maintainer, 2026-10-09: "move test bugs to the bottom plz"); equal ones keep the order they came in, so a new
+item goes after the ones of its own size and kind.
 
   groom.py sort <file> <list>...            sorts those lists of <file> in place: PR Watch's WORK.md (queue, bugs) at
                                             every apply of a runner's inbox, the tools' work.md (queue) too. An item
@@ -41,6 +42,7 @@ WORK_MD = os.path.join(paths.ROOT, "work.md")
 REPO = os.path.expanduser("~/Workspace/pr-watch")
 LISTS = ("queue", "bugs", "waiting", "tools")
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
+FAILED_TEST = re.compile(r"\*\*\S+ fails on v\d")      # a tests job bug item (runner/ts/bugitems.ts)
 PIN = re.compile(r"Pinned:\s*(\w*)")
 AFTER = re.compile(r'Pinned:\s*(?:right\s+)?after\s+["“]([^"”]+)["”]', re.I)
 INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(paths.ROOT, "inbox"),
@@ -48,12 +50,14 @@ INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(pat
 
 
 def rank(text):
-    """(move-out, size, kind) of an item's text (its number or not), smaller first; None when it has no tag, or a kind
-    the rule does not know."""
+    """(move-out, a failed test, size, kind) of an item's text (its number or not), smaller first; None when it has no
+    tag, or a kind the rule does not know."""
     m = queuefile.TAG.search(text)
     if not m or m.group(2) not in KINDS:
         return None
-    return re.sub(r"^\d+\. ", "", text.lstrip()).startswith("**Move-out:"), SIZES.index(m.group(1)), KINDS.index(m.group(2))
+    head = re.sub(r"^\d+\. ", "", text.lstrip())
+    return (head.startswith("**Move-out:"), bool(FAILED_TEST.match(head)), SIZES.index(m.group(1)),
+            KINDS.index(m.group(2)))
 
 
 def pin(block):

@@ -10,30 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
-   Today only Errors, Notifications, Sessions and Dev tools fold, by a Show / Hide button on their header line. The
-   maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card and collapse
-   it". Expected: every card's header line (In flight, Queue, Bugs in flight, Bugs, Tests job, Usage, Released,
-   Waiting, Stuck, Errors, Notifications, Sessions, Log, Dev tools) is a click target (the card's hit layer,
-   hooks/hit.tsx, input.ts): a click folds the card to that one line, another opens it. A dim ▾ (open) or ▸ (folded)
-   before the title says it folds. The header keeps its own words, so a folded card still says what it holds
-   ("QUEUE  3 waiting", "ERRORS  3 handled today · 2 in progress"). The Show / Hide buttons go; every other header
-   button stays and keeps its own click (Pause, Watch, Log, the queue's count, Purge): a click on a button never
-   folds. Which cards are folded is remembered across reloads and new sessions (the board's settings,
-   settingsio.ts); first time, as today (Errors, Notifications, Sessions, Dev tools folded, the rest open).
-   Tests: a header click folds each card to one line and opens it again; a button's click does not fold; the folds
-   survive a reload; no Show or Hide label is left.
-   Confirmed: the maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card
-   and collapse it".
-   The ticket board does the same in its 0.30.0, merged as d05808a (~/Workspace/ticket-board; ticket-board-cc,
-   2026-10-10). Its notes for this build: the hit layer posts the row it was clicked on
-   (`surface.post({ down: true, y: e.y })`); with the layer starting under the rows scrolled away, the card's row is
-   y plus the hidden rows, and the heading is row 0 (top border) or 1. Checked there with real clicks in tmux: the
-   heading and its top border fold and open; heading buttons and lower rows do not fold; a heading whose border is
-   scrolled away still folds; folds come back after a reload. In tmux one wheel tick moved the pane 2 rows.
-
-
-2. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
+1. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
    The maintainer, 2026-10-10: "I'd color the queued items with yellow that might not make it into the current claude
    session limits based on estimated build time, do we have such estimates?", then "or just fading them, idk", then
    "yes" to fading with a divider. Today the board has one build time (the middle of the last 10 builds, all sizes) and
@@ -58,7 +35,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    maintainer, 2026-10-10: "make sure the queue knows to finish it when the limit resets": first once the week resets,
    Mon 12 08:00)
 
-3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+2. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -69,7 +46,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    other terminal apps" (answer: they keep today's look).
 
 
-4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+3. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -86,6 +63,30 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 ## Waiting for the maintainer
+
+- **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by
+  the tools runner on 2026-10-10 02:16: it clashes with main (README.md devboard/hooks/components/Errors.tsx
+  devboard/hooks/components/QueueList.tsx devboard/tests/kit.tsx): rebase it by hand. Its branch:
+  tools/a-click-on-any-dev-board-card-s-header-f (git -C ~/Workspace/pr-watch-tools log -p
+  main..tools/a-click-on-any-dev-board-card-s-header-f). Back into the Queue by hand once settled. The item: Today only
+  Errors, Notifications, Sessions and Dev tools fold, by a Show / Hide button on their header line. The maintainer,
+  2026-10-09: "I don't want show/hide I want to be able to click the header of any card and collapse it". Expected:
+  every card's header line (In flight, Queue, Bugs in flight, Bugs, Tests job, Usage, Released, Waiting, Stuck, Errors,
+  Notifications, Sessions, Log, Dev tools) is a click target (the card's hit layer, hooks/hit.tsx, input.ts): a click
+  folds the card to that one line, another opens it. A dim ▾ (open) or ▸ (folded) before the title says it folds. The
+  header keeps its own words, so a folded card still says what it holds ("QUEUE 3 waiting", "ERRORS 3 handled today · 2
+  in progress"). The Show / Hide buttons go; every other header button stays and keeps its own click (Pause, Watch, Log,
+  the queue's count, Purge): a click on a button never folds. Which cards are folded is remembered across reloads and
+  new sessions (the board's settings, settingsio.ts); first time, as today (Errors, Notifications, Sessions, Dev tools
+  folded, the rest open). Tests: a header click folds each card to one line and opens it again; a button's click does
+  not fold; the folds survive a reload; no Show or Hide label is left. Confirmed: the maintainer, 2026-10-09: "I don't
+  want show/hide I want to be able to click the header of any card and collapse it". The ticket board does the same in
+  its 0.30.0, merged as d05808a (~/Workspace/ticket-board; ticket-board-cc, 2026-10-10). Its notes for this build: the
+  hit layer posts the row it was clicked on (`surface.post({ down: true, y: e.y })`); with the layer starting under the
+  rows scrolled away, the card's row is y plus the hidden rows, and the heading is row 0 (top border) or 1. Checked
+  there with real clicks in tmux: the heading and its top border fold and open; heading buttons and lower rows do not
+  fold; a heading whose border is scrolled away still folds; folds come back after a reload. In tmux one wheel tick
+  moved the pane 2 rows.
 
 ## Done
 

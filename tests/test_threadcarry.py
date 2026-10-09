@@ -22,9 +22,9 @@ import autofix  # noqa: E402
 import background  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
+from health import api as health, sessionlist  # noqa: E402
 import messenger  # noqa: E402
 import paneinput  # noqa: E402
-import presence  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
@@ -144,11 +144,11 @@ class Carry(unittest.TestCase):
         os.makedirs(logs)
         path = os.path.join(logs, "id-API-12.jsonl")
         open(path, "w").close()
-        with mock.patch.object(presence.glob, "glob", wraps=presence.glob.glob) as search:
-            self.assertEqual([presence.transcript("id-API-12") for _ in range(3)], [path] * 3)
+        with mock.patch.object(sessionlist.glob, "glob", wraps=sessionlist.glob.glob) as search:
+            self.assertEqual([health.transcript("id-API-12") for _ in range(3)], [path] * 3)
             self.assertEqual(search.call_count, 1, "found once")
             os.remove(path)
-            self.assertIsNone(presence.transcript("id-API-12"), "gone: searched again, and none")
+            self.assertIsNone(health.transcript("id-API-12"), "gone: searched again, and none")
             self.assertEqual(search.call_count, 2)
 
     def test_the_session_list_says_headless_messaging_and_since(self):
@@ -158,12 +158,12 @@ class Carry(unittest.TestCase):
                           (os.getppid(), {"entrypoint": "sdk-cli"})):
             with open(os.path.join(folder, f"{pid}.json"), "w") as out:
                 json.dump(dict({"pid": pid, "sessionId": f"s{pid}", "cwd": "/w", "status": "idle"}, **more), out)
-        listed = {one["pid"]: one for one in presence.sessions(folder)}
+        listed = {one["pid"]: one for one in health.sessions(folder)}
         self.assertEqual((listed[os.getpid()]["messaging"], listed[os.getpid()]["headless"],
                           listed[os.getpid()]["since"]), (True, False, "2026-10-06T09:00:00Z"))
         self.assertEqual((listed[os.getppid()]["messaging"], listed[os.getppid()]["headless"]), (False, True))
-        self.assertTrue(presence.messaging(f"s{os.getpid()}", folder))
-        self.assertFalse(presence.messaging(f"s{os.getppid()}", folder))
+        self.assertTrue(health.messaging(f"s{os.getpid()}", folder))
+        self.assertFalse(health.messaging(f"s{os.getppid()}", folder))
 
     # ---------- what is told ----------
 
@@ -685,7 +685,7 @@ class Carry(unittest.TestCase):
     def test_the_hook_is_silent_for_a_session_told_already_and_for_another_one_on_the_pr(self):
         with mock.patch.object(threadhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
                 mock.patch.object(devsession, "branch_of", return_value=BRANCH), \
-                mock.patch.object(presence, "messaging", return_value=True):
+                mock.patch.object(health, "messaging", return_value=True):
             self.run_once()
             self.assertEqual(threadhint.line(self.config, "id-API-12", "/work/api", T0), "", "told by its message")
             self.assertEqual(threadhint.line(self.config, "id-API-7", "/work/api-2", T0), "",
@@ -703,7 +703,7 @@ class Carry(unittest.TestCase):
     def test_the_hook_is_silent_for_a_session_you_stopped_telling_whose_stop_line_did_not_go(self):
         with mock.patch.object(threadhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
                 mock.patch.object(devsession, "branch_of", return_value=BRANCH), \
-                mock.patch.object(presence, "messaging", return_value=True):
+                mock.patch.object(health, "messaging", return_value=True):
             self.run_once()
             devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
             self.answer = ("failed", "the messenger did not start")

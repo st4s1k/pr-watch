@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import rogue  # noqa: E402
@@ -147,7 +147,7 @@ def rows_of(config, now, found):
 
 def tallied(row):
     """Its actions and units from its own session file (None when Claude Code no longer has it)."""
-    done = sessionfile.tally(presence.transcript(row["session"])) if row.get("session") else None
+    done = sessionfile.tally(health.transcript(row["session"])) if row.get("session") else None
     return dict(row, actions=(done or {}).get("actions"), units=(done or {}).get("units"))
 
 
@@ -190,7 +190,7 @@ def export(config, request, head_now):
     kept = background.load(background.home(config, "past.json"), {}).get(f"{repo}#{number}") or []
     record = next((one for one in reversed(kept) if isinstance(one, dict)
                    and (not request.get("session") or one.get("session") == request.get("session"))), None)
-    log = presence.transcript(record["session"]) if record and record.get("session") else None
+    log = health.transcript(record["session"]) if record and record.get("session") else None
     if not log:
         return 404, {"ok": False, "message": f"{repo} #{number}: nothing to export: "
                      + ("Claude Code no longer has its session" if record else "no review session was recorded")}

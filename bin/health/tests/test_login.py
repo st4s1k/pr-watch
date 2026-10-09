@@ -1,19 +1,20 @@
-"""Claude Code's login check (bin/claudelogin.py): only `"loggedIn": false`, or a non-zero exit with no JSON, is logged
-out; a check that does not answer in time is its own words, never "not logged in"; a good answer is kept 10 min, so
-the next start does not run the command again. No sandbox: `claude auth status` answered by a stand-in, a temporary
-state folder."""
+"""Claude Code's login check (bin/health/login.py): only `"loggedIn": false`, or a non-zero exit with no JSON, is
+logged out; a check that does not answer in time is its own words, never "not logged in"; a good answer is kept 10 min,
+so the next start does not run the command again. On the test kit: `claude auth status` answered by a stand-in, the
+kit's state folder. Seconds."""
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-TESTS = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import claudelogin  # noqa: E402
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from health import api, login, probe  # noqa: E402
+from kit import Kit  # noqa: E402
 
 CLAUDE = "/opt/claude"
 NOON = datetime(2026, 10, 6, 12, 0, tzinfo=timezone.utc)
@@ -31,8 +32,8 @@ def hangs(command, timeout, **_):
 
 class Check(unittest.TestCase):
     def check(self, answer):
-        with mock.patch.object(claudelogin.subprocess, "run", side_effect=answer) as run:
-            said = claudelogin.check(CLAUDE)
+        with mock.patch.object(login.subprocess, "run", side_effect=answer) as run:
+            said = login.check(CLAUDE)
         self.assertEqual(run.call_args.args[0], [CLAUDE, "auth", "status"])
         return said
 
@@ -68,17 +69,17 @@ class Ready(unittest.TestCase):
     """ready() before a background start: a good answer is kept 10 min in background/claude-login.json."""
 
     def setUp(self):
-        self.state = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.state, True)
-        self.config = {"state_dir": self.state}
+        self.kit = Kit()
+        self.addCleanup(self.kit.close)
         self.runs = 0
 
     def ready(self, answer, minutes):
         def counted(command, **options):
             self.runs += 1
             return answer(command, **options)
-        with mock.patch.object(claudelogin.subprocess, "run", side_effect=counted):
-            return claudelogin.ready(self.config, CLAUDE, NOON + timedelta(minutes=minutes))
+        with mock.patch.object(login.subprocess, "run", side_effect=counted), \
+                mock.patch.object(probe, "claude_answers", return_value=True):   # its servers answer: no pause
+            return api.ready(self.kit, self.kit.config(), CLAUDE, NOON + timedelta(minutes=minutes))
 
     def test_a_good_answer_within_10_min_skips_the_next_check(self):
         self.assertEqual(self.ready(answered(0, LOGGED_IN), 0), (True, ""))
@@ -98,6 +99,11 @@ class Ready(unittest.TestCase):
         self.ready(answered(0, LOGGED_IN), 5)
         self.ready(answered(0, LOGGED_IN), 0)
         self.assertEqual(self.runs, 2)
+
+    def test_a_good_answer_is_kept_in_the_kits_state_folder_and_nothing_is_reported(self):
+        self.ready(answered(0, LOGGED_IN), 0)
+        self.assertEqual(self.kit.files(), ["background/claude-login.json"])
+        self.assertEqual((self.kit.reported, self.kit.messages), ([], []))
 
 
 if __name__ == "__main__":

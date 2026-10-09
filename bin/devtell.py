@@ -27,8 +27,8 @@ sys.path.insert(0, HERE)
 import autofix  # noqa: E402
 import devsession  # noqa: E402
 import findingwords  # noqa: E402
+from health import api as health  # noqa: E402
 import messenger  # noqa: E402
-import presence  # noqa: E402
 import prwatch  # noqa: E402
 from core import files  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
@@ -257,7 +257,7 @@ def refused(tell, session):
 # ---------- the send ----------
 
 def size(session):
-    path_of = presence.transcript(session)
+    path_of = health.transcript(session)
     try:
         return os.path.getsize(path_of) if path_of else None
     except OSError:

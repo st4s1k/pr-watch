@@ -14,10 +14,10 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
     watch-prs)         components)          setup, the ctl)
         \                  |                  /
          ---------------- features ---------------
-   errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · (the rest, one by one)
+   errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · health · (the rest)
                            |
          ----------------- core -------------------
-          clock · files · log · github · reviewbody · host · fakes
+          clock · commands · files · log · github · reviewbody · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -34,6 +34,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | Module | Job | Its stand-in for tests |
 |---|---|---|
 | `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it; the awake clock (`PR_WATCH_AWAKE`) | `fakes.Clock` |
+| `commands.py` | another program's command (launchctl, ps, codesign …), `outside`: never raises for the program; 127 not there, 124 stopped | none yet: a test patches `commands.outside` (`prwatch.outside` for prwatch's callers) |
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`) | the kit's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`), retries, a host out of reach, what a failure means | `fakes.GitHub` |
@@ -99,6 +100,14 @@ kit.messages, kit.reported, kit.github.calls, kit.lines, kit.files()
 
 No install, no dashboard, no Chrome, no other feature. The host's own tests: `tests/test_kit.py`.
 
+## Typed contracts
+
+A feature types its api as it moves: each function its api gives has types on its arguments and its answer, for the
+Mac's Python 3.9 (`from __future__ import annotations`). Its own tests check them with `tests/typecheck.py`:
+`untyped(api)` names a function without types, and pyright, a fast Python type checker, finds no fault in the
+feature's modules (`tests/pyrightconfig.json`). pyright runs on this Mac only and is never shipped: a Mac without it
+skips that check. `bin/health/` is the first typed feature.
+
 ## Tests by changed files
 
 `tests/run.sh --changed <path>…` runs the tests that cover those files (`tests/changed.py`, this map read
@@ -115,8 +124,8 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`) is used through
-its api alone.
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`) is used
+through its api alone.
 
-Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates, health;
-then the watcher, `server.py`'s routes and `index.html` per feature. Every step: no visible change.
+Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates (health moved
+first: `bin/health/`); then the watcher, `server.py`'s routes and `index.html` per feature. Every step: no visible change.

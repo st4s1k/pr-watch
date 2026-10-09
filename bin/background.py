@@ -106,7 +106,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     (checkouts/.passes/<repo>-<PR>, own_copy()), so passes side by side never share a folder; removed when its
     session closes. Before each start `git fetch origin` there, so the pass compares with today's main; the first
     clone and the fetch run outside the lock, so a release or a Stop does not wait for them. A Claude Code that is
-    not logged in, or does not answer its login check in time (bin/claudelogin.py), is "not started", not left at its
+    not logged in, or does not answer its login check in time (bin/health/login.py), is "not started", not left at its
     login screen.
     A PR that could not start stays queued and is tried again at the next cycle; each reason is said once
     (failing.json). A folder, clone or fetch that fails holds back only that repo's PRs: another repo's PR starts;
@@ -118,7 +118,7 @@ the close after the time open for questions, a session that ended. It ends when 
 fails (a tmux call that hangs) is reported and the next one runs; the dashboard's health check starts a keeper that is
 missing while sessions are left (revive_timer).
 State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the last
-start failed: "" for every PR, else per repo), claude-login.json (a good login check, kept 10 min: bin/claudelogin.py),
+start failed: "" for every PR, else per repo), claude-login.json (a good login check, kept 10 min: bin/health/login.py),
 and a folder per session for the files of its pass (the status file of review-status.py). Each start and end of a
 session, and why it ended, goes into <state_dir>/sessions.log (bin/sessionhistory.py: the Sessions sheet); each check
 looks for rogue sessions (bin/rogue.py). Actions go to actions.log: "web PR 77: background review started (tmux
@@ -153,9 +153,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
-import claudelogin  # noqa: E402
 from filelock import locked  # noqa: E402
 import fullreview  # noqa: E402
+from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
@@ -169,7 +169,6 @@ import passloop  # noqa: E402
 from passnotes import tell  # noqa: E402  (what a turn said, told; other modules call it as background.tell)
 import pausepass  # noqa: E402
 import preparing  # noqa: E402
-import presence  # noqa: E402
 import prwatch  # noqa: E402
 import queueplace  # noqa: E402
 import readsnow  # noqa: E402
@@ -190,7 +189,7 @@ import startsoon  # noqa: E402
 import switchoff  # noqa: E402
 
 SOURCE = refusals.SOURCE                               # in the Errors panel
-PREFIX = "pr-watch-"
+PREFIX = health.TMUX_PREFIX                            # Claude Code's session list tells pr-watch's sessions by it
 TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
 NO_BYTECODE = "PYTHONDONTWRITEBYTECODE=1"              # the scripts a session runs write no __pycache__ into the app
 SERVER = "pr-watch"                                    # tmux -L: pr-watch's own tmux server, never the one you use
@@ -749,7 +748,7 @@ def start(config, repo, entry, where, now, session=None):
     for left in glob.glob(os.path.join(own, "status*")):   # a new pass: the last pass's status and step counts go
         os.remove(left)
     session, claude = session or str(uuid.uuid4()), tool("claude")
-    logged_in, why = claudelogin.ready(config, claude, now)
+    logged_in, why = health.ready(prwatch.HOST, config, claude, now)
     if not logged_in:                                     # else it would wait at its login screen
         raise RuntimeError(why)
     limit, stay = minutes(config, "session_minutes"), minutes(config, "stay_open_minutes")
@@ -1556,7 +1555,7 @@ def reopenable(config, record):
     """Why `record` (latest()) cannot be opened again, "" when it can."""
     if not record or not record.get("session"):
         return "no review session of this PR was recorded"
-    if not presence.transcript(record["session"]):
+    if not health.transcript(record["session"]):
         return "Claude Code no longer has its session"
     if record.get("copy"):
         if not os.path.isdir(record["copy"]) \

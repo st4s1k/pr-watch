@@ -7,7 +7,7 @@ never your checkout), in a window of its own on PR Watch's tmux server, the open
 (bin/devtell.py's words), named with the story's label ("UPL-018 · Auto-fix": bin/ticketlabels.py), else its
 key. It is yours from then on, as one you open: it debates the findings with the review, fixes and pushes per
 Auto-fix's rules, and being the first on the ticket it becomes the ticket's session (its window's name is not a
-review's: bin/presence.py counts it as yours). A session you open on the ticket is used instead; Auto-fix off starts
+review's: bin/health/ counts it as yours). A session you open on the ticket is used instead; Auto-fix off starts
 nothing.
 
 The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal. A start that cannot be made
@@ -58,7 +58,7 @@ from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "devstarts.json"                                # in the state folder
-PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (presence.TMUX_PREFIX)
+PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (health.TMUX_PREFIX)
 AT_ONCE = 3                                            # sessions Auto-fix started that run at once
 AGAIN = timedelta(minutes=10)                          # a start that failed is tried again
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)

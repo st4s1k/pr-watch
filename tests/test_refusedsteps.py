@@ -195,7 +195,7 @@ class SpecPages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = refused_log(folder, steps)
             record = {"session": SESSION, "repo": "auth", "pr": 225}
-            with mock.patch.object(refusals.presence, "transcript", return_value=path), \
+            with mock.patch.object(refusals.health, "transcript", return_value=path), \
                     mock.patch.object(refusals.prwatch, "report") as report:
                 refusals.told(self.CONFIG, record, "background review", dict(API, name="auth", repo="acme/auth"))
         named = [f"WebFetch {self.PAGE}", "WebSearch OpenAPI 3.0 Authorization header parameter"]
@@ -220,7 +220,7 @@ class KeptOff(unittest.TestCase):
         record = {"session": SESSION, "repo": "api", "pr": 199, "private": True}
         with tempfile.TemporaryDirectory() as folder:
             path = refused_log(folder, [("Bash", {"command": command}) for command in commands])
-            with mock.patch.object(refusals.presence, "transcript", return_value=path), \
+            with mock.patch.object(refusals.health, "transcript", return_value=path), \
                     mock.patch.object(refusals.prwatch, "report") as report:
                 background.refused(config, record)
         return {call.kwargs["detail"]: (call.args[1], call.kwargs["fix_hint"]) for call in report.call_args_list}

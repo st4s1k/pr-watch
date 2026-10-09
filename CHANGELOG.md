@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Health is a plugin: its checks and the list of Claude Code sessions in one folder
+- **Changed** Nothing changes for you. The health check, Claude Code's login check and the list of Claude Code
+  sessions now live in one folder, `bin/health/`. It has its own api, README and tests.
+- **Changed** The watcher's start while paused moved to `bin/pausedstart.py`. `outside()`, which runs another
+  program and never fails for it, moved from `bin/prwatch.py` to `bin/core/commands.py`.
+- **Changed** Health's api is typed. Its own tests fail a function without types and run pyright, a Python type
+  checker, on its modules. pyright runs on this Mac only and never ships.
+- **Changed** Health's tests need no install and no Chrome. They were not timed, because builders run no tests. The
+  pyright check alone took about 1 s.
+
 ### The conflict comment ends with its suggestions
 
 - **Changed** The comment that suggests how to fix a PR's conflicts with main now ends with the suggestions. Its last

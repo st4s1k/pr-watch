@@ -5,10 +5,10 @@
   "gh_runs": 8,
   "lines": {
     "app/PRWatch.swift": 1094,
-    "bin/background.py": 2277,
+    "bin/background.py": 2276,
     "bin/conflicts.py": 421,
     "bin/pr-watchd.py": 670,
-    "bin/prwatch.py": 2236,
+    "bin/prwatch.py": 2220,
     "bin/refs.py": 467,
     "bin/review-status.py": 506,
     "bin/setup.py": 1582,

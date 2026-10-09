@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """The Claude session that runs a pr-watch command (claim, ack, not-mine, reply): found by its process, never by a
 name. The nearest ancestor of this process with a session file of its own (~/.claude/sessions/<pid>.json) runs it, and
-its session id names it; the newest process of that id gives its name, folder and socket (bin/presence.py). Else the
+its session id names it; the newest process of that id gives its name, folder and socket (bin/health/). Else the
 id Claude Code gives a command's environment (CLAUDE_CODE_SESSION_ID); else None: a terminal.
 
 Why: the maintainer (2026-10-08) saw a reply shown as one session's that another session in the same folder had sent:
@@ -13,7 +13,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 
 DEPTH = 32                                             # ancestors looked at, at most
@@ -42,7 +42,7 @@ def ancestors(pid, table):
 def session_id(environ=None, table=None, folder=None):
     """The id of the session that runs this process, or None."""
     for pid in ancestors(os.getpid(), parents() if table is None else table):
-        found = presence.of_pid(pid, folder)
+        found = health.of_pid(pid, folder)
         if found:
             return found
     return (os.environ if environ is None else environ).get("CLAUDE_CODE_SESSION_ID") or None
@@ -50,10 +50,10 @@ def session_id(environ=None, table=None, folder=None):
 
 def who(found=None, environ=None, table=None):
     """{session, name, pid, cwd, socket} of the session that runs this command, or None (a terminal). found:
-    presence.sessions(), read when not given."""
+    health.sessions(), read when not given."""
     session = session_id(environ, table)
     if not session:
         return None
-    row = presence.newest(session, presence.sessions() if found is None else found) or {}
-    return {"session": session, "name": row.get("name") or presence.named(session) or "an unnamed session",
+    row = health.newest(session, health.sessions() if found is None else found) or {}
+    return {"session": session, "name": row.get("name") or health.named(session) or "an unnamed session",
             "pid": row.get("pid"), "cwd": row.get("cwd"), "socket": row.get("socket")}

@@ -1,5 +1,5 @@
 """What one session's own Claude Code log says (<claude config>/projects/<folder>/<session id>.jsonl,
-presence.transcript()), read in code: the steps Claude Code refused (refused_steps(), for the Errors panel), how
+health.transcript()), read in code: the steps Claude Code refused (refused_steps(), for the Errors panel), how
 many actions it took and how much of your Claude usage it used (tally(), for the Sessions sheet), and the question its
 last words ask (question(): a review that asked in its own window, which nobody reads, for the My PRs card).
 

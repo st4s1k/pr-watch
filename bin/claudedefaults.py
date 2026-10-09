@@ -4,7 +4,7 @@ own_name(); "Default (Claude Code's)" when PR Watch cannot tell). Read only, nev
 
 Each as Claude Code picks it: its env variable first (settings.json's "env", then this process's), then settings.json.
 The model: ANTHROPIC_MODEL, else `model`, else the one a background session of PR Watch ran with (sessions.log,
-bin/sessionhistory.py; the "model" of its transcript's answers, bin/presence.py transcript()), the latest of TOLD_BY's
+bin/sessionhistory.py; the "model" of its transcript's answers, bin/health/ transcript()), the latest of TOLD_BY's
 first kind that has one, trying LATEST of each: a session on Claude Code's own model ran on the default itself; one on
 Opus, PR Watch's choice for every kind but the trial, runs the Opus this Claude Code has; one on Sonnet, the trial's,
 says nothing of it. The effort: CLAUDE_CODE_EFFORT_LEVEL, else `effortLevel`. Only text counts.
@@ -19,7 +19,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import reviewmodels  # noqa: E402
 import sessionhistory  # noqa: E402
 
@@ -32,7 +32,7 @@ MODEL_ID = re.compile(r"(?:[\w.-]+\.)?claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d
 def settings():
     """Claude Code's settings.json; {} when it is missing, not JSON or not an object."""
     try:
-        with open(os.path.join(presence.claude_dir(), "settings.json")) as source:
+        with open(os.path.join(health.claude_dir(), "settings.json")) as source:
             found = json.load(source)
     except (OSError, ValueError):
         return {}
@@ -61,7 +61,7 @@ def name(model):
 
 def ran_with(session):
     """The model of a session's first answer in its transcript; "" when there is none to read."""
-    path = presence.transcript(session) if session else None
+    path = health.transcript(session) if session else None
     try:
         with open(path or "", errors="replace") as log:
             for line in log:

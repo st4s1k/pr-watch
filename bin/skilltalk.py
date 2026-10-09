@@ -19,8 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import devsession  # noqa: E402
+from health import api as health  # noqa: E402
 import messenger  # noqa: E402
-import presence  # noqa: E402
 import prwatch  # noqa: E402
 import skillauthor  # noqa: E402
 import skillclash  # noqa: E402
@@ -44,7 +44,7 @@ BODY = ("{what}\n\nWhere the update's copy and yours differ (\"-\" the update's 
 
 
 def follow(config, now=None, sessions=None, send=None):
-    """Each clash not settled, one step on (sessions: presence.sessions(), send: messenger.send, both for the tests).
+    """Each clash not settled, one step on (sessions: health.sessions(), send: messenger.send, both for the tests).
     Never raises: a clash that fails is one actions.log line, the others go on, and the next start tries it again."""
     now = now or prwatch.clock()
     for key, clash in sorted(skillclash.read(config).items()):
@@ -77,7 +77,7 @@ def step(config, clash, now, sessions, send, keep):
 def live(edited, sessions):
     """The session that made the edit as the messenger takes it ({name, session, cwd}), when it runs and takes
     messages; else None."""
-    found = presence.sessions() if sessions is None else sessions
+    found = health.sessions() if sessions is None else sessions
     one = next((one for one in devsession.yours(found) if one["session"] == edited["session"] and one.get("messaging")),
                None)
     return {"name": one["name"] or one["session"], "session": one["session"], "cwd": one["cwd"]} if one else None

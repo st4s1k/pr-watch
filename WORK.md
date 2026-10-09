@@ -50,9 +50,6 @@ Next bug: none: the Bugs list is empty.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **An opened card at the end of My PRs keeps space under it, and its bottom bar has air.** *(S · bug)* On 2026-10-09 the maintainer: "that missing padding at the bottom bothers me" (specs/card-bottom-pad-1.png, -2.png). Two causes in ui/minerow/minerow.css: `.band.mine` has `padding: 18px 0 0` and is no block formatting context, so the last opened card's `margin: 10px` collapses out through the band's bottom and the band's surface ends at the card's border; and `.card.minecard.open` has `padding: 8px 0 10px`, so the Auto-fix / Auto-push / Review now bar sits 10 px over the card's edge while the sides have 14 px. Expected: the band keeps the card's 10 px under its last opened card (`display: flow-root` on `.band.mine`, or the same space as padding; a folded last row unchanged), and the opened card's bottom padding is 14 px, as its sides. Check in a shot: the last card opened, folded, and the merged list last.
-   Spec: specs/card-bottom-pad-1.png, specs/card-bottom-pad-2.png
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

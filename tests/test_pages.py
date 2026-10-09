@@ -870,9 +870,10 @@ class Pages(unittest.TestCase):
                          "no button on a card's title line")
         self.assertEqual(page.js("setMine(), ['mine-api-1', 'mine-api-6'].map(id => (s => [s.marginLeft, s.marginBottom, s.paddingBottom,"
                                  " s.borderLeftWidth, s.borderTopLeftRadius, s.boxShadow === 'none'])(getComputedStyle(document.getElementById(id))))"),
-                         [["10px", "10px", "10px", "0px", "10px", False], ["0px", "0px", "0px", "0px", "0px", True]],
+                         [["10px", "10px", "14px", "0px", "10px", False], ["0px", "0px", "0px", "0px", "0px", True]],
                          "an opened card on its own surface, 10 px in from the band, round, a faint edge (mockups/cardparts:"
-                         " .k-well); closed rows on the band's surface: no box, no coloured edge")
+                         " .k-well), its buttons 14 px over its edge as at its sides; closed rows on the band's surface: no"
+                         " box, no coloured edge")
         fill = "(e => getComputedStyle(e).backgroundColor)"
         self.assertEqual(page.js(f"setMine(), [{fill}(document.getElementById('mine-api-6')), {fill}(document.getElementById('mine-api-1'))"
                                  f" !== {fill}(document.querySelector('.band.mine')), {fill}(document.getElementById('mine-api-1')) !== 'rgba(0, 0, 0, 0)']"),
@@ -893,6 +894,14 @@ class Pages(unittest.TestCase):
                          ["top", "msay", "mparts", "cardbar"])
         self.assertEqual(page.js("document.querySelector('#mine-api-6 .mfacts').textContent"), "reviewed at "
                          + page.js("state.myPrs[0].head.slice(0, 7)") + ": nothing found")
+        under = ("(fold => { state.merged = Object.assign({}, state.merged, {mine: []}); if (fold) mineFold['api#6'].open = false;"
+                 " setMine(); const band = document.querySelector('.band.mine'), last = band.lastElementChild;"
+                 " return [last.id, Math.round(band.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom)]; })")
+        self.assertEqual(page.js(f"{under}(false)"), ["mine-api-6", 10],
+                         "the last card opened: the band keeps its 10 px under it (the margin ran out through the band's"
+                         " bottom, the maintainer 2026-10-09: \"that missing padding at the bottom bothers me\")")
+        self.assertEqual(page.js(f"{under}(true)"), ["mine-api-6", 0], "folded: the row ends the band, as before")
+        page.js("mineFold['api#6'].open = true; 0")
         self.assertFalse(page.js(f"{click}('#mine-api-1 .caret')"), "the › folds an open one")
         self.assertEqual(page.js("setMine(), document.querySelector('#mine-api-1 .caret').getAttribute('aria-expanded')"), "false")
         page.js("setMine(); document.querySelector('#mine-api-2 .title').addEventListener('click', e => e.preventDefault()); 0")

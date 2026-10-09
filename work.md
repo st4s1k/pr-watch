@@ -10,20 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A runner stopped after its item stays stopped when the runners restart on new files.** *(S · bug)* Pinned:
-   first. On 2026-10-09 at about 02:10 the bug and tools runners were stopped after their items (`run-queue.sh
-   stop-bugs`, `stop-tools`): the maintainer wanted only the build runner overnight. At 02:13 the tools runner merged
-   runner files and asked for the restart (toolsland.ts goesLive, restart.ts restart): both runners still had their
-   tmux sessions (finishing their item), so restart() marked them and restartWait() started them again; this repeated
-   after every tools ship. From 02:10 to 11:00 the bug runner started 13 items and the tools runner 8. The maintainer:
-   "they should've been, I wanted only build to work, but many things shipped since last night". Where:
-   runner/ts/restart.ts restart(). Expected: a runner whose STOP file (STOP, STOP-bugs, STOP-tools) is there before
-   the restart gets no restart mark: it ends after its item and stays stopped; the tools runner restarting itself the
-   same. The restart's line names both: "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs".
-   Tests (control.test.mjs): a runner with its STOP file before the restart is not marked and restartWait() never
-   starts it; one without is restarted as now.
-
-2. **A release that main moved under is cut again at once, and a failed release keeps its own log.** *(S · bug)* On
+1. **A release that main moved under is cut again at once, and a failed release keeps its own log.** *(S · bug)* On
    2026-10-09 the build runner pushed f1c17cc at 11:43 and cut v1.132.2 under the ship lock. At 11:45 a session in
    ../pr-watch pushed a DECISIONS commit (327a22c) straight to main, outside the lock. The cut took its pictures,
    then bin/release.sh's check "main did not move" stopped it at 11:46: "release v1.132.2 failed", and a doctor
@@ -35,7 +22,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    line names that file. Tests (release.test.mjs): a cut that fails once with main moved is cut again and released;
    one that fails with main still in place is not; a failed log survives the next cut of the same version.
 
-3. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
+2. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
    On 2026-10-09 the board drew In flight over Bugs in flight in the left column, and Queue beside Bugs in a row of
    their own under everything; the maintainer: "can you put build queue under the build in flight and bug queue under
    bug in flight", and "yes" to the mockup (~/Workspace/pr-watch-tools/mockups/queues-under-flight-140.txt, git-ignored; made from the live board at 140
@@ -47,7 +34,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    preview.txt redrawn. Tests: at 140 columns Queue's top is In flight's bottom and Bugs' top is Bugs in flight's
    bottom, both at the left column's width; narrow keeps that order.
 
-4. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
+3. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
    bug)* On 2026-10-09 the ticket board's session (ticketboard 0.28.4) found that a Client hit layer over a tall card
    scrolled partly out of view keeps its full height counted from the window's top: it reaches past the card's
    bottom by the rows scrolled away and takes the hover and clicks of what lies below (their Refresh button under a
@@ -548,3 +535,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   the wheel and the keys move by the number shown. The dropdown opens where it is, as the runner settings dropdowns do.
   A click on a card's title or edge still selects the list. The pick is kept when the board reloads. The board is
   version 1.15.0 and reloads by itself; nothing waits for a runner restart.
+- **A runner stopped after its item stays stopped when the runners restart on new files.** *(S · bug)* faf299c: A
+  restart on new runner files now leaves alone a runner you stopped after its item (its STOP, STOP-bugs or STOP-tools
+  file there first): it gets no restart mark, ends after its item and stays stopped; the tools runner restarting itself
+  the same. A stop, stop-bugs or stop-tools while a restart waits takes that runner's mark away too. The restart's line
+  names both, for example "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs", and the tools
+  runner's queue.log line carries it. When no runner is left to restart, the tools item goes Done at once instead of
+  waiting all night. Live at the runners' restart.

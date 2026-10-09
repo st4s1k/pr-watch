@@ -1,7 +1,8 @@
 """What a reviewing card says of a pass this Mac runs, read from the files its lock is made of, never from GitHub: the
 status file (bin/reviewsteps.py) and <status>.steps.json, which review-status.py keeps (bin/passloop.py starts it).
 While the pass runs: its step, detail and action count, the six steps each with its state and count, and what the
-review did (progress()); once it ended, the same steps folded to one line (reviewed()), until the next pass on the PR."""
+review did (progress()); once it ended, the same steps with every row and when it ran (reviewed()), until the next
+pass on the PR."""
 import json
 import os
 import sys
@@ -33,11 +34,11 @@ def counts(shown):
 
 
 def did(rows):
-    """"What the review did": [[step, what it did, why, ×]], each row checked (a file written by hand is not
-    trusted)."""
-    return [list(row) for row in rows if isinstance(row, list) and len(row) == 4
-            and all(isinstance(cell, str) for cell in row[:3]) and isinstance(row[3], int)] \
-        if isinstance(rows, list) else []
+    """"What the review did": [[step, what it did, why, ×]], a finished pass's with its kind after
+    (reviewactions.finished_did()), each row checked (a file written by hand is not trusted)."""
+    return [list(row) for row in rows if isinstance(row, list) and len(row) in (4, 5)
+            and all(isinstance(cell, str) for cell in row[:3] + row[4:]) and isinstance(row[3], int)
+            and not isinstance(row[3], bool)] if isinstance(rows, list) else []
 
 
 def steps(listed):
@@ -71,11 +72,15 @@ def progress(status):
                 changedAt=datetime.fromtimestamp(changed, timezone.utc).strftime(prwatch.STAMP))
 
 
-def reviewed(status):
-    """The finished steps of the PR's last pass here, {steps, title, did}, saved by review-status.py --final; None
-    without them (a pass stopped before its end, or none yet)."""
-    finished = saved(status).get("finished")
+def reviewed(status, record=None):
+    """The finished steps of the PR's last pass here, {steps, title, did}, saved by review-status.py --final, with
+    when it ran and what it read from its session's record (sessions.json or past.json): startedAt, endedAt (None
+    for an end not written), head (7 characters, or None); None without them (a pass stopped before its end, or none
+    yet)."""
+    finished, record = saved(status).get("finished"), record or {}
     listed = steps(finished.get("steps")) if isinstance(finished, dict) else []
     if not listed or not isinstance(finished.get("title"), str):
         return None
-    return {"steps": listed, "title": finished["title"], "did": did(finished.get("did"))}
+    return {"steps": listed, "title": finished["title"], "did": did(finished.get("did")),
+            "startedAt": record.get("startedAt"), "endedAt": record.get("passEndedAt"),
+            "head": str(record.get("head") or "")[:7] or None}

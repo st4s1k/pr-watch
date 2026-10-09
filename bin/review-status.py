@@ -73,8 +73,8 @@ import passloop  # noqa: E402
 import prwatch  # noqa: E402
 import reviewsteps  # noqa: E402
 from reviewsteps import REVIEW_STEPS, DONE, WORKING, coloured, plural  # noqa: E402
-from reviewactions import (MAX_ROWS, SessionLog, actions_fold, card_did, count_tool_calls, counts, fold,  # noqa: E402
-                           per_step)
+from reviewactions import (MAX_ROWS, SessionLog, actions_fold, card_did, count_tool_calls, counts,  # noqa: E402
+                           finished_did, fold, per_step)
 if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
 else:
@@ -361,7 +361,7 @@ def load_starts():
 def save_starts(starts, shown=None, finished=None):
     """`shown`: {step, actions, counts, did} the running lock shows now; the dashboard's reviewing card reads it, so the
     page and the lock count the same. `finished`: the card's steps once the pass ended (reviewsteps.finished_card(),
-    with "did"), kept until the next pass on the PR (start-pass, self-start)."""
+    with "did": every row, finished_did()), kept until the next pass on the PR (start-pass, self-start)."""
     try:                                    # whole or not at all: the dashboard reads it at each change
         with open(status + ".steps.json.tmp", "w") as out:
             json.dump(dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {}),
@@ -402,7 +402,7 @@ if final:
     body = final_body(moment, steps, began)
     if not dry_run:                                     # the card's finished steps, also with no lock to update
         save_starts(began, finished=dict(reviewsteps.finished_card(counts(steps), began, reviewsteps.skipped(status)),
-                                         did=card_did(steps)))
+                                         did=finished_did(steps)))
     if dry_run:
         print(body)
     elif no_lock:

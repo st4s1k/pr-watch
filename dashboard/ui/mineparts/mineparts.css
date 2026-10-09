@@ -13,9 +13,9 @@
   .mpbody .mergeline { font-size: inherit; }            /* Merge's words, muted (ui/mergeline/) */
   .mpbody .onecommit { font-size: inherit; }
   .mpnote { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }   /* what was sent, how a session claims it */
-  .mpbody > .csfold { font-size: inherit; }             /* the review's line: the steps fold and its facts */
-  .mpbody > .csfold > summary .csrest, .rvline { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
-  .rvline b, .mpbody > .csfold .csrest b { color: var(--text); font-weight: 600; }   /* "Review now reviews …" */
+  .mpbody > .csdone { font-size: inherit; }             /* the review's line: "✓ Reviewed in 6 min" and its facts */
+  .rvline { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
+  .rvline b, .mpbody > .csdone .csrest b { color: var(--text); font-weight: 600; }   /* "Review now reviews …" */
 
   @media (max-width: 560px) {                           /* a phone: each name a heading above its part */
     .mpart { grid-template-columns: minmax(0, 1fr); gap: 4px; }

@@ -65,6 +65,23 @@ class Steps(unittest.TestCase):
                                                                ("and 3 more", "…", 3)])
         self.assertEqual(reviewactions.actions_table(code, 15).splitlines()[0], "| What it did | Why | × |")
 
+    def test_a_finished_pass_keeps_every_row_in_the_order_they_ran(self):
+        """Item: "A finished review is one line on its card; "What it did" opens its steps in a panel": the panel shows
+        the picked step's every row in the order they ran, the app's bookkeeping rows never hidden, no "N more"."""
+        book = lambda what: (reviewactions.BOOK, what, reviewactions.BOOK_WHY)  # noqa: E731
+        code = [book("status"), *[("read", f"read {n}", "to see it") for n in range(40)], ("read", "read 3", "to see it"),
+                book("status")]
+        rows = reviewactions.finished_did({1: [book("start of pass")], 3: code})
+        self.assertEqual(rows[:2], [
+            ["Lock", "pr-watch bookkeeping: start of pass", reviewactions.BOOK_WHY, 1, reviewactions.BOOK],
+            ["Code", "pr-watch bookkeeping: status", reviewactions.BOOK_WHY, 2, reviewactions.BOOK]],
+            "each bookkeeping row where it first ran, its repeats merged, marked as bookkeeping")
+        self.assertEqual([row[1] for row in rows[2:]], [f"read {n}" for n in range(40)], "nothing cut, in the order they ran")
+        self.assertEqual((rows[5][3], rows[5][4]), (2, "read"), "a repeat merged where it first ran")
+        self.assertEqual(sum(row[3] for row in rows), 1 + len(code), "the × add up to the steps' counts")
+        self.assertEqual(len(reviewactions.card_did({3: code})), reviewactions.MAX_ROWS + 1,
+                         "the running card keeps the lock's rows: its live view stays as it is")
+
     def test_a_command_nothing_describes_is_no_row_on_the_card_and_not_counted(self):
         """The card's rows are the lock's: a command with no description and no known pattern (it said only "ran a
         command") is left out, as a refused call; a step left with none counts 0."""
@@ -154,6 +171,21 @@ class Card(unittest.TestCase):
         for saved in ({"shown": None}, {"shown": [3]}, {}):
             self.write("3 reading the code\n", saved)
             self.assertEqual(passcard.progress(self.status)["did"], [], saved)
+
+    def test_the_finished_steps_say_when_the_pass_ran_and_keep_each_rows_kind(self):
+        """Item: "A finished review is one line on its card": "✓ Reviewed in 6 min", and its panel's "review of <head> ·
+        <when> · <how long>", from the pass's session record; each saved row keeps its kind (bookkeeping is faint)."""
+        did = [["Lock", "pr-watch bookkeeping: claim", reviewactions.BOOK_WHY, 1, reviewactions.BOOK],
+               ["Code", "read `a.py`", "", 5, "read"], ["Code", "read", "", 2, 7], ["Code", "x", "", True]]
+        finished = dict(reviewsteps.finished_card({1: 1, 3: 5}, {3: 2}, SKIPS), did=did)
+        prwatch.write_json(self.status + ".steps.json", {"finished": finished})
+        record = {"startedAt": "2026-10-08T17:04:00Z", "passEndedAt": "2026-10-08T17:10:00Z", "head": "9c5502d1e2f3a4"}
+        done = passcard.reviewed(self.status, record)
+        self.assertEqual((done["startedAt"], done["endedAt"], done["head"]),
+                         ("2026-10-08T17:04:00Z", "2026-10-08T17:10:00Z", "9c5502d"))
+        self.assertEqual(done["did"], did[:2], "a kind that is no word, a count that is no number: left out")
+        self.assertEqual([passcard.reviewed(self.status)[key] for key in ("startedAt", "endedAt", "head")], [None] * 3,
+                         "no record: none known")
 
     def test_the_finished_steps_stay_until_the_next_pass_on_the_pr(self):
         status = passloop.status_path(self.config, "api", 7)

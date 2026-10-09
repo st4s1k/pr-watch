@@ -513,6 +513,8 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertEqual([step["actions"] for step in done["steps"]], [4, None, 5, 2, None, 4],
                          "the lock step's count too, from before the loop began")
         self.assertEqual(sum(row[3] for row in done["did"]), 15, "the rows add up to the pass's actions")
+        self.assertTrue(done["did"] and all(len(row) == 5 for row in done["did"]),
+                        "every row with its kind, for What it did's panel (reviewactions.finished_did())")
 
     def test_an_earlier_pass_in_the_same_session_is_not_counted(self):
         """A session a person opened may review one PR after another: step 1 begins after the last pass's end."""

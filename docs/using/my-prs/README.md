@@ -252,11 +252,13 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   command from its process, not from its folder, branch or name. Every message says how to claim and how to answer.
 - **Every message gets an answer, or turns red.** A session answers with one command: `pr-watch-ctl.sh ack api 199`
   (taking it: *"API-12 is on it · 3 min"*), `pr-watch-ctl.sh not-mine api 199 "<why>"` or a reply; only the
-  session told, or the ticket's own, may answer. No answer in 10 min: one reminder. In 20 min: the item says
-  *"Stuck 22 min: API-12 has not answered · nudged at 15:02"* in red, the card turns red (*"2 findings · stuck 22
-  min"*), with **Send to another session** (and **Open its window** for a session PR Watch started), and you get one
-  notification, by your notification settings. Each item gets these once; a finding marked or a check turned green
-  owes nothing. The same clock runs for the review: your session's question it has not answered.
+  session told, or the ticket's own, may answer. An ack with no id takes only what is still open; a finding already
+  settled keeps its answer. A teammate's comment told to it counts too, by its label (`c14701`), and its owner line
+  shows under the comment; the clock below runs for findings and checks only. No answer in 10 min: one reminder. In
+  20 min: the item says *"Stuck 22 min: API-12 has not answered · nudged at 15:02"* in red, the card turns red (*"2
+  findings · stuck 22 min"*), with **Send to another session** (and **Open its window** for a session PR Watch
+  started), and you get one notification, by your notification settings. Each item gets these once; a finding marked
+  or a check turned green owes nothing. The same clock runs for the review: your session's question it has not answered.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Under the first one, a select and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.

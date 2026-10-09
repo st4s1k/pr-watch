@@ -1,9 +1,9 @@
 """Review and dev sessions follow one protocol (bin/caller.py, bin/claims.py, bin/answers.py, bin/answerclock.py,
-bin/owners.py, bin/checktell.py, bin/claimwait.py): a session claims its PR, every message gets an answer or turns
-red, and every open item has an owner. The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody
-fixing it", "I don't see a robust communication protocol between review and dev sessions", then "ok" to the mockup
-mockups/session-protocol (4 states, 10 min nudge, 20 min red). No sandbox: temporary folders, a fake session list,
-a fake re-run and notifier, and the clock given."""
+bin/owners.py, bin/checktell.py, bin/claimwait.py, bin/teamcomments/ told.waiting()): a session claims its PR, every
+message gets an answer or turns red, and every open item has an owner. The maintainer (2026-10-08): "I see yellow and
+red, and I don't see anybody fixing it", "I don't see a robust communication protocol between review and dev
+sessions", then "ok" to the mockup mockups/session-protocol (4 states, 10 min nudge, 20 min red). No sandbox:
+temporary folders, a fake session list, a fake re-run and notifier, and the clock given."""
 import json
 import os
 import shutil
@@ -36,6 +36,7 @@ import threadreply  # noqa: E402
 import ticketroot  # noqa: E402
 import ticketsession  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 8, 14, 52, tzinfo=timezone.utc)
@@ -73,11 +74,34 @@ class Protocol(unittest.TestCase):
         self.review = {"head": "1" * 40, "branch": BRANCH, "findings": [
             {"id": "f1", "severity": "critical", "file": "src/retry.py", "problem": "The retry never stops."},
             {"id": "f2", "file": "src/db.py", "problem": "The connection leaks."}]}
+        self.keep_review()
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
+        self.found = [session("API-12", since="2026-10-08T14:40:00Z"), session("API-7", "/work/api-2")]
+
+    def keep_review(self):
         os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", 199)), exist_ok=True)
         with open(selfreview.record_path(self.config, "api", 199), "w") as out:
             json.dump(self.review, out)
-        myprs.put_auto_fix(self.config, "api", 199, True, "test")
-        self.found = [session("API-12", since="2026-10-08T14:40:00Z"), session("API-7", "/work/api-2")]
+
+    def settle_findings(self):
+        for finding in self.review["findings"]:
+            finding["mark"] = "done"                      # fixed and settled: the card shows them done
+        self.keep_review()
+
+    def comment(self, at):
+        """A teammate's new thread on the PR, c14701, read by the check and told to the session (bin/teamcarry.py)."""
+        said = {"id": 14701, "by": "lena", "at": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "mine": False,
+                "url": "https://github.com/acme/api/pull/199#discussion_r14701", "text": "Keep the old name here."}
+        os.makedirs(os.path.join(self.config["state_dir"], teamcomments.FOLDER), exist_ok=True)
+        with open(os.path.join(self.config["state_dir"], teamcomments.FOLDER, "read.json"), "w") as out:
+            json.dump({"api#199": {"threads": [{"id": "T1", "path": "src/retry.py", "line": 3, "outdated": False,
+                                                "url": said["url"], "by": "lena", "answered": False,
+                                                "resolved": False, "comments": [said]}]}}, out)
+        self.assertEqual([one["label"] for one in teamcomments.take(self.config["state_dir"], "api", 199)],
+                         ["c14701"])
+
+    def answers(self):
+        return thread.answers_of(thread.of(self.config["state_dir"], "api", 199))
 
     def look(self, folder):
         return {"/work/api": ("api", BRANCH), "/work/api-2": ("api", BRANCH)}.get(folder, (None, ""))
@@ -91,11 +115,12 @@ class Protocol(unittest.TestCase):
                                                           "at": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                                           "status": "delivered"}})
 
-    def owners(self, clock=None, line=None):
+    def owners(self, clock=None, line=None):                # as dashboard/threadcard.py asks
         entry = thread.of(self.config["state_dir"], "api", 199)
         return owners.of("api", self.review, entry, answerclock.of(self.config, "api", 199) if clock is None else clock,
                          line or {"state": "telling", "name": "API-12", "session": "id-API-12"},
-                         failing=checktell.failing_names(self.config, "api", 199))
+                         failing=checktell.failing_names(self.config, "api", 199),
+                         comments=teamcomments.waiting(self.config["state_dir"], "api", 199))
 
     # ---------- claim ----------
 
@@ -315,13 +340,59 @@ class Protocol(unittest.TestCase):
         self.assertEqual(self.owners(clock={})["check:test"]["kind"], "sent")
         failingchecks.change(self.config["state_dir"], "api", 199, {"failing": []})   # green
         self.review["findings"][0]["mark"] = "done"
-        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
-            json.dump(self.review, out)
+        self.keep_review()
         with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
             answerclock.due(self.config, T0 + 25 * MIN)
             notify.assert_not_called()
         self.assertEqual(answerclock.of(self.config, "api", 199), {})
         self.assertNotIn("check:test", self.owners(clock={}), "a green check has no owner line")
+
+    # ---------- a teammate's comment told ----------
+
+    def test_an_ack_with_no_id_takes_the_comment_told_and_leaves_settled_findings_alone(self):
+        """Item: "A session's ack names the comment it was told, not findings already fixed." On #194 (2026-10-09) a
+        session told f1, f2, then a teammate's comment an hour after both were settled, acked with no id: the ack named
+        f1, f2, never the comment, and the card looked stuck."""
+        self.told(["f1", "f2"])
+        self.assertEqual(answers.answer(self.config, "api", 199, thread.ACK, "", "", who("API-12"), T0 + MIN)[0], 0)
+        self.settle_findings()
+        settled = self.answers()
+        self.comment(T0 + 90 * MIN)
+        self.assertNotIn("c14701", self.owners(), "told, no answer yet: no owner line under it")
+        with mock.patch.object(answers.prwatch, "log_action") as logged:
+            code, said = answers.answer(self.config, "api", 199, thread.ACK, "", "", who("API-12"), T0 + 100 * MIN)
+        self.assertEqual((code, said), (0, "c14701: yours; the card says you are on it"))
+        self.assertEqual(logged.call_args[0][1], "api PR 199: API-12 said ack on c14701")
+        kept = self.answers()
+        self.assertEqual({one: kept[one] for one in ("f1", "f2")}, settled,
+                         "settled findings keep their answer and time")
+        self.assertEqual(kept["c14701"]["word"], thread.ACK)
+        self.assertEqual(self.owners()["c14701"], {"kind": "on it", "who": "API-12", "since": "2026-10-08T16:32:00Z",
+                                                   "comment": True},
+                         "the card says the session is on c14701, with none of the card's moves")
+
+    def test_an_ack_may_name_the_comment_told_by_its_label(self):
+        self.told(["f1"])
+        self.comment(T0 + 5 * MIN)
+        self.assertEqual(answers.known(self.config, "api", 199), ["f1", "f2", "c14701"])
+        code, said = answers.answer(self.config, "api", 199, thread.ACK, "c14701", "", who("API-12"), T0 + 6 * MIN)
+        self.assertEqual((code, said), (0, "c14701: yours; the card says you are on it"))
+        self.assertEqual(list(self.answers()), ["c14701"], "f1 and f2 untouched")
+
+    def test_an_ack_with_no_id_and_nothing_open_is_refused_and_lists_the_known_ids(self):
+        self.told(["f1", "f2"])
+        self.settle_findings()
+        self.comment(T0 + 5 * MIN)
+        teamcomments.say(self.config["state_dir"], "api#199", "T1", teamcomments.FIXED, "renamed it back", "",
+                         "2026-10-08T15:00:00Z", seen=14701)   # the session's word on it: no longer open
+        code, said = answers.answer(self.config, "api", 199, thread.ACK, "all", "", who("API-12"), T0 + 10 * MIN)
+        self.assertEqual((code, said), (1, "api #199: nothing open to answer; known: f1, f2"))
+        self.assertEqual(self.answers(), {}, "nothing written")
+        self.assertNotIn("c14701", self.owners(), "a comment the session said fixed shows its word, not an owner")
+        code, said = answers.answer(self.config, "api", 199, thread.NOT_MINE, "", "#199 is API-7's PR",
+                                    who("API-12"), T0 + 11 * MIN)
+        self.assertEqual(code, 0, "not-mine with nothing open still refuses the PR")
+        self.assertEqual(devtell.refused(devtell.of(self.config, "api", 199), "id-API-12")["ids"], ["f1", "f2"])
 
     # ---------- nobody claimed it ----------
 

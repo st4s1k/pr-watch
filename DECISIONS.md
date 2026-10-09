@@ -1880,6 +1880,10 @@ shipped is in `CHANGELOG.md`.
   Their texts are kept in pr-watch-tools/parked/move-outs/; queue-add.py ranks a move-out after every visible item.
   Why: the maintainer (2026-10-06): "yes reorder the queue, move-outs last", to get the polished product to colleagues
   fast, then "yes" to parking them until tests run again.
+- **Nothing posted on GitHub names the app.** A comment, review or status that PR Watch posts reads as yours: no
+  "pr-watch" or "PR Watch" line, no footer (the conflict comment's "_pr-watch, for head … on main …._" went). Hidden
+  markers (`<!-- pr-watch:… -->`) stay: they find the app's own comments again and never show.
+  Why: the maintainer (2026-10-09), on that footer: "don't mention pr-watch", "get rid of this line".
 - **The tests job's bugs come after every other bug.** An item "<test> fails on vX.Y.Z." sorts after the bugs people
   see, whatever its size (runner/groom.py rank()), so a bug report never waits behind a batch of failed tests.
   Why: the maintainer (2026-10-09), with 18 bugs ahead of a fresh report: "move test bugs to the bottom plz".

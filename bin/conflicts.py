@@ -353,7 +353,7 @@ def read_file(own, files):
 def comment_body(text, now):
     after = f" after {', '.join(now['after'])} merged" if now.get("after") else ""
     return "\n".join([MARKER, f"**Conflicts with main**{after}: suggestions to resolve them; the author decides.", "",
-                      text, "", f"_pr-watch, for head {now['head'][:7]} on main {now['main'][:7]}._"])
+                      text])                      # no footer naming the app (the maintainer, 2026-10-09)
 
 
 def end(config, repo, number, own, private, none=False):

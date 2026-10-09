@@ -167,10 +167,17 @@ class ReadsTheLocalWork(Base):
         ok, said = localreview.add(self.config, "api", 199, "src/db.py", 12, "Unused import.")
         self.assertFalse(ok)
         self.assertIn("src/db.py:12 is not a line the local work changed (4-5)", said)
-        ok, said = localreview.add(self.config, "api", 199, "src/db.py", 5, "Unused import.", "drop it")
+        state = self.config["state_dir"]                  # an earlier f3, fixed since: told, and a reply on it
+        thread.told(state, "api", 199, ["f3"], T0)
+        thread.say(state, "api", 199, thread.YOU, thread.REVIEW, ["f3"], "Fixed: f3, please read it", T0)
+        with mock.patch.object(localreview.prwatch, "clock", return_value=T0.replace(hour=10)):
+            ok, said = localreview.add(self.config, "api", 199, "src/db.py", 5, "Unused import.", "drop it")
         self.assertTrue(ok, said)
         added = self.finding("f3")
         self.assertEqual((added["line"], added["since"], added["mark"], added["local"]), (5, "new", "", True))
+        entry = thread.of(state, "api", 199)
+        self.assertEqual((thread.waiting(entry), "f3" in entry["told"], entry["raised"]),
+                         ({}, False, {"f3": "2026-10-04T10:30:00Z"}), "the new f3 owes nothing of the earlier one's")
 
     def test_nothing_left_but_fixed_locally_says_ready_to_push(self):
         self.fix_locally()

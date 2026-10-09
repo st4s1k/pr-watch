@@ -196,6 +196,8 @@ class Protocol(unittest.TestCase):
             answerclock.due(self.config, T0 + 10 * MIN)
             log = thread.of(self.config["state_dir"], "api", 199)["log"]
             self.assertEqual((log[-1]["kind"], log[-1]["to"], log[-1]["ids"]), (thread.NUDGE, thread.REVIEW, ["f2"]))
+            self.assertIn("since 14:52 (UTC)", log[-1]["text"])
+            self.assertIn("you (f2): why does it leak?", log[-1]["text"], "it quotes it: a new window never had it")
             answerclock.due(self.config, T0 + 20 * MIN)
             self.assertIn("the review has not answered f2", notify.call_args[0][1])
         self.assertEqual(self.owners()["f2"]["kind"], "review stuck")
@@ -208,6 +210,47 @@ class Protocol(unittest.TestCase):
             notify.assert_not_called()
         self.assertEqual([m for m in thread.of(self.config["state_dir"], "api", 199)["log"]
                           if m["kind"] == thread.NUDGE], [], "it answers once the pass ends")
+
+    def test_replies_on_earlier_findings_owe_nothing_on_a_new_reviews_findings_of_the_same_ids(self):
+        """Bug (PR 90, 2026-10-08): your session replied on f1 and f2, a pass fixed them all, and the next pass
+        numbered its new findings f1 and f2 again; the clock read the old replies as owed on them, nudged the review
+        five seconds later with no message text, and turned them red at once. An earlier f1 told and never answered
+        did the same on your side."""
+        state = self.config["state_dir"]
+        for ids, text in ((["f1"], "Fixed: f1, please read it"), (["f2"], "why does it leak?")):
+            thread.say(state, "api", 199, thread.YOU, thread.REVIEW, ids, text, T0)
+        self.told(["f1"], T0 + MIN)                       # told again, and not answered
+        self.review["findings"] = []                      # a pass fixed them all
+        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
+            json.dump(self.review, out)
+        later, head = T0 + 240 * MIN, "2" * 40
+        draft = {"head": head, "summary": "two new", "findings": [
+            {"file": "src/retry.py", "line": 4, "problem": "The retry has no delay."},
+            {"file": "src/db.py", "line": 9, "problem": "The pool is never closed."}]}
+        for path, value in ((selfreview.start_path(self.config, "api", 199), {"head": head, "branch": BRANCH}),
+                            (selfreview.draft_path(self.config, "api", 199), draft)):
+            with open(path, "w") as out:
+                json.dump(value, out)
+        with mock.patch.object(selfreview.prwatch, "clock", return_value=later):
+            code, said = selfreview.end(self.config, self.config["repos"][0], 199)
+        self.assertEqual(code, 0, said)
+        self.review = selfreview.read(self.config, "api", 199)
+        self.assertEqual([one["id"] for one in self.review["findings"]], ["f1", "f2"], "the ids used again")
+        nudges = lambda: [m for m in thread.of(state, "api", 199)["log"] if m["kind"] == thread.NUDGE]  # noqa: E731
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, later + timedelta(seconds=5))
+            answerclock.due(self.config, later + 25 * MIN)
+            notify.assert_not_called()
+        self.assertEqual((nudges(), thread.waiting(thread.of(state, "api", 199))), ([], {}), "nothing owed, no nudge")
+        self.assertEqual(answerclock.of(self.config, "api", 199), {}, "no red")
+        thread.say(state, "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Does the retry need a delay here?",
+                   later + MIN)
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule"):
+            answerclock.due(self.config, later + 11 * MIN)
+        self.assertEqual([m["ids"] for m in nudges()], [["f1"]], "a reply on the new f1 is owed")
+        self.assertIn("since 18:53 (UTC)", nudges()[0]["text"])
+        self.assertIn("you (f1): Does the retry need a delay here?", nudges()[0]["text"])
+        self.assertNotIn("please read it", nudges()[0]["text"], "never the reply about the earlier f1")
 
     def test_a_session_you_stopped_telling_owes_nothing(self):
         self.told(["f1", "f2"])

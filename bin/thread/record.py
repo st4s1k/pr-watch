@@ -6,6 +6,7 @@ writes it at its end, and what an older version kept reads on.
     {"<repo>#<PR>": {"log": [message, …], "given": {"review": n, "you": n}, "giving": when a run took it,
                      "told": {finding id: when it went to your session}, "folders": [folder, …],
                      "nobody": why the review does not have your session's last messages,
+                     "raised": {finding id: when a review raised a new finding with an id a reply named before},
                      "askedAgain": when the questions a closed window of the review owed went to it again,
                      "endedByYou": when you ended a window of the review that owed your session an answer}}
 
@@ -101,11 +102,11 @@ def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who
 
 
 def asker(entry, ids):
-    """The session id kept on your side's last reply that names one of `ids`: the review's answer goes back to it.
+    """The session id kept on your side's last reply about one of `ids`: the review's answer goes back to it.
     None when that reply came from a session not known, or there is none."""
     last = None
     for message in entry.get("log") or []:
-        if message.get("kind") == REPLY and message.get("from") == YOU and set(message.get("ids") or []) & set(ids):
+        if message.get("kind") == REPLY and message.get("from") == YOU and set(about(entry, message)) & set(ids):
             last = message
     return (last or {}).get("session") or None
 
@@ -128,13 +129,20 @@ def threads(entry):
     return found
 
 
+def about(entry, message):
+    """The ids a reply is about: those of the findings that have them now, not of an earlier finding whose id a review
+    raised again since (reviewed())."""
+    raised = entry.get("raised") or {}
+    return [one for one in message.get("ids") or [] if message.get("at", "") >= raised.get(one, "")]
+
+
 def waiting(entry):
     """{finding id: since when}: the findings whose last reply is your session's and asks something, so it waits for
     the review's answer."""
     last = {}
     for message in entry.get("log") or []:
         if message.get("kind") == REPLY:
-            for one in message.get("ids") or []:
+            for one in about(entry, message):
                 last[one] = message
     return {one: message["at"] for one, message in last.items() if message.get("from") == YOU and asks(message["text"])}
 
@@ -145,7 +153,7 @@ def questions(entry, ids, upto=None):
     log, since = (entry.get("log") or [])[:upto], {str(one): [] for one in ids}
     for place, message in enumerate(log):
         if message.get("kind") == REPLY:
-            for one in set(message.get("ids") or []) & set(since):
+            for one in set(about(entry, message)) & set(since):
                 mine = message.get("from") == YOU and message.get("to") == REVIEW
                 since[one] = since[one] + [place] if mine else []
     return [log[place] for place in sorted({place for places in since.values() for place in places})]
@@ -192,6 +200,24 @@ def claim(state_dir, repo_name, number, now, again=AGAIN):
 
 def release(state_dir, repo_name, number):
     change(state_dir, repo_name, number, lambda entry: entry.pop("giving", None))
+
+
+def reviewed(state_dir, repo_name, number, findings, at):
+    """A review of the PR recorded `findings` at `at` (a stamp: its pass's end, or its add). It numbers new findings
+    on from the highest id it still has, so once f1 is fixed a new finding may be f1 again: what was said about the
+    earlier one is not owed on it. Its telling and your session's answer to it go (unanswered(), answers.py); one
+    whose id a reply named is raised again at `at`, and those replies were about the earlier finding (about())."""
+    new = {str(item.get("id")) for item in findings or [] if isinstance(item, dict) and item.get("since") == "new"}
+
+    def raise_again(entry):
+        for one in new:
+            for kept in ("told", "answers"):
+                (entry.get(kept) or {}).pop(one, None)
+        again = {one: at for one in new & set(threads(entry))}
+        if again:
+            entry.setdefault("raised", {}).update(again)
+    if new:
+        change(state_dir, repo_name, number, raise_again)
 
 
 def told(state_dir, repo_name, number, ids, at):

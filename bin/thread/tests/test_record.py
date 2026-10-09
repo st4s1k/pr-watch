@@ -61,6 +61,31 @@ class Record(unittest.TestCase):
         self.assertFalse(thread.asks("noted, ready to push"))
         self.assertTrue(thread.asks("Can you check the bound?"))
 
+    def test_a_reply_waits_only_on_the_finding_it_was_about_never_on_a_new_one_given_its_id(self):
+        """Bug (PR 90, 2026-10-08): once f1 to f3 were fixed, a new review numbered its findings from f1 again, and
+        your session's replies on the earlier ones made the new ones wait for the review's answer."""
+        self.say(thread.YOU, ["f1"], "Fixed: f1, please read it")
+        self.say(thread.YOU, ["f2", "f3"], "why is this a problem?", 1)
+        thread.told(self.state, "api", 199, ["f3", "f4"], self.now)
+        thread.answer(self.state, "api", 199, ["f4"], thread.NOT_MINE, "API-12", "id-API-12", self.now, "not mine")
+        later = (self.now + timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        thread.reviewed(self.state, "api", 199, [{"id": "f1", "since": "new"}, {"id": "f2", "since": "new"},
+                                                 {"id": "f3", "since": "earlier"}, {"id": "f4", "since": "new"}], later)
+        self.assertEqual(self.entry()["raised"], {"f1": later, "f2": later},
+                         "only a new finding whose id a reply named: f3 is the same finding, f4 had no reply")
+        self.assertEqual((sorted(self.entry()["told"]), self.entry()["answers"]), (["f3"], {}),
+                         "the earlier f4's telling and not-mine are not the new f4's")
+        self.assertEqual(sorted(thread.waiting(self.entry())), ["f3"])
+        self.assertEqual(thread.questions(self.entry(), ["f1", "f2"]), [], "nothing to ask the review again")
+        self.say(thread.YOU, ["f1"], "does the new one loop too?", 4 * 60 + 1)
+        self.assertEqual(sorted(thread.waiting(self.entry())), ["f1", "f3"], "a reply after it is about the new f1")
+        self.assertEqual([one["text"] for one in thread.questions(self.entry(), ["f1", "f2"])],
+                         ["does the new one loop too?"])
+        thread.reviewed(self.state, "api", 200, [{"id": "f1", "since": "new"}], later)
+        thread.reviewed(self.state, "api", 199, [{"id": "f1", "since": "earlier"}], "2099-01-01T00:00:00Z")
+        self.assertEqual((thread.of(self.state, "api", 200), self.entry()["raised"]["f1"]), ({}, later),
+                         "no thread started for a PR with no reply, and a finding still there is no new one")
+
     def test_the_questions_behind_an_answer_owed_are_your_sessions_since_the_reviews_last_answer(self):
         self.say(thread.YOU, ["f1"], "why?")
         self.say(thread.REVIEW, ["f1"], "because", 1)

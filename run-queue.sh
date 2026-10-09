@@ -61,7 +61,8 @@
 # "when connection reappears resume", "resumed automatically if healthcheck is green", "operations that don't require
 # claude let them finish"): no Claude session starts while PAUSED exists (the dev board's Pause) or the health check
 # (runner/health.py: GitHub, Claude's servers, Claude's login; health.json, kept by tmux pr-watch-health) is red; a
-# session the network or a Pause cut off goes on in the same session once it is green (or at Resume). Suites, parse
+# session the network or a Pause cut off goes on in the same session once it is green (or at Resume), and so does one
+# whose background task claude -p stopped (told to run it in the foreground; runner/ts/session.ts). Suites, parse
 # checks and git steps go on; a push waits for GitHub as before; a pause the maintainer pressed waits for Resume.
 # The errors loop (tmux pr-watch-errors; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
 # orchestrator"): every 2 min, unless paused or the health check is red, PR Watch's new error records

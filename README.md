@@ -171,8 +171,10 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 ## The queue runner
 
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
-the usage gate; a fresh headless session builds and commits the first item in ../pr-watch-dev (prompt:
-`runner/prompt.md`) and ends with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
+the usage gate; what ../pr-watch-dev has uncommitted goes on a branch `stopped/pr-watch-dev-<time>` ("kept what
+pr-watch-dev had uncommitted: branch ..." in queue.log; found 2026-10-09: an earlier build's leftovers stop the next
+one), then a fresh headless session builds and commits the first item there (prompt: `runner/prompt.md`) and ends
+with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
 shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds; each file from a temp file, its parser
 killed after 60 s, `runner/ts/parsefile.mjs`: a file that timed out is checked once more, a second timeout stops the
 ship with "the parse check timed out on <file>" and no fix session); when the item changed README.md or docs/, PR
@@ -364,7 +366,10 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   Claude's servers and Claude's login (`state/health.json`, every 30 s from tmux `pr-watch-health`); while it is red,
   or while `state/PAUSED` exists (the dev board's Pause, `run-queue.sh pause`; `resume` ends it), no Claude session starts; a
   session the network or a Pause cut off goes on in the same session (`claude --resume`, its id from `runner/live.py`)
-  once it is green. Suites, parse checks and git steps go on; Pause lets a running suite finish and starts no new one.
+  once it is green. So does one that ended while its background task still ran: `claude -p` stops that task 10 min
+  after the last turn ("Background tasks still running" in its .err), and the session is told to run it again in the
+  foreground (found 2026-10-09: a build's review agent stopped so, no READY line, the runner stopped). Suites, parse
+  checks and git steps go on; Pause lets a running suite finish and starts no new one.
 - Each runner pauses on its own (2026-10-09, the maintainer: "I wish I could choose which runners to leave going
   overnight", "pause not stop"): an In flight card's Pause (`run-queue.sh pause queue|bugs|tools`, `resume <runner>`)
   writes `state/PAUSED-<runner>`; only that runner's Claude session ends (its pid's `.how` names its runner), it starts

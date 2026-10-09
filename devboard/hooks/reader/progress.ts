@@ -30,7 +30,7 @@ import { parse, suiteMinutes } from './testsjob.ts'
 import { tools } from './tools.ts'
 import { MOST } from './tries.ts'
 import { held, lanePauses, usage } from './usage.ts'
-import type { PauseLane } from './watchlanes.ts'
+import { QUEUE_RUNS, type PauseLane } from './watchlanes.ts'
 
 export type Options = {
   json: boolean                                     // what only the board shows too
@@ -94,7 +94,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const test = await testing(io, mine, durations)
   const build = await building(io, items, table, people.own, tree, false, trees.tools)
   const tested = test ? (await out(io, 'git', '-C', f.test, 'rev-parse', 'HEAD')).slice(0, 7) : ''
-  const running = procs(table, /run-queue.sh (loop|push|ship|fix)/).some((p) => !tree.has(p.pid))   // a hand push or ship runs too
+  const running = procs(table, new RegExp(QUEUE_RUNS)).some((p) => !tree.has(p.pid))   // a hand push or ship runs too
   const restarting = await planned(io, 'pr-watch-queue')    // run-queue.sh restart: stops after its item, starts at once
   const last = items[items.length - 1] || ''
   const data: BoardData = {

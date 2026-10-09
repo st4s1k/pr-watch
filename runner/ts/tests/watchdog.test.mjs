@@ -14,6 +14,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { HAND } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { doctorPrompt } from '../doctor.ts'
 import { lookOnce, watch } from '../watchdog.ts'
 import { ago, NOW, proc, step, watchWorld } from './watchkit.mjs'
@@ -209,7 +210,7 @@ test('the same commit hanging again in a new ship gets a doctor again', async ()
 test('a step run by hand (a push, a ship, a fix, a park) holds the doctor back until it ends', async () => {
   const w = watchWorld({ results: [{ result: 'READY - doctor · ok' }], stopAt: 5 })
   w.running = (pattern) => {
-    assert.equal(pattern, 'run-queue.sh (push|ship|fix|park)')
+    assert.equal(pattern, HAND)
     return w.looks < 3                              // the hand step ends after two looks
   }
   await watching(w, () => {

@@ -45,8 +45,10 @@ and never start anything with run_in_background.
    words that wrap. Shoot again until the two match. That picture goes in the commit; ship.py refuses the item
    without one. An item that says "Nothing visible yet" has no part to shoot: it needs no picture.
 4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
-   the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool. For a look item, give it
-   the built shot, the mockup's picture and the side-by-side picture; any difference it can see fails the review.
+   the house rules. Start it with run_in_background false and wait for its answer: claude -p stops what still runs
+   10 min after your last turn (2026-10-09: a build lost its review so, and ended with no READY line). Fix what it
+   finds that is real (at most two rounds). No Workflow tool. For a look item, give it the built shot, the mockup's
+   picture and the side-by-side picture; any difference it can see fails the review.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
    (in its chapter, in page order; before the chapters ship: first list if it is everyday, else More), one it
    removes loses its stop, one it renames or changes gets new words; the tour's page test passes. A stop is a

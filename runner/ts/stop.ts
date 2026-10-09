@@ -17,7 +17,7 @@ import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { PAUSE_LANES, pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, STOP, TESTS, TOOLS, WATCHDOG,
   type ControlWorld } from './control.ts'
-import { nameOf } from './names.ts'
+import { keep, STOPPED_BY_YOU, type KeepWorld } from './keep.ts'
 import { stopsNow } from './waits.ts'
 
 export const LOOK = 5                               // seconds between two looks while the end waits
@@ -30,13 +30,11 @@ export const LOOPS: [string, string][] = [[QUEUE, 'the runner'], [BUGS, 'the bug
 const LOCKS = [['.ship.lock', 'a push or release'], ['.tools-land.lock', 'a tools merge']]
 export const BUILDS = ['pr-watch-dev', 'pr-watch-bugs', 'pr-watch-fix', 'pr-watch-bugfix']   // under ~/Workspace
 
-export type StopWorld = ControlWorld & {
+export type StopWorld = ControlWorld & Pick<KeepWorld, 'keepWork'> & {
   workspace: string                                 // ~/Workspace
   alive(pid: string): boolean
   takeSessions(): string[]                          // the runners' Claude sessions still alive (sessions/*.pid: a
   // "claude -p" that started before its file was written), each pid file gone
-  keepWork(dir: string, name: string): { branch: string; ok: boolean } | null   // what a build left uncommitted in
-  // <dir>, on a new branch stopped/<name>-<time>, the folder left clean; null: nothing to keep
   saveQueue(base: string): void                     // inbox.ts's: that base pushed when it is one WORK.md-only commit
   testsOff(): void                                  // tests-job.json: off
   clearFlight(): void                               // runner/tools-flight.py clear
@@ -108,13 +106,6 @@ function endSessions(w: StopWorld) {
   }
 }
 
-// What a build left uncommitted in <dir> goes on a branch, said
-function keep(w: StopWorld, dir: string, name: string) {
-  const kept = w.keepWork(dir, name)
-  if (kept?.ok) w.say(`kept what ${nameOf(dir)} had uncommitted: branch ${kept.branch}`)
-  else if (kept) w.say(`could not keep what ${nameOf(dir)} had uncommitted (git -C ${dir} status)`)
-}
-
 // Every loop ends, then what is left of the runners' sessions; the queue items a killed build had taken and its work
 // are kept; the tests job and the tools' In flight say nothing runs
 export function endAll(w: StopWorld) {
@@ -126,8 +117,8 @@ export function endAll(w: StopWorld) {
     if (base) w.saveQueue(base)
     w.remove(mark)
   }
-  for (const d of BUILDS) keep(w, `${w.workspace}/${d}`, d)
-  keep(w, `${w.t}.wt/runner`, 'tools')
+  for (const d of BUILDS) keep(w, `${w.workspace}/${d}`, d, STOPPED_BY_YOU)
+  keep(w, `${w.t}.wt/runner`, 'tools', STOPPED_BY_YOU)
   w.testsOff()
   const flight = w.read('tools-flight.json')
   if (flight.includes('"by": "runner"') && /"stage": "(build|check)"/.test(flight)) w.clearFlight()   // the tools

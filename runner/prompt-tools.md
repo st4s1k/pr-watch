@@ -31,8 +31,9 @@ without --peek; never push, never add a remote, never merge into main.
 3. Run `devboard/check.sh --no-update` (the board's tests, the type check, the plugin check, the Python tests) in the
    foreground, and fix what fails, until it passes.
 4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on your diff: behaviour, edge
-   cases, a missing test, the house rules. Fix what it finds that is real (at most two rounds), then run the check
-   again. No Workflow tool.
+   cases, a missing test, the house rules. Start it with run_in_background false and wait for its answer: claude -p
+   stops what still runs 10 min after your last turn. Fix what it finds that is real (at most two rounds), then run
+   the check again. No Workflow tool.
 5. Commit everything as ONE commit on your branch, the worktree left clean: its subject your item's title; after a
    blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
    runners' restart"; the board reloads by itself). That paragraph becomes the item's line under work.md's Done, with

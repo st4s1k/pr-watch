@@ -3,7 +3,8 @@ the real world in buildworld.mjs): the inbox applied and the list sorted in one 
 main alone before the build (on the item being shipped, once that is on main), its inbox files moved to done only
 then; the item shipped beside the next pass (a node of its own) and STOP ending the loop once the ship ended; a commit
 shipped first (start <sha>); a build that did not finish leaving the queue change on main; an inbox file not applied
-said, an apply that failed whole said; the bug runner waiting for a bug; node failing midway stopping the runner, said.
+said, an apply that failed whole said; the bug runner waiting for a bug; node failing midway stopping the runner, said;
+what ../pr-watch-dev has uncommitted kept on a branch stopped/pr-watch-dev-<time> before the build, said.
 Each test runs the loop for one item: the fake claude presses STOP as it runs. The parts on made-up worlds:
 runner/ts/tests/buildloop.test.mjs and inbox.test.mjs. Everything in a temp HOME (test_shipping.ShipHome: a bare
 origin, a clone at ~/Workspace/pr-watch, a fake bin/release.sh), a fake claude and a fake usage.py; never the live
@@ -12,6 +13,7 @@ state/ or a real GitHub.
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
 import os
+import re
 import subprocess
 import unittest
 
@@ -19,7 +21,8 @@ from test_shipping import ShipHome
 from test_toolsrunner import git, task, write
 
 # The fake claude: $STOP_FILE pressed; one step of $PLAN a call ("build <file>": that file committed in ../pr-watch-dev
-# on the prompt's base, READY; "nothing": no result line); its call in $CALLS, with main's sha and $INBOX's files then
+# on the prompt's base, READY; "nothing": no result line); its call in $CALLS, with main's sha, $INBOX's files and what
+# ../pr-watch-dev had uncommitted then
 CLAUDE = r"""#!/usr/bin/python3
 import json, os, re, subprocess, sys
 os.environ.get("STOP_FILE") and open(os.environ["STOP_FILE"], "a").close()
@@ -31,7 +34,8 @@ def git(*a):
     return subprocess.run(["git", "-C", dev, *a], capture_output=True, text=True, check=True).stdout.strip()
 with open(os.environ["CALLS"], "a") as f:
     f.write(json.dumps({"cwd": os.getcwd(), "argv": sys.argv[1:], "main": git("ls-remote", "origin", "main").split()[0],
-                        "inbox": sorted(os.listdir(os.environ["INBOX"]))}) + "\n")
+                        "inbox": sorted(os.listdir(os.environ["INBOX"])), "dirty": git("status", "--porcelain")})
+            + "\n")
 step = lines[0] if lines else "nothing"
 result = None
 if step.startswith("build "):
@@ -99,6 +103,23 @@ class BuildLoop(ShipHome):
         with open(os.path.join(self.t, "state", ".queue-base")) as f:
             self.assertEqual(f.read().strip(), queued)
         self.assertFalse(os.path.exists(self.env["STOP_FILE"]))
+
+    def test_what_the_build_folder_has_uncommitted_goes_on_a_branch_before_the_build_said(self):
+        write(os.path.join(self.dev, "part5.py"), "left = 1\n")                       # an earlier build's leftovers
+        write(os.path.join(self.dev, "README.md"), "changed\n")
+        self.plan("build tool.py")
+        log = self.loop()
+        [call] = self.sessions()
+        self.assertEqual(call["dirty"], "")                                             # the build met a clean folder
+        [branch] = git(self.dev, "branch", "--list", "stopped/*", "--format=%(refname:short)").split()
+        self.assertRegex(branch, r"^stopped/pr-watch-dev-\d{8}-\d{6}$")
+        kept = f"kept what pr-watch-dev had uncommitted: branch {branch}\n"
+        self.assertRegex(log, SAID + re.escape(kept))
+        self.assertLess(log.index(kept), log.index("start: First item.\n"))             # said before the build
+        self.assertEqual(git(self.dev, "show", f"{branch}:part5.py"), "left = 1")
+        self.assertEqual(git(self.dev, "log", "-1", "--format=%s", branch),
+                         "Left by an earlier build: what the session left uncommitted")
+        self.assertEqual(git(self.dev, "rev-parse", f"{branch}^"), self.base)          # made at its HEAD
 
     def test_a_commit_to_ship_first_is_shipped_while_the_first_item_builds_on_it(self):
         first = self.commit({"a.py": "a = 1\n"})

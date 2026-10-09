@@ -16,7 +16,7 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import mine  # noqa: E402
@@ -54,7 +54,7 @@ class Base(unittest.TestCase):
              "fix": "for _ in range(3):", "mark": ""},
             {"id": "f2", "file": "src/db.py", "line": 9, "problem": "The connection leaks.",
              "fix": "with connect() as db:", "mark": ""}]})
-        autofix.put(self.config, "api", 199, True, "test")    # the PR's own Auto-fix, on its card
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")    # the PR's own Auto-fix, on its card
 
     def save(self, review):
         path = selfreview.record_path(self.config, "api", 199)
@@ -178,7 +178,7 @@ class Pick(Base):
 
     def test_with_the_pr_s_auto_fix_off_a_pick_still_goes_to_your_session(self):
         self.go_to_you()
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         ok, _ = mine.mark_finding(self.config, {"repo": "api", "pr": 199, "id": "f1", "mark": "pick:review"})
         self.assertTrue(ok)
         last = self.to_you()[-1]
@@ -189,7 +189,7 @@ class Pick(Base):
 
     def test_a_pick_alone_with_auto_fix_off_has_no_change_nothing_line(self):
         self.go_to_you()
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         mine.mark_finding(self.config, {"repo": "api", "pr": 199, "id": "f1", "mark": "pick:session"})
         text = devtell.carried("api", 199, "feature/retry", self.to_you(), False)
         self.assertIn("That is their say, also with Auto-fix off", text)

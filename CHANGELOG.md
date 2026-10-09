@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs becomes a plugin, part 1: the red line, the ticket's criteria, the text pass and Auto-fix
+- **Changed** Nothing changes for you. Four parts of My PRs now live in one folder, `bin/myprs/`. They are the red
+  line of a PR behind its base, the ticket's criteria, the short pass on a PR's text and each PR's Auto-fix.
+- **Changed** The folder has its own typed api, README and tests. pyright finds no fault in it. The private review's
+  record, its passes and the My PRs card move in the next three parts.
+- **Changed** The red line asks GitHub through `github.once` in `bin/core/github.py`: one try, as before. Its tests
+  need no install and no Chrome. They were not timed, because builders run no tests.
+
 ## v1.132.3 · 2026-10-09
 
 ### Settings' Groups show each group's whole name

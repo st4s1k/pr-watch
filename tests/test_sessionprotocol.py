@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import answerclock  # noqa: E402
 import answers  # noqa: E402
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import caller  # noqa: E402
 import checkpass  # noqa: E402
 import checktell  # noqa: E402
@@ -76,7 +76,7 @@ class Protocol(unittest.TestCase):
         os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", 199)), exist_ok=True)
         with open(selfreview.record_path(self.config, "api", 199), "w") as out:
             json.dump(self.review, out)
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         self.found = [session("API-12", since="2026-10-08T14:40:00Z"), session("API-7", "/work/api-2")]
 
     def look(self, folder):
@@ -386,7 +386,7 @@ class Protocol(unittest.TestCase):
         self.assertFalse(checktell.flaky("Infra: the runner died."))
         self.assertFalse(checktell.flaky("Slower since 4055370 (850 → 5090 ms) and never flaky: fix the query"),
                          "a timing test that climbs is never re-run")
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         ran = mock.Mock(return_value=(True, ""))
         self.assertEqual(checktell.found(self.config, self.config["repos"][0], 199, "abc1234",
                                          {"test": {"verdict": "Flaky.", "details": "x"}}, T0, rerun_it=ran), ([], False))

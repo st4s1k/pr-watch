@@ -18,7 +18,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import prwatch  # noqa: E402
 import selfcarry  # noqa: E402
-import selfdescribe  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
@@ -219,7 +219,7 @@ class SelfStart(Base):
         said, _ = self.start()
         self.assertIn(f"  f1 src/retry.py:4 open {whole}\n", said)
         self.assertIn(f"  f2 the PR description not relevant {whole}\n", said)
-        kept = selfdescribe.start_lines({"head": OLD, "findings": [code, text]}, PR, selfstart.finding_line)
+        kept = myprs.text_lines({"head": OLD, "findings": [code, text]}, PR, selfstart.finding_line)
         self.assertEqual(kept[-1], f"  f1 src/retry.py:4 open {whole}", "a short pass on the text lists them alike")
 
     def test_after_pr_watchs_rebase_its_own_line_says_what_to_read(self):

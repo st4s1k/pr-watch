@@ -18,7 +18,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
-import autofix  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
@@ -60,7 +60,7 @@ class Carry(unittest.TestCase):
             {"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": "for _ in range(3):"},
             {"id": "f2", "file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": ""}]}
         self.save_review()
-        autofix.put(self.config, "api", 199, True, "test")    # the PR's own Auto-fix, on its card
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")    # the PR's own Auto-fix, on its card
         self.found = [session("API-12")]
         self.sent = []
         self.answer = ("sent", "")
@@ -232,11 +232,11 @@ class Carry(unittest.TestCase):
     def test_turning_the_prs_auto_fix_on_sends_its_open_findings_also_to_a_session_told_before(self):
         """The card's switch on (dashboard/minethread.py): the open findings owed to the session on the branch, to fix,
         though a Send told it before; then each new message by itself."""
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         devtell.owe(self.config, "api", 199, ["f2"])          # a Send press while it was off
         self.run_once()
         self.assertIn("Auto-fix is off", self.sent[0][1])
-        autofix.put(self.config, "api", 199, True, "test")
+        myprs.put_auto_fix(self.config, "api", 199, True, "test")
         devtell.owe(self.config, "api", 199, ["f1", "f2"])    # what turning it on owes
         self.run_once(T0 + timedelta(minutes=1))
         self.assertIn("sent from its My PRs card, 2 findings of the private review at 1111111.", self.sent[1][1])
@@ -270,7 +270,7 @@ class Carry(unittest.TestCase):
                          "no branch known: nobody is on another one")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2)["others"], others,
                          "a session on the branch is told: the others are what Tell another session offers")
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
                          {"state": "off", "number": 199, "branch": BRANCH, "ticket": None},
                          "Auto-fix off: no note, so nobody named")
@@ -327,7 +327,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(len(self.sent), 2, "stopped: no result, no answer, no findings")
         self.assertNotIn("findings", devtell.of(self.config, "api", 199), "what was owed meanwhile is dropped")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped",
                          "Auto-fix off: still stopped, so its line offers Tell it again")
         self.assertEqual(devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12"),
@@ -391,7 +391,7 @@ class Carry(unittest.TestCase):
 
     def test_the_reviews_answer_reaches_your_session_also_with_auto_fix_off(self):
         """Off, nothing goes by itself; an answer to what your session asked is no "by itself"."""
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         devtell.owe(self.config, "api", 199, ["f1"])      # a Send press
         self.run_once()
         self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
@@ -466,7 +466,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(self.due(T0 + timedelta(minutes=1)), [("api", 199)], "a run of its own takes it")
 
     def test_an_answer_whose_send_failed_waits_for_tell_again(self):
-        autofix.put(self.config, "api", 199, False, "test")   # off: only the review's answers go
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")   # off: only the review's answers go
         self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
         self.answer = ("failed", "the messenger did not start")
         self.run_once()
@@ -551,7 +551,7 @@ class Carry(unittest.TestCase):
 
     def test_after_change_session_what_did_not_go_goes_to_the_session_picked(self):
         """The card says the message did not go: the session you pick there gets what waited, at the next look."""
-        autofix.put(self.config, "api", 199, False, "test")   # off: only the review's answers go
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")   # off: only the review's answers go
         self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
         self.answer = ("failed", "the messenger did not start")
         self.run_once()
@@ -565,7 +565,7 @@ class Carry(unittest.TestCase):
         self.assertIn("review (f1): it matters: the upload retries forever", self.sent[1][1], "nothing lost")
 
     def test_with_auto_fix_off_a_send_press_that_did_not_reach_its_session_goes_again(self):
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         devtell.owe(self.config, "api", 199, ["f1"])           # Send on f1
         self.answer = ("not reached", messenger.GONE)
         self.run_once()
@@ -580,7 +580,7 @@ class Carry(unittest.TestCase):
     def test_what_auto_fix_sent_and_did_not_reach_its_session_does_not_go_once_auto_fix_is_off(self):
         self.answer = ("not reached", messenger.GONE)
         self.run_once()                                   # the open findings, by Auto-fix
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.answer = ("sent", "")
         self.found = [dict(session("API-12"), pid=4242)]       # resumed in a new window
         self.due(T0 + timedelta(minutes=1))
@@ -646,7 +646,7 @@ class Carry(unittest.TestCase):
         self.assertIn("review (f2): it leaks", sent[1][1], "its send failed: the ticket's own gets it")
 
     def test_the_turn_starts_a_run_for_an_answer_going_back_also_with_nobody_on_the_ticket(self):
-        autofix.put(self.config, "api", 199, False, "test")
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.reply_from("API-7", "f1", "why?", T0)
         thread.given(self.config["state_dir"], "api", 199, thread.REVIEW, 1)   # the review has it
         self.review_answers("f1", "it loops", T0 + timedelta(minutes=1))
@@ -676,7 +676,7 @@ class Carry(unittest.TestCase):
         repos = [{"name": "api", "mine": [{"number": 200}]}, {"name": "web", "error": "HTTP 500", "mine": []}]
         self.assertEqual(threadcarry.forget(self.config, repos),
                          ["api#199: merged or closed, its threads with your session dropped"])
-        self.assertEqual((thread.read(self.config["state_dir"]), autofix.read(self.config), devtell.read(self.config)),
+        self.assertEqual((thread.read(self.config["state_dir"]), myprs.auto_fixes(self.config), devtell.read(self.config)),
                          ({}, {}, {}))
         self.assertEqual(threadcarry.forget(self.config, repos), [], "once")
 

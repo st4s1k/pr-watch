@@ -2,7 +2,7 @@
 """What pr-watch writes about the findings of a private review to the Claude session on your PR's branch
 (bin/devtell.py): each by its id, in the words of Copy as prompt (what is wrong and a suggested fix, never a step).
 The id lets your session answer one finding (bin/threadreply.py), and the card show the answer under it. The PR's own
-Auto-fix (bin/autofix.py) says what that session does with them, and whether pr-watch tells it by itself."""
+Auto-fix (bin/myprs/autofix.py) says what that session does with them, and whether pr-watch tells it by itself."""
 import os
 import sys
 
@@ -27,11 +27,6 @@ def ask(auto, push=False):
     """What your session does with the findings: Auto-fix off, list them; on, settle and stage each, and either leave
     the push to your user or (push: the PR's Auto-push on) push once with pr-watch's command."""
     return ASK[True] + ENDS[push] if auto else ASK[False]
-
-
-def auto_fix(config):
-    """auto_fix.on: off unless turned on. Off, pr-watch tells your sessions nothing by itself."""
-    return (config.get("auto_fix") or {}).get("on") is True
 
 
 def open_findings(review):

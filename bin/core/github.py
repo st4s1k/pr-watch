@@ -1,4 +1,4 @@
-"""GitHub: the one place PR Watch starts gh (gh_run), and what its failures mean (failure_kind).
+"""GitHub: the one place PR Watch starts gh (gh_run; once for a hint), and what its failures mean (failure_kind).
 
 A call that fails on the network is tried again; in a check of the watcher a host out of reach is given up on
 (OUT_OF_REACH). A plain REST read goes through the kept answers the top plugs in (KEPT: bin/ghreads.py, which needs
@@ -146,6 +146,12 @@ def backoff():
     return [first * 2 ** i * random.uniform(0.75, 1.25) for i in range(3)]
 
 
+def started(host, args, payload=None, timeout=120):
+    """One gh process against one host, finished, as it ended: no retry, no kept answer."""
+    return subprocess.run(["gh", *args], input=payload, capture_output=True, text=True, env=gh_env(host),
+                          timeout=timeout)
+
+
 def gh_run(host, args, payload=None, timeout=120):
     """Runs gh against one GitHub host and returns its finished process. A call that fails on the network
     (transient) is tried again after about 2, 4 and 8 s: a read always, a write only when it never reached GitHub
@@ -160,8 +166,7 @@ def gh_run(host, args, payload=None, timeout=120):
     write, read = is_write(args), KEPT(host, args) if KEPT else None
     while True:
         try:
-            result = subprocess.run(["gh", *(read.args if read else args)], input=payload, capture_output=True,
-                                    text=True, env=gh_env(host), timeout=max(1.0, deadline - time.monotonic()))
+            result = started(host, read.args if read else args, payload, max(1.0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:              # no answer in time: nothing is left for another try
             UNREACHED[host] = time.monotonic()
             failure = f"gh {' '.join(args[:2])}: timed out after {round(timeout)} s"
@@ -197,3 +202,12 @@ def gh(host, *args, payload=None, timeout=120):
 def gh_text(host, *args, timeout=30):
     """Runs gh against one host and returns its plain output (for --jq answers that are not JSON); gh_run's retries."""
     return gh_run(host, args, timeout=timeout).stdout.strip()
+
+
+def once(host, *args, timeout=10):
+    """One gh call, parsed JSON, for a hint the page can do without (the My PRs red line): one try, no kept answer,
+    and never a mark that the host is out of reach. Raises on any failure."""
+    done = started(host, args, timeout=timeout)
+    if done.returncode:
+        raise RuntimeError(one_line(done.stderr))
+    return json.loads(done.stdout)

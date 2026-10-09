@@ -1,8 +1,8 @@
 """`watch-prs.py self-start`: the start of a private review of your own PR (bin/selfreview.py), printed for its session:
-the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read; bin/selfcriteria.py: how
+the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read; bin/myprs/: how
 to fetch it and its parent, or the table of its criteria an earlier review made), what pr-watch's own
 rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
-and the range it reads; for a pass on the title and description alone (bin/selfdescribe.py), the new text in their
+and the range it reads; for a pass on the title and description alone (bin/myprs/textpass.py), the new text in their
 place. The head, the title-and-description hash, the branch, the title, "baseHead" (the base branch's commit it is
 read against), "ticket" (its key) or "noTicket", "pass" (full or recheck) and "textOnly" go into <pr>.start.json (a
 session's own: bin/threadread.py), which self-end records."""
@@ -16,8 +16,7 @@ import localreview  # noqa: E402
 import passfolder  # noqa: E402
 import passloop  # noqa: E402
 import reviewsteps  # noqa: E402
-import selfcriteria  # noqa: E402
-import selfdescribe  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
@@ -67,9 +66,10 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         print(f"refused: {what} is reviewed at {pr['headRefOid'][:7]} already, as it is now: nothing to record")
         return 3
     if text_only:
-        why = selfdescribe.refusal(old, pr)
+        why = myprs.text_refusal(old, pr)
         if why:
-            selfdescribe.instead(config, repo, number, pr, words)
+            import background                             # here: only a refused pass needs the queue
+            myprs.text_instead(background.queue, config, repo, number, pr, words)
             print(f"refused: {what}: {why}; it is queued")
             return 3
     os.makedirs(selfreview.folder(config, repo["name"]), exist_ok=True)
@@ -83,7 +83,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
         **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/pushcarry.py
         **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
-        **({selfdescribe.KEY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
+        **({myprs.TEXT_ONLY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
         **({} if text_only or who else {selfrecheck.KEY: kind}),   # self-end: its fullHead, or a recheck
         **(more or {})))
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
@@ -92,7 +92,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
     passfolder.say(config, repo, number, session, pr["headRefOid"])   # its files: the PR's, or not
     print(ticketkey.ticket_line(ticket))
-    for line in selfcriteria.start_lines(ticket, old, fetch=not (text_only or who), again=whole):   # one by one
+    for line in myprs.criteria_lines(ticket, old, fetch=not (text_only or who), again=whole):   # one by one
         print(line)
     for key in ("tickets_dir", "jira_site"):
         if config.get(key):
@@ -107,8 +107,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
               "problems); nothing of it goes to GitHub")
     findings, earlier = old.get("findings") or [], "earlier findings"
     if text_only:                                         # the new text and the code's findings, kept as they are
-        print("\n".join(selfdescribe.start_lines(old, pr, finding_line)))
-        findings, earlier = [item for item in findings if selfdescribe.is_text(item)], f"{earlier} about the text"
+        print("\n".join(myprs.text_lines(old, pr, finding_line)))
+        findings, earlier = [item for item in findings if myprs.is_text(item)], f"{earlier} about the text"
     else:
         for line in ([rebase[0]] if rebase else []) + said:   # what pr-watch's rebase changed; a recheck's range
             print(line)

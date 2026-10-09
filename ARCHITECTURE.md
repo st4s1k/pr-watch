@@ -14,7 +14,8 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
     watch-prs)         components)          setup, the ctl)
         \                  |                  /
          ---------------- features ---------------
-   errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · health · (the rest)
+   errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · health
+                     · myprs · (the rest)
                            |
          ----------------- core -------------------
           clock · commands · files · log · github · reviewbody · host · fakes
@@ -37,7 +38,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `commands.py` | another program's command (launchctl, ps, codesign …), `outside`: never raises for the program; 127 not there, 124 stopped | none yet: a test patches `commands.outside` (`prwatch.outside` for prwatch's callers) |
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`) | the kit's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
-| `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`), retries, a host out of reach, what a failure means | `fakes.GitHub` |
+| `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, a host out of reach, what a failure means | `fakes.GitHub` |
 | `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
@@ -65,7 +66,7 @@ PRs read too once the watcher's check moves (today each repo is read by `watch-p
 
 The services a feature uses, on the host: `clock()`, `config()`, `notify(config, text, …, critical=, at=)` (the rule
 every part keeps: nothing while shut down; with Notifications off or outside the working hours only a critical
-one), `github` (`gh`, `gh_text`), `log(state_dir, line)`, and `report(…)` / `recovered(…)` (the errors point).
+one), `github` (`gh`, `gh_text`, `once`), `log(state_dir, line)`, and `report(…)` / `recovered(…)` (the errors point).
 
 ## A feature
 
@@ -124,8 +125,9 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`) is used
-through its api alone.
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`); one that hooks nothing (`thread`,
+`settle`, `fixpush`, `failingchecks`, `health`, `myprs`) is used through its api alone.
 
 Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates (health moved
-first: `bin/health/`); then the watcher, `server.py`'s routes and `index.html` per feature. Every step: no visible change.
+first: `bin/health/`; my PRs moves in parts into `bin/myprs/`); then the watcher, `server.py`'s routes and `index.html`
+per feature. Every step: no visible change.

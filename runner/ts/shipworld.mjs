@@ -10,6 +10,7 @@ import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
+import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { sleep } from './waitsworld.mjs'
@@ -30,7 +31,6 @@ export function shipWorld(f, end = '') {
   const rel = join(f.w, 'pr-watch-release')
   const park = join(f.w, 'pr-watch-park' + (f.lane ? `-${f.lane}` : ''))
   const lock = join(f.s, '.ship.lock')
-  const releaseLog = (version) => join(f.t, 'sessions', `release-${version}.log`)
   const cl = drivers(f.t)
   // <dir> a clean worktree of ../pr-watch at <sha>; what was left changed there dropped (the runner's own folder)
   const at = (dir, sha) => (isDir(dir)
@@ -94,14 +94,12 @@ export function shipWorld(f, end = '') {
     mainHead: () => out(f.repo, 'rev-parse', 'origin/main'),
     newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
     changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
-    releaseLog,
-    cut: (version) => {                              // release.sh's tests: only that its head is the one cut (the
-      quietGit(rel, 'fetch', '-q', 'origin')        // tests job tests each release)
-      if (ok(rel, 'checkout', '-q', '-B', 'release-cut', 'origin/main')) ok(rel, 'branch', '-q', '--set-upstream-to=origin/main')
-      const head = out(rel, 'rev-parse', 'HEAD')
-      return runInto(releaseLog(version), 'bin/release.sh', [version],
-        { cwd: rel, env: ownEnv({ RELEASE_TESTS: `test "$(git rev-parse HEAD)" = ${head}` }) }).status === 0
+    cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha>
+      if (ok(rel, 'checkout', '-q', '-B', 'release-cut', sha)) ok(rel, 'branch', '-q', '--set-upstream-to=origin/main')
+      return runInto(releaseLog(f.t, version), 'bin/release.sh', [version],   // (the tests job tests each release)
+        { cwd: rel, env: ownEnv({ RELEASE_TESTS: `test "$(git rev-parse HEAD)" = ${sha}` }) }).status === 0
     },
+    keepFailed: (version) => keepFailed(releaseLog(f.t, version)),
     // the park
     subject: (sha) => out(f.repo, 'log', '-1', '--format=%s', sha),
     parkTree: () => at(park, 'origin/main'),

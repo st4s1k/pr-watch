@@ -173,8 +173,11 @@ the usage gate; a fresh headless session builds and commits the first item in ..
 shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds; each file from a temp file, its parser
 killed after 60 s, `runner/ts/parsefile.mjs`: a file that timed out is checked once more, a second timeout stops the
 ship with "the parse check timed out on <file>" and no fix session), pushes and releases (minor with an **Added**,
-else patch): shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the maintainer, 2026-10-06:
-"tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
+else patch; a cut that another push moved main under is cut again at the new head, 3 times at most, "main moved
+during the cut: cut again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-failed-<HHMM>.log`,
+named in its "failed" line): shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the
+maintainer, 2026-10-06: "tests can be a separate parallel job on the release tag or something, and you can add
+bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
 are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
 item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;

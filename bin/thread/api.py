@@ -16,6 +16,7 @@ asker, questions = record.asker, record.questions
 due, given, claim, release = record.due, record.given, record.claim, record.release     # what goes to each side
 went, asked_again, ended_by_you = record.went, record.asked_again, record.ended_by_you
 told, untold, unanswered, nobody = record.told, record.untold, record.unanswered, record.nobody
+reviewed = record.reviewed
 seen_in, drop = record.seen_in, record.drop
 ACK, NOT_MINE = answers.ACK, answers.NOT_MINE          # what your session answers per item
 answer, answers_of, owed, check_id = answers.answer, answers.answers, answers.owed, answers.check_id

@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Old replies no longer wait on a review's new findings with the same id
+
+- **Fixed** A review's new findings no longer wait for an answer because of old replies. A new review can give a
+  new finding an old id, such as f1. The clock then read your session's replies about the earlier f1 as owed on the
+  new one. It nudged the review at once and turned the card red. Now a reply counts only for the finding it was
+  about.
+- **Fixed** The same holds on your session's side. When the earlier f1 was sent to your session, or it answered
+  with `ack` or `not-mine`, the new f1 no longer inherits that.
+- **Changed** The reminder to the review now quotes your session's messages that wait. Before, it named only the
+  ids, and a new review window could not see the messages.
+
 ## v1.124.0 · 2026-10-09
 
 ### A review can read a file inside a dependency jar

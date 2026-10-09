@@ -1,6 +1,12 @@
 /* Rebase: Auto-rebase and Rebase now on My PRs (ui/rebase/rebase.js). Flat selectors: the app's lowest macOS (13.0)
    has no CSS nesting before Safari 16.5 */
 @layer components {
+  .card .behind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; color: var(--red);
+    font-weight: 550; overflow-wrap: anywhere; }       /* My PRs' Branch part: behind main, conflicts; Copy as prompt after it */
+  .card .behind a { color: inherit; }
+  .card .behind .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
+  .card .csug { margin-top: 6px; border-left: 2px solid var(--red); padding-left: 10px; }   /* the conflict pass's suggestions */
+  .card .csug pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
   .card .behind details { flex-basis: 100%; font-weight: 400; color: var(--muted); }   /* the check's last lines */
   .card .behind details pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; }
   .card .behind .rbnote, .card .behind .rbnow, .card .rebased { font-weight: 400; color: var(--muted); }   /* what it did, or will do */

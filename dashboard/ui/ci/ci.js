@@ -1,6 +1,7 @@
 // ---------- CI on My PRs: a card's failing checks (bin/minechecks.py; others' cards: the page's check pills) ----------
-// One line per failing check under the card's first line, "test failed · required · 19:42", the name opening the
-// check's Details on GitHub: red when GitHub requires it, amber when not; a required one that runs: ui/cirunning/.
+// One line per failing check in the card's Checks part, "test failed · required · 19:42", the name opening the
+// check's Details on GitHub: red when GitHub requires it, amber when not; a required one that runs: ui/cirunning/;
+// every one green: "all 9 checks passed", green (passed()).
 // The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a
 // calm green or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
@@ -13,12 +14,16 @@ const ciUi = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opened = new Set();                             // the folds you opened: a redraw keeps them open
 
+  const name = c => c.url                               // the check's name, its Details on GitHub when it has some
+    ? `<a class="nm" href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">${esc(c.name)}</a>`
+    : `<span class="nm">${esc(c.name)}</span>`;
   function lines(pr, when, icon = "") {                 // the card's lines, required first (bin/cardread.py's order)
-    return failing(pr).map(c => {
-      const name = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">${esc(c.name)}</a>` : esc(c.name);
-      return `<div class="cifail ${c.required ? "red" : "amber"}">${name} failed${c.required ? " · required" : ""}${c.at ? ` · ${esc(when(c.at))}` : ""}</div>${
-        ownerUi.check(pr, c)}${found(pr, c, when, icon)}`;
-    }).join("");
+    return failing(pr).map(c => `<div class="cifail ${c.required ? "red" : "amber"}">${name(c)} failed${c.required ? " · required" : ""}${
+      c.at ? ` · ${esc(when(c.at))}` : ""}</div>${ownerUi.check(pr, c)}${found(pr, c, when, icon)}`).join("");
+  }
+  function passed(pr) {                                 // every check green: how many, in green; else ""
+    const ci = pr.ci || {}, n = ci.passed || 0;
+    return ci.state === "green" && n ? `<div class="cipass">${n === 1 ? "1 check passed" : `all ${n} checks passed`}</div>` : "";
   }
   function found(pr, c, when, icon) {                   // the pass's reading of this check, under its line
     const f = c.found;
@@ -62,5 +67,5 @@ const ciUi = (() => {
     "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null}),
       check("labeler", false, {at: null})),
     "a required check a pass read": of(check("test", true, {found: reading})),
-  }}), {lines, over, first, prompt, bind, buttons});
+  }}), {lines, passed, name, over, first, prompt, bind, buttons});
 })();

@@ -65,18 +65,11 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .card .acts .linkbtn { font-size: 12.5px; padding: 0 2px; }
 .card .acts .busy { opacity: .5; pointer-events: none; }
 .card .acts .revnow:disabled { color: var(--muted); text-decoration: none; }   /* Queued, Queuing… */
-.card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card > .bgline.refused .meta { color: var(--red); }
+.card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card .bgline.refused .meta { color: var(--red); }   /* My PRs': in Review */
 .card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 /* My PRs: a private review of your own PRs, each a row (ui/minerow/); the state's word keeps its colour in the panel */
 .state.amber { color: var(--amber); } .state.red { color: var(--red); } .state.blue { color: var(--blue); }
 .state.grey { color: var(--muted); } .state.green { color: var(--green); }
-.card .pushhint { font-size: 12.5px; color: var(--muted); }   /* My PRs: what starts the next private review */
-.card .behind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: -4px 0 8px; color: var(--red);
-  font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }   /* My PRs: behind main, conflicts; Copy as prompt after it */
-.card .behind a { color: inherit; }
-.card .behind .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-.card .csug { margin: -2px 0 10px; border-left: 2px solid var(--red); padding-left: 10px; }   /* the conflict pass's suggestions */
-.card .csug pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
 .linkbtn .robot { width: 13px; height: 13px; vertical-align: -2px; margin-left: 4px; }
 pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); }
 .age { color: var(--muted); font-weight: 500; }
@@ -1275,43 +1268,21 @@ function renderMine() {
   foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers
   lightCard();
 }
-function mineCard(pr, s = mineState(pr)) {
+function mineCard(pr, s = mineState(pr)) {             // the row; opened: its sentence, its parts (ui/mineparts/), the buttons last
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued;
-  const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil;
-  const short = h => esc(String(h || "").slice(0, 7)), open = mineOpen(pr, s);
-  let byline = "", hint = "";                           // the review's facts; the size and draft: the row's
-  if (running && b.asking) byline += " · may be waiting for your answer";
-  if (r && pr.current) {
-    const all = r.findings || [], left = all.filter(f => !f.mark).length, local = all.filter(f => f.mark === "fixed locally").length;
-    byline += ` · reviewed at ${short(r.head)}` + (!all.length ? ": nothing found" : s.kind === "findings" && left === all.length ? ""
-      : `: ${all.length} finding${all.length === 1 ? "" : "s"}${left !== all.length ? `, ${left} open` : ""}${local ? `, ${local} fixed locally` : ""}`) + (r.noTicket ? " · no ticket" : "");
-    if (r.previousHead) {
-      const fresh = all.filter(f => f.since === "new").length, fixed = (r.fixed || []).length;
-      byline += ` · ${r.recheck ? "recheck " : ""}since ${short(r.previousHead)}: ${fixed} fixed, ${fresh} new`;
-    }
-    if (r.carried) byline += r.carried.local ? " · reviewed before the push" : ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;
-    const onGitHub = all.filter(f => !f.mark).every(f => f.where);   // only the PR's description or title: an edit there, no push
-    if (left || local) hint = `<span class="pushhint">${left ? pushNext(pr, onGitHub ? "an edit of the PR" : "a push") : "A push of what the review read locally needs no new review."}</span>`;
-  } else if (r) byline += (pr.edited ? ` · title or description edited since the review of ${short(r.head)}` : ` · pushed since the review of ${short(r.head)}`)
-    + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${pr.edited ? "it again" : short(pr.head)}` : "");
-  byline = byline.replace(/^ · /, "");
-  const said = reviewMineSaid[key] ? `<div class="bgline refused"><span class="meta">${esc(reviewMineSaid[key])}</span></div>` : "";
+  const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil, open = mineOpen(pr, s);
   const fact = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
     ? `<span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when.replace(/^#\d+( · )?/, ""));
-  const team = teamUi.open(pr).length > 0, findings = (r && !running ? findingsUi.html(pr) : "") + teamUi.html(pr, when, ICON.robot), note = tellingUi.note(pr) || hint, fix = autofixUi.slot(pr, LOCAL_PAGE && (!!r || team), anyOpen(r) || team), copyAll = !running && (anyOpen(r) || team)
+  const team = teamUi.open(pr).length > 0, fix = autofixUi.slot(pr, LOCAL_PAGE && (!!r || team), anyOpen(r) || team), copyAll = !running && (anyOpen(r) || team)
     ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>`
       + (anyOpen(r) ? threadUi.sendAllButton(pr, LOCAL_PAGE) : "") : "";
   const session = sessionLine.buttons(pr);              // the last line: Auto-fix and Auto-push left; Review now, Copy all, ⋯ right
   const bar = open ? cardBar.html(key, {left: fix, main: mineButton(pr, s, true) + session.main + copyAll, more: session.more}) : "";
-  const status = [byline && `<span class="mfacts">${byline}</span>`, rebaseUi.done(pr), sessionLine.facts(pr, r && pr.current ? short(r.head) : ""), autofixUi.sent(pr),
-    autofixUi.pushLine(pr), note && `<span class="foot">${note}</span>`].filter(Boolean).join("");   // one muted line
   const rail = running ? mineRowUi.rail(stageLine.stages(pr, stageProps(pr, "mine")), b.progress,   // only while it runs
     queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
   return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
-    + mineRowUi.top(pr, s, {open, fact: esc(mineSay.waits(pr, s, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail + (open   // its sentence, the open items, who is on them, the status, the buttons
-    ? `${mineSay.html(pr, s)}${running ? cardSteps.running(key, b.progress) : ""}${ciUi.lines(pr, when, ICON.robot)}${ciRunning.lines(pr, when)}${oneCommit.line(pr)}${rebaseUi.line(pr)}${mergeLine.html(pr.merge)}${said}`
-      + `${tellingUi.slot(pr)}${findings}${running ? "" : cardSteps.finished(key, (b || pr.past || {}).reviewed)}`
-      + `${status ? `<div class="mstatus">${status}</div>` : ""}${bar}` : "") + "</div>";
+    + mineRowUi.top(pr, s, {open, fact: esc(mineSay.waits(pr, s, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
+    + (open ? mineSay.html(pr, s) + mineParts.html(pr, s) + bar : "") + "</div>";
 }
 function mineButton(pr, s, onBar) {                    // its card's button: Review now, Go first or Stop (the panel's row too); on the card's bar its session's own Stop
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};

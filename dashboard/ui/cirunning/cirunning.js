@@ -3,9 +3,9 @@
 // and the card said nothing. While one runs on a PR with nothing else open (no failed check, no call), the row's
 // words say which, "Waits for test" (two or more: "Waits for 2 checks"), with a blue mark: something moves, nobody
 // acts. Under them since when, then "then Merge merges it" when that is all Merge waits for (its line's kind
-// "checks", bin/automerge/rules.py), else "approved" when approved. Opened: one line per such check, its start,
-// "required", the checks passed, and Details on GitHub. One GitHub does not require changes nothing. Mockup:
-// mockups/ci-running. The page's esc and needsYouUi; when is a prop.
+// "checks", bin/automerge/rules.py), else "approved" when approved. Opened: one line per such check in the card's
+// Checks part, its name its Details on GitHub (mockups/cardparts), its start, "required", the checks passed. One
+// GitHub does not require changes nothing. Mockup: mockups/ci-running. The page's esc and needsYouUi; when is a prop.
 const ciRunning = (() => {
   const runs = pr => ((pr.ci || {}).runningChecks || []).filter(c => c.required);   // the oldest first
   const names = pr => runs(pr).map(c => c.name);
@@ -33,10 +33,8 @@ const ciRunning = (() => {
   function lines(pr, when) {                            // the opened row's lines, one per check
     const passed = (pr.ci || {}).passed || 0;
     const more = passed ? ` · ${passed} other ${passed === 1 ? "check" : "checks"} passed` : "";
-    return runs(pr).map(c => `<div class="cirun"><span class="nm">${esc(c.name)}</span>`
-      + `<span class="run">running${c.since ? ` since ${esc(when(c.since))}` : ""}</span><span class="m">· required${more}</span>`
-      + (c.url ? `<a class="det" href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">Details on GitHub</a>` : "")
-      + "</div>").join("");
+    return runs(pr).map(c => `<div class="cirun">${ciUi.name(c)}`
+      + `<span class="run">running${c.since ? ` since ${esc(when(c.since))}` : ""}</span><span class="m">· required${more}</span></div>`).join("");
   }
 
   function draw(el, {pr, when}) {

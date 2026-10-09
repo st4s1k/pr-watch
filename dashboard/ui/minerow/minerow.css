@@ -1,19 +1,29 @@
 /* My PRs (ui/minerow/minerow.js and the page's mineCard): the band one surface, each PR of yours a row with no box and
-   no coloured edge, what it opens to under it, the buttons last. Look A's values: mockups/redesign-rows (extra.css:
-   .sec.mine) and, for the opened row, mockups/card-structure (extra.css: .mk-sub, .mk-d, .mk-done, .mk-foot, .mk-act). The
-   line between two rows: ui/hairline/. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before
+   no coloured edge, a muted › before its title. Look A's values: mockups/redesign-rows (extra.css: .sec.mine); the
+   opened card, C2 + › (mockups/cardparts, extra.css: .k-well, .k-say2, .k-car, .k-btns; the maintainer 2026-10-09:
+   "your pick"): on its own darker flat surface (the sunken one, --well), 10 px in from the band's sides, its
+   sentence then the only line in it, its parts (ui/mineparts/), the buttons last. The line between two rows:
+   ui/hairline/, none beside an opened card. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before
    Safari 16.5 */
 @layer components {
   .band.mine { background: var(--panel); border-radius: var(--r-surface); padding: 18px 0 0; margin: 0 0 18px; }
   .card.minecard { position: relative; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .card.minecard.lit { border-radius: 8px; }            /* a link's: its blue edge and wash (ui/cardfocus/) */
-  .minecard.open + .minecard::before { background: var(--line); }   /* under an opened row, as its own lines */
+  .card.minecard.open { margin: 10px; padding: 8px 0 10px; border-radius: 10px; }
+  .card.minecard.open:not(.lit, .onround) { background: var(--well); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent); }   /* a link's: ui/cardfocus/ */
+  .band.mine > .minecard.open::before, .band.mine > .minecard.open + .minecard::before { content: none; }
+  .minecard.open + .minecard > .top { padding-top: 4px; }   /* the gap over it is the band's, as .k-well's margin */
 
-  /* the row: a click on it opens or folds it, but on its title; its › is the row itself, seen only with the keys */
+  /* the row: a click on it opens or folds it, but on its title; its button is the row itself, seen only with the keys */
   .minecard > .top { position: relative; z-index: 0; display: block; padding: 11px var(--pad); }
   .minecard > .top > .caret { position: absolute; inset: 0; z-index: -1; margin: 0; padding: 0; border: 0;
     border-radius: 8px; background: none; box-shadow: none; }
   .minecard > .top > .caret:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .minecard .pwhat { display: grid; grid-template-columns: 16px minmax(0, 1fr); }   /* the ›, then the title and the repo under it */
+  .minecard .pwhat > :not(.mcar) { grid-column: 2; }
+  .minecard .pwhat > .mcar { grid-row: 1; display: flex; align-items: center; color: var(--muted); }
+  .minecard .mcar svg { width: 12px; height: 12px; }
+  .minecard.open .mcar svg { transform: rotate(90deg); }
   .minecard .pstate .why .state { color: inherit; }     /* the words in the mark's colour (ui/prrow/) */
   .minecard .pstate .why .state.green { color: color-mix(in srgb, var(--green) 62%, var(--text)); }
   .minecard .pstate .why .spin { display: none; }      /* Reviewing: its blue mark, no spinner */
@@ -25,21 +35,15 @@
   .minecard > .minerail { padding: 4px var(--pad) 14px; }
   .minerail .bigstep { margin: 6px 0 14px; }
 
-  /* opened: its sentence first, its parts at the surface's inner edge, then one muted status line, the Done fold, the
-     buttons last */
-  .minecard.open { padding-bottom: 14px; }
-  .minecard.open > :not(.top, .minerail) { margin-left: var(--pad); margin-right: var(--pad); }
-  .minecard > .msay { margin-top: -4px; margin-bottom: 10px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }   /* ui/minesay/ */
-  .card.minecard > .behind { margin-top: 10px; margin-bottom: 2px; font-weight: 550; }
-  .minecard > .mstatus { margin-top: 8px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
-  .minecard > .mstatus > * { display: inline; margin: 0; font-size: inherit; }   /* its parts one sentence: the review's */
-  .minecard > .mstatus > * + *::before { content: " · "; color: var(--muted); font-weight: 400; }   /* facts, a rebase, */
-  .minecard > .mstatus b { color: var(--text); font-weight: 600; }
-  .minecard > .mstatus .meta { font-size: inherit; }   /* the session, what was sent and pushed, what next */
-  .minecard > .csfold { margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 12.5px; }   /* Done */
-  .minecard > .csfold > summary .csrest { color: var(--muted); font-weight: 400; }   /* its facts muted after the word */
+  /* opened: the row, its sentence and the line under it, its parts, the buttons last, 14 px in from the surface's sides */
+  .minecard.open > .top { padding: 4px 14px 6px; }
+  .minecard.open > .minerail { padding-left: 14px; padding-right: 14px; }
+  .minecard.open > :not(.top, .minerail) { margin-left: 14px; margin-right: 14px; }
+  .minecard > .msay { margin-top: 4px; padding-bottom: 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }   /* ui/minesay/ */
+  .minecard.open > .cardbar { margin-top: 12px; }
   /* every fold a blue › with words, nothing grey to click: a finding's, the criteria, the fixed ones, the steps */
-  .minecard details > summary { list-style: none; display: flex; gap: 6px; width: fit-content; color: var(--blue); font-weight: 600; }
+  .minecard details > summary { list-style: none; display: flex; gap: 6px; width: fit-content; color: var(--blue); font-weight: 500; }
   .minecard details > summary::-webkit-details-marker { display: none; }
   .minecard details > summary::before { content: "›"; display: inline-block; transition: transform .15s; }
   .minecard details[open] > summary::before { transform: rotate(90deg); }

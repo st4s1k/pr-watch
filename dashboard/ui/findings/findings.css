@@ -1,30 +1,27 @@
-/* A My PRs card's findings (ui/findings/findings.js) in look A's opened row (mockups/card-structure, extra.css: .mk-h,
-   .mk-f, .mk-more): "Open N", then each finding on its line, split from the next by a faint line, nothing boxed and
-   no coloured edge: its severity in a column of its own (critical red, the rest muted), what is wrong, where at the
-   right; its owner and its fold under its words. A teammate's comment (ui/teamcomments/) is split the same way,
-   unboxed. Where its debate stands; one row in its fold: who was told on the left, its mark and Copy as prompt on
-   the right. The fold's › and colour: ui/minerow/. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
-   before Safari 16.5 */
+/* A My PRs card's findings (ui/findings/findings.js) in its Open part (ui/mineparts/; mockups/cardparts, extra.css:
+   .k-fa, .k-sev, .k-fs, .k-fold): each finding on its own lines, 12 px from the next, nothing boxed, no line between:
+   its severity (critical red, major amber, the rest muted) and where, muted, then what is wrong, its owner, its fold.
+   A teammate's comment (ui/teamcomments/) is split the same way. Where its debate stands; one row in its fold: who
+   was told on the left, its mark and Copy as prompt on the right. The fold's › and colour: ui/minerow/. Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .findings { margin-top: 12px; }
-  .findings .fhead, .card .csug .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the review's summary */
-  .findings .fopen { font-size: 13px; font-weight: 600; color: var(--text); }
-  .findings .fopen .n { margin-left: 4px; font-weight: 400; color: var(--muted); }
-  .finding { padding: 9px 0; min-width: 0; scroll-margin-top: 12px; }   /* in normal flow: Show less brings its top back */
-  .finding + .finding { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+  .card .csug .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the conflict pass's heading */
+  .freview .fhead { line-height: 1.45; color: var(--muted); margin: 0; }   /* the review's summary, the Review part's first line */
+  .finding { min-width: 0; scroll-margin-top: 12px; }   /* in normal flow: Show less brings its top back */
+  .finding + .finding { margin-top: 12px; }
   .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-  .finding .ftext { font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
-  .finding .ftext.frow { display: flex; align-items: baseline; gap: 10px; }
-  .finding .fsev { flex: none; width: 50px; font-size: 12px; font-weight: 600; color: var(--muted); }
-  .finding .fsev.fcrit { color: var(--red); }
-  .finding .fwhat { flex: 1 1 auto; min-width: 0; }
+  .finding .fwhere { overflow-wrap: anywhere; }
+  .finding .fsev { font-weight: 600; color: var(--muted); }
+  .finding .fsev.s-critical { color: var(--red); }
+  .finding .fsev.s-major { color: var(--amber); }
+  .finding .fdot { color: var(--muted); }
+  .finding .ftext { line-height: 1.45; overflow-wrap: anywhere; }
   .finding .fline, .ffix .fline { font-size: 12px; color: var(--muted); margin-right: 6px; text-decoration: none; }
-  .finding .frow .fline { flex: none; margin-right: 0; white-space: nowrap; }
+  .finding .fwhere .fline { font-size: inherit; margin-right: 0; }
   .finding .fline:hover, .ffix a.fline:hover { color: var(--blue); }
   .finding .fnew { font-size: 11px; font-weight: 700; color: var(--blue); margin-right: 6px; text-transform: lowercase; }
-  .finding .frow ~ * { margin-left: 60px; }            /* its owner and its fold, under its words */
-  .finding .frow ~ .ownerline { margin-top: 3px; }
-  .finding .ffold { margin-top: 5px; font-size: 12.5px; }
+  .finding .ownerline { margin-top: 3px; font-size: inherit; }
+  .finding .ffold { margin-top: 6px; }
   .finding .ffold[open] > summary { margin-bottom: 4px; }
   .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--well); font-size: 12px; line-height: 1.45;
     color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }   /* lines wrap: nothing cut, no scrollbar */
@@ -36,21 +33,17 @@
   .finding .fside { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 9px; font-size: 12px;
     color: var(--muted); }
   .finding .fside select { margin-left: auto; }
-  .finding .fsettle, .finding .fpos { display: block; color: var(--muted); font-size: 12.5px; }
+  .finding .fsettle { display: block; margin-top: 3px; color: var(--muted); }   /* its state, as the owner's line */
+  .finding .fpos { display: block; color: var(--muted); font-size: 12.5px; }
   .finding .fsettle.fs-call { color: var(--amber); font-weight: 600; }
   .finding .fsettle.fs-fixed { color: var(--green); }
   .finding .fpos { padding-left: 10px; }
   .finding .ffallback { font-size: 12.5px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
-  .findings > details { margin-top: 12px; font-size: 12.5px; color: var(--muted); }   /* the criteria, the fixed ones */
+  .freview > details { color: var(--muted); }         /* the criteria, the fixed ones */
+  .freview > * + * { margin-top: 6px; }
   .ffile { margin: 16px 0 6px; overflow-wrap: anywhere; line-height: 1.3; }   /* a file of the fixed ones, its folder before it smaller */
   .ffile a { color: var(--text); text-decoration: none; } .ffile a:hover, .ffile a:hover .fdir { color: var(--blue); }
   .ffile .fdir { font-size: 11.5px; color: var(--muted); } .ffile .fname { font-size: 13.5px; font-weight: 650; }
   .ffix { padding: 3px 0 3px 10px; border-left: 2px solid var(--line); margin: 0 0 4px 2px; overflow-wrap: anywhere; }   /* a fixed finding */
   .ffix > svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 6px; color: var(--green); }
-
-  @media (max-width: 620px) {                         /* a phone: where goes under what is wrong */
-    .finding .ftext.frow { flex-wrap: wrap; row-gap: 2px; }
-    .finding .fwhat { flex-basis: calc(100% - 60px); }
-    .finding .frow .fline { margin-left: 60px; }
-  }
 }

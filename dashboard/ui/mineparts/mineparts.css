@@ -1,0 +1,23 @@
+/* An opened My PRs card's parts (ui/mineparts/mineparts.js), C2's values (mockups/cardparts, extra.css: .k-parts,
+   .k-g2, .k-gl2, .k-fold, .k-sum2): each part a row, its name in a 64 px muted column on its first line, 8 px over and
+   under it, no line; the review's line last. Below 560 px the name is a heading above its part. Flat selectors: the
+   app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .mparts { padding-top: 4px; }
+  .mpart { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 8px 0; align-items: baseline; }
+  .mpname { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  .mpbody { min-width: 0; font-size: 14px; }
+  .mpart > .mpbody > * { margin-top: 0; margin-bottom: 0; }   /* each part's own lines start on its name's line */
+  .mpart > .mpbody > * + * { margin-top: 6px; }
+  .mpbody > .fromreviewers:first-child > .ffile:first-child { margin-top: 0; }   /* teammates' comments alone */
+  .mpbody .mergeline { font-size: inherit; }            /* Merge's words, muted (ui/mergeline/) */
+  .mpbody .onecommit { font-size: inherit; }
+  .mpnote { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }   /* what was sent, how a session claims it */
+  .mpbody > .csfold { font-size: inherit; }             /* the review's line: the steps fold and its facts */
+  .mpbody > .csfold > summary .csrest, .rvline { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
+  .rvline b, .mpbody > .csfold .csrest b { color: var(--text); font-weight: 600; }   /* "Review now reviews …" */
+
+  @media (max-width: 560px) {                           /* a phone: each name a heading above its part */
+    .mpart { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+}

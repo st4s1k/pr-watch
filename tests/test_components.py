@@ -491,14 +491,15 @@ class Components(unittest.TestCase):
             tab = MINE_TAB; renderPrs(); return 0; }; setMine()""")
         card = "document.querySelector('.minecard')"
         self.assertEqual(page.js(f"(c => [c.classList.contains('open'), [...c.children].map(e => e.className.split(' ')[0])"
-                                 f".filter(n => ['mstatus', 'bgline', 'cardbar', 'findings', 'foot'].includes(n))])({card})"),
-                         [True, ["findings", "mstatus", "cardbar"]],
-                         "the bar last, under the findings and the one status line (mockups/card-structure)")
-        self.assertEqual(page.js(f"[...{card}.querySelector('.mstatus').children].map(e => e.className.split(' ')[0])"),
-                         ["mfacts", "bgline", "foot"], "the review's facts, its session, what starts the next review: one line")
-        self.assertEqual(page.js(f"(c => ['.top button:not(.caret)', '.mstatus button', '.bgline button', '.foot button']"
-                                 f".map(sel => c.querySelectorAll(sel).length))({card})"), [0, 0, 0, 0],
-                         "no button on the title line, in a fact line or at the foot")
+                                 f".filter(n => ['mparts', 'cardbar'].includes(n)), [...c.querySelectorAll('.mpart')].map(p => p.dataset.part)])({card})"),
+                         [True, ["mparts", "cardbar"], ["open", "review"]],
+                         "the bar last, under the parts: the findings, then the review (mockups/cardparts)")
+        self.assertEqual(page.js(f"[...{card}.querySelector('.mpart[data-part=review] .rvline').children].map(e => e.className.split(' ')[0])"),
+                         ["mfacts", "meta", "meta", "pushhint"],
+                         "no steps here: the review's facts, its session, what starts the next review, one line last in Review")
+        self.assertEqual(page.js(f"(c => ['.top button:not(.caret)', '.rvline button', '.mpname button']"
+                                 f".map(sel => c.querySelectorAll(sel).length))({card})"), [0, 0, 0],
+                         "no button on the title line, in the review's line or by a part's name")
         bar = f"{card}.querySelector('.cardbar')"
         self.assertEqual(page.js(f"(b => [!!b.querySelector('.cbleft [data-autofix-pr]'),"
                                  f" [...b.querySelectorAll('.acts > .linkbtn')].map(e => e.textContent).slice(0, 2),"
@@ -519,7 +520,7 @@ class Components(unittest.TestCase):
                          "first item (the Mac app's view does not focus a clicked button)")
         page.js("renderPrs(); 0")
         self.assertFalse(page.js(f"{menu}.hidden"), "a status read draws the cards again: the menu stays open")
-        page.js(f"{card}.querySelector('.mstatus').click(); 0")
+        page.js(f"{card}.querySelector('.msay').click(); 0")
         self.assertEqual(page.js(f"[{menu}.hidden, {more}.getAttribute('aria-expanded'), {card}.classList.contains('cbopen')]"),
                          [True, "false", False], "a click outside closes it")
         page.click(".minecard [data-cardmenu]")
@@ -932,7 +933,7 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"setMine(), [{line}(2), {line}(3)].map(l => l.slice(0, 2))"),
                          [["behind", "Conflicts with feature/x."], ["behind", "Behind main (a0a0a0a): 2 commits of main are not in this branch."]])
         colours = """(() => { mineFold['api#1'] = {kind: 'basemoved Base moved', open: true}; setMine();
-            const c = n => getComputedStyle(document.querySelector('#mine-api-' + n + ' > .behind')).color;
+            const c = n => getComputedStyle(document.querySelector('#mine-api-' + n + ' .mpart[data-part=branch] .behind')).color;
             const muted = (e => { e.style.color = 'var(--muted)'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })(document.createElement('i'));
             delete mineFold['api#1']; return [c(1) === muted, c(3) === muted, c(2) === c(3)]; })()"""
         self.assertEqual(page.js(colours), [True, False, True], "opened, the Base moved line is muted; the others red")
@@ -1182,24 +1183,26 @@ class Components(unittest.TestCase):
                   {"id": "f1", "file": "tests/upload/RetryTest.py", "line": 48, "problem": "The test never checks it.",
                    "fix": "assert calls == 1", "severity": "critical", "link": "https://github.com/acme/api/blob/9000000/tests/upload/RetryTest.py#L48"},
                   {"id": "f3", "file": "src/a.py", "line": 3, "problem": "Two fixes.", "severity": "minor"}]}}
-        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.html({json.dumps(pr)});"
-                        " return [d.querySelector('.fopen').textContent, [...d.querySelectorAll('.finding')].map(f =>"
-                        " [f.querySelector('.fsev').textContent, f.querySelector('.fline').textContent, f.querySelector('.fline').title,"
+        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.open({json.dumps(pr)});"
+                        f" return [findingsUi.left({json.dumps(pr)}), [...d.querySelectorAll('.finding')].map(f =>"
+                        " [f.querySelector('.fwhere').textContent, f.querySelector('.fsev').className, f.querySelector('.fline').title,"
+                        " [...f.children].map(e => e.className.split(' ')[0]),"
                         " f.querySelector('.ffold > summary').textContent, f.querySelector('.ffold').open, !!f.querySelector('.ffold .fside')])]; })()")
-        self.assertEqual(drawn, ["Open3", [
-            ["critical", "RetryTest.py :48", "tests/upload/RetryTest.py, line 48, on GitHub at the head reviewed",
-             "The finding, its fix and 2 replies", False, True],
-            ["minor", "description", "The PR on GitHub", "The finding and the suggested words", False, True],
-            ["minor", "a.py :3", "src/a.py, line 3, on GitHub at the head reviewed", "The finding", True, True]]],
-            "critical first; each fold says what it opens to; your call: open, its box in view")
-        redraw = f"(fd.innerHTML = findingsUi.html({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelector('.ffold').open)"
+        self.assertEqual(drawn, [3, [
+            ["critical · RetryTest.py :48", "fsev s-critical", "tests/upload/RetryTest.py, line 48, on GitHub at the head reviewed",
+             ["fwhere", "ftext", "ffold"], "The finding, its fix and 2 replies", False, True],
+            ["minor · description", "fsev s-minor", "The PR on GitHub", ["fwhere", "ftext", "ffold"], "The finding and the suggested words", False, True],
+            ["minor · a.py :3", "fsev s-minor", "src/a.py, line 3, on GitHub at the head reviewed", ["fwhere", "ftext", "ffold"], "The finding", True, True]]],
+            "critical first; its severity and where on its first line, what is wrong under it, then its fold"
+            " (mockups/cardparts); each fold says what it opens to; your call: open, its box in view")
+        redraw = f"(fd.innerHTML = findingsUi.open({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelector('.ffold').open)"
         settle = "new Promise(done => setTimeout(() => done(0), 50))"   # its toggle event comes after the click's task
-        page.js(f"window.fd = document.createElement('div'); document.body.append(fd); fd.innerHTML = findingsUi.html({json.dumps(pr)});"
+        page.js(f"window.fd = document.createElement('div'); document.body.append(fd); fd.innerHTML = findingsUi.open({json.dumps(pr)});"
                 f" findingsUi.bind(fd); fd.querySelector('.ffold').open = true; {settle}")
         self.assertTrue(page.js(redraw), "opened, it stays open through a redraw (each status read draws the cards again)")
         page.js(f"fd.querySelector('.ffold').open = false; {settle}")
         self.assertFalse(page.js(redraw), "folded again, it stays folded")
-        call = f"(fd.innerHTML = findingsUi.html({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelectorAll('.ffold')[2].open)"
+        call = f"(fd.innerHTML = findingsUi.open({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelectorAll('.ffold')[2].open)"
         page.js(f"fd.querySelectorAll('.ffold')[2].open = false; {settle}")
         self.assertFalse(page.js(call), "one waiting for your call, folded by you, stays folded")
         page.js("fd.remove(); 0")
@@ -1273,10 +1276,10 @@ class Components(unittest.TestCase):
         page.js(f"state.myPrs = [Object.assign({{}}, state.myPrs[0], {json.dumps(named)})]; tab = MINE_TAB; renderPrs(); 0")
         card = page.js("(c => [[...c.children].map(e => e.className).slice(0, 2), c.querySelector('.msay').textContent,"
                        " c.querySelector('.mwhen').textContent, getComputedStyle(c.querySelector('.msay')).fontSize,"
-                       " getComputedStyle(c.querySelector('.msay')).color === getComputedStyle(c.querySelector('.mstatus')).color])"
+                       " getComputedStyle(c.querySelector('.msay')).color === getComputedStyle(c.querySelector('.mpname')).color])"
                        "(document.querySelector('.minecard.open'))")
-        self.assertEqual(card, [["top", "msay"], "2 open findings wait for <b>API-12</b>.", "waits for <b>API-12</b>", "13px", True],
-                         "first under the row, muted, 13 px; a session's name is text, never markup")
+        self.assertEqual(card, [["top", "msay"], "2 open findings wait for <b>API-12</b>.", "waits for <b>API-12</b>", "14px", True],
+                         "first under the row, muted as a part's name, 14 px (mockups/cardparts); a session's name is text, never markup")
         self.assertEqual(page.errors(), [])
 
     def test_a_required_check_that_runs_on_a_pr_of_yours_is_named_with_since_when(self):
@@ -1284,8 +1287,8 @@ class Components(unittest.TestCase):
         2026-10-08: "the PR I have is not showing the CI status, all looks green and auto merge is on, but not
         merged"). A required check that runs on a PR with nothing open: the row says "Waits for test" with a still blue
         mark and "running since 17:24" under it, then "then Merge merges it" when that is all Merge waits for, else
-        "approved" when approved; two: "Waits for 2 checks", both named. Opened: the sentence, one line per check with
-        Details on GitHub, and Merge's line names it. One GitHub does not require changes nothing; a failed one, or
+        "approved" when approved; two: "Waits for 2 checks", both named. Opened: the sentence, one line per check in
+        the Checks part, its name its Details on GitHub, and Merge's line names it. One GitHub does not require changes nothing; a failed one, or
         something that needs you, shows as today."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
@@ -1337,11 +1340,89 @@ class Components(unittest.TestCase):
         self.assertEqual(row, [False, "pstate m-chk", "Waits for test", f"running since {at} · approved", [blue, "none"], "1 clean"],
                          "folded, nobody acts: a still blue mark; counted with the clean ones")
         page.js("document.querySelector('.minecard > .top').click(); 0")
-        opened = page.js("(c => [[...c.querySelectorAll('.cirun')].map(l => [...l.children].map(e => e.textContent).concat(l.querySelector('.det').href)),"
+        opened = page.js("(c => [[...c.querySelectorAll('.cirun')].map(l => [...l.children].map(e => e.textContent).concat(l.querySelector('a.nm').href,"
+                         " l.closest('.mpart').dataset.part)), c.querySelectorAll('.cirun .det').length, c.textContent.includes('Details on GitHub'),"
                          " c.querySelector('.mergeline').className, c.querySelector('.mergeline').textContent])(document.querySelector('.minecard.open'))")
-        self.assertEqual(opened, [[["test", f"running since {at}", "· required · 8 other checks passed", "Details on GitHub",
-                                    "https://github.com/acme/api/actions/runs/4"]], "mergeline ml-waits", f"waits for test (running since {at})"],
-                         "one line, the required one only, its Details on GitHub; Merge's line names it")
+        self.assertEqual(opened, [[["test", f"running since {at}", "· required · 8 other checks passed",
+                                    "https://github.com/acme/api/actions/runs/4", "checks"]], 0, False, "mergeline ml-waits",
+                                  f"waits for test (running since {at})"],
+                         "one line in the Checks part, the required one only, its name its Details on GitHub; Merge's line names it")
+        self.assertEqual(page.errors(), [])
+
+    def test_an_opened_card_is_in_named_parts_on_its_own_surface_with_a_caret(self):
+        """Item: "My PRs' opened card in named parts: Open, Session, Checks, Merge, Review, on its own surface, a › on
+        each row." (specs/mycard-parts.md; mockups/cardparts, C2 + ›). The maintainer, 2026-10-09: "it is unclear where
+        what starts, a bit of a jumble", then "your pick". An opened card sits on a darker surface of its own; under
+        its sentence one line, the only one in it; then each part with its name on its first line, Open, Session,
+        Checks, Merge, Review, and the buttons last. All green says how many checks passed. No grey status line: the
+        review's facts are on its steps fold's line, "review done" inside. A › before each title points right, down
+        once opened, and turns with a click on the row. At 320 px each name is a heading over its part, and nothing
+        runs past the card."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; 0")               # no more reads: the PRs stay as set here
+        page.js("""window.setParts = () => { const one = state.myPrs[0], at = '2026-10-09T10:00:00Z', later = '2026-10-09T23:00:00Z';
+            const steps = ['Ticket', 'Code', 'Find'].map(name => ({name, what: name, state: 'done', actions: 2}));
+            const pr = (number, extra) => Object.assign({}, one, {number, current: true, queued: null, background: null,
+              behindMain: null, startsByItself: false, conflict: null, rebase: null, follows: null, calls: [], autoFix: {on: false},
+              merge: null, thread: null, past: null, ci: {state: 'green', failing: [], running: 0, runningChecks: [], passed: 9},
+              review: {head: one.head, reviewedAt: at, fixed: [], summary: 'A timeout can pay twice.', findings: [{id: 'f1',
+                severity: 'critical', file: 'src/pay.py', line: 88, problem: 'The export has no key.', fix: 'Add a key.', mark: ''}]}}, extra);
+            state.myPrs = [pr(1, {merge: {kind: 'waits', text: 'waits for 1 open finding'},
+                thread: {tell: {name: 'API-12-api', session: 's1', state: 'telling', told: {status: 'delivered', at}}},
+                background: {phase: 'done', model: 'Opus', closesAt: later, name: 'pr-watch-api-1', attach: 'tmux attach',
+                  reviewed: {title: '3 steps done', steps, did: []}}}),
+              pr(2, {review: {head: one.head, reviewedAt: at, fixed: [], findings: []}})];
+            tab = MINE_TAB; renderPrs(); return 0; }; setParts()""")
+        card, closed = "document.getElementById('mine-api-1')", "document.getElementById('mine-api-2')"
+        self.assertEqual(page.js(f"[{card}.classList.contains('open'), {closed}.classList.contains('open'), [...{card}.children].map(e => e.className)]"),
+                         [True, False, ["top", "msay", "mparts", "cardbar"]], "its row, its sentence, its parts, the buttons last")
+        fill = "(e => getComputedStyle(e).backgroundColor)"
+        self.assertEqual(page.js(f"[{fill}({card}) !== {fill}(document.querySelector('.band.mine')), {fill}({card}) !== 'rgba(0, 0, 0, 0)',"
+                                 f" {fill}({closed}), getComputedStyle({card}).borderTopLeftRadius]"),
+                         [True, True, "rgba(0, 0, 0, 0)", "10px"], "the opened card on its own darker surface; a closed row on the band's")
+        parts = page.js(f"[...{card}.querySelectorAll('.mparts > .mpart')].map(p => {{ const n = p.querySelector(':scope > .mpname').getBoundingClientRect(),"
+                        " b = p.querySelector(':scope > .mpbody').getBoundingClientRect();"
+                        " return [p.dataset.part, p.querySelector(':scope > .mpname').textContent, n.right <= b.left, n.top < b.top + 20 && n.bottom > b.top]; }})")
+        self.assertEqual(parts, [["open", "Open 1", True, True], ["session", "Session", True, True], ["checks", "Checks", True, True],
+                                 ["merge", "Merge", True, True], ["review", "Review", True, True]],
+                         "each part's name in the left column, on the same line as its part's first line, in the card's order")
+        self.assertEqual(page.js(f"(c => [c.textContent, getComputedStyle(c).color === (e => {{ e.style.color = 'var(--green)'; document.body.append(e);"
+                                 f" const v = getComputedStyle(e).color; e.remove(); return v; }})(document.createElement('i'))])"
+                                 f"({card}.querySelector('.mpart[data-part=checks] .cipass'))"),
+                         ["all 9 checks passed", True], "all green: how many passed, in green")
+        lines = (f"[...{card}.querySelectorAll('*')].filter(e => e.getClientRects().length && !e.closest('select, button, .switch')"
+                 " && ['Top', 'Bottom'].some(side => (s => parseFloat(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none')"
+                 "(getComputedStyle(e)))).map(e => e.className)")
+        self.assertEqual(page.js(lines), ["msay"], "no line inside the opened card but the one under its sentence")
+        self.assertEqual(page.js(f"[{card}, {closed}].map(c => getComputedStyle(c, '::before').content)"), ["none", "none"],
+                         "no band line beside an opened card")
+        steps = page.js(f"(f => [f.querySelector(':scope > summary').textContent, f.querySelector('.csnotes').firstElementChild.textContent,"
+                        f" !!f.closest('.mpart[data-part=review]'), !f.nextElementSibling])({card}.querySelector('.csfold'))")
+        self.assertEqual(steps, ["3 steps done · at " + page.js("state.myPrs[0].head.slice(0, 7)") + " · Opus · questions until "
+                                 + page.js("when('2026-10-09T23:00:00Z')"), "review done", True, True],
+                         "the review's facts on its steps fold's line, the Review part's last; \"review done\" inside")
+        self.assertEqual(page.js(f"[{card}.querySelectorAll('.mstatus').length, {card}.textContent.includes('Details on GitHub')]"), [0, False],
+                         "no grey status line under the folds")
+        caret = "(c => [!!c.querySelector('.pwhat > .mcar svg'), getComputedStyle(c.querySelector('.mcar svg')).transform !== 'none'])"
+        self.assertEqual(page.js(f"[{caret}({card}), {caret}({closed})]"), [[True, True], [True, False]],
+                         "a › before each title: down on the opened card, right on a closed one")
+        self.assertEqual(page.js(f"(c => [c.querySelector('.mcar').getBoundingClientRect().right <= c.querySelector('.title').getBoundingClientRect().left,"
+                                 f" c.querySelector('.byline').getBoundingClientRect().left === c.querySelector('.title').getBoundingClientRect().left])({closed})"),
+                         [True, True], "the repo line under the title's text, the › before it")
+        page.js(f"{closed}.querySelector('.pwhat .byline').click(); 0")
+        self.assertEqual(page.js(f"[{closed}.classList.contains('open'), {caret}({closed})[1]]"), [True, True], "a click on the row opens it: its › turns down")
+        page.js("delete mineFold['api#2']; setParts(); 0")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride", {}))
+        page.wait("innerWidth === 320")
+        above = page.js(f"setParts(), [...{card}.querySelectorAll('.mpart')].map(p => p.querySelector(':scope > .mpname').getBoundingClientRect().bottom"
+                        " <= p.querySelector(':scope > .mpbody').getBoundingClientRect().top + 1)")
+        self.assertEqual(above, [True] * 5, "a phone: each part's name a heading above its part")
+        outside = (f"(card => {{ const c = card.getBoundingClientRect(); return [...card.querySelectorAll('*')].filter(e => {{"
+                   " const r = e.getBoundingClientRect(); return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); })"
+                   f".map(e => e.className.baseVal ?? e.className); }})({card})")
+        self.assertEqual(page.js(f"setParts(), {outside}"), [], "nothing runs past the card")
         self.assertEqual(page.errors(), [])
 
     def test_settings_and_the_dialogs_are_flat_surfaces_with_look_a_headings(self):
@@ -1479,16 +1560,18 @@ class Components(unittest.TestCase):
             "acs": [{"ac": "1", "says": "Retries three times", "verdict": "met", "file": "src/a.py", "line": 4,
                      "link": "https://github.com/acme/api/blob/1990000/src/a.py#L4", "test": "test_three_tries"},
                     {"ac": "2", "says": "Drops old messages", "verdict": "partly"}]}}
-        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.html({json.dumps(pr)});"
+        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.open({json.dumps(pr)})"
+                        f" + findingsUi.review({json.dumps(pr)});"
                         " return [[...d.querySelectorAll('.finding .fproblem')].map(e => e.textContent),"
-                        " [...d.querySelectorAll('.finding .fcrit')].map(e => e.closest('.finding').id),"
+                        " [...d.querySelectorAll('.finding .fsev.s-critical')].map(e => e.closest('.finding').id),"
                         " d.querySelector('.aclist summary').textContent, d.querySelector('.aclist').open,"
                         " [...d.querySelectorAll('.aclist .acrow')].map(e => e.textContent)]; })()")
         self.assertEqual(drawn, [["max_age is never compared.", "Names a field oddly."], ["finding-api-199-f2"],
                                  "AC 1 of 2 met · 1 partly", False,
                                  ["AC 1metRetries three timessrc/a.py:4 · test test_three_tries", "AC 2partlyDrops old messages"]])
         only = dict(pr, review={"head": "1990000", "findings": [], "acs": pr["review"]["acs"]})
-        self.assertIn('class="aclist"', page.js(f"findingsUi.html({json.dumps(only)})"), "nothing found, the table stays")
+        self.assertIn('class="aclist"', page.js(f"findingsUi.review({json.dumps(only)})"), "nothing found, the table stays")
+        self.assertEqual(page.js(f"findingsUi.open({json.dumps(only)})"), "", "nothing found: no Open part")
 
     def test_a_reviewing_card_lists_its_steps_and_what_the_review_did_and_folds_them_when_it_ends(self):
         """Item: "A reviewing card shows the review's steps and what it did, live, as the GitHub status does"

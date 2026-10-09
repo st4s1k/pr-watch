@@ -3,13 +3,14 @@
 // Tests job over Usage over Released, each column ending at its own height (no card stretches to the other's: the
 // maintainer, "usage occupies so much empty space"); Released shows as many releases as reach the left column's
 // bottom, never fewer than 3 (fit.ts; the maintainer, 2026-10-09: "there's also some extra space here ... below usage,
-// above bugs queue"). Under them Watch across the full width (both open: side by side); then Queue beside Bugs, then
+// above bugs queue"). Under them Watch across the full width (both open: side by side); then Queue beside Bugs (each
+// as tall as what it shows: the maintainer, 2026-10-09, picks how many from its dropdown), then
 // Waiting ("Waiting on the side") alone across the full width, then Sessions and the log, and at the very bottom the
 // tools in one fold.
 // Narrower, one column, Released after Bugs, each Watch under its In flight card. Every line fits its width (cut with
 // …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
-import type { ListKey } from '../lists.ts'
+import type { ListKey, Picks, QueueKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
@@ -37,10 +38,11 @@ import { Watch } from './Watch.tsx'
 
 export const WIDE = 110
 
-// Which folds are open, each list's first row, the list a click selected, the notifications kept, Claude Code's own
-// model list (/config's model row), for the runners' model dropdowns, and the version the board just updated to
-export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; notes: Note[]; models: string[]
-  updated?: string }
+// Which folds are open, each list's first row, the list a click selected, how many items each queue card shows, the
+// notifications kept, Claude Code's own model list (/config's model row), for the runners' model dropdowns, and the
+// version the board just updated to
+export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
+  models: string[]; updated?: string }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -52,6 +54,7 @@ export type BoardActions = {
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
   scroll: (list: ListKey, dir: -1 | 1) => void
+  rows: (list: QueueKey, pick: string) => void   // a queue card's dropdown: how many items it shows
   suiteLog: (tag: string) => void         // a release's suite log, in its own pane
   setting: (lane: Lane, part: Part, value?: string) => void   // a runner's model or effort picked, workflows switched
 }
@@ -61,6 +64,9 @@ type Parts = BoardProps & { data: BoardData }
 
 const list = (key: ListKey, { view, on }: Parts) =>
   ({ top: view.tops[key], selected: view.selected === key, onScroll: (dir: -1 | 1) => on.scroll(key, dir) })
+
+// A queue card's: its list's, and its dropdown's pick
+const queue = (key: QueueKey, p: Parts) => ({ ...list(key, p), pick: p.view.picks[key], onPick: (pick: string) => p.on.rows(key, pick) })
 
 const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.tests_job.tag)
 
@@ -98,8 +104,8 @@ function wideRows(p: Parts) {
     </Beside>,
     ...watchRow(p),
     <Beside key="row-queues" gap={1}>
-      <Queue data={d} width={half} {...list('queue', p)} />
-      <Bugs data={d} width={cols - 1 - half} {...list('bugs', p)} />
+      <Queue data={d} width={half} {...queue('queue', p)} />
+      <Bugs data={d} width={cols - 1 - half} {...queue('bugs', p)} />
     </Beside>,
     <Waiting data={d} width={cols} />,
   ]
@@ -115,8 +121,8 @@ function narrowColumn(p: Parts) {
     ...(view.folds.watchBugs ? [<Watch sessions={d.sessions?.runner || []} lane="bugs" width={cols} />] : []),
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
-    <Queue data={d} width={cols} {...list('queue', p)} />,
-    <Bugs data={d} width={cols} {...list('bugs', p)} />,
+    <Queue data={d} width={cols} {...queue('queue', p)} />,
+    <Bugs data={d} width={cols} {...queue('bugs', p)} />,
     <Released data={d} width={cols} {...list('released', p)} />,
     <Waiting data={d} width={cols} />,
   ]
@@ -142,7 +148,7 @@ export function Board(p: BoardProps) {
       <Sessions data={d} width={cols} wide={wide} open={view.folds.sessions} logOpen={view.folds.log}
         onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />
       {view.folds.log ? <Log data={d} width={cols} /> : null}
-      <ToolsFold data={d} width={cols} wide={wide} open={view.folds.tools} onFold={() => on.toggle('tools')} list={list('tools', parts)}
+      <ToolsFold data={d} width={cols} wide={wide} open={view.folds.tools} onFold={() => on.toggle('tools')} list={queue('tools', parts)}
         updated={view.updated} onPause={on.pause} />
     </Stack>
   )

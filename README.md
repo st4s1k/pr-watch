@@ -68,16 +68,21 @@ Layout:
   Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
-  commits that name a part), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
+  commits that name a part; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
+  8, 10 or all, 4 at first; ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
+  $.state, `hooks/listsio.ts`), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
   left column, never fewer than 3: `hooks/fit.ts`), Waiting (across the full width under Queue and Bugs: the inbox,
   flaky tests, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their In flight beside their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
-  restart; the board reloads by itself), the last two held while they wait; and work.md's queue, that item first;
-  never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
-  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Queue, Bugs,
+  restart; the board reloads by itself), the last two held while they wait; and work.md's queue, that item first,
+  with the same dropdown and one more choice, "fit", its first: as many items as In flight beside it is tall, less its
+  title line, never fewer than 4, narrow 4, `hooks/fit.ts`; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
+  over its rows, one over its title's words and one under it all, none over its dropdown, so the dropdown opens where
+  it is: `ListCard` in hooks/ui/layers.tsx); a click in Queue, Bugs,
   the dev tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,

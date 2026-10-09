@@ -9,6 +9,7 @@ import type { BoardData } from '../hooks/model.ts'
 import { Board, type BoardActions, type BoardView } from '../hooks/components/Board.tsx'
 import type { SessionRecord } from '../hooks/sessionname.ts'
 import { asNode, frame, inFlow, isRow, natural, type Node } from '../hooks/layout.ts'
+import { FIRST_PICKS, type Picks } from '../hooks/lists.ts'
 import { PALETTES, type Palette } from '../hooks/palette.ts'
 import type { Fold } from '../hooks/state.ts'
 import { drawWith, type Moving } from '../hooks/ui/context.ts'
@@ -169,9 +170,10 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {},
-  end: () => {}, scroll: () => {}, suiteLog: () => {}, setting: () => {} }
+  end: () => {}, scroll: () => {}, rows: () => {}, suiteLog: () => {}, setting: () => {} }
 
 export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
+  & { picks?: Partial<Picks> }
 export type Drawn = { tree: Node; moving: Moving[] }
 
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
@@ -179,7 +181,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
   const view: BoardView = {
     folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs,
       tools: !!ui.tools },
-    tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, notes: ui.notes || [],
+    tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     models: ui.models || [], updated: ui.updated,
   }
   const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false }, () =>

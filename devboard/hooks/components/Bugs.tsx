@@ -2,8 +2,8 @@
 // of their own: the maintainer, on one shown twice, "duplicate?")
 import type { BoardData } from '../model.ts'
 import { LISTS } from '../lists.ts'
-import { QueueList, type ListProps } from './QueueList.tsx'
+import { QueueList, type ListProps, type PickProps } from './QueueList.tsx'
 
-export function Bugs({ data, ...list }: ListProps & { data: BoardData }) {
+export function Bugs({ data, ...list }: ListProps & PickProps & { data: BoardData }) {
   return <QueueList list="bugs" title="Bugs" items={LISTS.bugs.items(data)} empty="No bugs queued." {...list} />
 }

@@ -4,7 +4,7 @@ import type { BoardData, SuiteLog } from './model.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
-import { clampTop, lengths, type ListKey, type Rows } from './lists.ts'
+import { clampTop, FIRST_PICKS, lengths, type ListKey, type Picks, type QueueKey, type Rows } from './lists.ts'
 import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
@@ -43,16 +43,18 @@ export const look = {
   models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
 }
 
-// What the person did with it: folds open, each list's first row, the list a click selected, where the pane scrolls
+// What the person did with it: folds open, each list's first row, the list a click selected, how many items each queue
+// card shows (kept across reloads: listsio.ts), where the pane scrolls
 export const view = {
   folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false, tools: false } as Record<Fold, boolean>,
   tops: { queue: 0, bugs: 0, tools: 0, released: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
+  picks: { ...FIRST_PICKS } as Picks,
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
   laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands
   laidCols: 0,
-  rows: {} as Rows,                   // the rows of the lists that fill their room, as last drawn (fit.ts)
+  rows: {} as Rows,                   // the rows each list showed, as last drawn (fit.ts)
   paneOffset: 0,                      // the pane's scroll then
   bodyRows: 40,                       // its window: the arrow and page keys move the board by it
 }
@@ -87,6 +89,11 @@ export function closes(id: string, byPerson: boolean) {
   board.isOpen = false
   view.selected = null
   return true
+}
+
+// A queue card's dropdown picked how many items it shows
+export function pickRows(list: QueueKey, pick: string) {
+  view.picks = { ...view.picks, [list]: pick }
 }
 
 // Each list's length and window, as last drawn

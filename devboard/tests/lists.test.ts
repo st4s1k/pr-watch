@@ -30,10 +30,10 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
   expect(await edge(ui, 'queue')).toBe('#93a5ff')                                         // the board's blue
   expect((await ui.find({ key: 'queue' }))?.props.backgroundColor).toBe(undefined)
   await ui.key({ key: 'down', in: 'hit-queue' })
-  expect(await drawn(ui, 'queue')).toMatch(/10 waiting +2 +Item 2/)
+  expect(await drawn(ui, 'queue')).toMatch(/10 waiting▲▼ +2 +Item 2/)                     // its ▲ ▼ in its title line
   await ui.key({ key: 'pagedown', in: 'hit-queue' })
   await ui.key({ key: 'pagedown', in: 'hit-queue' })
-  expect(await drawn(ui, 'queue')).toMatch(/10 waiting +7 +Item 7.*10 +Item 10/)           // stops at the bottom
+  expect(await drawn(ui, 'queue')).toMatch(/10 waiting▲▼ +7 +Item 7.*10 +Item 10/)           // stops at the bottom
   await click(ui, 'released')
   expect(await edge(ui, 'released')).toBe('#93a5ff')
   expect(await edge(ui, 'queue')).toBeUndefined()                                         // one at a time
@@ -67,10 +67,18 @@ test('a click anywhere but the selected list lets it go: the background, a plain
 test('every card and line has a hit layer over it; buttons and the gate box lie over the hit layers', async ($, on) => {
   stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'queue', 'bugs', 'released', 'waiting', 'sessions', 'head', 'states']) {
-    const kids = (await ui.find({ key: 'w-' + key }))?.children as { props: Record<string, unknown>; children: { props: Record<string, unknown> }[] }[]
-    expect([key, kids[1]?.children[0]?.props.key]).toEqual([key, 'hit-' + key])
-    expect(kids[1]?.props.position).toBe('absolute')
+  type Kid = { type: string; props: Record<string, unknown>; children: Kid[] }
+  const kids = async (key: string) => (await ui.find({ key }))?.children as unknown as Kid[]
+  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'released', 'waiting', 'sessions', 'head', 'states']) {
+    const over = (await kids('w-' + key))[1]
+    expect([key, over?.children[0]?.props.key]).toEqual([key, 'hit-' + key])
+    expect(over?.props.position).toBe('absolute')
+  }
+  for (const key of ['queue', 'bugs']) {               // a queue's card: one under it, one over its rows, one over its title's words
+    expect([(await kids('w-' + key))[0]?.children[0]?.props.key, (await kids(key + '-rows')).at(-1)?.children[0]?.props.key,
+      (await kids(key + '-words')).at(-1)?.children[0]?.props.key]).toEqual(['hit-' + key + '-edge', 'hit-' + key, 'hit-' + key + '-title'])
+    const head = await kids(key + '-head')
+    expect([head.slice(0, 2).map((k) => k.type), head.filter((k) => k.props.position === 'absolute')]).toEqual([['Box', 'Select'], []])   // no layer over it
   }
   const head = (await ui.find({ key: 'w-head' }))?.children as { type: string; props: Record<string, unknown>; children: { type: string }[] }[]
   expect(head.slice(-2).map((b) => b.props)).toMatchObject([{ key: 'tb-pause', position: 'absolute', top: 0, left: 118 },

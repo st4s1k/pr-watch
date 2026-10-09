@@ -3,9 +3,10 @@
 import type { BoardData, QueueItem, Release } from './model.ts'
 
 export type ListKey = 'queue' | 'bugs' | 'tools' | 'released'
+export type QueueKey = Exclude<ListKey, 'released'>
 type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string }
 
-export const QUEUE_ROWS = 4                       // a queue shows this many items; the rest scroll into them
+export const QUEUE_ROWS = 4                       // a queue shows this many items unless picked otherwise; the rest scroll into them
 export const clampTop = (top: number, n: number, rows = QUEUE_ROWS) => Math.max(0, Math.min(top, n - rows))
 
 export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List<QueueItem>; released: List<Release> } = {
@@ -16,7 +17,40 @@ export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List
 }
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
-// The rows a list showed as the board last drew it, where it fills its room (fit.ts); the others show their LISTS rows
+// The list a hit layer is of: its rows' layer is keyed by the list, the words of its title line by the list and
+// "-title" (QueueList.tsx), the one under its card by the list and "-edge" (ui/layers.tsx); null for any other layer
+export function listOf(layer: string): ListKey | null {
+  const key = layer.replace(/-(title|edge)$/, '')
+  return isList(key) ? key : null
+}
+
+// How many items each queue card shows, picked from the dropdown in its title line (the maintainer, 2026-10-09: "also
+// want a dropdown selection of how many items per queue I see for regular build and bug build, but the tool build
+// queue should occupy dev tools height + the same selector"): 4, 6, 8, 10 or all; the tools' queue also "fit", as
+// many as its In flight card beside it holds (fit.ts). Kept across reloads (listsio.ts)
+export type Picks = Record<QueueKey, string>
+export const ALL = 'all'
+export const FIT = 'fit'
+export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', tools: FIT }
+export const QUEUES = Object.keys(FIRST_PICKS) as QueueKey[]
+export const choices = (list: QueueKey) => ['4', '6', '8', '10', ALL, ...(list === 'tools' ? [FIT] : [])]
+
+// The rows a pick shows of `n` items; `fit`: the rows the room beside it holds
+export function rowsFor(pick: string, n: number, fit = QUEUE_ROWS) {
+  if (pick === ALL) return n
+  if (pick === FIT) return fit
+  const rows = Number.parseInt(pick, 10)
+  return rows > 0 ? rows : QUEUE_ROWS
+}
+
+// The picks kept, each one a queue card has among its choices; the first picks for the rest
+export function picksOf(kept: unknown): Picks {
+  const k = (kept && typeof kept === 'object' ? kept : {}) as Record<string, unknown>
+  const one = (list: QueueKey) => (typeof k[list] === 'string' && choices(list).includes(k[list] as string) ? k[list] as string : FIRST_PICKS[list])
+  return Object.fromEntries(QUEUES.map((list) => [list, one(list)])) as Picks
+}
+
+// The rows a list showed as the board last drew it (fit.ts); a list not drawn shows its LISTS rows
 export type Rows = Partial<Record<ListKey, number>>
 
 // Each list's length and window: what the wheel and the keys move within

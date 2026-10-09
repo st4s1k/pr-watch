@@ -25,7 +25,7 @@ test('wide: Released under Usage fills down to the bottom of In flight and Bugs 
   expect(rowsOf(b)).toBe(rows)
   expect(h('released')).toBe(3 + 2 * rows)                           // as tall as what it shows
   expect(h('main') - h('side')).toBeLessThan(2)                     // ends level, or a line short of a release
-  expect(drawnRows(b)).toEqual({ released: rows })                  // what the scroll moves by
+  expect(drawnRows(b).released).toBe(rows)                         // what the scroll moves by
   expect(said(must(b, 'rel-h'))).toBe('RELEASED  1 new · 1–' + rows + ' of 20')   // the short words where the long do not fit
   const narrower = board(FILLED, 110)
   expect(said(must(narrower, 'rel-h'))).toBe('RELEASED  1–' + rowsOf(narrower) + ' of 20')   // narrower still: where it is, alone
@@ -42,7 +42,7 @@ test('wide: a side column taller than the left shows 3; fewer releases than room
 
 test('narrow: Released shows 3 in the one column, as before', () => {
   const b = board(FILLED, 95)
-  expect([rowsOf(b), drawnRows(b)]).toEqual([3, { released: 3 }])
+  expect([rowsOf(b), drawnRows(b).released]).toEqual([3, 3])
   expect(said(must(b, 'rel-h'))).toMatch(/^RELEASED  1 new since you last looked · 1–3 of 20/)
 })
 

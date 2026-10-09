@@ -2,7 +2,8 @@
 // a Client that draws nothing), and each column and row of the board one under it, for its margins: a click on a
 // list selects it, anywhere else lets it go (input.ts). Buttons and the gate's box are drawn where they belong, in
 // their line; a block on the board lifts them over its hit layer, to the room the line keeps for them, so they take
-// their own clicks.
+// their own clicks. A queue's card is the one exception: its title line holds a dropdown, which must lie over no hit
+// layer (ListCard).
 import type { RenderChildren, RenderElement } from 'claude-code'
 import { asNode, inFlow, natural, placeAll, type Node } from '../layout.ts'
 import { Card, type CardProps } from './Card.tsx'
@@ -52,6 +53,23 @@ function block(key: string, width: number, grow: boolean, content: RenderElement
 // A card on the board: it grows to fill its block, and its block grows with `grow` (the last of a column ends level)
 export function BoardCard({ children, ...card }: CardProps) {
   return block(card.key, card.width, !!card.grow, <Card {...card} grow>{children}</Card>)
+}
+
+// A queue's card on the board (Queue, Bugs, Tools), as tall as what it shows: its title line `head` over no hit layer,
+// so the dropdown in it opens where it is (its options under it, the card moving down till the pick, as in the
+// runners' settings lines) and its buttons take their own clicks; a hit layer keyed as the card over its rows (the
+// head lays one over its words), and one keyed "<card>-edge" under all of it, for its border and blank room
+export function ListCard({ head, children, ...card }: CardProps & { head: RenderElement }) {
+  const { Box } = drawing().el
+  return (
+    <Box key={'w-' + card.key} flexDirection="column" width={card.width}>
+      <HitLayer key={card.key + '-edge'} />
+      <Card {...card}>
+        {head}
+        <Box key={card.key + '-rows'} flexDirection="column">{children}<HitLayer key={card.key} /></Box>
+      </Card>
+    </Box>
+  )
 }
 
 export function BoardLine(props: LineProps) {

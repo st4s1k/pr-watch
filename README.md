@@ -68,8 +68,9 @@ Layout:
   Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
-  commits that name a part), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and
-  what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
+  commits that name a part), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
+  left column, never fewer than 3: `hooks/fit.ts`), Waiting (across the full width under Queue and Bugs: the inbox,
+  flaky tests, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their In flight beside their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and

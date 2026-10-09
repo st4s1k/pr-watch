@@ -24,7 +24,7 @@ export const padStart = (s: string, n: number) => ' '.repeat(Math.max(0, n - wid
 export const isText = (s: Seg): s is TextSeg => 't' in s
 const segWidth = (s: Seg) => (isText(s) ? width(s.t) : s.columns)
 export const segsWidth = (segs: Seg[]) => segs.reduce((n, s) => n + segWidth(s), 0)
-const buttonsWidth = (labels: string[]) => labels.reduce((n, label) => n + width(label) + 5, 0)   // "[ Show ]", a gap
+export const buttonsWidth = (labels: string[]) => labels.reduce((n, label) => n + width(label) + 5, 0)   // "[ Show ]", a gap
 
 // Cuts segments to n columns: the text that does not fit ends with …, the rest go
 function fitSegs(segs: Seg[], n: number) {

@@ -25,11 +25,11 @@ import { boardRead, progressText } from './boardread.ts'
 import { memo, type Io } from './reader/io.ts'
 import { suiteLog } from './reader/suitelog.ts'
 import { registerSuitePane } from './suitepane.tsx'
+import { drawnRows } from './fit.ts'
 import { asNode } from './layout.ts'
-import { LISTS } from './lists.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
-import { board, letGo, look, moveList, PANE, paths, select, statusText, SUITE, toggle, view } from './state.ts'
+import { board, letGo, look, moveList, PANE, paths, select, shown, statusText, SUITE, toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -206,7 +206,7 @@ function actions($: EngineInterface): BoardActions {
     },
     scroll: async (list, dir) => {
       select(list, await $.clock.now())
-      moveList(list, dir * LISTS[list].rows)
+      moveList(list, dir * shown()[list].rows)
       $.ui.invalidate('ui.render')
     },
   }
@@ -274,6 +274,7 @@ export function register(on: On) {
       view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes, models: look.models, updated: board.updated?.version }} />)
     view.laid = asNode(laid)
     view.laidCols = width
+    view.rows = drawnRows(view.laid)
     look.moving = context.moving
     look.pulsing = context.pulsing
     return drawWith(context, () => <Pane board={laid} width={cols} />)

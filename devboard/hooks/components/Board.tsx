@@ -1,15 +1,20 @@
 // The board: every part in its place. Under its top line, the runners' session settings; under the banner, Stuck,
 // Notifications and Errors across it. At WIDE columns and more, In flight over the bug runner's In flight, beside the
-// Tests job over Usage, each column ending at its own height (no card stretches to the other's: the maintainer, "usage
-// occupies so much empty space"); under them Watch across the full width (both open: side by side); then Queue beside
-// Bugs, then Released beside Waiting on the side, then Sessions and the log, and at the very bottom the tools in one
-// fold. Narrower, one column in the same order, each Watch under its In flight card. Every line fits its width (cut
-// with …, never wrapped).
+// Tests job over Usage over Released, each column ending at its own height (no card stretches to the other's: the
+// maintainer, "usage occupies so much empty space"); Released shows as many releases as reach the left column's
+// bottom, never fewer than 3 (fit.ts; the maintainer, 2026-10-09: "there's also some extra space here ... below usage,
+// above bugs queue"). Under them Watch across the full width (both open: side by side); then Queue beside Bugs, then
+// Waiting ("Waiting on the side") alone across the full width, then Sessions and the log, and at the very bottom the
+// tools in one fold.
+// Narrower, one column, Released after Bugs, each Watch under its In flight card. Every line fits its width (cut with
+// …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
+import { releasedRows } from '../fit.ts'
+import { asNode } from '../layout.ts'
 import { Beside, Stack } from '../ui/layers.tsx'
 import { Banner } from './Banner.tsx'
 import { BugFlight } from './BugFlight.tsx'
@@ -76,15 +81,19 @@ function wideRows(p: Parts) {
   const left = Math.floor(((cols - 1) * 2) / 3)
   const right = cols - 1 - left
   const half = Math.floor((cols - 1) / 2)
+  const main = (
+    <Stack key="main" width={left}>
+      <InFlight data={d} width={left} wide watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />
+      <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />
+    </Stack>
+  )
+  const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} />]
   return [
     <Beside key="row-top" gap={1}>
-      <Stack key="main" width={left}>
-        <InFlight data={d} width={left} wide watching={view.folds.watch} onWatch={() => on.toggle('watch')} onPause={on.pause} />
-        <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} onPause={on.pause} />
-      </Stack>
+      {main}
       <Stack key="side" width={right}>
-        <TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />
-        <Usage usage={d.usage} width={right} />
+        {above}
+        <Released data={d} width={right} rows={releasedRows(asNode(main), above.map(asNode))} {...list('released', p)} />
       </Stack>
     </Beside>,
     ...watchRow(p),
@@ -92,10 +101,7 @@ function wideRows(p: Parts) {
       <Queue data={d} width={half} {...list('queue', p)} />
       <Bugs data={d} width={cols - 1 - half} {...list('bugs', p)} />
     </Beside>,
-    <Beside key="row-lists" gap={1}>
-      <Released data={d} width={half} {...list('released', p)} />
-      <Waiting data={d} width={cols - 1 - half} />
-    </Beside>,
+    <Waiting data={d} width={cols} />,
   ]
 }
 

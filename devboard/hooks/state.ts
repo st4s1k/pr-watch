@@ -4,7 +4,7 @@ import type { BoardData, SuiteLog } from './model.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
-import { clampTop, lengths, type ListKey } from './lists.ts'
+import { clampTop, lengths, type ListKey, type Rows } from './lists.ts'
 import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
@@ -52,6 +52,7 @@ export const view = {
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
   laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands
   laidCols: 0,
+  rows: {} as Rows,                   // the rows of the lists that fill their room, as last drawn (fit.ts)
   paneOffset: 0,                      // the pane's scroll then
   bodyRows: 40,                       // its window: the arrow and page keys move the board by it
 }
@@ -88,15 +89,18 @@ export function closes(id: string, byPerson: boolean) {
   return true
 }
 
+// Each list's length and window, as last drawn
+export const shown = () => lengths(board.data, view.rows)
+
 // Moves a list `by` rows, within its ends
 export function moveList(key: ListKey, by: number) {
-  const { n, rows } = lengths(board.data)[key]
+  const { n, rows } = shown()[key]
   view.tops[key] = clampTop(clampTop(view.tops[key] || 0, n, rows) + by, n, rows)
 }
 
 // The wheel moved a list to its row `to` at `at`; true when that changed what is drawn
 export function wheelTo(key: ListKey, to: number, at: number) {
-  const { n, rows } = lengths(board.data)[key]
+  const { n, rows } = shown()[key]
   if (to === clampTop(view.tops[key] || 0, n, rows)) return false
   view.tops[key] = to
   view.lastWheel = at

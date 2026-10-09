@@ -7,8 +7,8 @@ import { PAD, paneRows } from './components/Pane.tsx'
 import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
 import { boardRow, wheel } from './layout.ts'
-import { isList, lengths, LISTS } from './lists.ts'
-import { board, closes, letGo, moveList, PANE, paths, select, statusText, view, wheelTo } from './state.ts'
+import { isList } from './lists.ts'
+import { board, closes, letGo, moveList, PANE, paths, select, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
 const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
@@ -64,7 +64,7 @@ async function hit($: EngineInterface, key: string, d: { down?: boolean; key?: s
     const row = ROW[d.key]
     const page = PAGE[d.key]
     if (view.selected && (row || page)) {
-      moveList(view.selected, row || (page || 0) * LISTS[view.selected].rows)
+      moveList(view.selected, row || (page || 0) * shown()[view.selected].rows)
       $.ui.invalidate('ui.render')
     } else scrollBoard($, d.key)
   }
@@ -109,7 +109,7 @@ export function registerInput(on: On) {
   on('ui.scroll', async ($, e, next) => {
     if (e.requestId !== PANE || !view.laid || !view.selected) return next(e)
     const now = await $.clock.now()
-    const to = wheel({ board: view.laid, cols: view.laidCols, pointer: e.pointer, offset: view.paneOffset, pad: PAD, lists: lengths(board.data),
+    const to = wheel({ board: view.laid, cols: view.laidCols, pointer: e.pointer, offset: view.paneOffset, pad: PAD, lists: shown(),
       tops: view.tops, by: e.by, now, last: view.lastWheel, selected: view.selected })
     if (to === null) return next(e)
     if (wheelTo(to.key, to.to, now)) $.ui.invalidate('ui.render')

@@ -12,15 +12,14 @@ export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List
   queue: { items: (d) => d?.queue?.next || [], rows: QUEUE_ROWS, up: 'q-up', down: 'q-down' },
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
   tools: { items: (d) => d?.tools?.queue?.next || [], rows: QUEUE_ROWS, up: 't-up', down: 't-down' },
-  released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down' },
+  released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down' },   // the least: wide, it fills its room (fit.ts)
 }
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
+// The rows a list showed as the board last drew it, where it fills its room (fit.ts); the others show their LISTS rows
+export type Rows = Partial<Record<ListKey, number>>
+
 // Each list's length and window: what the wheel and the keys move within
 export type Lengths = Record<ListKey, { n: number; rows: number }>
-export const lengths = (d: BoardData | null): Lengths => ({
-  queue: { n: LISTS.queue.items(d).length, rows: LISTS.queue.rows },
-  bugs: { n: LISTS.bugs.items(d).length, rows: LISTS.bugs.rows },
-  tools: { n: LISTS.tools.items(d).length, rows: LISTS.tools.rows },
-  released: { n: LISTS.released.items(d).length, rows: LISTS.released.rows },
-})
+export const lengths = (d: BoardData | null, drawn: Rows = {}): Lengths => Object.fromEntries((Object.keys(LISTS) as ListKey[])
+  .map((k) => [k, { n: LISTS[k].items(d).length, rows: drawn[k] ?? LISTS[k].rows }])) as Lengths

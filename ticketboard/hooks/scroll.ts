@@ -7,7 +7,9 @@
 // anywhere off it lands on a hit layer too, the pane's own under everything (the maintainer: "clicking out of the card
 // should deselect same as devboard"); a layer holding the keyboard then moves the pane with the scroll keys.
 import type { EngineInterface, On } from 'claude-code'
+import { FOLD_KEY, headClick } from './fold.ts'
 import { board as layout, cardBox, height } from './lines.ts'
+import type { BoardNode } from './rows/text.ts'
 import { clampTop, scrolled, SHOWN } from './rows/sessions.ts'
 import { board, PANE, sessionsView as sv, viewNow } from './state.ts'
 
@@ -58,6 +60,20 @@ function letGo($: EngineInterface) {
   return true
 }
 
+// Fold or open the card a click at row `y` of its layer is on (fold.ts); true when it was on a heading that folds
+async function foldAt($: EngineInterface, nodes: BoardNode[], layer: string, y: number) {
+  const to = headClick(nodes, layer, y, sv.offset)
+  if (!to) return false
+  board.fold = { ...board.fold, [to.key]: to.open }
+  $.ui.invalidate('ui.render')
+  try {
+    await $.store.set(FOLD_KEY, board.fold)
+  } catch {
+    // kept until the next reload only
+  }
+  return true
+}
+
 function move($: EngineInterface, by: number) {
   sv.top = clampTop(clampTop(sv.top, count()) + by, count())
   $.ui.invalidate('ui.render')
@@ -76,12 +92,13 @@ export function registerScroll(on: On) {
     return { element: e.element }
   })
 
-  // A hit layer: a click on the card selects it, anywhere else lets it go; a key moves the card while it is selected,
-  // else the pane, to a row marker (components/Pane.tsx)
+  // A hit layer: a click on a card's heading folds or opens it (fold.ts), elsewhere on the card selects it, anywhere
+  // else lets it go; a key moves the card while it is selected, else the pane, to a row marker (components/Pane.tsx)
   on('ui.message', { requestId: PANE, element: /^hit-/ }, async ($, e) => {
-    const d = (e.data || {}) as { down?: boolean; key?: string }
+    const d = (e.data || {}) as { down?: boolean; y?: number; key?: string }
     if (d.down) {
-      if (e.element === 'hit-sessions') await select($)
+      if (typeof d.y === 'number' && (await foldAt($, laid(), e.element || '', d.y))) letGo($)
+      else if (e.element === 'hit-sessions') await select($)
       else letGo($)
     } else if (sv.selected && d.key && KEYS[d.key]) move($, KEYS[d.key]!)
     else if (d.key) {

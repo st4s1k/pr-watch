@@ -5,7 +5,7 @@
 // pick. Each row: key and title, the branch mark and the other sessions on it, the Jira status. Closed ones fold into
 // one row; branches with no story folder, one line; last, a box for a ticket key to start. Pure.
 import type { Data, StoryRow } from '../model.ts'
-import { blank, buttonRow, card, fit, label, pad, spin, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
+import { blank, buttonRow, card, fit, heading, pad, spin, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
 
 export const STORIES_BTN: Seg = { btn: { key: 'view-stories', label: 'Show stories', press: 'view:stories', plain: true, hotkey: 's' } }
 
@@ -41,13 +41,15 @@ export function startingNodes(key: string, w: number): BoardNode[] {
   ])]
 }
 
-export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, showClosed: boolean, checking = false): BoardNode[] {
+export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, showClosed: boolean, checking = false, unfolded = true): BoardNode[] {
   const all = data.stories
   const open = all.filter((s) => !s.closed)
   const closed = all.filter((s) => s.closed)
   // While Refresh reads, the corner says so, as the story card's does (the maintainer, 2026-10-08: "no reaction from it")
-  const corner = checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : [T(fit(`${data.service} · branches and story folders`, w - 12), { d: true })]
-  const rows: Row[] = [{ key: 'st-h', segs: spread([label('Stories', 11)], corner, w) }]
+  // Folded, it says how many: "4 stories · 1 closed"
+  const count = `${open.length} ${open.length === 1 ? 'story' : 'stories'}` + (closed.length ? ` · ${closed.length} closed` : '')
+  const corner = checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : [T(fit(unfolded ? `${data.service} · branches and story folders` : count, w - 12), { d: true })]
+  const rows: Row[] = [{ key: 'st-h', segs: spread(heading('Stories', unfolded, 9), corner, w) }]
   const tags = (s: StoryRow) => [s.this ? 'this branch' : '', s.sessions.join(', ')].filter(Boolean).join(' · ')
   const keyW = Math.max(7, ...all.map((s) => s.key.length)) + 2
   const statusW = Math.min(14, Math.max(0, ...all.map((s) => s.status.length)))
@@ -84,5 +86,5 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
   const btns: Seg[] = data.ok ? [{ btn: { key: 'view-board', label: 'Show board', press: 'view:board', plain: true, hotkey: 'b' } }] : []
   if (data.ok && data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'Follow branch', press: 'follow-branch', plain: true, hotkey: 'c' } })
   btns.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
-  return [card('stories', rows), buttonRow(btns, checking)]
+  return [card('stories', unfolded ? rows : rows.slice(0, 1)), buttonRow(btns, checking)]
 }

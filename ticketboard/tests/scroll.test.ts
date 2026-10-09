@@ -5,7 +5,7 @@ import { allRows, board, cardBox, hiddenRows } from '../hooks/lines.ts'
 import type { BoardData, Convos, Session } from '../hooks/model.ts'
 import { SHOWN } from '../hooks/rows/sessions.ts'
 import { STEP_MS, wheel } from '../hooks/scroll.ts'
-import { BOARD, FIXTURE, opened, said, settle, stubs } from './kit.ts'
+import { BOARD, clickHead, FIXTURE, opened, said, settle, stubs } from './kit.ts'
 
 const live = (n: number): Session[] => Array.from({ length: n }, (_, i) => ({ name: 'acme-' + (i + 1), sessionId: 's-' + i, repo: 'acme-invoices',
   branch: 'main', status: 'idle', for_s: 60 }))
@@ -69,7 +69,7 @@ test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the w
   await settle(clock, () => true)
   expect(await title()).toMatch(/13 on this Mac · \d+ busy$/)                         // no conversation: one line
   expect(await edge()).toBeUndefined()
-  await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-sessions' })
+  await ui.pointer({ type: 'down', x: 1, y: 2, button: 'left', in: 'hit-sessions' })   // under its heading
   expect(await edge()).toBe('permission')
   expect(await title()).toMatch(/1–6 of 13/)                                         // selected: open
   await ui.key({ key: 'down', in: 'hit-sessions' })
@@ -85,9 +85,9 @@ test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the w
   await $.ui.focus({ component: 'Pane', requestId: 'ticketboard', plugin: 'ticketboard', element: 'refresh', origin: { kind: 'person' } } as never)
   expect(await edge()).toBeUndefined()                                                // a click elsewhere lets it go
   for (const elsewhere of ['story', 'subtasks', 'buttons', 'gap-1', 'left', 'bottom']) {   // another card, the button row, a gap, the margins
-    await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-sessions' })
+    await ui.pointer({ type: 'down', x: 1, y: 2, button: 'left', in: 'hit-sessions' })
     expect(await edge()).toBe('permission')
-    await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + elsewhere })
+    await ui.pointer({ type: 'down', x: 1, y: 2, button: 'left', in: 'hit-' + elsewhere })
     expect([elsewhere, await edge()]).toEqual([elsewhere, undefined])
   }
   expect(await ui.find({ key: 'refresh' })).toBeDefined()                            // the buttons are still drawn, over the layers
@@ -103,18 +103,18 @@ test('with no conversation going the card is one line: how many sessions, how ma
   expect(allRows(board(data, 95, [], '', { talk: { convo: endedConvo(1) }, fold: { sessions: false } })).filter((r) => r.key.startsWith('sess-')).length).toBe(1)
 })
 
-test('the heading opens and shuts the card; the board keeps the choice through a refresh', async ($, on) => {
+test('a click on the heading opens and folds the card; the board keeps the choice through a refresh', async ($, on) => {
   const { clock } = stubs(on)
   const ui = await opened($)
-  const head = async () => (await ui.find({ key: 'fold-sessions' }))?.props.label
-  expect(await head()).toBe('▸ Sessions')
+  const head = async () => (await ui.find({ key: 'sess-h' }))?.text || ''
+  expect(await head()).toMatch(/^▸ Sessions /)
   expect(await ui.find({ key: 'message-s-platform' })).toBeUndefined()
-  await ui.press({ key: 'fold-sessions' })
-  expect(await head()).toBe('▾ Sessions')
+  await clickHead(ui, 'sessions')
+  expect(await head()).toMatch(/^▾ Sessions /)
   expect(await ui.find({ key: 'message-s-platform' })).toBeDefined()
   await ui.press({ key: 'refresh' })
   await clock.advance(2000)
-  expect(await head()).toBe('▾ Sessions')
-  await ui.press({ key: 'fold-sessions' })
-  expect(await head()).toBe('▸ Sessions')
+  expect(await head()).toMatch(/^▾ Sessions /)
+  await clickHead(ui, 'sessions')
+  expect(await head()).toMatch(/^▸ Sessions /)
 })

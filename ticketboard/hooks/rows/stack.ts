@@ -5,13 +5,15 @@
 // the name of the repo always"). Pure.
 import type { Chain, StackNode, Subtask } from '../model.ts'
 import { prBtn, rowId, stateParts } from './prs.ts'
-import { card, fit, label, spread, T, tone, widthOf, type CardNode, type Row, type Seg } from './text.ts'
+import { card, fit, heading, plural, spread, T, tone, widthOf, type CardNode, type Row, type Seg } from './text.ts'
 
 type Tree = { root?: { repo: string; base: string }; node?: StackNode; repo?: string; children: Map<string, Tree> }
 
-export function stackCard(chains: Chain[], subs: Subtask[], w: number, service: string): CardNode {
-  const rows: Row[] = [{ key: 'stack-h', segs: spread([label('Branches', 10)], [T('Open PRs, from the default branch up', { d: true })], w) }]
-  return card('stack', [...rows, ...stackLines(chains, subs, w, service)])
+export function stackCard(chains: Chain[], subs: Subtask[], w: number, service: string, open = true): CardNode {
+  const prs = new Set(chains.flatMap((c) => c.nodes.filter((n) => n.number).map((n) => n.url))).size
+  const rows: Row[] = [{ key: 'stack-h', segs: spread(heading('Branches', open, 10),
+    [T(open ? 'Open PRs, from the default branch up' : plural(prs, 'open PR'), { d: true })], w) }]
+  return card('stack', open ? [...rows, ...stackLines(chains, subs, w, service)] : rows)
 }
 
 function stackLines(chains: Chain[], subs: Subtask[], w: number, service: string): Row[] {

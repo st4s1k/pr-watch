@@ -1739,13 +1739,18 @@ shipped is in `CHANGELOG.md`.
   (`dashboard/ui/tourchapters/`). Inside a chapter the stops follow the page's reading order: each one below the one
   before, or on its row to its right; a stop in a panel or a menu the tour opened counts in that one. Each card is a
   tooltip, not a manual: a title of up to 4 words and one line of up to 15, written to the writing-std skill (screen
-  text). A stop whose part is empty shows an Example, never a bare heading. The first setup starts chapter 1; Settings'
-  Take the tour and the app's menu open the menu of chapters (rows, no pills). A part only in Settings is named in the
-  stop of what it serves; the Settings chapter starts at ⚙, then one stop per section with its key field lit, then
-  Search and the Save bar: the tour opens and closes Settings and saves nothing. A new section gets its stop.
+  text). A stop whose part is empty shows an Example, never a bare heading. Chapter 1 walks the header left to right,
+  the tabs and the links (on the tabs' row, so after them, not last), then Your turn, one card and its buttons, each
+  band and Merged today, then the side column; on a phone the same order. Each band has its stop; a band with no PR
+  shows an example band in its place (ui/tourexample/, bandFold.sample): dashboard_bytes raised. The first setup
+  starts chapter 1; Settings' Take the tour and the app's menu open the menu of chapters (rows, no pills). A part only
+  in Settings is named in the stop of what it serves; the Settings chapter starts at ⚙, then one stop per section with
+  its key field lit, then Search and the Save bar: the tour opens and closes Settings and saves nothing. A new section
+  gets its stop.
   Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
   Then: "the walkthrough guide needs to do the same" (cover the settings). Then (2026-10-09): "it jumps around",
-  "those are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits.
+  "those are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits. Then
+  (2026-10-09): "doesn't show Your turn example item, should go over the whole main page".
 - **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
   give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
   dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed

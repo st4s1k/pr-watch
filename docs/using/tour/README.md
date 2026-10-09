@@ -10,8 +10,9 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - To take a chapter again, open ⚙ Settings and select **Take the tour**, or use **Take the Tour** in the app's menu.
   Both open the menu of chapters: one row per chapter, and a click starts it.
 - The chapters, in order:
-  1. **Main page**: the header from left to right, then the tabs and the links. Then the PR bands from top to
-     bottom, the review queue, Repos and Recent.
+  1. **Main page**: the header from left to right, then the tabs and the links on their row. Then the PRs from top
+     to bottom: Your turn, one card and its buttons, each band and Merged today. Last the review queue, Repos and
+     Recent. On a phone it keeps the same order.
   2. **My PRs**: the My PRs tab and the flow of your PRs.
   3. **Panels and menus**: the working hours in the interval's menu.
   4. **Settings**: it opens by itself and stops at each section, then Search, the Save bar and the sidebar's foot.
@@ -21,8 +22,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   chapter: "My PRs · 1 of 2".
 - A chapter's last card has **Next: <the next chapter>** over **Done**. Back on a chapter's first card goes to the
   end of the chapter before.
-- A stop with nothing to show yet (no PR in Your turn, nothing queued, nothing lately) shows an example tagged
-  **Example**, for that stop only.
+- A stop with nothing to show yet (no PR in a band, nothing queued, nothing lately) shows an example tagged
+  **Example**, for that stop only. A band with no PR shows an example band in its place.
 - Use **Next** / **Back** or the arrow keys. **Skip tour** or Escape ends it. In the menu of chapters, ↑ and ↓ move
   between the rows.
 

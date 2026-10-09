@@ -128,7 +128,7 @@ const TOUR = (() => {
         "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
       band("skipped", ".skipped", "Not reviewed.", "A rule in ⚙ Settings leaves these PRs out of reviews.",
         "no rule leaves a PR out.", pr => quietRow(Object.assign(pr, {reason: "Not reviewed (payments · Other team)"}))),
-      {at: "#prs .mergedlist .mhead", title: "Merged today.", text: "PRs merged in the last day, newest first. × takes one off this page.",
+      {at: "#prs .mergedlist .mhead", title: "Merged today.", text: "PRs merged in the last day. × or Clear all takes them off this page.",
         example: {say: "nothing merged lately.", in: "#prs", draw: () => mergedList.sample()}},
       // the side column, top to bottom
       {at: "#lineBox", title: "The review queue.", text: "What runs and what waits. − and + set how many reviews run at once.",
@@ -158,7 +158,7 @@ const TOUR = (() => {
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},
-      {at: `${mineBand} > .mergedlist .mhead`, title: "Your merged PRs.", text: "Yours merged lately, newest first. × takes one off this page.",
+      {at: `${mineBand} > .mergedlist .mhead`, title: "Your merged PRs.", text: "Yours merged lately, newest first. × or Clear all takes them off this page.",
         example: {say: "nothing of yours merged lately.", in: mineBand, draw: () => mergedList.sample({byYou: true}),
           put: el => document.querySelector(mineBand).append(el)}},
     ]},

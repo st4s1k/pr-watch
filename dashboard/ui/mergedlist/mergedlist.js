@@ -1,15 +1,15 @@
 // ---------- The Merged list: merged PRs, one line each; others' at the end of All, yours at the end of My PRs ----------
 // Two lists, each with its key ("all": state.merged.prs, "mine": state.merged.mine) on its band and its buttons:
 // each list's Clear all, Delete merged branches… and fold act only on its own lines.
-// "Merged today N" by the merge icon in violet, newest first: the repo in violet, the title opening it on GitHub,
-// "#75 · sam · 14:41" (who merged it: "you" for you). What merged before today folds under "N more from yesterday".
+// "Merged today N" by the merge icon in violet, newest first: the title opening it on GitHub, then "web #75 · sam ·
+// 14:41" (the repo bold; who merged it: "you" for you). What merged before today folds under "N more from yesterday".
 // Hovering a line shows Delete branch and × (ui/merged/'s acts). The heading: Clear all takes the whole list off this
 // page (nothing on GitHub); on the Mac, Delete merged branches… asks first in one dialog that lists each branch it
 // deletes and each it keeps and why, then deletes them. The page's esc, ask, toast, load, when and renderPrs.
 const mergedList = (() => {
   const ICON = '<svg class="micon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'
-    + '<circle cx="4.5" cy="3.5" r="1.7"/><circle cx="4.5" cy="12.5" r="1.7"/><circle cx="11.5" cy="8" r="1.7"/>'
-    + '<path d="M4.5 5.2v5.6M4.5 5.2c0 2 2.2 2.8 5.3 2.8"/></svg>';
+    + '<circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="8" r="1.8"/>'
+    + '<path d="M4.5 5.3v5.4M4.5 5.3c0 2.2 2.4 2.7 5.2 2.7"/></svg>';
   const KEPT = {used: "an open PR is on it", fork: "it lives in a fork"};   // a branch Delete merged branches… leaves
   const lists = {};                                     // by key: {drawn, olderOpen, deletingAll}
   const of = key => lists[key] || (lists[key] = {
@@ -22,10 +22,10 @@ const mergedList = (() => {
   const who = pr => pr.byYou ? "you" : pr.mergedBy;
   const ask1 = pr => ({repo: pr.repo, pr: pr.number});
 
-  function line(pr, {when, local}) {                    // repo · title · "#75 · sam · 14:41" · Delete branch · ×
+  function line(pr, {when, local}) {                    // title · "web #75 · sam · 14:41" · Delete branch · ×
     const meta = [`#${pr.number}`, who(pr), when(pr.mergedAt)].filter(Boolean).join(" · ");
-    return `<div class="mrow merged" id="merged-${esc(pr.repo)}-${pr.number}"><span class="mrepo">${esc(pr.repo)}</span>`
-      + `${mergedUi.title(pr)}<span class="mmeta"${pr.mergedBy ? ` title="merged by ${esc(pr.mergedBy)}"` : ""}>${esc(meta)}</span>`
+    return `<div class="mrow merged" id="merged-${esc(pr.repo)}-${pr.number}">${mergedUi.title(pr)}`
+      + `<span class="mmeta"${pr.mergedBy ? ` title="merged by ${esc(pr.mergedBy)}"` : ""}><b class="mrepo">${esc(pr.repo)}</b> ${esc(meta)}</span>`
       + `${pr.branchState === "deleted" ? '<span class="mgone">branch deleted</span>' : ""}`
       + `${mergedUi.acts(pr, local)}${mergedUi.refused(pr)}</div>`;
   }
@@ -43,7 +43,7 @@ const mergedList = (() => {
     const bulk = !local || !plan(list).deletes.length ? "" : of(key).deletingAll ? '<button class="linkbtn mbulk" disabled>Deleting…</button>'
       : `<button class="linkbtn mbulk" data-mergedbranches="${key}" title="Deletes their branches on GitHub, after it asks which">Delete merged branches…</button>`;
     return `<div class="mhead"><h2>${ICON}${today ? "Merged today" : "Merged"} <span class="n">${list.length}</span></h2>`
-      + `<span class="mheadacts">${bulk}<button class="mclear" data-mergedclear="${key}"`
+      + `<span class="mheadacts">${bulk}<button class="linkbtn mclear" data-mergedclear="${key}"`
       + ` title="Takes them all off this page; nothing changes on GitHub">Clear all</button></span></div>`;
   }
   function html(list, props) {                          // the band, or "" with nothing merged; props: {when, local, now, key}

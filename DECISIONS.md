@@ -1188,12 +1188,14 @@ shipped is in `CHANGELOG.md`.
   PRs", "not branches", "I see it as violet/purple shade like github", then "I want a separate Delete remote branch
   button in the card title, when it's merged, with a confirmation dialog"; × removes the card only ("Remove the
   card").
-- **Others' merged PRs are one short list at the end of All, one line each, with Clear all.** Not in Quiet: a box
-  of its own after every band, "Merged today N" by the merge icon in --merged (N all of them; "Merged" when none is
-  from today). One line each, newest first: the repo in violet, the title opening it on GitHub, "#75 · sam · 14:41"
-  (who merged it; "you" for your login). What merged before today folds under "N more from yesterday" ("from before
+- **Others' merged PRs are one short list at the end of All, one line each, with Clear all.** Not in Quiet: a band
+  of its own after every band, on the bands' surface (look A: no border), "Merged today N" in a row's weight by the
+  merge icon in --merged, the count muted (N all of them; "Merged" when none is from today). One line each, newest
+  first, at the surface's inner edge: the title opening it on GitHub, then "web #75 · sam · 14:41" (the repo bold,
+  as a row's; who merged it; "you" for your login), then ×. What merged before today folds under "N more from yesterday" ("from before
   today" with a longer merged_keep). × on each line; Delete branch (the card's Delete remote branch, same rules and
-  question) shows on a line's hover or focus, so the line stays one line. The heading: Clear all takes every line off
+  question) shows on a line's hover or focus, so the line stays one line. The heading, its buttons plain blue links at
+  its right: Clear all takes every line off
   this page (× on each, kept in marks.json: only a new merge shows again; nothing on GitHub; on the phone too); on the
   Mac, Delete merged branches…, shown while a line's branch can go, asks once: title "Delete 4 merged branches on
   GitHub?", the branches it deletes (one per branch, commits pushed after the merge named), "Kept: <branch>, an open
@@ -1205,12 +1207,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07): "merged branches view in All tab can do a design overhaul, can you mockup? I want
   to be able to clear them all if I want to", then "I like the new merge style" (specs/merged-all-accepted.png).
 - **Your merged PRs are the same one-line list, last in My PRs; each list acts only on its own lines.** The list of
-  `dashboard/ui/mergedlist/`, reused, never copied: "Merged today N", one line each newest first ("#89 · you ·
-  17:39"), Delete branch on a line's hover, Clear all and Delete merged branches… on the heading, the older folded;
-  last in My PRs' band, apart from All's. Each list has its key ("all", "mine") on its band and its buttons, and keeps
+  `dashboard/ui/mergedlist/`, reused, never copied: "Merged today N", one line each newest first (the title, then "api #89
+  · you · 17:39"), Delete branch on a line's hover, Clear all and Delete merged branches… on the heading, the older folded;
+  last in My PRs' band, apart from All's: the band's last part, under a thin line as between rows, no box of its own,
+  the band's bottom padding under it. Each list has its key ("all", "mine") on its band and its buttons, and keeps
   its own lines, fold and Deleting…. The violet cards and the folded "Merged" group are gone.
   Why: the maintainer (2026-10-08), on the Merged today list: "this format is not used in my prs?", then "yes queue
-  it" to the mockup, and "is it a shared component, can it be reused?".
+  it" to the mockup, and "is it a shared component, can it be reused?". The look (2026-10-09): the box inside the
+  band "doesn't look nice the way it is placed", then "A it is" to mockups/mergedlook's look A.
 - **Every band lists its cards newest first, the repos mixed; the card's age is that time.** On All and on each
   repo's tab, Your turn too (no longer smallest first). A card's last activity (`dashboard/recency.py`, `activeAt`)
   is the latest of GitHub's updatedAt (a push, a comment or review, a title or description edit, its opening; it

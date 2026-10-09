@@ -42,7 +42,7 @@ Key `me`, default `""`. Rule: required.
 
 ### Merged PRs stay for
 
-How long a PR that merged stays on the page, in violet: others' in the Merged list at the end of All, yours in the
+How long a PR that merged stays on the page: others' in the Merged list at the end of All, yours in the
 same list at the end of My PRs ([a merged PR](../../using/cards/README.md#a-merged-pr)). × takes one off the
 page, a list's Clear all every one of that list; Delete branch deletes its branch on GitHub, after it asks. Off: a
 PR leaves the page the moment it merges, and the check reads no merged PRs.

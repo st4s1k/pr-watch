@@ -828,7 +828,7 @@ def status():
         report("background reviews", "warning", f"The threads' turn failed: {failure}", traceback.format_exc())
     data["myPrs"] = mine.cards(config, repos, sessions,
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
-    data["merged"] = merged_api.cards(prwatch.HOST, config, repos)   # merged within merged_keep, in violet
+    data["merged"] = merged_api.cards(prwatch.HOST, config, repos)   # merged within merged_keep
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
     data.update(mine.title_switches(config))          # My PRs' switches

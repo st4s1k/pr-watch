@@ -73,11 +73,12 @@ says *"review ended"*, not *"review done"*.
 ## A merged PR
 
 A PR that merged stays on the page for a day (**Merged PRs stay for**, in [Settings, General](../../configuration/general/README.md#merged-prs-stay-for)),
-in **Merged today**, the list at the end of All (and of a repo's tab, its own), in GitHub's merged violet. One line
-each, newest first: the repo, the title (it opens the PR on GitHub), then *"#75 · sam · 14:41"*: its number, who
-merged it (**you** for you) and when. What merged before today folds under *"2 more from yesterday"*. No Review now,
-no queue, no channel: a merged PR never starts a review and never notifies. The same repos as the open cards; your
-own go to the same list at the end of My PRs instead. Each list's buttons act on its own lines only.
+in **Merged today**, the list at the end of All (and of a repo's tab, its own): a band like the others, its merge
+icon in GitHub's merged violet. One line each, newest first: the title (it opens the PR on GitHub), then *"web #75 ·
+sam · 14:41"*: the repo in bold, its number, who merged it (**you** for you) and when. What merged before today folds
+under *"2 more from yesterday"*. No Review now, no queue, no channel: a merged PR never starts a review and never
+notifies. The same repos as the open cards; your own go to the same list instead, as the last part of My PRs, under a
+thin line. Each list's buttons act on its own lines only.
 
 Each line ends in ×; pointing at it (or tabbing to it) shows Delete branch too:
 

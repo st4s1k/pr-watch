@@ -1864,8 +1864,8 @@ class Components(unittest.TestCase):
 
     def test_a_merged_pr_stays_in_violet_with_its_remove_and_its_delete_remote_branch(self):
         """Item: "Merged PRs stay on the page for a day, in violet". Others' in the Merged list at the end of All (not
-        in Quiet), yours in the same list last in My PRs: "#215 · sam · 14:41" and the repo in --merged, the title
-        opening it on GitHub, no Review now. × takes it off at once and asks the server to keep it off. Delete branch
+        in Quiet), yours in the same list last in My PRs: the title opening it on GitHub, then "api #215 · sam · 14:41"
+        with the repo bold in the text's colour, no Review now. × takes it off at once and asks the server to keep it off. Delete branch
         asks first, Cancel focused: Cancel sends nothing, Delete branch sends one request. A branch an open PR is on:
         the button disabled, its hover naming that PR; a fork's or a deleted one: none, "branch deleted" said. Not on
         the phone."""
@@ -1881,15 +1881,15 @@ class Components(unittest.TestCase):
         rows = page.js("""[...document.querySelectorAll('#prs .mergedlist .mrow.merged')].map(r => [r.querySelector('.mrepo').textContent,
             r.querySelector('.mmeta').textContent, r.querySelector('a.title').href, (r.querySelector('.mbranch') || {}).textContent || null,
             !!r.querySelector('[data-mergedbranch]'), (r.querySelector('.mused') || {}).title || null, (r.querySelector('.mgone') || {}).textContent || null,
-            !!r.querySelector('[data-revnow]'), getComputedStyle(r.querySelector('.mrepo')).color])""")
-        violet = page.js("(e => (e.style.color = 'var(--merged)', document.body.append(e), getComputedStyle(e).color))(document.createElement('i'))")
+            !!r.querySelector('[data-revnow]'), (s => [s.color, s.fontWeight])(getComputedStyle(r.querySelector('.mrepo')))])""")
+        text = page.js("(e => (e.style.color = 'var(--text)', document.body.append(e), getComputedStyle(e).color))(document.createElement('i'))")
         self.assertEqual([row[:8] for row in rows], [
-            ["api", f"#215 · sam · {at}", "https://github.com/acme/api/pull/215", "Delete branch", True, None, None, False],
-            ["api", f"#216 · sam · {at}", "https://github.com/acme/api/pull/216", "Delete branch", False,
+            ["api", f"api #215 · sam · {at}", "https://github.com/acme/api/pull/215", "Delete branch", True, None, None, False],
+            ["api", f"api #216 · sam · {at}", "https://github.com/acme/api/pull/216", "Delete branch", False,
              "#231 is open on feature/f216: deleting it would close that PR on GitHub.", None, False],
-            ["api", f"#217 · sam · {at}", "https://github.com/acme/api/pull/217", None, False, None, None, False],
-            ["api", f"#218 · sam · {at}", "https://github.com/acme/api/pull/218", None, False, None, "branch deleted", False]])
-        self.assertEqual({row[8] for row in rows}, {violet}, "the repo in --merged")
+            ["api", f"api #217 · sam · {at}", "https://github.com/acme/api/pull/217", None, False, None, None, False],
+            ["api", f"api #218 · sam · {at}", "https://github.com/acme/api/pull/218", None, False, None, "branch deleted", False]])
+        self.assertEqual({tuple(row[8]) for row in rows}, {(text, "600")}, "the repo bold, as a row's")
         self.assertEqual(page.js("document.querySelectorAll('.band.quiet .merged').length"), 0, "not in Quiet")
 
         page.js("document.querySelector('#prs [data-mergedbranch=\"api#215\"]').click(); 0")
@@ -1941,8 +1941,8 @@ class Components(unittest.TestCase):
                          [True, "Merged today 6", violet, 0], "last, its own list, not in Quiet")
         self.assertEqual(page.js("""[...document.querySelectorAll('#prs .mergedlist > .mrow')].map(r => [r.querySelector('.mrepo').textContent,
             r.querySelector('a.title').textContent, r.querySelector('a.title').target, r.querySelector('.mmeta').textContent.split(' · ').slice(0, 2).join(' · ')])"""),
-                         [["web", "PR 215", "_blank", "#215 · sam"], ["api", "PR 216", "_blank", "#216 · you"],
-                          ["api", "PR 217", "_blank", "#217 · sam"], ["api", "PR 218", "_blank", "#218 · sam"]], "today's, one line each")
+                         [["web", "PR 215", "_blank", "web #215 · sam"], ["api", "PR 216", "_blank", "api #216 · you"],
+                          ["api", "PR 217", "_blank", "api #217 · sam"], ["api", "PR 218", "_blank", "api #218 · sam"]], "today's, one line each")
         self.assertEqual(page.js("(d => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.mrow').length])"
                                  "(document.querySelector('#prs .mergedlist details.molder'))"),
                          [False, "2 more from yesterday", 2], "before today: folded")
@@ -1994,7 +1994,7 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("""(l => [l === [...l.parentElement.children].pop(), l.dataset.mergedlist, l.querySelector('.mhead h2').textContent,
             [...l.querySelectorAll(':scope > .mrow .mmeta')].map(m => m.textContent.split(' · ').slice(0, 2).join(' · ')),
             l.querySelector('details.molder summary').textContent])(document.querySelector('.band.mine > .band.mergedlist'))"""),
-                         [True, "mine", "Merged today 3", ["#89 · you", "#90 · you"], "1 more from yesterday"],
+                         [True, "mine", "Merged today 3", ["api #89 · you", "api #90 · you"], "1 more from yesterday"],
                          "last in My PRs, one line each, the older folded")
 
         page.js("document.querySelector('#prs .mergedlist details.molder').open = true; 0")
@@ -2029,6 +2029,47 @@ class Components(unittest.TestCase):
         page.js("tab = MINE_TAB; renderPrs(); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('#prs .mergedlist .mrow')].map(r => r.id)"),
                          ["merged-api-89", "merged-api-90", "merged-api-74"], "your list as it was")
+        self.assertEqual(page.errors(), [])
+
+    def test_merged_today_is_my_prs_last_part_and_alls_list_a_band_surface(self):
+        """Item: "Merged today is the last part of My PRs' band, no box of its own". Yours: under a thin line, no other
+        border and no surface of its own, as wide as the band and inside it, the band's bottom padding under it; the
+        heading in a row's weight. Clear all and Delete merged branches… are blue links. A line reads the title, then
+        "api #89 · you · 17:39", then ×. All's list: a band surface after every band, with no border."""
+        page = self.dashboard()
+        page.js(MERGED_PAGE + """
+            const yours = (n, more) => merged(n, Object.assign({mine: true, author: 'me', mergedBy: 'me', byYou: true}, more));
+            state.merged = {prs: [merged(215)], mine: [yours(89)]};
+            tab = MINE_TAB; renderPrs(); 0""")
+        self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
+        token = lambda prop, name: page.js(f"(e => (e.style.{prop} = 'var(--{name})', document.body.append(e),"
+                                           f" getComputedStyle(e).{prop}))(document.createElement('i'))")
+        none = "rgba(0, 0, 0, 0)"
+        self.assertEqual(page.js("""(l => { const s = getComputedStyle(l), band = l.parentElement.getBoundingClientRect(), r = l.getBoundingClientRect();
+            return [s.borderTopWidth, s.borderTopColor, s.borderLeftWidth, s.borderRightWidth, s.borderBottomWidth, s.backgroundColor,
+              r.left === band.left && r.right === band.right, band.bottom - r.bottom, s.paddingBottom,
+              (h => [h.fontSize, h.fontWeight])(getComputedStyle(l.querySelector('.mhead h2')))]; })
+            (document.querySelector('.band.mine > .band.mergedlist'))"""),
+                         ["1px", token("borderTopColor", "hair"), "0px", "0px", "0px", none, True, 0, "6px", ["13.5px", "650"]],
+                         "My PRs' last part: a thin line over it, no box, the band's padding under it")
+        self.assertEqual(page.js("""[...document.querySelectorAll('.band.mine .mergedlist .mheadacts button')].map(b => (s => [b.textContent,
+            b.classList.contains('linkbtn'), s.color, s.borderTopWidth, s.backgroundColor])(getComputedStyle(b)))"""),
+                         [["Delete merged branches…", True, token("color", "blue"), "0px", none],
+                          ["Clear all", True, token("color", "blue"), "0px", none]], "plain blue links")
+        at = page.js("when(state.merged.mine[0].mergedAt)")
+        self.assertEqual(page.js("""(r => { const box = q => r.querySelector(q).getBoundingClientRect();
+            return [[...r.children].map(c => c.className), r.querySelector('a.title').textContent, r.querySelector('.mmeta').textContent,
+              r.querySelector('.mx').textContent, box('a.title').right <= box('.mmeta').left, box('.mmeta').right <= box('.mx').left,
+              Math.abs(box('a.title').bottom - box('.mmeta').bottom) < 4]; })
+            (document.querySelector('.band.mine .mrow.merged'))"""),
+                         [["title", "mmeta", "acts"], "PR 89", f"api #89 · you · {at}", "×", True, True, True],
+                         "one line: the title, then the repo and number, who, when, then ×")
+
+        page.js("tab = 'all'; bandFold.set('done', false); renderPrs(); 0")
+        self.assertEqual(page.js("""(l => (s => [l === [...$('prs').children].pop(), s.backgroundColor, s.borderTopWidth, s.borderLeftWidth,
+            s.borderBottomWidth, s.borderTopLeftRadius])(getComputedStyle(l)))(document.querySelector('#prs > .band.mergedlist'))"""),
+                         [True, token("backgroundColor", "panel"), "0px", "0px", "0px", token("borderTopLeftRadius", "r-surface")],
+                         "All's: last, a band surface with no border")
         self.assertEqual(page.errors(), [])
 
     def test_a_working_hours_time_steps_its_hour_or_its_minutes_with_the_arrows(self):

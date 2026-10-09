@@ -70,9 +70,9 @@ On a phone the flow stacks, one step per row.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 - A PR of yours keeps one commit. With more, an amber line under the byline says so: *"2 commits: fold them into
   one"*. PR Watch adds no commit to a PR of yours.
-- Your PRs merged within the last day wait in **Merged today**, last: the same one-line list as on All
-  ([a merged PR](../cards/README.md#a-merged-pr)), *"#89 · you · 17:39"*, with its own **Clear all** and **Delete
-  merged branches…**. No private review.
+- Your PRs merged within the last day wait in **Merged today**, the band's last part under a thin line: the same
+  one-line list as on All ([a merged PR](../cards/README.md#a-merged-pr)), the title, then *"api #89 · you · 17:39"*,
+  with its own **Clear all** and **Delete merged branches…**. No private review.
 
 ## The private review
 

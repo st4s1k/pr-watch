@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Merged today is the last part of My PRs, with no box of its own
+- **Changed** In My PRs, **Merged today** now sits under a thin line at the end of the band, with no box around it.
+  Its heading has the size of a row, and **Clear all** and **Delete merged branches…** are plain blue links.
+- **Changed** Each merged PR is one line: the title first, then the repo in bold, the number, who merged it and
+  when, then ×. For example: `payments #192 · you · 11:46`.
+- **Changed** On **All**, the **Merged today** list is a band like the others, with no border, and the same heading
+  and lines.
+
 ## v1.132.9 · 2026-10-09
 
 ### A private pass can no longer open a page in your browser

@@ -1,8 +1,9 @@
 // ---------- A reviewing card's steps, live, as the lock on GitHub says them (bin/passcard.py) ----------
 // Under "Reviewing · 3/6 Code": the six steps, each with its mark, name, what it does (a skipped one: why) and its state
 // with its action count; under them the fold "What the review did · N actions" (step, what, why, ×). Once the pass
-// ended, the same folded to one line, "Reviewed · 4 steps done, 2 skipped". Its bar's segments too (Reviewing now's). Others'
-// PRs and your private reviews alike. The page's esc and ICON.
+// ended, the same folded to one line, "Reviewed · 4 steps done, 2 skipped"; on a My PRs card, "4 steps done, 2
+// skipped" with the review's facts after it (line()). Its bar's segments too (Reviewing now's). Others' PRs and your
+// private reviews alike. The page's esc and ICON.
 const cardSteps = (() => {
   const shown = new Set();                              // "api#7 did": a fold you opened stays open through a redraw
   const MARK = {done: "✓", waiting: "·", skipped: "–"};      // working: the page's spinner (ICON), read when drawn
@@ -42,8 +43,16 @@ const cardSteps = (() => {
     return steps.length ? list(key, steps, lock.did) : "";
   }
 
+  const ran = done => !!done && (done.steps || []).length > 0;
   function finished(key, done) {                        // done: {steps, title, did} of the PR's last pass here, or none
-    return done && (done.steps || []).length ? fold(`${key} reviewed`, `Reviewed<span class="csrest"> · ${esc(done.title)}</span>`, list(key, done.steps, done.did)) : "";
+    return ran(done) ? fold(`${key} reviewed`, `Reviewed<span class="csrest"> · ${esc(done.title)}</span>`, list(key, done.steps, done.did)) : "";
+  }
+
+  // a My PRs card's Review part ends with it (ui/mineparts/): "› 6 steps done · at 4f1c2a0 · Opus · questions until
+  // 14:41"; facts: HTML after the title, notes: HTML inside, above the steps; "" with no finished pass here
+  function line(key, done, facts = "", notes = "") {
+    return ran(done) ? fold(`${key} reviewed`, `<span>${esc(done.title)}${facts ? `<span class="csrest"> · ${facts}</span>` : ""}</span>`,
+      (notes ? `<div class="csnotes">${notes}</div>` : "") + list(key, done.steps, done.did)) : "";
   }
 
   function follow(prs, cards) {                         // the stream's reviewing cards ({lock}) onto My PRs' running
@@ -62,5 +71,5 @@ const cardSteps = (() => {
       d.open ? shown.add(d.dataset.csfold) : shown.delete(d.dataset.csfold));
   }
 
-  return {parts, segments, running, finished, follow, bind};
+  return {parts, segments, running, finished, line, follow, bind};
 })();

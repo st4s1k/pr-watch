@@ -28,7 +28,7 @@ const mineSay = (() => {
     const t = (pr.thread || {}).tell;
     return t && WHO[t.state] ? WHO[t.state](t, pr.repo) : "you";
   };
-  const open = pr => (pr.current && pr.review ? pr.review.findings || [] : []).filter(f => !f.mark).length + teamUi.open(pr).length;
+  const open = pr => (pr.current && pr.review ? findingsUi.left(pr) : 0) + teamUi.open(pr).length;
   const red = pr => (pr.ci || {}).state === "red";      // a required check fails (ui/ci/): it names one
 
   const STATE = {                                       // each state kind's first words (s: mineState(pr))

@@ -64,16 +64,17 @@ def say(state_dir, key, thread_id, state, why, reply, at, head=None, seen=0):
 
 
 def claim(state_dir, key, thread_id, at):
-    """The draft to post now, marked posted at `at`; None when there is none or it was posted already."""
+    """The word whose draft ("reply") is to be posted now, marked posted at `at`; None when there is none or it was
+    posted already."""
     taken = {}
 
     def edit(last):
         if last.get("reply") and not last.get("posted"):
-            taken["reply"] = last["reply"]
+            taken.update(last)
             return dict(last, posted=at)
         return last
     change(state_dir, key, thread_id, edit)
-    return taken.get("reply")
+    return taken or None
 
 
 def unclaim(state_dir, key, thread_id, unsure=False):

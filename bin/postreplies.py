@@ -7,11 +7,12 @@ fixed, as pr-watch's message after the push says (bin/pushseen.py):
 
 Each goes through Post's path (bin/teamcomments/post.py): once, in your user's name, as a reply in the comment's
 thread; one that timed out is not posted again until the next read shows it did not land; the comment counts as
-answered at once. Only the replies of comments said fixed whose fix that push carried: a "not changed" reply waits for
-your user's Post on the card. It refuses while Push in My PRs' flow, the PR's Auto-fix or its Auto-push is off (Post
-is your user's then), and in a window pr-watch started (a review's). pr-watch never resolves a thread; your session
-follows its own rules.
-Exit 1 when one was not posted.
+answered at once. Each thread is read again on GitHub first: one where a reply of yours is there already gets nothing.
+Only the replies of comments said fixed whose fix that push carried: a "not changed" reply waits for your user's Post
+on the card. It refuses while Push in My PRs' flow, the PR's Auto-fix or its Auto-push is off (Post is your user's
+then), and in a window pr-watch started (a review's). pr-watch never resolves a thread; your session follows its own
+rules.
+Exit 1 when one failed to post (GitHub refused it, or it may not have landed); 0 when nothing was left to post.
 """
 import os
 import sys
@@ -25,6 +26,7 @@ from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 BY = "your session, after its push"                    # who posted it, in actions.log
+DONE = (200, 409)                                      # posted, or nothing left to post (a reply of yours is there)
 
 
 def run(config, repo_name, number, host=None):
@@ -40,7 +42,7 @@ def run(config, repo_name, number, host=None):
     for one in drafted:
         status, answer = teamcomments.reply(host, state_dir, thread.key_of(repo_name, number), one, by=BY)
         lines.append(f"{teamcomments.label(one)}: {answer['message']}")
-        code = code or (0 if status == 200 else 1)
+        code = code or (0 if status in DONE else 1)
     return code, "\n".join(lines)
 
 

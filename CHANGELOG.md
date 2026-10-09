@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### post-replies can post a reply twice: it trusts the last read, not GitHub, for a reply of yours already there
+- **Fixed** Your session's reply to a teammate's comment is never posted twice. Before, `post-replies` trusted the last
+  check's read, so a reply your session posted since then would have gone up a second time.
+- **Changed** **Post** on a My PRs card and `post-replies` now read the comment's thread on GitHub just before they
+  post. If a reply of yours is there already, they post nothing and say so, and the card shows the comment answered.
+- **Changed** If a teammate commented after your session's word on the comment, its draft is not posted either. The
+  comment waits for a new word from your session.
+- **Changed** After Auto-push's push, the message to your session names only the comments that still have no reply of
+  yours on GitHub. If none is left, no message goes.
+- **Changed** `post-replies` ends with `0` when nothing was left to post. It ends with `1` only when GitHub refused a
+  reply, or a reply may not have landed.
+
 ## v1.131.3 · 2026-10-09
 
 ### The tour's Settings chapter has a stop for every setting

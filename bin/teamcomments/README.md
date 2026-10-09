@@ -11,20 +11,22 @@ the id of the comment that opened the thread).
 
 Each comment then takes a finding's settle flow. The session says what it did with one command per comment,
 `pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"]`
-(`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green; "fixed, pushed
-4a1b2c3" once the push Auto-push asked for carried it, "· replied" once its reply is up), "your call" (amber: the card needs your call, `bin/needsyou.py`), "not changed",
-each with why. A fix goes to the review as "fixed locally", so it reads the local work again; Auto-push waits for every
-open comment as for every finding (`bin/pushready.py`). The reply the session drafted (`--reply` is optional) shows
-under the comment with Post (for a fix, once it is pushed) until a reply of yours is in the thread on GitHub: one click
-posts it there in your name, once. The messages ask your session, after the push, to reply, resolve the threads that
-are fixed and keep open, with a reply saying why, the ones it disagrees with or that wait on something. With
-Auto-push on, your session posts a fix's reply itself after that push, by the same path (`bin/postreplies.py`); a
-"not changed" reply goes up only on your Post. A post that may have landed (a timeout) is not posted again until the next read shows it
-is not there. A teammate's comment the session had not seen when it spoke makes the word (and a post) no longer hold:
-the comment is open and waits for a new word. The review is asked to read a fix once per head it is at
-(`bin/teamcarry.py` ask_review()), so a word said while it was behind goes once it reaches the PR's head. A PR told its
-comments before the session had this command is told its open ones once more (told.py's WORDS). pr-watch never
-resolves a thread; your session follows its own rules.
+(`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green; "fixed, pushed 4a1b2c3"
+once the push Auto-push asked for carried it, "· replied" once its reply is up), "your call" (amber: the card needs your
+call, `bin/needsyou.py`), "not changed", each with why. A fix goes to the review as "fixed locally", so it reads the
+local work again; Auto-push waits for every open comment as for every finding (`bin/pushready.py`). The reply the
+session drafted (`--reply` is optional) shows under the comment with Post (for a fix, once it is pushed) until a reply
+of yours is in the thread on GitHub: one click posts it there in your name, once. Each post reads the thread on GitHub
+again first (`fresh.py`): the check's read may be minutes old, and nothing goes when a reply of yours came after the
+comments your session's word saw, or a teammate's comment did (it waits for a new word). The messages ask your session,
+after the push, to reply, resolve the threads that are fixed and keep open, with a reply saying why, the ones it
+disagrees with or that wait on something. With Auto-push on, your session posts a fix's reply itself after that push, by
+the same path (`bin/postreplies.py`); a "not changed" reply goes up only on your Post. A post that may have landed (a
+timeout) is not posted again until the next read shows it is not there. A teammate's comment the session had not seen
+when it spoke makes the word (and a post) no longer hold: the comment is open and waits for a new word. The review is
+asked to read a fix once per head it is at (`bin/teamcarry.py` ask_review()), so a word said while it was behind goes
+once it reaches the PR's head. A PR told its comments before the session had this command is told its open ones once
+more (told.py's WORDS). pr-watch never resolves a thread; your session follows its own rules.
 
 ## What it takes
 
@@ -32,9 +34,10 @@ resolves a thread; your session follows its own rules.
   `core.clock` (stamps), `core.github` (`failure_kind`; `transient` and `NEVER_SENT`: whether a failed post may have
   landed), `core.log` (`one_line`), `core.reviewbody` (a pr-review lock or the old guard's hold is no change
   request).
-- From the host: `check` (after each check of the watcher: the read, what is gone dropped, a timed-out post settled), `routes` (the status
-  menu, Post), `github.gh` (one GraphQL read per PR that moved; Post's one GraphQL write), `config` (Post's repo and
-  its host), `clock`, `log` (a post in actions.log), `report` / `recovered` (the Errors panel).
+- From the host: `check` (after each check of the watcher: the read, what is gone dropped, a timed-out post settled),
+  `routes` (the status menu, Post), `github.gh` (one GraphQL read per PR that moved; before each post, one GraphQL read
+  of its thread, then Post's one GraphQL write), `config` (Post's repo and its host), `clock`, `log` (a post in
+  actions.log), `report` / `recovered` (the Errors panel).
 - From the check's files: `<state_dir>/dashboard-cards.json` (`bin/cardread.py`): each repo's `mine` with its
   `updatedAt`, so a quiet PR costs no read. `me` and `host` of each repo from the config.
 
@@ -56,15 +59,17 @@ resolves a thread; your session follows its own rules.
 | `calls(state_dir, repo, number)` | the comments left to you, as `bin/needsyou.py` lists a call |
 | `fixes`, `pushed` | each comment fixed in a few words for the message to your session; the ones the push carried |
 | `replies`, `reply` | the fixes' drafts to post after that push; Post's path for one (`bin/postreplies.py`) |
+| `unanswered(host, state_dir, config, key, threads)` | of those threads, the ones GitHub still has open with no reply of yours, each read again now (`bin/pushseen.py`: its message names only these) (fresh.py) |
 | `unasked`, `asked`, `newest` | the fixes the review was not asked to read at its head, and that ask kept; a thread's newest teammate's comment (what a word has seen) |
 | `FOLDER` | its folder in the state folder |
 
 ## The files it owns
 
-- `<state_dir>/team-comments/read.json`: the check's read, written whole: `{"<repo>#<n>": {updatedAt, readAt,
-  changesRequested, threads: [{id, path, line, outdated, url, by, answered, resolved, comments: [{id, by, at, text,
-  url, mine}]}]}}`. Only threads whose first comment is not yours, resolved ones too; a PR of yours no longer open
-  goes.
+- `<state_dir>/team-comments/read.json` (and its `.lock`): the check's read, written whole (a thread read again just
+  before a post replaces its own, and the check's write keeps it for a PR it did not read now): `{"<repo>#<n>":
+  {updatedAt, readAt, changesRequested, threads: [{id, path, line, outdated, url, by, answered, resolved, comments:
+  [{id, by, at, text, url, mine}]}]}}`. Only threads whose first comment is not yours, resolved ones too; a PR of yours
+  no longer open goes.
 - `<state_dir>/team-comments/marks.json` (and its `.lock`): `{"<repo>#<n>": {thread id: mark}}`, written by the
   dashboard; a thread or PR no longer read loses its marks at the next check.
 - `<state_dir>/team-comments/told.json` (and its `.lock`): `{"<repo>#<n>": {"ids": [comment ids told], "words": 2}}`.
@@ -94,6 +99,7 @@ check's own chip says it.
 | `said.py` | your session's word on each comment and its drafted reply |
 | `settled.py` | where each comment stands: settled, your call, waiting, its fix read |
 | `post.py` | Post: the drafted reply on GitHub, once |
+| `fresh.py` | a thread read again on GitHub just before a post: a reply of yours there already, or a teammate's comment after your session's word, means nothing goes |
 | `told.py` | what your session was told |
 | `cards.py` | what the card shows |
 | `routes.py` | the status menu's and Post's addresses |

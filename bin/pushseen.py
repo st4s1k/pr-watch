@@ -4,9 +4,10 @@ localreview.py landed(): the review moved there with no new pass, a new commit o
 alike). When pr-watch told your session to push that work (bin/pushfixes.py), the card says "pushed 4a1b2c3 · fixes f1,
 c812", each teammate's comment it fixed says "fixed, pushed 4a1b2c3", and your session is told once to post the replies
 it drafted to them, with one command (bin/postreplies.py), then to settle the threads by its own rules
-(fixpush.THREADS). A "not changed" reply is never in it: a no to a teammate goes out only on your Post. A push pr-watch
-did not ask for (Auto-push off, or before everything was settled) or one made after a switch of it went off moves the
-review alone, as before."""
+(fixpush.THREADS). Each of those threads is read again on GitHub first: one your session already replied to (it may
+reply between its push and this message) is not named, and the card shows it answered. A "not changed" reply is never
+in it: a no to a teammate goes out only on your Post. A push pr-watch did not ask for (Auto-push off, or before
+everything was settled) or one made after a switch of it went off moves the review alone, as before."""
 import os
 import sys
 import traceback
@@ -28,12 +29,12 @@ def command(repo_name, number):
     return devtell.ctl("post-replies", repo_name, number)
 
 
-def seen(config, repo_name, number, record, head, done, now=None):
+def seen(config, repo_name, number, record, head, done, now=None, host=None):
     """A push of `head` that moved the private review: record, the review before it moved (its "local": the work
     read, at its "head"); done, the findings the push made done. True when it was the push your session was told to
     make; never raises (the watcher and the card go on)."""
     import pushfixes                                      # here: it imports localreview, which calls this
-    state_dir, local = config["state_dir"], record.get("local") or {}
+    host, state_dir, local = host or prwatch.HOST, config["state_dir"], record.get("local") or {}
     try:
         if not pushfixes.active(config, repo_name, number) \
                 or fixpush.of(state_dir, repo_name, number).get("offered") != local.get("patch"):
@@ -45,11 +46,15 @@ def seen(config, repo_name, number, record, head, done, now=None):
         fixpush.change(state_dir, repo_name, number, {"pushed": {"sha": head, "ids": ids, "from": record["head"],
                                                                  "at": fixpush.stamp(now)}, "held": None})
         teamcomments.pushed(state_dir, repo_name, number, labels, head)
-        drafted = [teamcomments.label(one) for one in teamcomments.replies(state_dir, repo_name, number)]
+        waiting = teamcomments.replies(state_dir, repo_name, number)
+        still = teamcomments.unanswered(host, state_dir, config, thread.key_of(repo_name, number), waiting)
+        drafted = [teamcomments.label(one) for one in still]
         if drafted:
             thread.say(state_dir, repo_name, number, thread.PR_WATCH, thread.YOU, drafted,
                        fixpush.replies(head, ids, drafted, command(repo_name, number)), now, kind=thread.PUSH)
-        posts = f"; it is told to post its replies to {', '.join(drafted)}" if drafted else ""
+        there = [teamcomments.label(one) for one in waiting if one not in still]
+        posts = (f"; it is told to post its replies to {', '.join(drafted)}" if drafted else "") \
+            + (f"; nothing to post to {', '.join(there)}, as GitHub has them now" if there else "")
         prwatch.log_action(state_dir, f"{repo_name} PR {number}: your session pushed {head[:7]} as Auto-push told it: "
                                       f"fixes {', '.join(ids) or 'none named'}{posts}")
         return True

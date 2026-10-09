@@ -1,5 +1,6 @@
 """The read of GitHub: each open PR of yours, its teammates' open review threads and who asks for changes, after each
-check of the watcher, written whole to <state_dir>/team-comments/read.json:
+check of the watcher, written whole to <state_dir>/team-comments/read.json under its lock (a thread read again just
+before a post replaces its own: keep(); the check's write keeps that for a PR it did not read now):
 
     {"<repo name>#<number>": {"updatedAt": the PR's updated time as read (read again only once it moves), "readAt",
                               "changesRequested": [the logins whose last say on it is a change request],
@@ -28,12 +29,13 @@ FOLDER = "team-comments"
 CARDS = "dashboard-cards.json"                         # the cards the check read (bin/cardread.py's FILE)
 PAGES = 10                                             # of 100 threads: a PR's 1000 threads at most
 TEXT = 4000                                            # characters kept of a comment
+THREAD = """id isResolved isOutdated path line originalLine
+        comments(first: 50) { nodes { databaseId url createdAt body author { login } } }"""   # thread()'s fields
 QUERY = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     reviews(last: 100) { nodes { state body author { login } } }
     reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
-      nodes { id isResolved isOutdated path line originalLine
-        comments(first: 50) { nodes { databaseId url createdAt body author { login } } } } } } } }"""
+      nodes { """ + THREAD + """ } } } } }"""
 SAYS = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the reviews that change what a reviewer asks
 SOURCE = "teammates' comments"                         # the Errors panel's name for this feature's failures
 FAILED = "Teammates' comments not read"
@@ -128,6 +130,29 @@ def place(thread):
     return (thread.get("path") or "the PR") + (f":{thread['line']}" if thread.get("line") else "")
 
 
+def keep(state_dir, key, thread):
+    """One thread read again on its own (fresh.py) replaces the one of its id in the PR `key`'s record, under the
+    file's lock."""
+    where = path(state_dir)
+    with files.locked(where):
+        found = read(state_dir)
+        record = found.get(key)
+        if record:
+            record["threads"] = [thread if one["id"] == thread["id"] else one for one in record.get("threads") or []]
+            files.write_json(where, found)
+
+
+def write(state_dir, found, read_now):
+    """The read written whole, under the file's lock: a PR not read now keeps what the file has, so a thread keep()
+    wrote during the check stays. A PR read now takes this read, older than such a thread at most by one read: the
+    card may show Post until the next read, and a Post reads GitHub again first."""
+    where = path(state_dir)
+    with files.locked(where):
+        last = read(state_dir)
+        files.write_json(where, {key: record if key in read_now else last.get(key, record)
+                                 for key, record in found.items()})
+
+
 def thread_ids(found):
     """{"<repo>#<number>": {its thread ids}} of a read: what the marks and your session's words may keep."""
     return {key: {thread["id"] for thread in record.get("threads") or []} for key, record in found.items()}
@@ -170,7 +195,7 @@ def refresh(host, config, state_dir, at):
     """The check's turn (the host's check point): your PRs that are due (due()) read again, the file written whole.
     Never raises."""
     try:
-        before, cards, found, failures = read(state_dir), yours(state_dir), {}, []
+        before, cards, found, failures, read_now = read(state_dir), yours(state_dir), {}, [], set()
         for repo in config.get("repos") or []:
             shown = cards.get(repo["name"])
             if not shown or shown.get("error") or shown.get("stale"):   # not read well: as last read
@@ -183,12 +208,13 @@ def refresh(host, config, state_dir, at):
                     continue
                 try:
                     found[key] = one(host, repo, pr, at)
+                    read_now.add(key)
                 except Exception as failure:              # kept as it was: its old time reads it again next check
                     failures.append((key, log.one_line(failure, 200)))
                     if key in before:
                         found[key] = before[key]
         if found or os.path.exists(path(state_dir)):
-            files.write_json(path(state_dir), found)
+            write(state_dir, found, read_now)
         told = [f"{key}: {text}" for key, text in failures if github.failure_kind(text) not in SAID_BY_THE_CHECK]
         if told:
             host.report(SOURCE, "warning", f"{FAILED}: {'; '.join(told)}", fix_hint="My PRs keeps the comments it "

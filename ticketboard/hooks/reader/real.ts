@@ -5,7 +5,7 @@
 import { prInfo, PR_QUERY } from './ci.ts'
 import { JiraError, type Entry, type Facts, type GhPr, type JiraEvent, type JiraIssue, type Review, type Run } from './facts.ts'
 import { adfFirstLine } from './jira.ts'
-import { basename, dirname, join, keyOf } from './words.ts'
+import { basename, dirname, join, keyOf, pool } from './words.ts'
 
 export type Ran = { code: number; stdout: string; stderr: string }
 export type Io = {
@@ -226,7 +226,21 @@ export function makeFacts(io: Io, fresh = false): Facts {
     mtime: async (path) => (await io.stat(path))?.mtimeMs ?? null,
     sessionsDir: async () => join(await home(), '.claude/sessions'),
     ownPid,
-    alive: async (pid) => (await ran(['/bin/kill', '-0', String(pid)])) !== null,
+    // One ps for all, in the C locale (sessions.ts decides which run)
+    async processes(pids) {
+      const found = new Map<number, { start: string; stat: string }>()
+      if (!pids.length) return found
+      const r = await io.run(['/usr/bin/env', 'LC_ALL=C', '/bin/ps', '-o', 'pid=,lstart=,stat=', '-p', pids.join(',')], undefined, 10000).catch(() => null)
+      if (!r) {
+        for (const p of await pool(pids, 6, async (p) => ((await ran(['/bin/kill', '-0', String(p)])) !== null ? p : 0))) if (p) found.set(p, { start: '', stat: '' })
+        return found
+      }
+      for (const line of r.stdout.split('\n')) {
+        const m = /^\s*(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(\S+)/.exec(line)
+        if (m) found.set(Number(m[1]), { start: m[2]!, stat: m[3]! })
+      }
+      return found
+    },
     nowMs: () => io.now(),
     config,
     jiraSite: async () => (await jiraLogin())[0],

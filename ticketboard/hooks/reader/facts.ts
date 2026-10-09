@@ -48,7 +48,9 @@ export interface Facts {
   // this Mac's sessions and processes
   sessionsDir(): Promise<string>
   ownPid(): Promise<number>
-  alive(pid: number): Promise<boolean>
+  // The processes of `pids` that exist: when each started, as ps says it in the C locale ("Fri Oct  9 02:17:24 2026"),
+  // and its state ("Ss+"; "?Es" stuck exiting). Without ps, kill -0 for each, start and state ''.
+  processes(pids: number[]): Promise<Map<number, { start: string; stat: string }>>
   nowMs(): Promise<number>
   // the pr-watch config (tickets_dir, state_dir, jira_site); '' when it cannot say
   config(key: string): Promise<string>

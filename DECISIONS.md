@@ -344,3 +344,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   card. Checked with real mouse clicks in tmux: a heading folds and opens, its top border too, Mark read and ▼ do not
   fold, a row lower down does not, a heading whose border is scrolled away folds, and the folds come back after a
   reload.
+- **0.31.0 The Sessions card shows only sessions that run** (the maintainer: "ticketboard shows 22 sessions in the
+  session view, kinda useless, some of them are obsolete, some of them have duplicate names, collaborate with
+  pr-watch-dev on that"). 16 of the 22 were Claude processes whose IntelliJ terminal tab was closed: no terminal, ps
+  state E (stuck exiting), no memory, never reaped by the IDE. `kill -0` still answered for them, so they looked
+  live. Each shared its name with the session restarted after the IDE restart, which made the repeated names. The rule,
+  agreed with pr-watch-dev for the ticket board, the dev board and PR Watch's sessionlist.py: the process runs, has no
+  E state and is no zombie, and its start (ps lstart, C locale) matches the file's procStart. The file keeps that in
+  UTC, so starts a whole number of quarter hours apart, within a day, are one; a reused pid fails it. One `ps` call
+  replaces a `kill -0` per file. One row per session id, the one updated last (it was started last). A name that
+  still repeats gets the folder's part, or when each opened. pr-watch-dev checked the dead ones refuse their message
+  socket and the live ones accept, as ListAgents shows; the board does not use that socket, which is Claude Code's.
+  Checked on the real card: 6 sessions, as ListAgents lists.

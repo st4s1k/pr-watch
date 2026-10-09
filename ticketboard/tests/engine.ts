@@ -62,7 +62,10 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
       return ran(lines.flat().join('\n'))
     }
     if (cmd === '/bin/sh') return ran(String(await f().ownPid()) + '\n')
-    if (cmd === '/bin/kill') return ran('', (await f().alive(Number(argv[2]))) ? 0 : 1)
+    if (cmd === '/usr/bin/env' && argv[2] === '/bin/ps') {   // ps -o pid=,lstart=,stat= -p a,b: as the fake says
+      const found = await f().processes((argv[6] || '').split(',').map(Number))
+      return ran([...found].map(([p, x]) => `${String(p).padStart(5)} ${x.start}     ${x.stat}`).join('\n'))
+    }
     if (cmd!.endsWith('config.sh')) {
       const value = { tickets_dir: TICKETS, state_dir: world.state || '' }[argv[1] || ''] || ''
       return value ? ran(value + '\n') : ran('', 1)

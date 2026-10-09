@@ -11,11 +11,13 @@ import { drawing } from './context.ts'
 import { Line, type LineProps } from './Line.tsx'
 import { Words } from './Words.tsx'
 
-// A Client over its parent, the whole of it
-export function HitLayer({ key }: { key: string }) {
+export const LAYER = 'hl-'           // a hit layer's Box key starts so (scrolled.ts finds them by it)
+
+// A Client over its parent, the whole of it, or from `top` down (its rows above the window: scrolled.ts)
+export function HitLayer({ key, top = 0 }: { key: string; top?: number }) {
   const { Box, Client } = drawing().el
   return (
-    <Box key={'hl-' + key} position="absolute" top={0} left={0} right={0} bottom={0}>
+    <Box key={LAYER + key} position="absolute" top={top} left={0} right={0} bottom={0}>
       <Client key={'hit-' + key} module="../hit.tsx" width="100%" height="100%" />
     </Box>
   )

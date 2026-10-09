@@ -3,10 +3,13 @@
    Auto-rebase, its words then its switch, at the right end; the summary line under it, what needs you in bold; then
    the flow across the surface under a faint line: four equal columns, each a slim switch (28 x 16) with its name
    centred under it, one line, the line between two switches from edge to edge (10 px off each), glowing green
-   between two lit ones, else dashed grey; narrower than 560 px (a phone, the gallery) one step per row, its name
-   after its switch, the lines vertical: a container query on the flow's place, so a narrow column stacks it too
-   (Safari 16.0 has them). Look A's values: mockups/redesign-rows, extra.css: .mh, .sh.big, .msub; the flow's:
-   mockups/flowfix2, extra.css: .ff-step-row, .ff-step (specs/mineflow-stepper-accepted.png).
+   between two lit ones, else dashed grey; in a window under 300 px one step per row, its name after its switch, the
+   lines vertical: a container query on the flow's place, so a narrow column stacks it too (Safari 16.0 has them).
+   The page keeps 16 px each side (common.css .wrap), so a 300 px window leaves the flow 268 px and the query stacks
+   it at 267 px and less: four columns of 63 px still hold each name on one line and a line between two switches;
+   every phone keeps the row (specs/flowrow-accepted.png).
+   Look A's values: mockups/redesign-rows, extra.css: .mh, .sh.big, .msub; the flow's: mockups/flowfix2, extra.css:
+   .ff-step-row, .ff-step (specs/mineflow-stepper-accepted.png).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.mine > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-s) 14px; margin: 0;
@@ -38,7 +41,7 @@
     box-shadow: 0 0 8px color-mix(in srgb, var(--green) 50%, transparent); }
   .mineflow-frame { padding: var(--space-s) var(--space-m); }
 
-  @container (max-width: 560px) {
+  @container (max-width: 267px) {
     .mineflow { grid-auto-flow: row; justify-items: start; row-gap: 22px; padding: 14px var(--pad) 16px; }
     .flowstep { align-items: flex-start; }
     .flowstep .switch { flex-direction: row; }

@@ -2070,10 +2070,11 @@ class Components(unittest.TestCase):
 
     def test_my_prs_flow_sits_in_one_row_each_name_under_its_switch_its_words_on_hover(self):
         """Item: "My PRs' flow sits in one row: the switches joined end to end, each name centred under its switch, its
-        words on hover" (specs/mineflow-stepper-accepted.png). At 600 and 900 px: four equal columns, each the switch
-        on top and its name centred under it, one line, no words under it; the switches level; the line between two
-        runs from one switch's edge to the next one's, at their middle. Under 560 px one step per row, its name after
-        its switch, the lines vertical. A name's hover and keyboard focus show its "?" words."""
+        words on hover" (specs/mineflow-stepper-accepted.png). From 268 px of flow up (item "My PRs' flow stays one
+        row down to 300 px": the page's 300 px window, specs/flowrow-accepted.png): four equal columns, each the
+        switch on top and its name centred under it, one line, no words under it; the switches level; the line between
+        two runs from one switch's edge to the next one's, at their middle, still seen. Under 268 px one step per row,
+        its name after its switch, the lines vertical. A name's hover and keyboard focus show its "?" words."""
         page = self.page("/gallery?only=mineflow", "document.querySelectorAll('.gstate .mineflow').length > 0")
         frame = "document.querySelector('.gstate .mineflow-frame')"   # Review, Fix and Push on
         layout = ("(f => { const r = e => e.getBoundingClientRect(), steps = [...f.querySelectorAll('.flowstep')];"
@@ -2092,7 +2093,7 @@ class Components(unittest.TestCase):
             return page.js(layout)
 
         names = ["Review", "Fix", "Push", "Merge"]
-        for width in (600, 900):
+        for width in (268, 300, 546, 600, 900):
             with self.subTest(width=width):
                 flow = measure(width)
                 steps, links = flow["steps"], flow["links"]
@@ -2106,21 +2107,27 @@ class Components(unittest.TestCase):
                     self.assertLess(abs(s["name_at"][1] - (s["track"][0] + s["track"][1]) / 2), 1,
                                     f"{s['name']} centred under its switch")
                     self.assertGreater(s["name_at"][2], s["track"][2], f"{s['name']} under its switch")
+                    self.assertLessEqual(2 * (s["name_at"][1] - s["name_at"][0]), s["width"],
+                                         f"{s['name']} inside its column")
                 self.assertEqual(len(links), 3)
                 for at, (left, right, middle, tall) in enumerate(links):
                     self.assertFalse(tall)
                     self.assertTrue(0 <= left - steps[at]["track"][1] <= 14, f"line {at + 1} starts by its left switch")
                     self.assertTrue(0 <= steps[at + 1]["track"][0] - right <= 14, f"line {at + 1} ends by its right switch")
                     self.assertLess(abs(middle - steps[at]["track"][2]), 1, f"line {at + 1} at the switches' middle")
+                    self.assertGreaterEqual(right - left, 12, f"line {at + 1} still seen")
 
-        flow = measure(500)
-        steps, links = flow["steps"], flow["links"]
-        self.assertEqual([[s["name"], s["text"], s["lines"]] for s in steps], [[n, n, 1] for n in names])
-        self.assertLess(max(s["left"] for s in steps) - min(s["left"] for s in steps), 1, "one step per row, under each other")
-        tops = [s["top"] for s in steps]
-        self.assertTrue(all(a < b for a, b in zip(tops, tops[1:])), tops)
-        self.assertTrue(all(s["name_at"][0] > s["track"][1] for s in steps), "each name after its switch")
-        self.assertTrue(all(tall for *_, tall in links), "the lines between them vertical")
+        for width in (267, 258):
+            with self.subTest(width=width):
+                flow = measure(width)
+                steps, links = flow["steps"], flow["links"]
+                self.assertEqual([[s["name"], s["text"], s["lines"]] for s in steps], [[n, n, 1] for n in names])
+                self.assertLess(max(s["left"] for s in steps) - min(s["left"] for s in steps), 1,
+                                "one step per row, under each other")
+                tops = [s["top"] for s in steps]
+                self.assertTrue(all(a < b for a, b in zip(tops, tops[1:])), tops)
+                self.assertTrue(all(s["name_at"][0] > s["track"][1] for s in steps), "each name after its switch")
+                self.assertTrue(all(tall for *_, tall in links), "the lines between them vertical")
 
         tip = "(t => [!!t && !t.hidden, t ? t.textContent : ''])(document.getElementById('swtip'))"
         review, fix = (f"{frame}.querySelectorAll('.flowstep b')[{at}]" for at in (0, 1))

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' flow stays one row down to 300 px
+- **Changed** In My PRs, the switches Review, Fix, Push and Merge now stay in one row in any window 300 px wide or
+  more. Every phone keeps the row. Before, a window under about 590 px put them one per row. Under 300 px they
+  still stand one per row.
+
 ## v1.137.2 · 2026-10-09
 
 ### Fixed a failing test of which tests a changed file runs

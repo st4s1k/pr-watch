@@ -15,8 +15,8 @@ Under that, across the surface under a faint line, the **flow**: what happens to
 equal columns: **Review**, **Fix**, **Push** and **Merge**. Each step is a small switch with its name under it, the
 switches on one level. A line joins each switch to the next: green when both are on, dashed grey otherwise. **Push**
 is greyed and cannot be turned while **Fix** is off; **Merge** does not depend on Push. Point at a step's name (or
-focus it) for what it does on and off, and its default. Narrower than 560 px (a phone, a narrow window) the flow
-stacks, one step per row, its name after its switch.
+focus it) for what it does on and off, and its default. In a window under 300 px the flow stacks, one step per
+row, its name after its switch; every phone keeps the row.
 
 ## A card
 

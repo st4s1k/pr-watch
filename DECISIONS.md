@@ -1004,6 +1004,10 @@ shipped is in `CHANGELOG.md`.
   stacks, one step per row. Why: at a band about 600 px wide the words wrapped onto 2 or 3 lines, the steps sat at
   uneven heights and the lines were stubs. The maintainer: "I don't like how this looks", "A" to the stepper, then
   "no need for those hints under the names, make the names hoverable as tooltips".
+  Then (2026-10-09, later) the row holds down to a 300 px window: below that it stacks. The page keeps 16 px each
+  side, so the flow's own limit is 268 px (`@container (max-width: 267px)`); every phone keeps the row. Why: in a
+  546 px window the flow stood one switch per row. The maintainer: "I think this doesn't need to be vertical so soon
+  anymore", then "yes queue it" to specs/flowrow-accepted.png, where a 320 px small phone keeps the row.
 - **Merge only into main: PR Watch merges a PR of yours once it is approved and green, never one into another
   branch.** Merge (`auto_merge.on`, off by default), the flow's last switch, merges at each check, inside the
   working hours, a PR of yours whose base is its repo's main branch, approved (GitHub's review decision), every

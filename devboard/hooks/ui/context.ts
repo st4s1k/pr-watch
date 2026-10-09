@@ -3,11 +3,16 @@
 // built), so one drawing never sees another's.
 import type { Elements } from 'claude-code'
 import type { Dropdowns } from '../dropdown.ts'
+import type { Folded } from '../folds.ts'
+import { keyed, type Node } from '../layout.ts'
 import type { Draw } from '../paint.ts'
 import type { Palette } from '../palette.ts'
 
 // What a drawing animates: repainted with $.ui.blit, frame by frame, while the pane is open
 export type Moving = { key: string; draw: Draw; columns: number }
+
+// Of what moves, what `tree` draws: a folded card makes its parts, and draws its title line alone
+export const drawn = (moving: Moving[], tree: Node) => moving.filter((m) => keyed(tree, m.key))
 
 export type Drawing = {
   // The surface's element constructors. Every surface's table has every name: one it cannot draw (a Raster on the
@@ -21,6 +26,7 @@ export type Drawing = {
   moving: Moving[]                    // filled as the board draws
   pulsing: boolean                    // a card's border pulses: the pane is drawn again a few times a second
   dropdowns?: Dropdowns               // which dropdown is open, its list as its face drew it (absent: none opens)
+  folds?: Folded                      // the cards folded, as a click on their title line left them (folds.ts; absent: as at first)
 }
 
 let current: Drawing | null = null

@@ -7,7 +7,7 @@ import { inFlow } from '../hooks/layout.ts'
 import type { BoardData, ErrorRow } from '../hooks/model.ts'
 import { endQuestion } from '../hooks/prompts.ts'
 import { BACK_ROW, ERROR_ROWS, SHIPPING, WITH_BACK, WITH_ERRORS } from './fixtures.ts'
-import { board, find, fits, has, labels, must, opened, runs, said, stubs, TOOLS } from './kit.tsx'
+import { board, clickTitle, find, fits, has, labels, must, opened, runs, said, stubs, TOOLS } from './kit.tsx'
 
 const row = (more: Partial<ErrorRow>): ErrorRow => ({ ...ERROR_ROWS[0]!, ...more })
 const outcome = (kind: string, text = '') => ({ kind, text, title: kind === 'bug' || kind === 'already' ? text : null, at: '2026-10-06T21:14:00' })
@@ -16,13 +16,14 @@ test('errors: no record, no card; folded, one line with what was handled today a
   expect(find(board(SHIPPING, 120), 'errors')).toBeUndefined()
   const folded = board(WITH_ERRORS, 120)
   expect(inFlow(must(folded, 'errors')).length).toBe(1)
-  expect(said(must(folded, 'e-h'))).toBe('ERRORS  3 handled today · 2 in progress')
-  expect(labels(folded, 'e-h')).toEqual(['Show'])
+  expect(said(must(folded, 'e-h'))).toBe('▸ ERRORS  3 handled today · 2 in progress')        // ▸: a click on it opens it
+  expect(labels(folded, 'e-h')).toEqual([])
 })
 
 test('errors: open, newest first, each its time, severity and message, under it what the triage decided and where it is', () => {
   const open = board(WITH_ERRORS, 120, { errors: true })
-  expect(labels(open, 'e-h')).toEqual(['Hide', 'Clear done'])
+  expect(said(must(open, 'e-h'))).toMatch(/^▾ ERRORS  3 handled today/)
+  expect(labels(open, 'e-h')).toEqual(['Clear done'])
   expect([0, 1, 2, 3].map((i) => said(must(open, 'e-' + i)))).toEqual([
     '21:40  error  Background review of x #2: the session ended with no answer',
     '21:12  warning  Background review of x #1: a step was refused: git log',
@@ -37,7 +38,7 @@ test('errors: open, newest first, each its time, severity and message, under it 
   expect([0, 1, 2, 3].map((i) => runs(must(open, 'e-o-' + i))[0]?.[1])).toEqual(['permission', 'permission', 'inactive', 'success'])
   expect([0, 1, 2, 3].map((i) => labels(open, 'e-' + i))).toEqual([[], [], ['×'], ['×']])   // × only on what is finished
   const busy = board({ ...WITH_ERRORS, errors: ERROR_ROWS.slice(0, 2) }, 120, { errors: true })
-  expect(labels(busy, 'e-h')).toEqual(['Hide'])                                            // nothing finished: no Clear done
+  expect(labels(busy, 'e-h')).toEqual([])                                                  // nothing finished: no Clear done
 })
 
 test('errors: every status in words', () => {
@@ -71,13 +72,13 @@ test('errors: every status in words', () => {
 
 test('errors: one that came back after its fix shipped is said in red, and the heading counts those of the week', () => {
   const open = board(WITH_BACK, 120, { errors: true })
-  expect(said(must(open, 'e-h'))).toBe('ERRORS  1 came back this week · 4 handled today · 3 in progress')
+  expect(said(must(open, 'e-h'))).toBe('▾ ERRORS  1 came back this week · 4 handled today · 3 in progress')
   expect(said(must(open, 'e-o-0'))).toBe('  → came back after v1.156.3: Background reviews still run git log. · queued')
   expect(runs(must(open, 'e-o-0'))[0]?.[1]).toBe('error')
   const fixed = { ...BACK_ROW, status: 'fixed in v1.160.0', done: true }
   expect(afterWords(fixed)).toBe('→ came back after v1.156.3: Background reviews still run git log. · fixed in v1.160.0 · done')
   expect(runs(must(board({ ...WITH_BACK, errors: [fixed] }, 120, { errors: true }), 'e-o-0'))[0]?.[1]).toBe('error')   // red still
-  expect(said(must(board(WITH_ERRORS, 120), 'e-h'))).toBe('ERRORS  3 handled today · 2 in progress')        // none: no count
+  expect(said(must(board(WITH_ERRORS, 120), 'e-h'))).toBe('▸ ERRORS  3 handled today · 2 in progress')      // none: no count
 })
 
 test('errors: every line fits, folded and open, 60 to 140 columns; a long title is cut, never where it is', () => {
@@ -91,7 +92,7 @@ test('× clears that error and Clear done every finished one: gone at once, erro
   const { calls } = stubs(on, (c) => (c.runs.some((a) => a[2] === '--clear-done') ? without(['e1', 'e2'])
     : c.runs.some((a) => a[2] === '--clear') ? without(['e2']) : WITH_ERRORS))
   const ui = await opened($, 140)
-  await ui.press({ key: 'e-fold' })
+  await clickTitle(ui, 'errors')
   await has(ui, '  → network drop, nothing queued · done')
   await ui.press({ key: 'e-x-2' })
   expect(await ui.find({ type: 'Text', text: /network drop/ })).toBeUndefined()
@@ -106,7 +107,7 @@ test('× clears that error and Clear done every finished one: gone at once, erro
 test('a clear that fails says so', async ($, on) => {
   const { calls } = stubs(on, [WITH_ERRORS], { clear: 'Traceback: OSError' })
   const ui = await opened($, 140)
-  await ui.press({ key: 'e-fold' })
+  await clickTitle(ui, 'errors')
   await ui.press({ key: 'e-x-2' })
   expect(calls.toasts).toContain('Could not clear the error: Traceback: OSError')
 })

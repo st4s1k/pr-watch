@@ -10,10 +10,10 @@ import { Board, type BoardActions, type BoardView } from '../hooks/components/Bo
 import { optionKey, type Dropdowns, type OpenList } from '../hooks/dropdown.ts'
 import type { SessionRecord } from '../hooks/sessionname.ts'
 import { asNode, frame, inFlow, isRow, natural, textOf, type Node } from '../hooks/layout.ts'
+import type { Folded } from '../hooks/folds.ts'
 import { FIRST_PICKS, type Picks } from '../hooks/lists.ts'
 import { PALETTES, type Palette } from '../hooks/palette.ts'
-import type { Fold } from '../hooks/state.ts'
-import { drawWith, type Moving } from '../hooks/ui/context.ts'
+import { drawn as drawnMoving, drawWith, type Moving } from '../hooks/ui/context.ts'
 
 export const HOME = '/Users/dev'
 export const TOOLS = HOME + '/Workspace/pr-watch-tools'
@@ -157,13 +157,16 @@ export const scrollTo = (ui: Ui, offset: number, columns = 140) =>
   ui.redraw({ ...pane(columns).props, scroll: { offset, bodyRows: 30 } } as never)
 
 export const has = async (ui: Pick<Mounted, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
-export const click = (ui: Ui, key: string) => ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + key })
+// A click on a hit layer, at its row `y`: the second row of a card's layer is its title line (it folds the card), so a
+// click in a card is on its third
+export const click = (ui: Ui, key: string, y = 2) => ui.pointer({ type: 'down', x: 1, y, button: 'left', in: 'hit-' + key })
+export const clickTitle = (ui: Ui, key: string) => click(ui, key, 1)
 // A dropdown's pick, as the person makes it: a click on its face opens its list, a click on the option picks it
 export async function pick(ui: Ui, key: string, value: string) {
   await ui.press({ key })
   await ui.press({ key: optionKey(key, value) })
 }
-// What a button says as the terminal draws it: "[ Show ]", a plain one (a dropdown's face, "4 ▾") its label alone
+// What a button says as the terminal draws it: "[ Log ]", a plain one (a dropdown's face, "4 ▾") its label alone
 export const face = (b: Node) => (b.props?.plain ? String(b.props?.label) : '[ ' + b.props?.label + ' ]')
 // A list's title line as the terminal lays it: its parts one column apart, the words padded to their room
 export const titleLine = (head: Node) =>
@@ -180,7 +183,8 @@ export const colours = (b64: string) => {
 export const rgb = (c: { r: number; g: number; b: number }) => (c.r << 16) | (c.g << 8) | c.b
 
 // The board drawn on its own, as the pane draws it in the terminal: elements made by `h` (what every surface's table
-// makes), the pane's folds and lists as `ui` says
+// makes), the pane's folds, what its buttons opened and its lists as `ui` says: `sessions`, `notify`, `errors` and
+// `tools` open those cards (folded at first), `folded` folds others; `log`, `watch` and `watchBugs` as their buttons
 const make = (type: string) => (props: Record<string, unknown>) => {
   const { children, ...rest } = props
   return h(type, rest, children) as RenderElement
@@ -190,28 +194,33 @@ const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'L
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {},
   end: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, suiteLog: () => {}, setting: () => {} }
 
-export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
-  & { picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen'] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
-export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null }   // `list`: the open dropdown's, as its face drew it
+// What a test opens: Sessions, Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
+// (their buttons'); `folded`: the cards it folds
+type Opens = 'sessions' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs'
+export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
+  & { picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen']; folded?: string[] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
+// `list`: the open dropdown's, as its face drew it
+export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null; pulsing: boolean }
 
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
   const moving: Moving[] = []
   const view: BoardView = {
-    folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs,
-      tools: !!ui.tools },
+    toggles: { log: !!ui.log, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     chart: ui.chart || 'week', models: ui.models || [], updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null }
-  const tree = drawWith({ el: TABLE, terminal: true, pictures: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns }, () =>
-    <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)
-  return { tree: asNode(tree), moving, list: dropdowns.list }
+  const folds: Folded = { sessions: !ui.sessions, notify: !ui.notify, errors: !ui.errors, devtools: !ui.tools,
+    ...Object.fromEntries((ui.folded || []).map((card) => [card, true])) }
+  const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds }
+  const tree = asNode(drawWith(context, () => <Board data={d} width={cols} view={view} on={NONE} problem={problem} />))
+  return { tree, moving: drawnMoving(moving, tree), list: dropdowns.list, pulsing: context.pulsing }
 }
 export const board = (d: BoardData | null, cols: number, ui: View = {}) => drawBoard(d, cols, ui).tree
 
 // One part of the board drawn on its own, as the board draws it
 export const drawPart = (part: () => RenderElement) =>
-  asNode(drawWith({ el: TABLE, terminal: true, palette: PALETTES.dark, frame: 0, moves: true, moving: [], pulsing: false }, part))
+  asNode(drawWith({ el: TABLE, terminal: true, palette: PALETTES.dark, frame: 0, moves: true, moving: [], pulsing: false, folds: {} }, part))
 
 // Reads of a drawn tree: an element by key (cards and lines keep their keys), the text it shows, run by run
 export function find(n: Node, key: string): Node | undefined {

@@ -93,5 +93,5 @@ test('a write that fails says so, and the next read shows what is on disk', asyn
 
 test('Watch says what the running session runs on', () => {
   const how = { ...WATCHED, sessions: { ...WATCHED.sessions!, runner: [{ ...WATCHED.sessions!.runner[0]!, how: 'opus · xhigh · workflows on' }] } }
-  expect(said(must(board(how, 140, { watch: true }), 'w--h'))).toBe('WATCH · RUNNER  build session · opus · xhigh · workflows on · 12 min · 1.40 M units')
+  expect(said(must(board(how, 140, { watch: true }), 'w--h'))).toBe('▾ WATCH · RUNNER  build session · opus · xhigh · workflows on · 12 min · 1.40 M units')
 })

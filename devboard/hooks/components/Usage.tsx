@@ -109,8 +109,7 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
   const iw = inside(width)
   if (!u) {
     return (
-      <BoardCard key="usage" width={width}>
-        <Eyebrow key="u-h" width={iw} title="Usage" />
+      <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
         <Line key="u-none" width={iw} segs={[{ t: 'usage.py gave no numbers yet.', c: 'warning' }]} />
       </BoardCard>
     )
@@ -119,8 +118,7 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
   const shown = shownChart(u, chart)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
   return (
-    <BoardCard key="usage" width={width}>
-      <Eyebrow key="u-h" width={iw} title="Usage" />
+    <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
       <Gap key="u-gap" />
       <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />
       <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />

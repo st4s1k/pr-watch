@@ -34,17 +34,17 @@ test('the states line: the tools runner beside the others, its word and its dot'
 })
 
 test('its item says who builds it: the tools runner, or by hand', () => {
-  expect(said(must(board(WITH, 140, { tools: true }), 'tf-h'))).toMatch(/^IN FLIGHT +work\.md, built by the tools runner$/)
+  expect(said(must(board(WITH, 140, { tools: true }), 'tf-h'))).toMatch(/^▾ IN FLIGHT +work\.md, built by the tools runner$/)
   const hand = { ...TOOLS_BUILDING, flight: { ...TOOLS_BUILDING.flight!, by: 'hand' } }
   expect(said(must(board({ ...RUNNING, tools: hand }, 140, { tools: true }), 'tf-h'))).toMatch(/built by hand$/)
 })
 
 test('the fold\'s line: what it parked, amber, before the count; a new version first, in green', () => {
-  const line = must(board({ ...SHIPPING, tools: TOOLS_STOPPED }, 140), 'tools-fold')
-  expect(said(line)).toMatch(/^DEV TOOLS  nothing builds +2 parked · 6 waiting *$/)
+  const line = must(board({ ...SHIPPING, tools: TOOLS_STOPPED }, 140), 'devtools-h')
+  expect(said(line)).toMatch(/^▸ DEV TOOLS  nothing builds +2 parked · 6 waiting *$/)
   expect(runs(line).find(([t]) => t === '2 parked')?.[1]).toBe('warning')
-  const updated = must(board({ ...SHIPPING, tools: TOOLS_HELD }, 140, { updated: '1.6.0' }), 'tools-fold')
-  expect(said(updated)).toMatch(/^DEV TOOLS  devboard updated to 1\.6\.0 · waits to merge: Tools card/)
+  const updated = must(board({ ...SHIPPING, tools: TOOLS_HELD }, 140, { updated: '1.6.0' }), 'devtools-h')
+  expect(said(updated)).toMatch(/^▸ DEV TOOLS  devboard updated to 1\.6\.0 · waits to merge: Tools card/)
   expect(runs(updated).find(([t]) => t === 'devboard updated to 1.6.0')?.[1]).toBe('success')
   for (const cols of [60, 80, 140]) fits(board({ ...SHIPPING, tools: TOOLS_STOPPED }, cols, { updated: '1.6.0' }), cols)
 })
@@ -73,9 +73,9 @@ test('loaded onto a newer version: one toast, the store keeps it, the fold says 
   const ui = await opened($, 140)
   expect(calls.toasts).toEqual(['devboard updated to 1.6.0'])
   expect(kept.lastVersion).toBe('1.6.0')
-  expect(said(await ui.find({ key: 'tools-fold' }) as never)).toMatch(/devboard updated to 1\.6\.0/)   // /devboard's own read
+  expect(said(await ui.find({ key: 'devtools-h' }) as never)).toMatch(/devboard updated to 1\.6\.0/)   // /devboard's own read
   await clock.advance(1000)                                                    // the read after it
-  expect(said(await ui.find({ key: 'tools-fold' }) as never)).not.toMatch(/updated/)
+  expect(said(await ui.find({ key: 'devtools-h' }) as never)).not.toMatch(/updated/)
   await start($)                                                               // a reload onto the same version
   expect(calls.toasts).toEqual(['devboard updated to 1.6.0'])
 })

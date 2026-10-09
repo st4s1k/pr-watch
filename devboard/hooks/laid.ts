@@ -8,7 +8,7 @@ import type { OpenList } from './dropdown.ts'
 import { drawnRows } from './fit.ts'
 import { asNode } from './layout.ts'
 import { board, look, view } from './state.ts'
-import type { Drawing, Moving } from './ui/context.ts'
+import { drawn as shown, type Drawing, type Moving } from './ui/context.ts'
 
 // One laying out: the board, the open dropdown's list as its face drew it, and what moves and pulses in it
 export type Laid = { board: RenderElement; list: OpenList | null; moving: Moving[]; pulsing: boolean }
@@ -19,24 +19,27 @@ type Key = { data: BoardData | null; rest: string }
 
 let kept: { key: Key; laid: Laid } | null = null
 
-// The key now, for a board `width` wide drawn with `d`: the read and why it failed, the width, the folds, each list's
-// first row, the list selected, the picks, the Usage card's chart, the open dropdown, the notifications kept, the model
-// list, the version just updated to, the surface, the theme and the motion frame
+// The key now, for a board `width` wide drawn with `d`: the read and why it failed, the width, what its buttons opened,
+// the cards folded, each list's first row, the list selected, the picks, the Usage card's chart, the open dropdown, the
+// notifications kept, the model list, the version just updated to, the surface, the theme and the motion frame
 const keyNow = (width: number, d: Drawing): Key => ({
   data: board.data,
-  rest: JSON.stringify([board.problem, width, view.folds, view.tops, view.selected, view.picks, view.chart, d.dropdowns?.open ?? null, board.notes,
-    look.models, board.updated?.version ?? null, look.surface, d.terminal, d.pictures ?? false, d.moves, look.theme, d.frame]),
+  rest: JSON.stringify([board.problem, width, view.toggles, view.folds, view.tops, view.selected, view.picks, view.chart,
+    d.dropdowns?.open ?? null, board.notes, look.models, board.updated?.version ?? null, look.surface, d.terminal, d.pictures ?? false,
+    d.moves, look.theme, d.frame]),
 })
 
 // The board `width` wide: the one kept when the key is the same, else laid out again with `d` (`layOut` draws it) and
-// kept, with where a wheel tick lands and the rows each list showed (state.ts's view)
+// kept, with where a wheel tick lands and the rows each list showed (state.ts's view). What moves is what it draws: a
+// folded card makes its parts, never draws them
 export function laidFor(width: number, d: Drawing, layOut: () => RenderElement): Laid {
   const key = keyNow(width, d)
   if (kept && kept.key.data === key.data && kept.key.rest === key.rest) return kept.laid
   const drawn = layOut()
-  const laid = { board: drawn, list: d.dropdowns?.list ?? null, moving: d.moving, pulsing: d.pulsing }
+  const tree = asNode(drawn)
+  const laid = { board: drawn, list: d.dropdowns?.list ?? null, moving: shown(d.moving, tree), pulsing: d.pulsing }
   kept = { key, laid }
-  view.laid = asNode(drawn)
+  view.laid = tree
   view.laidCols = width
   view.rows = drawnRows(view.laid)
   return laid

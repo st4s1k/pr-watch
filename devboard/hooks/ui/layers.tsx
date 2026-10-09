@@ -2,11 +2,13 @@
 // a Client that draws nothing), and each column and row of the board one under it, for its margins: a click on a
 // list selects it, anywhere else lets it go (input.ts). Buttons and the gate's box are drawn where they belong, in
 // their line; a block on the board lifts them over its hit layer, to the room the line keeps for them, so they take
-// their own clicks. A list's card is the one exception: its title line, with its dropdown's face and its ▲ ▼, lies
-// over no hit layer (ListCard). An open dropdown's list is drawn by the pane, over all of it (components/Pane.tsx).
+// their own clicks. A list's card and the Dev tools' are the exceptions: a list's title line, with its dropdown's face
+// and its ▲ ▼, lies over no hit layer, and the Dev tools hold cards with layers of their own (EdgeCard). An open
+// dropdown's list is drawn by the pane, over all of it (components/Pane.tsx). A card that folds draws its title line
+// alone while folded (folds.ts): its `head`, apart from what it holds.
 import type { RenderChildren, RenderElement } from 'claude-code'
 import { asNode, inFlow, natural, placeAll, type Node } from '../layout.ts'
-import { Card, type CardProps } from './Card.tsx'
+import { Card, shut, type CardProps } from './Card.tsx'
 import { drawing } from './context.ts'
 import { Line, type LineProps } from './Line.tsx'
 import { Words } from './Words.tsx'
@@ -52,25 +54,34 @@ function block(key: string, width: number, grow: boolean, content: RenderElement
   )
 }
 
-// A card on the board: it grows to fill its block, and its block grows with `grow` (the last of a column ends level)
-export function BoardCard({ children, ...card }: CardProps) {
-  return block(card.key, card.width, !!card.grow, <Card {...card} grow>{children}</Card>)
+// A card on the board: its title line `head` (folded, alone), then what it holds; it grows to fill its block, and its
+// block grows with `grow` (the last of a column ends level)
+export function BoardCard({ head, children, ...card }: CardProps & { head?: RenderElement }) {
+  return block(card.key, card.width, !!card.grow, <Card {...card} grow>{head}{shut(card.key) ? null : children}</Card>)
 }
 
-// A list's card on the board (List.tsx: Queue, Bugs, Tools, Released, Done), as tall as what it shows: its title line
-// `head` over no hit layer, so its buttons (the dropdown's face, ▲ ▼) take their own clicks where they are; a hit
-// layer keyed as the card over its rows (the head lays one over its words), and one keyed "<card>-edge" under all of
-// it, for its border and blank room
-export function ListCard({ head, children, ...card }: CardProps & { head: RenderElement }) {
+// A card whose title line `head` lies over no hit layer of its own (a list's, the Dev tools'): the head lays one over
+// its words ("<card>-title"), and one keyed "<card>-edge" lies under all of it, for its border and blank room. Folded,
+// its head alone
+export function EdgeCard({ head, children, ...card }: CardProps & { head: RenderElement }) {
   const { Box } = drawing().el
   return (
     <Box key={'w-' + card.key} flexDirection="column" width={card.width}>
       <HitLayer key={card.key + '-edge'} />
-      <Card {...card}>
-        {head}
-        <Box key={card.key + '-rows'} flexDirection="column">{children}<HitLayer key={card.key} /></Box>
-      </Card>
+      <Card {...card}>{head}{shut(card.key) ? null : children}</Card>
     </Box>
+  )
+}
+
+// A list's card on the board (List.tsx: Queue, Bugs, Tools, Released, Done), as tall as what it shows: its title line
+// `head` over no hit layer, so its buttons (the dropdown's face, ▲ ▼) take their own clicks where they are; a hit
+// layer keyed as the card over its rows
+export function ListCard({ head, children, ...card }: CardProps & { head: RenderElement }) {
+  const { Box } = drawing().el
+  return (
+    <EdgeCard {...card} head={head}>
+      <Box key={card.key + '-rows'} flexDirection="column">{children}<HitLayer key={card.key} /></Box>
+    </EdgeCard>
   )
 }
 

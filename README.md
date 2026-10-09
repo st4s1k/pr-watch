@@ -97,7 +97,7 @@ Layout:
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
   left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
   the flaky tests of the last 7 days, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
-  ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
+  ("▸ DEV TOOLS  building: <item>     1 parked · 3 waiting", folded at first; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
@@ -109,7 +109,10 @@ Layout:
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
   ends at the card's bottom and what lies below takes its own clicks: hooks/ui/scrolled.ts; a scroll alone keeps the
-  board as last laid out and only cuts a new window from it: hooks/laid.ts); a click in Queue, Bugs,
+  board as last laid out and only cuts a new window from it: hooks/laid.ts); a click on a card's title
+  line or the border over it folds the card to that line, another opens it (every card: a dim ▾ or ▸ before its
+  title, its words kept; no Show or Hide; kept in the board's store for every session, `hooks/folds.ts`,
+  `hooks/headclick.ts`, `hooks/foldsio.ts`; at first Errors, Notifications, Sessions and the Dev tools folded); a click in Queue, Bugs,
   the dev tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
@@ -117,12 +120,12 @@ Layout:
   "Paused by you since 21:04"),
   Watch on each In flight card (a card of its own: its runner's Claude session, what it runs on, the last 12 steps, read
   only; live.py keeps each session's steps in <answer>.live; wide, under the two top columns across the full width,
-  both open side by side; narrow, under its In flight card), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
+  both open side by side; narrow, under its In flight card; Watch again closes it), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
   line, "3 handled today · 1 in progress", first "1 came back this week" when an error came back after its fix shipped
   in the last 7 days; open, newest first, each "HH:MM  severity  message" and under it what the
   triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
   "… · fixed in v1.88.1 · done", in red "→ came back after v1.156.3: <title> · queued"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
-  `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
+  `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log, opened by Sessions' Log. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`, `hooks/terminal.ts`) the bars are block
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
   `state/.progress-series`; `specs/board-ghostty.md`), its "Week ▾" a dropdown (kept across reloads) whose Day draws

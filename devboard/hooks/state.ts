@@ -3,6 +3,7 @@
 import type { Chart } from './dayview.ts'
 import type { BoardData, SuiteLog } from './model.ts'
 import { partOf } from './dropdown.ts'
+import { flip, folded, type Folded } from './folds.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
@@ -12,7 +13,7 @@ import { statusLine } from './status.ts'
 export const PANE = 'devboard'
 export const SUITE = 'suitelog'                      // the suite log's own pane
 
-export type Fold = 'sessions' | 'log' | 'notify' | 'errors' | 'watch' | 'watchBugs' | 'tools'
+export type Toggle = 'log' | 'watch' | 'watchBugs'   // what a button opens: the log (Sessions' Log), a Watch card
 
 // What the board runs and writes, under board.tools (the tools' README, Layout)
 export const paths = {
@@ -46,11 +47,12 @@ export const look = {
   models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
 }
 
-// What the person did with it: folds open, each list's first row, the list a click selected, the dropdown open, how
-// many items each list card shows and the Usage card's chart (both kept across reloads: listsio.ts), where the pane
-// scrolls
+// What the person did with it: what its buttons opened, the cards folded (kept across reloads: foldsio.ts), each list's
+// first row, the list a click selected, the dropdown open, how many items each list card shows and the Usage card's
+// chart (both kept across reloads: listsio.ts), where the pane scrolls
 export const view = {
-  folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false, tools: false } as Record<Fold, boolean>,
+  toggles: { log: false, watch: false, watchBugs: false } as Record<Toggle, boolean>,
+  folds: {} as Folded,                // by card key, as a click on its title line left it (folds.ts)
   tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
@@ -68,8 +70,17 @@ export const view = {
 // The line under the prompt: why the last read failed, else the board in words
 export const statusText = () => board.problem || (board.data ? statusLine(board.data) : '')
 
-export function toggle(fold: Fold) {
-  view.folds[fold] = !view.folds[fold]
+// The card each button opens
+const OPENS: Record<Toggle, string> = { log: 'log', watch: 'watch-card', watchBugs: 'watch-card-bugs' }
+
+export function toggle(what: Toggle) {
+  view.toggles[what] = !view.toggles[what]
+  if (view.toggles[what] && folded(view.folds, OPENS[what])) fold(OPENS[what])   // Log and Watch open their card, never folded
+}
+
+// A click on a card's title line folds it, or opens it
+export function fold(card: string) {
+  view.folds = flip(view.folds, card)
 }
 
 // A click in a list selects it, one at a time; true when that changed what is drawn

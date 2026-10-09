@@ -5,12 +5,13 @@
 // Dropdown.tsx), then the ▲ ▼, only when the list holds more than it shows (the maintainer, 2026-10-12: "the parent
 // component should display arrows conditionally when there are more items in the list than shown"; agreed,
 // 2026-10-09: "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]"). It shows that many from `top`, no blank
-// rows; once a click selects it, its border blue, the wheel and the keys move it by them, and so do its ▲ ▼
+// rows; once a click selects it, its border blue, the wheel and the keys move it by them, and so do its ▲ ▼. A click on
+// its title's words folds it to its title line (folds.ts): its words and its dropdown stay, its ▲ ▼ go
 import type { RenderElement } from 'claude-code'
 import { asNode, natural } from '../layout.ts'
 import { CHOICES, LISTS, page, rowsFor, type ListKey } from '../lists.ts'
 import { buttonsWidth, width as textWidth } from '../text.ts'
-import { Eyebrow, inside } from './Card.tsx'
+import { Eyebrow, inside, MARK_WIDTH, shut } from './Card.tsx'
 import { drawing } from './context.ts'
 import { Dropdown } from './Dropdown.tsx'
 import { HitLayer, ListCard } from './layers.tsx'
@@ -30,15 +31,15 @@ export type ListOf<T> = ListProps & PickProps & {
 const scrollButtons = (list: ListKey, onScroll: ListProps['onScroll']): Press[] =>
   [{ key: LISTS[list].up, label: '▲', onPress: () => onScroll(-1) }, { key: LISTS[list].down, label: '▼', onPress: () => onScroll(1) }]
 
-// Its title line: the words (a hit layer over them: a click selects the list), the dropdown, two spaces, the ▲ ▼
+// Its title line: the words (a hit layer over them: a click folds the card, folds.ts), the dropdown, two spaces, the ▲ ▼
 function head(list: ListKey, title: string, words: string[], iw: number, select: RenderElement, buttons: Press[]) {
   const { Box, Button } = drawing().el
   const room = iw - natural(asNode(select)) - 1 - (buttons.length ? 1 + buttonsWidth(buttons.map((b) => b.label)) : 0)
-  const extra = words.find((t) => textWidth(title + '  ' + t) <= room) ?? words.at(-1)
+  const extra = words.find((t) => MARK_WIDTH + textWidth(title + '  ' + t) <= room) ?? words.at(-1)
   return (
     <Box key={list + '-head'} flexDirection="row" columnGap={1}>
       <Box key={list + '-words'} flexDirection="column" width={room}>
-        <Eyebrow key={list + '-h'} width={room} title={title} extra={extra} />
+        <Eyebrow key={list + '-h'} width={room} title={title} extra={extra} fold={list} />
         <HitLayer key={list + '-title'} />
       </Box>
       {select}
@@ -55,7 +56,7 @@ export function List<T>({ list, title, items, empty, row, words = () => [], fill
   const select = <Dropdown key={'rows-' + list} options={CHOICES.map((value) => ({ value }))} value={pick} none={String(rows)} onPick={onPick} />
   return (
     <ListCard key={list} width={width} selected={selected}
-      head={head(list, title, words(range), iw, select, scrolls ? scrollButtons(list, onScroll) : [])}>
+      head={head(list, title, words(range), iw, select, scrolls && !shut(list) ? scrollButtons(list, onScroll) : [])}>
       {shown.length ? shown.flatMap((x, k) => row(x, from + k, k)) : <Line key={list + '-empty'} width={iw} segs={[{ t: empty, d: true }]} />}
     </ListCard>
   )

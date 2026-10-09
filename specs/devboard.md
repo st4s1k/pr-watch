@@ -204,7 +204,7 @@ could choose which runners to leave going overnight"). One block each:
 11. **Dev tools** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an in flight at the
     bottom", then "I want to see the inflight and the queue of the tools features I asked for, also hide all the tool
     stuff ... into a spoiler", "tools should be at the bottom, below sessions"): one fold at the very bottom, below
-    Sessions and the log, folded by default to one line, "DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]"
+    Sessions and the log, folded at first to one line, "▸ DEV TOOLS  building: <item>     1 parked · 3 waiting"
     (the items the tools runner parked under work.md's "Waiting for the maintainer", amber; after the board loaded a
     newer version, "devboard updated to <v>" first, until the read after the next). Open: their lane, as the lanes
     above (2026-10-09; the maintainer: "you can move the queue for dev tools below the in flight dev tools and get rid
@@ -231,6 +231,21 @@ Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage
 "ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
 steps; wide, under the two top columns across the full width, both open side by side; narrow, under its In flight
 card. The two top columns end at their own height: no card stretches to match the other column.
+
+Every card folds (2026-10-09; the maintainer: "I don't want show/hide I want to be able to click the header of any
+card and collapse it"): a click on a card's title line, or the border over it, folds the card to that line; another
+opens it. In flight, Queue, Bugs in flight, Bugs, both Watch cards, the Dev tools' In flight, Queue and Done, Tests
+job, Usage, Released, Waiting, Stuck, Errors, Notifications, Sessions, the log and the Dev tools fold: every card with
+a title line (the banners have none). A dim ▾ (open) or ▸ (folded) before the title says it folds (the maintainer,
+2026-10-13: "add an arrow before the cards title indicating that it's hidable"); the title line keeps its words, "▸
+QUEUE  3 waiting". No Show or Hide button is left. A button on a title line keeps its own click and never folds:
+Pause, Watch, Log, a list's dropdown; ▲ ▼, Clear done and Mark all as seen show only
+while their card is open, and a folded list is not selected. Watch and Log open their own card and close it again,
+their label kept; each opens its card unfolded. Which cards are folded is kept in the board's own store
+(`hooks/foldsio.ts`), for every session and past a reload, each click writing its own card only; at first Errors, Notifications, Sessions and the Dev tools
+are folded, the rest open. The click's row: a card's hit layer says the row it was clicked on; with the pane
+scrolled, the layer starts at the card's first row in view, so the card's row is that plus the rows above the window
+(`hooks/headclick.ts`): a title whose border is scrolled away still folds.
 
 Released and Waiting (2026-10-09; the maintainer: "there's also some extra space here ... below usage, above bugs
 queue", then "yes, queue it, let's try" to the sketch): wide, the side column is Tests job, Usage, then Released, and

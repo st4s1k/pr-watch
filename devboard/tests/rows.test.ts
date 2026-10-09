@@ -20,14 +20,14 @@ const select = (tree: Node, list: string) => must(tree, 'rows-' + list)
 test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6, 8, 10, all; the tools\' the same, no fit', () => {
   const b = board({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true })
   const head = must(b, 'queue-head')
-  expect(line(head)).toMatch(/^QUEUE  20 waiting +4 ▾  \[ ▲ \] \[ ▼ \]$/)            // agreed: "...waiting   4 ▾  [ ▲ ] [ ▼ ]"
+  expect(line(head)).toMatch(/^▾ QUEUE  20 waiting +4 ▾  \[ ▲ \] \[ ▼ \]$/)          // agreed: "...waiting   4 ▾  [ ▲ ] [ ▼ ]"
   expect(line(head).length).toBe(must(b, 'queue').props?.width as number - 4)
   expect([face(select(b, 'queue')), face(select(b, 'bugs')), face(select(b, 'tools'))]).toEqual(['4 ▾', '4 ▾', '4 ▾'])
   const values = (list: string) => drawBoard({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true, open: 'rows-' + list })
     .list?.options.map((o) => o.value)
   expect([values('queue'), values('bugs'), values('tools')]).toEqual([['4', '6', '8', '10', 'all'], ['4', '6', '8', '10', 'all'],
     ['4', '6', '8', '10', 'all']])
-  expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^QUEUE  3 waiting +4 ▾$/)   // nothing hidden: no ▲ ▼
+  expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^▾ QUEUE  3 waiting +4 ▾$/)   // nothing hidden: no ▲ ▼
   for (const cols of [60, 80, 95, 110, 140]) {
     for (const picks of [{}, { queue: 'all', bugs: '10', tools: '6', released: 'all', done: '6' }]) fits(board({ ...TWENTY, tools: toolsWith(9).tools }, cols, { tools: true, picks }), cols)
   }
@@ -61,14 +61,14 @@ test('6 on Queue shows 6 and scrolls by them; all shows every item and no ▲ �
   expect(await drawn(ui, 'queue')).toMatch(/14 +Item 14 .*19 +Item 19 +S · polish$/)
 })
 
-test('a click on a queue card\'s title words or its edge selects it, as a click on its rows does', async ($, on) => {
+test('a click on a queue card\'s edge under its title line selects it, as a click on its rows does', async ($, on) => {
   stubs(on, [TWENTY])
   const ui = await opened($, 140)
-  await click(ui, 'queue-title')
+  await click(ui, 'queue-edge')                                                     // its side, by its rows
   expect(await edge(ui, 'queue')).toBe('#93a5ff')
-  await click(ui, 'bugs-title')
+  await click(ui, 'bugs-edge')
   expect([await edge(ui, 'queue'), await edge(ui, 'bugs')]).toEqual([undefined, '#93a5ff'])
-  await click(ui, 'queue-edge')
+  await click(ui, 'queue')
   expect([await edge(ui, 'queue'), await edge(ui, 'bugs')]).toEqual(['#93a5ff', undefined])
 })
 

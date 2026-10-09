@@ -25,7 +25,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `register` | hooks `check`: Jira read when due (`read.py`) |
 | `routes(host, on)` | the tab's addresses, `GET /api/tickets` (the kept read's words) and `POST /api/tickets/read` (Jira read first when due: the tab opened) |
 | `answer(host, state_dir, on, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}` |
-| `FOLDER`, `SOURCE`, `TICKETS`, `READ` | its folder in the state folder, its source in the Errors panel, its two addresses |
+| `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
+| `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
+| `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
+| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `STEPS` | its folder in the state folder, its source in the Errors panel, its two addresses, the steps its own session on a ticket reports |
 
 ## The files it owns
 
@@ -35,6 +38,11 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   priority, parent, points, sprint, blockedBy}`, in Jira's rank.
 - `<state_dir>/tickets/fields.json`: the ids of the sprint and story points fields, read once a day from
   `/rest/api/3/field` by their schema, never by a name: `{at, site, sprint, points}`.
+- `<state_dir>/tickets/<KEY>/`: a ticket PR Watch's own session works on (`work.py`; the session follows
+  `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question.
+  `plan.md`, the session's plan, read by `plan.py`: the lines `Repo:`, `Why this repo:`, `Also needs:`, `Tests not
+  run here:`, then one `- [planned|test written|done] <criterion>` with `  Test: <its test>` right under it.
+  `notes.md` is the session's alone. A key that is no Jira key names no folder.
 
 ## How it reads
 

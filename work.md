@@ -10,18 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A build that ends while its reviewer runs goes on, and the next build starts clean.** *(S · bug)* On 2026-10-09
-   at 23:23 the build of "Start on a ticket", part 5, started its review agent in the background and ended its reply.
-   `claude -p` stopped the agent 10 min later ("Background tasks still running 10m after the last turn ... stopping
-   them" in the .err), so there was no READY line and the runner stopped. Part 5 sat uncommitted in ../pr-watch-dev,
-   where the next build stops with FAILED by prompt.md's step 1, and no doctor may touch that folder.
-   Fix: (1) a session with no result line whose .err says its background tasks were stopped goes on in the same
-   session, as a cut-off one does (`session.ts`), told its agent was stopped: run it again in the foreground, then
-   finish; (2) before each build, what the build folder has uncommitted goes on a branch stopped/<folder>-<time>
-   (stopworld.mjs's keepWork), said in queue.log, so a build never meets an earlier one's leftovers; (3) prompt.md's
-   step 4 says to start the review agent with run_in_background false.
-
-2. **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* The mod API's `Link`
+1. **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* The mod API's `Link`
    element (claude-code types, LinkProps) draws a link the terminal opens: tested 2026-10-09, Ghostty and IntelliJ's
    terminal open them on ⌘Click, Terminal.app draws plain words (no harm). Make links of: a release version (its
    GitHub release page, the repo from pr-watch's origin), a commit hash (its commit page), a queue item's spec
@@ -35,7 +24,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ghostty? performance and UI", then, after the link test in IntelliJ and Terminal.app ("no links"), "ok" to
    queueing links and block bars.
 
-3. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
+2. **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)*
    Today only Errors, Notifications, Sessions and Dev tools fold, by a Show / Hide button on their header line. The
    maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card and collapse
    it". Expected: every card's header line (In flight, Queue, Bugs in flight, Bugs, Tests job, Usage, Released,
@@ -57,7 +46,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    heading and its top border fold and open; heading buttons and lower rows do not fold; a heading whose border is
    scrolled away still folds; folds come back after a reload. In tmux one wheel tick moved the pane 2 rows.
 
-4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
    *(M · feature)* Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -67,7 +56,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
    other terminal apps" (answer: they keep today's look).
 
-5. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -81,6 +70,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    read, the sums kept per session so a read costs no more as the week grows. Tests: the shares from fixed
    transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
    Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
+
+## Waiting for the maintainer
+
+- **A build that ends while its reviewer runs goes on, and the next build starts clean.** *(S · bug)* Parked by the
+  tools runner on 2026-10-10 00:11: it clashes with main (runner/ts/tests/buildloop.test.mjs): rebase it by hand. Its
+  branch: tools/a-build-that-ends-while-its-reviewer-run (git -C ~/Workspace/pr-watch-tools log -p
+  main..tools/a-build-that-ends-while-its-reviewer-run). Back into the Queue by hand once settled. The item: On
+  2026-10-09 at 23:23 the build of "Start on a ticket", part 5, started its review agent in the background and ended its
+  reply. `claude -p` stopped the agent 10 min later ("Background tasks still running 10m after the last turn ...
+  stopping them" in the .err), so there was no READY line and the runner stopped. Part 5 sat uncommitted in
+  ../pr-watch-dev, where the next build stops with FAILED by prompt.md's step 1, and no doctor may touch that folder.
+  Fix: (1) a session with no result line whose .err says its background tasks were stopped goes on in the same session,
+  as a cut-off one does (`session.ts`), told its agent was stopped: run it again in the foreground, then finish; (2)
+  before each build, what the build folder has uncommitted goes on a branch stopped/<folder>-<time> (stopworld.mjs's
+  keepWork), said in queue.log, so a build never meets an earlier one's leftovers; (3) prompt.md's step 4 says to start
+  the review agent with run_in_background false.
 
 ## Done
 

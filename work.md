@@ -38,6 +38,18 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests (control.test.mjs): a runner with its STOP file before the restart is not marked and restartWait() never
    starts it; one without is restarted as now.
 
+3. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
+   On 2026-10-09 the board drew In flight over Bugs in flight in the left column, and Queue beside Bugs in a row of
+   their own under everything; the maintainer: "can you put build queue under the build in flight and bug queue under
+   bug in flight", and "yes" to the mockup (~/Workspace/pr-watch-tools/mockups/queues-under-flight-140.txt, git-ignored; made from the live board at 140
+   columns). Where: devboard/hooks/components/Board.tsx wideRows(): the left Stack is In flight, Queue, Bugs in
+   flight, Bugs, each the left column's width; the row-queues Beside goes. The side column stays Tests job, Usage,
+   Released; Released still fills down to the left column's bottom (fit.ts releasedRows), so it shows more releases
+   now that the left column is taller. Watch stays where it is. narrowColumn(): In flight (its Watch), Queue, Bugs in
+   flight (its Watch), Bugs, then Tests job, Usage, Released, Waiting. The board header comment says the new order;
+   preview.txt redrawn. Tests: at 140 columns Queue's top is In flight's bottom and Bugs' top is Bugs in flight's
+   bottom, both at the left column's width; narrow keeps that order.
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

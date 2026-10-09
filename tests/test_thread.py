@@ -61,6 +61,7 @@ class Threads(unittest.TestCase):
         with mock.patch.object(sys, "argv", ["threadreply.py", *args]), \
                 mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": window}), \
                 mock.patch.object(threadreply.prwatch, "load", return_value=self.config), \
+                mock.patch.object(threadreply.closedpr.github, "once", return_value={"state": "OPEN"}), \
                 mock.patch.object(threadreply.threadcarry, "spawn") as spawn, redirect_stdout(out), \
                 self.assertRaises(SystemExit) as done:
             threadreply.main()

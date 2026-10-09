@@ -25,7 +25,8 @@ async function readFlight(io: Io, f: Files): Promise<Record_ | null> {
   return r && typeof r === 'object' && !Array.isArray(r) && str((r as Record_).item) ? (r as Record_) : null
 }
 
-// work.md as the build sees it: the branch it is built on (its own items already moved under Done), else the file
+// work.md in the live folder, or as a build's branch has it (that branch is cut when the build starts: items queued
+// since are only in the live file)
 async function workText(io: Io, f: Files, branch = '') {
   if (branch) {
     const text = await out(io, 'git', '-C', io.tools, 'show', branch + ':work.md')
@@ -39,10 +40,15 @@ const parkedTools = (text: string) => itemsIn(section(text, 'Waiting for the mai
 const titles = (parked: { title: string }[]) => parked.map((p) => plain(p.title))
 export const waiting = (text: string) => titles(parkedTools(text))
 
-// The queue's items, in order: the item in flight first and marked while it is built or checked; once it waits to
-// merge or go live it is no queue item any more, wherever the file still lists it
-export function toolsQueue(text: string, flight: Record_ | null): Tools['queue'] {
-  let found = listed(section(text, 'Queue (in order)'))
+// The titles a build's branch moved under Done: no queue item any more, though the live file lists them till it merges
+export const doneOn = (text: string) => [...section(text, 'Done').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => plain(m[1]!))
+
+// The queue's items, in order, from the live file (the maintainer, 2026-10-10: "tools queue shows only one item": it
+// was read from the build's branch, cut before four items were queued): the item in flight first and marked while it
+// is built or checked; once it waits to merge or go live it is no queue item any more, wherever the file still lists
+// it; nor is one in `gone` (doneOn the build's branch)
+export function toolsQueue(text: string, flight: Record_ | null, gone: string[] = []): Tools['queue'] {
+  let found = listed(section(text, 'Queue (in order)')).filter((i) => !gone.includes(plain(i.title)))
   const item = str(flight?.item)
   if (item) found = found.filter((i) => plain(i.title) !== plain(item))
   const first = item && (flight!.stage === 'build' || flight!.stage === 'check')
@@ -120,8 +126,9 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
 // The dev board's Dev tools fold and its states line
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
-  const text = await workText(io, f, str(record?.branch))
-  const parked = parkedTools(await workText(io, f))
-  return { queue: toolsQueue(text, record), flight: toolsFlight(io.now, record), waiting: titles(parked), questions: parked,
+  const live = await workText(io, f)
+  const branch = str(record?.branch)
+  const parked = parkedTools(live)
+  return { queue: toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : []), flight: toolsFlight(io.now, record), waiting: titles(parked), questions: parked,
     runner: await runner(io, f, tagged(log, TOOLS), table, record) }
 }

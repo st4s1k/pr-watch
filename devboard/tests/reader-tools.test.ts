@@ -7,7 +7,7 @@ import type { Tools } from '../hooks/model.ts'
 import { isoMinutes, plusMinutes } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
-import { stages, tools, toolsFlight, toolsQueue, waiting } from '../hooks/reader/tools.ts'
+import { doneOn, stages, tools, toolsFlight, toolsQueue, waiting } from '../hooks/reader/tools.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
@@ -32,6 +32,14 @@ test('nothing in flight: the queue as written, done items left out', () => {
   expect(q.next.map((i) => i.title)).toEqual(['The item being built', 'A small one'])
   expect(q.next[1]!.size).toBe('S')
   expect(toolsQueue('# no queue here\n', null)).toEqual({ next: [], count: 0 })
+})
+
+test("the queue is the live file's: items queued after the build's branch was cut show; ones it moved to Done do not", () => {
+  const branch = '## Queue (in order)\n\n1. **A small one.** *(S · polish)* Text.\n\n## Done\n\n- **The item being built.** *(M · feature)* abc.\n'
+  expect(doneOn(branch)).toEqual(['The item being built'])
+  const live = WORK.replace('\n\n## Done', '\n\n3. **Queued while it builds.** *(M · behaviour)* Text.\n\n## Done')
+  expect(next(toolsQueue(live, { item: 'Another one.', stage: 'build' }, doneOn(branch))))
+    .toEqual([[1, 'Another one', true], [2, 'A small one', false], [3, 'Queued while it builds', false]])
 })
 
 test('building: Build runs with its minutes, the rest wait', () => {

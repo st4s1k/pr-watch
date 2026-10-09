@@ -10,6 +10,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+1. **The ship check runs test_docs when a build changed the README or docs.** *(S · behaviour)* Found 2026-10-09 by
+   the bug runner: three feature builds on 2026-10-09 each added a line to README.md, none ran a test (test
+   later), and `test_docs.Docs.test_the_readme_is_short_and_the_details_are_in_docs` (130 lines at most) failed only
+   on the tests job, after the release; a bug build then had to cut the lines. test_docs reads files only (no
+   browser, seconds). Build: when a build's diff touches README.md or docs/, the runner's parse check also runs
+   `tests/run.sh test_docs` in the build folder; a failure gets the usual one short fix session, then parks. Tests: a
+   build that grows README.md past the limit is caught before the push; one that changes no doc does not run it.
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

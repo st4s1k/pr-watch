@@ -1,6 +1,7 @@
 // Released fills the side column, wide: as many releases as reach the bottom of the left column, never fewer than 3, no
 // blank rows; its ▲ ▼, the wheel and the keys move by that many. Narrow, three as before.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { drawnRows, fitRows, releasedRows } from '../hooks/fit.ts'
 import { place, type Node } from '../hooks/layout.ts'
 import { FILLED, MANY_RELEASES, SHIPPING } from './fixtures.ts'

@@ -1,7 +1,8 @@
 // The dev tools' own list and their item in flight, in one fold at the very bottom of the board, "DEV TOOLS": folded to
 // one line by default; open, their In flight (Build, Check, Merge, Live) beside their Queue; the item named, never a
 // branch.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { journeyShape, nowAt } from '../hooks/journey.ts'
 import { RUNNING, SHIPPING, TOOLS_BUILDING, TOOLS_HELD } from './fixtures.ts'
 import { blocks, board, drawBoard, find, findAll, has, isCard, keyOf, labels, must, opened, said, stubs, texts } from './kit.tsx'

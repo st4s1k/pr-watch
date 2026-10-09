@@ -1,7 +1,8 @@
 // The watchdog's doctors as the reader sees them (reader/doctors.ts): the lane with most, each lane that used all 3
 // with when one is free again, and whether that lane is down (gone or stuck, as the watchdog sees it), from tries
 // files, tmux panes, processes and log lines made up here: nothing real is read or run.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData, DoctorLane } from '../hooks/model.ts'
 import { doctors, down } from '../hooks/reader/doctors.ts'
 import { filesOf } from '../hooks/reader/paths.ts'

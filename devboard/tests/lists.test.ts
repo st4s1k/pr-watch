@@ -1,6 +1,7 @@
 // The lists that scroll (Queue, Bugs, Tools, Released) and the hit layers: a click selects a list, its keys and the wheel
 // move it; a click anywhere else lets it go; with none selected the keys move the board.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { boardRow, place, STEP_MS, wheel } from '../hooks/layout.ts'
 import { isList } from '../hooks/lists.ts'
 import { shimmerCells } from '../hooks/paint.ts'

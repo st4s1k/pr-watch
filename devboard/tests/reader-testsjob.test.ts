@@ -1,6 +1,7 @@
 // The reader's tests job, from state files and log lines made up here: its runs apart from the items' lines, running,
 // passed, idle, failed with what it queued, the lines that end a run with no bug line, the log alone, and off.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { block, parse, suiteMinutes, words } from '../hooks/reader/testsjob.ts'
 
 const NOW = new Date(2026, 9, 6, 2, 10)

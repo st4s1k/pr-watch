@@ -1,7 +1,8 @@
 // The board's words follow the writing standard (specs/writing-std.md; the maintainer, 2026-10-07: "you can apply
 // those standards to the mods as well and skills, their outputs or displays"): no sentence over 25 words in what it
 // draws in every state, its toasts, its status line, its questions and /progress; and the sentence check itself.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { Node } from '../hooks/layout.ts'
 import { endQuestion } from '../hooks/prompts.ts'
 import { text } from '../hooks/reader/words.ts'

@@ -1,6 +1,7 @@
 // The In flight cards' edges: pulsing green while their runner works (a Claude session of its own or a stage
 // running), steady green with reduced motion, calm while waiting, grey while restarting, red only when really stopped.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { PALETTES, hex, mix } from '../hooks/palette.ts'
 import { bugEdge, glow, runnerEdge, toolsEdge } from '../hooks/working.ts'
 import { BUGS_BUILDING, BUGS_IDLE, BUGS_OFF, BUGS_STOPPED, RUNNING, SHIPPING, STOPPED, TOOLS_BUILDING, TOOLS_HELD } from './fixtures.ts'

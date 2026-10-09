@@ -2,7 +2,8 @@
 // runner's and the errors loop's lines left to neither, the bug runner's state from made-up log lines and process
 // tables, what each runner's builds cost, its Stuck rows and its plain lines, and the daily groom's plain line. Nothing
 // real is read.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData, Bugs, Usage } from '../hooks/model.ts'
 import { bugRunner, planned } from '../hooks/reader/building.ts'
 import { lanes, notApplied, paused, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'

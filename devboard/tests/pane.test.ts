@@ -1,6 +1,7 @@
 // The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, each In
 // flight card's own, Stop, Start, End), its close by its own ✕, and a read that fails.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { PALETTES, paletteFor } from '../hooks/palette.ts'
 import { usageCells } from '../hooks/usagebar.ts'
 import { board, closes, view } from '../hooks/state.ts'

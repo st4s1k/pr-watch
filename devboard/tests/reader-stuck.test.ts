@@ -1,6 +1,7 @@
 // The reader's Stuck rows, what each item cost and which sessions count as pr-watch's development, from boards, log
 // lines and folders made up here (the port of test_boardstate.py): nothing real is read, no session is touched.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData, DoctorLane } from '../hooks/model.ts'
 import { related } from '../hooks/reader/sessions.ts'
 import { costs, stuck } from '../hooks/reader/stuck.ts'

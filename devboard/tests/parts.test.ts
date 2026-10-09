@@ -1,6 +1,7 @@
 // An item built in parts, as the board draws it: the In flight card names the part and what it does, cut at the card's
 // width; the Queue's line ends with its parts, grey, before its size and kind; an item with no parts as before.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { QueueItem } from '../hooks/model.ts'
 import { IN_PARTS, RUNNING } from './fixtures.ts'
 import { toasts } from '../hooks/toasts.ts'

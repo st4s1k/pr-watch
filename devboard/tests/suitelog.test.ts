@@ -1,6 +1,7 @@
 // The suite log in its own pane: Log on a failed Tests job card, the pane "Suite log · vX.Y.Z" that takes the
 // keyboard and closes on Escape, what failed first, then the whole log.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { FAILING, JOB_IDLE_FAILED, RUNNING, STOPPED } from './fixtures.ts'
 import { board, has, HOME, labels, opened, pane, stubs } from './kit.tsx'
 

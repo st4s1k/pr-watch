@@ -1,6 +1,7 @@
 // The board's layout and its top parts: wide and narrow, every line fitting, the banners, Stuck, the paused states,
 // each In flight card's own Pause, Sessions and Log, Watch.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { WIDE } from '../hooks/components/Board.tsx'
 import type { Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'

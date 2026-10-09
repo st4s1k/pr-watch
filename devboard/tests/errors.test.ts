@@ -1,6 +1,7 @@
 // The Errors card: PR Watch's error records the runner's triage took, folded and open, what became of each, × and
 // Clear done (runner/errorwatch.py --clear <id> | --clear-done).
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { afterWords } from '../hooks/components/Errors.tsx'
 import { inFlow } from '../hooks/layout.ts'
 import type { BoardData, ErrorRow } from '../hooks/model.ts'

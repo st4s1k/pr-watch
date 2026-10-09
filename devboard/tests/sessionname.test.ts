@@ -1,6 +1,7 @@
 // The board names its session: /rename pr-watch-dev a second after the start, the next free name when another live
 // session carries it, nothing when the session keeps its own name or the board does not run there.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { freeName, nameFor } from '../hooks/sessionname.ts'
 import { HOME, ME, start, stubs } from './kit.tsx'
 

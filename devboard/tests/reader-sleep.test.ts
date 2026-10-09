@@ -2,7 +2,8 @@
 // start of the Mac, past 24 h or between two with the same sleep go; a reading a little lower is drift), the minutes
 // slept between two times (spread evenly between two notes, never more than the time between them), and the stuck
 // rule without them (reader/hang.ts).
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { stuck } from '../hooks/reader/hang.ts'
 import { noted, notes, noteText, sleptBetween, type Note } from '../hooks/reader/sleep.ts'
 

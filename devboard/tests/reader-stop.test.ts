@@ -1,6 +1,7 @@
 // The reader's Stop: state/STOPPED as runner/ts/stop.ts writes it (how, since when, what it waits for, when it ended),
 // its lines for /progress, and the runners' own stops made quiet while it is there. Nothing real is read: made-up files.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { quiet, stop, stopWords } from '../hooks/reader/stop.ts'
 import { fakeIo, STATE } from './world.ts'

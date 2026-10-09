@@ -1,7 +1,8 @@
 // The reader's dev tools: work.md's queue with the item being built first, the item in flight's four stages from
 // state/tools-flight.json, the tools runner's state from its own queue.log lines and its process, and the plain line.
 // Nothing real is read: made-up work.md texts, records and files.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { Tools } from '../hooks/model.ts'
 import { isoMinutes, plusMinutes } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'

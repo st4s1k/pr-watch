@@ -120,8 +120,9 @@ Layout:
   given whole in the file `DEVBOARD_READ` names is drawn instead (the tests, preview.mjs); `tsc -p devboard` checks
   it. Try it: `claude --plugin-dir
   ~/Workspace/pr-watch-tools/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
-  `tests/*.test.ts`, `tests/kit.tsx`, the reader's in `tests/reader-*.test.ts` on a made-up world, `tests/world.ts`;
-  `tests/writing.test.ts`, no sentence over 25 words on the board, `tests/sentences.ts`;
+  `tests/*.test.ts`, each with 30 s to run on a busy Mac, `tests/test.ts`; `tests/kit.tsx`, the reader's in
+  `tests/reader-*.test.ts` on a made-up world, `tests/world.ts`; `tests/writing.test.ts`, no sentence over 25 words
+  on the board, `tests/sentences.ts`;
   the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check; the Python and bash parts'
   `python3 -m unittest discover -s tests -p 'test_*.py'`; the runner's parts in TypeScript, `node --test
   runner/ts/tests/*.test.mjs`; name some to run only those). Before them, once

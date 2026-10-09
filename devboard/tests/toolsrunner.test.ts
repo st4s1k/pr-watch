@@ -1,7 +1,8 @@
 // The tools runner on the board: its state on the states line, its own session settings line (settings.test.ts), its
 // item "built by the tools runner" (or by hand), what it parked in the Dev tools fold's line, its sessions named; and
 // the board's own version: a toast once it loads onto a newer one, said in the fold's line until the read after next.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { On } from 'claude-code'
 import { endQuestion } from '../hooks/prompts.ts'
 import { toolsEdge } from '../hooks/working.ts'

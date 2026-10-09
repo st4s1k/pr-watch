@@ -1,7 +1,8 @@
 // Usage and its gate: the box's presses written to gate.json (once, the latest, never stepping back), the switch, the
 // week's bar with its marks (no off stretch: the gate keeps the week on pace to its end), the lines under it and the
 // calm Gate row's words (on pace, how far ahead and when on pace again, from when no pause).
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { gateWords } from '../hooks/components/Usage.tsx'
 import { DOWN, WIDTH } from '../hooks/gatebox.tsx'
 import { inFlow } from '../hooks/layout.ts'

@@ -21,6 +21,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (stopworld.mjs's keepWork), said in queue.log, so a build never meets an earlier one's leftovers; (3) prompt.md's
    step 4 says to start the review agent with run_in_background false.
 
+2. **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* The mod API's `Link`
+   element (claude-code types, LinkProps) draws a link the terminal opens: tested 2026-10-09, Ghostty and IntelliJ's
+   terminal open them on ⌘Click, Terminal.app draws plain words (no harm). Make links of: a release version (its
+   GitHub release page, the repo from pr-watch's origin), a commit hash (its commit page), a queue item's spec
+   (`specs/<name>.md` as a file:// URL), an error record (its `link`, already in model.ts). How: `TextSeg` gets an
+   optional `href` (hooks/text.ts); `Segment`/`Words` (hooks/ui/) draw a `Link` around such a run; widths and
+   cutting stay the same (fitParts). First read in the API docs how a Link and a Client's pointer share a click
+   (the pane's hit layers, hooks/hit.tsx, take the mouse); the build cannot click, so its note asks the maintainer
+   to ⌘Click one in Ghostty and in IntelliJ once it is live.
+   Tests: a seg with href draws a Link, one without does not; the four kinds get the right URL.
+   Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that we use
+   ghostty? performance and UI", then, after the link test in IntelliJ and Terminal.app ("no links"), "ok" to
+   queueing links and block bars.
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

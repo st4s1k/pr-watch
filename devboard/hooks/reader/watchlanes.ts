@@ -12,7 +12,12 @@ export const TOOLS = 'pr-watch-tools-runner'
 export const TESTS = 'pr-watch-tests'
 export const ERRORS = 'pr-watch-errors'
 export const HEALTH = 'pr-watch-health'
-export const HAND = 'run-queue.sh (push|ship|fix|park)'   // a step by hand: a runner's stop waits for it
+// bash running run-queue.sh <one of steps> (a pattern for pgrep -f and RegExp): a Claude session whose prompt names
+// such a step is none (2026-10-09: a doctor's prompt held the watchdog back while it ran, and showed a stopped runner
+// as running)
+const runQueue = (steps: string) => `^[^ ]*bash [^ ]*run-queue\\.sh (${steps})( |$)`
+export const HAND = runQueue('push|ship|fix|park')   // a step by hand: a runner's stop waits for it
+export const QUEUE_RUNS = runQueue('loop|push|ship|fix')   // the runner's loop, or a push or ship by hand
 
 export type Lane = {
   key: string                                       // its files' names: .watchdog-seen-<key>, .watchdog-tries-<key>

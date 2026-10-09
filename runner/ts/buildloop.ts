@@ -7,8 +7,11 @@
 // account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
 // took (the inbox, the list's order) is on main before its build starts, pushed alone once the item being shipped has
 // shipped or parked (2026-10-07: a build cut by the usage limit took five queue changes with it); its inbox files move
-// to done only then. Pure: the runner's world comes in as a BuildWorld, the real one in buildworld.mjs.
+// to done only then. Before each build, what its build folder has uncommitted goes on a branch (keep.ts), so a build
+// never meets an earlier one's leftovers. Pure: the runner's world comes in as a BuildWorld, the real one in
+// buildworld.mjs.
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
+import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short } from './names.ts'
 import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import type { SessionEnd } from './session.ts'
@@ -41,6 +44,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
                                                     // main alone; its sha there, '' when it could not
   pushQueue(): boolean                              // the build folder's HEAD (its item moved down) pushed to main
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
+  keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
 }
 
 const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-bugs wherever the steps say ' +
@@ -146,6 +150,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         start = used
         continue
       }
+      keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
       const end = await w.session(buildPrompt(w.prompt(), used, w.dev, w.lane === 'bugs', w.testLater(), item), 'build')
       if (end.result.startsWith('READY')) {

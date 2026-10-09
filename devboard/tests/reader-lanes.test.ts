@@ -116,12 +116,16 @@ test('the bug runner waits, builds, stops or is off', async () => {
   expect(q.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
 })
 
-// One whole read of another log and WORK.md, the bug runner building since 01:40 yesterday; <files>: more files
-async function wholeRead(files: Record<string, string> = {}) {
+// ps's lines: the feature runner's loop, the bug runner's loop and its build
+const PS = ['    1     0   01:00:00 /sbin/launchd', ' 8001     1      15:00 /bin/bash /x/run-queue.sh loop',
+  ' 9001     1      15:00 /bin/bash /x/run-queue.sh loop',
+  ' 9002  9001      02:00 claude -p You are a fresh pr-watch build session']
+
+// One whole read of another log and WORK.md, the bug runner building since 01:40 yesterday; <files>: more files,
+// <procs>: ps's lines
+async function wholeRead(files: Record<string, string> = {}, procs = PS) {
   const log = '/check/queue.log'
-  const ps = ['    1     0   01:00:00 /sbin/launchd', ' 8001     1      15:00 /bin/bash /x/run-queue.sh loop',
-    ' 9001     1      15:00 /bin/bash /x/run-queue.sh loop',
-    ' 9002  9001      02:00 claude -p You are a fresh pr-watch build session'].join('\n') + '\n'
+  const ps = procs.join('\n') + '\n'
   const io = fakeIo({ files: { [log]: [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.'].join('\n') + '\n', [WORK_MD]: WORK,
     ...files }, runs: (argv) => (argv[0] === '/bin/ps' ? ps : argv[0] === 'tmux' && argv.includes('pr-watch-bugs') ? '9001\n' : undefined) })
   return (await read(io, { json: true, peek: true, given: { log, work: WORK_MD } })).data
@@ -133,6 +137,14 @@ test('one whole read of another log and WORK.md: the bug runner builds, its item
   expect(data.bugs?.queue?.next.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])
   expect(data.queue?.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
   expect([data.building, data.ship?.commit, data.bugs?.ship?.commit]).toEqual([null, 'fedcba9', '1234567'])
+})
+
+test('a doctor whose prompt names run-queue.sh push keeps no stopped runner running; a push by hand does', async () => {
+  const [launchd = '', , bugLoop = '', bugBuild = ''] = PS          // the feature runner's loop gone
+  const doctor = ' 7001     1      05:00 claude -p Trouble ... the runner stopped ... run-queue.sh push <sha> ...'
+  const push = ' 7002     1      00:10 /bin/bash ./run-queue.sh push abc1234'
+  expect((await wholeRead({}, [launchd, bugLoop, bugBuild, doctor])).runner.running).toBe(false)
+  expect((await wholeRead({}, [launchd, bugLoop, bugBuild, push])).runner.running).toBe(true)
 })
 
 test("the board reads the watchdog's notes of the Mac's sleep: a build that slept all but a few minutes is not stuck", async () => {

@@ -10,14 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
-   "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
-   `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
-   denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
-   `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
-   ls-files -s runner/ship.py` says 100755.
-
-2. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
+1. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
    "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
    four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
    rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
@@ -26,7 +19,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
    `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
 
-3. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+2. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -42,7 +35,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-4. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
+3. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
    the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
    gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
    its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
@@ -71,7 +64,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
    card drops the last parts, never wraps.
 
-5. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+4. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
@@ -98,7 +91,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 
-6. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+5. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -542,3 +535,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   under Paused, and the watchdog sends it no doctor until Resume. The top line's Pause still pauses every runner, and
   its Resume leaves a runner paused on its own as it is; Start clears every pause. By hand: run-queue.sh pause or resume
   with queue, bugs or tools. The board reloads by itself; the runners' side is live at their next restart.
+- **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* 0c66000: A build that runs ship.py by
+  its path, as the prompt says, no longer gets "permission denied". ship.py got its missing #! line and is executable in
+  git. Eight other scripts that start with #! were not executable either: the picture tools shoot.py, page-shots.py and
+  panel-states.py, board/progress.py, usage.py, and runner/park.py, queuefile.py and settings.py. They are now. A new
+  test fails when a script that starts with #! is not executable, or when a prompt names a script that is missing or has
+  no #! line. ship.py's own tests now run it by its path. Live at once for the next build; nothing to restart.

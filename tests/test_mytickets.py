@@ -1,5 +1,5 @@
 """My tickets in headless Chrome (the dashboard at #my-tickets; bin/tickets/ reads Jira, dashboard/ui/mytickets/ draws
-it, dashboard/mytickets.py says what is on each ticket), against a stand-in Jira on this Mac (tests/test_jira.py's:
+it, bin/ticketfacts.py says what is on each ticket), against a stand-in Jira on this Mac (tests/test_jira.py's:
 127.0.0.1, its own port, nothing leaves the Mac). The tab after My PRs, across both columns; its part is not in the
 page until the tab opens; the rows under their sprint's heading, Later folded; your PR that names a key says so with a
 link to its card; a phone keeps key, title and what happens now; no login asks you to connect Jira; Jira down keeps
@@ -20,10 +20,9 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import browser  # noqa: E402
 from core import clock, files  # noqa: E402
-import mytickets  # noqa: E402
+import ticketfacts  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 from test_jira import StandIn  # noqa: E402
 
@@ -198,7 +197,7 @@ class MyTickets(unittest.TestCase):
 
 
 class WhatIsOnATicket(unittest.TestCase):
-    """dashboard/mytickets.py alone: your PR that names the key, your session whose branch or name does, your WORK.md
+    """bin/ticketfacts.py alone: your PR that names the key, your session whose branch or name does, your WORK.md
     for it in the tickets folder, a teammate's PR whose title names it; all of them kept, the row picks."""
 
     def setUp(self):
@@ -211,7 +210,7 @@ class WhatIsOnATicket(unittest.TestCase):
                              {"number": 199, "title": "API-7 and API-8: two at once", "branch": "x"}]},
             "web": {"mine": [{"number": 5, "title": "WEB-1: a page", "branch": "main-fix"}]}}})
         config = {"state_dir": self.state}
-        self.assertEqual(mytickets.prs(config), {"API-7": {"pr": {"repo": "api", "number": 199, "draft": False}},
+        self.assertEqual(ticketfacts.prs(config), {"API-7": {"pr": {"repo": "api", "number": 199, "draft": False}},
                                                  "API-8": {"pr": {"repo": "api", "number": 199, "draft": False}},
                                                  "WEB-1": {"pr": {"repo": "web", "number": 5, "draft": False}}},
                          "the lowest number first")
@@ -219,7 +218,7 @@ class WhatIsOnATicket(unittest.TestCase):
                  {"session": "s3", "name": "API-7 fix", "cwd": "/c"}, {"session": "s4", "name": "API-5", "cwd": "/d",
                                                                        "pr_watch": True}]
         look = {"/a": ("api", "main"), "/b": ("api", "api-10-flags"), "/c": ("api", "x"), "/d": ("api", "")}.get
-        self.assertEqual(mytickets.sessions(config, found, look), {"API-9": {"session": "API-9 notes"},
+        self.assertEqual(ticketfacts.sessions(config, found, look), {"API-9": {"session": "API-9 notes"},
                                                                    "API-10": {"session": "a session of yours"},
                                                                    "API-7": {"session": "API-7 fix"}},
                          "never one PR Watch started")
@@ -236,17 +235,17 @@ class WhatIsOnATicket(unittest.TestCase):
             "prs": [{"number": 211, "title": "API-7 and API-9: theirs", "author": "alex", "authorName": "Alex Doe"},
                     {"number": 205, "title": "API-9: the first", "author": "sam", "authorName": None}]}}})
         config = {"state_dir": self.state, "tickets_dir": tickets}
-        self.assertEqual(mytickets.works(config), {"API-1": {"work": "API-1"}, "WEB-4": {"work": "WEB-4"}},
+        self.assertEqual(ticketfacts.works(config), {"API-1": {"work": "API-1"}, "WEB-4": {"work": "WEB-4"}},
                          "a folder named after a key, with a WORK.md")
-        self.assertEqual(mytickets.teammates(config),
+        self.assertEqual(ticketfacts.teammates(config),
                          {"API-7": {"teammate": {"repo": "api", "number": 211, "author": "Alex Doe"}},
                           "API-9": {"teammate": {"repo": "api", "number": 205, "author": "sam"}}}, "the lowest number first")
-        with unittest.mock.patch.object(mytickets, "sessions", return_value={"API-1": {"session": "api-1"}}):
-            found = mytickets.on(config)
+        with unittest.mock.patch.object(ticketfacts, "sessions", return_value={"API-1": {"session": "api-1"}}):
+            found = ticketfacts.on(config)
         self.assertEqual(found["API-7"], {"pr": {"repo": "api", "number": 199, "draft": False},
                                           "teammate": {"repo": "api", "number": 211, "author": "Alex Doe"}})
         self.assertEqual(found["API-1"], {"session": "api-1", "work": "API-1"}, "every kind kept: the row picks")
-        self.assertEqual(mytickets.works({"state_dir": self.state}), {}, "no tickets folder: none")
+        self.assertEqual(ticketfacts.works({"state_dir": self.state}), {}, "no tickets folder: none")
 
 
 if __name__ == "__main__":

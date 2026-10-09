@@ -88,8 +88,10 @@ and a test's) never meet.
 A feature's own part of the page (`dashboard/ui/<part>/`) may stay out of the page until it shows:
 `dashboard/pages.py` lists it in `LATER`, and the page asks for it with `GET /api/later?name=<part>` and adds its style
 and code (My tickets' `ui/mytickets/`, added by `ui/tickettab/` when the tab opens). The gallery has it with every
-other part. Its addresses the dashboard wires itself when they need the dashboard's own facts (`dashboard/mytickets.py`
-gives `bin/tickets/` what is on each ticket, and `bin/ticketstart.py`'s acts: Start's session, Build it's message).
+other part. Its addresses the dashboard wires itself when they need facts from outside the plugin (`dashboard/mytickets.py`
+gives `bin/tickets/` what is on each ticket, `bin/ticketfacts.py`, and `bin/ticketstart.py`'s acts: Start's session,
+Build it's message). A turn after the check that needs them is hooked by the part that has them: the watcher calls
+`ticketstart.register`, so a story's next subtask starts without the tab open.
 
 ## The test kit
 

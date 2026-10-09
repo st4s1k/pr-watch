@@ -1,7 +1,7 @@
 ---
 name: pr-implement
 description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, asking your user on PR Watch's page when unsure, waiting for their Build it, the smallest change with a test per criterion, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
-when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer, the word Build it, or the next subtask. Not for a session your user opened: theirs follows their own workflow.'
+when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer or the word Build it. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
   skill-docs-version: "8"
@@ -33,8 +33,9 @@ it: the desktop app's folder has a space).
    PR Watch's message.
 4. **Say where you are.** `$CTL step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `pr`. PR Watch's row and card show it.
-   **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket:** run nothing more for it.
-   Leave your branch, your folder and the plan as they are.
+   **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
+   push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
+   nothing. Leave your branch, your folder and the plan as they are.
 5. **Write the plan, every question, the PR and every reply by the writing-std skill**: plain, short, the point
    first.
 
@@ -65,8 +66,8 @@ it: the desktop app's folder has a space).
 
 ## The build, on PR Watch's word
 
-1. **Branch.** `$CTL step $KEY build`. A new branch from origin/main, named as the repo names its branches, with the
-   key in it.
+1. **Branch.** `$CTL step $KEY build`. `git fetch origin`, then a new branch from origin/main, named as the repo
+   names its branches, with the key in it.
 2. **Change.** The smallest change that meets the criteria, in the repo's style. Fix only what the ticket asks:
    another problem you see goes in the PR's description, never into the change.
 3. **A test per criterion.** Each fails without the change: break the change once and see it fail. Set its
@@ -74,7 +75,8 @@ it: the desktop app's folder has a space).
 4. **Test.** `$CTL step $KEY test`. The test command PR Watch's first prompt names; none named, the one the repo's CI
    workflow runs (`.github/workflows/`). They pass before the PR. Some cannot run here, for want of a config not in
    git, a database or a cache. Then add the line `Tests not run here: <why>` to `plan.md`, and say it in the PR.
-5. **Draft PR.** `$CTL step $KEY pr`. One commit. Push it to your new branch only:
+5. **Draft PR.** `$CTL step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
+   branch only:
    `git push -u origin HEAD:<your branch>`. Then `gh pr create --draft --base main --head <your branch> --title
    "[$KEY] <summary>" --body-file <file>`, or the title shape the repo's merged PRs use. The description: what, why,
    how it was tested, the ticket's link.
@@ -82,8 +84,9 @@ it: the desktop app's folder has a space).
    teammate's comment or a failing check come to you as PR Watch's messages: answer and push them by the pr-fix
    skill.
 
-A story with subtasks: PR Watch gives you its subtasks one at a time, each with its own key, folder, plan, branch and
-draft PR. Start a subtask only on PR Watch's word.
+A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and draft PR.
+The next one starts only once the PR before it is merged or closed, as a new session of PR Watch's in the same
+worktree. Work only on the key your first prompt names.
 
 ## plan.md
 
@@ -140,4 +143,4 @@ Nothing else is written anywhere.
   right under it shows with no test.
 - **Moving the Jira ticket yourself makes two moves.** PR Watch moves it when the build starts; you never do.
 - **Going on after "Stop:" works against your user.** They claimed the ticket to take it over, maybe from your
-  branch: a cleanup or one more commit there is in their way.
+  branch, or it is no longer theirs to push: a cleanup, one more commit or a push there is in their way.

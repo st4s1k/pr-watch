@@ -4,8 +4,9 @@
 // last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira & references), each active
 // sprint's heading and its rows, then the fold "Later · Sprint 43 and backlog · 3", closed until you open it. A row: key, title (its hover: the parent and the type), status, points, priority, what happens
 // now and its one button. PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
-// criteria" amber with Build it, "Planning · …", "Building · …" and "Draft PR #201 · private review" blue; Start or
-// Resume on one that could not start or ended. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
+// criteria" amber with Build it, "Planning · …", "Building · …" and "Draft PR #201 · private review" blue; "Stopped
+// before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
+// story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
 // session is on it", "You claimed it", "Branch ABC-123-void on origin", dim words with a hover. Else Start on a To Do
 // ticket. A press waits for the server's answer (Build it tells the session first: up to two minutes) and draws the
 // tab it gives; one refused says why on the row. A click elsewhere on a row opens the ticket in Jira. On a phone:
@@ -81,13 +82,19 @@ const myTickets = (() => {
   const building = {kind: "running", tone: "run", text: "Building · tests, 3 of 4 criteria", title: "In api"};
   const draft = {kind: "pr", tone: "run", text: "Draft PR #201 · private review", href: "#my-prs/api/201"};
   const ended = {kind: "stopped", tone: "you", text: "Its session ended", title: "exited with status 1"};
+  const left = {kind: "stopped", tone: "you", text: "Stopped before the push: out of Sprint 42",
+    title: "Its branch, worktree and plan stay"};
+  const waits = {kind: "waits", tone: "", text: "Waits for API-196's PR",
+    title: "PR Watch's session takes it once API-196's PR is merged or closed"};
   const start = {label: "Start", act: "start", primary: false};
   const sprint = [line("API-191", "Payments: void the bets of a voided market", "In Progress", "prog", "8 pts", "Medium", {now: asks}),
     line("API-192", "Payments: void the bets of a cancelled event", "To Do", "todo", "3 pts", "High",
       {now: ready, button: {label: "Build it", act: "build", primary: true}}),
+    line("API-208", "Export: keep the file a week", "In Progress", "prog", "2 pts", "Medium", {now: left}),
     line("API-193", "Payments: archive a retry with its reason", "In Progress", "prog", "3 pts", "High", {now: building}),
     line("API-196", "Export: name the file by date", "In Review", "rev", "1 pt", "Low", {now: draft}),
     line("API-194", "Payments: count the retries that start later", "In Review", "rev", "5 pts", "High", {now: pr}),
+    line("API-197", "Export: name the file by its bank", "To Do", "todo", "1 pt", "Low", {now: waits}),
     line("API-202", "Payments: retry the call after a timeout", "In Progress", "prog", "8 pts", "Medium", {now: branch}),
     line("API-203", "Payments: stop a retry that never ends", "To Do", "todo", "3 pts", "High", {now: claimed}),
     line("API-205", "Export: name the file by its date", "In Progress", "prog", "2 pts", "Medium", {now: yours}),

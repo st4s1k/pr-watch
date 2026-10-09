@@ -105,8 +105,7 @@ import prwatch  # noqa: E402
 if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prwatch.tick_due():
     sys.exit()                                         # nothing due: it ends here, every 10 s, loading nothing more
 
-import background  # noqa: E402
-import cardread  # noqa: E402
+import background, cardread  # noqa: E402,E401
 import codeswap, pausedstart  # noqa: E402,E401
 import eventnews  # noqa: E402
 from core import pagelink  # noqa: E402
@@ -114,7 +113,7 @@ from health import api as health  # noqa: E402
 import mineevent  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 import runlocks  # noqa: E402
-import startsoon  # noqa: E402
+import startsoon, ticketstart  # noqa: E402,E401
 import updatestep  # noqa: E402
 
 dry_run = os.environ.get("DRY_RUN") == "1"
@@ -656,4 +655,5 @@ def check_for_update():
 
 
 if __name__ == "__main__":
+    ticketstart.register(prwatch.HOST)                 # My tickets' turn after each check: a story's next subtask
     codeswap.run(main, lambda line: print(line) if dry_run else prwatch.log_action(STATE, line))

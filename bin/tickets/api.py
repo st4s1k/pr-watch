@@ -3,9 +3,11 @@ Start and Build it: PR Watch's own session on a ticket (README.md beside it: wha
 it owns). Its one Jira write: Build it moves the ticket from To Do to In Progress (move.py).
 register(host) reads Jira after each check of the watcher, when due (read.py); routes(host, on, acts) are the tab's
 addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
-(`acts`: start.Acts); step(), ask() and work() are what PR Watch's own session on a ticket reports in its folder
-(work.py), through pr-watch-ctl.sh (bin/ticketctl.py); claim() and unclaim() are yours (claims.py,
-bin/ticketclaim.py); taken() says who is on a ticket (who.py)."""
+(`acts`: start.Acts); follow(host, state_dir, on, acts) is their turn after each check (bin/ticketstart.py hooks
+it): a story's next subtask (subtasks.py); step(), ask() and work() are what PR Watch's own session on a ticket
+reports in its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a
+ticket that left you (left.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is
+on a ticket (who.py)."""
 from __future__ import annotations
 
 import sys
@@ -13,16 +15,21 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import branches, claims, fields, own, read, start, view, who, work as ticketwork  # noqa: E402
+from tickets import (branches, claims, fields, left, own, read, start, subtasks, view, who,  # noqa: E402
+                     work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
+PUSH = ticketwork.PUSH                                 # the step before the push: before_push() first
 SOURCE = read.SOURCE                                   # its failures' source in the Errors panel
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
-Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended
+Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
+FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
+Left = left.Left                                       # before_push() on a ticket that left you: its session stops
 
 
 def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, fresh: bool = False) -> dict:
@@ -61,6 +68,27 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
             ("POST", START): _act(host, on, acts, START), ("POST", BUILD): _act(host, on, acts, BUILD)}
+
+
+def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts) -> None:
+    """After each check of the watcher, with a Jira login: the sessions of PR Watch's that ended (start.sweep()),
+    then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits
+    for it (subtasks.py). on, acts: as answer()'s. Never raises: what broke goes to the Errors panel."""
+    try:
+        if read.signed(host, dict(host.config(), state_dir=state_dir)):
+            subtasks.follow(host, state_dir, on, acts)
+    except Exception as failure:                          # a full disk, a broken file: the next check tries again
+        host.report(branches.SOURCE, "warning", f"{FOLLOW}: {log.one_line(failure, 200)}",
+                    fix_hint="The next check tries again.", state_dir=state_dir, recovers=True)
+        return
+    host.recovered(branches.SOURCE, FOLLOW, state_dir=state_dir, prefix=True)
+
+
+def before_push(host: Host, state_dir: str, key: str) -> None:
+    """Before PR Watch's session on ticket `key` pushes (its step PUSH): raises Left when the ticket left you since
+    its start, reassigned, Done or out of its sprint, its why kept for the row; nothing while it is yours. ValueError
+    for a key that is none."""
+    left.check(host, state_dir, key)
 
 
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:

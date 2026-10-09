@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start on a ticket, part 5: a story's subtasks in order, and a stop before the push
+
+- **Added** Start on another subtask of a story waits while PR Watch's session works on the story. Its line says
+  "Waits for ABC-11's PR".
+- **Added** Once that PR is merged or closed, the next subtask starts by itself after a check. The one that blocks
+  others goes first, then Jira's order.
+- **Added** Before it pushes the draft PR, PR Watch asks Jira whether the ticket is still yours. Reassigned, Done
+  or out of its sprint: the session stops and keeps its work.
+- **Added** That line says why: "Stopped before the push: reassigned to Ana".
+- **Changed** A second Start on a story is no longer refused: the subtask waits its turn.
+- **Changed** `pr-watch-ctl.sh step <KEY> pr` exits 3 with "Stop: …" for a ticket no longer yours.
+
 ## v1.145.2 · 2026-10-09
 
 ### The tests of the cards' read pass again

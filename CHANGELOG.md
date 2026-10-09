@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The page's size guard passes again
+- **Fixed** Nothing changes for you, only a test. `test_the_dashboard_loads_no_more_code_than_before` failed since
+  v1.137.3: the page was 256 bytes over its kept size.
+- **Fixed** Two items grew the page and did not raise its kept size. My PRs' one-row flow added 311 bytes of notes,
+  the tour's Reviewing now example 141. The pulse page's fix saved 196.
+- **Changed** `tests/architecture.json` now keeps 965386 bytes, and `DECISIONS.md` says why in each item's rule. The
+  first failure, on v1.131.4, was 157 bytes: a later raise took it in.
+
 ## v1.138.2 · 2026-10-09
 
 ### The Sessions sheet says again what each live session is doing

@@ -1981,12 +1981,15 @@ class Components(unittest.TestCase):
 
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
-        order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a
-        tab and keeps its button (and the focus), only the classes move."""
+        order, with the page's title; Check now and the interval sit in the header, after the status (the header on
+        one row, since "One look across the app, part 2"); the tabs are its live part: an unchanged slice draws
+        nothing, a click chooses a tab and keeps its button (and the focus), only the classes move."""
         page = self.dashboard()
         self.assertEqual(page.js("[...$('page').children].map(e => e.id || e.className)"),
-                         ["", "controls", "pauseNote", "banner", "panelTool", "panelStatus", "poffline",
+                         ["", "pauseNote", "banner", "panelTool", "panelStatus", "poffline",
                           "panelBody", "panelErrView", "grid", "panelFoot"])
+        self.assertEqual(page.js("[...$('page').firstElementChild.children].map(e => e.id || e.className)"),
+                         ["titlebox", "chip", "controls", "hright"], "the header: title, status, Check now, the rest")
         self.assertEqual(page.js("[...document.querySelector('.grid').children].map(e => e.id || e.className)"),
                          ["tabrow", "links", "cover", "prsbox", "side"], "the tab bar and the links over the two columns")
         self.assertEqual(page.js("[$('page').firstElementChild.tagName, $('title').textContent === document.title]"), ["HEADER", True])

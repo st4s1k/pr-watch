@@ -3,7 +3,9 @@
 // tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
 // last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira & references), each active
 // sprint's heading and its rows, then the fold "Later · Sprint 43 and backlog · 3", closed until you open it. A row: key, title (its hover: the parent and the type), status, points, priority, what happens
-// now; a click opens the ticket in Jira, "PR #194 · on My PRs" its card. On a phone: key, title, what happens now.
+// now (who is on it: "PR #194 · on My PRs", a link to its card; "Your session is on it", "You claimed it", "Branch
+// ABC-123-void on origin", dim words with a hover); a click opens the ticket in Jira. On a phone: key, title, what
+// happens now.
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/mytickets-design.png (mockups/mytickets2).
 const myTickets = (() => {
@@ -13,7 +15,7 @@ const myTickets = (() => {
   let laterOpen = false;                                // the fold as you left it: closed at first
 
   const go = url => event => { if (!event.target.closest("a, button")) window.open(url, "_blank", "noopener"); };
-  const now = n => html`<div class=${"pstate m-idle" + (n.kind === "session" ? " dim" : "")}><div class="why"><i class="mk"></i>${
+  const now = n => html`<div class=${"pstate m-idle" + (n.href ? "" : " dim")}><div class="why"><i class="mk"></i>${
     n.href ? html`<a href=${n.href}>${n.text}</a>` : html`<span title=${n.title || undefined}>${n.text}</span>`}</div></div>`;
   const row = (r, points) => html`<div class="tkrow" key=${r.key} data-key=${r.key} onClick=${go(r.url)}>
     <span class="tkey">${r.key}</span>
@@ -48,9 +50,11 @@ const myTickets = (() => {
     points, priority, high: ["High", "Highest"].includes(priority), hover: "API-100: Payments · Story", now: null}, more);
   const pr = {kind: "pr", text: "PR #194 · on My PRs", href: "#my-prs/api/194"};
   const yours = {kind: "session", text: "Your session is on it", title: "API-205-export"};
+  const branch = {kind: "branch", text: "Branch api-202-retry on origin", title: "api: api-202-retry"};
+  const claimed = {kind: "claim", text: "You claimed it", title: "Claimed at 14:52 by a terminal"};
   const sprint = [line("API-194", "Payments: count the retries that start later", "In Review", "rev", "5 pts", "High", {now: pr}),
-    line("API-202", "Payments: retry the call after a timeout", "In Progress", "prog", "8 pts", "Medium"),
-    line("API-203", "Payments: stop a retry that never ends", "To Do", "todo", "3 pts", "High"),
+    line("API-202", "Payments: retry the call after a timeout", "In Progress", "prog", "8 pts", "Medium", {now: branch}),
+    line("API-203", "Payments: stop a retry that never ends", "To Do", "todo", "3 pts", "High", {now: claimed}),
     line("API-205", "Export: name the file by its date", "In Progress", "prog", "2 pts", "Medium", {now: yours}),
     line("API-198", "Export: a header line for the file", "Code Review", "", "1 pt", "Low")];
   const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium")];

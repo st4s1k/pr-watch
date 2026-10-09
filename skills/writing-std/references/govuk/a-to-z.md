@@ -1996,10 +1996,6 @@ Title case.
 
 This can be abbreviated to PAYE Online within the PAYE Online for employers area of the website.
 
-### PAYE Billing Agreements (PSAs)
-
-Title case.
-
 ### penalty
 
 See [the entry for ‘fine’](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/style-guides/a-to-z-style-guide/#fine).

@@ -33,6 +33,12 @@ def kept(state_dir: str) -> dict:
     return files.read_json(path(state_dir))
 
 
+def story_of(state_dir: str, key: str) -> str | None:
+    """The story of ticket `key` when the kept read has it as a subtask (search.story()), else None."""
+    row = next((one for one in kept(state_dir).get("rows") or [] if one.get("key") == key), None)
+    return search.story(row) if row else None
+
+
 def site_of(config: dict) -> str:
     """The Jira site of the config, as the reads use it: "https://acme.atlassian.net", "" for none."""
     return (config.get("jira_site") or "").strip().rstrip("/")

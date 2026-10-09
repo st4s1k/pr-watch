@@ -1,6 +1,6 @@
 ---
 name: pr-implement
-description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, asking your user on PR Watch's page when unsure, waiting for their Build it, the smallest change with a test per criterion, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write. Use only in a session PR Watch started for a ticket, whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
+description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, asking your user on PR Watch's page when unsure, waiting for their Build it, the smallest change with a test per criterion, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
 when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer, the word Build it, or the next subtask. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
@@ -33,6 +33,8 @@ it: the desktop app's folder has a space).
    PR Watch's message.
 4. **Say where you are.** `$CTL step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `pr`. PR Watch's row and card show it.
+   **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket:** run nothing more for it.
+   Leave your branch, your folder and the plan as they are.
 5. **Write the plan, every question, the PR and every reply by the writing-std skill**: plain, short, the point
    first.
 
@@ -137,3 +139,5 @@ Nothing else is written anywhere.
 - **A status word other than the three is not read.** The card leaves that criterion out. One with no `Test:` line
   right under it shows with no test.
 - **Moving the Jira ticket yourself makes two moves.** PR Watch moves it when the build starts; you never do.
+- **Going on after "Stop:" works against your user.** They claimed the ticket to take it over, maybe from your
+  branch: a cleanup or one more commit there is in their way.

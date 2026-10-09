@@ -5,6 +5,10 @@ first. A PR that names none has no ticket to read: start-pass skips its review's
 Why: the maintainer, on a PR with no ticket key anywhere: the lock said "reviewing: step 2 of 6, Ticket · reading the
 ticket", and the finished one only "4 steps done, 2 skipped"."""
 import re
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import jirakey  # noqa: E402
 
 KEY = re.compile(r"(?<![A-Za-z0-9])[A-Z][A-Z0-9_]+-\d+(?![A-Za-z0-9])")   # Jira's: the project's key, a number
 BRANCH_KEY = re.compile(r"(?:^|/)([a-z][a-z0-9_]+-\d+)(?=[-_/.]|$)")   # in lower case, where a branch's part starts
@@ -34,7 +38,7 @@ def find(branch, title, body, team=""):
     places = (("branch", branch), ("title", title), ("description", body))
     own = team_key(team)
     if own:
-        pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(own)}-\d+(?![A-Za-z0-9])", re.I)
+        pattern = jirakey.standing(re.escape(own) + r"-\d+")
         for where, text in places:
             found = pattern.search(text or "")
             if found:

@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets says who is on each ticket, and you can claim one
+- **Added** Each line of My tickets says who is on the ticket. It shows your PR, your Claude session, your claim or
+  your `WORK.md`. It also shows a teammate's PR, or a branch on origin with the key: "Branch ABC-123-void on origin".
+- **Added** `pr-watch-ctl.sh claim-ticket <KEY>` says you are on a ticket, for the ticket board or any tool. The line
+  then says "You claimed it". `unclaim-ticket <KEY>` lets it go.
+- **Added** PR Watch's own session on a ticket you claimed stops before its next step. Its branch, worktree and plan
+  stay as they are. A story's claim holds its subtasks too.
+- **Added** After each read of Jira, the next check looks for branches with your tickets' keys in every watched repo.
+  A repo that does not answer keeps the branches found before.
+
 ## v1.143.0 · 2026-10-09
 
 ### Start on a ticket, part 2: a guard holds PR Watch's own sessions to their limits

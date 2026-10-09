@@ -1,0 +1,14 @@
+/* The line under a card's title (ui/sessionline/sessionline.js): its parts split by a muted dot. On a PR row, look A's
+   review line (mockups/rowsteps, extra.css: .foot, .foot .amb, .acts): 12.5 px, 7 px under the row and 8 px over the
+   bar, the last review's result in its tone. Queued's and Review now's lines take the same place */
+@layer components {
+  .bgline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .card > .bgline { margin: -2px 0 8px; }
+  .bgline .dot { color: var(--muted); }
+  .card:not(.minecard) > .bgline { margin-top: 7px; font-size: 12.5px; }
+  .card:not(.minecard) > .bgline + .bgline { margin-top: -2px; }
+  .card:not(.minecard) > .bgline .meta { font-size: inherit; }
+  .card:not(.minecard) > .bgline + .cardbar { margin-top: 0; }
+  .bgline .result { font-weight: 600; }
+  .bgline .result.amber { color: var(--amber); } .bgline .result.green { color: var(--green); } .bgline .result.red { color: var(--red); }
+}

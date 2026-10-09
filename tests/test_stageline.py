@@ -1,6 +1,6 @@
-"""Each PR card shows its review's stages on one line: what the server gives the line (dashboard/ui/stageline/). The
-mark the start step keeps while it gets a PR's code (bin/preparing.py: the line's Get code), and whether automatic
-review takes a PR by itself (bin/autohandled.py: a card it does not take shows no line). The maintainer: "when I
+"""A review's stages and result: what the server gives them (dashboard/ui/stageline/). The mark the start step keeps
+while it gets a PR's code (bin/preparing.py: the stages' Get code), and whether automatic review takes a PR by itself
+(bin/autohandled.py: a row it does not take shows no result on its review line). The maintainer: "when I
 toggle Auto-review, no idea what's going on, what is being prepared, what are the stages of autoreview, at what stage
 am I now?". No sandbox: plain functions, a temporary folder. The page's side: test_components; the switches' check
 at once: test_server.SwitchOnChecks."""
@@ -79,7 +79,7 @@ class AutoReviewOn(unittest.TestCase):
 
 
 class Handled(AutoReviewOn):
-    """A card shows its stage line only when automatic review takes its PR by itself."""
+    """A row's review line shows the result only when automatic review takes its PR by itself."""
 
     def handled(self, repo=None, pr=None, active=True):
         return autohandled.handled(self.config, self.repo if repo is None else repo, dict({"lines": 40}, **(pr or {})),

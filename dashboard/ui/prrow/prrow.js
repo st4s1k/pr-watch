@@ -3,7 +3,7 @@
 // by a faint line, no coloured edge. Three columns: the title with its repo, number, author and notes under it; a mark
 // and the state's words, the PR's facts under them (failing checks, conflicts, Stale main: plain words, never boxes);
 // the time. The mark says whose move it is: an amber dot needs you, a blue dot is reviewing, a red diamond is for the
-// author to fix, a hollow ring waits. What the row does below it (the stage line, the bar) stays the card's. A long
+// author to fix, a hollow ring waits. What the row does below it (the review line, the bar) stays the card's. A long
 // band shows each PR as one line of it (line()). The page's esc.
 const prRow = (() => {
   // a band's mark, by the PR's turn; the author's turn is red only while the author has something to fix

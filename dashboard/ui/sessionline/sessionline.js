@@ -2,11 +2,15 @@
 // A session the watcher started for the PR (pr.background): asking, done and open for questions until 15:40, its model,
 // who claimed the pass; then Go first (paused) and Stop for the bar, Open terminal and End session for its ⋯ menu. One
 // that has closed (pr.past, this Mac only): when it was and how it ended; Reopen terminal (with its memory) and Export
-// for the menu, or why there is nothing to reopen. The page's esc, when, LOCAL_PAGE and queueRow.
+// for the menu, or why there is nothing to reopen. On a PR row automatic review handles, the last review's result
+// follows the review's own words, in its tone (stageLine.result(): "2 findings" amber, "Nothing found" green, "stopped
+// early" red): "review of f467d3f · yesterday 20:02 · 2 findings". The page's esc, when, LOCAL_PAGE and queueRow.
 const sessionLine = (() => {
   const DOT = '<span class="dot" aria-hidden="true">·</span>';
   const line = parts => parts.some(Boolean) ? `<div class="bgline">${parts.filter(Boolean).join(DOT)}</div>` : "";
-  const meta = (text, title) => `<span class="meta"${title ? ` title="${esc(title)}"` : ""}>${esc(text)}</span>`;
+  const result = res => `<span class="result ${res.tone}">${esc(res.words)}</span>`;   // in its tone (sessionline.css)
+  // muted words; res: the last review's result, joined to them as one run of text ("yesterday 20:02 · 2 findings")
+  const meta = (text, title, res = null) => `<span class="meta"${title ? ` title="${esc(title)}"` : ""}>${esc(text)}${res ? " · " + result(res) : ""}</span>`;
   const keyOf = pr => `${esc(pr.repo)}#${pr.number}`;
 
   const END_TIP = "The review is done; this ends its session early. Nothing changes on GitHub.";
@@ -16,19 +20,21 @@ const sessionLine = (() => {
   const claim = pr =>                                  // "by session 35fba710", the full id on hover
     meta(`by session ${pr.claim.session.slice(0, 8)}`, `Session ${pr.claim.session} claimed this pass at ${when(pr.claim.at)}`);
 
-  function facts(pr, said = "") {                       // the line under the title, no button; said: the head it names
+  // the line under the title, no button; said: the head it names; res: the last review's {tone, words}, or null
+  function facts(pr, said = "", res = null) {
     const b = pr.background, p = pr.past;
     if (b) {
       const running = b.phase === "reviewing";
       const tip = `${b.attach} in a terminal opens it` + (running && b.endsAt ? `; stopped at ${when(b.endsAt)} if still running` : "");   // paused: no limit
+      const endWord = res && res.tone === "red" ? "ended" : "done";   // stopped early: not "done"
       const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
-        : running ? "" : `review done · open ${b.owes ? "until it answers your session" : `for questions until ${when(b.closesAt)}`}`;   // its tmux name: Open terminal's hover
-      return line([what && meta(what, tip), b.model && meta(b.model, "The model it runs with: Settings → Reviews, Model per review"),
+        : running ? "" : `review ${endWord} · open ${b.owes ? "until it answers your session" : `for questions until ${when(b.closesAt)}`}`;   // its tmux name: Open terminal's hover
+      return line([what && meta(what, tip, res), b.model && meta(b.model, "The model it runs with: Settings → Reviews, Model per review"),
         pr.claim && claim(pr)]);
     }
-    if (!p || !LOCAL_PAGE) return "";
+    if (!p || !LOCAL_PAGE) return line([res && result(res)]);   // the phone: the result alone
     const head = p.head && String(p.head).slice(0, 7) !== said ? `review of ${p.head} · ` : "";
-    return line([meta(`${head}${when(p.at)}`), p.ended && !p.open && meta(p.ended),
+    return line([meta(`${head}${when(p.at)}`, "", res), p.ended && !p.open && meta(p.ended),
       p.why && meta(`Nothing to reopen: ${p.why}`, "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again")]);
   }
 

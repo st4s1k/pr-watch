@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR row shows no steps; its review's result joins the review line
+- **Changed** A PR row no longer draws the five review steps under it. They show only in Reviewing now, and on a row
+  of your own PRs while its review runs.
+- **Changed** The review line under a PR now holds the review's result: "review of f467d3f · yesterday 20:02 · 2
+  findings". Findings are amber, "Nothing found" is green, and a review that stopped early is red.
+- **Changed** The result shows while automatic review handles the PR, as the old Result step did.
+- **Changed** A review session that stopped early now says "review ended", not "review done".
+- **Changed** The review line sits a little lower under the row, in slightly smaller text, as in the accepted mockup.
+
 ## v1.132.6 · 2026-10-09
 
 ### A new finding no longer takes the id of a fixed one

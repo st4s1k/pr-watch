@@ -1,9 +1,9 @@
 """What automatic review does with a PR: decision() for its next event (others' PRs' cards; after a repo's first look,
 which reviews nothing by itself, its next push); allowed(): no switch, limit or rule keeps it from review (its repo's
 Auto review, its size, the daily limit, review_level "none"), whatever the hour, as outside the working hours it
-waits for them; handled(): automatic review takes another's PR by itself (sessions start). Its card's review stages
-show after a review there only while handled() (dashboard/ui/stageline/); in Manual too, where a Check now's check
-queues it."""
+waits for them; handled(): automatic review takes another's PR by itself (sessions start). Its row's review line
+shows the last review's result only while handled() (dashboard/ui/sessionline/); in Manual too, where a Check now's
+check queues it."""
 import os
 import sys
 

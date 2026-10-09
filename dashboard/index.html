@@ -83,9 +83,6 @@ pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size:
 .age.old { color: var(--amber); font-weight: 650; }
 .owner { color: var(--muted); font-size: 12px; font-weight: 500; white-space: pre-line; }
 @keyframes pulse { 50% { opacity: .45; } }
-.bgline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }   /* a background session */
-.card > .bgline { margin: -2px 0 8px; }
-.bgline .dot { color: var(--muted); }
 .modal.term { align-items: center; padding: 20px 16px; }   /* a background session's terminal */
 #termPanel .sheet { max-width: 1120px; height: min(88vh, 940px); display: flex; flex-direction: column; }
 .termscreen { flex: 1; min-height: 0; background: #0f1115; border-radius: 10px; padding: 8px 4px 8px 10px; overflow: hidden; }
@@ -1120,7 +1117,7 @@ function cardOf(pr) {
   const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
   const meta = notes.map(n => ' <span class="msep">·</span> ' + (n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)).join("");
   return card + prRow.html(pr, {kind: prRow.mark(pr.turn, fix), state: prRow.why(`<span>${esc(short)}${asOf}</span>`, full) + facts, notes: meta, time: ageHtml(pr)})
-    + stageLine.html(pr, stageProps(pr, "prs")) + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr) + bar
+    + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr, "", pr.autoHandled ? stageLine.result(pr) : null) + bar
     + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed) + "</div>";
 }
 function reviewNowHtml(pr, asked, label) {              // Review now on each card no review runs on, and on its row in the panel

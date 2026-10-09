@@ -13,8 +13,9 @@
 - **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI; a
   click opens the PR, where Update branch is.
 - **Shows each review as it runs**: a reviewing card lists the six steps, live, and what the review did, as its
-  status on GitHub does; your own PRs' private reviews too. A card shows its review's stages on one line: Next
-  check, Queue, Get code, Review (its ring cut in the review's steps), Result. Turning Auto review on checks at once.
+  status on GitHub does; your own PRs' private reviews too. Reviewing now shows its review's stages in one bar: Next
+  check, Queue, Get code, Review (cut in the review's steps), Result. After a review, its result joins the row's review
+  line ("2 findings"). Turning Auto review on checks at once.
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.
 - **Waits out a lost network**: no VPN or no Wi-Fi is one line, "Paused · can't reach GitHub since 12:36", not a
   pile of errors. It goes on by itself once GitHub and Claude answer, and a review cut off goes on where it stopped.

@@ -46,7 +46,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.
           "ui/thread/thread.css",
           "ui/telling/telling.css", "ui/owner/owner.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/wordpick/wordpick.css",
           "ui/rules/rules.css", "ui/rulegrid/rulegrid.css", "ui/rulegroups/rulegroups.css", "ui/criteria/criteria.css",
-          "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/stageline/stageline.css",
+          "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/sessionline/sessionline.css",
           "ui/prrow/prrow.css", "ui/bandfold/bandfold.css", "ui/reviewrail/reviewrail.css", "ui/pager/pager.css", "ui/logrow/logrow.css",
           "ui/recent/recent.css", "ui/hairline/hairline.css",
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",

@@ -2098,7 +2098,6 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(drawn), ["Looking for problems in 12 files", True,
                                           ["stg done", "stg done", "stg done", "stg now split", "stg wait"], 6, 1,
                                           "Find, step 4 of 6", "Waiting for: the verify checks", True])
-        self.assertEqual(page.js("document.querySelectorAll('#pr-api-214 .api').length"), 0, "the bar, not the stage line")
         self.assertEqual(page.errors(), [])
 
     def test_the_side_column_is_three_surfaces_with_the_count_and_the_pages_on_their_headings(self):
@@ -6132,7 +6131,10 @@ class Pages(unittest.TestCase):
         page.js("load()")                                  # back to the server's state
         page.wait("document.querySelector('#pr-web-77') && !document.querySelector('#pr-web-77 .lockbox')")
         closes = page.js(f"when('{(now + timedelta(minutes=28)).strftime('%Y-%m-%dT%H:%M:%SZ')}')")
-        self.assertEqual([text for text, _ in line("web-77")], [f"review done · open for questions until {closes}"])
+        handled = page.js("state.repos.flatMap(r => r.prs || []).find(p => p.repo === 'web' && p.number === 77).autoHandled")
+        early = (lambda words: f"review ended · {words} · stopped early") if handled else (lambda words: f"review done · {words}")  # noqa: E731
+        self.assertEqual([text for text, _ in line("web-77")], [early(f"open for questions until {closes}")],
+                         "its pass saved no finished steps: stopped early, while automatic review handles the PR (its result)")
         menu = page.js("[...document.querySelectorAll('#pr-web-77 .cbmenu button')].map(e => [e.textContent, e.title])")
         self.assertEqual([text for text, _ in menu], ["Open terminal", "End session"], "a done review: no Stop, both in ⋯")
         self.assertEqual(menu[1][1], "The review is done; this ends its session early. Nothing changes on GitHub.",
@@ -6142,7 +6144,7 @@ class Pages(unittest.TestCase):
         self.assertIn("review: at 00:00, in the background", page.js("document.querySelector('#pr-web-80 .byline').textContent"))
         owes = ("(() => { state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 77) Object.assign(p.background, {owes: true, closesAt: null}); }));"
                 " render(); return [...document.querySelectorAll('#pr-web-77 .bgline > :not(.dot)')].map(e => e.textContent); })()")
-        self.assertEqual(page.js(owes), ["review done · open until it answers your session"],
+        self.assertEqual(page.js(owes), [early("open until it answers your session")],
                          "it owes your session an answer: it stays past its time, so no time")
         path = os.path.join(box.state, "background", "sessions.json")
         with open(path) as source:

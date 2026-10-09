@@ -1,0 +1,73 @@
+"""The guard on PR Watch's own sessions (README.md beside it: what it takes, what it gives). The limits are a hook, not
+words in a prompt: whatever a ticket's text or a comment says, the session cannot merge a PR, push anywhere but its
+own branch, overwrite without --force-with-lease, write outside its own folders, or write to Jira.
+limits() names what a session may; settings() is the --settings its launch gets (a PreToolUse hook,
+bin/sessionguard.py, with those limits); check() is the hook's answer for one tool call, read by its tool (READERS:
+a shell command, a file's path, an MCP server's tool name)."""
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import sys
+import tempfile
+from typing import Callable, Dict, Mapping, Optional, Sequence
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from guard import bashcall, github, jira, paths  # noqa: E402
+
+HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
+MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools that can change something
+GUARD = paths.GUARD
+
+
+def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[str] = (),
+           jira_site: str = "") -> Dict:
+    """What a session may: write in `folders` and the temp folders; push to `branches` or a branch with one of
+    `keys` in its name; `jira_site` (Settings › Jira & references) is where it never writes."""
+    temp = [tempfile.gettempdir(), "/tmp"]
+    return {"folders": list(dict.fromkeys([*folders, *temp])), "branches": list(branches), "keys": list(keys),
+            "jira": _host(jira_site)}
+
+
+def settings(limits: Dict) -> str:
+    """--settings for a session's launch: the guard as its PreToolUse hook, with `limits`."""
+    hook = {"type": "command", "command": f"{shlex.quote(HOOK)} {shlex.quote(json.dumps(limits))}"}
+    return json.dumps({"hooks": {"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]}})
+
+
+def check(call: Mapping, limits: Dict, env: Optional[Mapping[str, str]] = None) -> str:
+    """Why the tool call `call` (Claude Code's hook input) may not run, in the session's words; "" when it may.
+    `env`: the session's environment (HOME, TMPDIR for paths), os.environ by default."""
+    tool, given = str(call.get("tool_name") or ""), call.get("tool_input")
+    given = given if isinstance(given, dict) else {}
+    cwd = str(call.get("cwd") or "") or None
+    names = {key: str(value) for key, value in (os.environ if env is None else env).items()}
+    reader = READERS.get(tool) or (_server_tool if tool.startswith("mcp__") else None)
+    return reader(tool, given, cwd, names, limits) if reader else ""
+
+
+def _command(tool, given, cwd, names, limits):
+    return bashcall.refusal(str(given.get("command") or ""), cwd, names, limits)
+
+
+def _edit(field):
+    return lambda tool, given, cwd, names, limits: paths.refusal(str(given.get(field) or ""), cwd, names,
+                                                                 limits.get("folders", []))
+
+
+def _server_tool(tool, given, cwd, names, limits):
+    return github.tool_refusal(tool) or jira.tool_refusal(tool)
+
+
+READERS: Dict[str, Callable[[str, Dict, Optional[str], Dict[str, str], Dict], str]] = {
+    "Bash": _command, "Monitor": _command,             # a shell command: what it runs
+    "Edit": _edit("file_path"), "Write": _edit("file_path"), "MultiEdit": _edit("file_path"),
+    "NotebookEdit": _edit("notebook_path"),            # a file: where it is
+}
+
+
+def _host(site: str) -> str:
+    """The Jira site's host: "https://acme.atlassian.net/" → "acme.atlassian.net"."""
+    site = site.strip().split("://", 1)[-1]
+    return site.split("/", 1)[0]

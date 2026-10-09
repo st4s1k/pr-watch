@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start on a ticket, part 2: a guard holds PR Watch's own sessions to their limits
+- **Added** PR Watch's own session that fixes your PR now runs under a guard. It never merges a PR or writes to
+  Jira, whatever a finding or a comment says.
+- **Added** It pushes only to the PR's branch on origin, and overwrites only with `--force-with-lease`. It never
+  deletes a branch.
+- **Added** It writes only in its worktree and the temp folder. A refused step tells the session why, and it goes on.
+- **Added** The session that implements a ticket you start gets the same guard, with its ticket's folder and branch.
+  That session comes in a later part.
+
 ## v1.142.6 · 2026-10-09
 
 ### Fixed a failing test of the app's plugged-in features

@@ -1,0 +1,113 @@
+"""The guard's contract (api.py): what it gives, each name typed, pyright finds no fault in its modules (on this Mac
+only); the --settings a launch gets; and the hook itself as Claude Code runs it (bin/sessionguard.py): exit 2 and
+why on stderr refuses, exit 0 lets the call run, a call it cannot read is refused. Seconds."""
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from guard import api  # noqa: E402
+import typecheck  # noqa: E402
+
+GIVES = ["check", "limits", "settings"]
+WORK = "/state/checkouts/.dev/api-199"
+
+
+class Contract(unittest.TestCase):
+
+    def test_it_gives_few_functions_each_typed(self):
+        self.assertEqual(sorted(name for name, value in vars(api).items()
+                                if callable(value) and not name.startswith("_") and not isinstance(value, type(api))
+                                and getattr(value, "__module__", "") == api.__name__),
+                         GIVES, "a new name is part of the contract: README.md says it")
+        self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
+        self.assertEqual(api.HOOK, os.path.join(REPO, "bin", "sessionguard.py"))
+        self.assertTrue(os.access(api.HOOK, os.X_OK), "Claude Code runs it as a command")
+
+    @unittest.skipUnless(typecheck.pyright(), "pyright is not on this Mac: it is never shipped")
+    def test_pyright_finds_no_fault_in_its_modules(self):
+        code, said = typecheck.check("guard")
+        self.assertEqual(code, 0, said)
+
+
+class Settings(unittest.TestCase):
+
+    def test_the_limits_add_the_temp_folders_and_read_the_jira_sites_host(self):
+        limits = api.limits([WORK], branches=["feature/ABC-1"], keys=["ABC-2"], jira_site="https://acme.atlassian.net/")
+        self.assertEqual(limits["folders"], [WORK, tempfile.gettempdir(), "/tmp"])
+        self.assertEqual((limits["branches"], limits["keys"], limits["jira"]),
+                         (["feature/ABC-1"], ["ABC-2"], "acme.atlassian.net"))
+        self.assertEqual(api.limits(["/tmp"])["folders"], ["/tmp", tempfile.gettempdir()], "each folder once")
+        self.assertEqual(api.limits([WORK], jira_site="")["jira"], "", "no site: curl to Jira is still read by its "
+                                                                         "atlassian.net and /rest/api/")
+
+    def test_the_settings_are_one_pre_tool_use_hook_on_every_tool_that_changes_something(self):
+        limits = api.limits([WORK], branches=["feature/ABC-1"])
+        hooks = json.loads(api.settings(limits))["hooks"]
+        self.assertEqual(list(hooks), ["PreToolUse"])
+        self.assertEqual(hooks["PreToolUse"][0]["matcher"], "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*")
+        command = shlex.split(hooks["PreToolUse"][0]["hooks"][0]["command"])
+        self.assertEqual((command[0], json.loads(command[1])), (api.HOOK, limits), "its limits travel with it")
+
+    def test_the_matcher_takes_each_tool_that_runs_or_writes_something(self):
+        for tool in ("Bash", "Monitor", "Edit", "Write", "MultiEdit", "NotebookEdit", "mcp__github__merge_pull_request",
+                     "mcp__atlassian__createJiraIssue"):
+            self.assertTrue(re.search(api.MATCHER, tool), tool)
+        for tool in ("Read", "Grep", "Glob", "WebFetch"):
+            self.assertIsNone(re.search(api.MATCHER, tool), tool)
+
+    def test_a_tool_that_changes_nothing_is_never_refused(self):
+        limits = api.limits([WORK])
+        for tool in ("Read", "Grep", "Glob", "WebFetch", "TodoWrite", "Task"):
+            self.assertEqual(api.check({"tool_name": tool, "tool_input": {"file_path": "/etc/hosts"}}, limits), "")
+
+
+class Hook(unittest.TestCase):
+    """bin/sessionguard.py as a process, as Claude Code runs it."""
+
+    def run_hook(self, given, limits=None):
+        limits = limits or api.limits([WORK], branches=["feature/ABC-1"])
+        return subprocess.run([sys.executable, api.HOOK, json.dumps(limits)], input=given, capture_output=True,
+                              text=True, timeout=60, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+
+    def test_a_refused_call_exits_2_and_says_why_on_stderr(self):
+        done = self.run_hook(json.dumps({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 199"},
+                                         "cwd": WORK}))
+        self.assertEqual(done.returncode, 2)
+        self.assertEqual(done.stderr.strip(), "PR Watch's guard: this session never merges a PR. Leave the merge to "
+                                              "your user.")
+
+    def test_an_allowed_call_exits_0_and_says_nothing(self):
+        done = self.run_hook(json.dumps({"tool_name": "Bash", "tool_input": {"command": "gh pr view 199"},
+                                         "cwd": WORK}))
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_a_call_it_cannot_read_is_refused(self):
+        for given in ("not json", "[1, 2]"):
+            with self.subTest(given=given):
+                done = self.run_hook(given)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("PR Watch's guard: it could not read this call", done.stderr)
+
+    def test_a_call_it_fails_on_is_refused_too(self):
+        done = self.run_hook(json.dumps({"tool_name": "Write", "tool_input": {"file_path": "/elsewhere/a.txt"},
+                                         "cwd": WORK}), limits={"folders": 5})   # limits it cannot use: a crash
+        self.assertEqual(done.returncode, 2, "exit 1 would let the call run")
+        self.assertIn("PR Watch's guard: it could not read this call (", done.stderr)
+
+    def test_without_its_limits_it_says_how_it_runs(self):
+        done = subprocess.run([sys.executable, api.HOOK], input="{}", capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("sessionguard.py '<limits JSON>'", done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

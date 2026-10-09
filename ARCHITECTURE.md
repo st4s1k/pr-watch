@@ -15,7 +15,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
         \                  |                  /
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · health
-                     · myprs · tickets · (the rest)
+                     · myprs · tickets · guard · (the rest)
                            |
          ----------------- core -------------------
           clock · commands · files · log · github · jira · reviewbody · host · fakes
@@ -134,7 +134,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
 there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`, `tickets`); one that hooks nothing (`thread`,
-`settle`, `fixpush`, `failingchecks`, `health`, `myprs`) is used through its api alone.
+`settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`) is used through its api alone.
 
 Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates (health moved
 first: `bin/health/`; my PRs moves in parts into `bin/myprs/`); then the watcher, `server.py`'s routes and `index.html`

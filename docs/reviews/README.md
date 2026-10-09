@@ -22,6 +22,12 @@ The repo ships the skills an automatic review uses, and the ones PR Watch's own 
 `check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
 same way.
 
+A guard hook holds PR Watch's own sessions (pr-fix's today, pr-implement's once Start ships) to their limits,
+whatever a ticket or a comment says. It refuses a merge, and a push to any branch but the session's own. It refuses a
+push that overwrites without `--force-with-lease`, and one that deletes a branch. It refuses a write outside the
+session's own folders and the temp folder, and any write to Jira. The session reads why and goes on. The code:
+`bin/guard/` (its README).
+
 `simple-message` moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. For one release it stays as a pointer that names
 `writing-std`; a later release removes it.
 

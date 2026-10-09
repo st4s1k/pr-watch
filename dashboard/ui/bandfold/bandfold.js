@@ -53,20 +53,30 @@ const bandFold = (() => {
     pending = new Set([...pending].filter(k => k === cardFocus.key(link) || k === round));
   }
 
+  function heading(name, n, folded) {                   // one button: the caret, the name, n PRs, Fold or Show <n>
+    const {title, said} = BANDS[name], words = n ? said : CALM;
+    return `<h2><button class="bandfold" data-bandfold="${name}" aria-expanded="${!folded}">`
+      + `<span class="bcaret" aria-hidden="true">›</span><span class="btitle">${esc(title)}</span><span class="n">${n || ""}</span>`
+      + (folded && words ? `<span class="bsaid">· ${esc(words)}</span>` : "")
+      + `<span class="bfw">${folded ? `Show${n ? " " + n : ""}` : "Fold"}</span></button></h2>`;
+  }
   function band(name, list, rowOf) {
-    const {title, cls, oneLine, row, empty = "", said} = BANDS[name];
+    const {cls, oneLine, row, empty = ""} = BANDS[name];
     for (const pr of list.filter(pr => pending.has(keyOf(pr)))) {
       pending.delete(keyOf(pr)); opened.add(keyOf(pr)); if (shut(name)) shown.add(name);
     }
-    const folded = shut(name), lines = oneLine && (list.length > MANY || drawnNarrow), words = list.length ? said : CALM;
-    const head = `<h2><button class="bandfold" data-bandfold="${name}" aria-expanded="${!folded}">`
-      + `<span class="bcaret" aria-hidden="true">›</span><span class="btitle">${esc(title)}</span><span class="n">${list.length || ""}</span>`
-      + (folded && words ? `<span class="bsaid">· ${esc(words)}</span>` : "")
-      + `<span class="bfw">${folded ? `Show${list.length ? " " + list.length : ""}` : "Fold"}</span></button></h2>`;
+    const folded = shut(name), lines = oneLine && (list.length > MANY || drawnNarrow);
     const card = rowOf[row], rows = folded ? "" : !list.length ? `<div class="clear">${empty}</div>`
       : list.map(pr => lines && !opened.has(keyOf(pr)) ? prRow.line(pr, card(pr)) : card(pr)).join("");
     const shape = lines ? (drawnNarrow ? " lines narrow" : " lines") : "";
-    return `<div class="band ${cls}${folded ? " shut" : ""}${shape}" data-band="${name}">${head}${rows}</div>`;
+    return `<div class="band ${cls}${folded ? " shut" : ""}${shape}" data-band="${name}">${heading(name, list.length, folded)}${rows}</div>`;
+  }
+  // the tour's example of a band with no PR now (ui/tourchapters/): open, with the one row given; put: into its place
+  // among the bands drawn in box, before the ones after it and what follows the bands
+  const sample = (name, row) => `<div class="band ${BANDS[name].cls}" data-band="${name}">${heading(name, 1, false)}${row}</div>`;
+  function put(box, el, name) {
+    const order = Object.keys(BANDS), at = order.indexOf(name);
+    box.insertBefore(el, [...box.children].find(child => !child.dataset.band || order.indexOf(child.dataset.band) > at) || null);
   }
   // lists: each band's PRs, in order ({me: [...], ready: [...], ...}); rowOf: {card(pr), quiet(pr)}, a PR's HTML;
   // box: the element the bands go in, measured before they are drawn
@@ -103,5 +113,5 @@ const bandFold = (() => {
     });
   }
 
-  return {want, html, bind, set};
+  return {want, html, bind, set, sample, put};
 })();

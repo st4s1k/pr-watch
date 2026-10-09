@@ -4303,27 +4303,31 @@ class Pages(unittest.TestCase):
                 self.assertLessEqual(in_title, 4, "a title of up to 4 words")
                 self.assertLessEqual(in_text, 15, "one line of up to 15 words")
         steps = page.js("TOUR.map(c => c.stops.filter(step => !step.settings).map(step => [step.title, step.menu || step.example ? tourHas(step) && 1 : tourTargets(step).length]))")
-        for title, found in steps[0] + steps[1]:
+        found = {}                                        # a stop of two places (the card's buttons: Your turn or Ready): one of them
+        for title, there in steps[0] + steps[1]:
+            found[title] = max(found.get(title, 0), there or 0)
+        for title, there in found.items():
             if title not in ("Update.", "Support."):    # shown only with a new release, a support link
                 with self.subTest(step=title):
-                    self.assertGreater(found, 0, "no element on the page, nor its example")
+                    self.assertGreater(there, 0, "no element on the page, nor its example")
         # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
-        parts = ["#chip", "#everyBtn", "#powerBtn", "#runBtn", "#bellBtn", "#autoSw", "#everyMenu .pm-hours", "#tabs",
+        parts = [".titlebox", "#chip", "#everyBtn", "#powerBtn", "#runBtn", "#bellBtn", "#autoSw", "#everyMenu .pm-hours", "#tabs",
                  '[data-tab=":mine"]', "#needsYou .needsyou", "#logsBtn", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
-                 "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2", "#prs .bandfold",
-                 "#prs .roundnext", "#pulseLink", "#updBtn"]
+                 "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#pager", "#prs .band.me > .card", "#prs .band.me > h2",
+                 "#prs .band.ready > h2", "#prs .band.reviewing > h2", "#prs .band.author > h2", "#prs .band.quiet:not(.skipped) > h2",
+                 "#prs .band.skipped > h2", "#prs .band.me .cardbar.inround", "#prs .band.ready .cardbar.inround", "#pulseLink", "#updBtn"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flatMap(c => c.stops).flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
         self.assertEqual(page.js("TOUR.flatMap(c => c.stops).filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
         self.assertIn("team preset", page.js("TOUR[0].stops.find(s => s.title === 'Repos.').text"), "they live in Settings: named, not lit")
         n = page.js("tourSteps.length")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, f"Main page · 1 of {n}", "The status.", "Next", "", True])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, f"Main page · 1 of {n}", "The title.", "Next", "", True])
         self.assertEqual(page.js("location.hash"), "", "the tour starts once from the address")
         lit = self.TOUR_LIT
         self.assertEqual(page.js(lit), [True, True, True], "lit, the card in the window and beside it")
         self.assertTrue(page.js("$('page').inert && document.activeElement === $('tourNext')"))
         page.key("ArrowRight", 39)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"Main page · 2 of {n}", "Check now."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"Main page · 2 of {n}", "The status."])
         page.key("ArrowLeft", 37)
         self.assertEqual(page.js(self.TOUR_NOW)[1], f"Main page · 1 of {n}")
         for _ in range(n - 1):
@@ -4374,7 +4378,7 @@ class Pages(unittest.TestCase):
         page.key("ArrowDown", 40)
         page.key("Enter", 13)
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["My PRs · 1 of 2", "My PRs."], "Enter starts the row's chapter")
-        for chapter, name, first in (("main", "Main page", "The status."), ("mine", "My PRs", "My PRs."),
+        for chapter, name, first in (("main", "Main page", "The title."), ("mine", "My PRs", "My PRs."),
                                      ("panels", "Panels and menus", "Working hours."), ("settings", "Settings", "Settings.")):
             page.js("startTour(); 0")                     # the menu again, from where the tour is
             page.click(f'#tourChapters [data-chapter="{chapter}"]')
@@ -4386,10 +4390,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[$('tour').hidden, $('page').inert, $('settings').classList.contains('open')]"), [True, False, False])
 
         page.js("startTour('main'); 0")
-        at, n = page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep();"
-                        " tourSteps[tourAt] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; [tourAt, tourSteps.length]")
+        at, n, after = page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep(); const after = tourSteps[tourAt + 1].title;"
+                               " tourSteps[tourAt] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; [tourAt, tourSteps.length, after]")
         page.wait(f"document.getElementById('tourCount').textContent === 'Main page · {at + 1} of {n - 1}'")   # the card went: so does its step
-        self.assertEqual(page.js("$('tourTitle').textContent"), "Next PR.")
+        self.assertEqual(page.js("$('tourTitle').textContent"), after)
         page.js("history.replaceState(null, '', location.pathname + location.search + '#errors');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: what it opens is on top
         page.wait("errorsOpen()")
@@ -4476,6 +4480,84 @@ class Pages(unittest.TestCase):
                 before = now
             page.js("endTour(); 0")
         self.assertEqual(page.errors(), [])
+
+    EVERY_BAND = ("load = async () => {}; { const p = allPrs()[0], r = state.repos.find(x => x.name === p.repo);"
+                  " ['me', 'ready', 'reviewing', 'author', 'done', 'skipped'].forEach((turn, i) => r.prs.push(Object.assign({}, p, {number: 9000 + i, turn}))); }"
+                  " state.background = Object.assign({}, state.background, {running: ['api#214']});")   # and a review in line
+
+    MAIN_STOPS = ["The title.", "The status.", "Check now.", "How often it checks.", "Pulse page.", "Update.", "What's new.", "Support.",
+                  "Themes.", "Notifications.", "Shut down.", "The tabs.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
+                  "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
+                  "Author's turn.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.", "Recent."]
+    BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Author's turn", "Quiet", "Not reviewed"]
+
+    def walk_main(self, page):
+        """Each shown stop of chapter 1: where it lights, the band heading it lights, and whether it shows an example."""
+        page.js("startTour('main'); 0")
+        stops = []
+        for at in range(page.js("tourSteps.length")):
+            page.js(f"tourAt = {at}; showTourStep(); 0")
+            stop = page.js(self.TOUR_PLACE)
+            stop.update(page.js("(t => ({band: t && t.querySelector('.btitle') ? t.querySelector('.btitle').textContent : null,"
+                                " example: !!document.querySelector('.tourex'), said: $('tourEx').hidden ? null : $('tourEx').textContent}))"
+                                "(tourTargets(tourSteps[tourAt])[0])"))
+            stops.append(stop)
+        page.js("endTour(); 0")
+        return stops
+
+    def test_the_main_page_chapter_walks_the_whole_page_in_reading_order(self):
+        """Item: "The tour's Main page chapter walks the whole page in reading order." The maintainer: "it jumps around,
+        doesn't show Your turn example item, should go over the whole main page". Chapter 1: the header left to right,
+        the tabs and the links on their row, then the PR column top to bottom (Your turn, one card and its buttons,
+        each band, Merged today), then the side column. Every band has its stop, in the bands' order; a band with no PR
+        shows an example band in its place, and Your turn with no PR an Example card. On a phone the same order in its
+        one column; an example goes when the tour moves on, and what follows takes its place or comes below it."""
+        page = self.page()
+        self.assertEqual(page.js("TOUR[0].stops.map(s => s.title)"), self.MAIN_STOPS)
+        page.js(self.EVERY_BAND + " render(); 0")         # a PR in every band: each stop lights its own heading
+        stops = self.walk_main(page)
+        self.assertEqual([s["band"] for s in stops if s["band"]], self.BANDS, "a stop per band, in the bands' order")
+        self.assertEqual([s["title"] for s in stops if s["band"]], ["Your turn.", "Ready for your approval.", "Reviewing now.",
+                                                                    "Author's turn.", "Quiet.", "Not reviewed."])
+        self.assertEqual([s["title"] for s in stops if s["example"]], ["Merged today."], "real bands: no example but the merged list's")
+        for before, now in zip(stops, stops[1:]):
+            with self.subTest(stop=now["title"]):
+                self.assertTrue(self.reads_after(before, now), (before, now))
+
+        page.js("state.repos.forEach(r => r.prs = []); render(); 0")   # no PR at all: an example in each band's place
+        for stop in self.walk_main(page):
+            if stop["band"]:
+                with self.subTest(band=stop["band"]):
+                    self.assertTrue(stop["example"], stop)
+            if stop["title"] in ("Ready for your approval.", "Reviewing now.", "Author's turn.", "Quiet.", "Not reviewed."):
+                page.js(f"startTour('main'); tourAt = tourSteps.findIndex(s => s.title === {stop['title']!r}); showTourStep(); 0")
+                self.assertEqual(page.js("[...$('prs').children].map(e => e.classList.contains('tourex') ? 'example' : e.dataset.band || e.className)"
+                                         ".slice(0, 2)"), ["me", "example"], "right under Your turn, the only band drawn")
+                self.assertEqual(page.js("(b => [b.querySelector('.btitle').textContent, b.querySelectorAll('.card, .row').length,"
+                                         " b.querySelector('.extag').textContent, b.inert])(document.querySelector('#prs > .band.tourex'))"),
+                                 [stop["band"], 1, "Example", True])
+                page.js("endTour(); 0")
+        page.js("startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'Your turn.'); showTourStep(); 0")
+        self.assertEqual(page.js("[$('tourEx').textContent, !!document.querySelector('#prs .band.me > .card.tourex')]"),
+                         ["An example: your turn is empty right now.", True], "Your turn empty: an Example card")
+        page.js("endTour(); 0")
+
+        phone = self.page()                               # a phone: the same order, one column from the tabs on
+        phone.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 760, "deviceScaleFactor": 1, "mobile": False})
+        phone.js("new Promise(done => { const wait = () => innerWidth === 390"
+                 " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        phone.js(self.EVERY_BAND + " render(); 0")
+        stops = self.walk_main(phone)
+        titles = [s["title"] for s in stops]
+        order = iter(self.MAIN_STOPS)
+        self.assertTrue(all(title in order for title in titles), ("the same order", titles))
+        column = stops[titles.index("The tabs."):]
+        for before, now in zip(column, column[1:]):
+            with self.subTest(width=390, stop=now["title"]):
+                self.assertTrue(self.reads_after(before, now) or before["example"] and now["top"] >= before["top"] - 1, (before, now))
+        phone.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+        self.assertEqual(phone.errors(), [])
 
     def test_the_tour_card_never_covers_what_it_lights_on_a_phone(self):
         """At 320 px the card of a stop (My PRs.) can be taller than the room left above or below its tab once the
@@ -4645,9 +4727,14 @@ class Pages(unittest.TestCase):
                          [0, "Nothing queued / Nothing queued", "Nothing yet"], "the page has nothing to show")
         page.js("startTour('main')")
         self.assertTrue(page.js("TOUR[0].stops.filter(s => s.example).every(s => tourSteps.includes(s))"), "every stop with an example is shown, also A PR.")
-        examples = {"Who moves next.": "An example: your turn is empty right now.",
-                    "A PR.": "An example: your turn is empty right now.",
-                    "Next PR.": "An example: nothing waits for you right now.",
+        examples = {"Your turn.": "An example: your turn is empty right now.",
+                    "A PR.": "An example: a PR waiting for you.",
+                    "The card's buttons.": "An example: nothing waits for you right now.",
+                    "Ready for your approval.": "An example: nothing waits for your approval.",
+                    "Reviewing now.": "An example: no review runs right now.",
+                    "Author's turn.": "An example: no PR waits for its author.",
+                    "Quiet.": "An example: no PR is quiet right now.",
+                    "Not reviewed.": "An example: no rule leaves a PR out.",
                     "The review queue.": "An example: nothing is queued right now.",
                     "Merged today.": "An example: nothing merged lately.",
                     "Recent.": "An example: nothing happened lately."}
@@ -4680,7 +4767,8 @@ class Pages(unittest.TestCase):
                                                 "(document.querySelector('.tourex .extag'))")
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
-        self.assertEqual(seen, ["Who moves next.", "A PR.", "Next PR.", "Merged today.", "The review queue.", "Recent."])
+        self.assertEqual(seen, ["Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
+                                "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent."])
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '),"
                                  " getComputedStyle(document.querySelector('.band.me .clear')).display, sent]"),
@@ -4688,9 +4776,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
-        real = self.page()                                # real PRs, a line, a merged one and Recent: no example anywhere
-        real.js("load = async () => {}; state.background = Object.assign({}, state.background, {running: ['api#214']});"
-                " state.merged = {mine: [], prs: [mergedUi.fixture({mergedAt: new Date().toISOString()})]};"
+        real = self.page()                                # real PRs in every band, a line, a merged one and Recent: no example anywhere
+        real.js(self.EVERY_BAND + " state.merged = {mine: [], prs: [mergedUi.fixture({mergedAt: new Date().toISOString()})]};"
                 " render(); startTour()")
         for part in range(real.js("TOUR.length")):
             real.js(f"tourBegin({part})")
@@ -4702,17 +4789,20 @@ class Pages(unittest.TestCase):
 
         other = self.page()                               # Your turn empty, PRs in the other bands: its heading is never bare
         other.js("load = async () => {}; state.repos.forEach(r => r.prs.forEach(p => { if (p.turn === 'me') p.turn = 'author'; }));"
-                 " render(); startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'Who moves next.'); showTourStep()")
+                 " render(); startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'Your turn.'); showTourStep()")
         now = other.js(self.TOUR_EXAMPLE)
         self.assertEqual([now["title"], now["said"], now["n"], now["lit"], other.js("!!document.querySelector('#prs .band.me .card.tourex')")],
-                         ["Who moves next.", "An example: your turn is empty right now.", 1, True, True])
+                         ["Your turn.", "An example: your turn is empty right now.", 1, True, True])
         other.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep()")
-        self.assertEqual(other.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"), [0, True], "a PR elsewhere: A PR. lights it")
+        now = other.js(self.TOUR_EXAMPLE)
+        self.assertEqual([now["said"], now["n"], now["lit"], other.js("!!document.querySelector('#prs .band.me > .card.tourex')")],
+                         ["An example: a PR waiting for you.", 1, True, True], "a PR in another band: A PR. still shows one in Your turn")
         real.js("endTour(); document.querySelector('#prs .band.me .bandfold').click(); 0")   # Your turn folded, its PRs counted
-        real.js("startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'Who moves next.'); showTourStep()")
+        real.js("startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'Your turn.'); showTourStep()")
         self.assertEqual(real.js("[$('prs').querySelector('.band.me .bandfold').getAttribute('aria-expanded'), $('tourTitle').textContent,"
                                  " document.querySelectorAll('.tourex').length, $('tourEx').hidden]"),
-                         ["false", "Who moves next.", 0, True], "a folded band with PRs is not empty")
+                         ["false", "Your turn.", 0, True], "a folded band with PRs is not empty")
+        self.assertFalse(real.js("tourSteps.some(s => s.title === 'A PR.')"), "its cards hidden: A PR. is skipped, never a made-up card")
         real.js("endTour(); document.querySelector('#prs .band.me .bandfold').click(); 0")   # open again: the browser keeps a fold
         self.assertEqual(real.errors(), [])
         self.assertEqual(other.errors(), [])

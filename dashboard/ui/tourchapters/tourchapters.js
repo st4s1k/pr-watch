@@ -4,8 +4,9 @@
 // of up to 15 (skills/writing-std, screen text). Inside a chapter each stop is below the one before, or on its row to
 // the right of it; a stop in a panel or a menu the tour opened counts in that one. settings: a Settings stop, opened at
 // that section (phone: shown on a phone only); menu: in the interval's menu, opened at it; example: what it draws
-// while its part is empty. The page walks them (index.html: startTour, tourExample); the examples use the page's
-// cardOf, cardBar, approveButton, locks, queueRow, lineEntries, timelineItem and fromHtml.
+// while its part is empty (ui/tourexample/), put: where, when not first in its `in`. The page walks them (index.html:
+// startTour, tourExample); the examples use the page's cardOf, quietRow, cardBar, approveButton, locks, queueRow,
+// lineEntries, timelineItem, bandFold (ui/bandfold/) and nextRound (ui/nextround/).
 
 // An example is drawn by the page's own functions from this fixed PR, tagged Example, inert, its links taken out
 const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the payment call", lines: 42, url: "#",
@@ -13,6 +14,9 @@ const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the
   activeAt: new Date(Date.now() - 7200e3).toISOString(), ci: {state: "red",
   failing: [{name: "test", required: true, url: "#"}, {name: "PR Size Labeler", required: false, url: "#"}]}});
 const TOUR = (() => {
+  const {fromHtml} = tourSample;
+  const ago = seconds => new Date(Date.now() - seconds * 1e3).toISOString();
+  const real = selector => [...document.querySelectorAll(selector)].some(el => !el.closest(".tourex"));
   function sampleCard() {                               // a Your turn card, with both of a card's buttons in its bar
     const card = fromHtml(cardOf(tourPr())), drawn = card.querySelector(".cardbar");
     const bar = fromHtml(cardBar.html("payments#123", {main: approveButton.html(Object.assign(tourPr(), {turn: "ready"}), locks) + '<button class="linkbtn revnow">Review now</button>'}));
@@ -22,8 +26,25 @@ const TOUR = (() => {
   const yourTurn = {say: "your turn is empty right now.", in: "#prs .band.me", draw: () => sampleCard(),
     empty: () => !(document.querySelector("#prs .band.me > h2 .n") || {}).textContent};   // its count: also folded
 
+  // the bar Next's round shows on its card (ui/nextround/): in Your turn, or in Ready when that band has PRs
+  const roundBar = band => `#prs .band.${band} .cardbar.inround`;
+  const buttons = {title: "The card's buttons.", text: "Next walks the PRs waiting for you. Skip passes one. Open on GitHub opens it."};
+  // a band's stop: its heading and its first row lit; a band with no PR shows an example band, drawn with one row, in
+  // its place among the bands (while the bands are drawn: not on My PRs, not at Next's end)
+  const band = (name, cls, title, text, say, row) => ({at: [`#prs .band${cls} > h2`, `#prs .band${cls} > :nth-child(2)`], title, text,
+    example: {say, in: "#prs > .band.me", draw: () => bandFold.sample(name, row(Object.assign(tourPr(), {turn: name}))),
+      put: el => bandFold.put($("prs"), el, name)}});
+  const reviewStep = ([name, what], i) => ({name, what, state: ["done", "done", "working"][i] || "waiting", actions: [2, 3, 4][i] ?? null});
+  const reviewing = pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewing · step 3 of 6 · Code",
+    lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: [["Lock", "Holds the merge while the review runs"],
+      ["Ticket", "Reads the story and its acceptance criteria"], ["Code", "Reads every changed file at the PR head"],
+      ["Find", "Looks for problems and tries to disprove each one"], ["Comments", "Posts one comment per problem, on its line, with a fix"],
+      ["Verdict", "Posts the verdict and takes the lock off"]].map(reviewStep)}}));   // bin/reviewsteps.py's six
+
   return [
     {id: "main", name: "Main page", stops: [
+      // the header, left to right
+      {at: ".titlebox", title: "The title.", text: "Its name. Under it: whether reviews run by themselves, or what stops them."},
       {at: "#chip", title: "The status.", text: "It turns green after each check of GitHub. The ring counts down to the next."},
       {at: "#runBtn", title: "Check now.", text: "It reads GitHub right away and draws fresh cards."},
       {at: "#everyBtn", title: "How often it checks.", text: "Pick every minute up to every hour, or manual. Its menu also sets working hours."},
@@ -34,31 +55,43 @@ const TOUR = (() => {
       {at: "#themeBtn", title: "Themes.", text: "Pick a theme family and Light, Dark or Auto. Auto follows your Mac."},
       {at: "#bellBtn", title: "Notifications.", text: "A Mac notification for each new PR event. Click the bell to turn them off."},
       {at: "#powerBtn", title: "Shut down.", text: "It stops every check, review and update, after it asks. Click again to power on."},
-      {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch. A repo's tab shows only its PRs."},
+      // the tabs, and the links on their row (under them on a phone)
+      {at: "#tabs", title: "The tabs.", text: "All shows every repo's PRs. A repo's tab shows its own. My PRs shows yours."},
       {at: "#logsBtn", title: "Logs.", text: "What the watcher saw, what PR Watch did and every error, in one sheet."},
       {at: "#checkUpd", title: "Check for updates.", text: "It looks for a new release now."},
       {at: "#activityBtn", title: "Activity.", text: "Everything PR Watch did under your name, newest first."},
       {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started. A rogue one is red, and End closes it."},
       {at: "#errorsBtn", title: "Errors.", text: "Every problem PR Watch ran into, once each, with what to do."},
-      {at: ["#prs .band > h2", "#prs .band.me .tourex"], title: "Who moves next.", example: yourTurn,
-        text: "Your turn first, then ready to approve, being reviewed and waiting for the author."},
-      {at: "#prs .bandfold", title: "Fold a band.", text: "Click a heading to fold its band. Long bands show one line per PR."},
-      {at: "#prs .card", title: "A PR.", text: "Its title opens GitHub. The right side says why it is here.",
-        example: {say: yourTurn.say, in: yourTurn.in, draw: yourTurn.draw}},
-      {at: "#prs .roundnext", title: "Next PR.", text: "It takes you through each PR that waits for you, oldest first.",
-        example: {say: "nothing waits for you right now.", in: "#prs .band.me",
-          draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}},
+      // the PR column, top to bottom: each band, and in Your turn one card and its buttons
+      {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,
+        text: "PRs waiting for you, newest first. Click a heading to fold its band."},
+      {at: "#prs .band.me > .card", title: "A PR.", text: "Its title opens GitHub. The right side says why it is here.",
+        example: {say: "a PR waiting for you.", in: yourTurn.in, empty: yourTurn.empty, draw: yourTurn.draw}},   // folded with PRs: skipped
+      Object.assign({at: roundBar("me")}, buttons, {example: {say: "nothing waits for you right now.", in: yourTurn.in,
+        empty: () => yourTurn.empty() && !real("#prs .cardbar.inround"), draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}}),
+      band("ready", ".ready", "Ready for your approval.", "A review found nothing open at its latest push. Approve sends your approval to GitHub.",
+        "nothing waits for your approval.", pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewed at abc1234: nothing outstanding, ready for your approval"}))),
+      Object.assign({at: roundBar("ready")}, buttons),
+      band("reviewing", ".reviewing", "Reviewing now.", "Claude reviews these right now. Each card shows the review's steps as they go.",
+        "no review runs right now.", reviewing),
+      band("author", ".author", "Author's turn.", "PRs waiting for their author. A long band shows one line per PR.",
+        "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
+      band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs and drafts. Nothing to do here, so it starts folded.",
+        "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
+      band("skipped", ".skipped", "Not reviewed.", "A rule in ⚙ Settings leaves these PRs out of reviews.",
+        "no rule leaves a PR out.", pr => quietRow(Object.assign(pr, {reason: "Not reviewed (payments · Other team)"}))),
       {at: "#prs .mergedlist .mhead", title: "Merged today.", text: "PRs merged in the last day, newest first. × takes one off this page.",
         example: {say: "nothing merged lately.", in: "#prs", draw: () => mergedList.sample()}},
+      // the side column, top to bottom
       {at: "#lineBox", title: "The review queue.", text: "What runs and what waits. − and + set how many reviews run at once.",
         example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
           draw: () => queueRow.row({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
-            background: {phase: "reviewing", startedAt: new Date(Date.now() - 180e3).toISOString()}}), running: true})}},
+            background: {phase: "reviewing", startedAt: ago(180)}}), running: true})}},
       {at: "#autoSw", title: "Automatic review.", text: "When on, Claude reviews new PRs and new pushes. Each repo has its own switch."},
       {at: "#repoList", title: "Repos.", text: "Each repo you watch and its open PRs. A team preset adds a team's repos."},
-      {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first.",
+      {at: ["#pager", "#timeline"], title: "Recent.", text: "What happened lately on your PRs, newest first. ‹ and › turn its pages.",
         example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
-          draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: new Date(Date.now() - 300e3).toISOString(),
+          draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: ago(300),
             author: {login: "alex-kim", name: "Alex Kim"}})}},
     ]},
     {id: "mine", name: "My PRs", stops: [

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour's Main page chapter goes over the whole page in reading order
+- **Changed** The tour's first chapter now covers the whole main page, in the order you read it. It starts with the
+  title and the header, from left to right.
+- **Changed** Next come the tabs and the links on their row: **Logs**, **Check for updates**, **Activity**,
+  **Sessions** and **Errors**. They sit beside the tabs, so the tour shows them there instead of last.
+- **Added** Then it goes down the PRs: Your turn, one card and its buttons, each band, and Merged today. Last come the
+  review queue, Repos and Recent.
+- **Added** Each band has its own stop. A band with no PR shows an example band in its place, tagged **Example**.
+
 ## v1.126.0 · 2026-10-09
 
 ### The tour runs in chapters, with one short line per card

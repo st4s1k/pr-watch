@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The watcher's step 3 (bin/pr-watchd.py, its docstring says the whole step): a look for a new release when one is
-due, then its announcement, or the automatic update. Its own module: the watcher's file only shrinks."""
+due, then its announcement, or the automatic update. Its own module: the watcher's file only shrinks. The look and
+the update are the updates feature's (bin/updates/); this step is the watcher's (its notify, log, marks and its
+code-swap guard), and moves with the watcher's move-out."""
 import json
 import os
 import subprocess
@@ -12,8 +14,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import codeswap  # noqa: E402
 import prwatch  # noqa: E402
-import update  # noqa: E402
+import updatetop  # noqa: E402
 from netpause import api as netpause  # noqa: E402
+from updates import api as updates  # noqa: E402
 
 
 def run(config, notify, append, mark, dry_run=False):
@@ -28,20 +31,21 @@ def run(config, notify, append, mark, dry_run=False):
         quick = prwatch.release_look_due(config)
         if quick and not dry_run:
             mark(prwatch.LOOK_FILE, prwatch.clock().strftime(prwatch.STAMP))
-        info = update.check(config, write=not dry_run) if update.due(config) else \
-            quick and update.quick_check(config, write=not dry_run)
+        host = prwatch.HOST
+        info = updates.check(host, updatetop, config, write=not dry_run) if updates.due(host, config) else \
+            quick and updates.quick_check(host, updatetop, config, write=not dry_run)
         if info:
             if dry_run:
                 print(f"UPDATE checked: {info.get('version')}, newest release {info.get('newVersion')}, behind "
                       f"{info.get('behind')}, ahead {info.get('ahead')}, error {info.get('error')}")
         else:
-            info = update.read_state(config)
+            info = updates.read_state(host, config)
             if dry_run:
                 print("UPDATE not due (update_check_interval "
                       f"{config.get('update_check_interval')} s, last check {info.get('checkedAt')})")
             if not waiting(config, info):
                 return
-            info = update.status(config)               # the local part now: a pull by hand since then ends it
+            info = updates.status(host, updatetop, config)   # the local part now: a pull by hand since then ends it
         if not waiting(config, info):
             return
         release = info["newVersion"]
@@ -54,7 +58,7 @@ def run(config, notify, append, mark, dry_run=False):
                 print(f"EVENT {line}")
             else:
                 append("events.log", line)
-                update.remember(config, notified=release)
+                updates.remember(host, config, notified=release)
             notify(f"Update available: {release}", group="pr-watch-update",
                    subtitle="Open the dashboard to read what changed")
     except Exception as failure:                       # an update problem must never break the PR checks

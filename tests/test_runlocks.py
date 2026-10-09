@@ -1,4 +1,4 @@
-"""The lock files that say what runs (bin/runlocks.py, on bin/core/files.py's held() and taken()): a watcher check's
+"""The lock files that say what runs (bin/core/runlocks.py, on core/files.py's held() and taken()): a watcher check's
 and an update's. One holder at a time; an update's swap waits for the running check, and gives up on one that runs
 on. No sandbox: a temporary state folder, the other holder a thread."""
 import os
@@ -10,7 +10,7 @@ import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import runlocks  # noqa: E402
+from core import runlocks  # noqa: E402
 
 
 class Held(unittest.TestCase):

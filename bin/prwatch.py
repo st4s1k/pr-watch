@@ -94,27 +94,26 @@ from datetime import date, timedelta, timezone
 sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
 # Core and the features (ARCHITECTURE.md): what moved out of this module, under its old names, so every caller and
 # test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
-from core import github, jira, pagelink  # noqa: E402
+from core import github, jira, pagelink, runlocks  # noqa: E402
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
 from core.commands import outside  # noqa: E402,F401
-from core.files import sweep_temp, write_json, write_text  # noqa: E402,F401
+from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_text  # noqa: E402,F401
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
-                         gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach)
+                         gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach, remote_address)
 from core.host import Host  # noqa: E402
+from core.installed import APP, APP_PART, REPO_DIR, app_of  # noqa: E402,F401
 from core.log import SETTINGS_LOG, log_action, one_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
                              is_lock)
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
 from prsettings import (EVERYONE_LEVELS, LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
                         ASKED, SWITCH_WORDS, anyone_on, auto_off, pr_settings, rule_rank, rule_repo)
-import runlocks, switches  # noqa: E402,E401
+import switches  # noqa: E402
 import automerge.api as automerge_api, errors.api as errors_api, pulse.api as pulse_api, tickets.api as tickets_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
 
-REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_PART = os.path.join("Contents", "Resources", "pr-watch")
 # a command's description, "<what it does> — to <why>" (the pr-review skill; review-status.py reads the why from it)
 WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)
 WHY_ASKED = "to the description: what you want to know"         # background.py why: its refusal, and what
@@ -132,13 +131,6 @@ def gh_writes(command):
     return bool(GH_FIELDS.search(command)) and not re.search(r"(?:-X|--method)\s*GET\b", command)
 
 
-def app_of(folder):
-    """The .app this copy of pr-watch sits in (<app>/Contents/Resources/pr-watch), or None: a git checkout."""
-    app, _, rest = folder.rpartition(os.sep + APP_PART)
-    return app if app.endswith(".app") and not rest else None
-
-
-APP = app_of(REPO_DIR)
 APP_SUPPORT = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "PR Watch")
 DEFAULTS = {
     "title": "PR watch",
@@ -155,7 +147,7 @@ DEFAULTS = {
     "reference_repos": [],
     "approval_skip_checks": [],
     "update_check_interval": 21600, "update_branch": "",
-    "auto_update": False, "update_beta": False,         # update_beta: pre-releases too (Beta updates, ghreleases.py)
+    "auto_update": False, "update_beta": False,         # update_beta: pre-releases too (Beta updates, bin/updates/)
     "update_show_whats_new": True,                      # What's new opens by itself after an update
     "session_list": False,
     "merged_keep": 86400,                               # s a merged PR stays on the page; 0: none (bin/merged/)
@@ -201,7 +193,7 @@ TICK = 10                                              # the LaunchAgent starts 
                                                        # due check starts at most 10 s late, and launchd starts a job
                                                        # no more often anyway (its default ThrottleInterval, which
                                                        # holds a kickstart too: Check now waits up to 10 s for it)
-RELEASE_LOOK = 300                                     # the quick look for a new release (update.quick_check) this
+RELEASE_LOOK = 300                                     # the quick look for a new release (updates' quick_check) this
                                                        # often, at the first start after the Mac wakes too
 UPDATE_TICK = 300                                      # the update step alone runs this often, in Manual (the
                                                        # LaunchAgent starts the watcher this often) and after hours
@@ -419,18 +411,6 @@ def repo_folders(config):
         name = os.path.basename(os.path.normpath(path))
         found.append((name[len(shared):] if shared and name.startswith(shared) and name != shared else name, path))
     return found
-
-
-REMOTE = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/](.+?)(?:\.git)?/*$", re.I)
-
-
-def remote_address(url):
-    """(host, owner/name) of a git remote, lower case: https://host/o/n.git, git@host:o/n, ssh://git@host:22/o/n;
-    None for anything else (a local path)."""
-    found = REMOTE.match(url.strip())
-    if not found or "/" not in found.group(2) or url.strip().startswith(("/", ".", "file:")):
-        return None
-    return found.group(1).lower(), found.group(2).strip("/").lower()
 
 
 def session_repo(config, folder):
@@ -1022,7 +1002,7 @@ def set_off(config, since=None, by="shut down"):
 
 def wait_idle(config, seconds):
     """Waits up to `seconds` for a running check (and an update) to end: each holds its lock file while it runs
-    (bin/runlocks.py). Shut down writes its marker first, so a check that runs skips what is left of it
+    (bin/core/runlocks.py). Shut down writes its marker first, so a check that runs skips what is left of it
     (off_meanwhile) and ends soon; stopping it in the middle could leave a review started with no record, or an
     update half applied. Returns True when none runs."""
     end = time.time() + seconds
@@ -1052,43 +1032,9 @@ def read_health(config):
     return read_state(health_path(config), state_dir=config["state_dir"])
 
 
-STATE_SOURCE = "state"                                 # the Errors panel's source of a broken state file
-
-
 def read_state(path, default=None, kind=dict, state_dir=None):
-    """A state file of pr-watch's own (JSON), or `default` ({}) when it is not there. One that does not parse, or
-    is not a `kind`, is broken: it is kept as <file>.broken (the one before replaced), the caller starts again from
-    `default` and writes a new one at its next save, and the Errors panel says so once (a warning: nothing of yours
-    is lost, the file only remembers what pr-watch saw). One that cannot be read (no permission) is an error there,
-    and left where it is."""
-    default = {} if default is None else default
-    try:
-        with open(path, encoding="utf-8") as saved:
-            data = json.load(saved)
-        if isinstance(data, kind):
-            return data
-        why = f"it holds a {type(data).__name__}, not a {kind.__name__}"
-    except FileNotFoundError:
-        return default
-    except ValueError as failure:                      # not JSON (UnicodeDecodeError is one too)
-        why = f"it is not valid JSON ({one_line(failure, 120)})"
-    except OSError as failure:
-        report(STATE_SOURCE, "error", f"{os.path.basename(path)} cannot be read: {failure.strerror or failure}",
-               detail=path, fix_hint=f"Give your user read and write access to {os.path.dirname(path)}.",
-               state_dir=state_dir)
-        return default
-    kept = path + ".broken"
-    try:
-        os.replace(path, kept)
-    except FileNotFoundError:                          # another reader kept it a moment ago
-        return default
-    except OSError as failure:
-        kept = f"not kept ({failure.strerror or failure})"
-    report(STATE_SOURCE, "warning", f"{os.path.basename(path)} was broken and was started again",
-           detail=f"{path}: {why}; kept as {kept}",
-           fix_hint="Nothing to do: pr-watch rebuilds it at its next check. The broken copy is kept next to it "
-                    "for a bug report (Support bundle).", state_dir=state_dir)
-    return default
+    """A state file of pr-watch's own (JSON): core/files.py's read_own, a broken one said in the Errors panel."""
+    return read_own(path, report, default, kind, state_dir)
 
 
 def unreachable_text(host, since=None):

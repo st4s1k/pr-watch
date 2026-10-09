@@ -1,5 +1,8 @@
 """The text of CHANGELOG.md: its sections (what's new, the update dialog) and the release cut (bin/release.sh)."""
+from __future__ import annotations
+
 import re
+from typing import List, Tuple
 
 # CHANGELOG.md headings: a release, the changes not released yet, a section from before releases, one change
 RELEASE_HEADING = re.compile(r"^##\s+(v\d+\.\d+\.\d+)\s+·\s+(\d{4}-\d{2}-\d{2})\s*$")
@@ -8,8 +11,8 @@ HEADING = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s+·\s+(?:`?([0-9a-f]{7,40})`?\
 PART = re.compile(r"^###\s+(.+?)\s*$")
 
 
-def sections(text):
-    """changelog() of the text of a CHANGELOG.md."""
+def sections(text: str) -> List[dict]:
+    """checkout.changelog() of the text of a CHANGELOG.md: [{version, date, sha, title, lines, parts}]."""
     entries, entry, into = [], None, None
     for line in text.splitlines():
         release, dated = RELEASE_HEADING.match(line), HEADING.match(line)
@@ -21,8 +24,8 @@ def sections(text):
             into = entry["lines"]
         elif line.startswith("## "):                   # a heading of no known kind: its lines belong to no section
             entry = into = None
-        elif entry and PART.match(line):
-            entry["parts"].append({"title": PART.match(line).group(1), "lines": []})
+        elif entry and (part := PART.match(line)):
+            entry["parts"].append({"title": part.group(1), "lines": []})
             into = entry["parts"][-1]["lines"]
         elif into is not None and line.strip():
             if into and line[:1].isspace() and not line.lstrip().startswith(("- ", "* ")):
@@ -32,7 +35,7 @@ def sections(text):
     return entries
 
 
-def cut(text, release, day):
+def cut(text: str, release: str, day: str) -> Tuple[str, str]:
     """bin/release.sh's changelog step on the text of CHANGELOG.md: (the new text, the release notes). Its first
     section must be "## Unreleased" and say something: that heading becomes "## <release> · <day>", and what is
     under it (the ### changes) stays, and is the notes."""

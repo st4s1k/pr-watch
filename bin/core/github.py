@@ -3,8 +3,8 @@ posts as (gh_login, login_problem) and a PR's page (pr_url).
 
 A call that fails on the network is tried again; in a check of the watcher a host out of reach is given up on
 (OUT_OF_REACH). A plain REST read goes through the kept answers the top plugs in (KEPT: bin/ghreads.py, which needs
-the state folder from the config, not yet in core). A feature's tests use the fake beside it (core/fakes.py:
-GitHub)."""
+the state folder from the config, not yet in core). Also what gh -i printed (head: its status and ETag) and a git
+remote's host and owner/name (remote_address). A feature's tests use the fake beside it (core/fakes.py: GitHub)."""
 import json
 import os
 import random
@@ -49,6 +49,29 @@ def failure_kind(text):
                                     "deadline exceeded", "invalid character '<'")):
         return "offline"
     return "error"
+
+
+REMOTE = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/](.+?)(?:\.git)?/*$", re.I)
+HEAD = re.compile(r"HTTP/\S+ (\d{3})\b.*?\r?\n\r?\n", re.S)   # -i: the status line and headers, then a blank line
+ETAG = re.compile(r"(?im)^etag:\s*(.+?)\s*$")
+
+
+def remote_address(url):
+    """(host, owner/name) of a git remote, lower case: https://host/o/n.git, git@host:o/n, ssh://git@host:22/o/n;
+    None for anything else (a local path)."""
+    found = REMOTE.match(url.strip())
+    if not found or "/" not in found.group(2) or url.strip().startswith(("/", ".", "file:")):
+        return None
+    return found.group(1).lower(), found.group(2).strip("/").lower()
+
+
+def head(stdout):
+    """What gh -i printed: (status, its ETag or None, the body after the head); None without a head (no answer)."""
+    found = HEAD.match(stdout or "")
+    if not found:
+        return None
+    etag = ETAG.search(found.group(0))
+    return int(found.group(1)), etag.group(1) if etag else None, stdout[found.end():]
 
 
 READS = {("pr", "list"), ("pr", "view"), ("pr", "diff"), ("pr", "checks"), ("pr", "status"), ("release", "list"),

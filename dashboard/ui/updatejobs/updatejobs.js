@@ -1,5 +1,5 @@
 // ---------- Update jobs: what Update does to the jobs that run, asked before it installs a release that changes them ----------
-// The answer of POST /api/update {"jobs": "ask"} (bin/update.py hold()): {release, from, changes, running}. The dialog
+// The answer of POST /api/update {"jobs": "ask"} (bin/updates/hold.py): {release, from, changes, running}. The dialog
 // in the Shut down dialog's technical layout: muted labels in one column, the choice as two rows, "finish" checked.
 const updateJobs = (() => {
   const {html, render} = htmPreact;

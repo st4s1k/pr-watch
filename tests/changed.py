@@ -48,6 +48,7 @@ PARTS = {                                              # files no import names: 
     "tests/parallel.py": RUNNER,
     "tests/slowest.py": RUNNER,
     "tests/layers.py": ("test_changed",),
+    "bin/updates/": ("test_update", "test_app", "test_newcode", "test_updaterestart"),   # run bin/update.py by path
 }
 
 

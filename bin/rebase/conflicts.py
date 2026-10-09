@@ -102,7 +102,7 @@ def look(host: Host, config: Dict[str, Any], repo: Dict[str, Any], prs: List[Dic
     actions.log. Without background sessions (automatic review off) it looks only while a conflict it said is still
     open (its comment goes when the conflict does). Its first look at a repo only notes what conflicts: a pass comes
     when main or the PR moves."""
-    data, said = conflictrecord.load(config, repo["name"]), []
+    data, said = conflictrecord.load(host, config, repo["name"]), []
     if not background_on and not any(isinstance(kept, dict) and (kept.get("files") or kept.get("comment"))
                                      for kept in data.values()):
         return said

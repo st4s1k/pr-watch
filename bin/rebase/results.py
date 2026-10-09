@@ -13,6 +13,7 @@ from typing import Any, Collection, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
+from core.host import Host  # noqa: E402
 
 FOLDER = "rebase"                                      # <state_dir>/rebase/<repo>.json: the last result per PR
 PUSHES = 5                                             # pr-watch's pushes of a PR kept for the PRs built on it
@@ -22,9 +23,9 @@ def path(config: Dict[str, Any], repo_name: str) -> str:
     return os.path.join(config["state_dir"], FOLDER, f"{repo_name}.json")
 
 
-def results(config: Dict[str, Any], repo_name: str) -> Dict[int, Dict[str, Any]]:
-    """{pr number: its last result}."""
-    data = files.read_json(path(config, repo_name))
+def results(host: Host, config: Dict[str, Any], repo_name: str) -> Dict[int, Dict[str, Any]]:
+    """{pr number: its last result}; a broken file is kept aside and said in Errors (core.files.read_own)."""
+    data = files.read_own(path(config, repo_name), host.report, state_dir=config["state_dir"])
     return {int(number): result for number, result in data.items() if str(number).isdigit() and isinstance(result, dict)}
 
 
@@ -38,11 +39,11 @@ def pushes(result: Optional[Dict[str, Any]]) -> List[List[Any]]:
     return kept
 
 
-def save(config: Dict[str, Any], repo_name: str, number: int, result: Dict[str, Any]) -> None:
+def save(host: Host, config: Dict[str, Any], repo_name: str, number: int, result: Dict[str, Any]) -> None:
     """Keeps `result` as the PR's last, with pr-watch's pushes of it so far (and this one, when it pushed)."""
     target = path(config, repo_name)
     os.makedirs(os.path.dirname(target), exist_ok=True)
-    data = {str(key): value for key, value in results(config, repo_name).items()}
+    data = {str(key): value for key, value in results(host, config, repo_name).items()}
     kept = pushes(data.get(str(number)))
     if result.get("state") == "rebased" and [result["head"], result["newHead"], result.get("base")] not in kept:
         kept.append([result["head"], result["newHead"], result.get("base")])
@@ -50,14 +51,14 @@ def save(config: Dict[str, Any], repo_name: str, number: int, result: Dict[str, 
     files.write_json(target, data)
 
 
-def due(config: Dict[str, Any], repo_name: str, number: int, main: str, head: str) -> bool:
+def due(host: Host, config: Dict[str, Any], repo_name: str, number: int, main: str, head: str) -> bool:
     """False when this (main head, PR head) pair was tried already."""
-    last = results(config, repo_name).get(int(number)) or {}
+    last = results(host, config, repo_name).get(int(number)) or {}
     return not (last.get("main") == main and last.get("head") == head)
 
 
-def forget_closed(config: Dict[str, Any], repo_name: str, open_numbers: Collection[int]) -> None:
+def forget_closed(host: Host, config: Dict[str, Any], repo_name: str, open_numbers: Collection[int]) -> None:
     """Drops the results of PRs no longer open."""
-    kept = results(config, repo_name)
+    kept = results(host, config, repo_name)
     if set(kept) - set(open_numbers):
         files.write_json(path(config, repo_name), {str(n): r for n, r in kept.items() if n in open_numbers})

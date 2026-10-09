@@ -93,10 +93,10 @@ def waits_on(mine: List[Dict[str, Any]], pr: Dict[str, Any],
     return push if push and not tried(kept.get(int(pr["number"])) or {}, push, pr["head"]) else None
 
 
-def waiting(config, repo, mine):
+def waiting(host, config, repo, mine):
     """True when a PR in `mine` may be left behind by pr-watch's push of its base PR: the turn must look (it
     fetches)."""
-    kept = results.results(config, repo["name"])
+    kept = results.results(host, config, repo["name"])
     return any(waits_on(mine, pr, kept) for pr in mine)
 
 
@@ -152,7 +152,7 @@ def follow(host, config, repo, where, mine, review, busy=(), stop=lambda: False,
     passed over."""
     done, roots = [], None if roots is None else set(roots)
     while not stop():
-        found = next_behind(host, config, repo, where, mine, results.results(config, repo["name"]),
+        found = next_behind(host, config, repo, where, mine, results.results(host, config, repo["name"]),
                             {number for number, _, _ in done}, roots)
         if not found:
             break

@@ -828,7 +828,7 @@ def status():
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     data["merged"] = merged_api.cards(prwatch.HOST, config, repos)   # merged within merged_keep
     settings = config["auto_review"]
-    data["autoRebase"] = dict(rebase.now_state(config), on=rebase.on(config))   # and Rebase now's run
+    data["autoRebase"] = dict(rebase.now_state(prwatch.HOST, config), on=rebase.on(config))   # and Rebase now's run
     data.update(mine.title_switches(config))          # My PRs' switches
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,

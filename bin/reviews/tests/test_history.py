@@ -61,12 +61,14 @@ class Book(Case):
                          ("api", 215, "review", "1a2b3c4d5e", "s-1", at(), at(4), "Stop from the dashboard"))
         self.assertEqual(api.history_path(self.config), os.path.join(self.state, "sessions.log"))
 
-    def test_a_start_says_review_unless_its_starter_says_what_it_does(self):
-        """Its job is its starter's words (bin/sessionjob.py for a review); none given: a review."""
-        api.session_started(self.config, record(), T0)
+    def test_a_start_says_what_its_starter_says_it_does(self):
+        """Its job is its starter's words (bin/sessionjob.py for a review): none given is a fault, not a review."""
+        api.session_started(self.config, record(), T0, "private review")
         api.session_started(self.config, record(name="pr-watch-web-7"), T0, "conflict pass", ender="a test")
+        with self.assertRaises(TypeError):
+            api.session_started(self.config, record(), T0)  # type: ignore[call-arg]
         self.assertEqual([(line["job"], line.get("ender")) for line in self.lines()],
-                         [("review", None), ("conflict pass", "a test")])
+                         [("private review", None), ("conflict pass", "a test")])
 
     def test_a_session_with_no_end_is_live_and_an_end_with_no_start_is_left_out(self):
         api.session_ended(self.config, record(name="pr-watch-web-7"), "time limit", T0)
@@ -89,7 +91,8 @@ class Book(Case):
 
     def test_a_move_keeps_the_session_in_its_channel_s_window(self):
         api.session_started(self.config, record(), T0, job="private review")
-        history.moved(self.config, NAME, NAME + "-channel", T0 + timedelta(minutes=5))
+        history.write(self.config, {"event": "move", "tmux": NAME, "to": NAME + "-channel"},   # an older version's line
+                      T0 + timedelta(minutes=5))
         api.session_ended(self.config, {"tmux": NAME + "-channel"}, "channel closed", T0 + timedelta(minutes=50))
         [row] = api.session_book(self.config)
         self.assertEqual((row["tmux"], row["job"], row["endedAt"], row["why"]),
@@ -98,7 +101,8 @@ class Book(Case):
     def test_a_move_into_a_name_a_gone_window_left_ends_that_one(self):
         api.session_started(self.config, record(name=NAME + "-channel", session="s-0"), T0, job="channel review")
         api.session_started(self.config, record(), T0 + timedelta(minutes=1), job="private review")
-        history.moved(self.config, NAME, NAME + "-channel", T0 + timedelta(minutes=5))
+        history.write(self.config, {"event": "move", "tmux": NAME, "to": NAME + "-channel"},   # an older version's line
+                      T0 + timedelta(minutes=5))
         older, newer = api.session_book(self.config)
         self.assertEqual((older["endedAt"], older["why"]), (at(5), "replaced by a newer private review"))
         self.assertEqual((newer["tmux"], newer["endedAt"]), (NAME + "-channel", None))

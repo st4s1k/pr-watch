@@ -1741,7 +1741,7 @@ def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=F
 
 github.KEPT = kept_answers
 HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
-            log=log_action, jira=jira)                 # clock and config through this module: a test's patch reaches them
+            log=log_action, jira=jira)                 # a test's patch of clock or settings_or_defaults reaches them
 # config.json read and filled in, each feature's block from the settings point (bin/settings/): the host's config()
 load, last_good, settings_or_defaults, config_broken, expand, reread = (functools.partial(found, HOST) for found in (
     settings_api.load, settings_api.last_good, settings_api.settings_or_defaults, settings_api.config_broken,

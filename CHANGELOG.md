@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Rebase, updates, settings and reviews move into plugins of their own
+
+- **Changed** Nothing changes for you. Four parts of PR Watch now live in folders of their own: `bin/rebase/`,
+  `bin/updates/`, `bin/settings/` and `bin/reviews/`.
+- **Changed** Each folder has a small typed api, a README and its own fast tests. The tests use the test kit, so they
+  need no install and no browser.
+- **Changed** Three things every part needs moved into core. They are where this copy is (`core/installed.py`), git
+  in PR Watch's own clones (`core/git.py`), and the locks that say what runs (`core/runlocks.py`).
+- **Changed** `bin/update.py` went from 1,169 to 143 lines and keeps its command line. `bin/prwatch.py` went from
+  2,217 to 1,881 lines, `bin/setup.py` from 1,561 to 1,388, and `bin/background.py` from 2,273 to 2,155.
+- **Changed** The reviews moved in part. The queue, the starts and the sessions stay in `bin/background.py` for a
+  next item.
+- **Changed** The four parts' own tests take about 20 s together, plus pyright where this Mac has it.
+- **Fixed** A git command given its own login no longer fails when the clone's login names the same setting. The
+  command's own login now wins.
+
 ## v1.146.4 · 2026-10-10
 
 ### A story's dev session gets a checkout of every PR it is told about

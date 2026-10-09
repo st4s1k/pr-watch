@@ -1682,12 +1682,17 @@ shipped is in `CHANGELOG.md`.
   Since look A (2026-10-09) no PR row draws the line: the stages show in Reviewing now's bar, and on a My PRs row
   while its review runs; a row's review line ends with the result ("review of f467d3f · yesterday 20:02 · 2
   findings"). Why: the maintainer, on v1.132.1's Author's turn rows: "the steps design, is this what we agreed on?",
-  then "A" and "yes" to the three-way mockup (pr-watch-tools/mockups/rowsteps/).
+  then "A" and "yes" to the three-way mockup (pr-watch-tools/mockups/rowsteps/). The line's drawing went with it (its
+  points, its ring, its gallery states): `ui/stageline/` builds the stages and the last review's result only. The
+  result joins the review's own words as one run of text, in its tone ("stopped early" for the red one, its session
+  then "review ended", not "done"), while automatic review handles the PR, as the Result point did; the line sits
+  7 px under the row at 12.5 px, as the mockup's.
 - **The stage ring, its dot and the dot's glow are one SVG.** The ring's arcs, the blue dot and its glow, an SVG
   filter (feDropShadow, 6 px as the CSS glow was, an id of its own per card), are drawn in one SVG: no second SVG,
   no box over the ring, no CSS filter. Why: the maintainer (2026-10-08), on v1.113.0's Review ring: "offcenter
   again", then "how about instead of using two elements in ui, a dot and a circle, you make it one composed
   element?". A dot of its own, a box and then a second SVG with a CSS glow, sat half a pixel aside in the app.
+  Since look A (2026-10-09) no row draws the ring: it went with the rows' stage line.
   The page grows by 452 bytes: dashboard_bytes raised by that much.
 - **Turning automatic review on checks at once.** Automatic review, a repo's Auto review or My PRs' Auto review
   switched on starts a check, as Check now does (`pr-watch-ctl.sh` check_soon, as Auto-rebase on did already): its

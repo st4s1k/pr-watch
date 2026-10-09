@@ -1,6 +1,7 @@
 """A queued PR whose pass is being prepared: the start step gets its code (the repo's first clone, or a fetch) and
-starts the reviewer's session, before the pass's Lock step. Its card's stage line says so at "Get code"
-(dashboard/ui/stageline/): "cloning the repo", "fetching 05cea1e", "starting the reviewer".
+starts the reviewer's session, before the pass's Lock step. The review's stages say so at "Get code"
+(dashboard/ui/stageline/): "cloning the repo", "fetching 05cea1e", "starting the reviewer"; since look A only
+Reviewing now draws the stages.
 
 One PR at a time: the starts take turns (start.lock), so one file holds it, <state_dir>/background/preparing.json:
 {"key": "api#7", "what": "clone" | "fetch" | "start", "at"}. background.start_next() writes it before each step and

@@ -1,7 +1,6 @@
 """The dashboard's components (dashboard/ui/) in headless Chrome: the gallery (GET /gallery) shows each one in every
 state and every theme with no error, no cut text and readable colours; the Repos list re-renders only when its slice
 changes and puts back a switch the server refused; the render budgets. Skipped without Google Chrome."""
-import base64
 import json
 import os
 import re
@@ -15,7 +14,6 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 import browser  # noqa: E402
-import pngread  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 with open(os.path.join(REPO, "dashboard", "theme.js"), encoding="utf-8") as source:   # every family and mode, Autos too
@@ -67,15 +65,6 @@ MERGED_PAGE = """window.posted = []; window.realPost = api.post; window.realLoad
       branchState: 'there', usedBy: [], refused: null}, more);
 """
 
-
-
-def stage_line(pr, props, at=0):
-    """JS that draws a stage line in a fixed box #stltest at (at, at) px over the page, in place of the last one, and
-    returns the box. props: the line's props as JSON; the page's when and span are added."""
-    return (f"(() => {{ document.querySelector('#stltest')?.remove(); const d = document.createElement('div');"
-            f" d.id = 'stltest'; d.style.cssText = 'position: fixed; top: {at}px; left: {at}px; width: 600px; z-index: 99';"
-            f" document.body.append(d); d.innerHTML ="
-            f" stageLine.html({json.dumps(pr)}, Object.assign({props}, {{page: {{when, span}}}})); return d; }})()")
 
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
@@ -1508,11 +1497,12 @@ class Components(unittest.TestCase):
         self.assertGreater(lines[1][1], 1, "what it did wraps")
         self.assertGreater(lines[1][2], 1, "why wraps")
 
-    def test_each_card_shows_its_review_stages_on_one_line(self):
+    def test_a_reviews_five_stages_are_built_from_the_status(self):
         """Item: "Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result"
         (ui/stageline/). The maintainer: "at what stage am I now? a line with points stages would be nice in the PR
-        card". Each of the five drawn from a fixed status: the current one with its words, the done ones' words; the
-        result amber, green or red; no line on a PR automatic review does not take (its repo's switch off)."""
+        card". Since look A no row draws them: Reviewing now's bar does. Each of the five built from a fixed status: the
+        current one with its words, the done ones' words; none once the review is done. The last review's result
+        (stageLine.result(), the review line's): amber, green or red."""
         page = self.dashboard()
         now = datetime.now(timezone.utc).replace(second=30, microsecond=0)   # mid-minute: each when() the same
         at = lambda minutes: (now - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
@@ -1542,145 +1532,78 @@ class Components(unittest.TestCase):
         reviewing = dict(running, background=dict(running["background"], progress=lock))
         self.assertEqual(drawn(reviewing, props), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
                                                    ["now", "reading the code · step 3 of 6", ""], ["wait", "", ""]], "4: its step")
-        reviewed = {"steps": [{"name": "Lock", "state": "done"}], "title": "4 steps done, 2 skipped"}
         past = {"at": at(0), "startedAt": at(6), "queuedAt": at(9), "head": "05cea1e"}
-        found = dict(pr, past=past, turn="author", myOpenThreads=1)
-        self.assertEqual(drawn(found, props), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
-                                               ["done", "6 min", ""], ["res", "1 finding", "amber"]], "5: the result")
+        self.assertIsNone(line(dict(pr, past=past, turn="author", myOpenThreads=1), props),
+                          "a review done here, nothing queued: no stages (its result is the review line's)")
+        self.assertIsNone(line(dict(pr, turn="me"), props), "others': no review here yet, nothing queued")
+        result = lambda pr: page.js(f"stageLine.result({json.dumps(pr)})")  # noqa: E731
+        reviewed = {"steps": [{"name": "Lock", "state": "done"}], "title": "4 steps done, 2 skipped"}
         ended = {"phase": "open", "startedAt": at(6), "queuedAt": at(9), "endedAt": at(1)}
-        self.assertEqual(drawn(dict(pr, background=ended), props)[4], ["res", "stopped before its end", "red"],
+        found = dict(pr, past=past, turn="author", myOpenThreads=1)
+        self.assertEqual(result(found), {"tone": "amber", "words": "1 finding"}, "the last review's result")
+        self.assertEqual(result(dict(pr, background=ended)), {"tone": "red", "words": "stopped early"},
                          "its window open with no finished steps: it broke off")
-        self.assertEqual(drawn(dict(pr, background=dict(ended, reviewed=reviewed)), props)[3:],
-                         [["done", "5 min", ""], ["res", "Reviewed", "green"]])
-        self.assertIsNone(line(dict(pr, background=dict(ended, checks=True)), props), "a failing check's short pass: no review")
-        self.assertEqual(drawn(dict(found, background=dict(ended, checks=True, phase="reviewing")), props)[4],
-                         ["res", "1 finding", "amber"], "the review's result, while a short pass runs")
+        self.assertEqual(result(dict(pr, background=dict(ended, reviewed=reviewed))), {"tone": "green", "words": "Reviewed"})
+        self.assertIsNone(result(dict(pr, background=dict(ended, checks=True))), "a failing check's short pass: no review")
+        self.assertEqual(result(dict(found, background=dict(ended, checks=True, phase="reviewing"))),
+                         {"tone": "amber", "words": "1 finding"}, "the review's result, while a short pass runs")
         theirs = dict(pr, past=past, turn="ready", readyAt=at(0))
-        self.assertEqual(drawn(theirs, props)[4], ["res", "Nothing found", "green"])
-        self.assertEqual(drawn(dict(theirs, turn="author", readyAt=None, myOpenThreads=2), props)[4],
-                         ["res", "2 findings", "amber"])
-        self.assertEqual(drawn(dict(theirs, turn="me"), props)[4][0], "res", "news: the result stays until the next pass")
-        html = lambda pr, props: page.js(f"stageLine.html({json.dumps(pr)}, Object.assign({json.dumps(props)}, {helpers}))")  # noqa: E731
-        self.assertEqual(html(dict(theirs, autoHandled=False), props), "", "its repo's switch off: no line")
-        self.assertEqual(html(dict(pr, turn="me"), props), "", "others': no review here yet, nothing queued")
-        self.assertIn('class="now"', html(dict(queued, autoHandled=False), props), "Review now's pass: its line")
-        shown = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {{autoHandled: true,"
-                        f" turn: 'me', queued: {json.dumps(queued['queued'])}}}); renderPrs();"
-                        " const card = () => document.getElementById(`pr-${pr.repo}-${pr.number}`), line = card().querySelector('.api');"
-                        " const said = [line.querySelectorAll('li').length, line.querySelector('li.now b').textContent,"
-                        " !!line.querySelector('li.now .p svg')]; Object.assign(pr, {autoHandled: false, queued: null}); renderPrs();"
-                        " return said.concat([!!card().querySelector('.api')]); })()")
-        self.assertEqual(shown, [5, "Queue", True, False], "on the page, under the card's first line; gone with its switch")
+        self.assertEqual(result(theirs), {"tone": "green", "words": "Nothing found"})
+        self.assertEqual(result(dict(theirs, turn="author", readyAt=None, myOpenThreads=2)), {"tone": "amber", "words": "2 findings"})
+        self.assertIsNone(result(pr), "no review here: no result")
+        self.assertEqual(drawn(dict(queued, autoHandled=False), props)[1][0], "now", "Review now's pass: its stages")
 
-    def test_a_running_review_shows_its_steps_in_the_stage_lines_ring(self):
-        """Item: "A card's running review shows its steps in the stage line's ring, not a spinner." The maintainer: "the
-        spinner, do we need a spinner there?", then "3 steps ring". The Review point while the review runs: a ring cut
-        in as many parts as the review has steps, the done ones blue, a skipped one dim, the current one breathing, the
-        rest grey, and under it "step 3 of 6"; another running point (Queue, Get code) the same ring whole, breathing;
-        no spinner in a stage line; each circle above the line; reduce motion stops the breathing."""
+    def test_a_pr_row_shows_no_stages_and_its_review_line_ends_with_the_result(self):
+        """Item: "A PR row shows no steps; its review's result joins the review line." The maintainer, on v1.132.1's
+        Author's turn rows reviewed automatically: "the steps design, is this what we agreed on?", then "A" and "yes"
+        to the mockup (mockups/rowsteps, column A): no row draws the stages, Reviewing now's bar keeps them; the review
+        line gets the result, "review of f467d3f · yesterday 20:02 · 2 findings", the findings amber, "Nothing found"
+        green, a review that stopped before its end red, "stopped early"."""
         page = self.dashboard()
-        props = json.dumps({})
-        pr = {"repo": "api", "number": 69, "head": "05cea1e", "autoHandled": True}
-        ran = {"phase": "reviewing", "startedAt": "2026-10-07T10:00:00Z", "queuedAt": "2026-10-07T09:57:00Z"}
-        lock = {"step": 3, "of": 6, "detail": "no ticket · reading the code"}
-        reviewing = dict(pr, background=dict(ran, progress=lock))
-        skipped = dict(pr, background=dict(ran, progress=dict(lock, steps=[{"state": s} for s in (
-            "done", "skipped", "working", "waiting", "waiting", "waiting")])))
-        queued = dict(pr, queued={"why": "auto", "at": "2026-10-07T09:57:00Z", "place": 2})
-        put = lambda pr: stage_line(pr, props)  # noqa: E731
-        ring = lambda pr: page.js(f"(() => {{ const d = {put(pr)}, now = d.querySelector('li.now');"  # noqa: E731
-                                  " return [now.querySelector('b').textContent, now.querySelector('small').textContent,"
-                                  " [...now.querySelectorAll('.p.stlring svg > :is(path, circle):not(.stldot)')]"
-                                  ".map(e => e.tagName + ' ' + e.getAttribute('class'))];"
-                                  " })()")
-        self.assertEqual(ring(reviewing), ["Review", "reading the code · step 3 of 6",
-                                           ["path done"] * 2 + ["path now"] + ["path wait"] * 3],
-                         "step 3 of 6: two done, the current one, three waiting")
-        self.assertEqual(ring(skipped)[2], ["path done", "path skip", "path now"] + ["path wait"] * 3, "a skipped step dim")
-        self.assertEqual(ring(dict(reviewing, background=dict(ran, progress={"step": 2, "of": 4, "name": "Ticket"})))[1:3],
-                         ["Ticket · step 2 of 4", ["path done", "path now", "path wait", "path wait"]], "as many parts as its steps")
-        self.assertEqual(ring(queued), ["Queue", "queued", ["circle now"]], "another running point: the ring whole")
-        drawn = page.js(f"(() => {{ const pr = {json.dumps(reviewing)}, d = document.createElement('div');"
-                        " d.innerHTML = stageLine.html(pr, stageProps(pr, 'mine'));"
-                        " return [d.querySelectorAll('.stlring').length, d.querySelectorAll('.spin').length]; })()")
-        self.assertEqual(drawn, [1, 0], "with the page's own props: the ring, no spinner")
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        at = lambda minutes: (now - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        past = {"at": at(0), "startedAt": at(10), "queuedAt": at(12), "head": "f467d3f"}
+        author = {"turn": "author", "autoHandled": True, "queued": None, "background": None, "lock": None, "liveLock": False,
+                  "past": past, "myOpenThreads": 2, "readyAt": None}
 
-        def breathing(motion):                          # each part's animation, with reduce motion off or on
-            page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": motion}]})
-            return page.js(f"[...{put(reviewing)}.querySelectorAll('.stlring path')].map(e => getComputedStyle(e).animationName)")
-        self.assertEqual(breathing("no-preference"), ["none", "none", "stlbreathe", "none", "none", "none"], "the current one breathes")
-        self.assertEqual(breathing("reduce"), ["none"] * 6, "reduce motion: nothing breathes")
-        above = page.js(f"(() => {{ const d = {put(reviewing)};"
-                        " return [...d.querySelectorAll('.p')].map(p => { const r = p.getBoundingClientRect();"
-                        " return [r.right - 1, r.left + 1].every(x => p.contains(document.elementFromPoint(x, r.top + r.height / 2))); }); })()")
-        self.assertEqual(above, [True] * 5, "each circle above the line, on both sides")
-        page.js("document.querySelector('#stltest').remove()")
-
-    def test_the_rings_dot_and_its_glow_are_in_the_rings_own_svg(self):
-        """Item: "The stage ring and its dot are one SVG; the glow is an SVG filter." The maintainer, on v1.113.0's
-        Review ring in the app: "offcenter again", then "how about instead of using two elements in ui, a dot and a
-        circle, you make it one composed element?". The dot was an SVG of its own over the ring's, its glow a CSS
-        drop-shadow: WebKit can draw such a layer half a pixel apart from the ring, and a check of boxes cannot see it.
-        Now one SVG holds the ring, the dot (its last circle, on the ring's centre) and the dot's glow, an SVG filter
-        (feDropShadow, 6 px as the CSS glow was, in the dot's blue); no CSS filter, no second SVG, no box over the
-        ring. Each card's filter has an id of its own, as url() finds a filter by id."""
-        page = self.page("/gallery?only=stageline", "document.querySelectorAll('.gstate').length > 0")
-        drawn = page.js("[...document.querySelectorAll('.gstate')]"
-                        ".filter(f => ['getting its code', 'reviewing'].includes(f.dataset.state))"
-                        ".map(f => { const point = f.querySelector('.p.stlring'), svgs = point.querySelectorAll('svg'),"
-                        " svg = svgs[0], dot = svg.lastElementChild, filter = svg.querySelector('filter'),"
-                        " shadows = [...filter.children], style = (e, pseudo) => getComputedStyle(e, pseudo);"
-                        " return [f.dataset.state, svgs.length, `${dot.tagName} ${dot.getAttribute('class')}`,"
-                        " ['cx', 'cy'].map(a => dot.getAttribute(a)), dot.getAttribute('filter') === `url(#${filter.id})`,"
-                        " shadows.map(e => [e.tagName, ...['dx', 'dy', 'stdDeviation'].map(a => e.getAttribute(a))]),"
-                        " style(shadows[0]).floodColor === style(dot).fill, [svg, point].map(e => style(e).filter),"
-                        " style(point, '::after').content]; })")
-        self.assertEqual(drawn, [[state, 1, "circle stldot", ["12", "12"], True, [["feDropShadow", "0", "0", "6.55"]],
-                                  True, ["none", "none"], "none"] for state in ("getting its code", "reviewing")],
-                         "per state: one SVG, the dot its last circle on the centre, glowing by its own filter in blue")
-        ids = page.js("[...document.querySelectorAll('.api filter')].map(f => f.id)")
-        self.assertEqual(len(set(ids)), len(ids), f"each ring's filter has its own id: {ids}")
-        self.assertGreaterEqual(len(ids), 2, ids)
-
-    def test_the_rings_dot_is_drawn_on_its_centre_at_any_fraction_of_a_pixel(self):
-        """Item: "The stage ring and its dot are one SVG; the glow is an SVG filter." Measured on the maintainer's
-        screenshot of the app (Retina): the arcs sat about 0.5 px right of the dot, though the check of boxes passed.
-        This one reads drawn pixels at 2x, with the ring at a whole, a half and a quarter pixel: three shots of the
-        ring's SVG alone on a blank page (the dot hidden, the ring hidden, both hidden), and what the dot with its glow
-        adds has the centre of what the ring adds, within 0.15 px. In Chrome only: the app's WebKit is another engine,
-        not run here, and Chrome drew the old dot centred too. This test holds the centre; the one-SVG test holds the
-        fix."""
-        page = self.dashboard()
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 800, "height": 600, "deviceScaleFactor": 2, "mobile": False})
-        pr = {"repo": "api", "number": 69, "head": "05cea1e", "autoHandled": True, "queued": {
-            "at": "2026-10-07T09:57:00Z", "preparing": {"what": "fetch", "at": "2026-10-07T09:58:00Z"}}}   # Get code: a whole ring
-        props = json.dumps({"watcher": {"running": True, "interval": 300}, "mine": True})
-        hide = {"both": ":is(path, circle)", "dot": ".stldot", "ring": ":is(path, circle):not(.stldot)"}
-
-        def shot(at, hidden):                           # the 48 px around the ring's centre, the ring at 100 + at px
-            middle = page.js(
-                f"(() => {{ const svg = {stage_line(pr, props, 100 + at)}.querySelector('.stlring svg');"
-                f" document.body.style.visibility = 'hidden'; svg.style.visibility = 'visible';"
-                f" svg.querySelectorAll({hide[hidden]!r}).forEach(e => e.style.visibility = 'hidden');"
-                " const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2].map(Math.round); })()")
-            png = base64.b64decode(page.call("Page.captureScreenshot", {"format": "png", "clip": {
-                "x": middle[0] - 24, "y": middle[1] - 24, "width": 48, "height": 48, "scale": 1}})["data"])
-            return pngread.pixels(png)
-
-        def centre(picture, under):                     # the centre of what a picture adds to the one under it, in its pixels
-            weights = [(x, y, sum(abs(p - q) for p, q in zip(a, b))) for y, (row, below) in enumerate(zip(picture, under))
-                       for x, (a, b) in enumerate(zip(row, below))]
-            total = sum(w for _, _, w in weights)
-            self.assertGreater(total, 0, "nothing drawn")
-            return [sum(x * w for x, _, w in weights) / total, sum(y * w for _, y, w in weights) / total]
-
-        apart = []
-        for at in (0, 0.5, 0.25):
-            under, ring, dot = shot(at, "both"), shot(at, "dot"), shot(at, "ring")
-            self.assertEqual([len(under[0]), len(under)], [96, 96], "a 2x shot: two pixels a CSS px")
-            apart.append([at, round(max(abs(d - r) for d, r in zip(centre(dot, under), centre(ring, under))) / 2, 3)])
-        self.assertTrue(all(distance <= 0.15 for _, distance in apart), f"the dot's centre off the ring's (at, px): {apart}")
-        page.js("document.querySelector('#stltest').remove(); document.body.style.visibility = ''")
+        def row(patch):                                 # the first PR alone, as patch says (a card: its band not long): its stages, review line, result
+            return page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {json.dumps(patch)});"
+                           " state.repos.forEach(r => { r.prs = (r.prs || []).filter(p => p === pr); }); renderPrs(); const card = document.getElementById(`pr-${pr.repo}-${pr.number}`),"
+                           " line = card.querySelector(':scope > .bgline:not(.queued):not(.refused)'), res = line && line.querySelector('.result'),"
+                           " tone = name => { const e = document.createElement('span'); e.style.color = `var(--${name})`; card.append(e);"
+                           " const colour = getComputedStyle(e).color; e.remove(); return colour; };"
+                           " return [card.querySelectorAll('[aria-label=\"Review stages\"]').length, line ? line.textContent : '',"
+                           " res ? [res.className, ['amber', 'green', 'red'].find(name => tone(name) === getComputedStyle(res).color) || '',"
+                           " Number(getComputedStyle(res).fontWeight), res.parentElement.matches('.meta')] : null]; })()")
+        review = "review of f467d3f · " + page.js(f"when({json.dumps(at(0))})")
+        self.assertEqual(row(author), [0, review + " · 2 findings", ["result amber", "amber", 600, True]],
+                         "an Author's turn row after an automatic review: no stages; the result joins its review's words")
+        self.assertEqual(row(dict(author, turn="ready", myOpenThreads=0, readyAt=at(0)))[1:],
+                         [review + " · Nothing found", ["result green", "green", 600, True]])
+        stopped = {"phase": "open", "startedAt": at(10), "queuedAt": at(12), "passEndedAt": at(1), "closesAt": at(-20)}
+        drawn = row(dict(author, background=stopped))
+        self.assertTrue(drawn[1].startswith("review ended · open for questions until ") and drawn[1].endswith(" · stopped early"),
+                        f"its window open with no finished steps: it stopped before its end, not \"done\": {drawn[1]}")
+        self.assertEqual(drawn[2][:2], ["result red", "red"])
+        self.assertEqual(row(dict(author, autoHandled=False))[1:], [review, None],
+                         "automatic review does not handle it (its repo's switch off): no result, as the old Result point")
+        gaps = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0];"
+                       f" Object.assign(pr, {json.dumps(author)}, {{queued: {{why: 'auto', at: {json.dumps(at(1))}, asked: true}}}});"
+                       " state.background = Object.assign(state.background || {}, {active: true}); renderPrs();"
+                       " const card = document.getElementById(`pr-${pr.repo}-${pr.number}`), lines = [...card.querySelectorAll(':scope > .bgline')];"
+                       " const top = e => e.getBoundingClientRect().top, bottom = e => e.getBoundingClientRect().bottom;"
+                       " return [lines.map(e => e.className), Math.round(top(lines[0]) - bottom(card.querySelector('.prow'))),"
+                       " Math.round(top(lines[1]) - bottom(lines[0])), getComputedStyle(lines[1]).fontSize]; })()")
+        self.assertEqual(gaps[0], ["bgline queued", "bgline"], f"Review now's queued line over the review line: {gaps}")
+        self.assertLess(gaps[2], gaps[1], f"stacked lines sit closer than the first sits under the row: {gaps}")
+        self.assertEqual(gaps[3], "12.5px", "the review line at the mockup's size")
+        reviewing = dict(author, turn="reviewing", past=None, background={"phase": "reviewing", "startedAt": at(6), "queuedAt": at(9),
+                                                                          "progress": {"step": 3, "of": 6, "detail": "reading the code"}})
+        self.assertEqual(page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {json.dumps(reviewing)});"
+                                 " renderPrs(); const card = document.getElementById(`pr-${pr.repo}-${pr.number}`);"
+                                 " return [...card.querySelectorAll('.lockbox ol.rail > li > b')].map(b => b.textContent); })()"),
+                         ["Next check", "Queue", "Get code", "Review", "Result"], "Reviewing now keeps its five stages")
+        self.assertEqual(page.errors(), [])
 
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's

@@ -58,6 +58,7 @@ import shlex
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
@@ -393,6 +394,7 @@ def launch_flags(config, repo_name, spelled):
 
 def denied_tools(spelled):
     """What a private pass may never run, also after an allowed start: git's options that run a command or write a
-    file, and the ticket's fetch into a file (a second argument)."""
-    return (gitreads.denied()
+    file, gh's --web (-w), which opens a page in your browser (bin/ghbrowser.py), and the ticket's fetch into a file
+    (a second argument)."""
+    return (gitreads.denied() + ghbrowser.denied()
             + [f"Bash({start} * *)" for start in myprs.fetch_starts(spelled)])

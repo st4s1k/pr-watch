@@ -143,7 +143,41 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+1. **A PR row shows no steps; its review's result joins the review line.** *(S · polish)* On 2026-10-09 (v1.132.1) the
+   Author's turn rows reviewed automatically drew the Oct 6 points line under them (Next check, Queue, Get code,
+   Review, Result: green ✓ dots on a line), which the accepted look A (final-look.png) has on no row: there the five
+   steps show only in Reviewing now, as its segmented bar. The maintainer: "the steps design, is this what we agreed
+   on?", picked A, and "yes" to the mockup (~/Workspace/pr-watch-tools/mockups/rowsteps/rowsteps.png, git-ignored,
+   column A). Expected: no row draws the points line (others' PRs as My PRs already: dashboard/index.html's prCard,
+   stageLine.html after prRow.html); the stages stay in Reviewing now (ui/reviewrail/) and on a My PRs row while its
+   review runs, as now. The review line gets the result last: "review of f467d3f · yesterday 20:02 · 2 findings",
+   the findings in amber (the Result point's colour), "Nothing found" green, a review that stopped before its end red
+   ("stopped early"), from what the Result point reads now (ui/sessionline/sessionline.js facts). The tour's stop on
+   the stage line and docs/using/ follow; DECISIONS' "A PR card shows its review's stages" says rows draw none since
+   look A. Tests: an Author's turn row after an automatic review has no .stageline and its review line ends with
+   "· 2 findings"; a reviewing PR's Reviewing now still shows the five stages.
+   Confirmed: the maintainer, 2026-10-09: "A" (no steps on rows, the result joins the review line), then "yes" to the
+   three-way mockup's column A.
+2. **One dropdown of our own replaces every native select and type-ahead list.** *(L · feature)* On 2026-10-09 a rule's
+   author field showed the system's type-ahead list as narrow as the field ("bayv", "Dani", "Nicc"); the maintainer:
+   "how about we create a plugin or component whatever for the dropdown ... this way we have more control and don't
+   rely on macos", then "makes it a feature, and removes the bug fix". Today: 9 native selects (ui/wordpick/ under every
+   word of a rule sentence; index.html's Errors filters and Settings fields; ui/telling, owner, reviewmodels, activity,
+   logsheet, teamcomments, findings) and 2 datalists (index.html's ruleAuthors and memberAuthors). Expected: one
+   component (ui/dropdown/, Preact with htm, on ui/floatmenu/'s placing, keys and outside press) draws each of them:
+   its list as wide as its widest choice (never past the window), opening upward when there is no room below, scrolling
+   past about 10 rows; ↑ ↓ Enter Esc, typing narrows the list; Tab reaches it and a screen reader reads it as a
+   listbox; look A in every theme. The author and group fields type into their box and pick from the same list under
+   it. The word picker keeps its look (the word, a dotted underline); only its menu is ours. Whatever the bug fix "A
+   rule's word pickers open their list as wide as the widest name in it." added for the native list goes. No context
+   menu (there is none today). The menu-bar panel's native-menu rows stay (DECISIONS: the panel is frozen). Built in
+   parts if it is too big for one: 1 the component and Settings → Rules (word pickers, author and group fields); 2 the
+   rest. Gallery states for each; tour stops where a stop showed a native menu; dashboard_bytes raised. Tests: each
+   former select and datalist opens the component; the list is as wide as its widest choice; the keys pick; typing
+   narrows; no <select> or <datalist> is left in dashboard/ (tests/test_architecture).
+   Confirmed: the maintainer, 2026-10-09: "makes it a feature" to "one dropdown of our own replaces all 11 ... the author
+   and group fields use the same list ... the menu-bar panel's native menu rows stay".
+3. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -159,7 +193,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    Part 1 built 2026-10-09: behind.py, criteria.py, textpass.py and autofix.py moved in, with the api, README and
    tests.
 
-2. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+4. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -169,7 +203,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-3. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+5. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -179,7 +213,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-4. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+6. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -189,7 +223,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-5. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+7. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -199,7 +233,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-6. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+8. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -209,7 +243,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-7. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+9. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -219,25 +253,25 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-8. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+10. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-9. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+11. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
 ## Later (parked, not in the queue)
 

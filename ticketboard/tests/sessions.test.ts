@@ -2,8 +2,9 @@
 // pr-watch-dev 2026-10-10. The maintainer: "ticketboard shows 22 sessions in the session view, kinda useless, some of
 // them are obsolete, some of them have duplicate names"
 import { expect, test } from 'claude-code/testing'
+import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import { listSessions, psTime, runs, told } from '../hooks/reader/sessions.ts'
-import { FIXTURE } from './kit.ts'
+import { BOARD, FIXTURE, said } from './kit.ts'
 
 const AT = 'Fri Oct  9 02:17:24 2026'
 
@@ -40,6 +41,19 @@ test('the Sessions card leaves out a session stuck exiting and one whose pid now
     sessionId: 's-' + pid, cwd: '/work/acme-invoices', kind: 'interactive', entrypoint: 'cli', name, status: 'idle', ...more })]
   const fake = FIXTURE.with({ alive: [...FIXTURE.f.alive!, 401, 403], exiting: [402], starts: { 403: AT } }, Object.fromEntries([
     file(401, 'acme-live'), file(402, 'acme-live'), file(403, 'acme-reused', { procStart: 'Thu Oct  8 11:00:00 2026' })]))
-  const names = (await listSessions(fake, '', new Set()))[0].map((s) => s.name)
-  expect(names.filter((n) => n.startsWith('acme-'))).toEqual(['acme-live'])        // one, and no "opened" to tell it apart
+  const [sessions, , closed] = await listSessions(fake, '', new Set())
+  expect(sessions.map((s) => s.name).filter((n) => n.startsWith('acme-'))).toEqual(['acme-live'])   // no "opened" to tell it apart
+  expect(closed).toBe(1)                                                           // the exiting one; the reused pid is gone
+})
+
+test('the card says in one dim line how many closed terminals it hid, and nothing when none', () => {
+  const rows = (closed?: number) => allRows(board({ ...BOARD, ...(closed ? { closed_terminals: closed } : {}) }, 95, [], '',
+    { fold: { sessions: true } })).filter((r) => r.key.startsWith('sess-'))
+  expect(said(rows(16).at(-1))).toBe(' 16 closed terminals hidden: the terminal app keeps them until it quits')
+  expect(rows(16).at(-1)!.segs.at(-1)).toMatchObject({ d: true })
+  expect(said(rows(1).at(-1))).toBe(' 1 closed terminal hidden: the terminal app keeps it until it quits')
+  expect(rows().some((r) => r.key === 'sess-closed')).toBe(false)
+  for (const columns of [80, 140]) {
+    for (const r of allRows(board({ ...BOARD, closed_terminals: 16 }, columns, [], '', { fold: { sessions: true } }))) expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
+  }
 })

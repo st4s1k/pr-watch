@@ -115,6 +115,22 @@ class PrivateReview(unittest.TestCase):
                 self.assertTrue(matches(command, self.rules) and matches(command, self.denied),
                                 "an allowed start, refused by its option")
 
+    def test_no_step_opens_a_page_in_your_browser(self):
+        """Found by the review of "A private pass may not list a repo's CI runs with gh run list" (2026-10-09): gh pr
+        view and gh run view were on the list and no --web was refused. --web and -w, also bundled (-cw), are refused
+        on each gh read that has them (bin/ghbrowser.py); in gh run list, -w is --workflow, a read."""
+        for command in ("gh pr view 7 --web", "gh pr view 7 -cw", "gh run view 4242 -w", "gh pr view -w 7",
+                        "gh pr view 7 -R acme/api '--web'", "gh run view 4242 -vw --log-failed", "gh pr diff 7 -w",
+                        "gh pr checks 7 --web", "gh pr list -R acme/api -dw"):
+            with self.subTest(command=command):
+                self.assertTrue(matches(command, self.rules), "an allowed start")
+                self.assertFalse(self.runs(command))
+        for command in ("gh run list -R acme/api -w ci.yml", "gh run list --repo acme/api --workflow web.yml",
+                        "gh pr view 7 --comments", "gh pr view 7 -c", "gh run view 4242 -v",
+                        "gh pr view 7 -R wonderland/web --json reviews"):
+            with self.subTest(command=command):
+                self.assertTrue(self.runs(command))
+
     def test_its_prompt_names_what_runs_and_the_refs_script_as_the_list_spells_it(self):
         prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP)
         refs = shlex.quote(os.path.join(APP, "refs.py"))

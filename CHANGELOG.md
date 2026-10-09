@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A private pass can no longer open a page in your browser
+
+- **Fixed** A private pass can no longer open a page in your browser. Its list let it run `gh pr view` and
+  `gh run view`, and nothing refused their `--web` (`-w`). No pass had done it yet.
+- **Fixed** `--web` and `-w` are now refused on each gh read that has them, also bundled, such as `-cw`.
+  `gh run list -w` still runs: there it picks a workflow.
+- **Changed** The failing-check pass now uses the same rules, so a bundled `-cw` or `-vw` no longer gets through.
+
 ## v1.132.8 · 2026-10-09
 
 ### What's new wraps a long name inside the dialog

@@ -23,6 +23,7 @@ import background  # noqa: E402
 import checkpass  # noqa: E402
 import checkread  # noqa: E402
 import conflicts  # noqa: E402
+import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import launches  # noqa: E402
 import prwatch  # noqa: E402
@@ -646,7 +647,9 @@ class Session(unittest.TestCase):
                       "git -C /s/own log --oneline -8", "git diff --output=/s/x origin/main", "git log --ext-diff -p",
                       "git diff HEAD '--output=/s/x'", "git diff HEAD {--output=/s/x,}",
                       "gh run view 405077 --web --log-failed", "gh run view 405077 -w --log-failed",
+                      "gh run view 405077 -vw --log-failed",
                       f"gh pr view 86 --web --repo acme/api --json {checkpass.PR_READ}",
+                      f"gh pr view 86 -cw --repo acme/api --json {checkpass.PR_READ}",
                       "git push origin HEAD", "git checkout main", "git grep -Ocat x"):
             self.assertFalse(allowed(other), other)
         for private in (False, True):
@@ -689,7 +692,7 @@ class Session(unittest.TestCase):
         self.assertEqual(shortpass.launch_flags(checkpass, background.spelled), ["--disallowedTools", *denied])
         self.assertEqual(denied[:len(gitreads.denied())], gitreads.denied())
         self.assertIn("Bash(git *--output*)", denied, "quoted too: no space before the option")
-        self.assertIn("Bash(gh *--web*)", denied)
+        self.assertEqual(denied[len(gitreads.denied()):], ghbrowser.denied(), "the private review's --web refusals")
         self.assertEqual(shortpass.launch_flags(conflicts, background.spelled), [])
 
     def test_its_commands_on_the_list_are_the_ones_watch_prs_runs_and_each_read_checks_its_arguments(self):

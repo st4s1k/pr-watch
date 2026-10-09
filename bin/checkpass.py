@@ -32,6 +32,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import checkread  # noqa: E402
 import checktell  # noqa: E402
+import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import passfolder  # noqa: E402
 import prwatch  # noqa: E402
@@ -260,8 +261,8 @@ def allowed_tools(own, spelled, here):
 
 def denied_tools(spelled):
     """What it may never run, also after an allowed start: git's options that run a command or write a file, and gh's
-    --web (-w), which opens a browser on the person's screen."""
-    return gitreads.denied() + ["Bash(gh *--web*)", "Bash(gh * -w*)"]
+    --web (-w), which opens a browser on the person's screen (bin/ghbrowser.py)."""
+    return gitreads.denied() + ghbrowser.denied()
 
 
 def start_info(config, repo, number, own, folder):

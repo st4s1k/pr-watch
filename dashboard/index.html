@@ -97,11 +97,6 @@ pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size:
 .termnewer[hidden] { display: none; }
 #termPanel .errhead > .termacts { display: flex; gap: 8px; flex: none; }
 .owner a { color: inherit; }
-details.quiet > summary { list-style: none; }
-details.quiet > summary::-webkit-details-marker { display: none; }
-details.quiet > summary h2 { display: inline-flex; gap: 8px; margin: 0 0 8px; }
-details.quiet > summary h2::before { content: "▸"; transition: transform .15s; display: inline-block; }
-details.quiet[open] > summary h2::before { transform: rotate(90deg); }
 .clear { color: var(--muted); font-size: 13px; padding: 10px 14px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 18px; }
 /* why the cards are grey: over both columns (PRs, Repos, Recent), blurred and dimmed under it; the header, the
    controls and the tabs row stay usable. The box keeps to the middle of the screen while the page scrolls */
@@ -1180,7 +1175,6 @@ function quietRow(pr) {                                 // approved or a draft: 
   return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`
     + prRow.html(pr, {kind: "idle", state: prRow.why(`<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span>`)}) + "</div>";
 }
-let quietOpen = false, skippedOpen = false;
 const mergedProps = key => ({when, local: LOCAL_PAGE, key});   // ui/mergedlist/'s: "all" (others'), "mine" (yours)
 const reviewNowSaid = {};                              // "web#77": {text, facts}: why Review now did not start it, on its card
 const reviewNowPending = new Set();                    // "web#77": pressed, the answer not in yet
@@ -1193,21 +1187,14 @@ function renderPrs() {
   if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
   const prs = allPrs().filter(p => tab === "all" || p.repo === tab);
   const by = t => recency.newestFirst(prs.filter(p => p.turn === t));   // every band newest first, the repos mixed
-  const me = by("me"), reviewing = by("reviewing"), author = by("author"), done = by("done");
-  const band = (cls, title, list, empty) => `<div class="band ${cls}"><h2>${title} <span class="n">${list.length || ""}</span></h2>`
-    + (list.length ? list.map(cardOf).join("") : `<div class="clear">${empty}</div>`) + "</div>";
-  const ready = by("ready"), skipped = by("skipped"), merged = mergedUi.shown((state.merged || {}).prs, tab);   // ui/merged/
+  const me = by("me"), ready = by("ready"), merged = mergedUi.shown((state.merged || {}).prs, tab);   // ui/merged/
   nextRound.update({tab, ready, me, wanted: cardWanted});  // Next's round (ui/nextround/), before the cards that show it
-  let html = band("me", "Your turn", me, "☀︎ Nothing needs you right now");
-  if (ready.length) html += band("ready", "Ready for your approval", ready, "");
-  if (reviewing.length) html += band("reviewing", "Reviewing now", reviewing, "");
-  if (author.length) html += band("author", "Author's turn", author, "");
-  if (done.length) html += `<details class="quiet band" ${quietOpen ? "open" : ""}><summary><h2>Quiet <span class="n">${done.length}</span><span class="n">· approved, drafts</span></h2></summary>${done.map(quietRow).join("")}</details>`;
-  if (skipped.length) html += `<details class="quiet band skipped" ${skippedOpen ? "open" : ""}><summary><h2>Not reviewed <span class="n">${skipped.length}</span><span class="n">· a rule in ⚙ Settings leaves them out</span></h2></summary>${skipped.map(quietRow).join("")}</details>`;
+  bandFold.want(cardWanted, nextRound.onCard());          // the bands fold; a long one, one line per PR (ui/bandfold/)
+  const html = bandFold.html({me, ready, reviewing: by("reviewing"), author: by("author"), done: by("done"), skipped: by("skipped")},
+    {card: cardOf, quiet: quietRow}, $("prs"));
   $("prs").innerHTML = nextRound.end() || html + mergedList.onPage(merged, mergedProps("all"));   // Next's end frame, or the bands and the merged ones last
-  const d = document.querySelector("details.quiet:not(.skipped)"), sk = document.querySelector("details.skipped");
-  if (d) d.ontoggle = () => { quietOpen = d.open; }; if (sk) sk.ontoggle = () => { skippedOpen = sk.open; };
   bindButtons(document); cardBar.bind(document); mergedList.bind(document); nextRound.bind($("prs"), renderPrs);   // the fold of the older merged ones stays as you left it
+  bandFold.bind($("prs"), renderPrs);
   lightCard();
 }
 function lightCard() {                                  // #api/209, #my-prs/api/199: that card opened and lit (ui/cardfocus/)
@@ -1748,7 +1735,7 @@ function remember() {                                   // the focused element, 
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const attr = ["data-auto-repo", "data-bg", "data-term", "data-export", "data-cardmenu", "data-action", "data-tab", "data-page",
-    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove", "data-roundnext", "data-roundskip", "data-roundback"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
+    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove", "data-roundnext", "data-roundskip", "data-roundback", "data-bandfold"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
     "data-revmine", "data-approve", "data-copy", "data-rebase", "data-perr-ack", "data-perr-copy"] : []).find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -3706,6 +3693,7 @@ const TOUR = [[
   {at: "#bellBtn", title: "Notifications.", text: "The bell in the header: a macOS notification for each new PR event. A click on one opens its card here, lit; a PR no longer open says so, with its GitHub link. A click on the bell turns them off (the bell gets a slash) or on again. A critical error notifies even with them off."},
   {at: "#everyMenu .pm-hours", menu: true, title: "Working hours.", text: "At the top of the picker's menu. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "The main column: the tab bar over the PR bands. All shows every repo you watch; a repo's tab shows only its PRs."},
+  {at: "#prs .bandfold", title: "Fold a band.", text: "Headings fold bands. Long bands show one line per PR; a click opens its card."},
   {at: "#prs .roundnext", title: "Next: one PR at a time.", text: "Ready for your approval first, then Your turn, each oldest first. The first of them has Next, and so has a card a notification opened. Next lights the next card and scrolls to it. Its bar has Approve or Review now, Skip and Open on GitHub, and where you are: 2 of 5 · then Your turn. Skip leaves the PR as it is. A PR that leaves the list on the way is passed over; a new one joins the end. After the last: Nothing left, with how many you approved, reviewed and skipped, and Back to the list.", example: {say: "nothing waits for you right now.", in: "#prs .band.me", draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}},
   {at: ["#prs .mineflow", '[data-tab=":mine"]'], title: "What happens to your PRs.", text: "On My PRs, under the title, left to right: Review (each push gets a private review), Fix (your session fixes the findings), Push (it pushes once all is settled; greyed while Fix is off) and Merge (off by default: a PR into main that is approved, green and has nothing open is merged at a check; never one into another branch). The line between two that are on glows green. Each name says what it does when you point at it."},
   {at: "#prs .mergedlist .mhead", title: "Merged today.", text: "At the end of All, and of My PRs for yours: the PRs merged in the last day (Merged PRs stay for, in Settings, General), one line each, newest first, in violet: the repo, the title (it opens the PR on GitHub), its number, who merged it (you, for you) and when. What merged before today folds under 2 more from yesterday. Point at a line: × takes it off this page and, on the Mac, Delete branch deletes its branch on GitHub, after it asks. Clear all takes the whole list off this page, only that list (My PRs' or All's); nothing changes on GitHub, and only a new merge shows here again. Delete merged branches…, on the Mac, asks first: it lists each branch it deletes and each it keeps and why (an open PR is on it), then deletes them.", example: {say: "nothing merged lately.", in: "#prs", draw: mergedList.sample}},

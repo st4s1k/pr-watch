@@ -9,6 +9,7 @@ const cardFocus = (() => {
   const LIT_MS = 3400;                                  // how long it stays lit (.lit, cardfocus.css)
   const repoOf = want => want.repo || want.name;
   const cardId = want => `${want.mine ? "mine" : "pr"}-${repoOf(want)}-${want.pr}`;
+  const key = want => want && want.pr && !want.mine ? `${repoOf(want)}#${want.pr}` : "";   // "api#209": a card of the bands
   const yours = (state, want) => (state.myPrs || []).concat((state.merged || {}).mine || [])
     .some(pr => pr.repo === repoOf(want) && pr.number === want.pr);
   let lit = null;                                       // {id, until}: the one lit now
@@ -51,5 +52,5 @@ const cardFocus = (() => {
     if (fresh && !(state.watcher || {}).checking) $("prs").insertAdjacentHTML("afterbegin", gone(state, want));
     return want;
   }
-  return {show};
+  return {show, key};
 })();

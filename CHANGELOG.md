@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Long bands fold to one line per PR by themselves
+- **Added** You can fold each band of PRs at its heading. Click the heading or **Fold** at its right. A folded band
+  shows its count, "nothing needs you" where that is true, and **Show 9** to open it again.
+- **Added** Each band stays as you left it, also after a reload. Quiet and Not reviewed start folded, as before.
+- **Added** Reviewing now, Author's turn, Quiet and Not reviewed show one line per PR once they hold more than 4 PRs.
+  They also do so when the PR column is narrow, such as on a phone or in a window under about 1050 px.
+- **Added** A line shows the title, the repo and number, the state and the time. Click a line to open its card in
+  place, and click the card's row to make it a line again. Your turn and Ready for your approval keep two lines.
+- **Changed** A notification or a link to a card in a folded band opens that band until the next reload. Next's
+  round does the same once, and a fold after it holds.
+- **Added** The tour has a stop for the fold.
+
 ## v1.122.29 · 2026-10-09
 
 ### A reopened review window saves the push it was told to read

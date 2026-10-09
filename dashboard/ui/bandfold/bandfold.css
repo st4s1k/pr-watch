@@ -1,0 +1,19 @@
+/* A band's heading folds it (ui/bandfold/bandfold.js): the picked mockup's values (mockups/layouts-picked, panel 3,
+   extra.css: .lp-fh, .lp-caret, .lp-fw, .lp-shut, .lp-said). The heading is one button, drawn as the heading it was.
+   Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .band > h2 > .bandfold { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; margin: 0; padding: 0;
+    border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; letter-spacing: inherit;
+    text-align: left; cursor: pointer; transform: none; transition: none; }
+  .bandfold .bcaret { width: 14px; flex: none; display: inline-flex; justify-content: center; margin-right: 1px;
+    color: var(--blue); font-size: 15px; font-weight: 700; transform: rotate(90deg); }
+  .band.shut .bandfold .bcaret { transform: none; }
+  .bandfold .btitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bandfold .bsaid { min-width: 0; margin-left: 4px; color: var(--muted); font-family: var(--font-text); font-size: 13px; font-weight: 400;
+    letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bandfold .bfw { margin-left: auto; flex: none; padding-left: 12px; color: var(--blue); font-family: var(--font-text);
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
+  .bandfold:hover .bfw { text-decoration: underline; }
+  #prs > .band.shut { padding-bottom: 12px; }
+  #prs > .band.shut > h2 { padding-bottom: 0; }
+}

@@ -568,7 +568,7 @@ class Components(unittest.TestCase):
               const repo = name => state.repos.find(r => r.name === name);
               repo('api').prs = [pr('api', 1, 'me', 5), pr('api', 2, 'me', 1), pr('api', 3, 'author', 30), pr('api', 4, 'done', 2)];
               repo('web').prs = [pr('web', 5, 'me', 3), pr('web', 6, 'author', 0.5), pr('web', 7, 'done', 20), pr('web', 8, 'me', null)];
-              renderPrs(); return 0; };
+              bandFold.set('done', false); renderPrs(); return 0; };   // Quiet opened: it starts folded
             window.setMine = () => {
               const review = problems => ({head: one.head, reviewedAt: at(9), summary: 'One gap left.', fixed: [], findings: problems.map((p, i) =>
                 ({id: 'f' + i, file: 'src/a.py', line: 3, problem: p, fix: '', mark: '', since: 'earlier', link: one.url}))});
@@ -578,23 +578,121 @@ class Components(unittest.TestCase):
                 pr(14, 6, {review: review(['The retry never stops.'])}), pr(15, 1.5, {review: review(['The limit is off by one.'])})];
               renderPrs(); return 0; };
             return 0; })()""")
-        bands = ("Object.fromEntries([...document.querySelectorAll('#prs .band')].map(b => [b.className,"
+        bands = ("Object.fromEntries([...document.querySelectorAll('#prs .band')].map(b => [b.dataset.band,"
                  " [...b.querySelectorAll('.card, .row')].map(c => c.id.replace('pr-', ''))]))")
         self.assertEqual(page.js(f"tab = 'all', setBands(), {bands}"),
-                         {"band me": ["api-2", "web-5", "api-1", "web-8"], "band author": ["web-6", "api-3"],
-                          "quiet band": ["api-4", "web-7"]}, "newest first in every band, the repos mixed, unknown last")
+                         {"me": ["api-2", "web-5", "api-1", "web-8"], "author": ["web-6", "api-3"],
+                          "done": ["api-4", "web-7"]}, "newest first in every band, the repos mixed, unknown last")
         self.assertEqual(page.js("setBands(), [document.querySelector('#pr-api-2 .ptime .age').textContent,"
                                  " document.querySelector('#pr-api-2 .ptime .age').dataset.age"
                                  " === state.repos.find(r => r.name === 'api').prs[1].activeAt,"
                                  " document.querySelector('#pr-api-3 .ptime .age').classList.contains('old'),"
                                  " !document.querySelector('#pr-web-8 .ptime .age')]"),
                          ["1 h", True, True, True], "the row's time is its last activity, in its own column; none when not known")
-        self.assertEqual(page.js(f"setBands({{1: 0}}), {bands}")["band me"], ["api-1", "api-2", "web-5", "web-8"],
+        self.assertEqual(page.js(f"setBands({{1: 0}}), {bands}")["me"], ["api-1", "api-2", "web-5", "web-8"],
                          "a push moves a card to the top of its band")
         self.assertEqual(page.js(f"tab = 'web', setBands(), {bands}"),
-                         {"band me": ["web-5", "web-8"], "band author": ["web-6"], "quiet band": ["web-7"]}, "a repo's tab")
+                         {"me": ["web-5", "web-8"], "author": ["web-6"], "done": ["web-7"]}, "a repo's tab")
         self.assertEqual(page.js("tab = MINE_TAB, setMine(), [...document.querySelectorAll('.minecard')].map(c => c.id.replace('mine-api-', ''))"),
                          ["15", "14", "13", "12", "11"], "what needs you first, then not reviewed, then clean: newest first in each")
+        self.assertEqual(page.errors(), [])
+
+    LONG = """(() => { const seed = state.repos.flatMap(r => r.prs).find(p => p.number === 77);
+        const at = h => new Date(Date.now() - h * 3600e3).toISOString();
+        window.setLong = (author = 6, me = 6) => {                     // set again before each look: a status read replaces them
+          const pr = (number, turn, hours) => Object.assign({}, seed, {repo: 'web', number, turn, title: 'PR ' + number,
+            activeAt: at(hours), reason: 'Waiting on the author', changesRequested: false, mergeable: 'MERGEABLE',
+            ci: {state: 'green'}, background: null, queued: null, lock: null, claim: null, past: null});
+          state.repos.forEach(r => { r.prs = []; });
+          state.repos.find(r => r.name === 'web').prs = Array.from({length: me}, (_, i) => pr(100 + i, 'me', i))
+            .concat(Array.from({length: author}, (_, i) => pr(200 + i, 'author', i)));
+          renderPrs(); return 0; };
+        return 0; })()"""
+    KINDS = ("['me', 'author'].map(b => [...document.querySelectorAll(`#prs > .band.${b} > :not(h2)`)]"
+             ".map(r => r.classList.contains('onerow') ? 'line' : r.classList.contains('card') ? 'card' : r.className))")
+
+    def test_a_long_band_shows_one_line_per_pr_and_your_turn_never_does(self):
+        """Item: "Long bands fold to one-line rows by themselves" (mockups/layouts-picked, panel 3). Reviewing now,
+        Author's turn and Quiet show one line per PR (title, repo #, state, time) past 4 PRs or in a narrow column;
+        Your turn and Ready keep their two-line rows, however many. The line says the card's own words with its mark;
+        it is one button, with no link in it. A click (or Enter) on a line opens its card in place, the keyboard on its
+        title, and it stays open through a redraw; a click on that card's row, off its links, makes it a line again."""
+        page = self.dashboard()
+        page.js(self.LONG)
+        self.assertEqual(page.js(f"setLong(), {self.KINDS}"), [["card"] * 6, ["line"] * 6],
+                         "six in Author's turn: one line each; six in Your turn: two lines each")
+        self.assertEqual(page.js(f"setLong(4, 4), {self.KINDS}"), [["card"] * 4, ["card"] * 4], "four: two lines each")
+        line = page.js("setLong(), (r => [r.querySelector('.otitle').textContent, r.querySelector('.onum').textContent,"
+                       " r.querySelector('.why').textContent, [...r.querySelector('.pstate').classList].find(c => c.startsWith('m-')),"
+                       " !!r.querySelector('.ptime .age[data-age]'), r.getAttribute('role'), r.tabIndex, !!r.querySelector('a'),"
+                       " getComputedStyle(r).gridTemplateColumns.split(' ').length, r.getBoundingClientRect().height < 40])"
+                       "(document.getElementById('pr-web-200'))")
+        self.assertEqual(line, ["PR 200", "web#200", "Waiting on the author", "m-idle", True, "button", 0, False, 4, True])
+        opened = page.js("setLong(), document.getElementById('pr-web-202').click(), (c => [c.classList.contains('card'),"
+                         " !!c.querySelector('.prow .byline'), document.activeElement === c.querySelector('.title'),"
+                         " document.querySelectorAll('#prs > .band.author > .onerow').length])(document.getElementById('pr-web-202'))")
+        self.assertEqual(opened, [True, True, True, 5], "a click opens its card in place, the keyboard on its title")
+        self.assertTrue(page.js("setLong(), document.getElementById('pr-web-202').classList.contains('card')"), "open through a redraw")
+        self.assertEqual(page.js("setLong(), document.querySelector('#pr-web-202 .ptime').click(),"
+                                 " (r => [r.classList.contains('onerow'), document.activeElement === r])(document.getElementById('pr-web-202'))"),
+                         [True, True], "a click on its row: a line again, the keyboard on it")
+        self.assertTrue(page.js("setLong(), document.querySelector('#pr-web-202 .otitle').click(),"
+                                " (a => (a.addEventListener('click', e => e.preventDefault()), a.click()))(document.querySelector('#pr-web-202 a.title')),"
+                                " document.getElementById('pr-web-202').classList.contains('card')"),
+                        "a click on the open card's title (its link to GitHub) keeps it open")
+        self.assertTrue(page.js("setLong(), document.getElementById('pr-web-203').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})),"
+                                " document.getElementById('pr-web-203').classList.contains('card')"), "Enter opens it too")
+        page.js("setLong(2, 2)")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True})
+        self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride", {}))
+        page.wait("innerWidth === 390 && document.querySelectorAll('#prs > .band.author > .onerow').length > 0")   # drawn again at the change
+        self.assertEqual(page.js(f"setLong(2, 2), {self.KINDS}"), [["card"] * 2, ["line"] * 2],
+                         "a phone's width: one line each, also two; Your turn keeps two lines")
+        self.assertEqual(page.js("[document.documentElement.scrollWidth <= document.documentElement.clientWidth,"
+                                 " getComputedStyle(document.querySelector('#pr-web-200 .onum')).display]"), [True, "none"],
+                         "nothing runs off; the repo and number are the card's")
+        self.assertEqual(page.errors(), [])
+
+    def test_each_band_folds_at_its_heading_and_stays_so_after_a_reload(self):
+        """Item: each band folds at its heading: a blue caret and Fold on the right; folded, its count, "· nothing needs
+        you" where that is true (not on Your turn with PRs) and Show <n>, nothing under it. It stays as you left it
+        across reloads; Quiet starts folded, as before. A link to a card in a folded band opens the band and lights the
+        card, once: the band stays open through redraws, but a reload folds it again, as you left it. Next's round
+        does not undo a Fold either."""
+        page = self.dashboard()
+        head = ("(h => [h.querySelector('.btitle').textContent, h.querySelector('.n').textContent, (h.querySelector('.bsaid') || {}).textContent || '',"
+                " h.querySelector('.bfw').textContent, h.getAttribute('aria-expanded')])(document.querySelector('#prs > .band.%s > h2 > .bandfold'))")
+        self.assertEqual(page.js(head % "quiet"), ["Quiet", "2", "· nothing needs you", "Show 2", "false"], "Quiet starts folded")
+        self.assertEqual(page.js("document.querySelectorAll('#prs > .band.quiet > :not(h2)').length"), 0, "nothing under a folded heading")
+        self.assertEqual(page.js(head % "me"), ["Your turn", "2", "", "Fold", "true"])
+        self.assertEqual(page.js("(b => [getComputedStyle(b.querySelector('.bcaret')).color === getComputedStyle(b.querySelector('.bfw')).color,"
+                                 " getComputedStyle(b.querySelector('.bcaret')).transform !== 'none'])(document.querySelector('#prs > .band.me'))"),
+                         [True, True], "the caret and Fold in the same blue; the caret turned down while open")
+        self.assertTrue(page.js("document.querySelector('#prs [data-roundnext]').click(), document.querySelector('#prs > .band.me > h2 > .bandfold').click(),"
+                                " renderPrs(), document.querySelector('#prs > .band.me').classList.contains('shut')"),
+                        "folded while Next's round is on one of its cards, it stays folded")
+        page.js("bandFold.set('me', false); renderPrs(); 0")
+        self.assertTrue(page.js("document.querySelector('#prs > .band.author > h2 > .bandfold').click(),"
+                                " document.activeElement === document.querySelector('#prs > .band.author .bandfold')"), "the keyboard stays on it")
+        self.assertEqual(page.js(head % "author"), ["Author's turn", "3", "· nothing needs you", "Show 3", "false"])
+        page.click("#prs > .band.quiet > h2 > .bandfold")
+        page.click("#prs > .band.me > h2 > .bandfold")
+        self.assertEqual(page.js(head % "me")[2:], ["", "Show 2", "false"], "Your turn's PRs need you: no such words")
+        page.js("window.before = true; location.reload()")
+        page.wait("!window.before && !!state && document.querySelectorAll('#prs > .band').length > 2")
+        self.assertEqual(page.js("['me', 'author', 'quiet'].map(b => document.querySelector(`#prs > .band.${b}`).classList.contains('shut'))"),
+                         [True, True, False], "as you left them, after a reload")
+        self.assertEqual(page.js("document.querySelectorAll('#prs > .band.quiet > .row').length"), 2, "Quiet open: its two PRs")
+        go = "(hash => { history.replaceState(null, '', hash); dispatchEvent(new HashChangeEvent('hashchange')); return 0; })"
+        page.js(f"{go}('#web/77')")
+        self.assertTrue(page.wait("!!document.querySelector('#prs > .band.author:not(.shut) #pr-web-77.lit')"),
+                        "a link opens its band and lights its card")
+        page.js("render(); 0")
+        self.assertFalse(page.js("document.querySelector('#prs > .band.author').classList.contains('shut')"), "and the band stays open")
+        page.js("history.replaceState(null, '', location.pathname + location.search); window.before = true; location.reload()")
+        page.wait("!window.before && !!state && document.querySelectorAll('#prs > .band').length > 2")
+        self.assertTrue(page.js("document.querySelector('#prs > .band.author').classList.contains('shut')"),
+                        "a band a link opened is not kept: after a reload it is folded, as you left it")
         self.assertEqual(page.errors(), [])
 
     def round_page(self):
@@ -1762,7 +1860,7 @@ class Components(unittest.TestCase):
             state.merged = {mine: [past(199, {mine: true, author: 'me'})], prs: [past(215),
               past(216, {branchState: 'used', usedBy: [231]}), past(217, {fork: true, branchState: 'fork'}),
               past(218, {branchThere: false, branchState: 'deleted'})]};
-            tab = 'all'; quietOpen = true; renderPrs(); 0""")
+            tab = 'all'; bandFold.set('done', false); renderPrs(); 0""")
         self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
         at = page.js("when('2026-10-07T14:41:00Z')")
         rows = page.js("""[...document.querySelectorAll('#prs .mergedlist .mrow.merged')].map(r => [r.querySelector('.mrepo').textContent,
@@ -1777,7 +1875,7 @@ class Components(unittest.TestCase):
             ["api", f"#217 · sam · {at}", "https://github.com/acme/api/pull/217", None, False, None, None, False],
             ["api", f"#218 · sam · {at}", "https://github.com/acme/api/pull/218", None, False, None, "branch deleted", False]])
         self.assertEqual({row[8] for row in rows}, {violet}, "the repo in --merged")
-        self.assertEqual(page.js("document.querySelectorAll('details.quiet .merged').length"), 0, "not in Quiet")
+        self.assertEqual(page.js("document.querySelectorAll('.band.quiet .merged').length"), 0, "not in Quiet")
 
         page.js("document.querySelector('#prs [data-mergedbranch=\"api#215\"]').click(); 0")
         page.wait("document.getElementById('dialog').classList.contains('open')")
@@ -1820,11 +1918,11 @@ class Components(unittest.TestCase):
               merged(217, {branchState: 'used', usedBy: [231]}), merged(218, {fork: true, branchState: 'fork'}),
               merged(219, {mergedAt: day(-14), newCommits: [{sha: 'a1b2c3d', title: 'Fix it'}]}),
               merged(220, {mergedAt: day(-15), branchThere: false, branchState: 'deleted'})]};
-            tab = 'all'; quietOpen = true; renderPrs(); 0""")
+            tab = 'all'; bandFold.set('done', false); renderPrs(); 0""")
         self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
         violet = page.js("(e => (e.style.color = 'var(--merged)', document.body.append(e), getComputedStyle(e).color))(document.createElement('i'))")
         self.assertEqual(page.js("""(l => [l === [...$('prs').children].pop(), l.querySelector('.mhead h2').textContent,
-            getComputedStyle(l.querySelector('.micon')).color, document.querySelectorAll('details.quiet .merged').length])(document.querySelector('#prs .mergedlist'))"""),
+            getComputedStyle(l.querySelector('.micon')).color, document.querySelectorAll('.band.quiet .merged').length])(document.querySelector('#prs .mergedlist'))"""),
                          [True, "Merged today 6", violet, 0], "last, its own list, not in Quiet")
         self.assertEqual(page.js("""[...document.querySelectorAll('#prs .mergedlist > .mrow')].map(r => [r.querySelector('.mrepo').textContent,
             r.querySelector('a.title').textContent, r.querySelector('a.title').target, r.querySelector('.mmeta').textContent.split(' · ').slice(0, 2).join(' · ')])"""),

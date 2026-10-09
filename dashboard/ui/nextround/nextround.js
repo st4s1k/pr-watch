@@ -7,8 +7,8 @@
 // them after your Approve or Review now counts and moves on. After the last: a "Nothing left" frame in place of the
 // bands, with the round's numbers and Back to the list. Choosing All or a repo's tab ends a round (My PRs keeps it).
 // The maintainer (2026-10-08) picked it from the layouts investigation, then "yes" to panel 2 of the mockup
-// layouts-picked. The page's esc, EXT_ICON (common.js), recency (ui/recency/), cardBar (ui/cardbar/) and approveButton
-// (ui/approve/).
+// layouts-picked. The page's esc, EXT_ICON (common.js), recency (ui/recency/), cardBar (ui/cardbar/), approveButton
+// (ui/approve/) and cardFocus (ui/cardfocus/).
 const nextRound = (() => {
   const BANDS = {ready: "Ready for your approval", me: "Your turn"};   // the round's bands, in its order
   const DID = {approve: "approved", revnow: "reviewed"};             // a card's button (data-<name>) → what you did
@@ -25,6 +25,7 @@ const nextRound = (() => {
     return all.filter(o => o.key === first).concat(all.filter(o => o.key !== first));
   }
   const current = () => round && round.order[round.at];
+  const onCard = () => (current() || {}).key || "";   // "web#80": the card the round is on, its band kept open (ui/bandfold/)
 
   function update({tab, ready, me, wanted}) {           // at each draw of the bands, before the cards
     const bandOf = new Map();
@@ -33,7 +34,7 @@ const nextRound = (() => {
     drawn = {tab, bandOf};
     if (round && round.tab !== tab) round = null;
     if (ended && ended.tab !== tab) ended = null;
-    const linked = wanted && wanted.pr && !wanted.mine ? `${wanted.repo || wanted.name}#${wanted.pr}` : "";
+    const linked = cardFocus.key(wanted);
     if (wanted !== link) { link = wanted; if (linked) ended = null; }   // a new link: the end frame gives way to its card
     if (linked && !round && bandOf.has(linked)) offered = linked;
     if (!bandOf.has(offered)) offered = "";
@@ -137,5 +138,5 @@ const nextRound = (() => {
     "a Your turn card, the last": {place: {n: 5, total: 5, then: ""}, main: () => '<button class="linkbtn revnow">Review now</button>'},
     "the end": {end: {total: 5, approved: 2, reviewed: 1, skipped: 2, staying: 2, stay: [BANDS.me]}},
     "the end, a skipped one in each band": {end: {total: 3, approved: 1, reviewed: 0, skipped: 2, staying: 2, stay: [BANDS.ready, BANDS.me]}},
-  }}), {update, bar, end, bind, refused, sample, endText});
+  }}), {update, bar, end, bind, refused, sample, endText, onCard});
 })();

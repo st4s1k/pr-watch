@@ -2034,15 +2034,17 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Lena", rows[0][1], "a text that names the author adds none")
         self.assertRegex(rows[1][1], r"^\d\d:\d\d · .+ · by James Okafor$")
         self.assertEqual(rows[1][2], "james")
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
-        page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 81) p.title = 'Move the footer under the fold and keep it there on every page'; })); render(); 0")
-        self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat, .card .pstate')].filter(t => t.scrollWidth > t.clientWidth"
-                                 " || t.getBoundingClientRect().right > t.closest('.card').getBoundingClientRect().right).length"), 0,
-                         "no title line runs off its row")
-        page.js("quietOpen = true; render(); 0")            # approved and drafts: api #203 by mia, #212 by james
+        page.js("bandFold.set('done', false); render(); 0")   # Quiet opened: approved and drafts, api #203 by mia, #212 by james
         self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row')].map(r => [r.querySelector('.title').textContent.includes('James') || r.querySelector('.title').textContent.includes('mia'),"
                                         " r.querySelector('.byline').textContent, r.querySelector('.byline').title])")),
                          [[False, "api #203 by mia", "mia"], [False, "api #212 by James Okafor", "james"]], "a quiet row names its repo and author under its title too")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 209) p.title = 'Move the footer under the fold and keep it there on every page'; })); render(); 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat, .card .pstate')].filter(t => t.scrollWidth > t.clientWidth"
+                                 " || t.getBoundingClientRect().right > t.closest('.card').getBoundingClientRect().right).length"), 0,
+                         "no title line runs off its row (Your turn keeps two lines on a phone)")
+        lines = page.js("[...document.querySelectorAll('#prs .onerow')].map(r => r.getBoundingClientRect().right <= r.closest('.band').getBoundingClientRect().right + 0.5)")
+        self.assertTrue(lines and all(lines), "a phone shows Author's turn and Quiet one line per PR, inside the band")
         self.assertEqual(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), True)
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
@@ -4292,14 +4294,15 @@ class Pages(unittest.TestCase):
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.filter(step => !step.settings).map(step => [step.title, step.menu || step.example ? tourHas(step) && 1 : tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [10, 16])
+        self.assertEqual([len(part) for part in steps], [10, 17])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page, nor its example")
         # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
         parts = ["#chip", "#everyBtn", "#powerBtn", "#runBtn", "#bellBtn", "#autoSw", "#everyMenu .pm-hours", "#tabs",
                  '[data-tab=":mine"]', "#needsYou .needsyou", "#logsBtn", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
-                 "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2", "#prs .roundnext"]
+                 "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2", "#prs .bandfold",
+                 "#prs .roundnext"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flat().flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
         self.assertEqual(page.js("TOUR.flat().filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
@@ -4322,11 +4325,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 13 of 13", "Tour, setup, Uninstall.", "Done", False, False])
         page.click("#tourMore")
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "More is on the page: Settings closes")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 16", "Notifications."])
-        for _ in range(15):
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 17", "Notifications."])
+        for _ in range(16):
             page.key("ArrowRight", 39)
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 16 of 16", "Support.", "Done", True])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 17 of 17", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 13 of 13", "Tour, setup, Uninstall."], "Back from More: the last essential, in Settings")
@@ -7519,9 +7522,10 @@ class Pages(unittest.TestCase):
         page.js(f"{go}('#api/215')")
         self.assertEqual(page.wait("document.querySelector('#pr-api-215.lit') && tab"), "api")
         self.assertTrue(page.js(in_view), "scrolled to")
-        page.js("state.repos.find(r => r.name === 'api').prs.find(p => p.number === 215).turn = 'done'; quietOpen = false;"
+        page.js("state.repos.find(r => r.name === 'api').prs.find(p => p.number === 215).turn = 'done'; bandFold.set('done', true);"
                 f" {go}('#api/215')")
-        self.assertTrue(page.wait("!!document.querySelector('details.quiet[open] #pr-api-215.lit')"), "its fold opens")
+        self.assertTrue(page.wait("!!document.querySelector('.band.quiet:not(.shut) #pr-api-215.card, .band.quiet:not(.shut) #pr-api-215.row')"
+                                  " && document.querySelector('#pr-api-215').classList.contains('lit')"), "its fold opens")
         self.assertFalse(page.js("state.repos.find(r => r.name === 'api').prs.some(p => p.number === 199)"), "not theirs")
         page.js(f"{go}('#api/199')")                       # one of yours, named as the review's notes name it
         self.assertEqual(page.wait("document.querySelector('#mine-api-199.lit') && tab"), ":mine", "on My PRs")

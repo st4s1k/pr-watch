@@ -346,3 +346,12 @@ test('a suite that hangs 50 min after 6 h asleep is stuck for its 50 min awake, 
   assert.ok(w.prompts[0].includes("the tests job's suite is stuck: it runs 50 min awake (usually 15 min)"))
   assert.ok(w.said.includes('watchdog: the tests job suite stuck 50 min (usually 15 min): a doctor session is on it'))
 })
+
+test('a release not checked out ends its run: the job waits to try again, no suite is stuck, no doctor', async () => {
+  const w = watchWorld({ alive: ['pr-watch-tests'], panes: { 'pr-watch-tests': ['100'] },
+    lines: [ago(500, 'tests v1.79.0: the full suite, beside the builds'), ago(485, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
+      ago(484, 'tests v1.79.0: passed'), ago(60, 'tests v1.80.0: the full suite, beside the builds'),
+      ago(48, "tests v1.80.0: no checkout, trying again: fatal: Unable to create 'x/index.lock': File exists.")] })
+  assert.equal(await lookOnce(w), false)
+  assert.deepEqual(w.tasks, [])
+})

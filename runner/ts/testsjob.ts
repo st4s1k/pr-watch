@@ -15,6 +15,8 @@ export function testsJobNext(old: TestsJobFile, step: TestsJobStep, tag: string,
   const at = isoSeconds(now)
   const next: TestsJobFile = { ...old, state: step === 'queued' ? 'failed' : step, at }
   if (tag) next.tag = tag
+  if (step === 'idle' && old.lastDone?.tag) next.tag = old.lastDone.tag   // idle shows the last suite that ended, not
+                                                    // one cut off mid-run
   if (step === 'running') Object.assign(next, { since: at, failed: [], queued: [] })
   if (detail) {
     if (step === 'failed' || step === 'queued') next[step] = [...(old[step] || []), detail]

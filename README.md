@@ -169,7 +169,9 @@ else patch): shipping never waits for tests. The tests job (tmux `pr-watch-tests
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
 are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
 item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;
-`runner/ts/bugitems.ts`). Its state, for the devboard:
+`runner/ts/bugitems.ts`). A release it cannot check out stays untested and is tried again at each look, said once
+("tests vX: no checkout, trying again: <what git said>"); an index.lock there that no git holds, older than 10 min, is
+removed and the checkout tried once more (`runner/ts/checkout.ts`). Its state, for the devboard:
 `state/tests-job.json` (written by `runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests`
 ends it. While `state/.test-later` exists the build prompt says to write tests and run none.
 The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):
@@ -195,8 +197,9 @@ rule, no window, no app, no `open`, no osascript, never /tmp, and `runner/screen
 with `--settings`, refuses a Bash or Monitor command that names NSWindow or NSApplication, or runs open or osascript); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
 `park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go; `parsefile.mjs`: one
 parse, 60 s at most); the tests job
-(`testsloop.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees the runner's
-folders); the errors loop (`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the
+(`testsloop.ts`, `checkout.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees
+the runner's folders; `gitlock.mjs`: an index.lock's age and whether a git holds it, by lsof); the errors loop
+(`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the
 fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tests job and the errors loop say it once
 and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
 said ("stopping: the loop failed in node (<its error>)"), so a half-built item never builds twice. The item being

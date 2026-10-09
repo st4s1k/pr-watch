@@ -4,7 +4,9 @@
 // min", or "(N min): failed <classes>- rerunning N alone", the failed tests as "    FAIL <test>: <error>", "  rerun
 // passed: flakes under load" with "  flaky <test>: ..." or "  rerun failed too"), then "tests vX: passed", or per
 // failing test "  tests vX: <test>: place N of M: ..." (queued as an S · bug item) or "  tests vX: <test> already
-// queued". The builds' own lines interleave with them; parse() names the job's, so the items' history reads apart.
+// queued", or "tests vX: failed; vY is out already: ..." (vY's run queues them). "tests vX: no checkout, trying
+// again: ..." comes with no run of its own: it ends one left open (a job killed mid-suite), since none runs then. The
+// builds' own lines interleave with them; parse() names the job's, so the items' history reads apart.
 import type { TestsJob } from '../model.ts'
 import { testsJobFile } from '../statefiles.ts'
 import { shortTest } from '../text.ts'
@@ -12,6 +14,9 @@ import { hm, iso, plusMinutes, stamp, when } from './clock.ts'
 
 const START = /^tests (v\S+): the full suite/
 const PASSED = /^tests (v\S+): passed/
+const FAILED = /^tests (v\S+): failed/            // a newer release queues its failures
+const NO_CHECKOUT = /^tests (v\S+): no checkout/
+const OWN = /^tests v\S+: /                       // the job's other lines (a stale index.lock removed)
 const BUG = /^  tests (v\S+): (.*)/
 const SUITE = /^  (suite|quick checks) (\w{7})/
 const FAIL = /^    (FAIL|ERROR) ([\w.]+): (.*)/
@@ -42,6 +47,21 @@ export function parse(log: string[]): { runs: JobRun[]; job: Set<number> } {
     if ((m = PASSED.exec(text))) {
       job.add(i)
       if (run && run.tag === m[1]) Object.assign(run, { state: 'passed', end: stamp(l), open: false })
+      return
+    }
+    if ((m = FAILED.exec(text))) {
+      job.add(i)
+      if (run && run.tag === m[1]) Object.assign(run, { state: 'failed', end: run.end ?? stamp(l), open: false })
+      return
+    }
+    if (NO_CHECKOUT.test(text)) {
+      job.add(i)
+      if (run?.open) Object.assign(run, { state: run.state === 'running' ? 'idle' : run.state, end: run.end ?? stamp(l),
+        open: false })
+      return
+    }
+    if (OWN.test(text)) {
+      job.add(i)
       return
     }
     if ((m = BUG.exec(text))) {

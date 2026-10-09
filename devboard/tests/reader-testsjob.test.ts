@@ -1,5 +1,5 @@
 // The reader's tests job, from state files and log lines made up here: its runs apart from the items' lines, running,
-// passed, idle, failed with what it queued, the log alone, and off.
+// passed, idle, failed with what it queued, the lines that end a run with no bug line, the log alone, and off.
 import { expect, test } from 'claude-code/testing'
 import { block, parse, suiteMinutes, words } from '../hooks/reader/testsjob.ts'
 
@@ -44,6 +44,19 @@ test("the job's lines are named apart from the items', even when they interleave
   const { runs, job } = parse(log)
   expect(log.filter((_, i) => !job.has(i))).toEqual(ITEMS)                          // the item's old suite stays an item's
   expect(runs.map((r) => [r.tag, r.state, r.minutes, r.tests])).toEqual([['v1.77.0', 'passed', 38, 1190]])
+})
+
+test('"no checkout" ends a run left open, "failed; vY is out" its own: neither runs a suite after', () => {
+  const killed = ['2026-10-09 04:30 tests v1.126.0: the full suite, beside the builds',
+    "2026-10-09 05:21 tests v1.126.0: no checkout, trying again: fatal: Unable to create 'x/index.lock': File exists.",
+    '2026-10-09 05:40 tests v1.126.0: removed an index.lock of 53 min in ../pr-watch-test that no git held']
+  const one = parse([...ITEMS, ...killed])
+  expect(one.runs.map((r) => [r.tag, r.state, r.open, r.end?.getHours()])).toEqual([['v1.126.0', 'idle', false, 5]])
+  expect([...one.job].map((i) => [...ITEMS, ...killed][i])).toEqual(killed)
+  const newer = [...FAILED.slice(0, 6), '2026-10-06 02:05 tests v1.77.1: failed; v1.77.2 is out already: its run queues what still fails']
+  const two = parse(newer)
+  expect(two.runs.map((r) => [r.tag, r.state, r.open])).toEqual([['v1.77.1', 'failed', false]])
+  expect(two.job.size).toBe(newer.length)
 })
 
 test('a failed run has its tests, their errors, what it queued and what was queued already', () => {

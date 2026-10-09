@@ -1,9 +1,10 @@
 """The tests job: run-queue.sh tests runs the job by node (runner/ts/testsloop.ts, suite.ts, the real
 world in testsworld.mjs) with git and a fake tests/run.sh: a new release tag tested in ../pr-watch-test and passed, a
 failure that fails alone too queued as a bug item, a flake, the queue.log lines as the board reads them, tests-job.json
-and .tested-tag, the quick checks of a release that changes only text, Stop pressed during a run, the runner's folders
-kept from tests/run.sh, a part that fails in node said once, no node said. The parts themselves, on a made-up world:
-runner/ts/tests/suite.test.mjs and testsloop.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the
+and .tested-tag, the quick checks of a release that changes only text, a stale index.lock in ../pr-watch-test removed
+before the checkout, Stop pressed during a run, the runner's folders kept from tests/run.sh, a part that fails in node
+said once, no node said. The parts themselves, on a made-up world:
+runner/ts/tests/suite.test.mjs, checkout.test.mjs and testsloop.test.mjs; the lock read for real: gitlock.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the
 live state/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -11,6 +12,7 @@ live state/.
 import json
 import os
 import re
+import time
 import unittest
 
 from test_toolsrunner import Home, git, write
@@ -124,6 +126,18 @@ class TestsJob(Home):
         self.run_job()
         self.assertEqual(self.runs(), ["TEST_JOBS=4 T= LOG= TEST= args=test_decisions test_install"])
         self.assertRegex(self.log(), SAID + rf"  quick checks {self.sha[:7]} \(text only\): ALL CHECKS PASSED \(quick\)\n")
+
+    def test_a_stale_index_lock_no_git_holds_is_removed_and_the_release_is_tested(self):
+        lock = os.path.join(self.test, git(self.test, "rev-parse", "--git-path", "index.lock"))   # in pr-watch/.git
+        write(lock, "")
+        old = time.time() - 34 * 60
+        os.utime(lock, (old, old))
+        self.run_job()
+        self.assertRegex(self.log(), SAID + r"tests v1\.2\.0: removed an index\.lock of 34 min in \.\./pr-watch-test that no "
+                         r"git held\n" + SAID[4:] + r"tests v1\.2\.0: the full suite, beside the builds\n")
+        self.assertFalse(os.path.exists(lock))
+        self.assertEqual(read(os.path.join(self.t, "state", ".tested-tag")), "v1.2.0\n")
+        self.assertEqual(self.job()["lastDone"]["state"], "passed")
 
     def test_a_part_that_fails_in_node_is_said_once_and_stop_still_ends_the_job(self):
         write(os.path.join(self.t, "state", "STOPPED"), "2026-10-07T18:02:00 now\n")

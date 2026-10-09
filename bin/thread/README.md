@@ -23,7 +23,7 @@ nothing to watch.
 | `due`, `given`, `claim`, `release`, `went` | what goes to each side and how far it went; one run at a time; an answer gone to the session that asked, not given again |
 | `asked_again`, `ended_by_you` | when the questions a closed window of the review owed went to it again; when you ended a window that owed one (`bin/reviewowes.py`) |
 | `told`, `unanswered` | the findings told to your session, and the ones it has not answered yet |
-| `reviewed` | a review's new findings: an id used again drops the earlier finding's telling and answer, and the replies before it wait for nothing on the new one |
+| `reviewed` | a review's new findings: an id used again drops the earlier finding's telling and answer; the replies before it wait for nothing on the new one and do not show under it |
 | `answer`, `answers_of`, `owed`, `check_id` | your session's ack or not-mine per item; the items told it has not answered any way |
 | `nobody`, `seen_in`, `drop` | why nobody took your session's messages; the folders your session sits in; a merged PR's threads gone |
 

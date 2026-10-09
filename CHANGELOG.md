@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.136.1 · 2026-10-09
 
 ### Every list on the page opens PR Watch's own list, as wide as its widest choice
 - **Changed** The Errors, Logs and Activity filters, the lists in Settings and Model per review now open PR Watch's

@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A live pulse page for a second screen
+- **Added** A **Pulse** link in the header opens a live page with no buttons, at `#pulse`. Keep it open on a second
+  screen.
+- **Added** On top, what moved since you last opened the dashboard on this Mac: "Since 09:10 3 new · 5 pushed · 1 went
+  red". A click on a word lists its PRs. Before your first visit of the day, it counts from your working hours' start.
+- **Added** Left, every move of today, newest first: "api #312 approved by you · 17:31". Right, one line per repo with
+  main's CI, "main red since 14:02 · 4 open · 1 red", and the 3 PRs waiting longest.
+- **Added** A click on a line opens its card in the dashboard. On a phone the parts stack in one column. The tour
+  and `docs/using/pulse` describe it.
+
 ## v1.124.1 · 2026-10-09
 
 ### Old replies no longer wait on a review's new findings with the same id

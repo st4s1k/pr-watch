@@ -30,6 +30,7 @@
 #     cards.png               the PR column alone, with background reviews on: Go first, Queued, the pills
 #     review-queue.png        the Review queue alone: a Review now, a new PR, your own in private
 #     phone.png               390x844    the dashboard on a phone
+#     pulse.png               1240 wide, as tall as the page: the pulse page (#pulse), a day of moves since 08:30
 #     menu-bar-panel.png      300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
 #                                        and the Your turn rows
 #     menu-bar-panel-states.png  1100 wide: every state of the panel on one sheet, numbered, with a caption each:
@@ -118,6 +119,8 @@ SEEN = AT + timedelta(seconds=20)                        # the page's clock: no 
 CHECK, NOW = (moment.strftime("%Y-%m-%dT%H:%M:%SZ") for moment in (AT, SEEN))
 SHIFT = (14 * 60 + 30 - AT.hour * 60 - AT.minute + 720) % 1440 - 720   # minutes from UTC to where AT is 14:30
 ZONE = f"GMT{'-' if SHIFT < 0 else '+'}{abs(SHIFT) // 60:02d}:{abs(SHIFT) % 60:02d}"
+TZ = f"PIC{'+' if SHIFT < 0 else '-'}{abs(SHIFT) // 60:02d}:{abs(SHIFT) % 60:02d}"   # the same for the sandbox's
+                                                         # Python (POSIX counts hours west): the pulse page's times
 THEME = "springnight"                                     # the pictures' theme: a dark one
 RELEASED = "2026-09-22T10:00:00Z"                        # the next release's date
 STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
@@ -156,7 +159,7 @@ try:
     for name, text in (("VERSION", version), ("UPSTREAM", "github.com/acme/pr-watch")):
         with open(os.path.join(inside, name), "w") as file:
             file.write(text + "\n")
-    env = {"PR_WATCH_CONFIG": "", "FAKE_LAUNCHCTL_NO_RUN": "1", "PR_WATCH_NOW": NOW}   # the app's config and state
+    env = {"PR_WATCH_CONFIG": "", "FAKE_LAUNCHCTL_NO_RUN": "1", "PR_WATCH_NOW": NOW, "TZ": TZ}   # the app's config and state
 
     def run(*command, timeout=120):
         done = box.run(list(command), env=env, cwd=inside, timeout=timeout)
@@ -274,6 +277,11 @@ try:
         json.dump(config, file, indent=2)
     shutil.copytree(box.state, os.path.join(support, "state"), dirs_exist_ok=True)
     run(os.path.join(inside, "install.sh"), "--no-wait")
+    for full, conclusion, back in (("acme/api", "success", 60), ("acme/web", "failure", 28)):   # main's own CI, for the
+        done = (AT - timedelta(minutes=back)).strftime("%Y-%m-%dT%H:%M:%SZ")       # pulse page: web red since 14:02
+        box.repo(full, lambda data, conclusion=conclusion, done=done, full=full: data.setdefault("check_runs", {}).update(main=[{
+            "name": "build", "status": "completed", "conclusion": conclusion, "head_sha": data["main_sha"],
+            "details_url": f"https://github.com/{full}/actions/runs/1", "started_at": done, "completed_at": done}]))
     run(PY, "bin/pr-watchd.py")
     settle()
     proc, base, token = box.start_server(env=env, repo=inside)
@@ -431,6 +439,22 @@ try:
         shot("cards", 1240, None, queued, header=False, clip=part("#prs"))
         shot("review-queue", 1240, None, queued, header=False, clip=part("#lineBox"))
         shot("phone", 390, 844, cards)
+
+        # the pulse page: a day of moves in pulse.log, since a visit at 08:30 (AT is 14:30 on the pictures' clock)
+        moves = [(18, "api", 209, "pushed", "james", None), (31, "web", 80, "approved", "octo-reviewer", None),
+                 (52, "api", 214, "red", None, "test"), (145, "api", 215, "new", "lena", None),
+                 (180, "web", 81, "reviewed", "octo-reviewer", None), (280, "api", 203, "merged", "mia", None),
+                 (349, "web", 77, "pushed", "lena", None)]
+        with open(os.path.join(support, "state", "pulse.log"), "w") as file:
+            for back, repo, number, kind, who, check in reversed(moves):
+                file.write(json.dumps({"at": (AT - timedelta(minutes=back)).strftime("%Y-%m-%dT%H:%M:%SZ"), "repo": repo,
+                                       "pr": number, "kind": kind, "who": who, "mine": False, "check": check}) + "\n")
+        os.makedirs(os.path.join(support, "state", "pulse"), exist_ok=True)
+        with open(os.path.join(support, "state", "pulse", "visit.json"), "w") as file:
+            json.dump({"at": (AT - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")}, file)
+        fresh(f"{url}&theme={THEME}#pulse")
+        shot("pulse", 1240, None, "document.querySelectorAll('#pulsePage [data-part=today] .ps-ev').length === 7",
+             header=False)
 
         # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it
         panel_tall = "document.getElementById('page').offsetHeight"      # the height the page gives the app's panel

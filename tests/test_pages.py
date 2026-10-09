@@ -29,7 +29,8 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
 import pngread  # noqa: E402
 import prwatch  # noqa: E402
-from sandbox import Sandbox, local_zone, set_clock  # noqa: E402
+from sandbox import Sandbox, set_clock  # noqa: E402
+from zone import local_zone  # noqa: E402
 
 CSS = os.path.join(REPO, "dashboard", "common.css")
 TOKENS = os.path.join(REPO, "dashboard", "ui", "tokens.css")   # every theme's colours
@@ -6626,7 +6627,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(scroll, 0, f"sideways scroll at {width} px")
         return height, rows
 
-    RIGHT = ["updBtn", "versionBtn", "coffeeBtn", "themepick", "bellBox", "gearBtn"]
+    RIGHT = ["pulseLink", "updBtn", "versionBtn", "coffeeBtn", "themepick", "bellBox", "gearBtn"]
 
     def two_rows(self, page):
         """At 700 px with the Update button shown the header is two rows, even with every button's icon alone: the

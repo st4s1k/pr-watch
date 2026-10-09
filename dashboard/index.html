@@ -681,7 +681,7 @@ const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #logs/<tab>, #sessions, #update, #whatsnew
-  if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall", "tour"].includes(h)
+  if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall", "tour", "pulse"].includes(h)
       || h.startsWith("settings/") || h.startsWith("logs/")) return null;
   if (h === "my-prs") return {name: MINE_TAB, pr: null, terminal: false};
   if (h.startsWith("my-prs/")) {                        // #my-prs/api/199: your own PR's card (the review line's links)
@@ -1607,7 +1607,7 @@ async function load() {
   if (uninstalling) return;                            // the uninstall stops the server: nothing to read
   const seen = acted, asked = Date.now(), nth = ++readNo;   // a press or later read drawn meanwhile: this answer is older
   try {
-    const answer = await fetch("/api/status" + Q, {cache: "no-store"});
+    const answer = await fetch("/api/status" + Q + pulsePage.ask(), {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
     const data = await answer.json(); serverDown = false; lastOk = Date.now();
     if (themeFollow(data.ui, asked)) renderThemePickers();      // chosen in another page (the panel, the phone)
@@ -1627,11 +1627,10 @@ async function load() {
     noteVersion();
     if (state.update && state.update.installing && !installWatch) installWatch = setTimeout(() => { installWatch = 0; load(); }, 2000);
     if (errorsOpen()) { loadErrors(); healthCheck.load(); }
-    logSheet.refresh();                                 // its Activity tab reads again with the page
+    logSheet.refresh(); pulsePage.refresh(state);       // with the page: Activity's tab reads again, the pulse page redraws
   } catch (failure) {
     panelOpened = 0;                                   // an answer too: the page says it lost its server
-    if (!serverDown) downSince = Date.now();
-    serverDown = true;
+    if (!serverDown) { serverDown = true; downSince = Date.now(); }
     if (!downRetry) downRetry = setTimeout(() => {       // back up in 2 s, not 10
       downRetry = 0;
       if (!busy && !dialogBusy && !runBusy && !asleep()) load();
@@ -1654,7 +1653,7 @@ let installWatch = 0;                                   // an update installs: r
 let versionNoted = false;                               // this page compared its version with the one seen before
 function noteVersion() {                                // after an update, What's new once, in the page the update brought
   const u = state.update || {};
-  if (versionNoted || PANEL || !u.version || u.installing || document.hidden) return;   // a hidden window: on its next open
+  if (versionNoted || PANEL || pulsePage.on() || !u.version || u.installing || document.hidden) return;   // a hidden window: on its next open
   if ($("toast").className === "toast show bad") return;   // an error stays until closed: after it
   const before = state.whatsNewSeen;                    // ui.json's, the same on every port (whatsnew.py last_seen)
   if (!before || before === u.version) { versionNoted = true; return; }   // nothing seen and no update since: nothing
@@ -1700,7 +1699,7 @@ function toastNotices() {                               // one announced since: 
   const list = state.notices || [], key = n => `${n.id} ${n.notice} ${n.at}`;
   const fresh = noticesSeen ? list.filter(n => !noticesSeen.has(key(n))) : [];
   noticesSeen = new Set(list.map(key));                 // the server sends the last 15 minutes' only
-  if (!fresh.length) return;
+  if (!fresh.length || pulsePage.on()) return;          // the pulse page shows none: it has no buttons
   toast(fresh[fresh.length - 1].text + (fresh.length > 1 ? ` (+${fresh.length - 1} more in Errors)` : ""),
     fresh.some(n => n.notice !== "recovered"));
 }
@@ -2301,7 +2300,7 @@ whileShown(() => {                                    // keep the ages and the c
   });
 }, 1000);
 // ---------- the server's events: a kind with a slice patches it, others read ----------
-const HEARD = {
+const HEARD = {pulse: event => { if (pulsePage.on()) readSoon(event); },   // pulse.log, a visit: only the pulse page reads
   session: live => {
     if (live.running.join() !== ((state.background || {}).running || []).join()) return readSoon();
     const facts = lock => JSON.stringify(Object.assign({}, lock, {age: 0, state: ""}));
@@ -3706,6 +3705,7 @@ const TOUR = [[
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it. Each time one happened is in the Logs sheet, under Errors."},
   {at: "#activityBtn", title: "Activity.", text: "The Logs sheet at its Activity tab: everything pr-watch did under your name, review passes, updates, settings changes; ‹ and › page through it. On top, the numbers of the week per kind of session and model."},
   {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, its model, why it ended and what it used, live first; ‹ and › page through it. A rogue one is red: End it closes it."},
+  {at: "#pulseLink", title: "Pulse page.", text: "A live, view-only page for a second screen: today's moves, each repo, who waits."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs and installs the moment it ends; Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what it changed, and Earlier releases the ones before; after an update it opens by itself with every release since you last looked. An update's row in Recent opens its release."},
   {at: "#themeBtn", title: "Themes.", text: "One row per theme family, with the modes it has: Light, Dark, Auto. Auto follows your Mac. Your pick is kept: the app, the panel and the phone show it, also after a restart."},

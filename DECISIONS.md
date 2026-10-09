@@ -2148,3 +2148,17 @@ shipped is in `CHANGELOG.md`.
   checks until main is green. The pulse writes "main went red" and "main green again" to pulse.log.
   Why: the maintainer chose the pulse page with main's CI (2026-10-08: "B, I want main's CI"), whose mockup said
   "one more GitHub read per repo per check".
+- **The pulse page is the dashboard at #pulse: live, view only, for a second screen.** Panel B of mockups/pulse. On
+  top, what moved since your last visit to the dashboard on this Mac, each word listing its moves; before the day's
+  first visit, since the working hours' start (midnight while they are off). Left, Today's moves, newest first.
+  Right, a line per repo with main's CI ("main red since 14:02 · 4 open · 1 red": a red PR takes the oldest wait's
+  place; your PRs count), then the 3 PRs with no move for the longest that wait on someone (your turn, ready, the
+  author's turn). No buttons: a click on a line opens its card in the dashboard's own window, named the same each
+  time. A visit is the dashboard opening or showing again on the Mac itself (`POST /api/pulse/visit`, Mac only);
+  never the panel, the pulse page, the phone, or the window the pulse page opens (`pr-watch-dashboard`). In the Mac
+  app both open in its one window, as its own pages do. The server writes every word (bin/pulse/pageview.py), only
+  for the read that asks (`/api/status?pulse=1`); pulse.log and a visit are the stream's "pulse" kind, which only
+  the pulse page reads. No read for 90 s says "not live". Narrow, the parts stack in one column. Its component and
+  styles load with every page: about 16 KB more (`dashboard_bytes` raised), as no page part loads apart yet.
+  Why: the maintainer picked panel B for a second screen (2026-10-08: "B, I want main's CI"), after round 3 of the
+  layouts investigation.

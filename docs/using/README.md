@@ -37,6 +37,8 @@ Each has its own page, with its picture:
   started, live or ended, and any rogue one.
 - [Logs](logs/README.md): one sheet with the tabs Events, Activity and Errors: what the watcher saw, what pr-watch
   did, every error as it happened.
+- [The pulse page](pulse/README.md): a live page for a second screen, what moved today, each repo's main, who waits
+  longest.
 - [The menu-bar panel](menu-bar-panel/README.md): the icon, its panel in every state, the plain menu.
 - [On your phone](phone/README.md): the dashboard on your phone, on the same Wi-Fi.
 - [Themes](themes/README.md): the theme families, each with Light, Dark or Auto, GitHub's own colours among them.

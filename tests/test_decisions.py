@@ -37,7 +37,7 @@ import refs  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
 import sidebyside  # noqa: E402
-from sandbox import local_zone  # noqa: E402
+from zone import local_zone  # noqa: E402
 
 ME = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "octo"}
 

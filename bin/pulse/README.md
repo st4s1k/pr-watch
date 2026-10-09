@@ -2,8 +2,9 @@
 
 A log of what moved, for the pulse page: at each check of the watcher, each move it finds since the last check is one
 line of `<state_dir>/pulse.log`. Moves: a PR new, pushed, reviewed, approved, merged or closed, its checks gone red,
-or green again after red; main's own CI gone red, or green again. Others' PRs and yours alike. Kept 14 days. Nothing on the page shows it yet: the pulse page
-will read it through `summary`.
+or green again after red; main's own CI gone red, or green again. Others' PRs and yours alike. Kept 14 days. The pulse
+page (the dashboard at `#pulse`, `dashboard/ui/pulse/`) shows it: this feature writes every word of that page
+(`page`), and keeps when you last looked at the dashboard (`seen`).
 
 A file of its own, not `events.log`: several parts read `events.log`, and no line here may start a review. A line's
 time is when a check saw the move, not when it happened on GitHub.
@@ -14,6 +15,9 @@ time is when a check saw the move, not when it happened on GitHub.
   (a pr-review lock and the old guard's hold are no review).
 - From the host: `check` (after each check of the watcher), `github.gh` (the read of a gone PR's fate), `report` /
   `recovered` (the Errors panel).
+- From the dashboard, for the page: its repos as `/api/status` gives them (each PR's `turn` and `activeAt`, main's
+  CI), your PRs' cards, the working hours (`working_hours()`) and when the last check ended; and a visit
+  (`POST /api/pulse/visit`, only from the Mac itself).
 - The cards the check wrote, `<state_dir>/dashboard-cards.json` (`bin/cardread.py`), with `verdicts` on each PR card,
   yours too: the cards' read keeps them with this feature's `verdicts`. And each repo's `mainCi`: main's own CI, read
   by `bin/mainci.py` (green, red, running; the failing check, since when).
@@ -22,10 +26,13 @@ time is when a check saw the move, not when it happened on GitHub.
 
 | Name | What it does |
 |---|---|
-| `register` | hooks `check` |
+| `register` | hooks `check`, and `routes` with its address `POST /api/pulse/visit` (`routes.py`) |
 | `verdicts(reviews, author)` | `{login: {"approved" or "reviewed": {commit, at}}}`: each person's latest review of each kind, the commit it was given on and when (`reviews.py`); the cards keep it with each PR |
 | `summary(state_dir, since, now)` | `{"counts": {kind: lines since since}, "today": [today's lines, newest first]}`; `since` None: since the day began |
-| `LOG`, `FOLDER` | its log's name and its folder in the state folder |
+| `page(config, repos, mine, hours, checked, now)` | the pulse page's words (`pageview.py`): the top line since the last visit, Today, a line per repo, Waiting longest |
+| `with_page(config, status)` | the dashboard's status read with the page's words as `pulse` (only a read with `pulse=1`) |
+| `seen(state_dir, now)` | the dashboard was looked at on this Mac (`visit.py`) |
+| `LOG`, `FOLDER`, `VISIT`, `LOCAL` | its log's name, its folder in the state folder, the visit's file in it, its Mac-only address |
 
 ## The files it owns
 
@@ -34,6 +41,9 @@ time is when a check saw the move, not when it happened on GitHub.
   red") and `main-green` ("main green again"), whose `pr` is none. `who`: the login that moved (the author for new
   and pushed, the reviewer, who merged or closed); none for red and green. `mine`: the PR is yours. `check`: the
   failing check's name, on red and main-red only. Lines older than 14 days go.
+- `<state_dir>/pulse/visit.json`: `{"at"}`, when the dashboard last opened or showed again on the Mac itself (never
+  the panel, the pulse page, the phone or the window the pulse page opens for its cards). The page counts from it; before the
+  day's first visit, from the working hours' start (from midnight while they are off).
 - `<state_dir>/pulse/seen.json`: what the last check saw, written whole: `{"<repo>": {"prs": {"<number>": {head,
   author, mine, ci, verdicts, and missedAt for one the list missed}}, "gone": {"<number>": the same and goneAt},
   "main": main's CI as last settled, "red" or "green", or none}}`.
@@ -69,3 +79,6 @@ It compares the cards this check wrote with `seen.json`:
 | `fate.py` | a gone PR's fate: merged, closed or still open |
 | `reviews.py` | who reviewed a PR (`verdicts`) |
 | `logfile.py` | `pulse.log`: its lines added, read, kept 14 days, and `summary` |
+| `pageview.py` | the pulse page's words, from the log's summary, the page's cards and the clock |
+| `visit.py` | the last visit to the dashboard, and where the page's counts start |
+| `routes.py` | its address on the dashboard: a visit |

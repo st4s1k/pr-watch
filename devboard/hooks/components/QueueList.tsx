@@ -1,7 +1,8 @@
 // A queue as a list card (Queue, Bugs, Tools): its counts in its title ("1 building · 29 waiting"), QUEUE_ROWS items at
 // a time from `top`; once a click selects it, the wheel and the keys move it, and so do its ▲ ▼. The item its runner
 // builds now is its first row: a spinner, its title in the running blue with a light along it, "building"; the rest
-// are numbered from 1
+// are numbered from 1. An item built in parts ends with them, grey: "5 parts · 1 shipped" (the maintainer, 2026-10-08:
+// "how am I supposed to know 1 queue item is 5 builds?")
 import type { QueueItem } from '../model.ts'
 import { clampTop, LISTS, QUEUE_ROWS, type ListKey } from '../lists.ts'
 import { cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
@@ -26,12 +27,18 @@ export function counts(items: QueueItem[]) {
 
 const BUILDING = 'building'
 
+// "5 parts · 1 shipped", "5 parts" before the first ships; "" for an item not built in parts
+export const partsNote = (i: QueueItem) =>
+  i.parts ? i.parts.total + ' parts' + (i.parts.shipped ? ' · ' + i.parts.shipped + ' shipped' : '') : ''
+
 function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number) {
-  const right: TextSeg = i.building ? { t: pad(BUILDING, kindW), c: 'permission' } : { ...kindSeg(i.size, i.kind), t: pad(i.size + ' · ' + i.kind, kindW) }
+  const kindSegment: TextSeg = i.building ? { t: pad(BUILDING, kindW), c: 'permission' } : { ...kindSeg(i.size, i.kind), t: pad(i.size + ' · ' + i.kind, kindW) }
+  const note = partsNote(i)
+  const right: TextSeg[] = note ? [{ t: note + '  ', d: true }, kindSegment] : [kindSegment]
   const lead: Seg[] = i.building ? [{ t: ' ' }, spinner('spin-' + list), { t: '  ' }] : [{ t: padStart(String(n), 2) + '  ', d: true }]
-  const text = cut(i.title, Math.max(1, iw - kindW - 2 - 4))
+  const text = cut(i.title, Math.max(1, iw - kindW - 2 - 4 - (note ? textWidth(note) + 2 : 0)))
   const name: Seg = i.building ? { key: 'shine-' + list, columns: textWidth(text), draw: { kind: 'shimmer', text, live: true } } : { t: i.title }
-  return <Line key={list + k} width={iw} segs={[...lead, name]} right={[right]} />
+  return <Line key={list + k} width={iw} segs={[...lead, name]} right={right} />
 }
 
 export function QueueList({ list, title, items, empty, width, top, selected, onScroll }: QueueListProps) {

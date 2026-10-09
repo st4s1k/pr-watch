@@ -5,11 +5,10 @@ import type { Ship } from '../model.ts'
 import { median, round, secondsBetween, stamp } from './clock.ts'
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
-import { after, newestRelease, plain, RELEASE, title } from './text.ts'
+import { after, escape, newestRelease, plain, RELEASE, title } from './text.ts'
 
 export const CHECKED = /  (\w{7}) (?:parses|does not parse)|  (?:suite|quick checks) (\w{7})/   // an item's check
 export const PUSHED = /  pushed (?!the queue)(\w+) to main/
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 
 // The middle length of the last 10 builds, in minutes: each start to its build session's READY

@@ -10,16 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
-   "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
-   four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
-   rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
-   rules, card-structure, panel, …), and builders run no tests, so test_native's check only fires after the release. DECISIONS "PR Watch feels like a
-   Mac app": the rest has the arrow. Expected: ship.py refuses an item whose diff adds `cursor: pointer` under
-   dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
-   `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
-
-2. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+1. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -35,7 +26,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-3. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
+2. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
    the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
    gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
    its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
@@ -64,7 +55,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
    card drops the last parts, never wraps.
 
-4. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+3. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
@@ -91,7 +82,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 
-5. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+4. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -541,3 +532,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   panel-states.py, board/progress.py, usage.py, and runner/park.py, queuefile.py and settings.py. They are now. A new
   test fails when a script that starts with #! is not executable, or when a prompt names a script that is missing or has
   no #! line. ship.py's own tests now run it by its path. Live at once for the next build; nothing to restart.
+- **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* c4d0d8f: ship.py now refuses a build that adds
+  `cursor: pointer` under PR Watch's dashboard/ folder, vendor/ aside. It names each line as file and line number,
+  writes nothing, and says it with the other refusals at once. A line the build takes out, or one the item before
+  committed, does not count. The build prompt's look step now says to leave a mockup's `cursor: pointer` out: a plain
+  control has the arrow, as in a Mac app. What ship.py and lookcheck.py read of a build now sits in runner/builddiff.py.
+  Tests: a changed, new or staged file with the hand is refused with its line; one without it ships. Live at the next
+  build session after the merge: prompt.md and ship.py are read as each session starts.

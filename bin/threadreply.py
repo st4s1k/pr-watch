@@ -18,7 +18,8 @@ of the PR's private review, also one a pass has since recorded fixed (its answer
 open one. The review may also name a teammate's comment pr-watch asked it to read (c<id>, fixed locally by your
 session: bin/teamcarry.py), its answer carried and not drawn on the card; your session's word on a comment goes with
 the comment command (bin/commentreport.py). Exit 1 and why when the PR or an id is not known, or the diff does not read
-or is empty, and for your side's session while a session Auto-fix started has the PR (bin/takeover.py: it is taken).
+or is empty, for your side's session while a session Auto-fix started has the PR (bin/takeover.py: it is taken), and
+for a PR merged or closed (bin/closedpr.py: your side's session is told where the ticket's open items are).
 """
 import os
 import sys
@@ -27,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import caller  # noqa: E402
+import closedpr  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
@@ -161,6 +163,7 @@ def main():
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
     sender = thread.REVIEW if os.environ.get("PR_WATCH_BACKGROUND") else thread.YOU
+    closedpr.refuse(config, repo, int(args[1]), others=sender == thread.YOU)
     session = caller.who() if sender == thread.YOU else None
     code, said = reply(config, repo["name"], int(args[1]), args[2], args[3], sender, diff=diff, session=session)
     print(said)

@@ -13,7 +13,8 @@ After not-mine nothing more about the PR goes to that session, PR Watch never pi
 asks you where the items go. The session is the one that runs the command (bin/caller.py), and the card names it;
 only the session PR Watch told, or the ticket's own, may answer (another claims the PR first); while a session
 Auto-fix started has the PR's ticket, another is told it is taken (bin/takeover.py). Exit 1 and why from a terminal,
-from another session, for an unknown PR or id, and for none or "all" when nothing is open.
+from another session, for an unknown PR or id, for none or "all" when nothing is open, and for a PR merged or closed
+(bin/closedpr.py: it says where the ticket's open items are).
 
 Why: the maintainer (2026-10-08), on a PR whose findings went to a session that said only in its own window that
 another session already had them and it would not act on them: PR Watch kept showing them told. Then (2026-10-09), a
@@ -27,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import caller  # noqa: E402
+import closedpr  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import owners  # noqa: E402
@@ -102,6 +104,7 @@ def main():
     why, said = ("", (args[3:] or [""])[0]) if word == thread.ACK else (args[3], (args[4:] or [""])[0])
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[1])
+    closedpr.refuse(config, repo, int(args[2]))
     code, printed = answer(config, repo["name"], int(args[2]), word, said, why, caller.who())
     print(printed)
     sys.exit(code)

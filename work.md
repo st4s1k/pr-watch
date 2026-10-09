@@ -35,6 +35,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ghostty? performance and UI", then, after the link test in IntelliJ and Terminal.app ("no links"), "ok" to
    queueing links and block bars.
 
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
+   *(M · feature)* Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
+   pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
+   and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
+   to Monday, from a new `usage.py --series`. Elsewhere the board stays as it is, never an empty picture box.
+   Spec: specs/board-ghostty.md (picture specs/board-ghostty.png).
+   Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that we use
+   ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
+   other terminal apps" (answer: they keep today's look).
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

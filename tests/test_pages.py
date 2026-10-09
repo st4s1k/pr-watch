@@ -4302,9 +4302,12 @@ class Pages(unittest.TestCase):
             with self.subTest(stop=title):                # a tooltip, not a manual
                 self.assertLessEqual(in_title, 4, "a title of up to 4 words")
                 self.assertLessEqual(in_text, 15, "one line of up to 15 words")
-        steps = page.js("TOUR.map(c => c.stops.filter(step => !step.settings).map(step => [step.title, step.menu || step.example ? tourHas(step) && 1 : tourTargets(step).length]))")
+        shown = ("c => c.stops.filter(step => !step.settings).map(step => [step.title, step.menu || step.example ? tourHas(step) && 1"
+                 " : tourTargets(step).length])")
+        steps = page.js(f"TOUR.map({shown})")
+        mine = page.js(f"(yours => {{ chooseTab(MINE_TAB); const there = ({shown})(TOUR[1]); chooseTab(yours); return there; }})(tab)")
         found = {}                                        # a stop of two places (the card's buttons: Your turn or Ready): one of them
-        for title, there in steps[0] + steps[1]:
+        for title, there in steps[0] + mine:              # My PRs' on its own tab, as the tour opens it
             found[title] = max(found.get(title, 0), there or 0)
         for title, there in found.items():
             if title not in ("Update.", "Support."):    # shown only with a new release, a support link
@@ -4315,7 +4318,8 @@ class Pages(unittest.TestCase):
                  '[data-tab=":mine"]', "#needsYou .needsyou", "#logsBtn", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
                  "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#pager", "#prs .band.me > .card", "#prs .band.me > h2",
                  "#prs .band.ready > h2", "#prs .band.reviewing > h2", "#prs .band.author > h2", "#prs .band.quiet:not(.skipped) > h2",
-                 "#prs .band.skipped > h2", "#prs .band.me .cardbar.inround", "#prs .band.ready .cardbar.inround", "#pulseLink", "#updBtn"]
+                 "#prs .band.skipped > h2", "#prs .band.me .cardbar.inround", "#prs .band.ready .cardbar.inround", "#pulseLink", "#updBtn",
+                 "#rebaseSw", "#prs .mineflow"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flatMap(c => c.stops).flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
         self.assertEqual(page.js("TOUR.flatMap(c => c.stops).filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
@@ -4335,12 +4339,14 @@ class Pages(unittest.TestCase):
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
         self.assertEqual(page.js(self.TOUR_NOW), [False, f"Main page · {n} of {n}", "Recent.", "Done", "Next: My PRs", False])
         page.click("#tourNextChapter")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["My PRs · 1 of 2", "My PRs."])
+        m = len(self.MINE_STOPS)
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"My PRs · 1 of {m}", "My PRs."])
         page.key("ArrowLeft", 37)
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"Main page · {n} of {n}", "Recent."], "Back from a chapter's first: the one before, at its end")
         page.click("#tourNextChapter")
-        page.click("#tourNext")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["My PRs · 2 of 2", "The flow.", "Done", "Next: Panels and menus"])
+        for _ in range(m - 1):
+            page.click("#tourNext")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], [f"My PRs · {m} of {m}", "Your merged PRs.", "Done", "Next: Panels and menus"])
         page.click("#tourNextChapter")                     # the hours' stop opens the check menu and lights them there
         self.assertEqual(page.js("[$('tourCount').textContent, $('tourTitle').textContent, $('everyMenu').hidden, (h => h.width > 0 && h.height > 0)(document.querySelector('#everyMenu .pm-hours').getBoundingClientRect())]"),
                          ["Panels and menus · 1 of 1", "Working hours.", False, True])
@@ -4377,7 +4383,7 @@ class Pages(unittest.TestCase):
                          [False, True, "main"], "Home: the first row; the arrows that walk a chapter do nothing here")
         page.key("ArrowDown", 40)
         page.key("Enter", 13)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["My PRs · 1 of 2", "My PRs."], "Enter starts the row's chapter")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"My PRs · 1 of {m}", "My PRs."], "Enter starts the row's chapter")
         for chapter, name, first in (("main", "Main page", "The title."), ("mine", "My PRs", "My PRs."),
                                      ("panels", "Panels and menus", "Working hours."), ("settings", "Settings", "Settings.")):
             page.js("startTour(); 0")                     # the menu again, from where the tour is
@@ -4444,7 +4450,8 @@ class Pages(unittest.TestCase):
                   " const onPage = !step.settings && !step.menu, x = onPage ? scrollX : 0, y = onPage ? scrollY : 0;"
                   " return {title: step.title, place: step.settings ? 'Settings: ' + step.settings : step.menu ? 'the interval menu' : 'the page',"
                   " left: Math.min(...lit.map(r => r.left)) + x, right: Math.max(...lit.map(r => r.right)) + x,"
-                  " top: Math.min(...lit.map(r => r.top)) + y, bottom: Math.max(...lit.map(r => r.bottom)) + y}; })()")
+                  " top: Math.min(...lit.map(r => r.top)) + y, bottom: Math.max(...lit.map(r => r.bottom)) + y,"
+                  " exampleTop: (ex => ex ? ex.getBoundingClientRect().top + y : null)(document.querySelector('.tourex'))}; })()")
 
     @staticmethod
     def reads_after(before, now):
@@ -4455,11 +4462,19 @@ class Pages(unittest.TestCase):
         same_row = now["top"] < before["bottom"] and before["top"] < now["bottom"]
         return now["left"] >= (before["left"] if same_row else before["right"]) - 1
 
+    @staticmethod
+    def takes_its_place(before, now):
+        """An example goes when the tour moves on: what follows may take its place, or come below where it began. The
+        same example drawn again in place (the next stop on it) is no move: its parts keep the reading order."""
+        return (before.get("exampleTop") is not None and now.get("exampleTop") != before["exampleTop"]
+                and now["top"] >= before["exampleTop"] - 1)
+
     def test_each_chapter_of_the_tour_walks_in_reading_order(self):
         """Item: "The tour runs in chapters, …". The maintainer: "it jumps around". Inside a chapter each stop's element
         is below the one before, or on its row to the right of it, or in a column to its right; a stop inside a panel
-        or a menu the tour opened counts in that one. Settings shows one section at a time, each its own place; the order
-        of Search, the Save bar and the foot is the Settings chapter's own item ("every setting gets a stop")."""
+        or a menu the tour opened counts in that one; an example goes when the tour moves on, and what follows may take
+        its place. Settings shows one section at a time, each its own place; the order of Search, the Save bar and the
+        foot is the Settings chapter's own item ("every setting gets a stop")."""
         self.assertTrue(self.reads_after({"left": 0, "right": 100, "top": 0, "bottom": 30}, {"left": 120, "right": 200, "top": 0, "bottom": 30}))
         self.assertTrue(self.reads_after({"left": 600, "right": 700, "top": 0, "bottom": 30}, {"left": 0, "right": 500, "top": 40, "bottom": 80}))
         self.assertTrue(self.reads_after({"left": 0, "right": 500, "top": 900, "bottom": 940}, {"left": 520, "right": 900, "top": 100, "bottom": 300}))
@@ -4476,7 +4491,7 @@ class Pages(unittest.TestCase):
                 now = page.js(self.TOUR_PLACE)
                 with self.subTest(chapter=chapter, stop=now["title"]):
                     if before and before["place"] == now["place"]:
-                        self.assertTrue(self.reads_after(before, now), (before, now))
+                        self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
                 before = now
             page.js("endTour(); 0")
         self.assertEqual(page.errors(), [])
@@ -4558,6 +4573,108 @@ class Pages(unittest.TestCase):
         phone.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
         self.assertEqual(phone.errors(), [])
+
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Its findings.", "Its steps.", "Auto-fix.", "Review now.",
+                  "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Its findings.", "Its steps.", "Auto-fix.", "Review now."]
+    MINE_PR = """(() => { const one = state.myPrs[0];
+        state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+          startsByItself: false, conflict: null, rebase: null, follows: null, calls: [], autoFix: {on: false},
+          past: {session: 's-1', at: '2026-10-07T10:00:00Z', reviewed: {title: '1 step done', did: [],
+            steps: [{name: 'Code', what: 'Reads every changed file at the PR head', state: 'done', actions: 3}]}},
+          review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py',
+            line: 1, problem: 'The retry never stops.', fix: 'for attempt in range(3):'}]}})]; render(); })(); 0"""
+
+    def walk_mine(self, page):
+        """Each shown stop of chapter 2: where it lights, what it lights, and the example it shows, if any."""
+        page.js("startTour('mine'); 0")
+        stops = []
+        for at in range(page.js("tourSteps.length")):
+            page.js(f"tourAt = {at}; showTourStep(); 0")
+            stop = page.js(self.TOUR_PLACE)
+            stop.update(page.js("(lit => ({parts: lit.map(e => e.className), example: lit.some(e => !!e.closest('.tourex')),"
+                                " said: $('tourEx').hidden ? null : $('tourEx').textContent}))(tourTargets(tourSteps[tourAt]))"))
+            stops.append(stop)
+        return stops
+
+    def test_the_my_prs_chapter_walks_a_pr_of_yours_from_top_to_bottom(self):
+        """Item: "The tour's My PRs chapter walks a PR of yours from top to bottom." The maintainer: "doesn't cover the
+        whole app". Chapter 2 opens the My PRs tab and walks it in reading order: the tab and its count, Auto-rebase,
+        the flow, one row (its state sentence, who owns each open item), its findings, its steps, its Auto-fix, Review
+        now, then your merged PRs. With no PR of yours an Example row with findings stands in. The tab you were on comes
+        back after Done, Skip or Escape, and while another chapter shows."""
+        page = self.page()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; chooseTab('api'); 0")   # no more reads: the PRs stay as set here
+        self.assertEqual(page.js("TOUR[1].stops.map(s => s.title)"), self.MINE_STOPS)
+        back = "[tab, location.hash, localStorage.getItem('prwatch.tab'), !!document.querySelector('#prs .band.mine')]"
+        last = "tourAt = tourSteps.length - 1; showTourStep(); 0"
+        leaves = {"Skip": lambda: page.click("#tourSkip"), "Escape": lambda: page.key("Escape", 27),
+                  "Done": lambda: (page.js(last), page.click("#tourNext")),
+                  "the next chapter": lambda: (page.js(last), page.click("#tourNextChapter")),
+                  "the chapter before": lambda: page.key("ArrowLeft", 37), "the menu of chapters": lambda: page.js("startTour(); 0")}
+        for leave, act in leaves.items():
+            page.js("startTour('mine'); 0")
+            with self.subTest(leave=leave):
+                self.assertEqual(page.js("[tab === MINE_TAB, location.hash, tourSteps.map(s => s.title)]"), [True, "#my-prs", self.MINE_STOPS])
+                act()
+                self.assertEqual(page.js(back), ["api", "#api", "api", False], "your tab back")
+                page.js("endTour(); 0")
+                self.assertEqual(page.js(back + ".concat(document.querySelectorAll('.tourex').length)"), ["api", "#api", "api", False, 0])
+        page.js("startTour('mine'); history.replaceState(null, '', location.pathname + location.search + '#settings');"
+                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu opens Settings meanwhile
+        page.wait("$('settings').classList.contains('open')")
+        self.assertEqual(page.js("[tab, location.hash, tourShown()]"), ["api", "#settings", False], "your tab back, the menu's address kept")
+        page.js("closeSettings(); chooseTab('api'); 0")
+        page.js("chooseTab(MINE_TAB); 0")                 # started on My PRs: it stays there
+        page.js("startTour('mine'); 0")
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[tab === MINE_TAB, location.hash]"), [True, "#my-prs"])
+        page.js("chooseTab('api'); 0")
+
+        page.js(self.MINE_PR)                             # a PR of yours with an open finding: every stop on it, no example
+        stops = self.walk_mine(page)
+        page.js("endTour(); 0")
+        self.assertEqual([s["title"] for s in stops], self.MINE_STOPS)
+        self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "real data wins")
+        parts = {s["title"]: s["parts"] for s in stops}
+        self.assertEqual(parts["A PR of yours."], ["top", "msay"], "its row and its sentence first")
+        self.assertEqual([p.split()[0] for p in parts["Its findings."]], ["fopen", "finding"])
+        self.assertEqual(parts["Its steps."], ["csfold"])
+        self.assertEqual(parts["Auto-fix."], ["fixslot"])
+        self.assertIn("revnow", parts["Review now."][0])
+        for before, now in zip(stops, stops[1:]):
+            with self.subTest(stop=now["title"]):
+                self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
+        self.assertEqual(page.js("tab"), "api")
+        page.js("state.myPrs[0].autoFix = null; render(); 0")   # Fix off: no Auto-fix on the card, so no stop, no example
+        stops = self.walk_mine(page)
+        page.js("endTour(); 0")
+        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t != "Auto-fix."])
+        self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "one card, never the example beside it")
+        for before, now in zip(stops, stops[1:]):
+            with self.subTest(stop=now["title"], fix=False):
+                self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
+
+        page.js("state.myPrs = []; render(); 0")          # none of yours: an Example row with findings in its place
+        stops = self.walk_mine(page)
+        self.assertEqual([s["title"] for s in stops], self.MINE_STOPS)
+        self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], self.CARD_STOPS)
+        self.assertEqual(stops[3]["said"], "An example: you have no open PR right now.")
+        for before, now in zip(stops, stops[1:]):
+            with self.subTest(stop=now["title"], none=True):
+                self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
+        page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR of yours.'); showTourStep(); 0")
+        self.assertEqual(page.js("(c => [c.inert, c.querySelector('.extag').textContent, c.querySelectorAll('.finding').length,"
+                                 " c.querySelectorAll('.ownerline').length, !!c.querySelector('.msay'), !!c.querySelector('.csfold'),"
+                                 " !!c.querySelector('.fixslot .switch'), !!c.querySelector('.revnow'),"
+                                 " getComputedStyle(document.querySelector('#prs .band.mine > .clear')).display])"
+                                 "(document.querySelector('#prs .band.mine > .minecard.open.tourex'))"),
+                         [True, "Example", 2, 2, True, True, True, True, "none"],
+                         "one row with findings, each with its owner, its steps, Auto-fix and Review now, in place of the empty line")
+        page.key("Escape", 27)
+        self.assertEqual(page.js(back + ".concat(document.querySelectorAll('.tourex').length)"), ["api", "#api", "api", False, 0])
+        self.assertEqual(page.errors(), [])
 
     def test_the_tour_card_never_covers_what_it_lights_on_a_phone(self):
         """At 320 px the card of a stop (My PRs.) can be taller than the room left above or below its tab once the

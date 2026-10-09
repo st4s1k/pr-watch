@@ -1742,7 +1742,12 @@ shipped is in `CHANGELOG.md`.
   text). A stop whose part is empty shows an Example, never a bare heading. Chapter 1 walks the header left to right,
   the tabs and the links (on the tabs' row, so after them, not last), then Your turn, one card and its buttons, each
   band and Merged today, then the side column; on a phone the same order. Each band has its stop; a band with no PR
-  shows an example band in its place (ui/tourexample/, bandFold.sample): dashboard_bytes raised. The first setup
+  shows an example band in its place (ui/tourexample/, bandFold.sample): dashboard_bytes raised. Chapter 2 opens
+  the My PRs tab (ui/tourtab/) and walks the tab, Auto-rebase and the flow, then one PR of yours from top to bottom:
+  its row and sentence, its findings with their owners, its steps, Auto-fix, Review now, then your merged PRs. They
+  all light the first opened card, and a part it lacks has no stop. With none opened, an Example row with findings
+  stands after your PRs (dashboard_bytes raised). Leaving the chapter gives your tab back. An example goes when the
+  tour moves on, so what follows may take its place. The first setup
   starts chapter 1; Settings' Take the tour and the app's menu open the menu of chapters (rows, no pills). A part only
   in Settings is named in the stop of what it serves; the Settings chapter starts at ⚙, then one stop per section with
   its key field lit, then Search and the Save bar: the tour opens and closes Settings and saves nothing. A new section
@@ -1750,7 +1755,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
   Then: "the walkthrough guide needs to do the same" (cover the settings). Then (2026-10-09): "it jumps around",
   "those are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits. Then
-  (2026-10-09): "doesn't show Your turn example item, should go over the whole main page".
+  (2026-10-09): "doesn't show Your turn example item, should go over the whole main page", and "go, queue them" to
+  "My PRs: a row, its steps, its findings, Review now, Auto-rebase and Fix".
 - **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
   give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
   dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour's My PRs chapter walks a PR of yours from top to bottom
+- **Changed** The tour's My PRs chapter now opens the My PRs tab and walks it from top to bottom. It starts with
+  the tab, Auto-rebase and the flow. Then it shows one PR of yours: its row, its findings and who owns each, its
+  steps, Auto-fix and Review now. Last come your merged PRs.
+- **Added** With no open PR of yours, the chapter shows an example PR with two findings, tagged Example.
+- **Changed** When the chapter ends, the tab you were on comes back. This also happens when you go to another
+  chapter.
+
 ## v1.128.0 · 2026-10-09
 
 ### The components page test passes again

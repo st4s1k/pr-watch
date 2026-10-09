@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.132.13 · 2026-10-09
 
 ### A rule's words open our own list, as wide as its widest choice
 - **Changed** In **Settings › Repos & rules**, each word of a rule opens a list of PR Watch's own, not the

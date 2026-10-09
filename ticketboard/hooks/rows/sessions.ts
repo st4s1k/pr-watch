@@ -5,7 +5,7 @@
 // is selected (a click in it) the wheel and the arrow keys a row (scroll.ts), as devboard's lists. With no conversation
 // going it is one line, until opened. Pure.
 import type { BoardData, Convos, Data, Msg, Session } from '../model.ts'
-import { ago, fit, heading, pad, spread, T, widthOf, type Row, type Seg } from './text.ts'
+import { ago, fit, heading, pad, plural, spread, T, widthOf, type Row, type Seg } from './text.ts'
 
 // The conversations and what the person does with them: whose are opened, whose box is open, its lines so far; the
 // first session shown, the ended ones unfolded, the card selected
@@ -79,6 +79,11 @@ export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>, ope
     rows.push({ key: 'sess-ended', segs: [T(' '), { btn: { key: 'sess-ended', label: (talk.showEnded ? '▾ ' : '▸ ') + ended.length + ' ended',
       press: 'sess-ended', plain: true, dim: true } }] })
   }
+  // Closed terminals' sessions, stuck exiting until their terminal app quits, are left off; one dim line says so (the
+  // maintainer, 2026-10-10: "need a button in ticketboard to clear sessions for terminals that were closed, or do it
+  // automatically"; pr-watch-dev: no button, the rule does it, one line says it)
+  const n = data.closed_terminals || 0
+  if (n) rows.push({ key: 'sess-closed', segs: [T(' '), T(fit(`${plural(n, 'closed terminal')} hidden: the terminal app keeps ${n === 1 ? 'it' : 'them'} until it quits`, w - 1), { d: true })] })
   return rows
 }
 

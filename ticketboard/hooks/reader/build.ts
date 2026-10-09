@@ -108,7 +108,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   const open = subs.flatMap((s) => s.prs.filter((p) => p.state === 'OPEN').map((p) => ({ ...p, key: s.key })))
   const pick = (p: (typeof open)[number]) => ({ number: p.number, url: p.url, status: p.status, key: p.key })
   const storyRepos = new Set([service, ...subs.flatMap((s) => (s.repo ? [basename(s.repo)] : []))])
-  const [sessions, me] = await listSessions(facts, ask.state, storyRepos)
+  const [sessions, me, closed] = await listSessions(facts, ask.state, storyRepos)
   const [stories, noStory] = await storyList(facts, at.tickets, service, head, storyKey, await facts.local(root), sessions)
   const now = new Date(await facts.nowMs())
   const data: BoardData = {
@@ -123,7 +123,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
     stack: await stack(facts, subs), next, waits: subs.filter((s) => s.waits).map((s) => s.key + ' waits for ' + s.waits).join('; '),
     attention: open.filter((p) => p.tone === 'red').sort((a, b) => severity(a.status) - severity(b.status) || a.number - b.number).map(pick),
     approved: open.filter((p) => p.status === 'approved').map(pick),
-    sessions, me, stories, no_story: noStory,
+    sessions, me, ...(closed ? { closed_terminals: closed } : {}), stories, no_story: noStory,
     jira: ask.jiraSeen === null ? null : await jiraCard(facts, storyKey, subsKeys, ask.jiraSeen, xmlUpdated(await facts.read(join(folder, storyKey + '.xml')))),
     slack: await slackLinks(facts, folder),
     buttons: { work: work ? at.workPath : '' },

@@ -9,7 +9,9 @@ and added the fault and the tmux click check to create-mod; it reports back only
 
 Done 2026-10-10: 0.30.0, a click on any card's heading folds the card, remembered for every session (the
 maintainer's ask for the dev board, brought by pr-watch-dev, which builds the same there). Checked with real mouse
-clicks in tmux. Nothing in progress: pick from Open.
+clicks in tmux. 0.31.0, the Sessions card shows only sessions that run (16 of 22 were dead, left by closed IntelliJ
+tabs), with repeated names told apart; one rule with pr-watch-dev, which fixes PR Watch's sessionlist.py and the dev
+board the same way. Nothing in progress: pick from Open.
 
 ## Open
 

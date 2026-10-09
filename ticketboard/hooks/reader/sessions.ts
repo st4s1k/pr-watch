@@ -3,13 +3,53 @@
 import type { Session, SlackLink, StoryRow } from '../model.ts'
 import type { Facts } from './facts.ts'
 import { has, readXml, storyIndex, type Tickets } from './tickets.ts'
-import { basename, CLOSED, escapeRe, isKey, join, keysIn, plain, pool, trimChars } from './words.ts'
+import { basename, CLOSED, escapeRe, isKey, join, keysIn, plain, pool, repoPart, trimChars } from './words.ts'
 
 type Me = { name: string; sessionId: string } | null
 
-// The other Claude sessions on this Mac, from Claude Code's session files: live ones only, not headless ones, not PR
-// Watch's own (named "review …", or in its state folder). Each with its repo, branch, busy or idle and since when;
-// this story's repos first, then the latest active. And this session's own name and id.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+// A process start as ps says it in the C locale ("Fri Oct  9 02:17:24 2026"), as ms read as UTC whatever its zone; null
+// when it is not one. Pure.
+export function psTime(text: unknown): number | null {
+  const m = /^\w{3} (\w{3}) (\d+) (\d+):(\d+):(\d+) (\d{4})$/.exec(String(text || '').trim().split(/\s+/).join(' '))
+  const mon = m ? MONTHS.indexOf(m[1]!) : -1
+  return m && mon >= 0 ? Date.UTC(Number(m[6]), mon, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) : null
+}
+
+// Whether a session file's process runs now (one rule with PR Watch's bin/health/sessionlist.py and the dev board,
+// agreed with pr-watch-dev 2026-10-10): it is there, not stuck exiting (ps's E: a closed IntelliJ terminal tab leaves
+// it so, never reaped, and kill -0 still answers: 16 of 22 on the Sessions card) nor a zombie, and it is the process
+// the file was written by. The file keeps its start in another zone (procStart, UTC), so two starts a whole number of
+// quarter hours apart, within a day, are one; a reused pid started at another time. Pure.
+export function runs(file: { procStart?: unknown }, proc: { start: string; stat: string } | undefined): boolean {
+  if (!proc || /E|^Z/.test(proc.stat)) return false
+  const kept = psTime(file.procStart)
+  const now = psTime(proc.start)
+  if (kept === null || now === null) return true
+  const apart = Math.abs(kept - now) / 1000
+  return apart % 900 === 0 && apart <= 26 * 3600
+}
+
+// Live sessions sharing a name get what tells them apart: their folder's part ("API-013 · billing"), and with the
+// folder shared too, when each opened ("API-013 · opened 02:17"). Pure, but for the clock's zone.
+export function told<T extends { name: string; cwd?: string; started?: number }>(list: T[]): T[] {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return list.map((s) => {
+    const same = list.filter((x) => x.name === s.name)
+    if (same.length < 2) return s
+    const folder = basename(s.cwd || '')
+    const folders = [...new Set(same.map((x) => basename(x.cwd || '')))]
+    const opened = new Date(s.started || 0)
+    const parts = [s.name, ...(folders.length > 1 ? [repoPart(folder, folders)] : []),
+      ...(same.filter((x) => basename(x.cwd || '') === folder).length > 1 ? [`opened ${two(opened.getHours())}:${two(opened.getMinutes())}`] : [])]
+    return { ...s, name: parts.join(' · ') }
+  })
+}
+
+// The other Claude sessions on this Mac, from Claude Code's session files: live ones only (runs()), not headless ones,
+// not PR Watch's own (named "review …", or in its state folder). Each with its repo, branch, busy or idle and since
+// when, a name that repeats told apart (told()); this story's repos first, then the latest active. And this session's
+// own name and id.
 export async function listSessions(facts: Facts, state: string, storyRepos: Set<string>): Promise<[Session[], Me]> {
   const dir = await facts.sessionsDir()
   const files = ((await facts.list(dir)) || []).filter((e) => !e.dir && e.name.endsWith('.json')).map((e) => e.name).sort()
@@ -17,16 +57,17 @@ export async function listSessions(facts: Facts, state: string, storyRepos: Set<
   const now = await facts.nowMs()
   let me: Me = null
   // The files first, then each folder's repo and branch, several at a time
-  const live: Record<string, any>[] = []                     // session files, read defensively
+  const read: Record<string, any>[] = []                     // session files, read defensively
   for (const f of files) {
-    let s: Record<string, any>
     try {
-      s = JSON.parse((await facts.read(join(dir, f))) || '')
+      const s = JSON.parse((await facts.read(join(dir, f))) || '')
+      if (s && Number.isInteger(s.pid)) read.push(s)
     } catch {
-      continue
+      // not a session file
     }
-    if (Number.isInteger(s.pid) && (await facts.alive(s.pid))) live.push(s)
   }
+  const procs = await facts.processes(read.map((s) => s.pid))
+  const live = read.filter((s) => runs(s, procs.get(s.pid)))
   const others: Record<string, any>[] = []
   for (const s of live) {
     const name: string = s.name || ''
@@ -40,18 +81,19 @@ export async function listSessions(facts: Facts, state: string, storyRepos: Set<
     const since = s.statusUpdatedAt || s.updatedAt || 0
     return { name: s.name || '', sessionId: s.sessionId || '', pid: s.pid, cwd: s.cwd || '', repo, branch, status: s.status || '',
       for_s: Math.max(0, Math.floor((now - since) / 1000)), socket: s.messagingSocketPath || '', started: s.startedAt || 0,
-      story: Boolean(repo) && [...storyRepos].some((r) => repo === r || r.endsWith('-' + repo) || repo.endsWith('-' + r)) }
+      updated: s.updatedAt || 0, story: Boolean(repo) && [...storyRepos].some((r) => repo === r || r.endsWith('-' + repo) || repo.endsWith('-' + r)) }
   })
   // A resumed session leaves its old file behind, sometimes with that process still alive: never this session under
-  // another pid, and one entry per session, the newest
+  // another pid, and one entry per session, the one updated last, else started last (as PR Watch's fresher())
   const mine = me?.sessionId
+  const later = (a: (typeof out)[number], b: (typeof out)[number]) => a.updated - b.updated || a.started - b.started
   const newest = new Map<string, (typeof out)[number]>()
   for (const e of out) {
     const n = newest.get(e.sessionId)
-    if (e.sessionId && e.sessionId !== mine && (!n || e.started > n.started)) newest.set(e.sessionId, e)
+    if (e.sessionId && e.sessionId !== mine && (!n || later(e, n) > 0)) newest.set(e.sessionId, e)
   }
-  const kept = out.filter((e) => !e.sessionId || (e.sessionId !== mine && newest.get(e.sessionId) === e))
-    .map(({ started: _, ...e }) => e)
+  const kept = told(out.filter((e) => !e.sessionId || (e.sessionId !== mine && newest.get(e.sessionId) === e)))
+    .map(({ started: _, updated: __, ...e }) => e)
   kept.sort((a, b) => Number(!a.story) - Number(!b.story) || (a.for_s || 0) - (b.for_s || 0))
   return [kept, me]
 }

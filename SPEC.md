@@ -82,6 +82,10 @@ and Jira cache in the temp folder).
   conversations into "▸ N ended". As devboard's lists: a click in it selects it (blue edge), then the wheel over it and
   the arrow and page keys move it; a click anywhere else (another card, a gap, a margin), another button or Escape lets
   it go.
+- A session is on the card only while it runs (0.31.0, one rule with PR Watch and the dev board): its process is
+  there, is not stuck exiting or a zombie, and started when its file says. One row per session id, the one updated
+  last. Two live sessions with one name are told apart by their folder ("API-013 · billing"), and in one folder by
+  when each opened ("API-023 · opened 02:17").
 - A PR of the story that the board saw open and then sees merged is told to the session's Claude, once, as the
   plugin's message: `PR #353 in acme-platform (ABC-101: …) is merged into main. ABC-103 waited for it.`
 - Runs only in interactive sessions whose folder has a branch with a ticket that has a story folder; anywhere else it

@@ -64,11 +64,12 @@ class FakeHands:
         self.meanwhile()
         return devhands.worktree_path(config, repo["name"], number)
 
-    def launch(self, config, repo, window, where, session_id, name, text, branch):
+    def launch(self, config, repo, window, where, session_id, name, text, limits, flags=()):
         self.refuse("launch")
         self.alive.add(window)
         self.launched.append({"window": window, "where": where, "session": session_id, "name": name, "text": text,
-                              "branch": branch})
+                              "branch": limits["branches"][0] if limits["branches"] else None, "limits": limits,
+                              "flags": list(flags)})
 
 
 class Setup(unittest.TestCase):
@@ -395,7 +396,7 @@ class Guard(unittest.TestCase):
                 mock.patch.object(devhands, "auth", return_value={}), \
                 mock.patch.object(background, "tmux", return_value=started) as tmux:
             devhands.Hands().launch(config, {"name": "api"}, "pr-watch+dev-api-199", where, "s1", "ABC-120 · Auto-fix",
-                                    "Fix the findings.", RETRY)
+                                    "Fix the findings.", devhands.pr_limits(config, where, RETRY))
         args = list(tmux.call_args.args)
         self.assertEqual(args[args.index("--permission-mode") + 1], "acceptEdits", "as a session you open")
         hooks = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"]

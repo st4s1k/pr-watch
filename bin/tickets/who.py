@@ -1,8 +1,8 @@
-"""Who is on a ticket: what keeps PR Watch from starting on it (first(); the row says it in view.py's words). Part 4
-leaves out its own session's branch and PR. The facts are {key: {kind: what}}: the dashboard gives your PR, your
-session, your WORK.md and a teammate's PR (`on`, dashboard/mytickets.py); this plugin adds your claims (claims.py)
-and the branches on origin (branches.py). A ticket's first kind of KINDS is the one that counts. A story's claim,
-session and WORK.md hold its subtasks too (FROM_STORY): a ticket is keyed by its story, and PR Watch starts one
+"""Who is on a ticket: what keeps PR Watch from starting on it (first(); the row says it in view.py's words). Resume
+leaves out its own session's branch and PR (start.py: skip). The facts are {key: {kind: what}}: the dashboard gives
+your PR, your session, your WORK.md and a teammate's PR (`on`, dashboard/mytickets.py); this plugin adds your claims
+(claims.py) and the branches on origin (branches.py). A ticket's first kind of KINDS is the one that counts. A story's
+claim, session and WORK.md hold its subtasks too (FROM_STORY): a ticket is keyed by its story, and PR Watch starts one
 session per story."""
 from __future__ import annotations
 
@@ -25,11 +25,11 @@ def facts(state_dir: str, theirs: dict) -> dict:
     return found
 
 
-def first(found: dict, key: str, story: str | None = None) -> tuple | None:
+def first(found: dict, key: str, story: str | None = None, skip: tuple = ()) -> tuple | None:
     """(kind, what, None) of the first kind of KINDS on the ticket, or (kind, what, story) when it is on its story
-    (FROM_STORY); None: nobody. story: a subtask's story (search.story()), else None."""
+    (FROM_STORY); None: nobody. story: a subtask's story (search.story()), else None; skip: kinds that do not count."""
     own, held = found.get(key) or {}, (found.get(story) or {}) if story and story != key else {}
-    for kind in KINDS:
+    for kind in (kind for kind in KINDS if kind not in skip):
         if kind in own:
             return kind, own[kind], None
         if kind in FROM_STORY and kind in held:

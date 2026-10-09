@@ -1,8 +1,8 @@
 # guard
 
 PR Watch's guard on its own Claude sessions. It is a PreToolUse hook in the `--settings` of each session PR Watch
-starts to work on code. Today that is the own fixer; from part 4 of "Start on a ticket", also the session that
-implements a ticket. The limits are a hook, not words in a prompt. Whatever a ticket, a finding or a comment says, the
+starts to work on code: the own fixer (`bin/devstart.py`) and the session on a ticket (Start on My tickets,
+`bin/ticketstart.py`). The limits are a hook, not words in a prompt. Whatever a ticket, a finding or a comment says, the
 session cannot do these, and a refused call tells it why:
 
 - Merge a PR: `gh pr merge`, `gh api`'s merge addresses and mutations, a GitHub tool (MCP) that merges.
@@ -29,7 +29,7 @@ cannot read, or fails on, is refused.
 
 | Name | What it does | Who calls it |
 |---|---|---|
-| `limits(folders, branches, keys, jira_site)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name | `bin/devhands.py` |
+| `limits(folders, branches, keys, jira_site)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name | `bin/devhands.py`, `bin/ticketstart.py` |
 | `settings(limits)` | the `--settings` JSON for the launch: one PreToolUse hook that runs `bin/sessionguard.py` with the limits | `bin/devhands.py` |
 | `check(call, limits, env)` | why one tool call is refused, `""` when it may run | `bin/sessionguard.py` |
 | `HOOK`, `MATCHER`, `GUARD` | the hook's path, the tools it guards, the start of every refusal | the tests |

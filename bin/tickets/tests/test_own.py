@@ -1,0 +1,105 @@
+"""The row while PR Watch's own session is on a ticket (own.py) and the row's one button (view.py): each state's words
+and tone, Build it on a plan that is ready, the draft PR as a link, Start or Resume on one that could not start or
+ended; Start on a To Do ticket nobody is on, none on one someone is on or not in To Do; a row that asks you first in
+its group. Pure words, and a temporary state folder for lines(); seconds."""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import files  # noqa: E402
+from tickets import own, starts, view, work  # noqa: E402
+
+NOW = datetime(2026, 10, 9, 12, 41, tzinfo=timezone.utc)
+STARTED = {"key": "ABC-8", "repo": "api", "why": "from the parent's PRs", "state": "started"}
+PLAN = {"criteria": [{"text": "a", "test": "T.a", "status": "done"}, {"text": "b", "test": None, "status": "planned"},
+                     {"text": "c", "test": "T.c", "status": "test written"}], "untested": None}
+PR = {"repo": "api", "number": 201, "draft": True}
+
+
+def said(record, step=None, question=None, plan=None, pr=None):
+    return own.line(record, {"step": step, "question": question, "plan": plan or PLAN}, pr)
+
+
+class Words(unittest.TestCase):
+
+    def test_each_state_in_the_order_the_session_goes(self):
+        about = "In api · from the parent's PRs"
+        cases = [
+            (said(dict(STARTED, state="starting")), ("running", "run", "Starting its session", about, None)),
+            (said(STARTED, "read"), ("running", "run", "Planning · reading the ticket", about, None)),
+            (said(STARTED, "plan"), ("running", "run", "Planning · writing the plan", about, None)),
+            (said(STARTED, "plan", "Voided only, or Cancelled too?"),
+             ("asks", "you", "Asks you: Voided only, or Cancelled too?", "Voided only, or Cancelled too?", None)),
+            (said(STARTED, "planned"), ("asks", "you", "Plan ready · 3 criteria", about,
+                                        {"label": "Build it", "act": "build", "primary": True})),
+            (said(dict(STARTED, build="t", held="waits for approval", tmux="pr-watch+dev-api-ABC-1"), "planned"),
+             ("asks", "you", "Approve Build it in its session",
+              "waits for approval · its window: pr-watch+dev-api-ABC-1", None)),
+            (said(dict(STARTED, build="t", moved="Moved to In Progress"), "planned"),
+             ("running", "run", "Building · starting", about + " · Moved to In Progress", None)),
+            (said(STARTED, "build"), ("running", "run", "Building · the change, 1 of 3 criteria", about, None)),
+            (said(STARTED, "test"), ("running", "run", "Building · tests, 1 of 3 criteria", about, None)),
+            (said(STARTED, "pr"), ("running", "run", "Building · opening the draft PR", about, None)),
+            (said(dict(STARTED, state="failed", error="Claude Code or tmux is not installed")),
+             ("stopped", "you", "Could not start: Claude Code or tmux is not installed",
+              "Claude Code or tmux is not installed", {"label": "Start", "act": "start", "primary": False})),
+            (said(dict(STARTED, state="ended", error="exited with status 1")),
+             ("stopped", "you", "Its session ended", "exited with status 1",
+              {"label": "Resume", "act": "start", "primary": False})),
+        ]
+        for got, (kind, tone, text, title, button) in cases:
+            self.assertEqual((got["kind"], got["tone"], got["text"], got.get("title"), got.get("button")),
+                             (kind, tone, text, title, button), text)
+
+    def test_the_draft_pr_is_a_link_to_its_card_and_says_tests_not_run_here(self):
+        got = said(STARTED, "pr", pr=PR)
+        self.assertEqual((got["kind"], got["tone"], got["text"], got["href"]),
+                         ("pr", "run", "Draft PR #201 · private review", "#my-prs/api/201"))
+        self.assertEqual(said(STARTED, "pr", pr=dict(PR, draft=False), plan=dict(PLAN, untested="no database"))["text"],
+                         "PR #201 · on My PRs · tests not run here", "marked ready")
+
+    def test_one_criterion_and_no_plan(self):
+        self.assertEqual(said(STARTED, "planned", plan={"criteria": PLAN["criteria"][:1]})["text"], "Plan ready · 1 criterion")
+        self.assertEqual(said(STARTED, "build", plan={"criteria": []})["text"], "Building · the change")
+
+    def test_lines_reads_each_start_with_its_steps_and_your_pr(self):
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11"), "ABC-9": {"state": "failed"}})
+        work.step(state, "ABC-11", "pr", NOW)
+        got = own.lines(state, {"ABC-11": {"pr": PR}})
+        self.assertEqual(list(got), ["ABC-11"], "keyed by the ticket it works on, not its story; one with no key: none")
+        self.assertEqual(got["ABC-11"]["text"], "Draft PR #201 · private review")
+
+
+def row(key, category="new", status="To Do"):
+    return {"key": key, "title": key, "url": "u", "status": status, "category": category, "type": "Story",
+            "subtask": False, "priority": "", "parent": None, "points": None, "sprint": None}
+
+
+class TheRowsButton(unittest.TestCase):
+
+    def test_start_on_a_to_do_ticket_nobody_is_on_and_the_sessions_button_otherwise(self):
+        rows = [row("ABC-1"), row("ABC-2"), row("ABC-3", "indeterminate", "In Progress"), row("ABC-4")]
+        mine = {"ABC-4": said(STARTED, "planned")}
+        got = view.view({"rows": rows}, True, {"ABC-2": {"claim": {"by": "a terminal", "at": "2026-10-09T11:52:00Z"}}},
+                        NOW, mine)
+        lines = {one["key"]: one for one in got["groups"][0]["rows"]}
+        self.assertEqual(lines["ABC-1"]["button"], {"label": "Start", "act": "start", "primary": False})
+        self.assertIsNone(lines["ABC-2"]["button"], "you claimed it")
+        self.assertIsNone(lines["ABC-3"]["button"], "not in To Do")
+        self.assertEqual((lines["ABC-4"]["button"]["label"], lines["ABC-4"]["now"]["text"], "button" in lines["ABC-4"]["now"]),
+                         ("Build it", "Plan ready · 3 criteria", False), "the session's button is the row's")
+        self.assertEqual([one["key"] for one in got["groups"][0]["rows"]], ["ABC-4", "ABC-1", "ABC-2", "ABC-3"],
+                         "it asks you: first")
+        self.assertEqual(view.view({"rows": rows}, False, {}, NOW, mine)["groups"], [], "no login: no rows")
+
+
+if __name__ == "__main__":
+    unittest.main()

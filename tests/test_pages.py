@@ -4127,7 +4127,8 @@ class Pages(unittest.TestCase):
         lists = sorted(key for key, rule in rules.items() if rule.get("choices"))   # a list: only its choices are typed
         self.assertEqual(lists, sorted(["review_level"] + [
             f"auto_review.models.{kind}.{field}" for kind in ("full", "recheck", "mine_first", "mine_recheck",
-                                                              "description", "conflict", "checks", "channel")
+                                                              "description", "conflict", "checks", "channel",
+                                                              "implementing")
             for field in ("model", "effort")]))
         rules = {key: rule for key, rule in rules.items() if key not in lists}
         both = """(async values => {
@@ -4199,7 +4200,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(rows, [["Full review of others' PRs", "opus", "default"], ["Recheck of others' PRs", "opus", "default"],
                                 ["Your first private review", "opus", "default"], ["Your private recheck", "sonnet", "default"],
                                 ["Description-only pass", "opus", "default"], ["Conflict pass", "gpt", "default"],
-                                ["Failing-check pass", "opus", "default"], ["Answering your session", "opus", "default"]])
+                                ["Failing-check pass", "opus", "default"], ["Answering your session", "opus", "default"],
+                                ["Implementing a ticket", "opus", "default"]])
         self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_model')).map(o => o.value + '=' + o.label)"),
                          ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
         self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_effort')).map(o => o.label)"),

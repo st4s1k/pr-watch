@@ -1,0 +1,201 @@
+"""PR Watch's own session on a ticket (bin/ticketstart.py, bin/devhands.py): a start Start kept is launched in a
+worktree of PR Watch's clone at origin's main, keyed by the story, named for it, with the pr-implement skill, the
+"Implementing a ticket" model and the guard (its worktree and the ticket's folder, a branch with the key, no Jira
+write); its first prompt says Start or Resume and whether Build it was said; a start that cannot be made is kept with
+why; its start and end are lines in sessions.log that its own check ends, never the review records'. No sandbox:
+temporary folders, fake hands for git and tmux (one test makes a real worktree of a local clone), the clock given."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import files  # noqa: E402
+from guard import api as guard  # noqa: E402
+import background  # noqa: E402
+import devhands  # noqa: E402
+import reviewmodels  # noqa: E402
+import sessionhistory  # noqa: E402
+import ticketstart  # noqa: E402
+from tickets import plan, starts, work  # noqa: E402
+
+T0 = datetime(2026, 10, 9, 9, 0, tzinfo=timezone.utc)
+HELD = {"key": "ABC-11", "title": "Void the bets", "repo": "api", "why": "from the parent's PRs", "state": "starting",
+        "at": "2026-10-09T08:59:00Z"}
+
+
+class FakeHands:
+    """devhands.Hands' steps, as said: `fail` names the step that is refused."""
+
+    def __init__(self, fail=None, why="no clone of api here: gh: repository not found"):
+        self.fail, self.why, self.launched, self.skills = fail, why, [], []
+
+    def refuse(self, step):
+        if self.fail == step:
+            raise devhands.Refused(self.why)
+
+    def ready(self, config, now, skill=devhands.SKILL):
+        self.skills.append(skill)
+        self.refuse("ready")
+
+    def at_main(self, config, repo, where):
+        self.refuse("worktree")
+        return where
+
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
+        self.refuse("launch")
+        self.launched.append({"window": window, "where": where, "session": session, "name": name, "text": text,
+                              "limits": limits, "flags": list(flags)})
+
+
+class Run(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.config = {"state_dir": os.path.join(self.tmp, "state"), "jira_site": "https://acme.atlassian.net",
+                       "auto_review": {"models": {"implementing": {"model": "sonnet", "effort": "high"}}},
+                       "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"}]}
+        os.makedirs(self.config["state_dir"])
+        self.hold(HELD)
+
+    def hold(self, record, story="ABC-1"):
+        files.write_json(starts.path(self.config["state_dir"]), {story: record})
+
+    def kept(self, story="ABC-1"):
+        return starts.kept(self.config["state_dir"])[story]
+
+    def log(self):
+        return sessionhistory.book(self.config)
+
+    def test_it_starts_in_a_worktree_at_main_keyed_by_the_story_with_its_model_and_the_guard(self):
+        hands = FakeHands()
+        self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (True, "started ABC-11's session"))
+        launched, where = hands.launched[0], os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-1")
+        folder = work.folder(self.config["state_dir"], "ABC-11")
+        self.assertEqual((launched["window"], launched["where"], launched["name"], hands.skills),
+                         ("pr-watch+dev-api-ABC-1", where, "ABC-1 · Implementing", ["pr-implement"]))
+        self.assertEqual(launched["flags"], ["--model", "sonnet", "--effort", "high"], "Settings' Implementing a ticket")
+        limits = launched["limits"]
+        self.assertEqual((limits["folders"][:2], limits["branches"], limits["keys"], limits["jira"]),
+                         ([where, folder], [], ["ABC-11"], "acme.atlassian.net"))
+        self.assertTrue(guard.check({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 5"}, "cwd": where}, limits))
+        self.assertEqual(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
+            "command": "git push -u origin HEAD:feature/ABC-11-void"}}, limits), "", "its own branch, the key in it")
+        self.assertTrue(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
+            "command": "git push origin HEAD:main"}}, limits), "main is never its")
+        self.assertTrue(os.path.isdir(folder))
+        kept = self.kept()
+        self.assertEqual((kept["state"], kept["session"], kept["tmux"], kept["where"], kept["kind"], kept["model"],
+                          kept["effort"]), ("started", launched["session"], launched["window"], where,
+                                            reviewmodels.IMPLEMENTING, "sonnet", "high"))
+        row = self.log()[-1]
+        self.assertEqual((row["tmux"], row["session"], row["kind"], row["model"], row["job"], row["ender"], row["endedAt"]),
+                         (launched["window"], launched["session"], "implementing", "sonnet", "implementing ABC-11",
+                          ticketstart.ENDER, None))
+
+    def test_its_first_prompt_names_the_ticket_the_repo_its_folders_and_the_skill(self):
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        text = hands.launched[0]["text"]
+        for said in ("implement ABC-11: Void the bets, a subtask of ABC-1", "pressed Start on My tickets",
+                     "api (from the parent's PRs)", "never the person's own checkout", "Follow the pr-implement skill",
+                     work.folder(self.config["state_dir"], "ABC-11"), ticketstart.PLAN_NOW):
+            self.assertIn(said, text)
+
+    def test_a_resume_goes_on_from_the_plan_and_says_build_it_was_said(self):
+        folder = work.folder(self.config["state_dir"], "ABC-11")
+        os.makedirs(folder)
+        files.write_text(os.path.join(folder, plan.FILE), "# ABC-11\n")
+        self.hold(dict(HELD, build="2026-10-09T08:00:00Z"))
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        text = hands.launched[0]["text"]
+        self.assertIn("pressed Resume", text)
+        self.assertIn(ticketstart.GO_ON + ticketstart.BUILT, text)
+        self.assertNotIn(ticketstart.PLAN_NOW, text)
+
+    def test_a_start_that_cannot_be_made_is_kept_with_why(self):
+        hands = FakeHands(fail="ready", why="the pr-implement skill is not installed")
+        self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands),
+                         (False, "the pr-implement skill is not installed"))
+        kept = self.kept()
+        self.assertEqual((kept["state"], kept["error"], kept["at"]),
+                         ("failed", "the pr-implement skill is not installed", "2026-10-09T09:00:00Z"))
+        self.assertEqual((hands.launched, self.log()), ([], []))
+        self.hold(dict(HELD, repo="gone"))
+        self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, FakeHands()), (False, "gone is no longer watched"))
+
+    def test_only_a_start_that_is_claimed(self):
+        self.hold(dict(HELD, state="started"))
+        hands = FakeHands()
+        self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (False, "not claimed"))
+        self.assertEqual(hands.launched, [])
+
+    def test_its_end_is_written_by_its_check_and_the_review_tidy_leaves_it(self):
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands())
+        books = [os.path.join(self.tmp, name) for name in ("sessions.json", "reopened.json")]
+        self.assertEqual(sessionhistory.tidy(self.config, T0, books), 0, "no review record holds it: its ender ends it")
+        self.assertEqual(sessionhistory.tidy(self.config, T0, books, how=lambda name: ""), 0, "its window runs")
+        record, gone = self.kept(), set()
+        with mock.patch.object(background, "server_of", return_value=background.SERVER), \
+                mock.patch.object(background, "dead", return_value=""), \
+                mock.patch.object(background, "kill", side_effect=gone.add):
+            self.assertEqual(ticketstart.ACTS.ended(self.config, record), "")
+        with mock.patch.object(background, "server_of", return_value=None), \
+                mock.patch.object(background, "kill", side_effect=gone.add):
+            self.assertEqual(ticketstart.ACTS.ended(self.config, record), "its window is gone")
+        self.assertEqual((gone, self.log()[-1]["why"]), ({record["tmux"]}, "its window is gone"))
+
+    def test_a_check_ends_it_when_its_window_is_gone_before_its_ender_looks(self):
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands())
+        books = [os.path.join(self.tmp, name) for name in ("sessions.json", "reopened.json")]
+        self.assertEqual(sessionhistory.tidy(self.config, T0, books, how=lambda name: "exited with status 1"), 1)
+        self.assertEqual(self.log()[-1]["why"], "exited with status 1")
+
+    def test_build_it_goes_to_the_sessions_own_socket(self):
+        record = dict(HELD, state="started", session="s1", name="ABC-1 · Implementing", where="/w")
+        with mock.patch.object(ticketstart.messenger, "send", return_value=("sent", "")) as send:
+            self.assertEqual(ticketstart.ACTS.tell(self.config, record, "PR Watch: Build it."), ("sent", ""))
+        self.assertEqual(send.call_args.args[1:], ({"name": "ABC-1 · Implementing", "session": "s1", "cwd": "/w"},
+                                                   "PR Watch: Build it."))
+
+
+class AtMain(unittest.TestCase):
+    """The real git steps on a local clone: a worktree at origin's main, detached; one there is taken up as it is."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        origin, self.clone = os.path.join(self.tmp, "origin"), os.path.join(self.tmp, "clone")
+        run = lambda *args, cwd=self.tmp: subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+        run("init", "-q", "-b", "main", origin)
+        run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one", cwd=origin)
+        run("clone", "-q", origin, self.clone)
+        self.config = {"state_dir": os.path.join(self.tmp, "state")}
+
+    def test_a_detached_worktree_at_origins_main_taken_up_again_as_it_is(self):
+        where = os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-1")
+        hands = devhands.Hands()
+        with mock.patch.object(hands, "clone", return_value=self.clone), \
+                mock.patch.object(devhands, "auth", return_value={}), \
+                mock.patch.object(background, "trust"):
+            self.assertEqual(hands.at_main(self.config, {"name": "api"}, where), where)
+            self.assertEqual(self.head(where), "HEAD", "detached: the session makes its own branch")
+            subprocess.run(["git", "-C", where, "checkout", "-q", "-b", "feature/ABC-11-void"], check=True)
+            hands.at_main(self.config, {"name": "api"}, where)
+        self.assertEqual(self.head(where), "feature/ABC-11-void", "a Resume finds its branch as it left it")
+
+    def head(self, where):
+        return subprocess.run(["git", "-C", where, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
+                              text=True).stdout.strip()
+
+
+if __name__ == "__main__":
+    unittest.main()

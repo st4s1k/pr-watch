@@ -13,7 +13,8 @@ A session's kind is decided as it starts (kind_of()), from what the start knows:
 a full review (bin/selfrecheck.py decide()) keeps the recheck's model. The kind, model and effort go into the
 session's record and its line in sessions.log (bin/sessionhistory.py), for its card, the Sessions sheet and Activity.
 
-The short passes (bin/shortpass.py) have a row each: the conflict pass and the failing-check pass.
+The short passes (bin/shortpass.py) have a row each: the conflict pass and the failing-check pass. So does PR Watch's
+own session on a ticket (Start on My tickets, bin/ticketstart.py: IMPLEMENTING), Opus by default.
 """
 import os
 import sys
@@ -26,6 +27,7 @@ import shortpass  # noqa: E402
 
 OWN = "default"                                        # Claude Code's own: no flag
 ANSWERS = "channel"                                    # the review answering your session: its key from channels
+IMPLEMENTING = "implementing"                          # PR Watch's own session on a ticket (bin/ticketstart.py)
 KINDS = (                                              # (key, its row in Settings), in Settings' order
     ("full", "Full review of others' PRs"),
     ("recheck", "Recheck of others' PRs"),
@@ -35,6 +37,7 @@ KINDS = (                                              # (key, its row in Settin
     ("conflict", "Conflict pass"),
     ("checks", "Failing-check pass"),
     (ANSWERS, "Answering your session"),
+    (IMPLEMENTING, "Implementing a ticket"),
 )
 LABELS = dict(KINDS)
 TRIAL = "mine_recheck"                                 # Sonnet by default, the trial (its line in Settings says so)

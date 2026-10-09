@@ -1,0 +1,58 @@
+"""PR Watch's own sessions on your tickets (Start on My tickets), one per story: <state_dir>/tickets/starts.json,
+written whole under its lock, {STORY: {"key": the ticket it works on, "title", "repo", "why": why this repo,
+"state", "at", ...}}. A ticket that is no subtask is its own story. The states: "starting" (Start was pressed, its
+process makes the worktree and the window), "started" (its session runs: "session", "name", "tmux", "where", "kind",
+"model", "effort"), "failed" (it could not start: "error"), "ended" (its window ended: "error" says how). Build it adds
+"build" (when it was told) and "moved" (what the one Jira move did, in words)."""
+from __future__ import annotations
+
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import files  # noqa: E402
+from tickets import fields  # noqa: E402
+
+FILE = "starts.json"
+RUNNING = ("starting", "started")                      # a start that holds its story: no second one
+
+
+def path(state_dir: str) -> str:
+    return os.path.join(state_dir, fields.FOLDER, FILE)
+
+
+def kept(state_dir: str) -> dict:
+    """{STORY: record} as kept, {} before the first start."""
+    return files.read_json(path(state_dir))
+
+
+def of(state_dir: str, key: str, story: str | None = None) -> tuple:
+    """(story, record) of PR Watch's session on ticket `key` (story: its story, None for a ticket that is its own),
+    or (story, None) when none works on it."""
+    held = story or key
+    record = kept(state_dir).get(held)
+    return held, record if record and record.get("key") == key else None
+
+
+def claim(state_dir: str, story: str, record: dict) -> dict | None:
+    """The story's start, claimed once: `record` kept when none of the story runs (RUNNING), and returned; else None,
+    the record that holds it stays."""
+    where = path(state_dir)
+    with files.locked(where):
+        data = files.read_json(where)
+        if (data.get(story) or {}).get("state") in RUNNING:
+            return None
+        files.write_json(where, {**data, story: record})
+    return record
+
+
+def settle(state_dir: str, story: str, was: dict, value: dict | None) -> bool:
+    """The story's record set to `value` (None: none) while it is still `was`; True when it was."""
+    where = path(state_dir)
+    with files.locked(where):
+        data = files.read_json(where)
+        if data.get(story) != was:
+            return False
+        data.pop(story, None)
+        files.write_json(where, {**data, **({story: value} if value else {})})
+    return True

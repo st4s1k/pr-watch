@@ -19,7 +19,7 @@ same for all its PRs (bin/ticketsession.py); the review's answer to a reply goes
   gone to you, is a message of the thread like any other (bin/threadsays.py).
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
-- forget(): the threads, debates, Auto-fix, telling, Auto-push and calls of PRs merged or closed go.
+- forget(): the threads, debates, Auto-fix, telling, Auto-push, calls and worktrees of PRs merged or closed go.
 
     threadcarry.py run <repo> <pr>
 """
@@ -35,6 +35,7 @@ import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
 import claimwait  # noqa: E402
+import devcheckouts  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
@@ -223,8 +224,9 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     """What plan() says goes to your side; what it cannot give (nobody there to take it) is passed, but while the
     ticket's session is one Auto-fix started that is not seen running yet (it waits for it). First, the review's
     answers to a reply of another session than the one told go back to it (bin/threadsender.py; found: Claude Code's
-    session list); one whose send failed goes with the rest. Returns (what to log, True when its messages are passed:
-    given, or nobody to take them; False when they wait: behind another message, or its send failed)."""
+    session list); one whose send failed goes with the rest. To a session Auto-fix started, a message first names the
+    PR's worktree, made for it when there is none (bin/devcheckouts.py). Returns (what to log, True when its messages
+    are passed: given, or nobody to take them; False when they wait: behind another message, or its send failed)."""
     tell = devtell.of(config, repo_name, number)
     target = tellable(tell, sessions)
     groups, rest = threadsender.split(to_you, found, tell, target)
@@ -241,6 +243,8 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     if not planned:
         return [], not ticketsession.unseen(config, repo_name, number)
     target, what, text, settles, ids, carries = planned
+    if settles != "owed":                                 # not Stop telling's line: PR Watch's own gets its folder
+        text = devcheckouts.with_folder(config, repo_name, number, target, text, now)
     log = devtell.size(target["session"])
     status, notice = (send or messenger.send)(config, target, text)
     devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids, settles == "findings")
@@ -315,6 +319,7 @@ def forget(config, repos):
     devtell.drop(config, gone)
     ticketsession.drop(config, gone)
     devstart.drop(config, gone)
+    devcheckouts.drop(config, gone)
     claimwait.drop(config, gone)
     fixpush.drop(config["state_dir"], gone)
     needsyou.drop(config, gone)

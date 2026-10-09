@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A background review can read the OpenAPI spec pages to quote a rule
+- **Fixed** A background review can now read the OpenAPI spec pages on `swagger.io` and `spec.openapis.org`.
+  Before, Claude Code refused it, so the review cited a rule from memory and asked the author to confirm.
+- **Changed** The review's instructions now say the rest of the web is off. The review cites any other spec by its
+  name and section.
+- **Fixed** When a session is refused a web step, Errors now shows the page address or the search words. Before, it
+  showed only `WebFetch`.
+
 ## v1.129.0 · 2026-10-09
 
 ### The tour's My PRs chapter walks a PR of yours from top to bottom

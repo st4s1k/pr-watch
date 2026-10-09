@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core.log import one_line  # noqa: E402
 
 DENIED = re.compile(r"Permission to use \w+\b[^\n]*?has been denied")   # Claude Code's whole answer to a refused step
+NAMED_BY = ("file_path", "path", "url", "query")   # what names a refused step other than Bash: a file, a page, a search
 MODEL = {"opus": 1.0, "fable": 1.0, "sonnet": 0.6, "haiku": 0.2}         # a model's units, of Opus's
 TALLIED = {}                                           # path -> ((size, mtime), tally): a log read once per change
 ASKED = {}                                             # path -> ((size, mtime), question): the same
@@ -98,14 +99,15 @@ def typed(entry):
 
 
 def refused_steps(path):
-    """What Claude Code refused in one session's log, in order, each once: the Bash command, else "<tool> <file>"."""
+    """What Claude Code refused in one session's log, in order, each once: the Bash command, else "<tool> <what it
+    named>" (its file, its URL or its search: NAMED_BY)."""
     asked, found = {}, []
     for _, content in blocks(path, ('"tool_use"', '"tool_result"')):
         for block in content:
             given = block.get("input") if isinstance(block.get("input"), dict) else {}
             if block.get("type") == "tool_use":
                 asked[block.get("id")] = given.get("command") if block.get("name") == "Bash" else \
-                    f"{block.get('name')} {given.get('file_path') or given.get('path') or ''}".strip()
+                    f"{block.get('name')} {next((given[key] for key in NAMED_BY if given.get(key)), '')}".strip()
             elif block.get("type") == "tool_result" and DENIED.match(text_of(block.get("content")).strip()):
                 what = asked.get(block.get("tool_use_id"))
                 if what and what not in found:

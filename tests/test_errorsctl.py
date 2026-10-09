@@ -34,6 +34,7 @@ import background  # noqa: E402
 import errorsctl  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
+import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
@@ -154,7 +155,7 @@ class Sessions(unittest.TestCase):
 
     def lists(self):
         return {"private": selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, APP, 74),
-                "full": background.allowed_tools({"tickets_dir": "/t"}, "/own", APP)}
+                "full": reviewtools.allowed_tools({"tickets_dir": "/t"}, "/own", APP, background.spelled)}
 
     @staticmethod
     def runs(command, rules):

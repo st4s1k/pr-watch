@@ -177,6 +177,7 @@ import refs  # noqa: E402
 import refusals  # noqa: E402
 import reviewmodels  # noqa: E402
 import reviewowes  # noqa: E402
+import reviewtools  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
@@ -203,6 +204,8 @@ call that is not one plain command is refused. So each call is one command with 
 $(...), VAR=value or a backslash before a space (quote that argument); git runs in this folder: no git -C (the \
 skill's "In a background session" has each step). Report a PR Watch problem you notice with {ctl} report.
 {why}
+The web is off but for the OpenAPI spec pages: WebFetch of {spec_sites} only, to quote a rule from there; cite any \
+other spec by its name and section.
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status}, {refs} (the reference repos: only it) \
 and {jar} <jar> [<entry>] (a file inside a dependency jar in ~/.m2/repository, as the version the service pins has it).
 Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it claims the head, posts the lock, starts \
@@ -703,19 +706,6 @@ def spelled(path):
     return [path] if quoted == path else [quoted, f'"{path}"']
 
 
-def allowed_tools(config, own, here):
-    """The fixed list a session may use without asking: the skill, reading files, gh, git, pr-watch's own scripts (in
-    `here`, its link's bin: jobfiles.link()), the skills' helpers (also as ~/.claude/skills/..., as the skills write
-    them), writing only in the review record folder (tickets_dir) and the session's own folder, and rm only there."""
-    skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
-    return (["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"]
-            + [f"Bash({start} *)" for path in jobfiles.scripts(here) + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
-            + ["Bash(~/.claude/skills/pr-review/config.sh *)"] + jobfiles.report_tools(here, spelled)
-            + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
-            + [f"Bash(rm {start}/*)" for start in spelled(own)]
-            + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"])      # "//path": an absolute path
-
-
 def why_refusal(call):
     """Why a session's tool call is refused, "" when it may run: a Bash call whose description has no " — to <why>".
     None needed where the table on the PR never shows the description: pr-watch's own scripts, the skills' helpers,
@@ -776,7 +766,8 @@ def start(config, repo, entry, where, now, session=None):
         + reviewowes.start_lines(config, repo["name"], number) if private \
         else prompt_of(config, repo, number, session, own, here, fullreview.flag(entry))
     tools = pass_kind.allowed_tools(own, spelled, here) if pass_kind else selfreview.allowed_tools(
-        config, repo["name"], spelled, here, number) if private else allowed_tools(config, own, here)
+        config, repo["name"], spelled, here, number) if private \
+        else reviewtools.allowed_tools(config, own, here, spelled)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt, "--session-id", session,
@@ -808,6 +799,7 @@ def prompt_of(config, repo, number, session, own, here, flag=""):
                          name=session_name(repo["name"], number), repo=repo["name"], watch=watch, jar=jar,
                          review_status=review_status, refs=refs_py, ctl=ctl, tickets=shlex.quote(config["tickets_dir"]),
                          own=shlex.quote(own), status=shlex.quote(own) + "/status", why=WHY_LINE,
+                         spec_sites=" or ".join(reviewtools.SPEC_SITES),
                          limit=minutes(config, "session_minutes"), stay=minutes(config, "stay_open_minutes"))
 
 
@@ -1640,7 +1632,8 @@ def reopen(config, repo_name, number, now=None, first=None):
         os.makedirs(own, exist_ok=True)
         private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
         flags, choice = reviewmodels.chosen(config, reviewmodels.ANSWERS if first else record.get("kind") or "full")
-        tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
+        tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
+            else reviewtools.allowed_tools(config, own, here, spelled)
         done = tmux("new-session", "-d", "-s", name, "-c", record["where"], "-e", f"PR_WATCH_BACKGROUND={name}",
                     "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
                     "-e", NO_BYTECODE, claude, *([first] if first else []), "--resume", record["session"],

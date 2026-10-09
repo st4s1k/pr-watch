@@ -16,6 +16,7 @@ BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
 import background  # noqa: E402
 import jobfiles  # noqa: E402
+import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 
 CONFIG = {"state_dir": "/state", "tickets_dir": "/tickets"}
@@ -27,7 +28,7 @@ def named_scripts():
     """The repo paths of the scripts a session runs: those its allowed tools name (a review's, and a private pass's
     with what it needs to answer your session: selfreview.allowed_tools()), its PreToolUse hook
     (background.hook_settings()), jobfiles.scripts() and background.OWN_STEPS (its prompts')."""
-    tools = (background.allowed_tools(CONFIG, "/own", BIN)
+    tools = (reviewtools.allowed_tools(CONFIG, "/own", BIN, background.spelled)
              + selfreview.allowed_tools(CONFIG, "api", background.spelled, BIN, 1))
     hooks = json.loads(background.hook_settings(BIN))["hooks"]["PreToolUse"]
     starts = ([shlex.split(rule[len("Bash("):-1])[0] for rule in tools if rule.startswith("Bash(")]

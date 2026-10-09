@@ -25,6 +25,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import prwatch  # noqa: E402
+import reviewtools  # noqa: E402
 import sandbox  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
 
@@ -5060,14 +5061,15 @@ class SessionSteps(unittest.TestCase):
 
     def test_the_list_has_the_skills_spellings_and_rm_only_in_its_own_folder(self):
         own = "/Users/me/Library/Application Support/PR Watch/state/background/pr-watch-api-215"
-        tools = background.allowed_tools({"tickets_dir": "/Users/me/tickets"}, own, "/x/bin")
+        tools = reviewtools.allowed_tools({"tickets_dir": "/Users/me/tickets"}, own, "/x/bin", background.spelled)
         skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
         for rule in (f"Bash({skills}/pr-review/config.sh *)", "Bash(~/.claude/skills/pr-review/config.sh *)",
                      f"Bash({skills}/jira-ticket/*)", "Bash(~/.claude/skills/jira-ticket/*)"):
             self.assertIn(rule, tools)
         self.assertEqual([tool for tool in tools if tool.startswith("Bash(rm")],
                          [f"Bash(rm '{own}'/*)", f'Bash(rm "{own}"/*)'], "its own folder, as a shell spells it")
-        plain = background.allowed_tools({"tickets_dir": "/t"}, "/state/background/pr-watch-web-7", "/x/bin")
+        plain = reviewtools.allowed_tools({"tickets_dir": "/t"}, "/state/background/pr-watch-web-7", "/x/bin",
+                                          background.spelled)
         self.assertEqual([tool for tool in plain if tool.startswith("Bash(rm")],
                          ["Bash(rm /state/background/pr-watch-web-7/*)"])
         self.assertFalse([tool for tool in tools if tool in ("Bash(rm *)", "Bash(*)", "Bash", "Edit", "Write")])
@@ -5143,7 +5145,8 @@ class SessionSteps(unittest.TestCase):
         self.assertIn("never `ls` or `find`", background_part[:2000])
         self.assertNotRegex(text, r"`(ls|find)` before", "no step tells a session to list a folder with ls")
         self.assertIn("a record of this head: the Grep tool", background_part[:3000], "not the shell grep of a glob")
-        self.assertNotIn("Bash(ls", " ".join(background.allowed_tools({"tickets_dir": "/t"}, "/state/b", "/x/bin")))
+        listed = reviewtools.allowed_tools({"tickets_dir": "/t"}, "/state/b", "/x/bin", background.spelled)
+        self.assertNotIn("Bash(ls", " ".join(listed))
 
     def test_each_step_is_on_the_list_as_the_prompt_spells_its_paths(self):
         """The desktop app's paths have a space: a script path a session builds from a folder ('<bin>'/refs.py)
@@ -5153,7 +5156,8 @@ class SessionSteps(unittest.TestCase):
         config = {"tickets_dir": "/Users/me/tickets", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
         prompt = background.prompt_of(config, {"name": "api", "repo": "acme/api", "host": "github.com"}, 215,
                                       "b1b2b3b4-0000-4000-8000-000000000215", own, app)
-        rules = [tool[5:-1] for tool in background.allowed_tools(config, own, app) if tool.startswith("Bash(")]
+        rules = [tool[5:-1] for tool in reviewtools.allowed_tools(config, own, app, background.spelled)
+                 if tool.startswith("Bash(")]
         given = {f"<{name}>": f"'{app}/{name}'" for name in ("watch-prs.py", "review-status.py", "refs.py")}
         given["<status-file>"] = f"'{own}'/status"
         for key, path in given.items():

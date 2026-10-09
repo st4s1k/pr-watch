@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.126.0 · 2026-10-09
 
 ### The tour runs in chapters, with one short line per card
 - **Changed** The tour now runs in chapters: Main page, My PRs, Panels and menus, and Settings. Each card has a title

@@ -1,6 +1,6 @@
 // devboard: /devboard opens a pane with everything the pr-watch development flow runs: both runners and their items
 // in flight, the tests job, the week's usage and its gate, the queue and the bugs, what shipped, what waits on the
-// side, PR Watch's error records the runner triaged, and the sessions and the log behind buttons. Every number comes from
+// side, PR Watch's error records the runner triaged, and the sessions and the log; each card folds. Every number comes from
 // the reader (reader/: the runners' files read in this session, no Python), read every 5 s while the pane is open;
 // every 30 s while it is closed, for one line under the prompt and the toasts. /progress says the same read in words.
 // components/ lays the board out, ui/ holds the pieces it is made of. The engine follows `$` only within one file,
@@ -18,6 +18,7 @@ import { PAD, Pane } from './components/Pane.tsx'
 import { afterRead, gateSettled } from './gate.ts'
 import { registerInput } from './input.ts'
 import { registerDropdowns } from './dropdownio.ts'
+import { registerFolds } from './foldsio.ts'
 import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
 import { registerLists } from './listsio.ts'
@@ -193,9 +194,9 @@ function actions($: EngineInterface): BoardActions {
     pause: () => { if (letGo()) $.ui.invalidate('ui.render') },   // switches.ts pauses or resumes
     stop: () => { if (letGo()) $.ui.invalidate('ui.render') },    // switches.ts asks how, then stops
     start: () => { if (letGo()) $.ui.invalidate('ui.render') },   // switches.ts starts
-    toggle: (fold) => {
+    toggle: (what) => {
       letGo()
-      toggle(fold)
+      toggle(what)
       $.ui.invalidate('ui.render')
     },
     dismiss: (key) => dismiss($, key),
@@ -270,6 +271,7 @@ export function register(on: On) {
   registerSuitePane(on)
   registerSettings(on)
   registerLists(on)
+  registerFolds(on)
   registerVersion(on)
   registerSessionName(on)
   registerSwitches(on)
@@ -285,11 +287,10 @@ export function register(on: On) {
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows
     const context: Drawing = { el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal',
       palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moves: e.surface === 'terminal' && !look.reducedMotion,
-      pictures: look.pictures,
-      moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null } }
+      pictures: look.pictures, moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null }, folds: view.folds }
     const width = cols - 2 * PAD.x
     const laid = laidFor(width, context, () => drawWith(context, () => <Board data={board.data} width={width} problem={board.problem}
-      on={actions($)} view={{ folds: view.folds, tops: view.tops, selected: view.selected, picks: view.picks, notes: board.notes,
+      on={actions($)} view={{ toggles: view.toggles, tops: view.tops, selected: view.selected, picks: view.picks, notes: board.notes,
         chart: view.chart, models: look.models, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
     look.moving = laid.moving
     look.pulsing = laid.pulsing

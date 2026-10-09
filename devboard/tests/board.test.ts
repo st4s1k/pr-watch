@@ -8,7 +8,7 @@ import { place, type Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'
 import { BUGS_BUILDING, BUGS_STOPPED, BY_YOU, EVERY, GATED, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
   STOPPING_NOW, STUCK, TOOLS_PAUSED_IDLE, TOOLS_RUNNER, WATCHED } from './fixtures.ts'
-import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, runs, said, stubs } from './kit.tsx'
+import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, runs, said, stubs } from './kit.tsx'
 
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
@@ -39,7 +39,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   expect(find(b, 'row-top')).toBeUndefined()
   expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
     .toEqual([['flight', 95], ['queue', 95], ['bug-flight', 95], ['bugs', 95], ['tests', 95], ['released', 95], ['waiting', 95], ['sessions', 95],
-      ['tools-all', 95]])
+      ['devtools', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
   expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')
@@ -148,11 +148,11 @@ test('the status line and the banner say a pause by the gate, and a build as the
   expect(said(must(board(GATED, 80), 'b1'))).toMatch(/^ ◐  Builds wait for room · about Tue 14:00 · looks again 11:02/)
 })
 
-test('Show opens the sessions in two groups with End on the runner\'s own, none of PR Watch\'s; Log opens the log', async ($, on) => {
+test('a click on its title opens the sessions in two groups with End on the runner\'s own, none of PR Watch\'s; Log opens the log', async ($, on) => {
   stubs(on, [RUNNING])
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'end-99104' })).toBeUndefined()
-  await ui.press({ key: 'show' })
+  await clickTitle(ui, 'sessions')
   for (const t of ['Runners', 'Your pr-watch sessions']) await has(ui, t)
   expect(await ui.find({ type: 'Text', text: 'PR Watch' })).toBeUndefined()
   await has(ui, /^\+ 2 other Claude sessions on this Mac$/)
@@ -167,13 +167,13 @@ test('Show opens the sessions in two groups with End on the runner\'s own, none 
   expect((await ui.find({ type: 'Text', text: /^83201e2 fails test_docs/ }))?.props.color).toBe('warning')
 })
 
-test('Watch: a card of its own, its runner\'s session and last steps, read only; Hide folds it', () => {
+test('Watch: a card of its own, its runner\'s session and last steps, read only; Watch again closes it', () => {
   expect(labels(board(WATCHED, 80), 'f-h')).toEqual(['Pause', 'Watch'])
   const open = board(WATCHED, 80, { watch: true, watchBugs: true })
-  expect(labels(open, 'f-h')).toEqual(['Pause', 'Hide'])
-  expect(said(must(open, 'w--h'))).toBe('WATCH · RUNNER  build session · 12 min · 1.40 M units')
+  expect(labels(open, 'f-h')).toEqual(['Pause', 'Watch'])                                  // no Hide: the same button closes it
+  expect(said(must(open, 'w--h'))).toBe('▾ WATCH · RUNNER  build session · 12 min · 1.40 M units')
   expect(said(must(open, 'w--1'))).toBe('20:54 edit   tests/fakes/gh.py')
-  expect(said(must(open, 'w-bugs-h'))).toBe('WATCH · BUG RUNNER  no Claude session runs for it now')
+  expect(said(must(open, 'w-bugs-h'))).toBe('▾ WATCH · BUG RUNNER  no Claude session runs for it now')
   expect(find(board(WATCHED, 80), 'w--h')).toBeUndefined()
   for (const cols of [80, 140]) fits(board(WATCHED, cols, { watch: true, watchBugs: true }), cols)
 })

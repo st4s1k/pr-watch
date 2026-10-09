@@ -7,7 +7,7 @@ import { usageCells } from '../hooks/usagebar.ts'
 import { board, closes, view } from '../hooks/state.ts'
 import { STOP_QUESTION } from '../hooks/switches.ts'
 import { BUGS_BUILDING, BY_YOU, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, queueBuilding } from './fixtures.ts'
-import { CLOSER, closeBoard, colours, has, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
+import { clickTitle, CLOSER, closeBoard, colours, has, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
 
 test('the board sits two columns in from each side, a line below the top and above the end', async ($, on) => {
   stubs(on, [RUNNING])
@@ -160,7 +160,7 @@ test("a card's own Pause runs run-queue.sh pause <its runner> and the card says 
 test("a card's Resume runs run-queue.sh resume <its runner>; another card's Pause pauses its own", async ($, on) => {
   const { calls } = stubs(on, [OWN_PAUSES])
   const ui = await opened($)
-  await ui.press({ key: 'tools-fold-b' })                        // the Dev tools fold open: its In flight's Resume
+  await clickTitle(ui, 'devtools-title')                         // the Dev tools fold open: its In flight's Resume
   await ui.press({ key: 'pause-tools' })
   await ui.press({ key: 'pause-queue' })
   expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'resume', 'tools'],
@@ -207,7 +207,7 @@ test('Start runs run-queue.sh start and the banner goes at once', async ($, on) 
 test('End asks first; Keep it running ends nothing', async ($, on) => {
   const { calls } = stubs(on, [RUNNING])
   const ui = await opened($)
-  await ui.press({ key: 'show' })
+  await clickTitle(ui, 'sessions')
   await ui.press({ key: 'end-99104' })
   expect(calls.asked).toEqual(["End the runner's build session (pid 99104, 15 min in)? The runner stops; the watchdog starts a doctor session."])
   expect(calls.runs.some((argv) => argv[0] === '/bin/kill')).toBe(false)
@@ -216,7 +216,7 @@ test('End asks first; Keep it running ends nothing', async ($, on) => {
 test('End it reads again and ends only a session the runner still has', async ($, on) => {
   const { calls } = stubs(on, [RUNNING], { ask: 'End it' })
   const ui = await opened($)
-  await ui.press({ key: 'show' })
+  await clickTitle(ui, 'sessions')
   await ui.press({ key: 'end-99104' })
   expect(calls.runs.filter((argv) => argv[0] === '/bin/kill')).toEqual([['/bin/kill', '99104']])
   expect(calls.toasts).toEqual(['Ended the build session (pid 99104).'])
@@ -225,7 +225,7 @@ test('End it reads again and ends only a session the runner still has', async ($
 test('End it on a session that ended meanwhile kills nothing', async ($, on) => {
   const { calls } = stubs(on, [RUNNING, STOPPED], { ask: 'End it' })
   const ui = await opened($)
-  await ui.press({ key: 'show' })
+  await clickTitle(ui, 'sessions')
   await ui.press({ key: 'end-99104' })
   expect(calls.runs.some((argv) => argv[0] === '/bin/kill')).toBe(false)
   expect(calls.toasts).toEqual(['The build session (pid 99104) had already ended.'])

@@ -25,8 +25,7 @@ export function Waiting({ data: d, width }: { data: BoardData; width: number }) 
     <Line key={key} width={iw} segs={[{ t: pad(label, 9), c: 'inactive' }, { t: ' ' + padStart(String(count), chipW) + ' ', ...TINT[tint] },
       { t: '  ' }, { t: what, ...style }]} />
   return (
-    <BoardCard key="waiting" width={width}>
-      <Eyebrow key="wait-h" width={iw} title="Waiting on the side" />
+    <BoardCard key="waiting" width={width} head={<Eyebrow key="wait-h" width={iw} title="Waiting on the side" fold="waiting" />}>
       {row('inbox', 'Inbox', d.inbox.length, d.inbox.length ? 'amber' : 'grey', d.inbox.length ? d.inbox.join(' · ') : 'empty',
         d.inbox.length ? {} : { d: true })}
       {lastFlaky && row('flaky', 'Flaky', q.flaky.length, 'amber', 'last ' + lastFlaky.time.slice(5) + ' · ' + shortTest(lastFlaky.test))}

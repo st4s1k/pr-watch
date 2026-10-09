@@ -1,15 +1,20 @@
 // The pane's input: what its Clients post (a hit layer's click or key, the gate's box), the wheel, Escape and the
-// focus ring. A click on a list (Queue, Bugs, Tools, Released) selects it; a click anywhere else, Escape or a button lets
-// it go; a click on a hit layer or the gate's box shuts an open dropdown too (dropdownio.ts the rest). A selected list
-// takes the wheel over it and the arrow and page keys, never the pane; with none selected the keys move the board.
-// The gate's box shows each press at once; gate.json is written GATE_MS after the last of a run.
+// focus ring. A click on a card's title line folds or opens the card (headclick.ts), kept for the next sessions
+// (foldsio.ts). A click on a list (Queue, Bugs, Tools, Released) selects it; a click anywhere else, Escape or a button
+// lets it go; a folded list is never selected; a click on a hit layer or the gate's box shuts an open dropdown too
+// (dropdownio.ts the rest). A selected list takes the wheel over it and the arrow and page keys, never the pane; with
+// none selected the keys move the board. The gate's box shows each press at once; gate.json is written GATE_MS after
+// the last of a run.
 import type { EngineInterface, On } from 'claude-code'
 import { PAD, paneRows } from './components/Pane.tsx'
+import { folded, keptWith } from './folds.ts'
+import { FOLDS_KEY } from './foldsio.ts'
 import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
+import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
 import { listOf } from './lists.ts'
-import { board, clicked, closes, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
+import { board, clicked, closes, fold, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
 const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
@@ -57,12 +62,29 @@ function scrollBoard($: EngineInterface, key: string) {
   if (to !== null) $.ui.scroll({ in: PANE, to: { key: 'row-' + to }, block: 'start' }).catch(() => {})
 }
 
-// A hit layer posted: a click shuts an open dropdown, and selects its list or lets the selected one go; a key moves the
-// selected list, else the board
-async function hit($: EngineInterface, key: string, d: { down?: boolean; key?: string }) {
+// A click on a card's title line, at row `y` of the layer `key`: the card folds or opens (an open dropdown shuts, a
+// selected list lets go); false when it is not one
+async function foldAt($: EngineInterface, key: string, y: unknown) {
+  const card = view.laid && typeof y === 'number' ? headAt(view.laid, key, y, view.paneOffset - PAD.y) : null
+  if (!card) return false
+  clicked(null, 0)
+  fold(card)
+  $.ui.invalidate('ui.render')
+  try {                                               // kept for the next sessions (foldsio.ts reads it): this card only,
+    await $.store.set(FOLDS_KEY, keptWith(await $.store.get(FOLDS_KEY), card, view.folds))   // another session's kept
+  } catch (err) {
+    // no store: kept until the next reload only
+  }
+  return true
+}
+
+// A hit layer posted: a click on a card's title line folds it; else it shuts an open dropdown, and selects its list (a
+// folded one never) or lets the selected one go; a key moves the selected list, else the board
+async function hit($: EngineInterface, key: string, d: { down?: boolean; y?: unknown; key?: string }) {
   const list = listOf(key)
   if (d.down) {
-    if (clicked(list, await $.clock.now())) $.ui.invalidate('ui.render')
+    if (await foldAt($, key, d.y)) return
+    if (clicked(list && !folded(view.folds, list) ? list : null, await $.clock.now())) $.ui.invalidate('ui.render')
   } else if (d.key) {
     const row = ROW[d.key]
     const page = PAGE[d.key]
@@ -84,7 +106,7 @@ export function registerInput(on: On) {
 
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
-    const d = (e.data || {}) as { down?: boolean; key?: string; points?: unknown; on?: unknown }
+    const d = (e.data || {}) as { down?: boolean; y?: unknown; key?: string; points?: unknown; on?: unknown }
     if (/^hit-/.test(e.element)) {
       await hit($, e.element.slice(4), d)
       return {}

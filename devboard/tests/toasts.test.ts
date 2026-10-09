@@ -7,7 +7,7 @@ import { endQuestion } from '../hooks/prompts.ts'
 import { wrap } from '../hooks/text.ts'
 import { noteTone, toasts } from '../hooks/toasts.ts'
 import { BUGS_STOPPED, FAILING, RUNNING, STOPPED, STOPPED_BY_YOU } from './fixtures.ts'
-import { board, find, findAll, fits, has, labels, must, opened, runs, start, stubs, texts } from './kit.tsx'
+import { board, clickTitle, find, findAll, fits, has, labels, must, opened, runs, said, start, stubs, texts } from './kit.tsx'
 
 test('toasts: a stop, a failed test, a new release and a Stuck row, each once; releases before the session stay quiet', async ($, on) => {
   const later = { ...STOPPED, releases: [{ tag: 'v1.73.0', when: '11:58', titles: ['The tests never show a notification'], cost: 8.6 }, ...STOPPED.releases!] }
@@ -88,9 +88,9 @@ test('notifications: folded to one line; open, newest first, coloured by kind, �
   expect(find(board(RUNNING, 120, { notify: true }), 'notify')).toBeUndefined()
   const folded = board(RUNNING, 120, { notes })
   expect(inFlow(must(folded, 'notify')).length).toBe(1)
-  expect(labels(folded, 'n-h')).toEqual(['Show'])
+  expect([said(must(folded, 'n-h')), labels(folded, 'n-h')]).toEqual(['▸ NOTIFICATIONS  3 new', []])
   const open = board(RUNNING, 120, { notes, notify: true })
-  expect(labels(open, 'n-h')).toEqual(['Hide', 'Mark all as seen'])
+  expect([said(must(open, 'n-h')).trim(), labels(open, 'n-h')]).toEqual(['▾ NOTIFICATIONS  3 new', ['Mark all as seen']])
   const rows = inFlow(must(open, 'notify')).slice(1)
   expect(rows.map((r) => texts(r).slice(1).join(''))).toEqual(['● Runner stopped: x', '● Big has cost 12.0 M', '● Released v1.78.0'])
   expect(rows.map((r) => runs(r)[2]?.[1])).toEqual(['error', 'warning', 'success'])   // newest first, coloured by kind
@@ -131,7 +131,7 @@ test('notifications: × dismisses that one, Mark all as seen the rest, and the c
   await clock.advance(30000)
   await has(ui, 'NOTIFICATIONS')
   await has(ui, '  3 new')
-  await ui.press({ key: 'n-fold' })
+  await clickTitle(ui, 'notify')
   await has(ui, /^Test failed: test_uninstall_from_settings/)
   await ui.press({ key: 'n-x-1' })                                                // the second newest: the failed test
   expect(await ui.find({ type: 'Text', text: /^Test failed: test_uninstall_from_settings/ })).toBeUndefined()

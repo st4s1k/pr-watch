@@ -30,14 +30,15 @@ export const nowWord = (now: number, iw: number) => ' '.repeat(Math.max(0, Math.
 const lines = (said: Said[], short: string, iw: number) =>
   said.map((s) => <Line key={short + '-' + s.key} width={iw} segs={s.end ? fitBefore(s.segs, s.end, iw) : s.segs} />)
 
-export function LaneFlight({ lane, data: d, width, wide, watching, onWatch, onPause }: FlightProps) {
+export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause }: FlightProps) {
   const iw = inside(width)
   const k = lane.keys.short
   const s = lane.read(d)
   const buttons: Press[] = [pauseButton(d, lane.pause, onPause),
-    ...(lane.watch ? [{ key: 'watch' + (lane.watch.lane ? '-' + lane.watch.lane : ''), label: watching ? 'Hide' : 'Watch', onPress: onWatch }] : [])]
-  const head = <Eyebrow key={k + '-h'} width={iw} title={lane.title} extra={s?.word} tone={s?.tone} buttons={s ? buttons : undefined} />
-  if (!s) return <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)}>{head}<Line key={k + '-none'} width={iw} segs={[NOT_READ]} /></BoardCard>
+    ...(lane.watch ? [{ key: 'watch' + (lane.watch.lane ? '-' + lane.watch.lane : ''), label: 'Watch', onPress: onWatch }] : [])]
+  const head = <Eyebrow key={k + '-h'} width={iw} title={lane.title} extra={s?.word} tone={s?.tone} buttons={s ? buttons : undefined}
+    fold={lane.keys.card} />
+  if (!s) return <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)} head={head}><Line key={k + '-none'} width={iw} segs={[NOT_READ]} /></BoardCard>
   const f = s.flight
   const stages = f ? filled(lane.stages, f.stages) : []
   const now = f ? nowAt(journeyShape(stages, iw)) : null
@@ -46,8 +47,7 @@ export function LaneFlight({ lane, data: d, width, wide, watching, onWatch, onPa
   const stageWidth = Math.floor((iw - (n - 1)) / Math.max(1, n))
   const { Box } = drawing().el
   return (
-    <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)}>
-      {head}
+    <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)} head={head}>
       <OwnPause key={k + '-paused'} d={d} lane={lane.pause} width={iw} />
       {lines(s.notes || [], k, iw)}
       {f ? [

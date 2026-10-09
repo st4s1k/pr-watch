@@ -42,11 +42,11 @@ test('the three lanes draw through one component: the board\'s cards are its dra
 
 test('each lane\'s words are its own: its title, its state, its Pause and its Watch', () => {
   const b = board(ALL, 140, { tools: true })
-  expect(LANES.map((l) => said(must(b, l.keys.short + '-h')).trim())).toEqual(['IN FLIGHT', 'BUGS IN FLIGHT  building',
-    'IN FLIGHT  work.md, built by the tools runner'])
+  expect(LANES.map((l) => said(must(b, l.keys.short + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ BUGS IN FLIGHT  building',
+    '▾ IN FLIGHT  work.md, built by the tools runner'])
   expect(LANES.map((l) => labels(b, l.keys.short + '-h'))).toEqual([['Pause', 'Watch'], ['Pause', 'Watch'], ['Pause']])
   const unread = must(board({ ...RUNNING, bugs: null }, 95), 'bug-flight')                    // not read yet: no buttons
-  expect(texts(unread).join('|')).toBe('BUGS IN FLIGHT|Not read yet.')
+  expect(texts(unread).join('|')).toBe('▾ |BUGS IN FLIGHT|Not read yet.')
 })
 
 // A lane no runner has: three stages, its reader giving two of them
@@ -69,12 +69,12 @@ const docs = (width: number, wide: boolean) => drawPart(() => Stack({ key: 'docs
 
 test('a made-up lane with three stages draws with no new component: three stage cards wide, three lines narrow', () => {
   const wide = docs(92, true)
-  expect(said(must(wide, 'df-h')).trim()).toBe('DOCS IN FLIGHT  writing')
+  expect(said(must(wide, 'df-h')).trim()).toBe('▾ DOCS IN FLIGHT  writing')
   expect(blocks(must(wide, 'df-stages')).map((c) => [keyOf(c), c.props?.width]))
     .toEqual([['st-docs-Write', 28], ['st-docs-Review', 28], ['st-docs-Publish', 28]])
   expect(texts(must(wide, 'st-docs-Publish')).join('|')).toBe('◌| Publish|–|after the review')   // from its definition
   expect(findAll(must(wide, 'st-docs-Review'), 'Raster')[0]?.props?.key).toBe('spin-docs-review')
-  expect(texts(must(wide, 'queue')).slice(0, 1)).toEqual(['DOCS'])                            // its queue under it
+  expect(texts(must(wide, 'queue')).slice(0, 2)).toEqual(['▾ ', 'DOCS'])                            // its queue under it
   const narrow = docs(80, false)
   expect(said(must(narrow, 'st-docs-Publish'))).toMatch(/^◌ Publish –\s+after the review$/)
   for (const [n, w] of [[wide, 92], [narrow, 80]] as const) fits(n, w)

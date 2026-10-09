@@ -1117,7 +1117,10 @@ shipped is in `CHANGELOG.md`.
   gone (a Post on it is refused); a thread resolved on GitHub stays on the card as "resolved", muted, not counted,
   told to nobody, nothing posted to it. pr-watch itself never resolves a thread. The page grows by about 1.6 KB (the
   line's component, the resolved state and its gallery state, the tour's words): tests/architecture.json's
-  dashboard_bytes raised.
+  dashboard_bytes raised. Post and post-replies read the thread on GitHub again just before they post, and the
+  message after Auto-push's push names only the threads with no reply of yours at that read
+  (bin/teamcomments/fresh.py): the check's read may be minutes old (2026-10-09: a session replied between its push
+  and pr-watch's message, and post-replies would have posted the same replies again).
   Why: the maintainer (2026-10-08), on a session that replied to and resolved a PR's threads against PR Watch's
   message: "what's up with those discrepancies", then asked PR Watch to learn from the maintainer's own delivery
   rules, "also 1 commit per PR, not a new commit per fix", and "queue 123" to: PR Watch follows your rule, shows what

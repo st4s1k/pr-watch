@@ -45,6 +45,7 @@ from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
+from teamcomments import fresh  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 7, 9, 30, tzinfo=timezone.utc)
@@ -376,10 +377,29 @@ class Comments(Base):
                                        "by": "lena", "answered": False, "comments": [{
                                            "id": 5, "by": "lena", "at": "2026-10-07T09:00:00Z", "url": url,
                                            "text": "The connection leaks here too.", "mine": False}]}]}}, out)
+        self.on_github = {"id": "T5", "isResolved": False, "isOutdated": False, "path": "src/db.py", "line": 9,
+                          "originalLine": 9, "comments": {"nodes": [{
+                              "databaseId": 5, "url": url, "createdAt": "2026-10-07T09:00:00Z",
+                              "body": "The connection leaks here too.", "author": {"login": "lena"}}]}}
         self.posts = []
         self.host = Host(clock=lambda: T0, config=lambda: self.config, notify=lambda *args, **kw: None,
-                         github=SimpleNamespace(gh=lambda host, *args, **kw: self.posts.append(args) or {}),
-                         log=lambda state_dir, line: None)
+                         github=SimpleNamespace(gh=self.gh), log=lambda state_dir, line: None)
+        hosted = mock.patch.object(prwatch, "HOST", self.host)   # the push seen reads the threads again through it
+        hosted.start()
+        self.addCleanup(hosted.stop)
+
+    def gh(self, host, *args, **kw):
+        """GitHub: a thread read again before a post (teamcomments/fresh.py) is on_github; a post is kept in posts."""
+        if f"query={fresh.QUERY}" in args:
+            return {"data": {"node": self.on_github}}
+        self.posts.append(args)
+        return {}
+
+    def replied_on_github(self):
+        """Your session replied to c5 on GitHub by its own rules, after the check's read."""
+        self.on_github["comments"]["nodes"].append({
+            "databaseId": 6, "url": "https://github.com/acme/api/pull/199#discussion_r6",
+            "createdAt": "2026-10-07T10:40:00Z", "body": "Closed it with a with block.", "author": {"login": "me"}})
 
     def fix_the_comment(self, state="fixed", reply="Closed it with a with block."):
         """Your session's word on c5 (its fix staged with f1's), then the review reads the local work again."""
@@ -448,6 +468,35 @@ class Comments(Base):
         self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host)[0], 0)
         self.assertEqual(len(self.posts), 1, "posted once")
 
+    def test_a_reply_your_session_posted_after_the_message_is_not_posted_twice(self):
+        """Item: post-replies trusted the last read, not GitHub: told to post after its push, your session had
+        replied on GitHub already. post-replies reads each thread again first, posts nothing and says so."""
+        self.fix_the_comment()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertTrue(self.seen(self.folded()))
+        self.assertEqual(len([one for one in self.told() if "post-replies" in one["text"]]), 1)
+        self.replied_on_github()
+        code, said = postreplies.run(self.config, "api", 199, host=self.host)
+        self.assertEqual((code, said), (0, "c5: api#199: nothing to post on c5: a reply of yours is there already"))
+        self.assertEqual(self.posts, [], "not posted twice")
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertEqual((shown["replied"], shown["answered"]), (True, True), "answered, as GitHub has it")
+        self.assertNotIn("posted", shown["said"])
+
+    def test_a_reply_your_session_posted_before_its_push_was_seen_is_not_asked_for(self):
+        """The session replied between its push and pr-watch seeing it: the message after the push names only the
+        comments still with no reply of yours on GitHub, here none, so it is not sent."""
+        self.fix_the_comment()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.replied_on_github()
+        self.assertTrue(self.seen(self.folded()))
+        self.assertEqual([one for one in self.told() if "post-replies" in one["text"]], [], "nothing left to post")
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertEqual((shown["said"]["state"], shown["answered"]), ("fixed", True))
+        self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host),
+                         (0, "api #199: no reply to post: none drafted to a comment a push of yours fixed"))
+        self.assertEqual(self.posts, [])
+
     def test_a_not_changed_reply_keeps_post(self):
         self.settle_all()
         later = datetime.now(timezone.utc) + timedelta(hours=1)
@@ -485,6 +534,8 @@ class Comments(Base):
         self.assertTrue(self.seen(self.folded()))
 
         def refused(host, *args, **kw):
+            if f"query={fresh.QUERY}" in args:
+                return self.gh(host, *args, **kw)
             raise RuntimeError("HTTP 422: Unprocessable Entity")
         self.host.github = SimpleNamespace(gh=refused)
         code, said = postreplies.run(self.config, "api", 199, host=self.host)

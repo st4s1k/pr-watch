@@ -1,8 +1,8 @@
-"""The network pause's parts at the top (bin/netpause/ holds the pause itself): the health check and the watcher's start
-while paused (bin/healthcheck.py), Claude's login check that is the network (bin/claudelogin.py), a review the drop cut
-off (bin/netpasses.py through bin/pausepass.py), a review's time limit, no review start while paused
-(bin/background.py), and the chip. In one process, the probes mocked: seconds. The watcher end to end:
-tests/test_watcher.py."""
+"""The network pause's parts at the top (bin/netpause/ holds the pause itself): the watcher's start while paused
+(bin/pausedstart.py), a review the drop cut off (bin/netpasses.py through bin/pausepass.py), a review's time limit, no
+review start while paused (bin/background.py), Claude down at a review start, and the chip. The health check and
+Claude's login check are health's own tests (bin/health/tests/). In one process, the probes mocked: seconds. The
+watcher end to end: tests/test_watcher.py."""
 import json
 import os
 import shutil
@@ -19,10 +19,10 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import background  # noqa: E402
-import claudelogin  # noqa: E402
-import healthcheck  # noqa: E402
+from health import login, probe  # noqa: E402
 import netpasses  # noqa: E402
 import paneinput  # noqa: E402
+import pausedstart  # noqa: E402
 import pausepass  # noqa: E402
 import prwatch  # noqa: E402
 import server  # noqa: E402
@@ -72,33 +72,18 @@ class Top(unittest.TestCase):
 
     # ---------- the health check ----------
 
-    def test_green_needs_every_host_and_claudes_servers_while_the_pause_waits_for_them(self):
-        answers = {"github.com": "octo", "ghe.example.com": RuntimeError("gh api user: error connecting to ghe.example.com")}
-
-        def login(host, timeout):
-            if isinstance(answers[host], Exception):
-                raise answers[host]
-            return answers[host]
-        with mock.patch.object(prwatch, "gh_login", login), \
-                mock.patch.object(healthcheck, "claude_answers", return_value=False) as claude:
-            self.assertEqual(healthcheck.failing(self.config), ["GitHub"], "a pause for GitHub asks GitHub")
-            claude.assert_not_called()
-            self.assertEqual(healthcheck.failing(self.config, ["GitHub", "Claude"]), ["GitHub", "Claude"])
-            answers["ghe.example.com"] = RuntimeError("To get started with GitHub CLI, please run:  gh auth login")
-            self.assertEqual(healthcheck.failing(self.config, ["GitHub"]), [], "a logged-out gh is an answer")
-
     def test_while_paused_a_start_only_asks_every_30_s_and_green_checks_at_once(self):
-        self.assertFalse(healthcheck.still_paused(self.config, at()), "not paused: the start goes on as usual")
+        self.assertFalse(pausedstart.still_paused(self.config, at()), "not paused: the start goes on as usual")
         self.paused()
-        with mock.patch.object(healthcheck, "failing", return_value=["GitHub"]) as asked, \
+        with mock.patch.object(pausedstart.health, "failing", return_value=["GitHub"]) as asked, \
                 mock.patch.object(prwatch, "ask_check") as check:
-            self.assertTrue(healthcheck.still_paused(self.config, at() + timedelta(seconds=10)))
+            self.assertTrue(pausedstart.still_paused(self.config, at() + timedelta(seconds=10)))
             asked.assert_not_called()
-            self.assertTrue(healthcheck.still_paused(self.config, at() + timedelta(seconds=30)), "red: it stays")
-            self.assertEqual(asked.call_count, 1)
+            self.assertTrue(pausedstart.still_paused(self.config, at() + timedelta(seconds=30)), "red: it stays")
+            asked.assert_called_once_with(prwatch.HOST, self.config, ["GitHub"])   # the app's host, what it waits for
             check.assert_not_called()
             asked.return_value = []
-            self.assertFalse(healthcheck.still_paused(self.config, at() + timedelta(seconds=60)))
+            self.assertFalse(pausedstart.still_paused(self.config, at() + timedelta(seconds=60)))
             check.assert_called_once_with(self.config)
         self.assertFalse(netpause.on(self.state), "green: the pause ended")
         with open(os.path.join(self.state, "actions.log")) as log:
@@ -108,26 +93,10 @@ class Top(unittest.TestCase):
         self.paused()
         pressed = os.path.join(self.state, prwatch.CHECK_NOW_FILE)
         open(pressed, "w").close()
-        with mock.patch.object(healthcheck, "failing", return_value=["GitHub"]) as asked:
-            self.assertTrue(healthcheck.still_paused(self.config, at() + timedelta(seconds=5)))
+        with mock.patch.object(pausedstart.health, "failing", return_value=["GitHub"]) as asked:
+            self.assertTrue(pausedstart.still_paused(self.config, at() + timedelta(seconds=5)))
         self.assertEqual(asked.call_count, 1, "not 30 s later: at once")
         self.assertFalse(os.path.exists(pressed), "answered: still no network")
-
-    def test_claude_logged_out_while_its_servers_do_not_answer_is_the_pause(self):
-        out = (False, claudelogin.LOGGED_OUT)
-        with mock.patch.object(claudelogin, "check", return_value=out), \
-                mock.patch.object(healthcheck, "claude_answers", return_value=True):
-            self.assertEqual(claudelogin.ready(self.config, "claude", at()), out)
-        self.assertFalse(netpause.on(self.state), "its servers answer: a real logout, said as before")
-        with mock.patch.object(claudelogin, "check", return_value=out), \
-                mock.patch.object(healthcheck, "claude_answers", return_value=False):
-            self.assertEqual(claudelogin.ready(self.config, "claude", at()), (False, healthcheck.CLAUDE_UNREACHABLE))
-        self.assertEqual(netpause.current(self.state)["waitingFor"], ["Claude"])
-        self.assertIsNone(prwatch.report("background reviews", "error", "Background reviews not started: "
-                                         + healthcheck.CLAUDE_UNREACHABLE, state_dir=self.state),
-                          "the pause stands for it")
-        self.assertEqual([record["message"] for record in prwatch.read_errors(self.state)],
-                         ["Can't reach Claude from this Mac · check the VPN or the network"])
 
     # ---------- the review passes ----------
 
@@ -159,13 +128,13 @@ class Top(unittest.TestCase):
         path = background.home(self.config, "sessions.json")
         prwatch.write_json(path, {NAME: record})
         manual = dict(self.config, check_interval=0)
-        with mock.patch.object(healthcheck, "failing", return_value=[]), \
+        with mock.patch.object(pausedstart.health, "failing", return_value=[]), \
                 mock.patch.object(prwatch, "ask_check", return_value=False), \
                 mock.patch.object(background, "listing", return_value={"queue": {}}), \
                 mock.patch.object(background, "tell") as told, \
                 mock.patch.object(paneinput, "type_into", return_value=paneinput.SENT) as typed, \
-                mock.patch.object(pausepass.presence, "transcript", return_value=None):
-            self.assertFalse(healthcheck.still_paused(manual, at(2)))
+                mock.patch.object(pausepass.health, "transcript", return_value=None):
+            self.assertFalse(pausedstart.still_paused(manual, at(2)))
         typed.assert_called_once_with(NAME, "continue", None, None)
         self.assertIn("goes on after its pause", told.call_args[0][1][0][0])
         self.assertNotIn("paused", background.load(path, {})[NAME])
@@ -212,7 +181,7 @@ class Top(unittest.TestCase):
         prwatch.write_json(background.home(self.config, "sessions.json"), {NAME: record})
         with clocks(stamp(21), 2260), mock.patch.object(background, "listing", return_value={"queue": {}}), \
                 mock.patch.object(paneinput, "type_into", return_value=paneinput.SENT) as typed, \
-                mock.patch.object(pausepass.presence, "transcript", return_value=None):
+                mock.patch.object(pausepass.health, "transcript", return_value=None):
             said = pausepass.go_on_next(self.config, set(), at(21))
             record = background.load(background.home(self.config, "sessions.json"), {})[NAME]
             self.assertEqual(pausepass.ends_at(record, self.config), at(46), "its 30 min, and the 16 it waited")
@@ -243,6 +212,20 @@ class Top(unittest.TestCase):
             start.assert_not_called()
             pause.end(self.state, stamp(1))
             self.assertEqual(background.tick(self.config, {}, now=at(1)), [("api PR 215: started", None)])
+
+    def test_claude_down_at_a_review_start_pauses_through_the_apps_host(self):
+        """A review start hands health the app's host, whose network pause and errors file the pause: one record,
+        and the start's own failure is kept out."""
+        with mock.patch.object(login, "check", return_value=(False, login.LOGGED_OUT)), \
+                mock.patch.object(probe, "claude_answers", return_value=False), \
+                self.assertRaises(RuntimeError) as said:
+            background.start(self.config, self.config["repos"][0], {"pr": 215}, self.state, at())
+        self.assertEqual(str(said.exception), probe.CLAUDE_UNREACHABLE)
+        self.assertEqual(netpause.current(self.state)["waitingFor"], ["Claude"])
+        self.assertIsNone(prwatch.report("background reviews", "error", "Background reviews not started: "
+                                         + probe.CLAUDE_UNREACHABLE, state_dir=self.state), "the pause stands for it")
+        self.assertEqual([record["message"] for record in prwatch.read_errors(self.state)],
+                         ["Can't reach Claude from this Mac · check the VPN or the network"])
 
     def test_the_chip_says_paused_never_an_error(self):
         watcher = {"installed": True, "running": True, "interval": 60, "secondsAgo": 900}

@@ -1,0 +1,45 @@
+# health
+
+Can this Mac reach GitHub and Claude, is Claude Code logged in, and which Claude Code sessions run on this Mac. Three
+modules, one job each: `probe.py` (the health check), `login.py` (Claude Code's login check), `sessionlist.py` (Claude
+Code's own session list). DECISIONS.md: "No network is a pause, not errors", "Claude Code is logged out only when it
+says so".
+
+## What it takes
+
+- From the host (`core/host.py`): `github` for who gh is logged in as on each host, and what `report(...)` needs for
+  the network pause's record (through the netpause api).
+- From core: `core.clock` (stamps), `core.files` (the kept login answer, written whole), `core.log` (one line),
+  `core.commands` (ps, for when a session's process started).
+- From the netpause feature's api: `offline` (a probe that got no answer) and `pause_for_claude` (Claude's servers do
+  not answer either).
+- From the environment: `PR_WATCH_CLAUDE_URL` (the tests': never the real servers), else `ANTHROPIC_BASE_URL`, else
+  Claude's servers; `PR_WATCH_PROBE_TIMEOUT` (10 s), `PR_WATCH_LOGIN_SECONDS` (30 s), `CLAUDE_CONFIG_DIR`.
+
+## What it gives
+
+It hooks no point: the top calls its api. Each name is typed.
+
+| Name | What it gives | Who calls it |
+|---|---|---|
+| `failing(host, config, waiting)` | what does not answer: `["GitHub"]`, `["Claude"]`, both, or `[]` (green) | `bin/pausedstart.py` |
+| `PROBE_SECONDS` | the longest a probe waits | `bin/pr-watchd.py` (each check's first call) |
+| `ready(host, config, claude, now)` | the login check before a background start, a good answer kept 10 min; logged out while Claude's servers do not answer is the pause | `bin/background.py`, `bin/devhands.py` |
+| `setup_line(claude, version)` | the setup page's Claude Code line | `bin/setup.py` |
+| `sessions(folder)` | the Claude Code sessions that run now, one row per session id | `bin/devsession.py`, `bin/caller.py`, the My PRs cards, … |
+| `files_of`, `newest`, `of_pid`, `messaging`, `named` | one session's files, its newest process, the session a process runs, whether it takes messages, its name | `bin/caller.py`, `bin/messenger.py`, `bin/errorsctl.py`, … |
+| `transcript(session)`, `claude_dir()` | the log Claude Code keeps of a session, and its config folder | the cards' hover, the model list, refused steps, … |
+| `TMUX_PREFIX` | the start of every tmux session pr-watch starts | `bin/background.py` (`PREFIX`) |
+
+## The files it owns
+
+- `<state_dir>/background/claude-login.json`: `{"at"}`, the last good login check, believed 10 min.
+
+It reads Claude Code's own files and never writes them: `~/.claude/sessions/<pid>.json` (the session list) and
+`<config folder>/projects/*/<session id>.jsonl` (a session's log).
+
+## Its tests
+
+`tests/` in this folder, on the test kit or with temporary folders: seconds, no install, no Chrome. `test_api.py`
+checks the contract: the names above, each typed, and pyright finds no fault in the modules (`tests/typecheck.py`,
+on this Mac only). The top's parts (the watcher's start while paused): `tests/test_netpause_top.py`.

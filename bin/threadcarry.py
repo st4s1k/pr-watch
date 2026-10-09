@@ -39,9 +39,9 @@ import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+from health import api as health  # noqa: E402
 import messenger  # noqa: E402
 import needsyou  # noqa: E402
-import presence  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import reviewowes  # noqa: E402
@@ -84,7 +84,7 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
 
     def sessions():                                       # Claude Code's list, read once per turn and only if needed;
         if "found" not in listed:                         # None: no list on this Mac (nobody seen gone)
-            listed["found"] = presence.sessions() if found is None else found
+            listed["found"] = health.sessions() if found is None else found
         return listed["found"]
 
     def takes(repo_name, number):                         # a message for your side would go now
@@ -211,7 +211,7 @@ def retried(config, repo_name, number, tell, listed):
     kept = ticketsession.current(config, repo_name, number)
     moved = bool(kept) and kept["session"] != told.get("session")
     if not moved and told.get("status") == messenger.UNREACHED:
-        row = presence.newest(told.get("session"), listed())
+        row = health.newest(told.get("session"), listed())
         moved = bool(row) and row["pid"] != told.get("pid")
     if not moved:
         return tell
@@ -284,7 +284,7 @@ def run(config, repo_name, number, now=None, send=None, type_into=None, found=No
                 prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: your session's message did not reach the "
                                f"review: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                                state_dir=state_dir, repo=repo_name)
-        found = presence.sessions() if found is None else found
+        found = health.sessions() if found is None else found
         there = ticket_sessions(config, repo_name, number, found, look)
         lines, passed = your_side(config, repo_name, number, to_you, now, there, send, found)
         if passed and not stuck:

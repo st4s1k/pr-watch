@@ -2,7 +2,7 @@
 """pr-watch's messenger: one message to one of your Claude sessions, through Claude Code's session messaging. One
 short `claude -p` run sends it with a fixed prompt and prints SENT, HELD and Claude Code's notice (a message held for
 an approval: the two sides run in different permission modes), or FAILED and why. It sends to the session's own socket
-(`uds:<socket>`, of the newest process of its id: bin/presence.py), never to a name: a name ListAgents may not show,
+(`uds:<socket>`, of the newest process of its id: bin/health/), never to a name: a name ListAgents may not show,
 or one two sessions share, reached the wrong one (the maintainer, 2026-10-08: "I don't see a robust communication
 protocol between review and dev sessions"). A session with no process left is not sent to: "the session is gone",
 the status "not reached"; any other trouble is "failed". It has SendMessage and nothing else (ToolSearch loads it when
@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 
@@ -57,8 +57,8 @@ def verdict(done):
 
 def socket_of(target, found=None):
     """The socket of the newest process of the target's session id, or "" when none runs. found:
-    presence.sessions(), read when not given."""
-    row = presence.newest(target.get("session"), presence.sessions() if found is None else found)
+    health.sessions(), read when not given."""
+    row = health.newest(target.get("session"), health.sessions() if found is None else found)
     return (row or {}).get("socket") or ""
 
 

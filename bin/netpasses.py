@@ -48,7 +48,7 @@ def wake(config, record, now):
 
 
 def go_on(config, now):
-    """The pause just ended (bin/healthcheck.py): each pass it paused goes on now, in its own session, as the start
+    """The pause just ended (bin/pausedstart.py): each pass it paused goes on now, in its own session, as the start
     step makes them go on (go_on_next(), outside the sessions' lock), also in Manual or after hours, when no check
     comes to run that step. Nothing new starts here. Says what it did, and returns it."""
     background, said = pausepass.bg(), []

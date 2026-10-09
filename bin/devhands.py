@@ -3,7 +3,7 @@
 is of PR Watch's own clone (bin/background.py: checkout(), never your folder), on the PR's branch, at
 <state_dir>/checkouts/.dev/<repo>-<PR>; an https clone gets gh as git's credential helper, for the file contents its
 partial clone fetches and for the session's push (as bin/rebase.py's auth()). The window is on PR Watch's tmux server,
-named so that it is no review's (bin/presence.py counts the session in it as yours). Each step raises Refused with
+named so that it is no review's (bin/health/ counts the session in it as yours). Each step raises Refused with
 why, in the card's words. The tests give bin/devstart.py fakes of Hands.
 """
 import os
@@ -12,7 +12,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import claudelogin  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR>
@@ -53,7 +53,7 @@ class Hands:
         claude = background.tool("claude")
         if not claude or not background.tool("tmux"):
             raise Refused("Claude Code or tmux is not installed")
-        logged_in, why = claudelogin.ready(config, claude, now)
+        logged_in, why = health.ready(prwatch.HOST, config, claude, now)
         if not logged_in:
             raise Refused(why)
 

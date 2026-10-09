@@ -86,7 +86,7 @@ once a call cannot reach a host (a timeout, a refused connection, DNS), every la
 the update step's too, fails at once with that error (core.github.OUT_OF_REACH). The next check tries again.
 No network is a pause (bin/netpause/): the first failure that cannot reach GitHub (or Claude) pauses PR Watch. The
 check stops there: the other repos, the steps after the reads, the update step and the background starts wait. While
-paused, a start runs only the health check (bin/healthcheck.py), every 30 s; green ends the pause, and a check starts
+paused, a start runs only the health check (bin/pausedstart.py), every 30 s; green ends the pause, and a check starts
 at once. health.json "paused": {since, waitingFor} while paused, else null.
 A start that runs step 3 alone writes .pr-watchd.update-step. A failing step: one actions.log line and one
 errors.log record (failed(), failure_line(), log_recoveries()); none after an update swapped the code (codeswap).
@@ -109,8 +109,9 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 
 import background  # noqa: E402
 import cardread  # noqa: E402
-import codeswap, healthcheck  # noqa: E402,E401
+import codeswap, pausedstart  # noqa: E402,E401
 from core import pagelink  # noqa: E402
+from health import api as health  # noqa: E402
 import mineevent  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 import runlocks  # noqa: E402
@@ -133,7 +134,6 @@ LOGINS = {}                                            # host -> (login or None,
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
-PROBE_SECONDS = healthcheck.PROBE_SECONDS                # the first call to each host in a check
 REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 15 * 60)   # one repo's read at most: a stuck one
                                                        # fails alone, the others are still checked
 
@@ -265,12 +265,12 @@ def look_up_login(host, timeout=20):
 
 
 def probe_hosts():
-    """The first call of a check to each host is short: who gh is logged in as there, PROBE_SECONDS at most (the
-    retries inside it). A host it cannot reach is given up on for the rest of the check (github.OUT_OF_REACH): its
+    """The first call of a check to each host is short: who gh is logged in as there, health.PROBE_SECONDS at most
+    (the retries inside it). A host it cannot reach is given up on for the rest of the check (github.OUT_OF_REACH): its
     repos' steps fail at once with that error, so a check with the VPN off ends in about 10 s, not one timeout per
     call. The next check tries again."""
     for host in sorted({repo["host"] for repo in CONFIG["repos"]}):
-        look_up_login(host, timeout=PROBE_SECONDS)
+        look_up_login(host, timeout=health.PROBE_SECONDS)
 
 
 def login_problem(repo):
@@ -474,7 +474,7 @@ def main():
     if not dry_run:                                    # launchd runs this: the watcher is loaded again
         prwatch.recovered("background job", "The watcher is not loaded", state_dir=STATE, prefix=True)
         prwatch.scripts_back(STATE)                    # and its scripts are there (again)
-    if not dry_run and healthcheck.still_paused(CONFIG):   # no network: the health check every 30 s, nothing else
+    if not dry_run and pausedstart.still_paused(CONFIG):   # no network: the health check every 30 s, nothing else
         return
     asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
     if not (prwatch.check_interval_now(CONFIG) or asked or dry_run) or slow_idle(asked):

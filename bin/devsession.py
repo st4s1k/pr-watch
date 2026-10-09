@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Your Claude sessions, from Claude Code's own session list (bin/presence.py): the repo and branch of each one's
+"""Your Claude sessions, from Claude Code's own session list (bin/health/): the repo and branch of each one's
 folder, how recent its discussion is and its latest request; never one pr-watch started (its reviews run on its own
 tmux server; its messenger and the queue runner's builds are headless). Which one is told about a PR is its ticket's
 own (bin/ticketsession.py, bin/devtell.py); those in the repo on another branch are named on the card (elsewhere()),
@@ -15,7 +15,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import sessionfile  # noqa: E402
 
@@ -49,7 +49,7 @@ def place(config, folder):
 
 def recent(one):
     """When a session last spoke, in seconds: its log written last, else its last busy or idle."""
-    path = presence.transcript(one["session"])
+    path = health.transcript(one["session"])
     try:
         return os.path.getmtime(path) if path else prwatch.parse_stamp(one["since"]).timestamp()
     except (OSError, TypeError, ValueError):
@@ -64,7 +64,7 @@ def row(one):
 
 def by_id(found):
     """{session id: the row of its newest process} of yours (yours()): a message goes to that process's socket."""
-    return {one["session"]: presence.newest(one["session"], found) for one in yours(found)}
+    return {one["session"]: health.newest(one["session"], found) for one in yours(found)}
 
 
 def elsewhere(config, repo_name, branch, found, look=None):
@@ -90,7 +90,7 @@ def besides(found, taken):
 
 def yours(found):
     """The sessions of the list a person runs: never one pr-watch started (its reviews, its messenger, the runner's
-    headless builds), each with its folder. found: presence.sessions(), or None."""
+    headless builds), each with its folder. found: health.sessions(), or None."""
     return [one for one in found or [] if not one.get("pr_watch") and not one.get("headless") and one.get("session")
             and one.get("cwd")]
 
@@ -104,7 +104,7 @@ def prompt_text(entry):
 def asked(session):
     """The first line of the latest request typed into a session (its log's last prompt), or "". Read again only when
     its log changed: every card's telling line asks it of each of your sessions."""
-    path = presence.transcript(session) if session else None
+    path = health.transcript(session) if session else None
     return sessionfile.per_change(REQUESTS, path, latest_request, "")
 
 

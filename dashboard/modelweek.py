@@ -13,7 +13,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import sessionfile  # noqa: E402
@@ -44,7 +44,7 @@ def lines(config, now=None):
     found = []
     for (kind, model, effort), rows in grouped(config, since).items():
         used = [done["units"] for row in rows if row.get("session")
-                and (done := sessionfile.tally(presence.transcript(row["session"])))]
+                and (done := sessionfile.tally(health.transcript(row["session"])))]
         later = [row["missedLater"] for row in rows if "missedLater" in row]
         found.append({"kind": kind, "label": reviewmodels.LABELS[kind],
                       "model": reviewmodels.word({"model": model, "effort": effort}) or "not kept",

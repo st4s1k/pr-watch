@@ -53,7 +53,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import background, busyfront  # noqa: E402,E401
 import automerge.api as automerge, netpause.api as netpause  # noqa: E402,E401
-import claudelogin  # noqa: E402
+from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
 import reviewmodels  # noqa: E402
@@ -364,7 +364,7 @@ def optional_checks(raw, brew):
     if claude:
         _, version = run([claude, "--version"], timeout=15)
         version = version.strip().splitlines()[0] if version.strip() else ""
-        items.append(item("optional", *claudelogin.setup_line(claude, version), key="claude"))
+        items.append(item("optional", *health_api.setup_line(claude, version), key="claude"))
     else:
         items.append(item("optional", "optional", "Claude Code (automatic reviews)",
                           "brew install --cask claude-code" if brew else CLAUDE_DOWNLOAD,

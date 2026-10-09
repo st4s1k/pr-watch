@@ -27,9 +27,9 @@ import claims  # noqa: E402
 import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
+from health import sessionlist  # noqa: E402
 import messenger  # noqa: E402
 import owners  # noqa: E402
-import presence  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
 import threadreply  # noqa: E402
@@ -59,7 +59,7 @@ class Protocol(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         for target, name, value in ((ticketroot, "spawn", mock.Mock(side_effect=AssertionError("Jira asked"))),
-                                    (presence, "FOLDER", os.path.join(self.tmp, "sessions"))):
+                                    (sessionlist, "FOLDER", os.path.join(self.tmp, "sessions"))):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -132,7 +132,7 @@ class Protocol(unittest.TestCase):
                          "a claim takes it back")
 
     def test_the_caller_is_the_session_of_the_nearest_ancestor_with_a_session_file(self):
-        folder = presence.FOLDER
+        folder = sessionlist.FOLDER
         os.makedirs(folder)
         with open(os.path.join(folder, "4000.json"), "w") as out:
             json.dump({"pid": 4000, "sessionId": "id-API-7"}, out)

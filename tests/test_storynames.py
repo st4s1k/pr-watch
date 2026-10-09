@@ -8,7 +8,6 @@ import os
 import sys
 import unittest
 from datetime import timedelta
-from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
@@ -103,11 +102,11 @@ class StoryNames(ticket_tests.Fixture, unittest.TestCase):
 
     def test_the_hook_never_makes_another_storys_session_the_first_on_it(self):
         review = ticket_tests.selfreview.read(self.config, "api", 199)
-        with mock.patch.object(ticketsession.presence, "files_of", return_value=[{"name": "UPL-713", "pid": 7}]):
+        with ticket_tests.listed([{"name": "UPL-713", "pid": 7}]):
             self.assertFalse(ticketsession.hears(self.config, "api", 199, review, "id-UPL-713", T0))
         self.assertNotIn("ABC-120", ticketsession.read(self.config), "nobody kept")
         ticketsession.claim(self.config, "ABC-120", self.other, "the first on it, seen for api #199", T0)
-        with mock.patch.object(ticketsession.presence, "files_of", return_value=[{"name": "UPL-752", "pid": 8}]):
+        with ticket_tests.listed([{"name": "UPL-752", "pid": 8}]):
             self.assertTrue(ticketsession.hears(self.config, "api", 199, review, "id-UPL-752", T0),
                             "the pick of UPL-713 goes, and the one at its prompt is the first on it")
         self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-UPL-752")

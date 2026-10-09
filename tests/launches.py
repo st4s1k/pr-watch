@@ -21,7 +21,7 @@ def new_session(config, repo, entry, where, now, session, here):
         return subprocess.CompletedProcess(args, 0, "", "")
     with mock.patch.object(background, "tmux", side_effect=tmux), \
             mock.patch.object(background, "tool", return_value=CLAUDE), \
-            mock.patch.object(background.claudelogin, "ready", return_value=(True, "")), \
+            mock.patch.object(background.health, "ready", return_value=(True, "")), \
             mock.patch.object(background.jobfiles, "link", return_value=here):
         background.start(config, repo, entry, where, now, session)
     return list(next(call for call in calls if call[0] == "new-session"))

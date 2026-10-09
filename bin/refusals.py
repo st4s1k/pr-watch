@@ -11,7 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import sessionfile  # noqa: E402
 
@@ -55,7 +55,7 @@ def kept_off(step):
 def told(config, record, what, repo):
     """The steps refused in the session of `record`, a pass of kind `what` (repo: its config entry, None when removed
     since), each in errors.log once; record["refused"] keeps what was said."""
-    path = presence.transcript(record["session"])
+    path = health.transcript(record["session"])
     said = record.get("refused") or []
     steps = sessionfile.refused_steps(path) if path else []
     new = [step for step in steps if step not in said]

@@ -19,7 +19,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 
 USAGE = "usage: pr-watch-ctl.sh errors [--all] [--json] | errors-ack <id>... | --all"
@@ -27,7 +27,7 @@ REPORT_USAGE = 'usage: pr-watch-ctl.sh report "<what went wrong>" [--pr <repo> <
 # who runs report, the first that names it: a session pr-watch started (its tmux session), a Claude Code session (its
 # name in Claude Code's list); else "a terminal". Nothing here names a caller of its own
 CALLERS = (lambda environ: environ.get("PR_WATCH_BACKGROUND"),
-           lambda environ: presence.named(environ.get("CLAUDE_CODE_SESSION_ID")))
+           lambda environ: health.named(environ.get("CLAUDE_CODE_SESSION_ID")))
 NOBODY = "a terminal"
 # --json's fields, as errors.log keeps them: what a script reads, so a field is added here, never renamed or removed
 FIELDS = ("id", "severity", "source", "message", "detail", "fixHint", "link", "firstSeen", "failingSince", "lastSeen",

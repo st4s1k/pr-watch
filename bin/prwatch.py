@@ -96,6 +96,7 @@ sys.dont_write_bytecode = True                         # `prwatch.py health` imp
 # test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
 from core import github, pagelink  # noqa: E402
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
+from core.commands import outside  # noqa: E402,F401
 from core.files import sweep_temp, write_json, write_text  # noqa: E402,F401
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
                          gh_text, give_up, out_of_reach, reach)
@@ -460,23 +461,6 @@ def find_repo(config, key):
 # ---------- launchd ----------
 
 # ---------- outside commands ----------
-
-def outside(command, timeout=60, **options):
-    """Runs a command of another program (launchctl, ps, open, codesign, …) and returns its finished process. Never
-    raises for the program itself: one that is not there answers exit 127, one that runs past `timeout` s is
-    stopped and answers exit 124, each with its reason in stderr, so a caller that reads the exit code goes on."""
-    options = dict({"capture_output": True, "text": True}, **options)
-    try:
-        return subprocess.run(command, timeout=timeout, **options)
-    except subprocess.TimeoutExpired:
-        why = f"{os.path.basename(str(command[0]))}: no answer in {round(timeout)} s"
-        return subprocess.CompletedProcess(command, 124, "" if options.get("text") else b"",
-                                           why if options.get("text") else why.encode())
-    except OSError as failure:                         # not installed, not runnable
-        why = f"{os.path.basename(str(command[0]))}: {failure.strerror or failure}"
-        return subprocess.CompletedProcess(command, 127, "" if options.get("text") else b"",
-                                           why if options.get("text") else why.encode())
-
 
 def launchctl(*args):
     """launchctl, or the fake one the tests put in PR_WATCH_LAUNCHCTL; 30 s at most (outside)."""

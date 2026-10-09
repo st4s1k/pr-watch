@@ -32,7 +32,7 @@ for variable in CALLER_VARIABLES:
     os.environ.pop(variable, None)
 import background  # noqa: E402
 import errorsctl  # noqa: E402
-import presence  # noqa: E402
+from health import api as health, sessionlist  # noqa: E402
 import prwatch  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
@@ -44,7 +44,7 @@ SESSION = "b1b2b3b4-0000-4000-8000-000000000074"
 
 
 def write_session(folder, pid, session, name):
-    """One file of Claude Code's session list, as presence.read() takes it."""
+    """One file of Claude Code's session list, as bin/health/sessionlist.py read() takes it."""
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, f"{pid}.json"), "w") as out:
         json.dump({"pid": pid, "sessionId": session, "name": name, "cwd": "/w/api", "status": "busy"}, out)
@@ -130,8 +130,8 @@ class Caller(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.mkdtemp(dir=HOME)
         self.addCleanup(shutil.rmtree, self.folder, True)
-        kept, presence.FOLDER = presence.FOLDER, self.folder
-        self.addCleanup(setattr, presence, "FOLDER", kept)
+        kept, sessionlist.FOLDER = sessionlist.FOLDER, self.folder
+        self.addCleanup(setattr, sessionlist, "FOLDER", kept)
 
     def test_pr_watch_s_session_first_then_the_claude_session_s_name_else_a_terminal(self):
         write_session(self.folder, 4242, SESSION, "api-fix-74")
@@ -143,9 +143,9 @@ class Caller(unittest.TestCase):
 
     def test_a_session_file_without_a_name_and_no_list_name_nobody(self):
         write_session(self.folder, 4242, SESSION, "")
-        self.assertEqual(presence.named(SESSION), "")
-        self.assertEqual(presence.named(None), "")
-        self.assertEqual(presence.named(SESSION, os.path.join(self.folder, "gone")), "")
+        self.assertEqual(health.named(SESSION), "")
+        self.assertEqual(health.named(None), "")
+        self.assertEqual(health.named(SESSION, os.path.join(self.folder, "gone")), "")
 
 
 class Sessions(unittest.TestCase):

@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 import caller  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
@@ -142,7 +142,7 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
                diff=diff or "", session=(session or {}).get("session") or "", goes_to=asker or "")
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids)}: "
                                             f"{prwatch.one_line(text, 160)}")
-    other = presence.named(asker) if asker else ""        # the session the answer goes back to, by its name now
+    other = health.named(asker) if asker else ""        # the session the answer goes back to, by its name now
     return 0, GOES[sender].format(other=other or devtell.who(config, repo_name, number))
 
 

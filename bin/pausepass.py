@@ -37,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from filelock import locked  # noqa: E402
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
 import shortpass  # noqa: E402
@@ -292,7 +292,7 @@ def go_on_next(config, full, now):
         status_line(config, name, record, None)
         background.save_sessions(config, sessions)
     import paneinput                                      # here: it imports background, which imports this module
-    log = presence.transcript(record["session"])
+    log = health.transcript(record["session"])
     sent = paneinput.type_into(name, GO_ON, log, paneinput.size(log))
     return [(f"{record['repo']} PR {record['pr']}: {background.noun(record)} goes on after its pause (tmux {name})"
              + ("" if sent == paneinput.SENT else f"; \"{GO_ON}\" {sent}: type it in its window"), None)]

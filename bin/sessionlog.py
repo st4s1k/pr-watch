@@ -1,5 +1,5 @@
 """Export on a review session's terminal: the session's Claude Code log (<claude config>/projects/<folder>/<id>.jsonl,
-presence.transcript()) as one readable Markdown file, in code (no session, no tokens): the PR, the heads and the
+health.transcript()) as one readable Markdown file, in code (no session, no tokens): the PR, the heads and the
 times, then each turn: pr-watch's prompt, your messages, Claude's answers, each command with its description, and
 each tool result folded to its first lines. Saved to <state_dir>/exports/<repo>-<PR>-<head>-<time>.md.
 """

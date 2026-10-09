@@ -34,7 +34,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import devsession  # noqa: E402
 import devtell  # noqa: E402
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
@@ -132,7 +132,7 @@ def placed(one, look):
 def on_ticket(config, ticket, repo_name, branch, found, look):
     """Rows (placed()) of your sessions on the ticket, the most recent discussion first: on the PR's branch, on a
     branch of the ticket, or whose name carries its key or label; never one named for another story. found:
-    presence.sessions(); look(folder): (repo short name, branch)."""
+    health.sessions(); look(folder): (repo short name, branch)."""
     def there(one):
         if for_another(config, ticket, one.get("name")):
             return False
@@ -228,7 +228,7 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
     """{ticket: the story or None, sessions: the ticket's sessions, its own first, ended: {name, at} while its own is
     gone (then none of `sessions` is told), else None, claimed: {by, at} when its own claimed it or you gave it, None
     for PR Watch's pick, near: those on the ticket while every one of them said no to the PR}. The first one seen (not
-    one that said no to the PR) becomes the ticket's own. found: presence.sessions() (None: no list on this Mac,
+    one that said no to the PR) becomes the ticket's own. found: health.sessions() (None: no list on this Mac,
     nothing is chosen); look(folder): (repo short name, branch), devsession.place() when not given."""
     ticket, now = of_pr(config, repo_name, number, review), now or prwatch.clock()
     look = look or (lambda folder: devsession.place(config, folder))
@@ -297,7 +297,7 @@ def hears(config, repo_name, number, review, session, now=None):
     if not kept and session.startswith("pid-"):          # a Claude Code that gives no session id: told, never kept
         return True
     if not kept:
-        process = (presence.files_of(session) or [{}])[0]
+        process = (health.files_of(session) or [{}])[0]
         if for_another(config, ticket, process.get("name")):
             return False                                  # named for another story: never the first on it
         claim(config, ticket["key"], {"session": session, "name": process.get("name"), "pid": process.get("pid")},
@@ -309,7 +309,7 @@ def hears(config, repo_name, number, review, session, now=None):
 def switch(config, repo_name, number, session, name=None, found=None, now=None):
     """Tell another session on a card: (ok, message). The session picked becomes the ticket's own for every PR of
     it; it must be one of yours that runs now."""
-    running = devsession.by_id(presence.sessions() if found is None else found)
+    running = devsession.by_id(health.sessions() if found is None else found)
     if session not in running:
         return False, f"{name or 'That session'} no longer runs: pick another"
     ticket = of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))

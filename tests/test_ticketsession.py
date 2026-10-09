@@ -3,6 +3,7 @@ chosen once; another one on the ticket gets nothing and the card says so; only T
 it ends PR Watch says so once and asks. The maintainer (2026-10-07), on a card where two sessions on the branch stood
 as round buttons: "this is error prone", then "one dev session per ticket". No sandbox: temporary folders, a fake
 session list, a fake send and the clock given; Jira is never asked (no jira_site, or an ask given)."""
+import contextlib
 import json
 import os
 import shutil
@@ -21,6 +22,7 @@ import answerclock  # noqa: E402
 import autofix  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
+from health import api as health, sessionlist  # noqa: E402
 import minethread  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
@@ -36,6 +38,15 @@ def session(name, cwd, since="2026-10-07T08:00:00Z", messaging=True, **more):
     return dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False,
                  "tmux": "",
                  "pr_watch": False, "headless": False, "messaging": messaging, "since": since}, **more)
+
+
+@contextlib.contextmanager
+def listed(found):
+    """Claude Code's session list holds only `found` for any session: health's files_of() and the list's own reads
+    (messaging(), named()) alike, never this Mac's real list."""
+    with mock.patch.object(health, "files_of", return_value=found), \
+            mock.patch.object(sessionlist, "files_of", return_value=found):
+        yield
 
 
 class Fixture:
@@ -179,7 +190,7 @@ class TicketSession(Fixture, unittest.TestCase):
                              (False, "which session?"), "the PR's own presses never change the ticket's session")
         self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
         self.assertIs(minethread.TELLS["switch"], minethread.give, "Tell another session's pick: thread-tell, do switch")
-        with mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
+        with mock.patch.object(ticketsession.health, "sessions", return_value=self.found):
             self.assertEqual(minethread.give(self.config, "api", 199, {"session": "id-API-7", "name": "API-7"}),
                              (True, "API-7 is the session from now on: every PR of ABC-120 tells it"))
             self.assertEqual(minethread.give(self.config, "api", 199, {"session": "id-gone", "name": "API-1"}),
@@ -196,7 +207,7 @@ class TicketSession(Fixture, unittest.TestCase):
         self.run_once(199, T0 + timedelta(minutes=1))     # the stop, said once
         repos = [{"name": "api", "mine": [{"number": 199, "title": "Retry"}]}]
         with mock.patch.object(minethread.background, "listing", return_value={"sessions": {}}), \
-                mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
+                mock.patch.object(ticketsession.health, "sessions", return_value=self.found):
             self.assertEqual(minethread.send(self.config, repos, {"repo": "api", "pr": 199}),
                              (False, "api #199: you stopped telling API-12, so nothing goes to it. Which session gets "
                                      "it? Pick one in Tell another session, or choose Tell it again."))
@@ -247,7 +258,7 @@ class TicketSession(Fixture, unittest.TestCase):
         card = self.card(199)
         self.assertEqual((card["state"], card["also"], [one["session"] for one in card["rest"]]),
                          ("telling", [], ["id-WEB-3"]), "nobody else on the ticket: the menu still has one to pick")
-        with mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
+        with mock.patch.object(ticketsession.health, "sessions", return_value=self.found):
             self.assertEqual(minethread.switch(self.config, "api", 199, "switch", "id-WEB-3", "WEB-3"),
                              (True, "WEB-3 is the session from now on: every PR of ABC-120 tells it"))
         self.run_once(199, T0 + timedelta(minutes=1))
@@ -309,7 +320,7 @@ class TicketSession(Fixture, unittest.TestCase):
     def test_the_hook_tells_only_the_tickets_session(self):
         with mock.patch.object(threadhint.prwatch, "session_repo", return_value={"name": "api"}), \
                 mock.patch.object(threadhint.devsession, "branch_of", return_value=RETRY), \
-                mock.patch.object(ticketsession.presence, "files_of", return_value=[{"name": "API-7", "pid": 7}]):
+                listed([{"name": "API-7", "pid": 7}]):
             ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
             self.assertEqual(threadhint.line(self.config, "id-API-7", "/work/api", T0), "", "not the ticket's own")
             ticketsession.change(self.config, "ABC-120", None)
@@ -344,7 +355,7 @@ class TicketSession(Fixture, unittest.TestCase):
 
     def test_a_turn_with_no_session_list_ends_nobody(self):
         ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
-        with mock.patch.object(threadcarry.presence, "sessions", return_value=None):
+        with mock.patch.object(threadcarry.health, "sessions", return_value=None):
             threadcarry.due(self.config, T0, start=lambda *pr: None, look=self.look)
         self.assertNotIn("ended", ticketsession.read(self.config)["ABC-120"], "no list on this Mac: nobody seen gone")
         self.assertNotIn("ended", self.actions())

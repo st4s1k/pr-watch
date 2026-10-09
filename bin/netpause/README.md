@@ -24,10 +24,12 @@ do not answer), `offline` and `cut_off` (the words that mean the network, in a f
 session's screen), `text` and `chip` (the one line), `HINT`, and `counted_from` and `uncounted` (a review's time
 limit counts only awake, unpaused time).
 
-The top uses it so: `bin/healthcheck.py` (the health check, and the watcher's start while paused), `bin/netpasses.py`
-(a review the drop cut off goes on in its own session), `bin/pr-watchd.py` (a check stops at the pause),
-`bin/background.py` (no review starts while paused), `bin/threadcarry.py` (no Auto-fix send), `bin/updatestep.py`
-(no update check), `dashboard/server.py` (the chip, the menu-bar summary), `bin/setup.py` (Health's watcher line).
+The health feature (`bin/health/`) uses `offline` (a probe that got no answer) and `pause_for_claude` (Claude's
+servers do not answer either). The top uses it so: `bin/pausedstart.py` (the watcher's start while paused),
+`bin/netpasses.py` (a review the drop cut off goes on in its own session), `bin/pr-watchd.py` (a check stops at the
+pause), `bin/background.py` (no review starts while paused), `bin/threadcarry.py` (no Auto-fix send),
+`bin/updatestep.py` (no update check), `dashboard/server.py` (the chip, the menu-bar summary), `bin/setup.py` (Health's
+watcher line).
 
 ## The files it owns
 

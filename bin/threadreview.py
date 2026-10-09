@@ -16,9 +16,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import background  # noqa: E402
 import devtell  # noqa: E402
+from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
 import paneinput  # noqa: E402
-import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import selfreview  # noqa: E402
@@ -98,7 +98,7 @@ def window(config, repo_name, number):
 
 def answering(config, repo_name, number, listed):
     """The review's session that would answer now: ("busy" or "idle", as the card says it, its session id), or ("",
-    None) when none runs. listed: Claude Code's session list (presence.sessions()), read once for all cards."""
+    None) when none runs. listed: Claude Code's session list (health.sessions()), read once for all cards."""
     found = window(config, repo_name, number)
     if not found:
         return "", None
@@ -110,7 +110,7 @@ def answering(config, repo_name, number, listed):
 def asks(session):
     """The question the review's session ended its turn with in its window, which nobody reads, or "" (its log:
     bin/sessionfile.py)."""
-    return sessionfile.question(presence.transcript(session)) if session else ""
+    return sessionfile.question(health.transcript(session)) if session else ""
 
 
 def give(config, repo_name, number, messages, now, type_into=None):
@@ -120,7 +120,7 @@ def give(config, repo_name, number, messages, now, type_into=None):
     found = window(config, repo_name, number)
     if found:
         name, record = found
-        log = presence.transcript(record["session"]) if record.get("session") else None
+        log = health.transcript(record["session"]) if record.get("session") else None
         typed = (type_into or paneinput.type_into)(name, text, log, paneinput.size(log))
         if typed == paneinput.REFUSED:
             return [f"{tag}: tmux did not take your session's message to the review (tmux {name})"], \

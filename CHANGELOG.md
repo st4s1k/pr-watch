@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The panel's doc links to "Quit the app" again
+- **Fixed** Nothing changes for you, only a link in the docs.
+  `test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists` failed since v1.122.13 with
+  `'the-control-bar' not found`. That release put the header on one row and dropped the heading "The control bar".
+  "Quit the app" now sits under "Check now and Power". The menu bar panel's doc still linked to the old heading. It
+  now points at `#check-now-and-power`. The test's assertion stays. A scan of all 34 docs pages found no other
+  broken link.
+- **Fixed** The header picture's caption no longer names a control bar under the header. It now lists the one row.
+
 ## v1.137.8 · 2026-10-09
 
 ### Fixed a failing test of the page's frame

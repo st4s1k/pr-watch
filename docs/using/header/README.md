@@ -3,7 +3,7 @@
 The top of the dashboard: is the watcher well, how often it checks, and the buttons that start and stop it.
 Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![The header: the title, the status, the version, the theme, the bell and Settings; under it the control bar](header.png)
+![The header on one row: the title, the status, Check now, the picker, the version, the theme, the bell, Settings and Power](header.png)
 
 The page has three areas: the **header**, one row (the title, the status, Check now, the picker, then the header's
 buttons and Power), the **main column** (the tab bar and the PR bands) and the **side column** (the links, Review

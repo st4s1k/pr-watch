@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.131.4 · 2026-10-09
 
 ### post-replies can post a reply twice: it trusts the last read, not GitHub, for a reply of yours already there
 - **Fixed** Your session's reply to a teammate's comment is never posted twice. Before, `post-replies` trusted the last

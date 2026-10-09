@@ -83,12 +83,9 @@ def cards(config, repos, sessions, past):
     bin/mergefacts.py). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
-    found, hands, kept = [], hands_over(config, sessions["active"]), {}
+    found, hands = [], hands_over(config, sessions["active"])
 
-    def listed():                                         # Claude Code's session list: once, and only if a card needs it
-        if "sessions" not in kept:
-            kept["sessions"] = health.sessions()
-        return kept["sessions"]
+    listed = health.once()                                # Claude Code's session list: once, and only if a card needs it
     by_name = {repo["name"]: repo for repo in config["repos"]}
     team = (teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"]),   # read once, not
             teamcomments.words(config["state_dir"]))                                       # per card
@@ -112,7 +109,7 @@ def cards(config, repos, sessions, past):
                                                                              hands and handed(repo))
             debates = settle.card((record or {}).get("findings"), settle.of(config["state_dir"], repo["name"],
                                                                             pr["number"]))
-            calls = needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current)
+            calls = needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current, listed)
             reviewers = teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]))

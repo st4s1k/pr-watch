@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's own sessions may always run its own command, and one held by a prompt says so on its card
+- **Fixed** A session PR Watch starts may now always run `pr-watch-ctl.sh`, so its answers never wait on a
+  prompt. Auto-fix's session and the one Start on a ticket opens get it allowed at start, whatever your settings
+  say.
+- **Changed** A session held by a prompt in its window now says so on its card. Its items say "Waits for your
+  approval in its window", with **Open terminal** for a session PR Watch started.
+- **Changed** That card needs your call, and you get one notification for the prompt, even when it holds several
+  PRs.
+- **Fixed** While the prompt holds the session, it gets no reminder, nothing turns red, and Auto-fix does not take
+  the PR from it. Before, the cards said "Stuck 49 min" for a session that waited for you.
+- **Changed** Once you answer the prompt, the 10 and 20 minutes count again from then.
+
 ## v1.146.1 · 2026-10-10
 
 ### An opened card at the end of My PRs keeps space under it

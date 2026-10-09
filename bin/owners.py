@@ -3,6 +3,8 @@
 check that fails now ("check:<name>"). Its owner, the first of OWNERS that holds:
 
     "not mine"      the session said so (bin/answers.py): "API-7 says not mine, 12:39: "#199 is API-12's PR""
+    "approval"      the session told waits on a prompt in its window (bin/promptwait.py): "Waits for your approval
+                    in its window"
     "stuck"         told 20 min ago, no answer (bin/answerclock.py): "Stuck 22 min: API-12 has not answered · …"
     "review stuck"  your session's question, the review's answer 20 min late
     "on it"         the session took it (ack): "API-12 is on it · 3 min"
@@ -11,10 +13,10 @@ check that fails now ("check:<name>"). Its owner, the first of OWNERS that holds
 
 A finding marked or gone to you says where its debate stands instead (bin/settle/); a check judged flaky also says
 PR Watch's re-run (bin/checktell.py, on the check itself). The first item of a kind that asks something carries the
-card's moves ("acts"): "stuck" (Open its window, Send to another session), "not mine" (Send … there), "waits" (Give
-#N to it, Start a new one), with the ids they move. A teammate's comment told to the session that waits for its word
-("c14701", bin/teamcomments/) has only the session's answer, "on it" or "not mine", and none of the moves. The page
-words each kind (dashboard/ui/owner/).
+card's moves ("acts"): "approval" (Open terminal), "stuck" (Open its window, Send to another session), "not mine"
+(Send … there), "waits" (Give #N to it, Start a new one), with the ids they move. A teammate's comment told to the
+session that waits for its word ("c14701", bin/teamcomments/) has only the session's answer, "on it" or "not mine",
+and none of the moves. The page words each kind (dashboard/ui/owner/).
 
 Why: the maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it"; "ok" to the mockup in
 which every open item says who is on it and since when.
@@ -32,7 +34,7 @@ from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 NOBODY = ("none", "ended", "not mine")                 # the telling line's states with no session to tell
-ACTS = {"stuck": "stuck", "not mine": "not mine", "waits": "nobody"}   # the kinds whose first item asks something
+ACTS = {"approval": "approval", "stuck": "stuck", "not mine": "not mine", "waits": "nobody"}   # a first item asks
 
 
 def short(name, repo_name):
@@ -58,6 +60,13 @@ def open_now(config, repo_name, number):
 
 # ---------- each kind: its owner of an item, or None ----------
 
+def facts(entry, comments=None):
+    """What the owner kinds read of the PR's threads (entry): told (with the comments told, {label: when}), the
+    answers, what your side owes and what the review's side owes."""
+    return {"told": {**(entry.get("told") or {}), **(comments or {})}, "answers": thread.answers_of(entry),
+            "owed": thread.owed(entry), "waiting": thread.waiting(entry)}
+
+
 def answered(at, one):
     """The session's word on the item since it was told, or {}: {word, who, at, why}."""
     said, told = at["answers"].get(one) or {}, at["told"].get(one)
@@ -75,6 +84,19 @@ def not_mine(at, one):
     said = answered(at, one)
     return {"who": short(said.get("who"), at["repo"]), "at": said["at"], "why": said.get("why") or ""} \
         if said.get("word") == thread.NOT_MINE else None
+
+
+def theirs(at, one):
+    """True when the item waits on the session told: not answered yet, or taken (ack) with no question to the review
+    since. One refused, or answered by a reply, waits on nobody there."""
+    return one in at["owed"] or answered(at, one).get("word") == thread.ACK and one not in at["waiting"]
+
+
+def approval(at, one):
+    """{who, since} while the session told waits on a prompt in its window and the item waits on it (theirs()): it
+    cannot answer before you do (bin/promptwait.py)."""
+    waits = at["prompted"]
+    return {"who": short(waits["name"], at["repo"]), "since": waits["since"]} if waits and theirs(at, one) else None
 
 
 def stuck(at, one):
@@ -99,8 +121,8 @@ def waits(at, one):
     return {} if at["state"] in NOBODY and one not in at["told"] else None
 
 
-OWNERS = (("not mine", not_mine), ("stuck", stuck), ("review stuck", review_stuck), ("on it", on_it),
-          ("sent", sent), ("waits", waits))
+OWNERS = (("not mine", not_mine), ("approval", approval), ("stuck", stuck), ("review stuck", review_stuck),
+          ("on it", on_it), ("sent", sent), ("waits", waits))
 COMMENT_OWNERS = (("not mine", not_mine), ("on it", on_it))   # a teammate's comment told: the session's answer alone
 
 
@@ -110,15 +132,15 @@ def owner(one, at, kinds=OWNERS):
                 None)
 
 
-def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=(), comments=None):
+def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=(), comments=None, prompted=None):
     """{item id: owner} of a card's open items, the first of each asking kind with its "acts" and the ids they move,
     then the comments'. entry: the PR's threads; clock: bin/answerclock.py's of(); line: the telling line
     (tellcard.card()), None when there is none; told_name: the session the last message went to (else the line's);
     quiet: the findings marked or gone to you; failing: the names of the checks failing now; comments: {label: when
-    told} of the teammates' comments told that wait for the session's word (teamcomments.waiting())."""
+    told} of the teammates' comments told that wait for the session's word (teamcomments.waiting()); prompted: the
+    session told while it waits on a prompt in its window (promptwait.waiting()), else None."""
     line, comments = line or {}, comments or {}
-    at = {"repo": repo_name, "told": {**(entry.get("told") or {}), **comments}, "answers": thread.answers_of(entry),
-          "clock": clock, "owed": thread.owed(entry), "waiting": thread.waiting(entry), "state": line.get("state"),
+    at = {"repo": repo_name, **facts(entry, comments), "clock": clock, "state": line.get("state"), "prompted": prompted,
           "told_name": told_name or (line.get("name") if line.get("session") else None)}
     shown = {}
     for one in open_items(review, quiet, failing):

@@ -155,7 +155,7 @@ def starts(config, now, found, look, start):
         label = label_of(ticket, repo_name, number)
         chosen = ticketsession.chosen(config, repo_name, number, review, listed, look, now)
         need = takeover.need(config, repo_name, number, review, chosen, ticket["key"],
-                             read(config).get(ticket["key"]) or {}, now)
+                             read(config).get(ticket["key"]) or {}, now, listed)
         if not need or not need["wait"]:
             claimwait.clear(config, ticket["key"])
         if need and need["wait"] and not claimwait.ready(config, ticket["key"], now):   # one may claim it first

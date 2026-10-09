@@ -186,10 +186,11 @@ def ctl(here):
     return os.path.join(here, "pr-watch-ctl.sh")
 
 
-def report_tools(here, spelled):
-    """The allowed-list rules for `ctl(here) report …`, the path as `spelled` (bin/background.py) gives it: only that
-    one of pr-watch-ctl.sh's commands."""
-    return [f"Bash({start} report *)" for start in spelled(ctl(here))]
+def ctl_tools(here, spelled, word=""):
+    """The allowed-list rules for `ctl(here) <word> …`, the path as `spelled` (bin/background.py) gives it: a review
+    only its "report"; PR Watch's own sessions on code (bin/devhands.py) every command, no word, whatever your
+    settings or a Claude Code version say."""
+    return [f"Bash({start} {word} *)" if word else f"Bash({start} *)" for start in spelled(ctl(here))]
 
 
 def installed():

@@ -7,7 +7,7 @@ PR's Auto-fix on: Send does not send them again); and which Claude session pr-wa
 message failed (Tell again sends what waits), or a teammate's comment waits for a session; with nobody on the ticket,
 or yours gone or silent, the session Auto-fix starts (bin/devstart.py, bin/takeover.py). A finding marked, or gone to
 you (bin/settle/), waits for nobody's answer: the card says none. Every open item's owner line, a teammate's comment
-told to your session too: bin/owners.py."""
+told to your session too: bin/owners.py; one held by your session's prompt in its window: bin/promptwait.py."""
 import os
 import sys
 from datetime import timedelta
@@ -23,6 +23,7 @@ import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import messenger  # noqa: E402
 import owners  # noqa: E402
+import promptwait  # noqa: E402
 import prwatch  # noqa: E402
 import replytext  # noqa: E402
 import takeover  # noqa: E402
@@ -101,5 +102,6 @@ def of(config, repo_name, number, review, listed, now=None):
     shown["owners"] = owners.of(repo_name, review, entry, answerclock.of(config, repo_name, number),
                                 shown.get("tell"), told.get("name"), quiet,
                                 checktell.failing_names(config, repo_name, number),
-                                teamcomments.waiting(config["state_dir"], repo_name, number))
+                                teamcomments.waiting(config["state_dir"], repo_name, number),
+                                promptwait.waiting(config, repo_name, number, listed))
     return shown if any(shown.values()) else None

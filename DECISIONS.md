@@ -1713,6 +1713,21 @@ shipped is in `CHANGELOG.md`.
   14 KB (ui/nextround/): dashboard_bytes raised.
   Why: the layouts investigation (2026-10-03), "Unanimous" 2; the maintainer (2026-10-08) picked it, then "yes" to
   the mockup's panel 2 (layouts-picked).
+- **Each PR band folds at its heading, and a long one shows one line per PR, by itself; no density switch.** The
+  heading is one button: a blue caret, the name and count, Fold on the right; folded, the count, "· nothing needs
+  you" where that is true (Author's turn, Quiet, an empty Your turn; not Reviewing now, where a review may wait for
+  your answer) and Show <n>. Quiet and Not reviewed start folded. Each band stays as you left it, also after a reload
+  (kept in the browser, as the tab). Your turn and Ready keep two lines per PR; Reviewing now, Author's turn, Quiet
+  and Not reviewed show one line (title, repo and number, the state, the time) past 4 PRs, or when the PR column is
+  under 600 px (a phone, a window under about 650 px, or under about 1050 px with the side column): the wide line
+  needs 444 px before its title, and a narrow column's line drops the repo and number. Back to wide only at 616 px,
+  so a scroll bar that comes and goes does not flip it. The line
+  is the card's own row cut to one line (`prRow.line`), so no state's words are written twice. A click on a line
+  opens its card in place, a click on that card's row makes it a line again. The card a link or Next names opens
+  with its band once: a Fold after it holds, and a band opened so is folded again after a reload. The page grows
+  about 11 KB (ui/bandfold/, the line): dashboard_bytes raised.
+  Why: the layouts investigation (2026-10-03), "Unanimous" 3; the maintainer (2026-10-08) picked it, then "yes" to
+  the mockup's panel 3 (layouts-picked).
 
 ## How we build
 

@@ -1,0 +1,107 @@
+// ---------- The PR bands: each folds at its heading; a long one shows one line per PR ----------
+// The maintainer (2026-10-08) picked it from the layouts investigation, then "yes" to panel 3 of the mockup
+// layouts-picked. A band's heading is one button: a blue caret, the band's name and count, Fold on the right; folded,
+// only the heading stays, with "· nothing needs you" where that is true and Show <n>. Each band stays as you left it,
+// also across reloads (kept in the browser, as the tab). Your turn and Ready keep two lines per PR; Author's turn,
+// Reviewing now, Quiet and Not reviewed show one line per PR (prRow.line) past MANY PRs or when the bands' column is
+// narrower than NARROW px (a phone, a window under about 650 px, or one under about 1050 px with the side column). A click on a line opens its card in place;
+// a click on that card's row, off its links and buttons, makes it a line again. The card a link or Next names opens,
+// with its band, once: fold it again and it stays folded; a band opened so is not kept for the next reload. No density
+// switch. The page's esc, prRow (ui/prrow/) and cardFocus (ui/cardfocus/).
+const bandFold = (() => {
+  const MANY = 4;                                       // past this many PRs, a band shows one line each
+  const NARROW = 600;                                   // px of the bands' column: the wide line's 444 px and a 150 px title
+  const SLACK = 16;                                     // px more before narrow turns wide again: a scroll bar's coming and going
+  const STORE = "prwatch.bands";
+  const CALM = "nothing needs you";
+  // each band, in page order: its heading, its class, drawn when empty, folded at first, one line per PR when long,
+  // its PRs' row (the caller's card or quiet row), the words when empty, what its folded heading says
+  const BANDS = {
+    me: {title: "Your turn", cls: "me", always: true, shut: false, oneLine: false, row: "card", empty: "☀︎ Nothing needs you right now", said: ""},
+    ready: {title: "Ready for your approval", cls: "ready", shut: false, oneLine: false, row: "card", said: ""},
+    reviewing: {title: "Reviewing now", cls: "reviewing", shut: false, oneLine: true, row: "card", said: ""},   // one may wait for your answer
+    author: {title: "Author's turn", cls: "author", shut: false, oneLine: true, row: "card", said: CALM},
+    done: {title: "Quiet", cls: "quiet", shut: true, oneLine: true, row: "quiet", said: CALM},
+    skipped: {title: "Not reviewed", cls: "quiet skipped", shut: true, oneLine: true, row: "quiet", said: "a rule in ⚙ Settings leaves them out"},
+  };
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
+  const opened = new Set();                             // "web#80": lines opened as cards, until a reload
+  const shown = new Set();                              // bands a link or Next opened, until a reload or your Fold
+  let folds = null;                                     // {author: true, done: false}: the bands you folded or opened
+  let link = null, round = "", pending = new Set();     // the last link (an object) and round card named; those not yet opened
+  let room = null, drawnNarrow = false, watching = false;   // the bands' column, as last drawn; the resize listener
+
+  function kept() {
+    if (folds) return folds;
+    try { const read = JSON.parse(localStorage.getItem(STORE)); folds = read && typeof read === "object" && !Array.isArray(read) ? read : {}; }
+    catch (e) { folds = {}; }
+    return folds;
+  }
+  const shut = band => !shown.has(band) && (band in kept() ? !!folds[band] : BANDS[band].shut);
+  function set(band, folded) {                          // you folded or opened it: kept for the next reload
+    shown.delete(band);
+    kept()[band] = folded;
+    try { localStorage.setItem(STORE, JSON.stringify(folds)); } catch (e) { /* storage off: kept until a reload */ }
+  }
+  const narrow = () => !!room && room.clientWidth > 0 && room.clientWidth < NARROW + (drawnNarrow ? SLACK : 0);
+
+  // before each draw: wanted, the page's link to a card ({name, pr, ...}, a new object for each link); roundKey
+  // ("web#80"), the card Next's round is on. A new link or a new round card opens with its band, once
+  function want(wanted, roundKey) {
+    if (wanted !== link) { link = wanted; if (cardFocus.key(wanted)) pending.add(cardFocus.key(wanted)); }
+    if (roundKey !== round) { round = roundKey; if (roundKey) pending.add(roundKey); }
+    pending = new Set([...pending].filter(k => k === cardFocus.key(link) || k === round));
+  }
+
+  function band(name, list, rowOf) {
+    const {title, cls, oneLine, row, empty = "", said} = BANDS[name];
+    for (const pr of list.filter(pr => pending.has(keyOf(pr)))) {
+      pending.delete(keyOf(pr)); opened.add(keyOf(pr)); if (shut(name)) shown.add(name);
+    }
+    const folded = shut(name), lines = oneLine && (list.length > MANY || drawnNarrow), words = list.length ? said : CALM;
+    const head = `<h2><button class="bandfold" data-bandfold="${name}" aria-expanded="${!folded}">`
+      + `<span class="bcaret" aria-hidden="true">›</span><span class="btitle">${esc(title)}</span><span class="n">${list.length || ""}</span>`
+      + (folded && words ? `<span class="bsaid">· ${esc(words)}</span>` : "")
+      + `<span class="bfw">${folded ? `Show${list.length ? " " + list.length : ""}` : "Fold"}</span></button></h2>`;
+    const card = rowOf[row], rows = folded ? "" : !list.length ? `<div class="clear">${empty}</div>`
+      : list.map(pr => lines && !opened.has(keyOf(pr)) ? prRow.line(pr, card(pr)) : card(pr)).join("");
+    const shape = lines ? (drawnNarrow ? " lines narrow" : " lines") : "";
+    return `<div class="band ${cls}${folded ? " shut" : ""}${shape}" data-band="${name}">${head}${rows}</div>`;
+  }
+  // lists: each band's PRs, in order ({me: [...], ready: [...], ...}); rowOf: {card(pr), quiet(pr)}, a PR's HTML;
+  // box: the element the bands go in, measured before they are drawn
+  function html(lists, rowOf, box) {
+    room = box; drawnNarrow = narrow();
+    return Object.keys(BANDS).filter(name => (lists[name] || []).length || BANDS[name].always)
+      .map(name => band(name, lists[name] || [], rowOf)).join("");
+  }
+
+  function refocus(e, selector) {                       // a key's press: the keyboard stays on it, drawn again
+    const el = e.detail === 0 && document.querySelector(selector);
+    if (el) el.focus({preventScroll: true});
+  }
+  // after each draw: a heading folds or opens its band; a line opens its card; that card's row makes it a line again;
+  // a resize that takes the column across NARROW draws the bands again
+  function bind(root, redraw) {
+    if (!watching) { watching = true; addEventListener("resize", () => { if (room.querySelector("[data-bandfold]") && narrow() !== drawnNarrow) redraw(); }); }
+    root.querySelectorAll("[data-bandfold]").forEach(button => {
+      const name = button.dataset.bandfold;
+      button.onclick = e => { set(name, !shut(name)); redraw(); refocus(e, `[data-bandfold="${name}"]`); };
+    });
+    root.querySelectorAll("[data-oneline]").forEach(row => {
+      const open = e => { opened.add(row.dataset.oneline); redraw(); refocus(e, `#${CSS.escape(row.id)} .title`); };
+      row.onclick = open;
+      row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open({detail: 0}); } };
+    });
+    root.querySelectorAll(".band.lines > :not(.onerow) .prow").forEach(prow => {
+      prow.onclick = e => {
+        if (e.target.closest("a, button, input, select, textarea") || String(getSelection())) return;
+        const card = prow.closest(".band > *"), [, repo, number] = card.id.match(/^pr-(.+)-(\d+)$/) || [];
+        if (!repo) return;
+        opened.delete(`${repo}#${number}`); redraw(); refocus(e, `#${CSS.escape(card.id)}`);
+      };
+    });
+  }
+
+  return {want, html, bind, set};
+})();

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.137.2 · 2026-10-09
 
 ### Fixed a failing test of which tests a changed file runs
 - **Fixed** Nothing changes for you, only a test. `test_a_top_module_runs_its_module_those_that_import_it_and_those_that_run_it`

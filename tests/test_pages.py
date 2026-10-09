@@ -1237,8 +1237,9 @@ class Pages(unittest.TestCase):
         and its count on one line, never wrapped, Auto-rebase at its right end; under the summary the flow's four
         steps in order, each its name only (its words on hover); Push greyed and locked while Fix is off, Merge never
         locked by Push; the line between two lit steps glows; Merge (off by default) saves auto_merge.on at once,
-        logged as the switch, and a card of yours says what it waits for; at phone width each step has a row of its
-        own."""
+        logged as the switch, and a card of yours says what it waits for. Item "My PRs' flow stays one row down to
+        300 px" (specs/flowrow-accepted.png): a window of 300 px and wider keeps the four steps in one row, every
+        phone too; under 300 px each step has a row of its own."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1286,14 +1287,25 @@ class Pages(unittest.TestCase):
             page.click("#mine-api-199 .caret")
         self.assertEqual(page.js("(l => [l.textContent, l.className])(document.querySelector('#mine-api-199 .mergeline'))"),
                          ["waits for an approval", "mergeline ml-waits"])
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         boxes = ("[...document.querySelectorAll('.mineflow .flowstep, .mineflow .flowlink')].map(e => e.getBoundingClientRect())"
                  ".map(r => [Math.round(r.left), Math.round(r.top), r.height > r.width])")
-        placed = page.js(boxes)
-        steps_at, links_at = placed[0::2], placed[1::2]
-        self.assertEqual(len({left for left, _, _ in steps_at}), 1, "one step per row, under each other")
-        self.assertEqual([top for _, top, _ in placed], sorted(top for _, top, _ in placed))
-        self.assertTrue(all(tall for _, _, tall in links_at), "the lines between them vertical")
+        for width, one_row in ((546, True), (390, True), (320, True), (300, True), (299, False), (290, False)):
+            with self.subTest(width=width):
+                page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1,
+                                                                 "mobile": True})
+                page.wait(f"innerWidth === {width}")
+                placed = page.js(boxes)
+                steps_at, links_at = placed[0::2], placed[1::2]
+                if one_row:
+                    self.assertEqual(len({top for _, top, _ in steps_at}), 1, "the four steps in one row")
+                    self.assertEqual([left for left, _, _ in steps_at], sorted({left for left, _, _ in steps_at}))
+                    self.assertFalse(any(tall for _, _, tall in links_at), "the lines between them across")
+                else:
+                    self.assertEqual(len({left for left, _, _ in steps_at}), 1, "one step per row, under each other")
+                    self.assertEqual([top for _, top, _ in placed], sorted(top for _, top, _ in placed))
+                    self.assertTrue(all(tall for _, _, tall in links_at), "the lines between them vertical")
+                self.assertTrue(page.js("(f => f.scrollWidth <= f.clientWidth)(document.querySelector('.mineflow'))"),
+                                "the flow fits its place")
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
 

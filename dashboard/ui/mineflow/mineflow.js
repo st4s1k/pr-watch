@@ -4,8 +4,8 @@
 // edge to the next one's that glows green between two that are on, dashed grey otherwise. Push is greyed and cannot
 // be turned while Fix is off; Merge does not depend on Push. A step's name shows its "?" words on hover and focus
 // (ui/switchhelp/): no words under it. The boxes are mineSwitches' (data-switch: bound and flipped there, after
-// mount). Narrow (a phone, the gallery) the flow stacks: one switch per row, the line between them vertical. The
-// page leaves <div data-mineflow>.
+// mount). In a window under 300 px (the flow under 268 px) it stacks: one switch per row, the line between them
+// vertical; every phone keeps the row. The page leaves <div data-mineflow>.
 const mineFlow = (() => {
   const {html, render} = htmPreact;
   const STEPS = [{action: "mine-review", name: "Review"}, {action: "auto-fix", name: "Fix"},

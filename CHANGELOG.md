@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour's help page links back to the README again
+- **Fixed** Nothing changes for you, only a help page and two tests. Since `v1.126.0`, the tour's page in
+  `docs/using/tour/` had its links back on line 5. `test_each_page_says_what_it_covers_and_links_back_to_the_readme`
+  and `test_every_part_of_the_dashboard_has_its_page_and_its_picture` look for them in the first 4 lines, so both
+  failed. The links are on line 4 again.
+
 ## v1.142.3 · 2026-10-09
 
 ### The × on a merged PR's line is easy to read again

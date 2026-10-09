@@ -298,7 +298,7 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, labels
     told = {"session": session, "name": name, "cwd": where, "repo": repo_name}   # before it starts: the hook at its
     devtell.remember(config, repo_name, number, told, now, f"its first prompt: {', '.join(ids)}", "prompt", ids=ids)
     try:                                                                         # first prompt then adds nothing
-        hands.launch(config, repo, window_name(repo_name, number), where, session, name, text)
+        hands.launch(config, repo, window_name(repo_name, number), where, session, name, text, branch)
     except Exception:
         untell(config, repo_name, number, session, ids)
         raise

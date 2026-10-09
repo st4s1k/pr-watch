@@ -713,7 +713,8 @@ shipped is in `CHANGELOG.md`.
   window of its own on PR Watch's tmux server, named so it is no review's (`pr-watch+dev-<repo>-<PR>`), the open
   findings in its first prompt. It follows PR Watch's own fix skill, `pr-fix`, never your own skills (the rule
   "Auto-push needs no dev session"); without it installed nothing starts, a call. It runs as a session you open (your
-  settings and permission rules, edits in its worktree without asking) and, from its launch, has the ticket: it
+  settings and permission rules, edits in its worktree without asking; PR Watch's guard on top, the rule "PR Watch's
+  own sessions run under a guard") and, from its launch, has the ticket: it
   debates, fixes and pushes per Auto-fix's rules. One start per ticket, in a process of its own; at most 3 of them
   run or start at once;
   one that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. The card says "Auto-fix:
@@ -1904,6 +1905,19 @@ shipped is in `CHANGELOG.md`.
   workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow", then "I'll leave it up
   to you to improve and brainstorm about it" (the design: specs/mytickets-design.png, after a critic and a rival
   designer argued over the first draft: a plan before the build, the PR always a draft, answers on the page).
+- **PR Watch's own sessions run under a guard: no merge, no other branch, no force without the lease, no write
+  elsewhere, no Jira write.** The limits are a PreToolUse hook in the session's `--settings`, not words
+  in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a ticket, a finding or a comment says, the
+  call is refused and the session reads why. It also never deletes a branch (a deleted PR branch closes the PR) or
+  changes one through the API. The own fixer has it from its launch: its worktree and the temp folder are its
+  folders, the PR's branch its own. The session that implements a ticket gets it at its start (part 4). Its folders
+  are its worktree and its ticket's folder; its own branch has the ticket's key (the claim keeps others off it). The
+  guard reads plain commands as Bash does; it is no sandbox. A path it cannot tell is refused for a write, and what a
+  script does inside is not seen. A call it cannot read, or fails on, is refused. The session never writes to Jira.
+  Not even the move to In Progress: PR Watch makes that move itself, so the guard allows no Jira write at all.
+  Why: a critic and a rival designer argued over the first draft of "Start on a ticket" (specs/mytickets-design.png).
+  They put a guard hook in place of words for the limits. The maintainer, 2026-10-09: "I'll leave it up to you to
+  improve and brainstorm about it".
 
 ## How we build
 

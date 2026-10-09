@@ -1,0 +1,61 @@
+# guard
+
+PR Watch's guard on its own Claude sessions. It is a PreToolUse hook in the `--settings` of each session PR Watch
+starts to work on code. Today that is the own fixer; from part 4 of "Start on a ticket", also the session that
+implements a ticket. The limits are a hook, not words in a prompt. Whatever a ticket, a finding or a comment says, the
+session cannot do these, and a refused call tells it why:
+
+- Merge a PR: `gh pr merge`, `gh api`'s merge addresses and mutations, a GitHub tool (MCP) that merges.
+- Push anywhere but its own branch on origin: another branch, another remote, `--all`, `--mirror`, `--tags`.
+- Overwrite a branch without `--force-with-lease`: `--force`, `-f`, a `+` before the branch.
+- Delete a branch, its own too: a deleted PR branch closes the PR.
+- Change a branch through the API: `gh api` writing a ref or a file, a GitHub tool that pushes files.
+- Write outside its own folders: its worktree, the folders it is given, and the temp folder. That covers a redirect,
+  the usual file commands (`rm`, `cp`, `mv`, `tee`, `sed -i` …), git that changes another folder, and the edit tools.
+- Write to Jira: the jira-ticket skill's writing scripts and its sync, `curl` or `wget` sending to Jira, `acli jira`
+  changes. Also a Jira tool (MCP) named for a change. PR Watch makes the one move to In Progress itself.
+
+It reads plain commands the way Bash reads them: quotes, heredocs, `$(…)`, `bash -c`, `xargs`, `cd`, `NAME=value`.
+It reads the Bash and Monitor tools' commands. It is no sandbox. A path it cannot tell (an unknown `$X`) is refused for
+a write: the session writes the path out. What a program does inside (a script, `python3 -c`) is not seen. A call it
+cannot read, or fails on, is refused.
+
+## What it takes
+
+- From core: `core.commands` (`git symbolic-ref`, for the branch a bare `git push` pushes).
+- From the environment of the hook: `HOME`, `TMPDIR` and the session's other variables, for its paths.
+
+## What it gives
+
+| Name | What it does | Who calls it |
+|---|---|---|
+| `limits(folders, branches, keys, jira_site)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name | `bin/devhands.py` |
+| `settings(limits)` | the `--settings` JSON for the launch: one PreToolUse hook that runs `bin/sessionguard.py` with the limits | `bin/devhands.py` |
+| `check(call, limits, env)` | why one tool call is refused, `""` when it may run | `bin/sessionguard.py` |
+| `HOOK`, `MATCHER`, `GUARD` | the hook's path, the tools it guards, the start of every refusal | the tests |
+
+Its modules have one job each:
+
+- `shell.py`: a Bash command's simple commands.
+- `words.py`: a command's options and operands.
+- `paths.py`: where a word points, and whether that is inside.
+- `gitcall.py`: a git command's folder and subcommand, and whether it only reads.
+- `writes.py`: where a file command writes.
+- `pushes.py`: where a push may go.
+- `github.py`: merges and branch changes through `gh` or a GitHub tool.
+- `jira.py`: Jira writes.
+- `bashcall.py`: a Bash call checked command by command, the rules in turn.
+
+## The files it owns
+
+None. Its limits travel in the hook's command line, out of the session's reach.
+
+## Its tests
+
+`tests/` in this folder, with temporary folders: seconds, no install, no Chrome.
+
+- `test_api.py`: the contract (the names above, each typed, pyright on this Mac only) and the hook as a process.
+- `test_rules.py`: each refusal and each allowed case.
+- `test_shell.py`: the reading of a command.
+
+The own fixer's launch with the guard is in `tests/test_devstart.py` (`Guard`).

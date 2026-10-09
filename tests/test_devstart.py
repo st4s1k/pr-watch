@@ -7,6 +7,7 @@ sandbox: temporary folders, a fake session list, fake hands for git and tmux (on
 local clone), the clock given; Jira is never asked."""
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
+from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import claimwait  # noqa: E402
@@ -62,10 +64,11 @@ class FakeHands:
         self.meanwhile()
         return devhands.worktree_path(config, repo["name"], number)
 
-    def launch(self, config, repo, window, where, session_id, name, text):
+    def launch(self, config, repo, window, where, session_id, name, text, branch):
         self.refuse("launch")
         self.alive.add(window)
-        self.launched.append({"window": window, "where": where, "session": session_id, "name": name, "text": text})
+        self.launched.append({"window": window, "where": where, "session": session_id, "name": name, "text": text,
+                              "branch": branch})
 
 
 class Setup(unittest.TestCase):
@@ -147,8 +150,8 @@ class DevStart(Setup):
         hands = FakeHands()
         self.assertEqual(devstart.run(self.config, "api", 199, T0, hands), (True, "started ABC-120's session"))
         launched = hands.launched[0]
-        self.assertEqual((launched["window"], launched["where"], launched["name"]),
-                         ("pr-watch+dev-api-199", self.where, "ABC-120 · Auto-fix"))
+        self.assertEqual((launched["window"], launched["where"], launched["name"], launched["branch"]),
+                         ("pr-watch+dev-api-199", self.where, "ABC-120 · Auto-fix", RETRY), "the guard's own branch")
         self.assertFalse(launched["window"].startswith(background.PREFIX), "a review's name would make it pr-watch's")
         self.assertIn("never the person's own checkout", launched["text"])
         self.assertIn("2 open findings of the private review at 1111111.", launched["text"])
@@ -376,6 +379,37 @@ class DevStart(Setup):
         self.assertIn("api #199: Auto-fix starts ABC-120's session (nobody was on it)", said)
         threadcarry.forget(self.config, [{"name": "api", "mine": []}])
         self.assertEqual(devstart.read(self.config), {}, "merged or closed: its start goes")
+
+
+class Guard(unittest.TestCase):
+    """The session starts with PR Watch's guard (bin/guard/) on top of your settings: its worktree, the temp folder and
+    the PR's branch are its own; a merge, another branch, a write elsewhere and a Jira write are refused."""
+
+    def test_its_launch_carries_the_guard_with_its_worktree_and_the_prs_branch(self):
+        config = {"state_dir": "/state", "jira_site": "https://acme.atlassian.net/"}
+        where = "/state/checkouts/.dev/api-199"
+        started = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(background, "server_of", return_value=None), \
+                mock.patch.object(background, "tool", return_value="/bin/claude"), \
+                mock.patch.object(background, "pane_path", return_value="/bin"), \
+                mock.patch.object(devhands, "auth", return_value={}), \
+                mock.patch.object(background, "tmux", return_value=started) as tmux:
+            devhands.Hands().launch(config, {"name": "api"}, "pr-watch+dev-api-199", where, "s1", "ABC-120 · Auto-fix",
+                                    "Fix the findings.", RETRY)
+        args = list(tmux.call_args.args)
+        self.assertEqual(args[args.index("--permission-mode") + 1], "acceptEdits", "as a session you open")
+        hooks = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"]
+        self.assertEqual([hook["matcher"] for hook in hooks], [guard.MATCHER])
+        program, limits = shlex.split(hooks[0]["hooks"][0]["command"])
+        self.assertEqual(program, guard.HOOK)
+        limits = json.loads(limits)
+        self.assertEqual((limits["folders"][0], limits["branches"], limits["keys"], limits["jira"]),
+                         (where, [RETRY], [], "acme.atlassian.net"))
+        self.assertTrue(guard.check({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 199"}, "cwd": where},
+                                    limits), "a merge is refused")
+        self.assertEqual(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
+            "command": f"git push --force-with-lease={RETRY}:{'1' * 40} origin HEAD:{RETRY}"}}, limits), "",
+            "pr-fix's push with a lease goes")
 
 
 class Worktree(unittest.TestCase):

@@ -1486,9 +1486,9 @@ class Components(unittest.TestCase):
         what starts, a bit of a jumble", then "your pick". An opened card sits on a darker surface of its own; under
         its sentence one line, the only one in it; then each part with its name on its first line, Open, Session,
         Checks, Merge, Review, and the buttons last. All green says how many checks passed. No grey status line: the
-        review's facts are on its steps fold's line, "review done" inside. A › before each title points right, down
-        once opened, and turns with a click on the row. At 320 px each name is a heading over its part, and nothing
-        runs past the card."""
+        review's facts are on the Review part's last line, no steps fold, no "review done". A › before each title
+        points right, down once opened, and turns with a click on the row. At 320 px each name is a heading over its
+        part, and nothing runs past the card."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("load = async () => {}; 0")               # no more reads: the PRs stay as set here
@@ -1514,7 +1514,7 @@ class Components(unittest.TestCase):
                          [True, True, "rgba(0, 0, 0, 0)", "10px"], "the opened card on its own darker surface; a closed row on the band's")
         parts = page.js(f"[...{card}.querySelectorAll('.mparts > .mpart')].map(p => {{ const n = p.querySelector(':scope > .mpname').getBoundingClientRect(),"
                         " b = p.querySelector(':scope > .mpbody').getBoundingClientRect();"
-                        " return [p.dataset.part, p.querySelector(':scope > .mpname').textContent, n.right <= b.left, n.top < b.top + 20 && n.bottom > b.top]; }})")
+                        " return [p.dataset.part, p.querySelector(':scope > .mpname').textContent, n.right <= b.left, n.top < b.top + 20 && n.bottom > b.top]; })")
         self.assertEqual(parts, [["open", "Open 1", True, True], ["session", "Session", True, True], ["checks", "Checks", True, True],
                                  ["merge", "Merge", True, True], ["review", "Review", True, True]],
                          "each part's name in the left column, on the same line as its part's first line, in the card's order")

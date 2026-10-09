@@ -4,7 +4,7 @@ description: The writing standard for every text people read, such as messages, 
 when_to_use: User asks to "write a jira comment", "write a message for the architect", "ask the architect", "make it simple / low IQ / stupid simple", "explain it to someone out of context", "write the PR description", "write the ticket text", "write the docs", "the screen text", "rewrite this plainly", or wants findings turned into something paste-able. Also `/writing-std <file>`, to rewrite a file to the rules and check it.
 argument-hint: [topic or file]
 metadata:
-  skill-docs-version: "1"
+  skill-docs-version: "8"
 ---
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
@@ -21,39 +21,51 @@ each sentence it lists, and say what changed.
 
 ## For every text
 
-1. Say the point first: what the reader must know or do.
-2. One idea per sentence: at most 20 words for an instruction, 25 for anything else.
-3. Use everyday words. If a term is needed, explain it in five words the first time.
-4. One word for one thing, every time. A "finding" never becomes an "issue".
-5. Write active and name who does what: "the review skips the file", not "the file is skipped".
-6. Use verbs, not nouns made from verbs: "decide", not "make a decision".
-7. Never stack more than three nouns.
-8. Talk to the reader as "you".
-9. For a problem, say what happens now, then what should happen.
-10. Put steps in a numbered list, one action each. A warning comes before its step.
-11. Join ideas with words (because, but, so, if), not colons or dashes.
-12. Cut whatever doesn't change what the reader does: history, hedging, apologies.
-13. Write names, keys and values exactly as the reader would search for them, in backticks.
+1. Say the point first: what the reader must know or do. (GOV.UK; references/govuk/clear-structure.md)
+2. One idea per sentence: at most 20 words for an instruction, 25 for anything else. (STE; references/ste100/SOURCE.md)
+3. Use everyday words. If a term is needed, explain it in five words the first time. (GOV.UK;
+   references/govuk/clear-language.md)
+4. One word for one thing, every time. A "finding" never becomes an "issue". (STE; references/ste100/SOURCE.md)
+5. Write active and name who does what: "the review skips the file", not "the file is skipped". (Google;
+   references/google/voice.md)
+6. Use verbs, not nouns made from verbs: "decide", not "make a decision". (plain language;
+   references/us-plain-language/guidelines.md)
+7. Never stack more than three nouns. (plain language; references/us-plain-language/guidelines.md)
+8. Talk to the reader as "you". (plain language; references/us-plain-language/guidelines.md)
+9. For a problem, say what happens now, then what should happen. (Google; references/google/error-messages-summary.md)
+10. Put steps in a numbered list, one action each. A warning comes before its step. (STE, Google;
+   references/ste100/SOURCE.md, references/google/procedures.md)
+11. Join ideas with words (because, but, so, if), not colons or dashes. (plain language;
+   references/us-plain-language/guidelines.md)
+12. Cut whatever doesn't change what the reader does: history, hedging, apologies. (plain language;
+   references/us-plain-language/guidelines.md)
+13. Write names, keys and values exactly as the reader would search for them, in backticks. (Google;
+   references/google/code-in-text.md)
 
 ## By kind of text (only where it applies)
 
-- **Steps and instructions** (Simplified Technical English). Each step starts with its verb ("Open", "Run",
-  "Select"). One action per step. A warning or a condition comes before the step, never after it.
-- **Screen text** (Microsoft and Google style). A button or link says what it does ("Delete branch", never "OK").
-  An action keeps its name through the flow (the button "Push", then "Pushed"). Use sentence case. An error says
-  what happened and what to do next, and never says sorry. An empty view says what to do first. Name a control
-  exactly as the screen shows it. Every text an app or a tool shows or prints follows these too, errors included.
-- **Messages, PR comments, Jira comments** (plain language, ISO 24495, and the section below). Write for a reader
-  with no context. Put the ask first. Write each problem as what happens now and what is expected. End with who
-  must do what. Use the Jira and Slack formats and the shape of one item as the section below has them.
-- **PR descriptions**. Say what changes for the user or the system first, then how, then how it was tested. Leave
-  out the story of the work.
-- **Tickets**. Write the behaviour as Given / When / Then with real numbers.
-- **Docs** (Diátaxis). Each page is one kind, never mixed. It is a tutorial (learn by doing), a how-to (one task),
-  a reference (facts to look up) or an explanation (why it works this way).
-- **Where a rule gives way**. A line other scripts read word for word stays as it is. A plain-text screen writes
-  names exactly but without backticks, because it would show them (rule 13). A " · " between facts on one row lays
-  out the row and joins no ideas (rule 11).
+- **Steps and instructions** (Simplified Technical English; references/ste100/SOURCE.md,
+  references/google/procedures.md, references/microsoft/procedures.md, references/microsoft/describing-ui.md). Each step
+  starts with its verb ("Open", "Run", "Select"). One action per step. A warning or a condition comes before the step,
+  never after it.
+- **Screen text** (Microsoft and Google style for case, control names and errors, the rest our own rule;
+  references/google/ui-elements.md, references/google/error-messages-tone.md, references/microsoft/top-10-tips.md). A
+  button or link says what it does ("Delete branch", never "OK"). An action keeps its name through the flow (the button
+  "Push", then "Pushed"). Use sentence case. An error says what happened and what to do next, and never says sorry. An
+  empty view says what to do first. Name a control exactly as the screen shows it. Every text an app or a tool shows or
+  prints follows these too, errors included.
+- **Messages, PR comments, Jira comments** (plain language, ISO 24495; references/us-plain-language/guidelines.md,
+  references/iso-24495/SOURCE.md, and the section below). Write for a reader with no context. Put the ask first. Write
+  each problem as what happens now and what is expected. End with who must do what. Use the Jira and Slack formats and
+  the shape of one item as the section below has them.
+- **PR descriptions** (our own rule). Say what changes for the user or the system first, then how, then how it was
+  tested. Leave out the story of the work.
+- **Tickets** (our own rule). Write the behaviour as Given / When / Then with real numbers.
+- **Docs** (Diátaxis; references/diataxis/compass.md). Each page is one kind, never mixed. It is a tutorial (learn by
+  doing), a how-to (one task), a reference (facts to look up) or an explanation (why it works this way).
+- **Where a rule gives way**. A line other scripts read word for word stays as it is. A plain-text screen writes names
+  exactly but without backticks, because it would show them (rule 13). A " · " between facts on one row lays out the row
+  and joins no ideas (rule 11).
 
 ## Messages for people out of context
 
@@ -123,7 +135,29 @@ It prints each sentence over 25 words with its line, then the text's reading gra
 years a reader needs). Aim for grade 8 or under. The grade is a guide, because plain words matter more than the
 number. A sentence ends at a full stop, a question mark or an exclamation mark, but a colon or a semicolon does not
 end it. Code blocks, block quotes and URLs are skipped, and a name in backticks or a quote counts as one word. It
-exits 1 while a sentence is over 25 words.
+exits 1 while a sentence is over 25 words. The formula and the grade we aim for are in
+references/reading-grade/SOURCE.md.
+
+## Sources
+
+The rules above are in our own words. Each one names the source behind it, and `references/` holds that source.
+Read a source only when a rule needs its detail. The sources back the rules but never replace them. The rules for
+messages and the learned rules below come from the maintainer's corrections, so they name no outside source.
+
+- **Plain language**, the US Federal Plain Language Guidelines: words, sentences, order.
+  `references/us-plain-language/`
+- **Plain English**, the GOV.UK style guide: words to avoid, tone, structure, the A to Z. `references/govuk/`
+- **Plain language, the ISO standard** (ISO 24495-1): its four principles. ISO sells it, so the folder only says
+  where to buy it. `references/iso-24495/`
+- **Simplified Technical English** (STE, ASD-STE100): steps, sentence length, one word for one thing. It is given out
+  on request and may not be passed on, so the folder only says where to get it, with our summary. `references/ste100/`
+- **Google developer documentation style guide**: voice, tone, the word list, screen text, steps, lists, headings,
+  links, names in code, error messages. `references/google/`
+- **Microsoft Writing Style Guide**: voice, steps, screen text, bias-free words. `references/microsoft/`
+- **Diátaxis**: the four kinds of docs, and the compass that tells which kind a text is. `references/diataxis/`
+- **Reading grade** (Flesch–Kincaid): the formula the check uses. `references/reading-grade/`
+
+Each folder's `SOURCE.md` gives the official address, the date, the version and the licence.
 
 ## This skill is unfinished on purpose
 

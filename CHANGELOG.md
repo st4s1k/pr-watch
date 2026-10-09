@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The writing rules name the standards they come from
+- **Added** Each rule of the `writing-std` skill now names the standard behind it. The skill's new `references/`
+  folder keeps those standards, about 565 KB in all.
+- **Added** Markdown copies of the parts the rules use, from five guides. They are the Google and Microsoft
+  style guides, the GOV.UK style guide, the US Federal Plain Language Guidelines and Diátaxis.
+  Each folder's `SOURCE.md` gives the official address, the date, the version and the licence.
+- **Added** ASD-STE100 and ISO 24495 may not be passed on, so their folders say only where to get them, with our
+  own summary. The reading grade's folder gives its formula.
+- **Added** `references/fetch.py` fetches the copies again and says what changed. It stops when a source moved or
+  changed its licence. Run it only where the skill is built, never in an installed copy.
+
 ## v1.137.9 · 2026-10-09
 
 ### The panel's doc links to "Quit the app" again

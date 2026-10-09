@@ -98,6 +98,8 @@ class Changed(unittest.TestCase):
         self.assertEqual(changed.tests_of(["CHANGELOG.md"]), [], "a note: no test")
         self.assertEqual(changed.tests_of(["ARCHITECTURE.md"]), ["test_docs"], "test_docs reads the map")
         self.assertEqual(changed.tests_of(["DECISIONS.md"]), ["test_architecture", "test_docs"])
+        self.assertEqual(changed.tests_of(["skills/writing-std/references/html2md.py"]),
+                         ["test_sessions", "test_writingstd"], "its own tests too, though they name only fetch.py")
 
     def test_a_source_file_no_rule_maps_runs_everything(self):
         self.assertEqual(changed.tests_of(["README.md", "tests/fake-gh/gh"]), [changed.ALL])

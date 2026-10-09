@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The header's tests know today's parts
+
+- **Fixed** Nothing changes for you, only tests. Four header tests failed since look A put Check now, the interval
+  and Power in the header. They now name every part in page order, with Power last at the right edge.
+- **Fixed** The wrapped header's test lets Check now lead the second row when a watching session widens the title.
+  It checks that the buttons sit packed at the right and the line sits midway before Power.
+- **Fixed** The test of long statuses expects one row from 1160 px for "Can't reach GitHub · VPN?" with an update
+  waiting. The Pulse link took the room at 1100 px.
+- **Changed** The Manual status has a test of its own, skipped until the maintainer answers the waiting question.
+  Today that status puts the header on two rows at every width.
+
 ## v1.135.0 · 2026-10-09
 
 ### A finished review is one line on its card; What it did opens its steps in a panel

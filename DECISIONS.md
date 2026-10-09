@@ -1629,6 +1629,11 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "not represented intuitively, maybe we should group them and be able to drag them
   in the list, and validate if the rule order is valid, otherwise not allow dragging and write why as an error", "I'd
   rather forbit cross specificity movements at all", then "lgtm" to both mockups.
+- **A group's whole name shows: the names take one column as wide as the longest.** At least 70 px, at most a third
+  of the row; past that, an ellipsis and the whole name on hover. The page measures the names
+  (`ruleGroups.fit`), and the column follows a rename as you type; the member line and the opened member list start
+  at it. Never `field-sizing`: a set width wins over it, and the app's WebKit may lack it. About 1.6 KB more
+  (`dashboard_bytes` raised). Why: the maintainer (2026-10-08) saw "…-dotnet" and "…-java" as "…-d" and "…-ja".
 - **A review approves by itself only when Approve by itself is on; off by default.** Off: a pass with nothing
   outstanding posts "Reviewed: nothing outstanding, ready for approval", end-pass refuses an approval, and the card
   waits under Ready for your approval with Approve, which posts yours only at the reviewed head. Global, per repo

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings' Groups show each group's whole name
+
+- **Fixed** Settings › Repos & rules › Groups shows each group's whole name. Before, a name was cut at 70 px, so
+  "backend-dotnet" read "backend-d".
+- **Changed** The names now take one column as wide as the longest name. It grows as you rename a group, up to a
+  third of the row. A longer name ends in "…" and shows whole when you point at it.
+- **Changed** The member list starts at the same column, open or closed.
+
 ## v1.132.2 · 2026-10-09
 
 ### The review reads your fix when your clone has another branch checked out

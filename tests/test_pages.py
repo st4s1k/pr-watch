@@ -3802,6 +3802,55 @@ class Pages(unittest.TestCase):
             self.assertEqual(json.load(source)["groups"], {"web team": ["mia", "cy", "ana"]})
         self.assertEqual(page.errors(), [])
 
+    def test_settings_group_names_show_whole_in_one_column(self):
+        """The maintainer saw "…-dotnet" as "…-d": the names were 70 px wide. Now they take one column as wide as the
+        longest name (70 px at least, a third of the row at most), set from the names, and it follows a rename as you
+        type; past a third a name ends in an ellipsis, the whole name on hover. The member line and the opened member
+        list start at that column."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(groups={"backend-dotnet": ["mia"], "qa": ["bo"]}))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.querySelector('#groupRows .gline')")
+        self.section(page, "repos")
+        names = "[...document.querySelectorAll('#groupRows .gname')]"
+        whole = f"{names}.map(n => n.scrollWidth <= n.clientWidth)"
+        widths = f"{names}.map(n => Math.round(n.getBoundingClientRect().width))"
+        row = "document.querySelector('#groupRows .gline').clientWidth"
+        self.assertEqual(page.js(whole), [True, True], "a 14-letter name shows whole")
+        first, second = page.js(widths)
+        self.assertEqual(first, second, "the longest name sets the column for all")
+        self.assertGreater(first, 70)
+        page.click("#groupRows .gline:nth-child(2) [data-g=edit]")
+        start = "(r => Math.round(r.querySelector('{}').getBoundingClientRect().left - r.getBoundingClientRect().left))"
+        self.assertEqual(page.js(f"[...document.querySelectorAll('#groupRows .gline')].map({start.format('.gwho')})"),
+                         [first + 12] * 2, "the member lines start at the column (2 px padding, 10 px gap)")
+        self.assertEqual(page.js(f"{start.format('.members')}(document.querySelector('#groupRows .gline:nth-child(2)'))"),
+                         first + 12, "and the opened member list")
+        rename = "document.querySelector('#groupRows .gline:nth-child(2) .gname')"
+        page.js(f"{rename}.focus(); {rename}.select()")
+        page.call("Input.insertText", {"text": "qa-and-release-team"})
+        wider = page.js(widths)
+        self.assertGreater(wider[0], first, "a long rename widens it as you type")
+        self.assertEqual(wider[0], wider[1])
+        self.assertEqual(page.js(whole), [True, True])
+        long = "everyone-who-reviews-the-mobile-apps-each-week"
+        page.js(f"{rename}.select()")
+        page.call("Input.insertText", {"text": long})
+        page.js(f"{rename}.blur()")
+        third = page.js(f"{row} / 3")
+        self.assertLessEqual(page.js(widths)[1], third + 1, "a third of the row at most")
+        self.assertEqual(page.js(whole), [True, False])
+        self.assertEqual(page.js(f"getComputedStyle({rename}).textOverflow"), "ellipsis")
+        hover = "(n => { n.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); return n.title; })"
+        self.assertEqual(page.js(f"{hover}({rename})"), long, "the whole name on hover")
+        self.assertEqual(page.js(f"{hover}(document.querySelector('#groupRows .gname'))"), "", "a whole one has none")
+        page.click("#groupRows .gline:nth-child(2) [data-drop]")
+        self.assertEqual(page.js(widths), [first], "a removed group's name no longer sets it")
+        self.assertEqual(page.errors(), [])
+
     def test_settings_check_as_you_type_says_what_save_says(self):
         """The page checks as you type with its own few lines, Save with the server's; both read the same rules, and
         the same value must get the same answer. Each value goes into its field, then the form goes to the server as

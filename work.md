@@ -35,6 +35,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    preview.txt redrawn. Tests: at 140 columns Queue's top is In flight's bottom and Bugs' top is Bugs in flight's
    bottom, both at the left column's width; narrow keeps that order.
 
+4. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
+   bug)* On 2026-10-09 the ticket board's session (ticketboard 0.28.4) found that a Client hit layer over a tall card
+   scrolled partly out of view keeps its full height counted from the window's top: it reaches past the card's
+   bottom by the rows scrolled away and takes the hover and clicks of what lies below (their Refresh button under a
+   scrolled Stories card went dead; scrolled one row, the layer covered exactly one row below the card). devboard
+   lays the same layer (devboard/hooks/ui/layers.tsx HitLayer, block(), ListCard, Stack: top 0 over the whole
+   block) in a pane that scrolls (layout.ts wheel: `offset`, the pane's own scroll). Expected: each hit layer starts
+   at its block's first visible row: its Box's `top` = the pane's scroll offset minus the block's top, kept between
+   0 and the block's height (the pane hook redraws on every scroll, so the offset is current); nothing changes
+   unscrolled. Check with real clicks first, then after the fix (plugin tests press by key and never show it): tmux
+   new-session -d -s t -x 140 -y 50 -c <a scratch folder> "claude --plugin-dir <a copy of devboard>"; open the
+   board; wheel down $'\e[<65;X;YM' until In flight's top is out of view; hover $'\e[<35;X;YM' and click
+   $'\e[<0;X;YM' then $'\e[<0;X;Ym' on Bugs in flight's Pause and Watch, just under it; tmux capture-pane -p -e
+   shows a hovered button as \e[7m. Tests: block()'s layer top for a scroll offset inside, above and below the
+   block. create-mod's gotchas have the lesson (2026-10-09).
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

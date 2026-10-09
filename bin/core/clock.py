@@ -29,6 +29,14 @@ def parse_stamp(text):
     return datetime.strptime(text, STAMP).replace(tzinfo=timezone.utc)
 
 
+def since(stamp, now):
+    """Seconds from `stamp` to `now` (a datetime), or None for no stamp or one that does not read."""
+    try:
+        return (now - parse_stamp(stamp)).total_seconds()
+    except (TypeError, ValueError):
+        return None
+
+
 def failing_since(before, now):
     """When a read's failures began, for one that failed `now`: the last record's failedAt while it held an error
     already, else now."""
@@ -73,6 +81,14 @@ def when(stamp, now=None):
         return f"{WEEKDAYS[moment.weekday()]} {at}"
     year = f" {moment.year}" if moment.year != today.year else ""
     return f"{moment.day} {MONTHS[moment.month - 1]}{year} {at}"
+
+
+def day(moment, now=None):
+    """A day as the pages say it, in local time: "Tue 14 Oct", with the year when it is another ("Tue 14 Oct 2027").
+    moment: a datetime with its zone."""
+    moment, today = moment.astimezone(), (now or clock()).astimezone()
+    year = f" {moment.year}" if moment.year != today.year else ""
+    return f"{WEEKDAYS[moment.weekday()]} {moment.day} {MONTHS[moment.month - 1]}{year}"
 
 
 def span(seconds):

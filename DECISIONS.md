@@ -5,10 +5,12 @@ shipped is in `CHANGELOG.md`.
 
 ## Product
 
-- **PR Watch is one developer's tool.** It helps a developer review many PRs, their own included; no team-lead view
-  for now (load per person, other reviewers' queues). Its purpose may be discussed again later.
+- **PR Watch is one developer's tool.** It helps a developer review many PRs, their own included, and shows the
+  developer's own Jira tickets (My tickets); no team-lead view for now (load per person, other reviewers' queues).
+  Its purpose may be discussed again later.
   Why: the maintainer (2026-10-03): "no team lead view, it's a tool to help a dev review multiple PRs including his
-  own".
+  own". Then (2026-10-09): "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff,
+  not much, enough to fit in a line".
 - **The word stays "check"** for the watcher's look at GitHub: Check now, checking, last check, every 1m. The button
   says "Check now" in words, never an icon.
   Why: the maintainer rejected Refresh and asked for a debate; four agents (plain words, developer, Mac conventions,
@@ -1872,6 +1874,24 @@ shipped is in `CHANGELOG.md`.
   in `ui/rowhover/`; the page grows about 2 KB (`dashboard_bytes` raised).
   Why: the maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit", then "go with your
   pick" (look B, mockups/rowhover) and "yes, one-line rows too".
+- **My tickets: your Jira tickets not done, one line each, read only.** A tab after My PRs (`#my-tickets`), never in
+  the menu-bar panel, across both columns of the page: a ticket's line needs the room. Jira's
+  `assignee = currentUser() AND statusCategory != Done`, through `/rest/api/3/search/jql` with `nextPageToken`, every
+  ticket. Read at a check, at most every 5 min, and at once when the tab opens with an older read; one read kept in
+  the state folder, the tab draws it. Field ids found by schema once a day (sprint `gh-sprint`; points
+  `jsw-story-points` or the number field named "Story Points"); a field not found hides its column. A heading per
+  active sprint, "Sprint 42 · ends Wed 14 Oct · 9"; a closed sprint does not count; then the fold "Later · Sprint 43
+  and backlog · 3", closed. A row: key, title, status, points, priority, and your PR on it ("PR #194 · on My PRs",
+  a link to its card) or your session on it. No login: "Connect Jira to see your tickets." with a button to
+  Settings › Jira & references. Jira down: the last read greyed, "Jira did not answer at 14:46", and an error in
+  the Errors panel. On a phone: key, title, what happens now. Nothing is written to Jira. A plugin: `bin/tickets/`,
+  with Jira reached through `core/jira.py` (the host's `jira`); its part `ui/mytickets/` is not in the page and
+  loads when the tab opens (`dashboard/pages.py` `LATER`, `GET /api/later`); the page grows about 4 KB (its tab, the
+  loader `ui/tickettab/`, the tour's stop): `dashboard_bytes` raised by that. "1 pt" for one point (the mockup said
+  "1 pts").
+  Why: the maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint
+  and stuff, not much, enough to fit in a line", then "I'll leave it up to you to improve and brainstorm about it"
+  (the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).
 
 ## How we build
 

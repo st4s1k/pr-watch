@@ -1,7 +1,7 @@
 # Architecture
 
 PR Watch has a plugin architecture: a small core, its hook points, and features as plugins. The core holds the
-adapters to the outside world (GitHub, files, the clock, and Claude when its sessions move in), one module each,
+adapters to the outside world (GitHub, Jira, files, the clock, and Claude when its sessions move in), one module each,
 each with a stand-in for tests: ports and adapters. The host offers the hook points; a feature plugs into them and
 is tested alone on a test kit, in seconds. Three layers, calls go down only. The rule is in
 [DECISIONS.md](DECISIONS.md) ("PR Watch has a plugin architecture"); the guard test `tests/test_layers.py` holds it.
@@ -15,10 +15,10 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
         \                  |                  /
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · health
-                     · myprs · (the rest)
+                     · myprs · tickets · (the rest)
                            |
          ----------------- core -------------------
-          clock · commands · files · log · github · reviewbody · host · fakes
+          clock · commands · files · log · github · jira · reviewbody · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -39,6 +39,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`) | the kit's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, a host out of reach, what a failure means | `fakes.GitHub` |
+| `jira.py` | where PR Watch's code reaches Jira (the jira-ticket skill's scripts still reach it themselves): your saved login (`saved`, `login`) and one REST call (`call`); `Refused` (401, 403) and `Failed` say what went wrong | `fakes.Jira` |
 | `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
@@ -66,7 +67,8 @@ PRs read too once the watcher's check moves (today each repo is read by `watch-p
 
 The services a feature uses, on the host: `clock()`, `config()`, `notify(config, text, …, critical=, at=)` (the rule
 every part keeps: nothing while shut down; with Notifications off or outside the working hours only a critical
-one), `github` (`gh`, `gh_text`, `once`), `log(state_dir, line)`, and `report(…)` / `recovered(…)` (the errors point).
+one), `github` (`gh`, `gh_text`, `once`), `jira` (`login`, `call`), `log(state_dir, line)`, and `report(…)` /
+`recovered(…)` (the errors point).
 
 ## A feature
 
@@ -82,6 +84,12 @@ bin/<name>/
 `bin/errors/` is the first one and the pattern. A function that needs the host takes it first; `register(host)`
 binds it (a hook is a small lambda over the host), so nothing hangs on a module-wide host and two hosts (the app's
 and a test's) never meet.
+
+A feature's own part of the page (`dashboard/ui/<part>/`) may stay out of the page until it shows:
+`dashboard/pages.py` lists it in `LATER`, and the page asks for it with `GET /api/later?name=<part>` and adds its style
+and code (My tickets' `ui/mytickets/`, added by `ui/tickettab/` when the tab opens). The gallery has it with every
+other part. Its addresses the dashboard wires itself when they need the dashboard's own facts (`dashboard/mytickets.py`
+gives `bin/tickets/` what is on each ticket).
 
 ## The test kit
 
@@ -125,7 +133,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`); one that hooks nothing (`thread`,
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`, `tickets`); one that hooks nothing (`thread`,
 `settle`, `fixpush`, `failingchecks`, `health`, `myprs`) is used through its api alone.
 
 Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates (health moved

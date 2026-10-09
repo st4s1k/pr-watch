@@ -10,7 +10,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
-from core import fakes, files, github, host  # noqa: E402
+from core import fakes, files, github, host, jira  # noqa: E402
 from kit import Kit  # noqa: E402
 import prwatch  # noqa: E402
 
@@ -84,6 +84,23 @@ class Fakes(unittest.TestCase):
         self.assertEqual(len(gh.calls), 6)
 
 
+    def test_jira_answers_a_path_and_keeps_every_call(self):
+        pages = fakes.Jira({"/rest/api/3/field": [{"id": "summary"}], "/rest/api/3/search/jql": lambda body: {"got": body},
+                            "/rest/api/3/myself": jira.Refused(401, "HTTP 401")})
+        self.assertEqual(pages.call("https://a.atlassian.net", "/rest/api/3/field?expand=all"), [{"id": "summary"}])
+        self.assertEqual(pages.call("https://a.atlassian.net", "/rest/api/3/search/jql", {"jql": "x"}), {"got": {"jql": "x"}})
+        with self.assertRaises(jira.Refused):
+            pages.call("https://a.atlassian.net", "/rest/api/3/myself")
+        with self.assertRaisesRegex(jira.Failed, "the fake Jira has none for /rest/api/3/issue"):
+            pages.call("https://a.atlassian.net", "/rest/api/3/issue")
+        self.assertEqual(pages.calls[1], ("https://a.atlassian.net", "/rest/api/3/search/jql", {"jql": "x"}))
+        self.assertEqual((pages.login("https://a.atlassian.net"), pages.login("")), (("me@example.com", "token"), None))
+        self.assertIsNone(fakes.Jira(signed=None).login("https://a.atlassian.net"), "no login saved")
+        kit = Kit()
+        self.addCleanup(kit.close)
+        self.assertIsInstance(kit.jira, fakes.Jira, "the kit's own, with a login and no answers")
+
+
 class TheKit(unittest.TestCase):
 
     def test_a_feature_plugged_in_gets_the_kit_and_its_fakes(self):
@@ -145,6 +162,8 @@ class TheAppsHost(unittest.TestCase):
         self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
         self.assertIs(github.KEPT, prwatch.kept_answers)
         self.assertIs(prwatch.gh_run, github.gh_run, "one place starts gh")
+        self.assertIs(prwatch.HOST.jira, jira, "one place reaches Jira")
+        self.assertIn("tickets", [feature.__name__.split(".")[0] for feature in prwatch.FEATURES], "My tickets reads at a check")
 
     def test_the_notification_rule(self):
         state = Kit()                                  # only for its folder

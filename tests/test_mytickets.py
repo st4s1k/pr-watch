@@ -1,0 +1,187 @@
+"""My tickets in headless Chrome (the dashboard at #my-tickets; bin/tickets/ reads Jira, dashboard/ui/mytickets/ draws
+it, dashboard/mytickets.py says what is on each ticket), against a stand-in Jira on this Mac (tests/test_jira.py's:
+127.0.0.1, its own port, nothing leaves the Mac). The tab after My PRs, across both columns; its part is not in the
+page until the tab opens; the rows under their sprint's heading, Later folded; your PR that names a key says so with a
+link to its card; a phone keeps key, title and what happens now; no login asks you to connect Jira; Jira down keeps
+the last read, greyed. And what is on each ticket from the dashboard's side, alone. Skipped without Google Chrome."""
+import http.server
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+from datetime import datetime, timedelta, timezone
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import browser  # noqa: E402
+from core import clock, files  # noqa: E402
+import mytickets  # noqa: E402
+from sandbox import Sandbox  # noqa: E402
+from test_jira import StandIn  # noqa: E402
+
+SPRINT, POINTS = "customfield_10020", "customfield_10016"
+FIELDS = [{"id": SPRINT, "name": "Sprint", "schema": {"custom": "com.pyxis.greenhopper.jira:gh-sprint"}},
+          {"id": POINTS, "name": "Story point estimate", "schema": {"custom": "com.pyxis.greenhopper.jira:jsw-story-points"}}]
+END = (datetime.now(timezone.utc) + timedelta(days=3)).replace(hour=12, minute=0, second=0, microsecond=0)
+S42 = {"id": 42, "name": "Sprint 42", "state": "active", "endDate": END.strftime("%Y-%m-%dT%H:%M:%S.000Z")}
+S43 = {"id": 43, "name": "Sprint 43", "state": "future"}
+S41 = {"id": 41, "name": "Sprint 41", "state": "closed"}
+
+
+def issue(key, title, status, sprints, points, priority):
+    return {"key": key, "fields": {"summary": title, "status": {"name": status, "statusCategory": {"key": "new"}},
+                                   "issuetype": {"name": "Story"}, "priority": {"name": priority}, "issuelinks": [],
+                                   "parent": {"key": "API-1", "fields": {"summary": "Payouts"}},
+                                   SPRINT: sprints, POINTS: points}}
+
+
+ISSUES = [issue("API-8", "Name the export by date", "To Do", [S42], 2, "Medium"),
+          issue("API-7", "Retry the payment call", "In Progress", [S41, S42], 3, "High"),
+          issue("API-9", "Audit log for limits", "To Do", [S43], 5, "Low"),
+          issue("API-10", "Clean the old flags", "In Review", [S41], None, "Medium")]
+ANSWERS = {"/rest/api/3/field": FIELDS, "/rest/api/3/search/jql": {"issues": ISSUES, "isLast": True}}
+READY = "document.querySelectorAll('.band.tickets .tkrow').length > 0"
+ROWS = "[...document.querySelectorAll('.band.tickets .tkrow')].map(row => row.dataset.key)"
+
+
+@unittest.skipUnless(browser.available(), "Google Chrome is not installed")
+class MyTickets(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.jira = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StandIn)
+        threading.Thread(target=cls.jira.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.jira.server_close)
+        cls.addClassCleanup(cls.jira.shutdown)
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+        installed = cls.box.install()
+        assert installed.returncode == 0, installed.stdout + installed.stderr
+        cls.box.repo("acme/api", lambda data: next(pr for pr in data["prs"] if pr["number"] == 199)
+                     .update(title="API-7: My own change"))   # your PR names API-7
+        cls.box.edit_config(lambda config: config.update(jira_site=f"http://127.0.0.1:{cls.jira.server_address[1]}"))
+        cls.login = os.path.join(cls.box.home, ".config", "jira", "credentials")
+        proc, base, token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1", "TZ": "UTC"})
+        cls.url = f"{base}/?t={token}"
+        Sandbox.settled(base, token)
+
+    def setUp(self):                                      # each test: a login, Jira's answers, no read kept yet
+        StandIn.answers, StandIn.heard = dict(ANSWERS), []
+        files.write_text(self.login, "JIRA_EMAIL=me@acme.com\nJIRA_TOKEN=tok\n")
+        for name in ("read.json", "fields.json"):
+            path = os.path.join(self.box.state, "tickets", name)
+            if os.path.exists(path):
+                os.remove(path)
+
+    def page(self, address, width=1240, ready=READY):
+        page = browser.Browser(self.box, width=width)
+        self.addCleanup(page.close)
+        page.open(address)
+        page.wait(ready)
+        return page
+
+    def test_the_tab_after_my_prs_across_both_columns_its_part_loaded_when_it_opens(self):
+        page = self.page(self.url, ready="!!document.querySelector('[data-tab=\":tickets\"]')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#tabs .tab')].slice(-2).map(t => t.dataset.tab)"),
+                         [":mine", ":tickets"])
+        self.assertEqual(page.js("document.querySelector('[data-tab=\":tickets\"]').textContent"), "My tickets")
+        self.assertEqual(page.js("[typeof myTickets, document.documentElement.outerHTML.includes('const myTickets')]"),
+                         ["undefined", False], "not in the page until the tab opens")
+        page.click('[data-tab=":tickets"]')
+        page.wait(READY)
+        self.assertEqual(page.js("[location.hash, tab, document.querySelector('.grid').classList.contains('wide'),"
+                                 " getComputedStyle(document.querySelector('.side')).display]"),
+                         ["#my-tickets", ":tickets", True, "none"])
+        page.click('[data-tab="all"]')
+        self.assertEqual(page.js("[document.querySelector('.grid').classList.contains('wide'),"
+                                 " getComputedStyle(document.querySelector('.side')).display !== 'none']"), [False, True])
+        self.assertEqual(page.errors(), [])
+
+    def test_rows_under_their_sprint_your_pr_first_later_folded(self):
+        page = self.page(self.url + "#my-tickets")
+        self.assertEqual(page.js("document.querySelector('.band.tickets > h2').textContent"), "My tickets 4")
+        self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"), r"^from Jira at \d\d:\d\d$")
+        self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => [g.tagName, g.textContent])"),
+                         [["DIV", f"Sprint 42 · ends {clock.day(END)} · 2"], ["BUTTON", "Later · Sprint 43 and backlog · 2"]])
+        self.assertEqual(page.js(ROWS), ["API-7", "API-8"], "your PR first, then Jira's rank; Later folded")
+        first = "document.querySelector('.tkrow[data-key=\"API-7\"]')"
+        self.assertEqual(page.js(f"(r => [...r.children].map(c => c.textContent.trim()))({first})"),
+                         ["API-7", "Retry the payment call", "In Progress", "3 pts", "High", "PR #199 · on My PRs"])
+        self.assertEqual(page.js(f"(r => [r.querySelector('.otitle').title, r.querySelector('.otitle').href,"
+                                 f" r.querySelector('.tst').className, r.querySelector('.tm.high').textContent,"
+                                 f" r.querySelector('.why a').getAttribute('href')])({first})"),
+                         ["API-1: Payouts · Story", f"http://127.0.0.1:{self.jira.server_address[1]}/browse/API-7",
+                          "tst prog", "High", "#my-prs/api/199"])
+        page.click(".tgroup.later")
+        self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-9", "API-10"], "a closed sprint counts as none: Later")
+        self.assertEqual(page.js("document.querySelector('.tgroup.later').getAttribute('aria-expanded')"), "true")
+        page.click('.tkrow[data-key="API-7"] .why a')
+        page.wait("tab === ':mine'")
+        self.assertEqual(page.js("location.hash"), "#my-prs/api/199", "the PR's card on My PRs")
+        self.assertEqual([path for _, path, _, _ in StandIn.heard], ["/rest/api/3/field", "/rest/api/3/search/jql"])
+        self.assertEqual(page.errors(), [])
+
+    def test_a_phone_keeps_key_title_and_what_happens_now(self):
+        page = self.page(self.url + "#my-tickets", width=390)
+        self.assertEqual(page.js("(r => [...r.children].filter(c => getComputedStyle(c).display !== 'none')"
+                                 ".map(c => c.className))(document.querySelector('.tkrow[data-key=\"API-7\"]'))"),
+                         ["tkey", "otitle", "tstate"])
+        self.assertEqual(page.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
+
+    def test_no_login_asks_you_to_connect_jira(self):
+        os.remove(self.login)
+        page = self.page(self.url + "#my-tickets", ready="!!document.querySelector('.band.tickets > .bandnote button')")
+        self.assertEqual(page.js("[document.querySelector('.band.tickets > .bandnote span').textContent,"
+                                 " document.querySelectorAll('.tkrow').length]"), ["Connect Jira to see your tickets.", 0])
+        page.click(".band.tickets > .bandnote button")
+        page.wait("location.hash === '#settings/jira'")
+        self.assertEqual(StandIn.heard, [], "no login: Jira is never asked")
+
+    def test_jira_down_keeps_the_last_read_greyed(self):
+        self.page(self.url + "#my-tickets")
+        path = os.path.join(self.box.state, "tickets", "read.json")
+        with open(path) as source:
+            kept = json.load(source)
+        files.write_json(path, dict(kept, triedAt="2000-01-01T00:00:00Z"))   # its 5 min are over
+        StandIn.answers["/rest/api/3/search/jql"] = 503
+        page = self.page(self.url + "#my-tickets", ready="!!document.querySelector('.band.tickets.stale')")
+        self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"),
+                         r"^Jira did not answer at \d\d:\d\d$")
+        self.assertEqual(page.js(ROWS), ["API-7", "API-8"], "the last read stays")
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('.tkrow')).opacity"), "0.55")
+
+
+class WhatIsOnATicket(unittest.TestCase):
+    """dashboard/mytickets.py alone: your PR that names the key, else your session whose branch or name does."""
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp(prefix="mytickets-")
+        self.addCleanup(shutil.rmtree, self.state, True)
+
+    def test_a_pr_of_yours_then_a_session_of_yours(self):
+        files.write_json(os.path.join(self.state, "dashboard-cards.json"), {"repos": {
+            "api": {"mine": [{"number": 210, "title": "Fix it", "branch": "feature/api-7-retry"},
+                             {"number": 199, "title": "API-7 and API-8: two at once", "branch": "x"}]},
+            "web": {"mine": [{"number": 5, "title": "WEB-1: a page", "branch": "main-fix"}]}}})
+        config = {"state_dir": self.state}
+        self.assertEqual(mytickets.prs(config), {"API-7": {"pr": {"repo": "api", "number": 199}},
+                                                 "API-8": {"pr": {"repo": "api", "number": 199}},
+                                                 "WEB-1": {"pr": {"repo": "web", "number": 5}}}, "the lowest number first")
+        found = [{"session": "s1", "name": "API-9 notes", "cwd": "/a"}, {"session": "s2", "name": "", "cwd": "/b"},
+                 {"session": "s3", "name": "API-7 fix", "cwd": "/c"}, {"session": "s4", "name": "API-5", "cwd": "/d",
+                                                                       "pr_watch": True}]
+        look = {"/a": ("api", "main"), "/b": ("api", "api-10-flags"), "/c": ("api", "x"), "/d": ("api", "")}.get
+        self.assertEqual(mytickets.sessions(config, found, look), {"API-9": {"session": "API-9 notes"},
+                                                                   "API-10": {"session": "a session of yours"},
+                                                                   "API-7": {"session": "API-7 fix"}},
+                         "never one PR Watch started")
+
+
+if __name__ == "__main__":
+    unittest.main()

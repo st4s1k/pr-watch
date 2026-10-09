@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Sessions sheet says again what each live session is doing
+
+- **Fixed** Each live row on the Sessions sheet says its state again, such as "running" or "idle, open until it
+  answers your session". Since v1.83.0 these rows showed only when the session started.
+- **Fixed** A check meant for one case hid the state. It stops a gone window's row from saying "its window is gone"
+  twice, but it also matched rows with no reason at all. It now acts only on rows with a rogue reason.
+- **Fixed** `test_a_sessions_row_that_owes_your_session_an_answer_names_no_time` failed since v1.126.0 because of this.
+  The code was wrong, not the test. A new test also checks the running row and the gone window's row.
+
 ## v1.138.1 · 2026-10-09
 
 ### The pulse page keeps to one component per file

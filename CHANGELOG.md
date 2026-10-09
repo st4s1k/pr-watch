@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A skill clash right after an update runs the new skilltalk against the old messenger, and fails after the message went
+- **Fixed** The session that edited a skill now gets one question about a clash, also right after an update. Before,
+  the watcher ran the new skill step with the old messenger, in the start that installed the update. It failed after
+  the question went, so the next start would send it again.
+- **Changed** After an update changed the code, the watcher runs the skill step at its next start, on the new code.
+  A clash is marked as asked before its question goes, so a later failure never sends it twice.
+
 ## v1.131.0 · 2026-10-09
 
 ### A My PRs card says which check still runs and since when

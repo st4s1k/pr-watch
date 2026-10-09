@@ -7,9 +7,11 @@ The Claude session that made the edit (bin/skillauthor.py), when it runs and tak
 the messenger (bin/messenger.py). It answers in that file, its last line SETTLED, or ASK-MAINTAINER and why. The
 clash is settled once it is gone. No such session, a message that fails, no answer in WAIT s, ASK-MAINTAINER, or
 SETTLED with the clash still there: it waits for you, with one notification (in the working hours) and the Errors
-line saying what waits and where. One channel per clash, never a second.
+line saying what waits and where. One channel per clash, never a second: a clash is asked before its message goes, so
+a step that fails after the send never sends it again.
 """
 import difflib
+import functools
 import os
 import sys
 
@@ -48,22 +50,24 @@ def follow(config, now=None, sessions=None, send=None):
     for key, clash in sorted(skillclash.read(config).items()):
         try:
             if clash.get("status") != SETTLED:
-                fields = step(config, clash, now, sessions, send or messenger.send)
+                keep = functools.partial(skillclash.change, config, key)   # the clash's fields, written
+                fields = step(config, clash, now, sessions, send or messenger.send, keep)
                 if fields:
-                    skillclash.change(config, key, fields)
+                    keep(fields)
         except Exception as failure:
             prwatch.log_action(config["state_dir"], f"skill clash {key} not followed: {prwatch.one_line(failure)}")
 
 
-def step(config, clash, now, sessions, send):
+def step(config, clash, now, sessions, send, keep):
     """The fields a clash changes now, or None: settled once gone; a new one asked of its session, or it waits for
-    you; an asked one waits for you on its answer or after WAIT s; one that waits notifies once, in the hours."""
+    you; an asked one waits for you on its answer or after WAIT s; one that waits notifies once, in the hours.
+    keep(fields) writes fields of the clash at once."""
     if skillclash.KINDS[clash["kind"]]["gone"](clash):
         prwatch.recovered(skillclash.SOURCE, words(clash, "line"), state_dir=config["state_dir"])
         prwatch.log_action(config["state_dir"], f"skill {clash['skill']}: the clash in {clash['file']} is settled")
         return {"status": SETTLED, "settledAt": stamp(now)}
     if clash["status"] == FOUND:
-        return ask(config, clash, now, sessions, send)
+        return ask(config, clash, now, sessions, send, keep)
     if clash["status"] == ASKED:
         why = answer(clash, now)
         return wait(config, clash, why, now) if why else None
@@ -79,7 +83,7 @@ def live(edited, sessions):
     return {"name": one["name"] or one["session"], "session": one["session"], "cwd": one["cwd"]} if one else None
 
 
-def ask(config, clash, now, sessions, send):
+def ask(config, clash, now, sessions, send, keep):
     skill = clash["skill"]
     try:
         since = os.path.getmtime(clash["path"])
@@ -95,6 +99,7 @@ def ask(config, clash, now, sessions, send):
     channel, text = open_channel(config, clash, target, now)
     asked = {"session": target["session"], "name": target["name"], "channel": channel, "sent": stamp(now),
              "from": os.path.getsize(channel)}                # an answer written while the message goes is after it
+    keep(dict(asked, status=ASKED))                         # before it goes: no second message after a failure
     status, notice = send(config, target, text)
     if status in messenger.MISSED:
         return wait(config, clash, f"the message to {target['name']} failed: {notice}", now, **asked)

@@ -4,7 +4,7 @@
 // opened (the maintainer, 2026-10-08: "I want this prettier, more modern, better UI/UX"). And the Slack card: the
 // thread links in the story's notes. Pure.
 import type { Jira, JiraTicket, SlackLink, Tone } from '../model.ts'
-import { blank, fit, foldHead, label, link, pad, spread, T, tone, widthOf, type Row, type Seg } from './text.ts'
+import { blank, fit, heading, label, link, pad, plural, spread, T, tone, widthOf, type Row, type Seg } from './text.ts'
 
 const NEWS_SHOWN = 8
 
@@ -25,7 +25,7 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
   const blocked = live.filter((t) => statusTone(t) === 'red').length
   const right: Seg[] = n ? [T(`${n} new`, { c: 'amber' }), T('   '), { btn: { key: 'jira-seen', label: 'Mark read', press: 'jira-seen', plain: true } }]
     : [T('nothing new', { d: true }), ...(shut && live.length ? [T(` · ${live.length} open`, { d: true }), ...(blocked ? [T(' · ', { d: true }), T(`${blocked} blocked`, { c: 'red' })] : [])] : [])]
-  const rows: Row[] = [{ key: 'jira-h', segs: spread([foldHead('jira', 'Jira' + (storyKey ? ' · ' + storyKey : ''), !shut)], right, w) }]
+  const rows: Row[] = [{ key: 'jira-h', segs: spread(heading('Jira' + (storyKey ? ' · ' + storyKey : ''), !shut), right, w) }]
   if (shut) return rows
   const shown = (jira.events || []).slice(-NEWS_SHOWN)
   if (n) {
@@ -114,9 +114,11 @@ function ticketTree(tickets: JiraTicket[], w: number): Row[] {
 }
 
 // The Slack card: the thread links found in the story's notes, each with its file; no Slack access to read replies yet
-export function slackRows(links: SlackLink[], w: number): Row[] {
+export function slackRows(links: SlackLink[], w: number, open = true): Row[] {
   if (!links.length) return []
-  const rows: Row[] = [{ key: 'slack-h', segs: spread([label('Slack', 10)], [T('Links from the story\'s notes. The board does not read replies.', { d: true })], w) }]
+  const about = open ? 'Links from the story\'s notes. The board does not read replies.' : plural(links.length, 'thread link')
+  const rows: Row[] = [{ key: 'slack-h', segs: spread(heading('Slack', open, 10), [T(fit(about, w - 13), { d: true })], w) }]
+  if (!open) return rows
   links.forEach((l, i) => {
     const file = '  ' + l.file
     rows.push({ key: 'slack-' + i, segs: spread([link('slack-' + i, 'Open thread', l.url), T('  '), T(fit(l.what || 'No words beside the link', w - 15 - file.length), {})], [T(file, { d: true })], w) })

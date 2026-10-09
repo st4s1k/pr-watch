@@ -1,27 +1,28 @@
 // The story card (key and title with the countdown, its facts, the bar with its share, the legend) and the planning
-// card (steps 1–6, while they are not all done). Pure.
+// card (steps 1–6, while they are not all done). Folded, each is its heading with its share. Pure.
 import type { BarPart, BoardData, StepState, Tone } from '../model.ts'
-import { blank, card, fit, label, pad, spin, spread, T, tone, widthOf, wrap, type CardNode, type Row, type Seg, type TextSeg } from './text.ts'
+import { blank, card, fit, heading, mark, pad, spin, spread, T, tone, widthOf, wrap, type CardNode, type Row, type Seg, type TextSeg } from './text.ts'
 
 export const STEP_MARK: Record<StepState, [string, Tone | null]> = { done: ['✓', 'green'], now: ['◐', 'blue'], failed: ['✗', 'red'], todo: ['○', null] }
 
 // What the story card's corner says: a refresh running, the countdown to the next GitHub check, or the read's time
 export type Corner = { checking?: boolean; left?: number | null }
 
-export function storyCard(data: BoardData, w: number, problem: string, corner: Corner): CardNode {
+export function storyCard(data: BoardData, w: number, problem: string, corner: Corner, open = true): CardNode {
   const st = data.story
   const story: Row[] = []
-  const when: Seg[] = corner.checking ? [spin('spin-refresh'), T(' refreshing', { d: true })]
-    : corner.left != null ? [T(`↻ ${corner.left}s`, { d: true })] : [T(data.now || '', { d: true })]
-  const titleW = w - st.key.length - 2 - widthOf(when) - 2
-  story.push({ key: 'title', segs: spread([T(st.key, { b: true, c: 'blue' }), T('  '), T(fit(st.title, titleW), { b: true })], when, w) })
+  const b = data.bar
+  const pct = `${Math.round((b.done / Math.max(1, b.total)) * 100)}%`
+  const when: Seg[] = [...(open ? [] : [T(`${pct} · ${b.done} of ${b.total} steps   `, { d: true })]),
+    ...(corner.checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : corner.left != null ? [T(`↻ ${corner.left}s`, { d: true })] : [T(data.now || '', { d: true })])]
+  const titleW = w - 2 - st.key.length - 2 - widthOf(when) - 2
+  story.push({ key: 'title', segs: spread([mark(open), T(st.key, { b: true, c: 'blue' }), T('  '), T(fit(st.title, titleW), { b: true })], when, w) })
+  if (!open) return card('story', story)
   const meta = [st.code, st.kind, data.subtasks.length + ' subtasks', data.branch ? 'on ' + data.branch : '',
     data.pinned ? 'picked' : ''].filter(Boolean).join('  ·  ')
   story.push({ key: 'meta', segs: [T(fit(meta, w), { d: true })] })
   wrap(problem, w).forEach((t, i) => story.push({ key: 'problem' + (i || ''), segs: [T(t, { c: 'red' })] }))
   story.push(blank('s1'))
-  const b = data.bar
-  const pct = `${Math.round((b.done / Math.max(1, b.total)) * 100)}%`
   const barW = Math.max(10, w - 2 - 4)
   story.push({
     key: 'bar',
@@ -52,8 +53,10 @@ function legendRow(data: BoardData, w: number): Seg[] {
 }
 
 // Planning, while steps 1–6 are not all done
-export function planningCard(data: BoardData, w: number): CardNode {
-  const plan: Row[] = [{ key: 'plan-h', segs: [label('Planning', 10)] }]
+export function planningCard(data: BoardData, w: number, open = true): CardNode {
+  const done = data.planning.steps.filter((p) => p.state === 'done').length
+  const plan: Row[] = [{ key: 'plan-h', segs: spread(heading('Planning', open, 10), [T(`${done} of ${data.planning.steps.length} done`, { d: true })], w) }]
+  if (!open) return card('planning', plan)
   data.planning.steps.forEach((p, i) => {
     const [m, c] = STEP_MARK[p.state] || STEP_MARK.todo
     const last = i === data.planning.steps.length - 1

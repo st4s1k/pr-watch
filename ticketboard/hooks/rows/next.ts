@@ -2,7 +2,7 @@
 // next, what is approved, what waits). Pure.
 import type { Acceptance, BoardData, PrRef, Tone } from '../model.ts'
 import { prBtn } from './prs.ts'
-import { card, fit, label, pad, spread, T, tone, type CardNode, type Row, type Seg } from './text.ts'
+import { card, fit, heading, mark, pad, spread, T, tone, type CardNode, type Row, type Seg } from './text.ts'
 
 // The acceptance header: "6 of 6 met" when all are, else how many are in each state ("1 met · 5 in review")
 const AC_WORDS: Record<string, string> = { met: 'met', tested: 'tested', running: 'CI running', failing: 'CI failed', missing: 'test not found',
@@ -23,8 +23,9 @@ export function accSummary(acc: Acceptance): string {
   return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ') + nfrText
 }
 
-export function acceptanceCard(acc: Acceptance, w: number): CardNode {
-  const rows: Row[] = [{ key: 'acc-h', segs: spread([label('Acceptance', 10)], [T(accSummary(acc), { d: true })], w) }]
+export function acceptanceCard(acc: Acceptance, w: number, open = true): CardNode {
+  const rows: Row[] = [{ key: 'acc-h', segs: spread(heading('Acceptance', open, 10), [T(accSummary(acc), { d: true })], w) }]
+  if (!open) return card('acceptance', rows)
   const acsW = Math.max(9, ...acc.groups.map((g) => g.acs.length + 2))
   const whatW = Math.max(...acc.groups.map((g) => g.what.length))
   for (const g of acc.groups) {
@@ -40,12 +41,13 @@ export function acceptanceCard(acc: Acceptance, w: number): CardNode {
 }
 
 // Next, what needs you, what is approved, waits: a coloured word, then the line. Null when there is nothing to say.
+// The first line is its heading, the fold mark before it, the others under it; folded, the first line alone.
 const LW = 11
-export function nextCard(data: BoardData, w: number): CardNode | null {
-  const room = w - LW
+export function nextCard(data: BoardData, w: number, open = true): CardNode | null {
+  const room = w - 2 - LW
   const next: Row[] = []
   const prLine = (key: string, word: string, c: Tone, prs: PrRef[], withStatus: boolean): Row => {
-    const segs: Seg[] = [T(pad(word, LW), { b: true, c })]
+    const segs: Seg[] = [T('  '), T(pad(word, LW), { b: true, c })]
     let used = 0
     prs.forEach((p, i) => {
       const text = withStatus ? ' ' + p.status : ''
@@ -58,8 +60,10 @@ export function nextCard(data: BoardData, w: number): CardNode | null {
     return { key, segs }
   }
   if ((data.attention || []).length) next.push(prLine('needs', 'Needs you', 'red', data.attention, true))
-  if (data.next) next.push({ key: 'next', segs: [T(pad('Next', LW), { b: true, c: 'blue' }), T(fit(data.next, room))] })
+  if (data.next) next.push({ key: 'next', segs: [T('  '), T(pad('Next', LW), { b: true, c: 'blue' }), T(fit(data.next, room))] })
   if ((data.approved || []).length) next.push(prLine('approved', 'Approved', 'green', data.approved, false))
-  if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
-  return next.length ? card('next', next) : null
+  if (data.waits) next.push({ key: 'waits', segs: [T('  '), T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
+  if (!next.length) return null
+  next[0] = { ...next[0]!, segs: [mark(open), ...next[0]!.segs.slice(1)] }
+  return card('next', open ? next : next.slice(0, 1))
 }

@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
 import { statusTone } from '../hooks/rows/jira.ts'
-import { BOARD, cardOf, command, fits, has, hasNot, mount, said, settle, start, stubs } from './kit.ts'
+import { BOARD, cardOf, clickHead, command, fits, has, hasNot, mount, said, settle, start, stubs } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
   const saved = new Map<string, unknown>()
@@ -14,8 +14,8 @@ test('jira: its own read, what is new on the card and in the status line, seen k
   expect(calls.status.at(-1)).toMatch(/ · 5 new on Jira$/)                 // apart from the board's own read
   await command($)
   const ui = await mount($)
-  const head = async () => (await ui.find({ key: 'fold-jira' }))?.props.label
-  expect(await head()).toBe('▾ Jira · ABC-100')                            // news: open by itself
+  const head = async () => (await ui.find({ key: 'jira-h' }))?.text || ''
+  expect(await head()).toMatch(/^▾ Jira · ABC-100 /)                            // news: open by itself
   await has(ui, 'New since you last looked')
   await has(ui, /^comment: QA passed on dev/)
   await has(ui, /^status: Closed → Open/)
@@ -26,11 +26,11 @@ test('jira: its own read, what is new on the card and in the status line, seen k
   await has(ui, /^1 closed/)
   expect(await ui.find({ key: 'jira-ABC-101' })).toBeDefined()               // the closed one, still a link
   expect((await ui.find({ key: 'jira-seen' }))?.props.label).toBe('Mark read')
-  await ui.press({ key: 'fold-jira' })                                      // shut by hand, news and all
-  expect(await head()).toBe('▸ Jira · ABC-100')
+  await clickHead(ui, 'jira')                                               // folded by hand, news and all
+  expect(await head()).toMatch(/^▸ Jira · ABC-100 /)
   await hasNot(ui, 'New since you last looked')
   expect((await ui.find({ key: 'jira-seen' }))?.props.label).toBe('Mark read')   // the heading still says it
-  await ui.press({ key: 'fold-jira' })
+  await clickHead(ui, 'jira')
   await has(ui, 'New since you last looked')
   await ui.press({ key: 'jira-seen' })
   expect(saved.get('jiraSeen')).toEqual(Object.fromEntries(BOARD.jira.tickets.map((t) => [t.key, t.updated])))

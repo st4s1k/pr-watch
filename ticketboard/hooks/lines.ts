@@ -26,30 +26,33 @@ export type View = {
 // The board as nodes: cards ({ k: 'card', key, rows }) laid out for innerWidth(cols), and loose rows (the buttons)
 // for cardWidth(cols). Story, then next, what to do, read first (the maintainer, 2026-10-08: "prettier, more modern,
 // better UI/UX"); planning (until done), subtasks, branches, acceptance, Jira, Slack, sessions; the buttons under
-// them. Jira and sessions are one line while nothing in them needs the person, open or shut as the person last chose
-// (view.fold).
+// them. A click on a card's heading folds it to that line (fold.ts): the person's last choice for each card, in
+// view.fold, kept for every session; else open, but Jira and sessions are one line while nothing in them needs the person.
 export function board(data: Data | null, cols: number, opened: string[] = [], problem = '', view: View = {}): BoardNode[] {
   const w = innerWidth(cols)
+  const fold = view.fold || {}
+  const open = (key: string) => fold[key] !== false
   if (view.offer) return offerNodes(view.offer, (data && data.stories) || [], w)
   if (view.opening) return openingNodes(view.opening, w)
   if (view.starting && (!data || !data.ok)) return startingNodes(view.starting, w)
-  if (view.view === 'stories' && data && data.service) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed), Boolean(view.checking))
+  if (view.view === 'stories' && data && data.service) {
+    return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed), Boolean(view.checking), open('stories'))
+  }
   if (!data || !data.ok) {
     const nodes: BoardNode[] = [card('why', wrap(problem || (data && data.why) || 'Reading…', w).map((t, i) => ({ key: 'why' + (i || ''), segs: [T(t, { d: true })] })))]
     if (data && (data.stories || []).length) nodes.push(buttonRow([STORIES_BTN]))
     return nodes
   }
-  const nodes: BoardNode[] = [storyCard(data, w, problem, view)]
-  const next = nextCard(data, w)
+  const nodes: BoardNode[] = [storyCard(data, w, problem, view, open('story'))]
+  const next = nextCard(data, w, open('next'))
   if (next) nodes.push(next)
-  if (!data.planning.done) nodes.push(planningCard(data, w))
-  if (data.subtasks.length) nodes.push(subtasksCard(data.subtasks, w, opened))
-  if ((data.stack || []).length) nodes.push(stackCard(data.stack, data.subtasks, w, data.service))
-  if (data.acceptance.total) nodes.push(acceptanceCard(data.acceptance, w))
-  const fold = view.fold || {}
+  if (!data.planning.done) nodes.push(planningCard(data, w, open('planning')))
+  if (data.subtasks.length) nodes.push(subtasksCard(data.subtasks, w, opened, open('subtasks')))
+  if ((data.stack || []).length) nodes.push(stackCard(data.stack, data.subtasks, w, data.service, open('stack')))
+  if (data.acceptance.total) nodes.push(acceptanceCard(data.acceptance, w, open('acceptance')))
   const more: [string, Row[]][] = [
     ['jira', jiraRows(view.jira || data.jira, w, data.story.key, fold.jira)],   // the story, its subtasks, links, what is new
-    ['slack', slackRows(data.slack || [], w)],                                // the thread links in the notes
+    ['slack', slackRows(data.slack || [], w, open('slack'))],                 // the thread links in the notes
     ['sessions', sessionRows(data, w, view.talk || {}, fold.sessions)],       // the other sessions on this Mac, to message
   ]
   for (const [key, rows] of more) if (rows.length) nodes.push(key === 'sessions' ? { ...card(key, rows), selected: Boolean(view.talk?.selected) } : card(key, rows))

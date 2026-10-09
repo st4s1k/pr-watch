@@ -101,6 +101,8 @@ export async function opened($: Engine, columns = 95, surface: 'terminal' | 'des
 }
 
 export type Ui = Awaited<ReturnType<typeof mount>>
+// A click on a card's heading line, its hit layer's row 1 under the top border: it folds or opens the card (fold.ts)
+export const clickHead = (ui: Ui, key: string) => ui.pointer({ type: 'down', x: 4, y: 1, button: 'left', in: 'hit-' + key })
 export const has = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 export const hasNot = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeUndefined()
 export const opens = (calls: Calls) => calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])

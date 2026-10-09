@@ -11,7 +11,7 @@ const cardSteps = (() => {
   const code = text => esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");   // "read `src/app.py`", as on GitHub
   const words = s => s.actions != null && (s.state === "done" || s.state === "working") ? `${s.state} · ${actions(s.actions)}` : s.state;
 
-  function parts(lock) {                                // each step's part: done, now, skip or "" (waiting); the stage line's ring too
+  function parts(lock) {                                // each step's part: done, now, skip or "" (waiting); the stages' Review part too
     const steps = lock.steps || [], at = i => lock.step ? (i + 1 < lock.step ? "done" : i + 1 === lock.step ? "now" : "") : "";
     return Array.from({length: steps.length || lock.of || 6}, (_, i) => steps[i] ? SEGMENT[steps[i].state] || "" : at(i));
   }

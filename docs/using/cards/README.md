@@ -44,22 +44,22 @@ makes it a line again. There is no switch for this.
 
 ## The review's stages
 
-Under a card's title, one line of five points: done ones green ✓, the current one a blue ring that breathes, the
-rest hollow, each with a few words under it. While the review runs, the Review point's ring is cut in one part per
-step of the review: the done ones blue, a skipped one dim, the current one breathing, the rest grey. With reduce
-motion on in macOS nothing breathes; the ring keeps its filled parts. It shows while the PR's review waits or runs
-(Review now's too), and after a review on this Mac while
-automatic review handles the PR (its switches on, no limit or rule keeping it), until the next pass. A card automatic
-review does not handle shows none: its reason says why. A row of your own PRs shows them only while its review runs
-([My PRs](../my-prs/README.md#a-card)).
+No PR row draws them. They show in **Reviewing now**, as one bar of five parts under the step written large, and on a
+row of your own PRs while its review runs ([My PRs](../my-prs/README.md#a-card)). Done parts are green, the current
+one blue; the Review part is cut in the review's six steps.
+
+After a review on this Mac, its result joins the row's review line while automatic review handles the PR (its
+switches on, no limit or rule keeping it): *"review of f467d3f · yesterday 20:02 · 2 findings"*. The findings are
+amber, *"Nothing found"* green, and a review that stopped before its end is red, *"stopped early"*. Its session then
+says *"review ended"*, not *"review done"*.
 
 | Stage | Current | Done |
 |---|---|---|
-| **Next check** | none: the line starts once a check has seen the PR | *"seen 15:10"* |
+| **Next check** | none: the stages start once a check has seen the PR | *"seen 15:10"* |
 | **Queue** | where it waits: *"2nd · 2 workers, both busy"*, *"starts next"*, *"starts at 08:00"* | *"waited 3 min"* |
 | **Get code** | *"cloning the repo"*, *"fetching 05cea1e"*, then *"starting the reviewer"*, until its Lock step | the head it read |
-| **Review** | *"reading the code · step 3 of 6"*, its ring cut in the six steps; they fold open under the card as before | how long it took |
-| **Result** | amber *"1 finding"*, green *"Nothing found"*, red *"stopped before its end"* | |
+| **Review** | *"Find, step 4 of 6"*, its part cut in the six steps; they fold open under the card as before | |
+| **Result** | waits while the review runs; then its result joins the review line (above) | |
 
 ## A card
 

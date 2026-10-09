@@ -19,9 +19,8 @@
 ## Hand-over, 2026-10-10 ~00:45 (pr-watch session c7cdd110, in Ghostty, before /clear)
 
 Waiting for the maintainer (asked, pictures open):
-- Manual's status: "· last check …" goes first when the header is short? Picture mockups/manual-header/manual-header.png.
-  My mockup does NOT reproduce the two rows (the test page measured them); it only shows what changes. Still WORK.md's
-  "Waiting for the maintainer" 1.
+- (Answered 2026-10-10: Manual's status becomes "OK · 14 h ago", queued; the per-finding Send to another session
+  goes, queued; the Everyone note, queued.)
 - Main's CI after Pulse goes: the red "main red since 14:02 · <check>" line under the repo on the Repos list?
   Picture mockups/repos-mainci/repos-mainci.png. The drop-pulse item (PR Watch queue) already says so; change it if
   the maintainer picks another place.

@@ -17,6 +17,7 @@ import { afterRead, gateSettled } from './gate.ts'
 import { registerInput } from './input.ts'
 import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
+import { registerLists } from './listsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
 import { registerSessionName } from './sessionname.ts'
 import { registerSwitches } from './switches.ts'
@@ -29,7 +30,7 @@ import { drawnRows } from './fit.ts'
 import { asNode } from './layout.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
-import { board, letGo, look, moveList, PANE, paths, select, shown, statusText, SUITE, toggle, view } from './state.ts'
+import { board, letGo, look, moveList, PANE, paths, pickRows, select, shown, statusText, SUITE, toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -204,6 +205,11 @@ function actions($: EngineInterface): BoardActions {
       if (letGo()) $.ui.invalidate('ui.render')
       return openSuiteLog($, tag)
     },
+    rows: (list, pick) => {                  // shown at once; listsio.ts keeps it
+      letGo()
+      pickRows(list, pick)
+      $.ui.invalidate('ui.render')
+    },
     scroll: async (list, dir) => {
       select(list, await $.clock.now())
       moveList(list, dir * shown()[list].rows)
@@ -254,6 +260,7 @@ export function register(on: On) {
   registerInput(on)
   registerSuitePane(on)
   registerSettings(on)
+  registerLists(on)
   registerVersion(on)
   registerSessionName(on)
   registerSwitches(on)
@@ -271,7 +278,8 @@ export function register(on: On) {
       moving: [], pulsing: false }
     const width = cols - 2 * PAD.x
     const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}
-      view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes, models: look.models, updated: board.updated?.version }} />)
+      view={{ folds: view.folds, tops: view.tops, selected: view.selected, picks: view.picks, notes: board.notes, models: look.models,
+        updated: board.updated?.version }} />)
     view.laid = asNode(laid)
     view.laidCols = width
     view.rows = drawnRows(view.laid)

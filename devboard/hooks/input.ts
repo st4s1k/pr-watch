@@ -7,7 +7,7 @@ import { PAD, paneRows } from './components/Pane.tsx'
 import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
 import { boardRow, wheel } from './layout.ts'
-import { isList } from './lists.ts'
+import { listOf } from './lists.ts'
 import { board, closes, letGo, moveList, PANE, paths, select, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
@@ -58,8 +58,9 @@ function scrollBoard($: EngineInterface, key: string) {
 
 // A hit layer posted: a click selects its list or lets the selected one go; a key moves the selected list, else the board
 async function hit($: EngineInterface, key: string, d: { down?: boolean; key?: string }) {
+  const list = listOf(key)
   if (d.down) {
-    if (isList(key) ? select(key, await $.clock.now()) : letGo()) $.ui.invalidate('ui.render')
+    if (list ? select(list, await $.clock.now()) : letGo()) $.ui.invalidate('ui.render')
   } else if (d.key) {
     const row = ROW[d.key]
     const page = PAGE[d.key]

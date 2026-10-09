@@ -36,6 +36,7 @@ PARTS = {                                              # files no import names: 
     "install.sh": ("test_install",),
     "uninstall.sh": ("test_install",),
     "skills/": ("test_sessions",),
+    "skills/writing-std/": ("test_writingstd",),       # its references' readers, which no test names by path
     "docs/": ("test_docs",),
     "README.md": ("test_docs",),
     "ARCHITECTURE.md": ("test_docs",),

@@ -14,7 +14,7 @@ The repo ships the skills an automatic review uses, and one for talking between 
 |---|---|
 | `pr-review` | Reviews one PR end to end: locks it, reads the ticket and the code, comments each problem with a fix, gives the verdict |
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
-| `writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. Its `check.py` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details |
+| `writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. Its `check.py` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
 | `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
 
 `check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the

@@ -10,19 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
-   On 2026-10-09 the board drew In flight over Bugs in flight in the left column, and Queue beside Bugs in a row of
-   their own under everything; the maintainer: "can you put build queue under the build in flight and bug queue under
-   bug in flight", and "yes" to the mockup (~/Workspace/pr-watch-tools/mockups/queues-under-flight-140.txt, git-ignored; made from the live board at 140
-   columns). Where: devboard/hooks/components/Board.tsx wideRows(): the left Stack is In flight, Queue, Bugs in
-   flight, Bugs, each the left column's width; the row-queues Beside goes. The side column stays Tests job, Usage,
-   Released; Released still fills down to the left column's bottom (fit.ts releasedRows), so it shows more releases
-   now that the left column is taller. Watch stays where it is. narrowColumn(): In flight (its Watch), Queue, Bugs in
-   flight (its Watch), Bugs, then Tests job, Usage, Released, Waiting. The board header comment says the new order;
-   preview.txt redrawn. Tests: at 140 columns Queue's top is In flight's bottom and Bugs' top is Bugs in flight's
-   bottom, both at the left column's width; narrow keeps that order.
-
-2. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
+1. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
    bug)* On 2026-10-09 the ticket board's session (ticketboard 0.28.4) found that a Client hit layer over a tall card
    scrolled partly out of view keeps its full height counted from the window's top: it reaches past the card's
    bottom by the rows scrolled away and takes the hover and clicks of what lies below (their Refresh button under a
@@ -38,7 +26,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    shows a hovered button as \e[7m. Tests: block()'s layer top for a scroll offset inside, above and below the
    block. create-mod's gotchas have the lesson (2026-10-09).
 
-3. **One In flight view and one queue view for build, bugs and tools; the tools' queue sits under their In flight.**
+2. **One In flight view and one queue view for build, bugs and tools; the tools' queue sits under their In flight.**
    *(M · polish)* On 2026-10-09, while "Each queue sits under its own In flight card" was in its check, the
    maintainer: "a main column with inflight, then queue below, then bugs in flight, then bugs queue, next to that main
    column is the side column with test jobs, usage, released, expanded to fit, waiting on the side occupies both
@@ -557,3 +545,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   A release that fails with main in place, or after its own tag went out, still says "release <version> failed" and gets
   the doctor. Each failed cut's log is kept as sessions/release-<version>-failed-<HHMM>.log and the failed line names
   that file, so the next cut of the same version no longer wipes the reason. Live at the runners' restart.
+- **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
+  be3aa73: Wide, the board's left column is now In flight, Queue, Bugs in flight, Bugs, each as wide as the column; the
+  row with Queue beside Bugs is gone. The side column stays Tests job, Usage, Released, and Released shows more releases
+  because it still reaches the left column's bottom. Watch stays under the two top columns. Narrow, one column: In
+  flight, Queue, Bugs in flight, Bugs, then Tests job, Usage, Released and Waiting. preview.txt redrawn; README and
+  specs/devboard.md say the new order (devboard 1.15.1). The board reloads by itself; nothing waits for the runners'
+  restart.

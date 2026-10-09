@@ -47,8 +47,9 @@ ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>
           "from stdin, as in git diff --staged | … --diff -); its card folds it to one line.")
 PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking it), {not_mine} \"<why>\" (not your "
             "PR: PR Watch asks the person where it goes and tells you nothing more about it) or a reply. No answer: "
-            "one reminder at 10 minutes, and at 20 the card turns red. {claim} makes this PR yours, so PR Watch tells "
-            "you and only you; {unclaim} lets it go.")
+            "one reminder at 10 minutes, and at 20 the card turns red. With the PR's Auto-fix on, PR Watch's own "
+            "session takes the PR from a session of the person's at 10 minutes instead. {claim} makes this PR yours, "
+            "so PR Watch tells you and only you; {unclaim} lets it go.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "

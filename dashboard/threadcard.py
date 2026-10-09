@@ -4,9 +4,10 @@ your session's question, waiting for the review's answer, and why when it is lat
 its own window instead: "the review asks: …"); the findings told to your session that wait for its answer (with the
 PR's Auto-fix on: Send does not send them again); and which Claude session pr-watch tells, the PR's ticket's own
 (bin/ticketsession.py, bin/tellcard.py), while the PR's Auto-fix is on or something was told, and while its last
-message failed (Tell again sends what waits); with nobody on the ticket, the session Auto-fix starts
-(bin/devstart.py). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says
-none. Every open item's owner line, a teammate's comment told to your session too: bin/owners.py."""
+message failed (Tell again sends what waits), or a teammate's comment waits for a session; with nobody on the ticket,
+or yours gone or silent, the session Auto-fix starts (bin/devstart.py, bin/takeover.py). A finding marked, or gone to
+you (bin/settle/), waits for nobody's answer: the card says none. Every open item's owner line, a teammate's comment
+told to your session too: bin/owners.py."""
 import os
 import sys
 from datetime import timedelta
@@ -24,6 +25,7 @@ import messenger  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
 import replytext  # noqa: E402
+import takeover  # noqa: E402
 import tellcard  # noqa: E402
 import threadreview  # noqa: E402
 import ticketsession  # noqa: E402
@@ -83,7 +85,8 @@ def of(config, repo_name, number, review, listed, now=None):
     shown = {"threads": replies(entry), "told": unanswered,
              "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock(), listed, quiet)}
     told = devtell.of(config, repo_name, number).get("told") or {}
-    if findingwords.open_findings(review) and (auto or told) \
+    labels = takeover.comments(config, repo_name, number) if auto else []   # teammates' comments a session would fix
+    if (findingwords.open_findings(review) or labels) and (auto or told) \
             or told.get("status") in messenger.MISSED:    # its Tell again
         branch, found = (review or {}).get("branch"), listed()
         chosen = ticketsession.chosen(config, repo_name, number, review, found)
@@ -91,9 +94,10 @@ def of(config, repo_name, number, review, listed, now=None):
         near = [{"session": one["session"], "name": one["name"] or "an unnamed session", "branch": "this ticket"}
                 for one in chosen["near"]]                # on the ticket, every one said no to the PR
         tell = tellcard.card(config, repo_name, number, branch, chosen["sessions"],
-                             near + devsession.elsewhere(config, repo_name, branch, found), len(ids), chosen["ticket"],
-                             chosen["ended"], chosen["claimed"], devsession.besides(found, chosen["sessions"]))
-        shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids)
+                             near + devsession.elsewhere(config, repo_name, branch, found), len(ids + labels),
+                             chosen["ticket"], chosen["ended"], chosen["claimed"],
+                             devsession.besides(found, chosen["sessions"]))
+        shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids + labels)
     shown["owners"] = owners.of(repo_name, review, entry, answerclock.of(config, repo_name, number),
                                 shown.get("tell"), told.get("name"), quiet,
                                 checktell.failing_names(config, repo_name, number),

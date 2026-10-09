@@ -1,9 +1,10 @@
 """With a PR's Auto-fix on (bin/myprs/), each teammate's comment on it not told yet (bin/teamcomments/: in a thread
 still open, not yours, not answered by you, not marked on the card) goes to your side of its threads (bin/thread/), as
 a finding's news does; bin/threadcarry.py then carries it to the session on the PR's ticket in bin/devtell.py's words.
-Each comment is told once, once a session can take it (until then it waits, also for one you open later; Auto-fix
-starts none for comments alone); Auto-fix off tells nothing, and turned on later tells what is still open. A comment
-your session said fixed goes to the review as "fixed locally" (ask_review()), once per head the review is at."""
+Each comment is told once, once a session can take it (until then it waits, also for one you open later; with nobody
+on the ticket for 10 min, Auto-fix starts one for it: bin/takeover.py); Auto-fix off tells nothing, and turned on later
+tells what is still open. A comment your session said fixed goes to the review as "fixed locally" (ask_review()),
+once per head the review is at."""
 import os
 import sys
 

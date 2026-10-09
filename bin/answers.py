@@ -11,8 +11,9 @@ word of the session yet); an item answered and settled keeps its answer. A not-m
 the PR, on every known id. Either stops the clock (bin/answerclock.py).
 After not-mine nothing more about the PR goes to that session, PR Watch never picks it for the PR again, and the card
 asks you where the items go. The session is the one that runs the command (bin/caller.py), and the card names it;
-only the session PR Watch told, or the ticket's own, may answer (another claims the PR first). Exit 1 and why from a
-terminal, from another session, for an unknown PR or id, and for none or "all" when nothing is open.
+only the session PR Watch told, or the ticket's own, may answer (another claims the PR first); while a session
+Auto-fix started has the PR's ticket, another is told it is taken (bin/takeover.py). Exit 1 and why from a terminal,
+from another session, for an unknown PR or id, and for none or "all" when nothing is open.
 
 Why: the maintainer (2026-10-08), on a PR whose findings went to a session that said only in its own window that
 another session already had them and it would not act on them: PR Watch kept showing them told. Then (2026-10-09), a
@@ -31,6 +32,7 @@ import findingwords  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import takeover  # noqa: E402
 import ticketsession  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -67,6 +69,9 @@ def answer(config, repo_name, number, word, said, why, who, now=None):
     """(exit code, what to print): the word kept on each item; not-mine also refuses the PR (devtell.refuse())."""
     if not who:
         return 1, NO_SESSION
+    taken = takeover.refusal(config, repo_name, number, who["session"])
+    if taken:                                             # a session Auto-fix started took it: one writer on a branch
+        return 1, taken
     if not devtell.told_it(config, repo_name, number, who["session"]) \
             and not ticketsession.keeps(config, repo_name, number, who["session"]):
         return 1, f"PR Watch told another session about {repo_name} #{number}, not this one: claim it first " \

@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes, part 2: no answer in 10 min starts PR Watch's own session
+Next: With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes, part 3: its fixed command list
 Next bug: none: the Bugs list is empty.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -67,9 +67,13 @@ item says its size and kind after its title; a new item goes in by the same rule
    taken), and a new teammate's comment starts it too; 3 its fixed command list (the repo's build and test commands,
    git add, commit --amend, push --force-with-lease to that branch only); 4 the hold while your checkout has unpushed
    work on the branch, the pull note to a session that opens there after its push, and its end once the push is seen
-   and the replies posted.
+   and the replies posted, or once you give the PR back on the card (it is told it no longer has the PR, and its
+   claim is refused).
    Part 1 built 2026-10-09: the pr-fix skill ships and installs like pr-review; the session Auto-fix starts follows
    it, and a start without it is a call.
+   Part 2 built 2026-10-09: no answer from your session in 10 min, or your session gone, starts PR Watch's own; it
+   takes the ticket (its card line says why, a late claim or answer is told it is taken), and a teammate's comment
+   alone starts it too.
 2. **One dropdown of our own replaces every native select and type-ahead list.** *(L · feature)* On 2026-10-09 a rule's
    author field showed the system's type-ahead list as narrow as the field ("bayv", "Dani", "Nicc"); the maintainer:
    "how about we create a plugin or component whatever for the dropdown ... this way we have more control and don't

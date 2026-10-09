@@ -68,7 +68,9 @@ class FakeHands:
         self.launched.append({"window": window, "where": where, "session": session_id, "name": name, "text": text})
 
 
-class DevStart(unittest.TestCase):
+class Setup(unittest.TestCase):
+    """PR #199 of the story ABC-120 with two open findings and Auto-fix on, a fake session list and fake windows: the
+    setup of these tests and of tests/test_takeover.py."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -124,6 +126,16 @@ class DevStart(unittest.TestCase):
         with mock.patch.object(threadcard.ticketsession.devsession, "place", side_effect=lambda c, f: self.look(f)):
             shown = threadcard.of(self.config, "api", number, review, lambda: self.found, T0)
         return (shown or {}).get("tell")
+
+    def actions(self):
+        try:
+            with open(os.path.join(self.config["state_dir"], "actions.log")) as source:
+                return source.read()
+        except OSError:
+            return ""
+
+
+class DevStart(Setup):
 
     # ---------- it starts one ----------
 
@@ -364,13 +376,6 @@ class DevStart(unittest.TestCase):
         self.assertIn("api #199: Auto-fix starts ABC-120's session (nobody was on it)", said)
         threadcarry.forget(self.config, [{"name": "api", "mine": []}])
         self.assertEqual(devstart.read(self.config), {}, "merged or closed: its start goes")
-
-    def actions(self):
-        try:
-            with open(os.path.join(self.config["state_dir"], "actions.log")) as source:
-                return source.read()
-        except OSError:
-            return ""
 
 
 class Worktree(unittest.TestCase):

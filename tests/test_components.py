@@ -1217,6 +1217,71 @@ class Components(unittest.TestCase):
                          "first under the row, muted, 13 px; a session's name is text, never markup")
         self.assertEqual(page.errors(), [])
 
+    def test_a_required_check_that_runs_on_a_pr_of_yours_is_named_with_since_when(self):
+        """Item: "A My PRs card says which check still runs and since when." (mockups/ci-running; the maintainer,
+        2026-10-08: "the PR I have is not showing the CI status, all looks green and auto merge is on, but not
+        merged"). A required check that runs on a PR with nothing open: the row says "Waits for test" with a still blue
+        mark and "running since 17:24" under it, then "then Merge merges it" when that is all Merge waits for, else
+        "approved" when approved; two: "Waits for 2 checks", both named. Opened: the sentence, one line per check with
+        Details on GitHub, and Merge's line names it. One GitHub does not require changes nothing; a failed one, or
+        something that needs you, shows as today."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; 0")               # no more reads: the PRs stay as set here
+        head = page.js("state.myPrs[0].head")
+        base = {"current": True, "calls": [], "thread": None, "reviewDecision": "APPROVED", "draft": False, "behindMain": None,
+                "queued": None, "background": None, "conflict": None, "startsByItself": False, "rebase": None,
+                "fromReviewers": None, "merge": None, "review": {"head": head, "reviewedAt": "2026-10-08T14:59:00Z", "findings": []}}
+        since = "2026-10-08T15:24:00Z"
+        at = page.js(f"when({json.dumps(since)})")
+        run = lambda name, required=True: {"name": name, "required": required, "since": since,  # noqa: E731
+                                           "url": f"https://github.com/acme/api/actions/runs/{len(name)}"}
+        ci = lambda *checks: {"state": "running", "running": len(checks), "passed": 8, "failing": [],  # noqa: E731
+                              "runningChecks": list(checks)}
+        pr = lambda more: f"Object.assign({{}}, state.myPrs[0], {json.dumps(base)}, {json.dumps(more)})"  # noqa: E731
+        say = lambda more: page.js(f"(pr => (s => [s.kind, s.word, s.colour, mineSay.sentence(pr, s), mineSay.waits(pr, s, when)])"  # noqa: E731
+                                   f"(mineState(pr)))({pr(more)})")
+        merges = {"kind": "checks", "text": f"waits for test (running since {at})"}
+        self.assertEqual(say({"ci": ci(run("test")), "merge": merges}),
+                         ["checks", "Waits for test", "blue", "Approved and nothing open. Merge merges it when test passes.",
+                          f"running since {at} · then Merge merges it"], "ci-running.png, 1")
+        self.assertEqual(say({"ci": ci(run("test"))})[3:], ["Approved and nothing open. The check test still runs.",
+                                                            f"running since {at} · approved"], "Merge off: ci-running.png, 2")
+        self.assertEqual(say({"ci": ci(run("test")), "reviewDecision": None, "merge": {"kind": "waits", "text": "waits for an approval"}})[3:],
+                         ["Nothing open: it waits for a teammate's approval. The check test still runs.", f"running since {at}"],
+                         "Merge waits for more than the check")
+        self.assertEqual(say({"ci": ci(run("test"), run("polaris"))})[1:],
+                         ["Waits for 2 checks", "blue", "Approved and nothing open. The checks test and polaris still run.",
+                          f"test, polaris running since {at} · approved"], "two: both named, ci-running.png, 4")
+        self.assertEqual(say({"ci": ci(run("labeler", False))}),
+                         ["clean", "Nothing found", "green", "Approved, nothing open. Checks running.", "approved"],
+                         "one GitHub does not require: as today")
+        red = dict(ci(run("test")), state="red", failing=[{"name": "lint", "required": True}])
+        self.assertEqual(say({"ci": red}), ["clean", "Nothing found", "red", "Nothing open from the review. The check lint failed.",
+                                            "lint failed"], "a failed one: as today")
+        self.assertEqual(say({"ci": ci(run("test")), "review": dict(base["review"], findings=[{"id": "f1"}])})[0], "findings",
+                         "something open: its own words, the check only in its sentence")
+        failed = dict(ci(run("test")), failing=[{"name": "labeler", "required": False}])
+        self.assertEqual(say({"ci": failed})[:3], ["clean", "Nothing found", "amber"], "one not required failed: amber as today")
+        self.assertEqual(say({"ci": ci(run("test")), "calls": [{"id": "f1"}]})[0], "clean", "a call of yours: as today")
+
+        named = {"kind": "waits", "text": f"waits for test (running since {at})"}   # Merge waits for labeler too
+        page.js(f"state.myPrs = [{pr({'ci': ci(run('test'), run('labeler', False)), 'merge': named})}]; tab = MINE_TAB; renderPrs(); 0")
+        row = page.js("(c => [c.classList.contains('open'), c.querySelector('.pstate').className, c.querySelector('.why').textContent,"
+                      " c.querySelector('.mwhen').textContent, (m => [m.backgroundColor, m.boxShadow])(getComputedStyle(c.querySelector('.mk'))),"
+                      " document.querySelector('.band.mine .bandnote .counts').textContent])(document.querySelector('.minecard'))")
+        blue = page.js("(d => { d.style.color = 'var(--blue)'; document.body.append(d); const c = getComputedStyle(d).color;"
+                       " d.remove(); return c; })(document.createElement('i'))")
+        self.assertEqual(row, [False, "pstate m-chk", "Waits for test", f"running since {at} · approved", [blue, "none"], "1 clean"],
+                         "folded, nobody acts: a still blue mark; counted with the clean ones")
+        page.js("document.querySelector('.minecard > .top').click(); 0")
+        opened = page.js("(c => [[...c.querySelectorAll('.cirun')].map(l => [...l.children].map(e => e.textContent).concat(l.querySelector('.det').href)),"
+                         " c.querySelector('.mergeline').className, c.querySelector('.mergeline').textContent])(document.querySelector('.minecard.open'))")
+        self.assertEqual(opened, [[["test", f"running since {at}", "· required · 8 other checks passed", "Details on GitHub",
+                                    "https://github.com/acme/api/actions/runs/4"]], "mergeline ml-waits", f"waits for test (running since {at})"],
+                         "one line, the required one only, its Details on GitHub; Merge's line names it")
+        self.assertEqual(page.errors(), [])
+
     def test_settings_and_the_dialogs_are_flat_surfaces_with_look_a_headings(self):
         """Item: "One look across the app", part 4 (spec point 10: Settings and dialogs take the same surfaces,
         headings and spacing; mockups/redesign-rows). Settings and a dialog are one flat surface with a section's

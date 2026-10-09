@@ -866,6 +866,24 @@ class CheckPills(unittest.TestCase):
         self.assertEqual(cardread.ci_of([])["state"], "none")
         self.assertEqual(cardread.ci_of([self.run_of("skipped", conclusion="SKIPPED")])["state"], "green")
 
+    def test_each_running_check_keeps_its_name_its_start_and_whether_required(self):
+        """The maintainer (2026-10-08), on #89: "all looks green and auto merge is on, but not merged": its required
+        test ran and the card kept only a count. Each one that runs is kept, the oldest first, and the ones passed."""
+        running = lambda name, at, **more: dict(self.run_of(name, status="IN_PROGRESS", conclusion=None),  # noqa: E731
+                                                startedAt=at, **more)
+        status = {"__typename": "StatusContext", "context": "ci/jenkins", "state": "PENDING", "isRequired": False,
+                  "targetUrl": "https://jenkins/1", "createdAt": "2026-01-01T08:50:00Z"}
+        queued = self.run_of("e2e", status="QUEUED", conclusion=None)   # not started: no startedAt
+        ci = cardread.ci_of([queued, running("test", "2026-01-01T09:10:00Z"), self.run_of("lint"), self.run_of("build"),
+                             running("polaris", "2026-01-01T09:05:00Z"), status])
+        self.assertEqual((ci["state"], ci["running"], ci["passed"]), ("running", 4, 2))
+        self.assertEqual(ci["runningChecks"], [
+            {"name": "ci/jenkins", "required": False, "url": "https://jenkins/1", "since": "2026-01-01T08:50:00Z"},
+            {"name": "polaris", "required": True, "url": "https://x/runs/polaris", "since": "2026-01-01T09:05:00Z"},
+            {"name": "test", "required": True, "url": "https://x/runs/test", "since": "2026-01-01T09:10:00Z"},
+            {"name": "e2e", "required": True, "url": "https://x/runs/e2e", "since": None}], "one not started last")
+        self.assertEqual((cardread.ci_of([self.run_of("test")])["runningChecks"], cardread.ci_of([])["passed"]), ([], 0))
+
     def test_a_run_again_counts_its_newest_run_only(self):
         """A labeler's label starts the workflow again and cancels the first run: both stay listed under the commit."""
         old = dict(self.run_of("test", conclusion="CANCELLED"), startedAt="2026-01-01T09:00:00Z")

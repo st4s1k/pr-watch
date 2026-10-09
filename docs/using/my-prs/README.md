@@ -26,11 +26,16 @@ On a phone the flow stacks, one step per row.
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
   itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**. The mark: an amber dot needs you, a red
-  diamond is yours to fix, a blue dot is reviewing, a hollow ring waits.
+  diamond is yours to fix, a blue dot is reviewing, a still blue dot is a check that runs, a hollow ring waits.
 - A failing check gets its own line under the first: *"test failed · required · 19:42"*, its name opening the run on
   GitHub. Red when GitHub requires the check: the card's mark and word go red (the review's word stays, *"Nothing
-  found"*) and it opens with the ones that need you. Amber when it does not: a green or grey card goes amber. Running
-  checks say nothing; a check green again leaves at the next check. The Stale main check keeps its own line.
+  found"*) and it opens with the ones that need you. Amber when it does not: a green or grey card goes amber. A check
+  green again leaves at the next check. The Stale main check keeps its own line.
+- A check GitHub requires that still runs, on a card with nothing else open: the row says **Waits for test** (two or
+  more: **Waits for 2 checks**) with a still blue dot, *"running since 17:24"* under it, then *"then Merge merges
+  it"* when that is all Merge waits for, or *"approved"*. Opened, each such check has a line: since when it runs,
+  *"required · 8 other checks passed"*, and **Details on GitHub**. A running check GitHub does not require says
+  nothing.
 - Under a failing check, once its short pass has read it (Investigate failing checks, on by default): the verdict
   (the PR, a flaky test, or infra) as a fold's line, with what failed, why and a suggested fix inside, and **Copy as
   prompt**: the investigation as text for a session in the repo. Nothing goes to GitHub; it goes when the check is
@@ -451,7 +456,8 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   first thing it waits for: *"waits: it is a draft"*, *"waits for its private review"*, *"waits for 2 open
   findings"*, *"waits for your call"*, *"waits for 1 open comment"*, *"waits: changes requested"*, *"waits for an
   approval"*, *"waits: it conflicts with main"*, *"waits: Stale main, update the branch"*, *"waits: behind
-  main"*, *"waits: a check failed"*, *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a
+  main"*, *"waits: a check failed"*, *"waits for test (running since 17:24)"* (a required check that runs),
+  *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a
   compare with main"* (no Stale main check, and PR Watch could not compare it with main yet), *"waits for GitHub
   to check it merges"*.
 - **Refused.** A merge GitHub refuses says why on the card, in amber (*"not merged: … · tried again at the next

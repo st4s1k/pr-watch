@@ -6,6 +6,8 @@ import json
 import os
 import sys
 import unittest
+from datetime import datetime
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -69,6 +71,34 @@ class Waits(unittest.TestCase):
         for changes, words in cases:
             with self.subTest(changes=changes):
                 self.assertEqual(api.waits(ready(**changes), "main"), ("waits", words))
+
+    def test_a_required_check_that_runs_is_named_with_when_it_started(self):
+        """The maintainer (2026-10-08), on #89: "all looks green and auto merge is on, but not merged": its required
+        test ran 17:24–17:39 and Merge said only "waits for checks". One it does not require is not named."""
+        started = "2026-10-07T12:00:00Z"
+        local = datetime.fromisoformat(started.replace("Z", "+00:00")).astimezone().strftime("%H:%M")
+        run = lambda name, required=True, since=started: {"name": name, "required": required, "since": since}  # noqa: E731
+        ci = lambda *checks: {"state": "running", "runningChecks": list(checks)}  # noqa: E731
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-10-07T12:05:00Z"}):
+            self.assertEqual(api.waits(ready(ci=ci(run("test"))), "main"),
+                             ("checks", f"waits for test (running since {local})"))
+            self.assertEqual(api.waits(ready(ci=ci(run("test"), run("polaris", since="2026-10-07T12:03:00Z"))), "main"),
+                             ("checks", f"waits for test, polaris (running since {local})"), "both, the oldest start")
+            for more in ({"ci": ci(run("test"), run("labeler", False))},
+                         {"ci": dict(ci(run("test")), failing=[{"name": "labeler", "required": False}])},
+                         {"behind": None}, {"mergeable": "UNKNOWN"}):
+                with self.subTest(more=more):
+                    self.assertEqual(api.waits(ready(**dict({"ci": ci(run("test"))}, **more)), "main"),
+                                     ("waits", f"waits for test (running since {local})"),
+                                     "named, but Merge waits for more than it after: no \"then Merge merges it\"")
+        self.assertEqual(api.waits(ready(ci=ci(run("labeler", False))), "main"), ("waits", "waits for checks"))
+        self.assertEqual(api.waits(ready(ci=ci(run("test", since=None))), "main"), ("checks", "waits for test"))
+        for more, words in (({"reviewDecision": None}, "waits for an approval"), ({"rebased": True}, "waits for checks"),
+                            ({"staleMain": {"state": "pending"}}, "waits for checks"),
+                            ({"ci": dict(ci(run("test")), state="red")}, "waits: a check failed")):
+            with self.subTest(more=more):
+                self.assertEqual(api.waits(ready(**dict({"ci": ci(run("test"))}, **more)), "main"), ("waits", words),
+                                 "something else first: it is not only the check")
 
     def test_where_the_repo_has_a_stale_main_check_it_decides_not_the_compare(self):
         """No Stale main check: the compare is what keeps a head that is not current with main from merging (the
@@ -182,6 +212,9 @@ class Merge(unittest.TestCase):
         self.assertEqual(self.line(kit, ready(reviewDecision="REVIEW_REQUIRED")), {"kind": "waits", "text": "waits for an approval"})
         self.assertEqual(self.line(kit, ready(base="feature/x")), {"kind": "base", "text": "not merged: its base is feature/x"})
         self.assertEqual(self.line(kit, ready(behind=4)), {"kind": "waits", "text": "waits: behind main"})
+        running = {"state": "running", "runningChecks": [{"name": "test", "required": True, "since": None}]}
+        self.assertEqual(self.line(kit, ready(ci=running)), {"kind": "checks", "text": "waits for test"},
+                         "only the check: the card says Merge merges it then")
         off = self.kit(on=False)
         self.assertIsNone(self.line(off, ready()))
         self.assertFalse(api.on(off.config()))

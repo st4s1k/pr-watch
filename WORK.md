@@ -26,7 +26,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: Start on a ticket, part 5: a story's subtasks in order
-Next bug: test_mainci.CardsKeepIt.test_a_failed_read_of_main_leaves_the_cards_read fails on v1.144.0.
+Next bug: none: the Bugs list is empty.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -49,18 +49,6 @@ Next bug: test_mainci.CardsKeepIt.test_a_failed_read_of_main_leaves_the_cards_re
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **test_mainci.CardsKeepIt.test_a_failed_read_of_main_leaves_the_cards_read fails on v1.144.0.** *(S · bug)* Found by the tests job, the full suite on release v1.144.0 (2026-10-09 22:57), and it fails alone too. First error: AttributeError: module 'cardread' has no attribute 'behind'. Alone: `tests/run.sh test_mainci.CardsKeepIt.test_a_failed_read_of_main_leaves_the_cards_read`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-2. **test_mainci.CardsKeepIt.test_the_repo_s_cards_keep_main_s_ci_and_its_first_red fails on v1.144.0.** *(S · bug)* Found by the tests job, the full suite on release v1.144.0 (2026-10-09 22:57), and it fails alone too. First error: AttributeError: module 'cardread' has no attribute 'behind'. Alone: `tests/run.sh test_mainci.CardsKeepIt.test_the_repo_s_cards_keep_main_s_ci_and_its_first_red`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-3. **test_minechecks.MineChecks.test_a_card_from_before_the_count_is_read_once fails on v1.144.0.** *(S · bug)* Found by the tests job, the full suite on release v1.144.0 (2026-10-09 22:57), and it fails alone too. First error: AttributeError: module 'cardread' has no attribute 'behind'. Alone: `tests/run.sh test_minechecks.MineChecks.test_a_card_from_before_the_count_is_read_once`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-4. **test_minechecks.MineChecks.test_an_unchanged_pr_is_not_read_again_and_keeps_its_checks fails on v1.144.0.** *(S · bug)* Found by the tests job, the full suite on release v1.144.0 (2026-10-09 22:57), and it fails alone too. First error: AttributeError: module 'cardread' has no attribute 'behind'. Alone: `tests/run.sh test_minechecks.MineChecks.test_an_unchanged_pr_is_not_read_again_and_keeps_its_checks`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-5. **test_minechecks.MineChecks.test_a_check_that_ends_is_read_though_the_head_and_updated_at_stay fails on v1.144.0.** *(S · bug)* Found by the tests job, the full suite on release v1.144.0 (2026-10-09 22:57), and it fails alone too. First error: AttributeError: module 'cardread' has no attribute 'behind'. Alone: `tests/run.sh test_minechecks.MineChecks.test_a_check_that_ends_is_read_though_the_head_and_updated_at_stay`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-6. **test_minechecks.MineChecks.test_an_answer_without_the_count_keeps_the_last_one_and_asks_again fails on v1.144.0.** *(S · bug)* Found by the tests job, the full suite on release v1.144.0 (2026-10-09 22:57), and it fails alone too. First error: AttributeError: module 'cardread' has no attribute 'behind'. Alone: `tests/run.sh test_minechecks.MineChecks.test_an_answer_without_the_count_keeps_the_last_one_and_asks_again`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

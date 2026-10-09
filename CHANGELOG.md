@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tests of the cards' read pass again
+- **Fixed** Nothing changes for you, only tests. Six tests in `test_mainci` and `test_minechecks` failed with
+  `AttributeError: module 'cardread' has no attribute 'behind'`, and so did `test_pulsecards`.
+- **Fixed** v1.132.4 moved the red line of a branch behind its base into `bin/myprs/`. Three copies of the tests'
+  read of the cards still swapped out the old name, so they broke.
+- **Changed** The four copies of that read, one more in `test_decisions`, are now one, `tests/repocards.py`. The next
+  move changes one place.
+
 ## v1.145.1 · 2026-10-09
 
 ### The page's size guard passes again

@@ -1,0 +1,45 @@
+#!/usr/bin/python3
+"""What PR Watch's own session on a ticket says about it (skills/pr-implement), kept in the ticket's folder
+(bin/tickets/work.py) for its row and card on My tickets:
+
+    pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr   the step it starts
+    pr-watch-ctl.sh ask <KEY> "<question>"                        one question for you; it then waits for your answer
+
+Prints what was kept; a key, a step or a question that is not one: exit 2 and why.
+
+Why: the maintainer (2026-10-09): "I want a feature to start implementing it, so it will be really like ticket
+workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow".
+"""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import clock  # noqa: E402
+import prwatch  # noqa: E402
+from tickets import api as tickets  # noqa: E402
+
+SAID = {"step": lambda key, words: f"{key}: step {words}",
+        "ask": lambda key, words: f"{key}: asked; wait for the answer, PR Watch brings it"}
+
+
+def run(state_dir, args, at):
+    """(exit code, what to print) for step or ask and their two arguments."""
+    if len(args) != 3 or args[0] not in SAID:
+        return 2, __doc__
+    command, key, words = args
+    try:
+        getattr(tickets, command)(state_dir, key, words, at)
+    except ValueError as wrong:
+        return 2, str(wrong)
+    return 0, SAID[command](key, words)
+
+
+def main():
+    code, said = run(prwatch.load()["state_dir"], sys.argv[1:], clock.clock())
+    print(said)
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,8 +1,7 @@
 # The tour
 
 The app explains itself, one part at a time, in chapters. Take a chapter once after the setup, or again when
-something new came.
-Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
+something new came. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The tour at its stop on a card: the page dims, the card stays lit, a small card says what it is](tour.png)
 

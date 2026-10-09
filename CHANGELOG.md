@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The session Auto-fix starts follows PR Watch's own fix skill
+- **Changed** When no session of yours is on a PR, the session Auto-fix starts now follows PR Watch's own rules.
+  It no longer uses your own skills or workflow, which are tied to your folders.
+- **Added** A new skill, `pr-fix`, comes with PR Watch and installs with the review skills. It says where to look,
+  what to check and how to push one PR of yours.
+- **Changed** Without `pr-fix` installed, Auto-fix starts no session, and the card says why as a call. Install it in
+  ⚙ Settings → Re-run setup → Extras.
+
 ## v1.138.3 · 2026-10-09
 
 ### The page's size guard passes again

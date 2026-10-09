@@ -265,7 +265,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - **Nobody claimed it.** The row says *"No session has claimed #199"*, each open finding *"Waits for a session"*,
   and under the first one a list of your sessions, **Give #199 to it** and **Start a new one**. The note in **Session** gives
   the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
-  story's label (`UPL-018 · Auto-fix`), else its key. With the PR's
+  story's label (`UPL-018 · Auto-fix`), else its key. It follows PR Watch's own fix skill, `pr-fix`, never your own
+  skills or workflow; without that skill installed it does not start, and the card says why. With the PR's
   Auto-fix off the row shows only once something was sent, and there is no note.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,

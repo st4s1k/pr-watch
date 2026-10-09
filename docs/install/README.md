@@ -83,8 +83,8 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 3. **Options**: notifications, automatic review and its hours, and how often to check
    (`0`: only when you press **Check now**).
 4. **Extras** (optional): three switches.
-   - **The review skills**: what Claude follows to review a PR. Needed for automatic reviews, and whenever you ask
-     Claude to review one. On while automatic review is on, until you switch them; **Install** warns when they are off.
+   - **The review skills**: what Claude follows to review a PR, and to fix one of yours. Needed for automatic reviews,
+     for the session Auto-fix starts, and whenever you ask Claude to review one. On while automatic review is on, until you switch them; **Install** warns when they are off.
    - **Show waiting PRs when you start Claude in one of these repos**: one hook in `~/.claude/settings.json`; nothing
      is written in your repos.
    - **Jira**: so Claude can read the ticket behind a PR.

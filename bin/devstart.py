@@ -1,22 +1,21 @@
 #!/usr/bin/python3
-"""Auto-fix starts the ticket's dev session itself when none exists. With a PR's Auto-fix on (bin/myprs/), open
-findings (none gone to you) and no Claude session on its ticket (bin/ticketsession.py) for 10 min (bin/claimwait.py:
-a session may claim it first, "Start a new one" on the card ends the wait), PR Watch starts one: Claude
-Code in a worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone,
-never your checkout), in a window of its own on PR Watch's tmux server, the open findings in its first prompt
-(bin/devtell.py's words), named with the story's label ("UPL-018 · Auto-fix": bin/ticketlabels.py), else its
-key. It is yours from then on, as one you open: it debates the findings with the review, fixes and pushes per
-Auto-fix's rules, and being the first on the ticket it becomes the ticket's session (its window's name is not a
-review's: bin/health/ counts it as yours). A session you open on the ticket is used instead; Auto-fix off starts
-nothing.
+"""Auto-fix starts the ticket's dev session itself when none exists. With a PR's Auto-fix on, open findings (none gone
+to you) and no Claude session on its ticket (bin/ticketsession.py) for 10 min (bin/claimwait.py: a session may claim
+it first, "Start a new one" ends the wait), PR Watch starts one: Claude Code in a worktree of its own of the PR's
+branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone, never your checkout), in a window on PR
+Watch's tmux server, the open findings in its first prompt, named with the story's label ("UPL-018 · Auto-fix":
+bin/ticketlabels.py), else its key. It follows PR Watch's own fix skill (skills/pr-fix), never your own skills: it
+debates the findings with the review, fixes and pushes per Auto-fix's rules; being the first on the ticket it becomes
+the ticket's session (bin/health/ counts it as yours: its window's name is no review's). A session you open on the
+ticket is used instead; Auto-fix off starts nothing.
 
 The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal. A start that cannot be made
-(no clone of the repo, AT_ONCE of them running or starting, the branch gone, Claude Code not logged in, a session that
-ends at once) is a call (bin/needsyou.py): an amber "needs your call" with the reason, tried again AGAIN later. A start
-that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. A session that ends later is said
-once (actions.log); the ticket then asks which session is next (bin/ticketsession.py), and nothing starts again by
-itself. Its worktree stays while the PR is open (a next start takes it up, staged work and all) and goes once the PR
-is merged or closed.
+(no clone of the repo, AT_ONCE of them running or starting, the branch gone, Claude Code not logged in, the pr-fix
+skill not installed, a session that ends at once) is a call (bin/needsyou.py): an amber "needs your call" with the
+reason, tried again AGAIN later. A start that finds a session of yours on the ticket by then (or Auto-fix off) stops
+quietly. A session that ends later is said once (actions.log); the ticket then asks which session is next, and
+nothing starts again by itself. Its worktree stays while the PR is open (a next start takes it up, staged work and
+all) and goes once the PR is merged or closed.
 
 - due(): the turn (bin/threadcarry.py's): a PR that wants a session gets a start, claimed once per ticket, in a
   process of its own (a fetch and a worktree take seconds to minutes); a started session whose window ended is said.
@@ -24,8 +23,7 @@ is merged or closed.
   call(): the needs-your-call; window(): Open terminal's; drop(): merged or closed.
 
 Kept in <state_dir>/devstarts.json: {ticket: {"pr": "<repo>#<PR>", "ticket", "state": "starting" | "started" |
-"failed" | "ended", "at", "why", "tmux", "session", "name", "where", "ids": what it told, "gone": its PR merged or
-closed}}.
+"failed" | "ended", "at", "why", "tmux", "session", "name", "where", "ids": what it told, "gone": PR merged/closed}}.
 
     devstart.py run <repo> <pr> <state folder>
 
@@ -66,7 +64,8 @@ QUICK = timedelta(minutes=2)                           # a session that ends thi
 INTRO = ("pr-watch started this session for {label}: Auto-fix is on for {repo} #{pr} and no Claude session was on it. "
          "You work in a worktree of {branch} made for you ({where}), never the person's own checkout; they may watch "
          "here (Open terminal on the PR's My PRs card). From now on you are {label}'s dev session: pr-watch tells you "
-         "about every PR of it.")
+         "about every PR of it. Fix, answer and push with the {skill} skill, pr-watch's own rules: never the person's "
+         "own skills or workflow, which are tied to their folders. pr-watch's folder, $PRW in that skill: {prw}")
 
 
 def path(config):
@@ -291,7 +290,8 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, now, h
     hands.ready(config, now)
     where = hands.worktree(config, repo, number, branch)
     session, name = str(uuid.uuid4()), session_name(config, ticket, label)
-    text = INTRO.format(label=label, repo=repo_name, pr=int(number), branch=branch, where=where) + "\n\n" + \
+    text = INTRO.format(label=label, repo=repo_name, pr=int(number), branch=branch, where=where, skill=devhands.SKILL,
+                        prw=prwatch.REPO_DIR) + "\n\n" + \
         devtell.first(repo_name, number, settle.work(review, settle.of(config["state_dir"], repo_name, number)),
                       branch, True, push=pushfixes.active(config, repo_name, number))
     own = ticketsession.read(config).get(ticket) or {}

@@ -1005,9 +1005,10 @@ shipped is in `CHANGELOG.md`.
   uneven heights and the lines were stubs. The maintainer: "I don't like how this looks", "A" to the stepper, then
   "no need for those hints under the names, make the names hoverable as tooltips".
   Then (2026-10-09, later) the row holds down to a 300 px window: below that it stacks. The page keeps 16 px each
-  side, so the flow's own limit is 268 px (`@container (max-width: 267px)`); every phone keeps the row. Why: in a
-  546 px window the flow stood one switch per row. The maintainer: "I think this doesn't need to be vertical so soon
-  anymore", then "yes queue it" to specs/flowrow-accepted.png, where a 320 px small phone keeps the row.
+  side, so the flow's own limit is 268 px (`@container (max-width: 267px)`); every phone keeps the row. Its CSS and
+  JS say why 267 px: the page grows 311 bytes, `dashboard_bytes` raised. Why: in a 546 px window the flow stood one
+  switch per row. The maintainer: "I think this doesn't need to be vertical so soon anymore", then "yes queue it" to
+  specs/flowrow-accepted.png, where a 320 px small phone keeps the row.
 - **Merge only into main: PR Watch merges a PR of yours once it is approved and green, never one into another
   branch.** Merge (`auto_merge.on`, off by default), the flow's last switch, merges at each check, inside the
   working hours, a PR of yours whose base is its repo's main branch, approved (GitHub's review decision), every
@@ -1865,12 +1866,13 @@ shipped is in `CHANGELOG.md`.
   text). A stop whose part is empty shows an Example, never a bare heading. Chapter 1 walks the header left to right,
   the tabs and the links (on the tabs' row, so after them, not last), then Your turn, one card and its buttons, each
   band and Merged today, then the side column; on a phone the same order. Each band has its stop; a band with no PR
-  shows an example band in its place (ui/tourexample/, bandFold.sample): dashboard_bytes raised. Chapter 2 opens
-  the My PRs tab (ui/tourtab/) and walks the tab, Auto-rebase and the flow, then one PR of yours from top to bottom:
-  its row and sentence, a required check that runs, its findings with their owners, its steps, Auto-fix, Review now,
-  then your merged PRs. They
-  all light the first opened card, and a part it lacks has no stop. With none opened, an Example row with findings
-  stands after your PRs (dashboard_bytes raised). Leaving the chapter gives your tab back. An example goes when the
+  shows an example band in its place (ui/tourexample/, bandFold.sample): dashboard_bytes raised. Reviewing now's
+  example has liveLock, like a lock read from GitHub, so its card draws the stages' bar (141 bytes: `dashboard_bytes`
+  raised). Chapter 2 opens the My PRs tab (ui/tourtab/) and walks the tab, Auto-rebase and the flow, then one PR of
+  yours from top to bottom: its row and sentence, a required check that runs, its findings with their owners, its
+  steps, Auto-fix, Review now, then your merged PRs. They all light the first opened card, and a part it lacks has no
+  stop. With none opened, an Example row with findings stands after your PRs (dashboard_bytes raised). Leaving the
+  chapter gives your tab back. An example goes when the
   tour moves on, so what follows may take its place. Chapter 3 opens each panel and menu (ui/tourpanel/), in the
   header's order and then the link row's: the interval menu, What's new, Themes, Logs, Activity, Sessions and
   Errors, one stop per part, and closes each before the next; Notifications, Power and Check for updates are shown,

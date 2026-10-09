@@ -171,8 +171,14 @@ def point(path, target):
 
 
 def scripts(here):
-    """pr-watch's scripts a review session runs, in `here` (link()'s bin): watch-prs.py, review-status.py, refs.py."""
-    return [os.path.join(here, name) for name in ("watch-prs.py", "review-status.py", "refs.py")]
+    """pr-watch's scripts a review session runs, in `here` (link()'s bin): watch-prs.py, review-status.py, refs.py and
+    jarentry.py (jar())."""
+    return [os.path.join(here, name) for name in ("watch-prs.py", "review-status.py", "refs.py")] + [jar(here)]
+
+
+def jar(here):
+    """jarentry.py in `here`: a review reads a file inside a dependency jar in the local Maven folder with it."""
+    return os.path.join(here, "jarentry.py")
 
 
 def ctl(here):

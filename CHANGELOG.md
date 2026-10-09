@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour's Panels and menus chapter opens each one, walks it and closes it
+
+- **Added** The tour's chapter 3, **Panels and menus**, now opens each panel and menu in turn. It shows each part,
+  one card each, and closes it before the next.
+- **Added** First the header's, left to right: the interval menu with your working hours, What's new, Themes, then
+  Notifications and Power. Then the links: Logs, Check for updates, Activity, Sessions and Errors.
+- **Added** The tour presses nothing. It runs no check and no update, never shuts down and saves no setting. It
+  only reads.
+- **Added** An empty list shows one example row, tagged Example: an event, an action, a session or an error.
+- **Changed** While the tour shows a panel, nothing in it takes a click or a key. The card waits until the panel's
+  list is read.
+
 ## v1.129.1 · 2026-10-09
 
 ### A background review can read the OpenAPI spec pages to quote a rule

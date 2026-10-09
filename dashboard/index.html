@@ -156,6 +156,7 @@ a.item:hover { background: var(--grey-bg); }
 /* the guided tour: the page dims, one element stays lit, a small card next to it says what it is */
 .tour { position: fixed; inset: 0; z-index: 35; }
 .tour[hidden] { display: none; }
+.tour.waiting:not(.picking) > .tcard { opacity: 0; pointer-events: none; }   /* its stop's sheet reads its list; Next keeps the keys */
 .tour .hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 2px var(--focus), 0 0 0 200vmax var(--scrim);
   transition: left .2s, top .2s, width .2s, height .2s; pointer-events: none; }
 .tour .tcard { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--panel); color: var(--text);
@@ -164,7 +165,7 @@ a.item:hover { background: var(--grey-bg); }
 .tour .count { color: var(--muted); font-size: 12px; }
 .tour .tcard .ex { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .extag { border: 1px dashed currentColor; padding: 0 6px; margin-left: 6px; }   /* a tour's example */
-.tourex ~ .clear, .tourex ~ .item { display: none; }    /* the empty line its example stands in for */
+.tourex ~ :is(.clear, .item, .errempty), .tourex + #sesList > .errempty { display: none; }   /* the empty line its example stands in for */
 .tour .foot { display: flex; align-items: center; gap: 8px; }
 .sheet { background: var(--panel); border-radius: var(--r-surface); width: 100%; max-width: 760px; padding: 20px var(--pad); }   /* flat: look A */
 .sheet h2 { margin: 0 0 4px; font-size: 18px; }
@@ -707,13 +708,14 @@ function chooseTab(name, address = true) {             // address false: the tou
   render();
 }
 window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
-  if (/^#settings(\/|$)/.test(location.hash)) tourOpened = false;   // Settings the tour opened stays: it was asked for
-  if (!tourHash(location.hash)) endTour();              // what the menu opens is never left under the tour
-  if (/^#settings(\/|$)/.test(location.hash)) { openSettings(); return; }
-  if (location.hash === "#errors") { openErrors(); return; }
-  if (location.hash === "#update" || location.hash === "#whatsnew") { openFromHash(); return; }
-  if (logSheet.fromHash(location.hash)) { logSheet.open(logSheet.fromHash(location.hash)); return; }   // ui/logsheet/
-  if (location.hash === "#sessions") { sessionSheet.open(); return; }
+  const hash = location.hash;                           // read first: a sheet the tour had open takes it as it closes
+  if (/^#settings(\/|$)/.test(hash)) tourOpened = false;   // Settings the tour opened stays: it was asked for
+  if (!tourHash(hash)) endTour();                       // what the menu opens is never left under the tour
+  if (/^#settings(\/|$)/.test(hash)) { openSettings(); return; }
+  if (hash === "#errors") { openErrors(); return; }
+  if (hash === "#update" || hash === "#whatsnew") { openFromHash(); return; }
+  if (logSheet.fromHash(hash)) { logSheet.open(logSheet.fromHash(hash)); return; }   // ui/logsheet/
+  if (hash === "#sessions") { sessionSheet.open(); return; }
   if (location.hash === "#uninstall") { openUninstall(); return; }
   if (tourHash(location.hash)) { openTourFromHash(); return; }
   const want = parseHash();
@@ -1717,7 +1719,8 @@ function syncLayers() {                                 // what is behind the to
   const inline = PANEL && top === $("dialog");          // the panel's question sits in the page: the rest answers a click with Cancel
   $("page").inert = !!top && !inline; $("toast").inert = !!top;
   $("settings").inert = top === $("dialog") || top === $("presetsPanel");
-  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel"].forEach(id => $(id).inert = top === $("dialog"));
+  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel"].forEach(id => $(id).inert = top === $("dialog") || top === $("tour"));
+  $("dialog").inert = top === $("tour");                // what the tour opened is lit only: nothing in it takes a key
 }
 function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }
 document.addEventListener("keydown", e => {
@@ -2145,7 +2148,7 @@ $("themeMenu").addEventListener("keydown", e => {        // the arrows: the menu
   if (!themeMenu.keys(e) && e.key === "Tab") closeThemeMenu(false);
 });
 document.addEventListener("click", e => {             // the path the click took: a picked theme's button is re-rendered by now
-  if (!e.composedPath().some(n => n.classList && n.classList.contains("themepick"))) closeThemeMenu(false);
+  if (!e.composedPath().some(n => n.classList && n.classList.contains("themepick")) && !tourShown()) closeThemeMenu(false);   // the tour's: it closes it
 });
 window.addEventListener("storage", e => { if (e.key === THEME_KEY) renderThemePickers(); });   // another tab chose
 themeStart(id => post("/api/ui", {theme: id}));
@@ -3666,12 +3669,8 @@ function tourHash(hash) { return hash === "#tour" || TOUR.some(c => hash === "#t
 function litOnPage(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }
 const settingsNarrow = () => matchMedia("(max-width: 700px)").matches;   // a phone: the list of sections, then one
 const tourHas = step => step.settings ? !step.phone || settingsNarrow()   // settings: in Settings, opened at its stop
-  : tourTargets(step).length || tourExampleNeeded(step)   // menu: in the check menu, opened at its stop
-  || (step.menu && litOnPage($("everyBtn")) && [].concat(step.at).every(sel => (el => el && getComputedStyle(el).display !== "none")(document.querySelector(sel))));
-function tourMenu(step) {                               // the check menu is open at its stop only
-  if (step && step.menu && $("everyMenu").hidden) openEveryMenu(true);
-  else if (!(step && step.menu) && !$("everyMenu").hidden) closeEveryMenu(false);
-}
+  : step.panel ? tourPanel.has(step)                    // panel: in a panel or a menu, opened at its stop (ui/tourpanel/)
+  : tourTargets(step).length || tourExampleNeeded(step);
 let tourOpened = false;                                  // Settings opened by the tour: the tour closes it again
 function tourSettings(step) {                           // Settings is open at its stops only, at the stop's section
   const at = step && step.settings, open = $("settings").classList.contains("open");
@@ -3690,11 +3689,6 @@ function tourSettings(step) {                           // Settings is open at i
 function tourPicked(step) {                             // a phone: the list of sections at its stops, else one section
   $("settings").classList.toggle("picked", !(["list", "foot"].includes(step.settings) || step.settings === "search" && settingsNarrow()));
 }
-function tourDropSettings() {                           // Settings cannot show its form: no stop in it, back on the page
-  tourSteps = tourSteps.filter(s => !s.settings); tourMissed = 0;
-  if (!tourSteps.length) { endTour(); return; }
-  tourAt = Math.min(tourAt, tourSteps.length - 1); showTourStep();
-}
 function tourTargets(step, real) {                      // the step's elements on the page: each selector's first shown one
   for (const group of [step.at, step.or]) {             // (real: never its example)
     const found = [].concat(group || []).map(sel => [...document.querySelectorAll(sel)]
@@ -3707,7 +3701,7 @@ function tourTargets(step, real) {                      // the step's elements o
 // for that stop only (ui/tourexample/). Real data wins.
 function tourExampleNeeded(step) {
   const ex = step && step.example;
-  if (!ex || !document.querySelector(ex.in)) return false;
+  if (!ex || !document.querySelector(ex.in) || !tourPanel.ready(step)) return false;   // its panel's list read first
   return ex.empty ? ex.empty() : !tourTargets(step, true).length;
 }
 function tourExample() {                                // the stop's example while it has nothing of its own; no other
@@ -3739,7 +3733,7 @@ function startTour(chapter) {                           // a chapter's id (ui/to
 }
 function openChapterMenu() {                            // nothing lit: the card is the menu of chapters (ui/tourpick/)
   tourSteps = []; tourAt = 0;
-  tourExample(); tourMenu(null); tourSettings(null); tourTab.show(null);
+  tourExample(); tourPanel.show(null); tourSettings(null); tourTab.show(null);
   if (!tourPick.open(TOUR.filter(c => c.stops.some(tourHas)).map(({id, name}) => ({id, name})), startTour)) endTour();
 }
 function tourBegin(part, atEnd) {
@@ -3750,8 +3744,8 @@ function tourBegin(part, atEnd) {
   showTourStep();
 }
 function showTourStep() {
-  if (tourSteps[tourAt].settings && cfgDrawn && $("settings").matches(".open.broken")) { tourDropSettings(); return; }   // config.json does not read
-  tourExample(); tourMenu(tourSteps[tourAt]); tourSettings(tourSteps[tourAt]);
+  if (tourSteps[tourAt].settings && cfgDrawn && $("settings").matches(".open.broken")) { tourDrop(tourSteps.filter(s => s.settings)); return; }   // config.json does not read: none in it
+  tourPanel.show(tourSteps[tourAt]); tourExample(); tourSettings(tourSteps[tourAt]);
   const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
   const r = first && first.getBoundingClientRect(), box = first && first.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
   if (first && (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight))) first.scrollIntoView({block: step.settings ? "start" : "center"});   // in Settings: in its scrolling part
@@ -3767,21 +3761,21 @@ function showTourStep() {
 }
 function placeTour() {                                  // 0, or how far the page goes up to make room for the whole card
   if (!tourShown() || tourPick.shown()) return;         // the menu: in the middle (ui/tourpick/)
-  tourExample(); tourMenu(tourSteps[tourAt]);           // the page was drawn again: its example back; a tap closed the menu
+  tourPanel.show(tourSteps[tourAt]); tourExample();     // a tap closed its menu; the page was drawn again: its example back
   const step = tourSteps[tourAt];
-  if (step.settings && !cfgDrawn) {                     // Settings still reads config.json: the stop follows once drawn;
-    if (++tourMissed >= 25) tourDropSettings();         // not read in 10 s: no stop in it
-    return;
-  }
+  const waits = step.settings && !cfgDrawn || !tourPanel.ready(step);   // Settings still reads config.json, a panel what
+  $("tour").classList.toggle("waiting", waits);         // it lists: the stop shows once drawn; not in 10 s, none in it
+  if (waits && ++tourMissed >= 25) tourDrop(tourSteps.filter(s => step.settings ? s.settings : s.panel === step.panel));
+  else if (waits) Object.assign($("tourHole").style, {width: "0px", height: "0px"});   // the page dimmed, nothing lit yet
+  if (waits) return;
   if (step.settings) tourPicked(step);                  // the window crossed 700 px: the list or the section again
+  tourPanel.reveal(step);                               // a part a panel lists below the window: up into view
   const main = $("cfgMain").getBoundingClientRect();    // a tall field in Settings: lit as far as it shows
   const lit = tourTargets(step).map(el => (r => el.closest("#cfgMain")
     ? {left: r.left, right: r.right, top: Math.max(r.top, main.top), bottom: Math.min(r.bottom, main.bottom)} : r)(el.getBoundingClientRect()));
   if (!lit.length) {                                    // gone for good (merged, released): the step goes too
-    if (++tourMissed < 2) return;
-    tourSteps.splice(tourAt, 1); tourMissed = 0;
-    if (!tourSteps.length) { endTour(); return; }
-    tourAt = Math.min(tourAt, tourSteps.length - 1); showTourStep(); return;
+    if (++tourMissed >= 2) tourDrop();
+    return;
   }
   tourMissed = 0;
   const pad = 6, left = Math.min(...lit.map(r => r.left)) - pad, top = Math.min(...lit.map(r => r.top)) - pad;
@@ -3792,6 +3786,11 @@ function placeTour() {                                  // 0, or how far the pag
     {width: innerWidth, height: innerHeight});          // ui/tourspot/: beside what it lights; a side too short: its words scroll
   words.style.maxHeight = spot.words === null ? "" : spot.words + "px"; words.tabIndex = spot.words === null ? -1 : 0;   // keys scroll it
   card.style.left = spot.left + "px"; card.style.top = spot.top + "px"; return spot.whole ? 0 : top;
+}
+function tourDrop(gone = [tourSteps[tourAt]]) {         // stops that show nothing go (this one), the next one left shows
+  const next = tourSteps.slice(tourAt).find(s => !gone.includes(s)); tourSteps = tourSteps.filter(s => !gone.includes(s)); tourMissed = 0;
+  if (!tourSteps.length) { endTour(); return; }
+  tourAt = next ? tourSteps.indexOf(next) : tourSteps.length - 1; showTourStep();
 }
 function tourNext() {
   if (tourAt < tourSteps.length - 1) { tourAt++; tourMissed = 0; showTourStep(); }
@@ -3804,7 +3803,7 @@ function tourBack() {
 function endTour() {
   if (!tourShown()) return;
   $("tour").hidden = true; clearInterval(tourTimer); tourTimer = null;
-  tourPick.close(); tourExample(); tourMenu(null); tourSettings(null); tourTab.show(null);
+  tourPick.close(); tourExample(); tourPanel.show(null); tourSettings(null); tourTab.show(null);
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;
   if (tourOpened) { tourOpened = false; if ($("settings").classList.contains("open")) tryCloseSettings(); }   // edits: it asks

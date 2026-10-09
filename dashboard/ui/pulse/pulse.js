@@ -6,7 +6,9 @@
 // redraws it (refresh()), and with no read for 90 s it says "not live" (the page reads at least once a minute while
 // shown). A click on a line opens its card in the dashboard, in a window of its own (WINDOW, its name): that window is
 // never a visit. Narrow, as on the phone, the parts stack in one column (pulse.css). It opens and closes with #pulse
-// itself, with a read of its own when the hash brings it.
+// itself, with a read of its own when the hash brings it. Its top line starts with "‹ Dashboard", the way back: the
+// Mac app opens it in its own window (the maintainer, 2026-10-09: "keep it like that, but add a button"); a click
+// takes #pulse off the address and the dashboard under it shows as it was, on the tab you had (back()).
 const pulsePage = (() => {
   const {html, render} = htmPreact;
   const icon = (width, inner) => html`<svg viewBox="0 0 16 16" stroke-width=${width} aria-hidden="true">${inner}</svg>`;
@@ -49,9 +51,11 @@ const pulsePage = (() => {
       : html`<span class="none">nothing moved</span>`}</div>
       ${word && html`<div class="ps-list">${word.moves.map(at => html`<${Move} row=${pulse.today[at]} onOpen=${onOpen}/>`)}</div>`}</section>`;
   }
-  function Pulse({pulse, live, open, onWord, onOpen}) {
-    const top = html`<div class="ps-top"><h2>Pulse</h2>${pulse && html`<span class=${"ps-live" + (live ? "" : " off")}><i></i>${
-      live ? "live" : "not live"} · ${pulse.checked}</span>`}</div>`;
+  function Pulse({pulse, live, open, onWord, onOpen, onBack}) {
+    const back = html`<a class="ps-back" href="#" onClick=${onBack}>‹ Dashboard</a>`;   // the way back, in the app too
+    const status = pulse && html`<span class=${"ps-live" + (live ? "" : " off")}><i></i>${
+      live ? "live" : "not live"} · ${pulse.checked}</span>`;
+    const top = html`<div class="ps-top">${back}<h2>Pulse</h2>${status}</div>`;
     if (!pulse) return top;                           // its first read is on its way
     return html`${top}<${Since} pulse=${pulse} open=${open} onWord=${onWord} onOpen=${onOpen}/>
       <div class="ps-cols">
@@ -66,11 +70,13 @@ const pulsePage = (() => {
       </div>`;
   }
 
-  const draw = (el, {pulse = null, live = true, open = "", onWord = () => {}, onOpen = () => {}}) =>
-    render(html`<${Pulse} pulse=${pulse} live=${live} open=${open} onWord=${onWord} onOpen=${onOpen}/>`, el);
+  const stay = event => event.preventDefault();       // the gallery's ‹ Dashboard goes nowhere
+  const draw = (el, {pulse = null, live = true, open = "", onWord = () => {}, onOpen = () => {}, onBack = stay}) =>
+    render(html`<${Pulse} pulse=${pulse} live=${live} open=${open} onWord=${onWord} onOpen=${onOpen}
+      onBack=${onBack}/>`, el);
   function paint() {                                   // the last read's words, with the word you opened
     if (!root || !drawn) return;
-    draw(root, {pulse: drawn.pulse, live: Date.now() - drawn.at < STALE_MS, open: opened, onOpen: go,
+    draw(root, {pulse: drawn.pulse, live: Date.now() - drawn.at < STALE_MS, open: opened, onOpen: go, onBack: back,
       onWord: kind => { opened = opened === kind ? "" : kind; paint(); }});
   }
 
@@ -79,7 +85,7 @@ const pulsePage = (() => {
       root = document.createElement("main");
       Object.assign(root, {id: "pulsePage", className: "pulse"}); root.setAttribute("aria-label", "Pulse");
       document.body.appendChild(root);
-      draw(root, {});
+      draw(root, {onBack: back});
     }
     root.hidden = false; document.body.classList.add("pulse-on");
     if (read) api.get("/api/status", {pulse: 1}).then(refresh).catch(() => {});   // else with the page's next read
@@ -90,13 +96,19 @@ const pulsePage = (() => {
     document.body.classList.remove("pulse-on");
     return was;
   }
+  const leave = () => { if (close()) pulseVisit.tell(); };   // the dashboard shows again: a visit
+  function back(event) {                               // ‹ Dashboard: #pulse leaves the address, no hashchange: that
+    event.preventDefault();                            // would take the dashboard to All, not the tab you had
+    history.replaceState(null, "", location.pathname + location.search);
+    leave();
+  }
   function refresh(state) {                            // after each read of the page that went well: its words
     if (!on() || !root || !state || !state.pulse) return;
     drawn = {pulse: state.pulse, at: Date.now()}; paint();
   }
   const ask = () => on() ? "&pulse=1" : "";            // what the page's read adds to /api/status
   document.addEventListener("DOMContentLoaded", () => { if (on()) open(); });   // its words come with the page's first read
-  window.addEventListener("hashchange", () => { if (on()) open(true); else if (close()) pulseVisit.tell(); });   // back: a visit
+  window.addEventListener("hashchange", () => { if (on()) open(true); else leave(); });   // back: a visit
   setInterval(() => { if (on() && drawn && Date.now() - drawn.at >= STALE_MS) paint(); }, 15000);
 
   const move = (kind, icon, tone, what, who, when, repo, pr) => ({kind, icon, tone, what, who, when, at: "", link: {repo, pr, mine: false}});

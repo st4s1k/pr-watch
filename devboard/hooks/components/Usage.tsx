@@ -1,7 +1,8 @@
 // Usage: two lines of one shape, the 5-hour window and then the week, each its % in one column over a thin bar (the
 // maintainer, 2026-10-09: "can you make something like this for the week under the 5 hour but with extra info
 // things"). A blank line under the title and one under the week's bar, none between the window and the week (the
-// maintainer, 2026-10-09). Under the week's bar, grey lines led by the mark each names: ┃ the calendar and when the week resets, ┇
+// maintainer, 2026-10-09); one between the calendar and the gate, whose marks a terminal that draws ┃ and ┇ edge to
+// edge (Ghostty) joins into one bar (the maintainer, 2026-10-09: "I think we need a space here"). Under the week's bar, grey lines led by the mark each names: ┃ the calendar and when the week resets, ┇
 // where builds pause and the gate's box, then when builds go again. A line that does not fit drops its last part;
 // the box always stays. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
 // gate, its box by its label (the maintainer: "I don't like the placement of the on-off button")
@@ -107,6 +108,7 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
       <Painted key="week" columns={iw} draw={{ kind: 'usage', usage: u, thin: true }} />
       <Gap key="u-gap-week" />
       {line('u-cal', calendarParts(u))}
+      {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
       <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
       {line('u-back', backParts(u))}
       {line('u-free', freeParts(u, iw))}

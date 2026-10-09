@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.144.0 · 2026-10-09
 
 ### My tickets says who is on each ticket, and you can claim one
 - **Added** Each line of My tickets says who is on the ticket. It shows your PR, your Claude session, your claim or

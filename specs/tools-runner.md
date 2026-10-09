@@ -53,8 +53,11 @@ node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolslan
 7. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/, and devboard/hooks/reader/ and
    devboard/hooks/statefiles.ts, which the runner's TypeScript reads with): `run-queue.sh restart`; each runner that runs
    (the feature runner, the bug runner, this one) stops after its item and starts again on the new files (marks
-   `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). The
-   item stays Live until every runner restarted, then Done. Board-only items: Done at once, "the board reloads by
+   `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). One
+   whose STOP file was there before the restart (`stop`, `stop-bugs`, `stop-tools`; this runner the same) gets no mark:
+   it ends after its item and stays stopped, and a stop while the restart waits takes its mark away. The line names
+   both: "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs". The item stays Live until every
+   marked runner restarted, then Done; none marked: Done at once (a runner started later runs the new files). Board-only items: Done at once, "the board reloads by
    itself".
 
 Parked: the item moves under work.md's "Waiting for the maintainer" (made after the Queue when missing), committed on
@@ -67,7 +70,7 @@ doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped b
 ## What stays
 
 - `run-queue.sh stop` stops the three runners after their items; `stop-tools` the tools runner alone; `start` starts
-  what does not run; `restart` restarts only what runs. The dev board's Stop (`stop-all now|after`,
+  what does not run; `restart` restarts only what runs and was not stopped. The dev board's Stop (`stop-all now|after`,
   specs/stop-start.md) ends the tools runner with everything else; a merge and its Done line finish first.
 - The feature runner's daily groom session may still drop a tools item it proves shipped (`groom.py drop tools`).
 - Building a tools item by hand still works: say its stages with `runner/tools-flight.py … --by hand`.

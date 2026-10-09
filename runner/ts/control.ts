@@ -36,6 +36,7 @@ export type ControlWorld = TmuxWorld & {
 export const WATCHDOG = 'pr-watch-watchdog'
 export { BUGS, ERRORS, HEALTH, QUEUE, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
 export const RESTART = 'pr-watch-restart'
+export const MARK = '.restart-'                     // state/.restart-<tmux session>: that runner restarts (restart.ts)
 export const STOP = 'pr-watch-stop'
 
 // Each runner's tmux session and the file that stops it after its item
@@ -97,7 +98,8 @@ export function startTools(w: ControlWorld) {
   w.print(`the tools runner runs: tmux attach -t ${TOOLS}`)
 }
 
-// run-queue.sh stop, stop-bugs, stop-tools: the runners named stop after the item each runs now
+// run-queue.sh stop, stop-bugs, stop-tools: the runners named stop after the item each runs now; one a restart waits
+// for loses its mark, so it stays stopped too
 export const STOPS: Record<string, { files: string[]; said: string }> = {
   stop: { files: RUNNERS.map((r) => r.stop), said: 'the three runners stop after the item each runs now' },
   'stop-bugs': { files: ['STOP-bugs'], said: 'the bug runner stops after the item it runs now' },
@@ -106,6 +108,7 @@ export const STOPS: Record<string, { files: string[]; said: string }> = {
 export function stopAfter(w: ControlWorld, command: string) {
   const how = STOPS[command]!
   for (const f of how.files) w.touch(f)
+  for (const r of RUNNERS) if (how.files.includes(r.stop)) w.remove(MARK + r.name)
   w.print(how.said)
 }
 

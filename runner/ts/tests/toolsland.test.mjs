@@ -1,6 +1,6 @@
 // A tools item from built to merged or parked (runner/ts/toolsland.ts) on a made-up world: the check passed, merged under
 // the land lock, the item under Done with its first commit's words; runner files restart the runners and the item is
-// live once they did; one fix session for a failed check; parked after it, on a clash, on a session that asks; a main
+// live once they did, at once when none restarts; one fix session for a failed check; parked after it, on a clash, on a session that asks; a main
 // that moved, with no new check when it gained only words; a merge that waits for the live folder; a work.md being
 // edited. The bash side:
 // devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
@@ -28,16 +28,26 @@ test('it passes: merged under the land lock, the item under Done with its first 
 test("runner files: the runners restart after their items; the item is live once none waits to restart", async () => {
   const w = toolsKit()
   w.changed = ['runner/x.sh', 'devboard/y.ts']
+  w.restartSaid = 'restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs'
+  w.restartMarks = true                             // the feature runner marked
   await land(w, ITEM, BRANCH)
   assert.ok(w.steps.includes('restart'))
   assert.equal(w.flights.at(-1), "live --note waits for the runners' restart, each after its item; the board reloads by itself")
-  assert.ok(w.said.includes('  restart: the runners start again on the new files, each after its item'))
-  w.restartMarks = true
+  assert.ok(w.said.includes('  restart on the new files (restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs)'))
   settleLive(w)
   assert.equal(w.flights.length, 3)
   w.restartMarks = false
   settleLive(w)
   assert.equal(w.flights.at(-1), 'done --if live --note the runners restarted on it')
+})
+
+test('runner files, every runner that runs stopped by you: none restarts, so the item is done at once', async () => {
+  const w = toolsKit()
+  w.changed = ['runner/x.sh']
+  w.restartSaid = 'stays stopped: pr-watch-bugs pr-watch-tools-runner'
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.said.includes('  restart on the new files (stays stopped: pr-watch-bugs pr-watch-tools-runner)'))
+  assert.equal(w.flights.at(-1), 'done --note no runner to restart: each starts on the new files')
 })
 
 test('a failed check gets one fix session in the worktree, told why; passing then: merged', async () => {

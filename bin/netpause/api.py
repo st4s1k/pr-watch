@@ -51,7 +51,7 @@ def kept_out(host, source, severity, message, detail=None, fix_hint=None, link=N
 
 
 def pause_for_claude(host, state_dir, why):
-    """Claude's servers do not answer (bin/healthcheck.py asked): the pause, waiting for Claude, and its one record."""
+    """Claude's servers do not answer (bin/health/ asked): the pause, waiting for Claude, and its one record."""
     host.report(NETWORK, "info", "Can't reach Claude from this Mac · check the VPN or the network", detail=why,
                 fix_hint=HINT, state_dir=state_dir, recovers=True, group=CLAUDE)
 

@@ -2024,6 +2024,12 @@ shipped is in `CHANGELOG.md`.
   retest the whole terminal code to test the dashboard?"; "yes" to the foundation. The name: "is there a better
   terminology than lego? a more proffessional one?", then "yes" to "plugin architecture" (the textbook name; the
   shipped v1.90.0 "Lego foundation" keeps its name in the changelog).
+- **A feature's api is typed, and its own tests check the types.** Each move-out types its feature's api as it
+  moves: types on each function's arguments and answer, for the Mac's Python 3.9. Its tests fail a function without
+  types and run pyright, a fast Python type checker, on its modules (`tests/typecheck.py`; ARCHITECTURE.md, "Typed
+  contracts"). pyright runs on this Mac only and is never shipped: the app still needs nothing installed.
+  Why: the maintainer (2026-10-06) said "yes to all" to the plugin architecture's spec, whose typed contracts set
+  up pyright with the first move-out, on this Mac only, never shipped. Health was the first (`bin/health/`).
 - **Speed and weight are budgets, measured by tests.** Third-party code only vendored, each library ≤ 10 KB gzip and
   ≤ 15 KB together of what always loads; a bigger one loads only when it is used. The store tells a component only
   about its own slice, and it renders again only when that changed. The dashboard's render of its data ≤ 150 ms, a
@@ -2186,7 +2192,7 @@ shipped is in `CHANGELOG.md`.
 - **Claude Code is logged out only when it says so.** `claude auth status` with `"loggedIn": false`, or a failed check
   with no answer in it, is "not logged in" and its fix; a check that does not answer in 30 s is "did not answer its
   login check", with no login fix, and the PRs wait for the next check. A good answer is kept 10 min
-  (bin/claudelogin.py).
+  (bin/health/login.py).
   Why: on the maintainer's Mac the check takes about 24 s even when logged in, more while builds run; reviews said
   "not logged in" twice in a day (2026-10-06) while Claude Code was logged in all day.
 - **Every tab of the Logs sheet shows the newest on top.** Events and Errors as Activity: the days newest first, in a

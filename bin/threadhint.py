@@ -25,7 +25,7 @@ import autofix  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
@@ -99,7 +99,7 @@ def line(config, session, folder, now=None):
     if not first_time(config, f"{key} {review.get('head')}", session, now):
         return ""
     thread.seen_in(config["state_dir"], repo["name"], number, folder)   # where the review may read your fixes
-    if presence.messaging(session):                       # pr-watch tells it each new message from now on
+    if health.messaging(session):                       # pr-watch tells it each new message from now on
         devtell.heard(config, repo["name"], number, session, now)
     review = settle.work(review, settle.of(config["state_dir"], repo["name"], number))   # no finding gone to you
     return devtell.first(repo["name"], number, review, branch, True,

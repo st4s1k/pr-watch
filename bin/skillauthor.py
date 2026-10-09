@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Which Claude session made an edit to an installed skill, from Claude Code's own logs of its sessions
 (<its config folder>/projects/<folder>/<session id>.jsonl, and its subagents' in <session id>/subagents/, each line
-naming the session: bin/presence.py): the latest Edit, Write or MultiEdit whose file is in the skill's folder
+naming the session: bin/health/): the latest Edit, Write or MultiEdit whose file is in the skill's folder
 (~/.claude/skills/<name>/... or <state_dir>/skills/<name>/..., links resolved); an edit of the very file comes before
 one of another file of the skill. Only the logs written since the edit are read, and of each only the lines that name
 the skill.
@@ -13,7 +13,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import sessionfile  # noqa: E402
 
 EDITS = ("Edit", "Write", "MultiEdit")                 # Claude Code's tools that change a file
@@ -42,7 +42,7 @@ def who(name, folders, rel, since=0.0):
     """{session, cwd, at} of the latest edit into the skill `name` (folders: its link and its copy), one of its file
     `rel` first; None when no log has one. since: the edited file's time (s); older logs are not read."""
     best = None
-    projects = os.path.join(glob.escape(presence.claude_dir()), "projects", "*")
+    projects = os.path.join(glob.escape(health.claude_dir()), "projects", "*")
     for log in (log for pattern in LOGS for log in glob.glob(os.path.join(projects, pattern))):
         try:
             if os.path.getmtime(log) < since - SLACK:

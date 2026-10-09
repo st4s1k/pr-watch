@@ -15,7 +15,7 @@ import checktell  # noqa: E402
 import claimwait  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
-import presence  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
@@ -151,7 +151,7 @@ def auto_push(config, repos, request):
 def hears(config, name, number):
     """Who is told: the PR's ticket's own session (the telling line's), in the toast's words."""
     review = selfreview.read(config, name, number) or {}
-    chosen = ticketsession.chosen(config, name, number, review, presence.sessions())
+    chosen = ticketsession.chosen(config, name, number, review, health.sessions())
     there = ticketsession.told(chosen)
     if chosen["ended"]:
         return f"; {chosen['ended']['name']} ended: pick the session told next on the card"
@@ -195,7 +195,7 @@ def start_now(config, name, number, request):
         return False, f"{name} #{number}: its Auto-fix is off: open a session on it and claim it"
     if not ticket["key"]:
         return False, f"{ticket['ticket']}'s story is being read from Jira: try again in a minute"
-    chosen = ticketsession.chosen(config, name, number, review, presence.sessions())
+    chosen = ticketsession.chosen(config, name, number, review, health.sessions())
     if chosen["sessions"] or chosen["ended"]:
         return False, f"{name} #{number}: a session is on it already: Tell another session gives it to another"
     claimwait.skip(config, ticket["key"], prwatch.clock())

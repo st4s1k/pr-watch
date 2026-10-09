@@ -259,7 +259,7 @@ class Found(Case):
 
 class Week(Case):
     def lines(self, units):
-        with mock.patch.object(modelweek.presence, "transcript", side_effect=lambda session: session), \
+        with mock.patch.object(modelweek.health, "transcript", side_effect=lambda session: session), \
                 mock.patch.object(modelweek.sessionfile, "tally",
                                   side_effect=lambda session: {"units": units[session]} if session in units else None):
             return modelweek.lines(self.config, T0 + timedelta(days=1))

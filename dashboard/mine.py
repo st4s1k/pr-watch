@@ -14,9 +14,9 @@ import autohandled  # noqa: E402
 import checkpass  # noqa: E402
 import conflicts  # noqa: E402
 import findingwords  # noqa: E402
+from health import api as health  # noqa: E402
 import localreview  # noqa: E402
 import mergefacts  # noqa: E402
-import presence  # noqa: E402
 import minereview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
@@ -88,7 +88,7 @@ def cards(config, repos, sessions, past):
 
     def listed():                                         # Claude Code's session list: once, and only if a card needs it
         if "sessions" not in kept:
-            kept["sessions"] = presence.sessions()
+            kept["sessions"] = health.sessions()
         return kept["sessions"]
     by_name = {repo["name"]: repo for repo in config["repos"]}
     team = (teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"]),   # read once, not

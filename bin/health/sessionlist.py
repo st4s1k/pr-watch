@@ -1,4 +1,3 @@
-#!/usr/bin/python3
 """Which Claude Code sessions run on this Mac, from Claude Code's own list: one file per session,
 ~/.claude/sessions/<pid>.json (its name, folder, session id, busy or idle, its tmux pane), which every Claude Code
 session writes (2.1.28x on). A file whose pid is dead, or now another process (its start differs), is a session that
@@ -11,28 +10,31 @@ nothing reached it (2026-10-08). of_pid(): the session a process runs (bin/calle
 The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. transcript(): the log
 Claude Code keeps of a session; claude_dir(): the folder it keeps them in.
 """
+from __future__ import annotations
+
 import glob
 import json
 import os
 import sys
 from datetime import datetime, timezone
+from typing import Any, Dict, Iterable, List, Optional
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, HERE)
-import prwatch  # noqa: E402
+from core.clock import STAMP  # noqa: E402
+from core import commands  # noqa: E402
 
+Session = Dict[str, Any]                               # one row of sessions(): its keys in sessions()' docstring
 FOLDER = os.path.join("~", ".claude", "sessions")
-TMUX_PREFIX = "pr-watch-"                              # every tmux session pr-watch starts: background.PREFIX
-LOGS = {}                                              # {(config folder, session id): its log}: found once
+TMUX_PREFIX = "pr-watch-"                              # every tmux session pr-watch starts (bin/background.py PREFIX)
+LOGS: Dict[tuple, str] = {}                            # {(config folder, session id): its log}: found once
 
 
-def started(pids):
+def started(pids: List[int]) -> Dict[int, str]:
     """{pid: its start as ps says it ("Sat Oct  3 16:49:30 2026", spaces folded)} in one ps call; {} when ps fails."""
     if not pids:
         return {}
-    shown = prwatch.outside(["ps", "-o", "pid=,lstart=", "-p", ",".join(str(pid) for pid in pids)], timeout=5,
-                            env=dict(os.environ, LC_ALL="C"))
+    shown = commands.outside(["ps", "-o", "pid=,lstart=", "-p", ",".join(str(pid) for pid in pids)], timeout=5,
+                             env=dict(os.environ, LC_ALL="C"))
     if shown.returncode not in (0, 1):                 # 1: none of them runs any more
         return {}
     found = {}
@@ -43,7 +45,7 @@ def started(pids):
     return found
 
 
-def moment(text):
+def moment(text: object) -> Optional[datetime]:
     """A process start as ps says it in the C locale ("Sat Oct  3 16:49:30 2026"), or None."""
     try:
         return datetime.strptime(" ".join(str(text or "").split()), "%a %b %d %H:%M:%S %Y")
@@ -51,14 +53,14 @@ def moment(text):
         return None
 
 
-def same_start(kept, now):
+def same_start(kept: datetime, now: datetime) -> bool:
     """True when the start a session's file keeps is the pid's start now. Claude Code writes it in another time zone
     than ours (UTC, seen 3 h apart), so two starts a whole number of quarter hours apart, within a day, are one."""
     apart = abs((kept - now).total_seconds())
     return apart % 900 == 0 and apart <= 26 * 3600
 
 
-def running(pid):
+def running(pid: int) -> bool:
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -70,7 +72,7 @@ def running(pid):
     return True
 
 
-def read(path):
+def read(path: str) -> Optional[Dict[str, Any]]:
     try:
         with open(path) as source:
             data = json.load(source)
@@ -79,20 +81,20 @@ def read(path):
     return data if isinstance(data, dict) and isinstance(data.get("pid"), int) else None
 
 
-def since(millis):
+def since(millis: Any) -> Optional[str]:
     """A session file's time (ms since 1970) as a stamp, or None."""
     try:
-        return datetime.fromtimestamp(float(millis) / 1000, timezone.utc).strftime(prwatch.STAMP)
+        return datetime.fromtimestamp(float(millis) / 1000, timezone.utc).strftime(STAMP)
     except (TypeError, ValueError, OverflowError, OSError):
         return None
 
 
-def fresher(row):
+def fresher(row: Session) -> tuple:
     """A row's order among the processes of one session id: updated last (its file's updatedAt), else started last."""
     return row.get("updated") or 0, row.get("started") or 0, row["pid"]
 
 
-def one_each(rows):
+def one_each(rows: Iterable[Session]) -> List[Session]:
     """The rows with one per session id, the fresher(); a row with no id stays as it is."""
     kept = {}
     for row in rows:
@@ -102,7 +104,7 @@ def one_each(rows):
     return list(kept.values())
 
 
-def sessions(folder=None):
+def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
     """[{pid, session, name, cwd, busy, tmux, pr_watch, headless, messaging, socket, started, updated, since}] of the
     sessions that run now, one row per session id (one_each()) (busy: anything but idle; tmux: its tmux session's name;
     pr_watch: one pr-watch started; headless: a `claude -p` run, the queue runner's builds and pr-watch's own
@@ -131,7 +133,7 @@ def sessions(folder=None):
     return one_each(found)
 
 
-def files_of(session, folder=None):
+def files_of(session: Optional[str], folder: Optional[str] = None) -> List[Dict[str, Any]]:
     """The files of the session with this id, as read (no ps call); [] when none, or no list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
@@ -142,46 +144,40 @@ def files_of(session, folder=None):
             if data and data.get("sessionId") == session]
 
 
-def newest(session, found):
+def newest(session: Optional[str], found: Optional[Iterable[Session]]) -> Optional[Session]:
     """The row of `found` (sessions()) for the newest process of this session id (fresher()), or None: a message goes
     to its socket, never to a name another session may also have."""
     rows = [one for one in found or [] if session and one.get("session") == session]
     return max(rows, key=fresher) if rows else None
 
 
-def of_pid(pid, folder=None):
+def of_pid(pid: int, folder: Optional[str] = None) -> Optional[str]:
     """The session id the process `pid` runs, from its own file (no ps call), or None."""
     data = read(os.path.join(os.path.expanduser(folder or FOLDER), f"{int(pid)}.json"))
     return data.get("sessionId") if data else None
 
 
-def messaging(session, folder=None):
+def messaging(session: Optional[str], folder: Optional[str] = None) -> bool:
     """True when the session with this id takes Claude Code's session messages (its file says so; no ps call)."""
     return any(takes_messages(data) for data in files_of(session, folder))
 
 
-def named(session, folder=None):
+def named(session: Optional[str], folder: Optional[str] = None) -> str:
     """The name Claude Code's list gives the session with this id, "" when none (bin/errorsctl.py: who reports)."""
     return next((str(data["name"]) for data in files_of(session, folder) if data.get("name")), "") if session else ""
 
 
-def takes_messages(data):
+def takes_messages(data: Dict[str, Any]) -> bool:
     """True for a session file of a Claude Code with session messaging (its protocol and its socket)."""
     return bool(data.get("peerProtocol") and data.get("messagingSocketPath"))
 
 
-def inside(cwd, folder):
-    """True when a session's folder is this folder or one under it."""
-    cwd, folder = os.path.realpath(cwd), os.path.realpath(folder)
-    return cwd == folder or cwd.startswith(folder.rstrip("/") + "/")
-
-
-def claude_dir():
+def claude_dir() -> str:
     """Claude Code's config folder: CLAUDE_CONFIG_DIR, else ~/.claude."""
     return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
 
 
-def transcript(session):
+def transcript(session: str) -> Optional[str]:
     """The log Claude Code keeps of one session, <its config folder>/projects/<folder>/<session id>.jsonl, or None.
     One found is kept while it is there: a search reads every project folder, and each card asks it of every session."""
     key = (claude_dir(), session)

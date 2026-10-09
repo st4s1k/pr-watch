@@ -629,9 +629,9 @@ class TheOffer(Base):
 
     def test_a_session_without_messaging_hears_the_push_from_the_hook_once(self):
         self.settle_all()
-        presence = mock.patch("presence.messaging", return_value=False)   # not this Mac's sessions
-        presence.start()
-        self.addCleanup(presence.stop)
+        messaging = mock.patch("health.api.messaging", return_value=False)   # not this Mac's sessions
+        messaging.start()
+        self.addCleanup(messaging.stop)
         heard = threadhint.line(self.config, "s9", self.clone, now=T0)
         self.assertIn(fixpush.ONE_COMMIT, heard)
         self.assertNotIn("push-fixes", heard)
@@ -645,7 +645,7 @@ class TheOffer(Base):
         self.settle_all()
         self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
         self.write("src/db.py", DB.replace("db line 3\n", "db line 3, main's change\n"))
-        with mock.patch("presence.messaging", return_value=False), \
+        with mock.patch("health.api.messaging", return_value=False), \
                 mock.patch.object(pushfixes, "check_tree", side_effect=AssertionError("no look at the checkout")):
             heard = threadhint.line(self.config, "s9", self.clone, now=T0)
         self.assertIn(fixpush.ONE_COMMIT, heard, "a session pr-watch's messages do not reach hears it")
@@ -655,12 +655,12 @@ class TheOffer(Base):
     def test_the_hook_holds_it_too_while_changes_are_in_the_way(self):
         self.settle_all()
         self.write("src/db.py", DB.replace("db line 3\n", "db line 3, a change of mine\n"))
-        with mock.patch("presence.messaging", return_value=False):
+        with mock.patch("health.api.messaging", return_value=False):
             self.assertEqual(threadhint.line(self.config, "s9", self.clone, now=T0), "")
         self.assertTrue(pushfixes.held_now(self.config, "api", 199, self.record()))
 
     def test_the_hook_s_findings_say_who_pushes(self):
-        with mock.patch("presence.messaging", return_value=False):
+        with mock.patch("health.api.messaging", return_value=False):
             heard = threadhint.line(self.config, "s9", self.clone, now=T0)
         self.assertIn("f1 · src/retry.py:42", heard)
         self.assertIn("pr-watch tells you to push them. " + fixpush.ONE_COMMIT, heard)

@@ -334,7 +334,7 @@ class Threads(unittest.TestCase):
     def press(self, **request):
         repos = [{"name": "api", "mine": [{"number": 199, "title": "Retry"}]}]
         with mock.patch.object(background, "listing", return_value={"sessions": {}}), \
-                mock.patch.object(minethread.presence, "sessions", return_value=[]):
+                mock.patch.object(minethread.health, "sessions", return_value=[]):
             return minethread.send(self.config, repos, dict({"repo": "api", "pr": 199}, **request))
 
     def test_send_to_my_session_owes_the_finding_to_the_session_on_the_branch(self):

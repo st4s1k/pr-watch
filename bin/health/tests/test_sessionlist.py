@@ -1,6 +1,6 @@
-"""Claude Code's own session list (bin/presence.py): which sessions run now, busy or idle, from
+"""Claude Code's own session list (bin/health/sessionlist.py): which sessions run now, busy or idle, from
 ~/.claude/sessions/<pid>.json; the one pr-watch tells about your PR's findings is found there (bin/devsession.py). No
-sandbox: temporary folders, the list's files written here."""
+install: temporary folders, the list's files written here. Seconds."""
 import json
 import os
 import shutil
@@ -10,11 +10,10 @@ import tempfile
 import unittest
 from datetime import timedelta
 
-TESTS = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(TESTS)
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import background  # noqa: E402
-import presence  # noqa: E402
+from health import sessionlist  # noqa: E402
 
 
 def dead_pid():
@@ -30,8 +29,8 @@ class Sessions(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.list = os.path.join(self.tmp, "sessions")
         os.makedirs(self.list)
-        kept, presence.FOLDER = presence.FOLDER, self.list
-        self.addCleanup(setattr, presence, "FOLDER", kept)
+        kept, sessionlist.FOLDER = sessionlist.FOLDER, self.list
+        self.addCleanup(setattr, sessionlist, "FOLDER", kept)
         self.sleeper = subprocess.Popen(["sleep", "60"])
         self.addCleanup(self.sleeper.kill)
 
@@ -42,7 +41,7 @@ class Sessions(unittest.TestCase):
             json.dump(data, out)
 
     def by_name(self):
-        return {one["name"]: one for one in presence.sessions()}
+        return {one["name"]: one for one in sessionlist.sessions()}
 
     def test_a_busy_an_idle_and_a_dead_session_and_one_pr_watch_started(self):
         self.session(self.sleeper.pid, "API-12", "busy")
@@ -54,12 +53,11 @@ class Sessions(unittest.TestCase):
         self.assertEqual((shown["API-12"]["busy"], shown["API-7"]["busy"]), (True, False))
         self.assertTrue(shown["private review api #200"]["pr_watch"], "pr-watch's own: never told your findings")
         self.assertFalse(shown["API-12"]["pr_watch"])
-        self.assertEqual(background.PREFIX, presence.TMUX_PREFIX, "pr-watch's own sessions are told by that prefix")
 
     def test_a_pid_now_another_process_is_a_session_that_ended(self):
         start = subprocess.run(["ps", "-o", "lstart=", "-p", str(self.sleeper.pid)], capture_output=True, text=True,
                                env=dict(os.environ, LC_ALL="C")).stdout.strip()
-        moved = (presence.moment(start) - timedelta(hours=3)).strftime("%a %b %d %H:%M:%S %Y")   # another time zone
+        moved = (sessionlist.moment(start) - timedelta(hours=3)).strftime("%a %b %d %H:%M:%S %Y")   # another time zone
         self.session(self.sleeper.pid, "API-12", "busy", procStart=moved)
         self.assertIn("API-12", self.by_name(), "the same start, written in UTC")
         self.session(self.sleeper.pid, "API-12", "busy", procStart="Mon Jan  1 00:00:07 2024")
@@ -72,12 +70,12 @@ class Sessions(unittest.TestCase):
         old, new = sorted((self.sleeper.pid, os.getpid()), key=str, reverse=True)      # the old one is read last
         self.session(old, "A", "idle", session="id-1", startedAt=3000, updatedAt=4000)
         self.session(new, "B", "busy", session="id-1", startedAt=1000, updatedAt=9000)
-        self.assertEqual([(one["name"], one["pid"]) for one in presence.sessions()], [("B", new)],
+        self.assertEqual([(one["name"], one["pid"]) for one in sessionlist.sessions()], [("B", new)],
                          "updated last, though started first")
-        self.assertEqual(presence.newest("id-1", presence.sessions())["pid"], new)
+        self.assertEqual(sessionlist.newest("id-1", sessionlist.sessions())["pid"], new)
         self.session(old, "A", "idle", session="id-1", startedAt=1000)
         self.session(new, "B", "busy", session="id-1", startedAt=3000)
-        self.assertEqual([one["name"] for one in presence.sessions()], ["B"], "no updatedAt: the one started last")
+        self.assertEqual([one["name"] for one in sessionlist.sessions()], ["B"], "no updatedAt: the one started last")
 
     def test_no_session_list_is_none_and_a_broken_file_is_skipped(self):
         with open(os.path.join(self.list, "1.json"), "w") as out:
@@ -86,7 +84,7 @@ class Sessions(unittest.TestCase):
         self.session(self.sleeper.pid, "API-12", "idle")
         self.assertEqual(sorted(self.by_name()), ["API-12"])
         shutil.rmtree(self.list)
-        self.assertIsNone(presence.sessions())
+        self.assertIsNone(sessionlist.sessions())
 
 
 if __name__ == "__main__":

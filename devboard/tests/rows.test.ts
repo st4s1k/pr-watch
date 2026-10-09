@@ -80,12 +80,12 @@ test('a click on a queue card\'s title words or its edge selects it, as a click 
   expect([await edge(ui, 'queue'), await edge(ui, 'bugs')]).toEqual(['#93a5ff', undefined])
 })
 
-test('Queue and Bugs side by side each end at their own height: no blank rows in the shorter', () => {
+test('Queue and Bugs in the left column each end at their own height: no blank rows in either', () => {
   const b = board({ ...TWENTY, bugs: { ...BUGS_BUILDING, queue: { ...BUGS_BUILDING.queue!, next: items(9, 'Bug'), count: 9 } } }, 140,
     { picks: { queue: 'all' } })
-  const row = blocks(must(b, 'row-queues'))
-  expect(row.map((c) => [String(c.props?.key), c.props?.flexDirection])).toEqual([['w-queue', 'column'], ['w-bugs', 'column']])   // a column each:
-  expect(row.map((c) => blocks(c)[0]?.props?.flexGrow)).toEqual([undefined, undefined])                     // the card in it does not stretch
+  const queues = blocks(must(b, 'main')).filter((c) => ['w-queue', 'w-bugs'].includes(String(c.props?.key)))
+  expect(queues.map((c) => c.props?.flexDirection)).toEqual(['column', 'column'])          // a column each:
+  expect(queues.map((c) => blocks(c)[0]?.props?.flexGrow)).toEqual([undefined, undefined])   // the card in it does not stretch
   expect([place(b, 140, 'queue')!.height, place(b, 140, 'bugs')!.height]).toEqual([3 + 20, 3 + 4])
 })
 
@@ -126,6 +126,6 @@ test('a pick\'s rows; a kept pick that is no choice of its card goes back to the
     .toEqual([4, 10, 20, 0, 7, 4, 4])
   expect(picksOf({ queue: '6', bugs: 'fit', tools: 'all' })).toEqual({ queue: '6', bugs: '4', tools: 'all' })
   expect([picksOf(null), picksOf('8'), picksOf({ queue: 6 })]).toEqual([FIRST_PICKS, FIRST_PICKS, FIRST_PICKS])
-  expect([listOf('queue'), listOf('tools-title'), listOf('bugs-edge'), listOf('released'), listOf('flight'), listOf('bg-row-queues')])
+  expect([listOf('queue'), listOf('tools-title'), listOf('bugs-edge'), listOf('released'), listOf('flight'), listOf('bg-main')])
     .toEqual(['queue', 'tools', 'bugs', 'released', null, null])
 })

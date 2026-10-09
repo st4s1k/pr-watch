@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The card no longer shows a past closing time while the review owes your session an answer
+- **Fixed** A review that owes your session an answer stays open past its time. Its card said "review done · open
+  for questions until 10:30" at 12:00. It now says "review done · open until it answers your session".
+- **Fixed** The Sessions sheet's row says "idle, open until it answers your session" instead of a time.
+  `background.py list` says the same.
+- **Fixed** A closing time on the card now counts from your session's last message to the review, as the window's
+  close does.
+
 ## v1.125.0 · 2026-10-09
 
 ### A live pulse page for a second screen

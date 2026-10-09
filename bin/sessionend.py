@@ -10,7 +10,8 @@ terminal, tmux attach: it ends at the turn after they leave) and while a questio
 answer; your session's last message to it counts as input (its time open for questions starts again), and one after
 it has ended reopens it with its memory (bin/threadreview.py). A window that owes your session an answer (a question
 on a finding open now: bin/reviewowes.py), its pass's or a reopened one, never closes for its time: only once it
-answered, or Claude Code in it ended (then PR Watch reopens it). Other people's PRs and short passes keep
+answered, or Claude Code in it ended (then PR Watch reopens it); its card line and Sessions row then say "open until it
+answers your session", never a time (closing()). Other people's PRs and short passes keep
 their time open for questions: a pass ready for your approval may be asked why. Every end of a finished pass's window
 goes into actions.log with its why (close_why(), ended()); one with nothing to answer is kept in
 <state_dir>/background/ended.json until its session is reopened, and its card says "session ended: nothing to
@@ -94,6 +95,24 @@ def over(stay):
     return f"its {stay} min open for questions are over"
 
 
+def open_until(record, last):
+    """When a finished pass's window closes for its time open for questions: `stay` minutes from its pass's end, or
+    from your session's last message to it (last: replied()'s, or None)."""
+    ended = prwatch.parse_stamp(record["passEndedAt"])
+    return max(ended, last or ended) + timedelta(minutes=int(record["stay"]))
+
+
+def closing(config, record, until):
+    """What a finished window's card line and Sessions row say of its end: {"closesAt": until}, or {"closesAt": None,
+    "owes": True} while it owes your session an answer (owes()): it stays until it answers, so no time is said."""
+    return {"closesAt": None, "owes": True} if owes(config, record) else {"closesAt": until}
+
+
+def pass_closing(config, record):
+    """closing() of a finished pass's window (its sessions.json record), its time counted as close_why() counts it."""
+    return closing(config, record, open_until(record, replied(config, record)[0]).strftime(prwatch.STAMP))
+
+
 def close_why(config, record, name, server, up, now, tmux):
     """Why a finished pass's window (tmux `name`, on `server`; up: its Claude Code runs) closes in this turn, said in
     actions.log; "" while it stays open. Its time open for questions counts from its pass's end, or from your session's
@@ -105,8 +124,7 @@ def close_why(config, record, name, server, up, now, tmux):
     last, waits = replied(config, record)
     if left and not waits and not busy(config, record, name, server, tmux):
         return f"{NOTHING} ({left})"
-    since = max(prwatch.parse_stamp(record["passEndedAt"]), last or prwatch.parse_stamp(record["passEndedAt"]))
-    if now >= since + timedelta(minutes=int(record["stay"])) and not owes(config, record):
+    if now >= open_until(record, last) and not owes(config, record):
         return over(record["stay"])
     return ""
 

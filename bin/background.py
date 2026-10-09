@@ -2116,7 +2116,7 @@ def progress(config, name):
 
 def listing(config):
     """{"active", "asks" (a Review now runs: Only when you ask), "why", "failing": {why, since} while no PR can start
-    (not logged in, tmux) else None, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt,
+    (not logged in, tmux) else None, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt (None while it owes: owes True, sessionend.pass_closing()),
     asking (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), reviewed
     (an ended pass's steps: only then), begun (a running private review's self-start: only then)}}, "queue":
     {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only then), asked (Review
@@ -2139,7 +2139,7 @@ def listing(config):
             sessions[f"{record['repo']}#{record['pr']}"] = {
                 "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"], "endedAt": done,
                 "endsAt": None if done else pausepass.ends_stamp(record, config), **pausepass.listed(record),
-                "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
+                **(sessionend.pass_closing(config, record) if done else {"closesAt": None}),   # owes: no time
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
                 "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
                 "progress": None if done else progress(config, name),
@@ -2231,8 +2231,8 @@ def main():
         found = listing(config)
         print("Background review sessions: " + ("on (tmux)" if found["active"] else f"off ({found['why']})"))
         for key, entry in sorted(found["sessions"].items()):
-            when = (f"reviewing since {hhmm(entry['startedAt'])}" if entry["phase"] == "reviewing"
-                    else f"done, open for questions until {hhmm(entry['closesAt'])}")
+            when = (f"reviewing since {hhmm(entry['startedAt'])}" if entry["phase"] == "reviewing" else "done, open "
+                    + ("until it answers your session" if entry.get("owes") else f"for questions until {hhmm(entry['closesAt'])}"))
             if entry["asking"]:
                 when += ", may be waiting for your answer"
             print(f"  {key}: {'private, ' if entry.get('private') else ''}{when} ({entry['attach']})")

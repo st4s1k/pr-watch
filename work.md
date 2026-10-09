@@ -10,6 +10,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+1. **A build that ends while its reviewer runs goes on, and the next build starts clean.** *(S · bug)* On 2026-10-09
+   at 23:23 the build of "Start on a ticket", part 5, started its review agent in the background and ended its reply.
+   `claude -p` stopped the agent 10 min later ("Background tasks still running 10m after the last turn ... stopping
+   them" in the .err), so there was no READY line and the runner stopped. Part 5 sat uncommitted in ../pr-watch-dev,
+   where the next build stops with FAILED by prompt.md's step 1, and no doctor may touch that folder.
+   Fix: (1) a session with no result line whose .err says its background tasks were stopped goes on in the same
+   session, as a cut-off one does (`session.ts`), told its agent was stopped: run it again in the foreground, then
+   finish; (2) before each build, what the build folder has uncommitted goes on a branch stopped/<folder>-<time>
+   (stopworld.mjs's keepWork), said in queue.log, so a build never meets an earlier one's leftovers; (3) prompt.md's
+   step 4 says to start the review agent with run_in_background false.
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

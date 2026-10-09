@@ -1,0 +1,15 @@
+/* the dropdown (ui/dropdown/dropdown.js): look A's menu, as the page's .menu: flat, its edge only, the lit row grey;
+   as wide as its widest choice, at most the window; about 10 rows (32 px each), then it scrolls. Over the sheets and
+   the toast (30 to 40), under the "?" tip (60) */
+@layer components {
+  .dd-host { position: fixed; z-index: 50; }
+  .dd { --dd-tall: 334px; box-sizing: border-box; width: max-content; min-width: 120px; max-width: calc(100vw - 16px);
+    max-height: var(--dd-tall); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: var(--r-surface);
+    background: var(--panel); border: 1px solid var(--line); font-size: 13px; line-height: 18px; font-style: normal;
+    font-weight: 550; color: var(--text); text-align: left; }
+  .dd [role=option] { padding: 7px 8px; border-radius: 9px; overflow-wrap: anywhere; }   /* wraps only once the window caps it */
+  .dd [role=option].at { background: var(--grey-bg); }
+  .dd [role=option].now { color: var(--hl); font-weight: 650; }
+  .dd-none { padding: 7px 8px; color: var(--muted); font-style: italic; white-space: nowrap; }
+  .dd-frame { display: inline-block; vertical-align: top; }
+}

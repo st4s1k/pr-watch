@@ -2192,9 +2192,9 @@ shipped is in `CHANGELOG.md`.
   changes back.
   And by about 10 KB for My PRs' flow and Merge (`ui/mineflow/`, `ui/mergeline/`, Merge's help words, Settings' My
   PRs section, the tour's words and its two stops): the switches are the header's, drawn with the page.
-  And by about 1.2 KB for a rule's author word (`ui/textwidth/`, shared with the Groups' names column, and the word
-  as wide as its widest choice while it is edited): the app's WebKit draws its list as wide as the word, and the
-  maintainer: "dropdowns for the rules cut off names".
+  And by about 10 KB for our own dropdown (`ui/dropdown/`: its list, keys, placing and typing, its gallery states;
+  `ui/textwidth/` stays for the Groups' names column): the app's WebKit drew the system's list as wide as its field,
+  and the maintainer: "dropdowns for the rules cut off names", then "don't rely on macos".
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files
@@ -2259,3 +2259,14 @@ shipped is in `CHANGELOG.md`.
   styles load with every page: about 16 KB more (`dashboard_bytes` raised), as no page part loads apart yet.
   Why: the maintainer picked panel B for a second screen (2026-10-08: "B, I want main's CI"), after round 3 of the
   layouts investigation.
+- **One dropdown of our own, never the system's list.** Every choice list on the page is `ui/dropdown/`: a Preact
+  list in one box over the page, on `ui/floatmenu/`'s placing, keys and outside press. It is as wide as its widest
+  choice, never past the window. It opens upward when there is no room below, and scrolls past about 10 rows. ↑ ↓
+  Enter Esc pick, typing narrows it, and the control keeps the focus: a screen reader reads a combobox and its
+  listbox. A word to pick is a button: its value is the choice in force, its choices sit in `data-choices`. A field
+  to type in names its list (`dropdown.list()`); there Enter picks only a row lit with ↓ ↑. A pick sends input,
+  change and pick from the control. Settings → Rules moved first; the page's other selects follow in part 2. The
+  menu-bar panel's native menu rows stay: the panel is frozen.
+  Why: the maintainer, 2026-10-09, when a rule's author list showed as narrow as its field ("bayv", "Dani"): "how
+  about we create a plugin or component whatever for the dropdown ... this way we have more control and don't rely
+  on macos", then "makes it a feature, and removes the bug fix".

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A rule's words open our own list, as wide as its widest choice
+- **Changed** In **Settings › Repos & rules**, each word of a rule opens a list of PR Watch's own, not the
+  system's. The list is as wide as its longest name, so a long login or group shows whole.
+- **Changed** A rule's author and a group's **+ add a GitHub login** show the same list under the field as you
+  type. Press ↓ to light a name, then Enter to pick it.
+- **Changed** Typing narrows a word's list. ↑ ↓ move, Enter picks, Esc closes the list and leaves Settings open.
+- **Changed** Near the bottom of the window the list opens upward. Past about 10 names it scrolls.
+- **Fixed** The author list no longer cuts names to the width of the field, as with "bayv" and "Dani".
+
 ## v1.132.12 · 2026-10-09
 
 ### The header stays one row while a check runs

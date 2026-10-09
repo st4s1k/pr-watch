@@ -142,10 +142,10 @@ const rulesList = (() => {
       line.querySelector(".rr-found").innerHTML = amber.map(f => `<span class="rr-w">${ICON.warn} ${esc(f.text)}</span>`).join("")
         + rule.findings.filter(f => f.kind === "wins").map(f => `<span class="rr-note">${esc(f.text)}</span>`).join("");
       Object.entries(rule.defaults || {}).forEach(([key, given]) => {
-        const select = line.querySelector(`select[data-q="${key}"]`), option = select && select.querySelector('option[value=""]');
-        if (!option) return;
-        option.textContent = dflt(key, given);
-        select.closest(".wp").title = given.from ? `default: from ${given.from}` : "default: it differs between the PRs it covers";
+        const word = line.querySelector(`[data-dd][data-q="${key}"]`), list = word ? dropdown.choices(word) : [];
+        if (!list.some(c => c.value === "")) return;
+        dropdown.setChoices(word, list.map(c => c.value === "" ? {...c, label: dflt(key, given)} : c));
+        word.closest(".wp").title = given.from ? `default: from ${given.from}` : "default: it differs between the PRs it covers";
       });
     });
     sent.forEach(line => line.isConnected && wordPick.sync(line));

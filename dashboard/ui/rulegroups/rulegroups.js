@@ -1,8 +1,8 @@
 // ---------- Settings → Repos & rules, Groups: a name for a list of authors, used in any rule. One line per group: its
 // name, its members as one muted line, Edit, ×; Edit opens its member list under it (each login with ×, and "+ add a
-// GitHub login" with the logins on the page) and reads Done. As specs/rules-accepted.png, column B (mockups/rules).
-// of(): a group as Save sends it. prs(): the PRs on the page ({author, authorName}). esc: common.js; textWidth:
-// ui/textwidth/ ----------
+// GitHub login" with the logins on the page in its list, ui/dropdown/: a pick adds one) and reads Done. As
+// specs/rules-accepted.png, column B (mockups/rules). of(): a group as Save sends it. prs(): the PRs on the page
+// ({author, authorName}). esc: common.js; textWidth: ui/textwidth/ ----------
 const ruleGroups = (() => {
   const split = text => String(text || "").split(/[\s,]+/).map(x => x.trim().replace(/^@/, "")).filter(Boolean);   // "@mia" is mia
 
@@ -21,7 +21,7 @@ const ruleGroups = (() => {
       + `<button type="button" class="linkbtn" data-g="edit" aria-expanded="${open ? "true" : "false"}">${open ? "Done" : "Edit"}</button>`
       + `<button type="button" class="rr-x" data-drop title="Remove this group" aria-label="Remove this group">×</button>`
       + `<div class="gedit"${open ? "" : " hidden"}><ul class="members" aria-label="Its GitHub logins">${logins.map(l => member(l, prs)).join("")}</ul>`
-      + `<input type="text" class="gadd" data-g="add" placeholder="+ add a GitHub login" aria-label="Add a GitHub login to this group" list="memberAuthors"></div></div>`;
+      + `<input type="text" class="gadd" data-g="add" placeholder="+ add a GitHub login" aria-label="Add a GitHub login to this group"${dropdown.typed("memberAuthors")}></div></div>`;
   }
 
   function field(groups, errors, prs) {
@@ -87,6 +87,7 @@ const ruleGroups = (() => {
       else if (row && e.target.closest("[data-drop]")) { row.remove(); fit(rows); edited(); }
     });
     root.addEventListener("input", e => { if (e.target.matches(nameInput)) fit(rows); });   // a rename, as you type
+    root.addEventListener("pick", e => { if (e.target.matches('#groupRows [data-g="add"]')) add(e.target.closest(".gline")); });   // a login from the list
     root.addEventListener("mouseover", e => { if (e.target.matches(nameInput)) titleIfCut(e.target); });
     fitted(rows);
     root.addEventListener("keydown", e => {

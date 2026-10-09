@@ -28,9 +28,9 @@ const ruleRepo = (() => {
   }
 
   // what a drawn dropdown holds now ({repo, value}, as meant() takes it); a form drawn again unsaved keeps it
-  function kept(select) {
-    const now = select.selectedOptions[0];
-    return {repo: now ? now.dataset.repo : "", value: select.value};
+  function kept(word) {
+    const now = dropdown.chosen(word);
+    return {repo: now ? now.repo : "", value: word.value};
   }
 
   // the choices ({value, label, repo, gone}); given: the rule's text as drawn
@@ -42,22 +42,19 @@ const ruleRepo = (() => {
   }
 
   // each dropdown (data-given: the rule's text as drawn; data-meant: its repo before the form was drawn again) from
-  // the repos now, its choice on the repo it means
-  function follow(selects, repos) {
-    selects.forEach(select => {
-      const given = select.dataset.given || "";
-      const chosen = meant(select.options.length ? kept(select) : {repo: select.dataset.meant || "", value: given}, repos);
+  // the repos now, its choice on the repo it means (none: the first, Any repo)
+  function follow(words, repos) {
+    words.forEach(word => {
+      const given = word.dataset.given || "";
+      const chosen = meant(dropdown.choices(word).length ? kept(word) : {repo: word.dataset.meant || "", value: given}, repos);
       const list = options(given, chosen, repos), drawn = JSON.stringify(list);
-      if (select.dataset.drawn === drawn) return;     // a pick among the same choices: nothing to draw
-      select.dataset.drawn = drawn;
-      select.replaceChildren(...list.map(o => {
-        const option = new Option(o.label, o.value, false, o.repo === chosen.repo);
-        option.dataset.repo = o.repo;
-        return option;
-      }));
+      if (word.dataset.drawn === drawn) return;       // a pick among the same choices: nothing to draw
+      word.dataset.drawn = drawn;
+      dropdown.setChoices(word, list);
+      dropdown.choose(word, Math.max(0, list.findIndex(o => o.repo === chosen.repo)));   // by its repo: two may share a name
       const gone = list.some(o => o.gone);
-      select.classList.toggle("unwatched", gone);
-      select.title = gone ? `${chosen.value} is no longer watched: this rule applies to no PR until you pick a repo or remove it` : "";
+      word.classList.toggle("unwatched", gone);
+      word.title = gone ? `${chosen.value} is no longer watched: this rule applies to no PR until you pick a repo or remove it` : "";
     });
   }
 

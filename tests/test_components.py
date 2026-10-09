@@ -344,10 +344,10 @@ class Components(unittest.TestCase):
         Save writes; an owner/name written by hand stays as written; a repo no longer watched stays, in red, and comes
         back as it was with Undo, never through a name being typed; a form drawn again unsaved keeps each rule's repo."""
         page = self.page("/gallery?only=repos", "typeof ruleRepo === 'object'")
-        page.js("window.pick = (given, ...lists) => { const select = document.createElement('select');"
-                " [select.dataset.given, select.dataset.meant] = [].concat(given, '');"
-                " lists.forEach(list => ruleRepo.follow([select], ruleRepo.watched(list, 'github.com')));"
-                " return [select.value, select.selectedOptions[0].text, select.classList.contains('unwatched')]; }; 0")
+        page.js("window.pick = (given, ...lists) => { const word = document.createElement('button'); word.dataset.dd = '';"
+                " [word.dataset.given, word.dataset.meant] = [].concat(given, '');"
+                " lists.forEach(list => ruleRepo.follow([word], ruleRepo.watched(list, 'github.com')));"
+                " return [word.value, dropdown.chosen(word).label, word.classList.contains('unwatched')]; }; 0")
         shop, api = "{repo: 'acme/shop', name: 'shop'}", "{repo: 'acme/api'}"
         renamed, gone = "{repo: 'acme/shop', name: 'shop2'}", "(no longer watched)"
         for name, given, lists, wanted in (

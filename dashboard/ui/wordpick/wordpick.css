@@ -1,15 +1,16 @@
-/* a word that is a dropdown (ui/wordpick/wordpick.js): a dotted underline, no box; the select lies over it, unseen */
+/* a word that is a dropdown (ui/wordpick/wordpick.js): a dotted underline, no box; the word is a plain button, none
+   of a button's look (common.css), and its list is ui/dropdown/'s */
 @layer components {
   .wp { position: relative; display: inline-block; border-bottom: 1px dotted var(--muted); padding-bottom: 1px;
     line-height: 1.3; white-space: nowrap; }
-  .wp > select { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; opacity: 0; margin: 0;
-    padding: 0; border: 0; font: inherit; appearance: none; }
+  .wp > button.wp-w { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; margin: 0;
+    line-height: inherit; text-align: inherit; white-space: nowrap; transition: none; outline: none; }
+  .wp > button.wp-w:hover { background: none; }
+  .wp > button.wp-w:active { transform: none; }
+  .wp > button.wp-w:disabled { opacity: 1; }          /* .wp.off dims the whole word */
   .wp-t > .wp-w { visibility: hidden; white-space: pre; }
   .wp-t > input { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 1px); font: inherit; color: inherit;
     background: none; border: 0; border-radius: 0; padding: 0; margin: 0; outline: none; }
-  .wp-t { --wp-arrow: 20px; }   /* its list's arrow, while it is edited */
-  .wp-t:focus-within > .wp-w { padding-right: var(--wp-arrow); }
-  .wp-t:focus-within { min-width: min(calc(var(--wp-open, 0px) + var(--wp-arrow)), 100%); }   /* its widest choice, at most the line */
   .wp-t > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
   .wp:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
   .wp.dflt { color: var(--muted); }

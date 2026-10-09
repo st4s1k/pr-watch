@@ -44,7 +44,6 @@
   .rr-new:empty { display: none; }
   .rr-new { margin: 0 0 8px 18px; }
   .rulesf .rr-row > .err, .rulesf .gline > .err { flex-basis: 100%; padding-left: 25px; }
-  .rulesf .wp:has(select.unwatched) { color: var(--red); border-bottom-color: var(--red); }
   .rulesf #groupRows .gline input.bad { color: var(--red); }
   #ruleGrid { margin-top: 26px; }
   @media (max-width: 700px) { .rr-s { white-space: normal; } }

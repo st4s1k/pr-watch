@@ -253,6 +253,14 @@ class Source(unittest.TestCase):
         self.assertIn('UserDefaults.standard.removeObject(forKey: "NSWindow Frame Logs")', self.method("applicationDidFinishLaunching"))
         self.assertIn("guard sender === window, web.url?.path == \"/setup\" else { return true }", self.method("windowShouldClose"))
 
+    def test_dashboard_from_the_pulse_page_brings_the_dashboard_back(self):
+        """On 2026-10-09 Pulse filled the app's window and ⌘1 (View → Dashboard) did nothing: show(hash: nil) loaded
+        only for another host, port or hash, and #pulse alone differed. A window at #pulse now loads the dashboard."""
+        show = self.method("show")
+        self.assertIn('let onPulse = here?.fragment == "pulse"', show)
+        self.assertIn("else if elsewhere || hash != nil || onPulse { web.load(URLRequest(url: target)) }", show)
+        self.assertIn("show(hash: nil, activate: true)", self.method("showDashboard"))
+
     def test_a_click_on_the_icon_opens_the_panel_and_a_right_click_the_menu(self):
         """The icon's click: /panel in a panel under the icon (the dashboard's storage, so its theme); a right click or
         Control-click: the plain menu, as before. The panel's links to the app's own pages open the dashboard window;

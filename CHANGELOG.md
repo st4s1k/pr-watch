@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The page's size guard passes again
+- **Fixed** Nothing changes for you, only a test.
+  `test_architecture.Ratchet.test_the_dashboard_loads_no_more_code_than_before` failed on `v1.144.0`. The page
+  measured 969580 bytes against the kept 969488.
+- **Fixed** The 92 extra bytes were one code comment, added in `v1.142.3` beside the merged list's ×. The page
+  sends every comment to the browser. The comment is gone, and the × keeps its readable grey.
+
 ## v1.145.0 · 2026-10-09
 
 ### Start on a ticket: PR Watch plans it and builds it after your Build it

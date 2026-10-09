@@ -29,12 +29,8 @@ def load_starts(status: str, transcript: Optional[str]) -> Dict[int, int]:
     """{step: tool calls when it began}, only when it belongs to this session's log (`transcript`): a new pass on the
     same PR reuses the pass folder, and its counts start again from 0. Seen: "working, -41 steps" when a new pass read
     the step starts the previous pass had saved."""
-    try:
-        with open(status + SUFFIX) as starts:
-            kept = json.load(starts)
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(kept, dict) or "starts" not in kept or (transcript and kept.get("log") != transcript):
+    kept = saved(status)
+    if "starts" not in kept or (transcript and kept.get("log") != transcript):
         return {}
     return {int(step): calls for step, calls in kept["starts"].items()}
 

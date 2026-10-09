@@ -21,9 +21,9 @@ from rebase.conflicthunks import cut, hunks  # noqa: E402
 FILE_NAME = "conflicts.md"                             # the suggestions file, in the session's own folder
 
 
-def start_info(config: Dict[str, Any], repo: Dict[str, Any], number: int, own: str) -> int:
+def start_info(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, own: str) -> int:
     """conflict-start: what the session needs, printed. 0, or 3 when nothing is in conflict any more."""
-    now = conflictrecord.of(config, repo["name"], number)
+    now = conflictrecord.of(host, config, repo["name"], number)
     files, main, head = now.get("files") or [], now.get("main"), now.get("head")
     if not files or not main or not head:
         print(f"PR {number} has no conflict with main now: stop with conflict-end --none.")
@@ -81,7 +81,7 @@ def end(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, o
     link in the message), the earlier one deleted. --none: nothing kept or posted."""
     if none:
         return 0, "conflict pass ended; nothing posted"
-    now = conflictrecord.of(config, repo["name"], number)
+    now = conflictrecord.of(host, config, repo["name"], number)
     files = now.get("files") or []
     if not files:
         return 0, "no conflict with main any more: nothing posted"
@@ -90,7 +90,7 @@ def end(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, o
         return 1, problem or ""
     stamp = host.clock().strftime(STAMP)
     if private:
-        conflictrecord.update(config, repo["name"], number, suggested={
+        conflictrecord.update(host, config, repo["name"], number, suggested={
             "text": text, "files": files, "head": now["head"], "main": now["main"], "after": now.get("after") or [],
             "at": stamp})
         host.log(config["state_dir"], f"{repo['name']} PR {number}: conflict suggestions kept on its card")
@@ -101,7 +101,7 @@ def end(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, o
     old = conflictrecord.earlier(host, repo, number, (now.get("comment") or {}).get("id"))
     posted = host.github.gh(repo["host"], "api", "-X", "POST", f"repos/{repo['repo']}/issues/{number}/comments",
                             "-f", f"body={comment_body(text, now)}") or {}
-    conflictrecord.update(config, repo["name"], number, comment={"id": posted.get("id"), "files": files,
+    conflictrecord.update(host, config, repo["name"], number, comment={"id": posted.get("id"), "files": files,
                                                                  "head": now["head"], "at": stamp})
     deleted = []
     for comment_id in old:

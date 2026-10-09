@@ -41,7 +41,7 @@ shipped is in `CHANGELOG.md`.
 - **Settings shows Save only after a change, and checks each field as you type with the rules Save applies.** A
   value that breaks its rule is red with the rule under it, also one already wrong when Settings opens; a Save with
   a problem saves nothing, puts the cursor in the first field to fix and names them at the top. The rules live
-  once, in `bin/setup.py` (`RULES`) and, for the rows of its lists, `bin/listrules.py` (`ROW_RULES`); the page gets
+  once, in `bin/setup.py` (`RULES`) and, for the rows of its lists, `bin/settings/rows.py` (`ROW_RULES`); the page gets
   them with the config and never keeps its own.
   Why: the maintainer set the update check to 30 s and missed the small red "at least 300" line far down the
   sheet; a Save that is always there invites saving nothing; two sets of rules would drift apart.
@@ -468,7 +468,7 @@ shipped is in `CHANGELOG.md`.
 - **Another reviewer's approval with no text is not news; a pass that ran to its end always records its mark.** An
   approval with no text and no inline comments (asked once, by the review's id), also one GitHub dismissed since, makes no
   event, no pass and no "replied" on the card; one with text or comments, or a change request, still does
-  (bin/passmark.py). A pass at a head already reviewed is for what came since, not a duplicate (start-pass says
+  (bin/reviews/passmark.py). A pass at a head already reviewed is for what came since, not a duplicate (start-pass says
   `since:`); it ends as usual and marks, also when it found nothing new: the mark's time moves. `--no-mark` is for an
   early stop only: end-pass refuses it with a verdict, a triage note or the status at step 6; with no verdict at the
   same head, the mark keeps what the earlier pass found.
@@ -1326,7 +1326,7 @@ shipped is in `CHANGELOG.md`.
   one checkout while both windows stayed open.
 - **Every session PR Watch starts is kept 4 weeks, live or ended; a rogue one is red with End it.** Each start and
   end of a review pass, private review or recheck, conflict pass and reopened session (also one answering your session) is a line in
-  `<state_dir>/sessions.log` (bin/sessionhistory.py), with why it ended ("finished: 2 findings", "Stop from the
+  `<state_dir>/sessions.log` (bin/reviews/history.py), with why it ended ("finished: 2 findings", "Stop from the
   dashboard", "time limit", "died: exit 1", "replaced by a newer review"); a start in a window that
   still has one ends the older ("replaced"), and each check ends one no record holds. The Sessions sheet, beside
   Activity (dashboard/sessionsheet.py, `ui/sessions/`), shows them live first, with the state now, the actions and
@@ -1346,7 +1346,7 @@ shipped is in `CHANGELOG.md`.
   others' PRs, their recheck, your first private review, your private recheck, description-only, conflict,
   answering your session: key `channel`), each a model (Opus, Sonnet, Claude Code's default) and an effort (Claude
   Code's default, Low to Max):
-  `auto_review.models.<kind>` (bin/reviewmodels.py, the one table: Settings' rows and rules come from it). Save keeps
+  `auto_review.models.<kind>` (bin/reviews/models.py, the one table: Settings' rows and rules come from it). Save keeps
   each kind's value, as every field keeps its default once saved: the trial ends by its list, not by a new default.
   The old single `auto_review.model` and `effort`, no longer shown, are every kind's default until then; one that is
   none of their choices is dropped on Save, never refused (nothing in Settings could fix it). The kind is decided as
@@ -1600,7 +1600,7 @@ shipped is in `CHANGELOG.md`.
   button"; the exception: "check for updates should not auto update in that case, if it stops running jobs, it
   should inform the user why".
 - **An update waits only when it changes what a running job uses.** Job files are `bin/`, `skills/`, `launchd/`
-  (`bin/jobfiles.py`, one list, a test holds every tracked file to one group); the rest is the app's. App files only:
+  (`bin/updates/releasefiles.py`, one list, a test holds every tracked file to one group); the rest is the app's. App files only:
   it installs at once, also while reviews run. Job files while a job runs (a pass, a private review, a conflict pass,
   a recheck, a review run by hand): the automatic update and Check for updates wait and say why;
   **Update** asks first, finish (default: the jobs end on the old version, kept in `<state_dir>/app-old/<version>/`)
@@ -1612,7 +1612,7 @@ shipped is in `CHANGELOG.md`.
   improvement only, and the app can pick up the jobs again and display their status/progress, then it's ok to
   restart", then "unclear what will happen if I press update during that edge case".
 - **An update swaps the code only between two watcher checks.** The swap (the app's two renames, a checkout's
-  fast-forward) holds the check's lock, `.pr-watchd.lock` (`bin/runlocks.py`): it waits for a running check, at
+  fast-forward) holds the check's lock, `.pr-watchd.lock` (`bin/core/runlocks.py`): it waits for a running check, at
   most 5 min, then changes nothing and says so ("a PR check still ran"; the automatic update tries again in 30 min);
   no check starts mid-swap. The watcher's update step runs after its check has let go of that lock. A check that
   still meets new code under it (an older release's update, a pull by hand) ends at its first failing step with one
@@ -1695,7 +1695,7 @@ shipped is in `CHANGELOG.md`.
   "is it possible to avoid all that and use local network access only?", then "undo tailscale integration".
 - **Settings resolve per repo and author; the first is what a review may do.** Rules on a repo, an author (a login
   or a named group) or both set a PR's settings; the most specific wins: a repo and a login, a repo and a group, a
-  login, a group, a repo, then everyone (`prsettings.rule_rank`); of two of the same kind the later in config.json,
+  login, a group, a repo, then everyone (`bin/settings/rules.py` `rule_rank`); of two of the same kind the later in config.json,
   which Settings shows higher. Each rule answers one question, how these PRs are reviewed, with four answers: Full
   review (PR Watch starts it by itself), Comments only (the short "reviewing" lock while the pass runs, then comments
   and a closing comment; never an approval or a change request: end-pass refuses them), Only when you ask (no
@@ -1727,14 +1727,14 @@ shipped is in `CHANGELOG.md`.
 - **The rules are four groups, checked as they are edited, with the effective settings under them.** Repo + author,
   Authors, Each repo, Everyone, the most specific on top, each with its line and a dot on a rail; a login's zone above
   a group's. A rule is a sentence whose words are its dropdowns (`ui/wordpick/`), dragged by its grip only within its
-  kind: a drop elsewhere is refused in red with its reason (`rulemodel.refused`), and a rule changes group only by its
+  kind: a drop elsewhere is refused in red with its reason (`bin/settings/rulecheck.py` `refused`), and a rule changes group only by its
   words, landing at the top. The built-in rules (a lock, no ×, "Repos switch on/off" or "Automatic review switch ·
   Settings › Reviews" on the right) are the lowest line of their group, bound to their switches both ways: a repo's
   reads "In ops, PRs get Full review" or "In trading, PRs are reviewed only when you ask", Everyone's one line "PRs get
   Full review · approval manual · …" (its Only when you ask is the Automatic review switch off). One that never
-  decides says so in amber ("the rule above wins for every ops PR": `rulemodel.lost`). The fourth answer, the notes
-  and their gallery state add about 4 KB to the page: tests/architecture.json's dashboard_bytes raised. The check (`bin/rulemodel.py`, `POST /api/rules/check`, the one resolution in
-  `prsettings.matching`) finds never applies, disagrees with, changes nothing (amber, never blocking Save) and "wins
+  decides says so in amber ("the rule above wins for every ops PR": `rulecheck.lost`). The fourth answer, the notes
+  and their gallery state add about 4 KB to the page: tests/architecture.json's dashboard_bytes raised. The check (`bin/settings/rulecheck.py`, `POST /api/rules/check`, the one resolution in
+  `bin/settings/rules.py` `matching`) finds never applies, disagrees with, changes nothing (amber, never blocking Save) and "wins
   over" (grey); the grid shows every repo × author cell, its deciding rule on hover. The page grows by about 43 KB
   (the components, their style and gallery states): tests/architecture.json's dashboard_bytes raised. Looks:
   specs/rules-groups-accepted.png, specs/rules-grid-accepted.png, groups as specs/rules-accepted.png B.
@@ -2349,7 +2349,7 @@ shipped is in `CHANGELOG.md`.
   and Activity's Models this week (`ui/modelweek/`), each with its gallery states: Settings and Activity draw them
   the moment they open, from what their answer already holds.
   And by about 7 KB for the "?" after each switch's name (`ui/switchhelp/`, its gallery states, and every switch's
-  words from `bin/switchhelp.py` in the page): the switches are always shown and their words must show at once; the
+  words from `bin/settings/switchhelp.py` in the page): the switches are always shown and their words must show at once; the
   switches' old hover titles, which said the same in other words, went.
   And by about 0.15 KB for two cuts the gallery found: Model per review's rows take one column by their own width
   (a container query), not the window's; the panel's Working hours row gets back its switch's empty sides.

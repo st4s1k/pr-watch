@@ -21,9 +21,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core.installed import NOT_IN_COPY  # noqa: E402
 import prwatch  # noqa: E402
 import shortpass  # noqa: E402
-from updates import api as updates  # noqa: E402
 
 JOBS, KEPT = "jobs", "app-old"                         # in the state folder: the sessions' links, the kept versions
 SETTLE = 600                                           # a link this young is never pruned: its session may be starting
@@ -169,7 +169,7 @@ def keep(config, version):
     copy = os.path.join(config["state_dir"], KEPT, version, os.path.basename(top))
     if not os.path.isdir(copy):
         shutil.rmtree(copy + ".part", ignore_errors=True)
-        shutil.copytree(top, copy + ".part", symlinks=True, ignore=shutil.ignore_patterns(*updates.SKIP_IN_COPY))
+        shutil.copytree(top, copy + ".part", symlinks=True, ignore=shutil.ignore_patterns(*NOT_IN_COPY))
         os.rename(copy + ".part", copy)
     for path, target in links(config).items():
         if os.path.realpath(target) == os.path.realpath(top):

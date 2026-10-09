@@ -433,8 +433,7 @@ def page_defaults(raw):
 def update_branch_problem(config):
     """What Save says of config's update_branch, or None when this copy has that branch (bin/update.py finds it)."""
     try:
-        _, _, ref = update.upstream(config)
-        update.git("rev-parse", "--verify", f"{ref}^{{commit}}")
+        update.fetched_ref(config)
     except Exception:
         return "no such branch here yet (leave empty for the current branch's upstream)"
     return None

@@ -89,12 +89,12 @@ def cards(config, repos, sessions, past):
     merges = automerge.records(config["state_dir"]) if automerge.on(config) else {}
     for repo in repos:
         records = selfreview.records(config, repo["name"])
-        rebased = rebase.results(config, repo["name"])
+        rebased = rebase.results(prwatch.HOST, config, repo["name"])
         stack = [dict(pr, cross=pr.get("fork")) for pr in repo.get("mine") or []]   # as bin/rebase/ reads them
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
             record = localreview.record_at(config, by_name.get(repo["name"]), pr["number"], pr["head"], record)
-            conflict = rebase.conflict_card(config, repo["name"], pr["number"], pr["head"])   # the conflict check's
+            conflict = rebase.conflict_card(prwatch.HOST, config, repo["name"], pr["number"], pr["head"])   # the conflict check's
             if conflict and not pr.get("behindMain"):    # trial merge: in conflict before GitHub says so
                 pr = dict(pr, behindMain={"branch": conflict["branch"], "main": conflict["main"], "forked": None,
                                           "conflicts": True})

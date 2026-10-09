@@ -96,7 +96,7 @@ class Rebased(Base):
         self.assertEqual([words[3] for words in posted], ["repos/acme/api/issues/199/comments"])
         self.assertEqual(posted[0][5], f"body=Rebased on main {main[:7]} after #12 merged: new head {new[:7]} (was "
                                        f"{self.head[:7]}).\nThe changes are the same; only the base moved.")
-        kept = api.results(self.config, "api")[199]
+        kept = api.results(self.kit, self.config, "api")[199]
         self.assertEqual((kept["state"], kept["review"], kept["pushes"]), ("rebased", "carried",
                                                                          [[self.head, new, "main"]]))
         self.assertEqual(self.kit.reported, [], "nothing went wrong")
@@ -111,7 +111,7 @@ class Rebased(Base):
         def review(config, repo, number, result, moved):
             raise RuntimeError("its record does not read")
         api.run_repo(self.kit, self.config, API, self.mine(), review)
-        kept = api.results(self.config, "api")[199]
+        kept = api.results(self.kit, self.config, "api")[199]
         self.assertEqual((kept["state"], kept["detail"]), ("rebased", "the private review was not carried over: "
                                                                       "its record does not read"))
         self.assertNotEqual(self.remote_head(), self.head, "pushed")
@@ -122,7 +122,7 @@ class Rebased(Base):
         self.assertEqual(api.busy({"api#199": {"phase": "reviewing"}, "api#7": {"phase": "open"},
                                    "web#8": {"phase": "reviewing"}}, "api"), {199})
         api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: None, busy={199})
-        self.assertEqual((self.remote_head(), api.results(self.config, "api")), (self.head, {}))
+        self.assertEqual((self.remote_head(), api.results(self.kit, self.config, "api")), (self.head, {}))
 
 
 class Skipped(Base):
@@ -140,7 +140,7 @@ class Skipped(Base):
         self.assertEqual((kind, args), ("report", ("auto-rebase", "warning",
                                                    "api #199: not rebased: conflicts with main in app.txt")))
         self.assertEqual((fields["link"], fields["repo"]), ("https://github.com/acme/api/pull/199", "api"))
-        self.assertEqual(api.results(self.config, "api")[199]["files"], ["app.txt"])
+        self.assertEqual(api.results(self.kit, self.config, "api")[199]["files"], ["app.txt"])
         api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: told.append(args))
         self.assertEqual(len(self.kit.reported), 1, "the same pair: not tried again")
 
@@ -165,7 +165,8 @@ class RebaseNow(Base):
                                          "head": self.head[:7], "base": "main", "main": main[:7], "behind": 2,
                                          "builtOn": None, "approvals": ["mia"], "check": "", "follow": []}])
         self.assertEqual(busy["refused"], ["api #199: its private review runs now: rebase it once that is done"])
-        self.assertEqual(api.now_state(self.config), {"running": [], "summary": None}, "asking starts nothing")
+        self.assertEqual(api.now_state(self.kit, self.config), {"running": [], "summary": None},
+                         "asking starts nothing")
 
 
 if __name__ == "__main__":

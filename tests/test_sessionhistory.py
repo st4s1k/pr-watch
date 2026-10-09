@@ -74,6 +74,20 @@ class Job(Case):
         self.assertEqual(sessionjob.job_of(self.config, record(**{fullreview.KEY: True})), "full review")
         self.assertEqual(sessionjob.job_of(self.config, record()), "review")
 
+    def test_the_kind_a_pass_starts_as_picks_its_model(self):
+        ended = {"passEndedAt": at(-60)}
+        with mock.patch.object(reviews, "latest", return_value=ended):
+            self.assertEqual(sessionjob.pass_kind(self.config, "api", 215, record(conflict={"base": "main"}), None),
+                             "conflict", "a short pass: its own row")
+            self.assertEqual(sessionjob.pass_kind(self.config, "api", 215, record(), None), "recheck",
+                             "someone else's PR read to its end before")
+            self.assertEqual(sessionjob.pass_kind(self.config, "api", 215, record(**{fullreview.KEY: True}), None),
+                             "full", "Review now after a finished pass")
+            self.assertEqual(sessionjob.pass_kind(self.config, "api", 215, record(private=True), "recheck"),
+                             "mine_recheck", "your own PR: its private review's kind")
+        with mock.patch.object(reviews, "latest", return_value=None):
+            self.assertEqual(sessionjob.pass_kind(self.config, "api", 215, record(), None), "full", "never read")
+
     def test_a_private_review_whose_record_cannot_be_read_still_starts_as_a_review(self):
         with mock.patch.object(selfreview, "read", side_effect=ValueError("not json")):
             self.assertEqual(sessionjob.job_of(self.config, record(private=True)), "review", "its start is kept")

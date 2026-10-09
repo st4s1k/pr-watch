@@ -60,11 +60,11 @@ def write(config: Mapping[str, Any], line: Mapping[str, Any], now: Optional[date
         pass
 
 
-def started(config: Mapping[str, Any], record: Mapping[str, Any], now: Optional[datetime] = None, job: str = "review",
+def started(config: Mapping[str, Any], record: Mapping[str, Any], now: Optional[datetime], job: str,
             ender: Optional[str] = None) -> None:
     """A session started in its window (record: its sessions.json or reopened.json record); job: what it does, in
-    words (a review's: bin/sessionjob.py job_of()); ender: the part that writes its end, when no such record holds
-    it."""
+    its starter's words (a review's: bin/sessionjob.py job_of()); ender: the part that writes its end, when no such
+    record holds it."""
     write(config, {"event": "start", "tmux": tmux_of(record), "session": record.get("session"),
                    "repo": record.get("repo"), "pr": record.get("pr"), "job": job, "head": record.get("head"),
                    "limit": record.get("limit"), "stay": record.get("stay"), "kind": record.get("kind"),
@@ -78,10 +78,6 @@ def ended(config: Mapping[str, Any], record: Optional[Mapping[str, Any]], why: s
     if record:
         peak = {"peakMB": record["peakMB"]} if record.get("peakMB") else {}
         write(config, {"event": "end", "tmux": tmux_of(record), "why": why, "detail": detail, **peak}, now)
-
-
-def moved(config: Mapping[str, Any], name: str, to: str, now: Optional[datetime] = None) -> None:
-    write(config, {"event": "move", "tmux": name, "to": to}, now)
 
 
 def found(config: Mapping[str, Any], session: Optional[str], head: Optional[str], new: int, missed: Optional[int],

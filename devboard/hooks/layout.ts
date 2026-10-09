@@ -81,6 +81,16 @@ export function placeAll(n: Node, width: number, top = 0, left = 0, out: Placed[
 
 export const place = (n: Node, width: number, key: string) => placeAll(n, width).find((p) => keyOf(p.node) === key) || null
 
+// The element keyed `key` in flow in the tree, else null
+export function keyed(n: Node, key: string): Node | null {
+  if (keyOf(n) === key) return n
+  for (const k of inFlow(n)) {
+    const found = keyed(k, key)
+    if (found) return found
+  }
+  return null
+}
+
 export const STEP_MS = 90                           // a list moves at most a row this often: a wheel step is a row
 
 // What a wheel tick or a scroll key does to the lists (Queue, Bugs, Tools, Released): only the list selected (a click in

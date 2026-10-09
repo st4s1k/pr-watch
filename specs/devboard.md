@@ -98,12 +98,12 @@ could choose which runners to leave going overnight"). One block each:
    (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
-   "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Beside them, on Waiting on the side:
+   "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Under them, on Waiting on the side:
    the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
    item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
    not shown here nor in /progress (reader/asks.ts); the next groom starts its record afresh.
-7. **Releases**: the last 5, with time and title.
+7. **Releases**: newest first, with time, title and cost; wide, under Usage, as many as fill the side column.
 8. **Usage**: % of the week and of the 5 h window, against the pace line (the calendar, or from a refill), the
    gate's points (gate.json, 0 by default) and what it does: "on pace" or "2 % ahead · on pace again about Thu 14:20",
    and "no pause from Sun 20:00" (the week's last 12 h never pause; 2026-10-07). The card (2026-10-09, the maintainer:
@@ -138,6 +138,14 @@ Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage
 "ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
 steps; wide, under the two top columns across the full width, both open side by side; narrow, under its In flight
 card. The two top columns end at their own height: no card stretches to match the other column.
+
+Released and Waiting (2026-10-09; the maintainer: "there's also some extra space here ... below usage, above bugs
+queue", then "yes, queue it, let's try" to the sketch): wide, the side column is Tests job, Usage, then Released, and
+Released shows as many releases as reach the bottom of the left column (In flight and Bugs in flight as they show
+now), never fewer than 3, no blank rows (`hooks/fit.ts`); its ▲ ▼, the wheel and the keys move by that many. Its title
+says "1 new since you last looked · 1–6 of 20" where it fits, else "1 new · 1–6 of 20", else "1–6 of 20". Waiting
+("Waiting on the side") runs alone across the full width under Queue and Bugs. Narrow: one column, Released after
+Bugs, 3 at a time, as before.
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default

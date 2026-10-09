@@ -141,8 +141,11 @@ export const STOPPED: BoardData = {
 
 export const LONG: BoardData = { ...RUNNING, queue: { ...RUNNING.queue!, count: 10,
   next: Array.from({ length: 10 }, (_, i) => ({ n: i + 1, title: 'Item ' + (i + 1), size: 'S', kind: 'bug', building: false })) } }
-export const MANY_RELEASES = Array.from({ length: 8 }, (_, i) =>
-  ({ tag: 'v1.72.' + (9 - i), when: '00:36', titles: ['Release ' + i], cost: 1 }))
+export const releases = (n: number) => Array.from({ length: n }, (_, i) =>
+  ({ tag: 'v1.72.' + (n + 1 - i), when: '00:36', titles: ['Release ' + i], cost: 1 }))
+export const MANY_RELEASES = releases(8)
+// Wide, a left column far taller than the side (no usage read yet): Released fills the room under it, 20 to scroll
+export const FILLED: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, usage: null, releases: releases(20) }
 
 // Paused (run-queue.sh ready, 2026-10-06): by you (Pause, until Resume) or by the health check (no network, until green)
 export const BY_YOU: BoardData = { ...SHIPPING, pause: { by: 'you', since: '17:42', waiting_for: [] } }
@@ -198,7 +201,8 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD }, { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER },
   { ...STOPPED, tools: TOOLS_STOPPED }, OWN_PAUSES, TOOLS_PAUSED_IDLE,
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
-    failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]
+    failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
+  FILLED]
 
 // PR Watch's error records the runner's triage took (progress.py's errors), newest first: one being looked at, a
 // bug it queued being built, a network drop, a bug fixed

@@ -20,9 +20,9 @@ const activityTab = (() => {
     return logRow.html(open ? Object.assign(shape, {href: "#" + open, data: {actOpen: open}}) : shape);
   }
   function draw() {
-    deps.selectOptions($("actKind"), Object.keys(KINDS).filter(k => k !== "guard" || data.kinds[k] || $("actKind").value === k)   // the old guard's: only while it has lines
+    dropdown.filter($("actKind"), Object.keys(KINDS).filter(k => k !== "guard" || data.kinds[k] || $("actKind").value === k)   // the old guard's: only while it has lines
       .map(k => [k, `${KINDS[k][0]} (${data.kinds[k] || 0})`]));
-    deps.selectOptions($("actRepo"), (data.repos || []).map(r => [r, r]));
+    dropdown.filter($("actRepo"), (data.repos || []).map(r => [r, r]));
     modelWeek.draw($("actModels"), {lines: data.models});   // ui/modelweek/
     const filtered = !!($("actKind").value || $("actRepo").value), saved = deps.remember();
     $("actList").innerHTML = data.items.length ? data.items.map(row).join("") : `<div class="errempty">${filtered
@@ -51,18 +51,18 @@ const activityTab = (() => {
     }
   }
 
-  // el: its pane. given: the page's {icons, whenAgo, selectOptions, remember, keepFocus, openRelease,
+  // el: its pane. given: the page's {icons, whenAgo, remember, keepFocus, openRelease,
   // openSettings (the sheet closes first), showWhatsNew, title (the sheet's title: the focus when the pager goes),
   // changed (the sheet's path line follows)}
   function mount(el, given) {
     deps = given;
     el.innerHTML = `<div class="lscroll"><div class="errbar">
-        <label>Kind <select id="actKind"><option value="">All</option></select></label>
-        <label>Repo <select id="actRepo"><option value="">All</option></select></label></div>
+        <label>Kind <button type="button" class="ddbox" id="actKind"></button></label>
+        <label>Repo <button type="button" class="ddbox" id="actRepo"></button></label></div>
       <div id="actModels"></div><nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
       <div class="logrows" id="actList" aria-live="polite"></div></div>
       <div class="lfoot"><span id="actFoot"></span></div>`;
-    ["actKind", "actRepo"].forEach(id => $(id).onchange = () => { page = 1; load(); });
+    ["actKind", "actRepo"].forEach(id => { dropdown.filter($(id), []); $(id).onchange = () => { page = 1; load(); }; });   // ui/dropdown/
   }
   return {mount, load, row, data: () => data,
           path: () => data && data.path ? `From actions.log, settings.log and the review marks in ${data.path}` : ""};

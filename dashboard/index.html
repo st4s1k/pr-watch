@@ -176,10 +176,9 @@ a.item:hover { background: var(--grey-bg); }
   width: 100%; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
   color: var(--text); font: inherit; }
 .field textarea { min-height: 56px; resize: vertical; }
-.field select { padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
-  font: inherit; min-width: 160px; }
-.field.bad:not(.repos):not(.rulesf) input, .field.bad textarea, .field.bad:not(.rulesf) select, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
-.field.bad:not(.rulesf) input:focus-visible, .repo-row.bad input:focus-visible, .bad textarea:focus-visible, input.bad:focus-visible, select.bad:focus-visible { outline-color: var(--red); }
+.field .ddbox { min-width: 160px; }                    /* a choice (ui/dropdown/) */
+.field.bad:not(.repos):not(.rulesf) input, .field.bad textarea, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
+.field.bad:not(.rulesf) input:focus-visible, .repo-row.bad input:focus-visible, .bad textarea:focus-visible, input.bad:focus-visible { outline-color: var(--red); }
 /* Settings: a header (title, search, ✕), the sections on the left, one section at a time on the right, the Save bar
    at the bottom; only the section scrolls. A phone: the list of sections, then one section full screen */
 #settings .sheet { max-width: 920px; height: min(calc(100vh - 80px), 860px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -364,8 +363,7 @@ a.item:hover { background: var(--grey-bg); }
 .errlinks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
 .errbar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid var(--hair); }
 .errbar label:not(.switch) { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.errbar select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line);
-  background: var(--bg); color: var(--text); }
+.errbar .ddbox { --dd-py: 4px; --dd-px: 8px; --dd-size: 13px; }   /* a filter (ui/dropdown/) */
 .eitem { padding: 12px 0; } .eitem + .eitem { border-top: 1px solid var(--hair); }
 .eitem .etop { display: flex; align-items: baseline; gap: 8px; }
 .eitem .emsg { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
@@ -590,9 +588,8 @@ body.panel.perr .perrview { display: block; }
       <div id="healthList" aria-live="polite"><div class="hline"><span class="htext">Checking…</span></div></div>
     </section>
     <div class="errbar">
-      <label>Severity <select id="errSeverity"><option value="">All</option><option value="critical">Critical</option>
-        <option value="error">Error</option><option value="warning">Warning</option><option value="info">Info</option></select></label>
-      <label>Source <select id="errSource"><option value="">All</option></select></label>
+      <label>Severity <button type="button" class="ddbox" id="errSeverity"></button></label>
+      <label>Source <button type="button" class="ddbox" id="errSource"></button></label>
       <span class="spacer"></span>
       <button id="errAckAll">Acknowledge all</button>
     </div>
@@ -660,7 +657,7 @@ const ICON = {
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   released: ["green", "unlock"], failed: ["red", "error"], recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 logSheet.mount({remember, giveBack, syncLayers, top: topLayer, toast, local: LOCAL_PAGE, icons: ICON, kinds: KIND, ago,   // ui/logsheet/
-  whenAgo, selectOptions, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
+  whenAgo, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
 didPanel.mount({remember, giveBack, syncLayers, top: topLayer});   // ui/didpanel/: a card's What it did
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, cardWanted = null, firstLocal = null;
@@ -1252,7 +1249,7 @@ function renderMine() {
     + (prs.length ? shown.map(x => mineCard(x.pr, x.s)).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>')
     + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>";   // your merged ones last, their own list
   document.querySelectorAll(".minecard > .top").forEach(top => top.onclick = e => {   // the whole first line folds it,
-    if (e.target.closest("a, select, button:not(.caret)")) return;   // but the title link and the buttons
+    if (e.target.closest("a, button:not(.caret)")) return;   // but the title link and the buttons
     const card = top.parentElement, pr = prs.find(p => `${p.repo}#${p.number}` === card.dataset.key);
     if (!pr) return;
     const s = mineState(pr), keys = document.activeElement === top.querySelector(".caret");
@@ -1261,7 +1258,7 @@ function renderMine() {
     if (keys) $(card.id).querySelector(".caret").focus();   // Enter or Space on ›: the focus stays on it
   });
   mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); criteriaUi.bind(document); bindButtons(document); cardBar.bind(document);
-  document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
+  document.querySelectorAll("button[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   threadUi.bind(document); tellingUi.mount(document, state.myPrs || [], {when, local: LOCAL_PAGE}); ownerUi.bind(document, state.myPrs || []);
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
@@ -2179,12 +2176,7 @@ function drawErrors() {
   if (!errorsData) return;
   const all = errorsData.errors || [], pick = $("errSource");
   $("errPath").textContent = errorsData.path || "";
-  const sources = [...new Set(all.map(r => r.source))].sort();
-  if (pick.dataset.list !== sources.join("\n")) {         // the sources there are; the one chosen stays while it is there
-    const chosen = pick.value;
-    pick.innerHTML = '<option value="">All</option>' + sources.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
-    pick.value = sources.includes(chosen) ? chosen : ""; pick.dataset.list = sources.join("\n");
-  }
+  dropdown.filter(pick, [...new Set(all.map(r => r.source))].sort().map(x => [x, x]));   // the one chosen stays while it is there
   const severity = $("errSeverity").value, source = pick.value;
   const shown = all.filter(r => (!severity || r.severity === severity) && (!source || r.source === source));
   const opened = shown.filter(r => !isResolved(r)), done = shown.filter(isResolved);   // open first; the rest folded
@@ -2243,18 +2235,10 @@ for (const [id, action] of [["errLogs", "reveal-logs"], ["errBundle", "support-b
   };
 $("errorsBtn").onclick = openErrors;
 $("errClose").onclick = closeErrors;
+dropdown.filter($("errSeverity"), logSheet.SEVERITIES); dropdown.filter($("errSource"), []);
 ["errSeverity", "errSource"].forEach(id => $(id).onchange = drawErrors);
 $("errorsPanel").addEventListener("click", e => { if (e.target.id === "errorsPanel") closeErrors(); });
 if (location.hash === "#errors") openErrors();
-
-// ---------- Logs: Events, Activity and Errors in one sheet (ui/logsheet/, mounted with the page's other sheets) ----------
-function selectOptions(select, options) {               // [[value, label]]; the one chosen stays while it is there
-  const list = options.map(o => o.join("=")).join("\n");
-  if (select.dataset.list === list) return;
-  const chosen = select.value;
-  select.innerHTML = '<option value="">All</option>' + options.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join("");
-  select.value = options.some(([v]) => v === chosen) ? chosen : ""; select.dataset.list = list;
-}
 
 whileShown(() => {                                    // keep the ages and the countdown moving between refreshes
   if (!state || asleep()) return;
@@ -2653,7 +2637,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
     } else if (kind === "select") {                     // the choices come with the rules (setup.RULES); empty: Default
       const listed = (cfgRules[key] || {}).choices || [], named = (listed.find(([v]) => v === fallback) || [])[1], choices = [["", named ? `Default (${named})` : "Default"], ...listed];
       if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);   // a hand-written one: shown, and red
-      input = `<select id="${id}" data-key="${key}" ${told}>${choices.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
+      input = dropdown.box(dropdown.pairs(choices), value, `id="${id}" data-key="${key}" ${told}`);   // ui/dropdown/
     } else if (kind === "time") {                       // presets, or a number in min / h (common.js); the value in seconds
       input = timeField({id, key, kind: {check_interval: "check", after_hours_interval: "after", "auto_review.max_wait": "wait", merged_keep: "merged"}[key] || "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
         label, escape: esc, described: `e_${id}`});
@@ -2961,8 +2945,8 @@ function problems() {                                   // the fields marked red
     if (box.classList.contains("rline"))                // its field in the details, else its ⋯
       return {el: box.querySelector(".rdetails input.bad") || box.querySelector(".rmore"), name: box.dataset.repo || "a repo"};
     if (!box.classList.contains("field"))               // a rule or a group: the control at fault, else its first
-      return {el: box.querySelector(".bad") || box.querySelector("input, select"), name: box.querySelector(":scope > .err").textContent.split(":")[0].replace(/^./, c => c.toUpperCase())};
-    const el = box.id === "repoField" ? $("addRepoName") : box.querySelector(".tnum") || box.querySelector("input:not([type=checkbox]), textarea, select");
+      return {el: box.querySelector(".bad") || box.querySelector("input, [data-dd]"), name: box.querySelector(":scope > .err").textContent.split(":")[0].replace(/^./, c => c.toUpperCase())};
+    const el = box.id === "repoField" ? $("addRepoName") : box.querySelector(".tnum") || box.querySelector("input:not([type=checkbox]), textarea, [data-dd]");
     return {el, name: box.querySelector(".name").textContent.replace(/ \(.*\)$/, "")};
   });
 }

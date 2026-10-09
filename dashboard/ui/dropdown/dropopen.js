@@ -1,10 +1,11 @@
-// ---------- the dropdown (ui/dropdown/) opened under its control, one at a time: a picker (a button, [data-dd]) or a
-// typed field (an input, [data-dd-list]). The control keeps the focus and says which row is lit
+// ---------- the dropdown (ui/dropdown/) opened under its control, one at a time: a picker (a button, [data-dd]: a word,
+// a box or a menu) or a typed field (an input, [data-dd-list]). The control keeps the focus and says which row is lit
 // (aria-activedescendant). A picker opens on a click, ↓ ↑ Enter or Space; typing narrows its list and lights the first
 // row; Enter or Space picks, Backspace takes back a letter. A typed field opens as you type, or on ↓: its list narrows
 // to what the field holds, and Enter picks only a row lit with ↓ ↑ (else it is the field's own Enter). Esc, Tab, a
-// press outside, a scroll or a resize close it. A pick sets the control's value and sends input, change and pick
-// (detail: the choice) from it, as a person's edit does. On floatMenu's placing, keys and outside press ----------
+// press outside, a scroll, a resize or its control drawn again close it; it follows its control when the page moves
+// it. A pick sets the control's value and sends input, change and pick (detail: the choice) from it, as a person's
+// edit does; a menu's pick always does, a row that is off never. On floatMenu's placing, keys and outside press ----------
 const dropOpen = (() => {
   const {html, render} = htmPreact;
   const ID = "ddList";
@@ -13,8 +14,14 @@ const dropOpen = (() => {
   const controlOf = e => e.target.closest && e.target.closest(CONTROLS);
 
   const typedField = control => control.matches("[data-dd-list]");
+  const holds = control => !typedField(control) && !dropdown.menu(control);   // a choice in force: a word's, a box's
+  // the page changed while the list is open: its control drawn again (a card's redraw) closes it, else it follows its
+  // control (lines loaded above it moved it)
+  const changed = new MutationObserver(() => { if (open) (open.control.isConnected ? place : close)(); });
   const anchor = control => control.closest(".wp") || control;   // a word's underline, else the field
-  const label = control => control.getAttribute("aria-label") || "";
+  // the list's name: its control's aria-label, else its label's words but the control's own ("Severity")
+  const label = control => control.getAttribute("aria-label") || [...control.labels || []]
+    .map(tag => [...tag.childNodes].filter(node => !node.contains(control)).map(node => node.textContent).join("")).join(" ").trim();
 
   function place() {
     const list = host.firstElementChild, button = anchor(open.control);
@@ -32,7 +39,7 @@ const dropOpen = (() => {
     const {control, said, at} = open;
     if (typedField(control) && !open.shown.length) return close();   // a typed field shows no "No match": its text stands
     render(html`<${dropdown.DropList} id=${ID} label=${label(control)} shown=${open.shown} at=${at}
-      now=${typedField(control) ? null : open.all[dropdown.chosenAt(control, open.all)]} said=${said} onPick=${pick}
+      now=${holds(control) ? open.all[dropdown.chosenAt(control, open.all)] : null} said=${said} onPick=${pick}
       onHover=${i => { open.at = i; draw(); }}/>`, host);
     control.setAttribute("aria-expanded", "true"); control.setAttribute("aria-controls", ID);
     if (at >= 0) control.setAttribute("aria-activedescendant", `${ID}-${at}`); else control.removeAttribute("aria-activedescendant");
@@ -41,11 +48,13 @@ const dropOpen = (() => {
     if (lit) lit.scrollIntoView({block: "nearest"});
   }
 
-  // at: the row to light, or "now" for the choice in force (a picker, nothing typed yet), else the first
+  // at: the row to light, or "now" for the choice in force (a word or a box, nothing typed yet), else the first
   function show(control, said = "", at = "now") {
     if (!host) host = document.body.appendChild(Object.assign(document.createElement("div"), {className: "dd-host"}));
     if (open && open.control !== control) close();
-    open = {control, said, at: at === "now" ? Math.max(0, dropdown.chosenAt(control, dropdown.listed(control))) : at};
+    const lit = at !== "now" ? at : holds(control) ? Math.max(0, dropdown.chosenAt(control, dropdown.listed(control))) : 0;
+    open = {control, said, at: lit};
+    changed.observe(document.body, {childList: true, subtree: true});
     draw();
   }
 
@@ -53,17 +62,19 @@ const dropOpen = (() => {
     if (!open) return;
     const {control} = open;
     open = null;
+    changed.disconnect();
     render(null, host);
     control.setAttribute("aria-expanded", "false");
     control.removeAttribute("aria-controls"); control.removeAttribute("aria-activedescendant");
   }
 
   function pick(choice) {
+    if (choice.off) return;                             // "No other Claude session of yours runs": a row to read
     const {control, all} = open, at = all.indexOf(choice);
     close();
     if (!control.isConnected) return;                   // drawn again meanwhile
     if (typedField(control)) control.value = choice.value;
-    else if (dropdown.chosenAt(control, all) === at) return;   // the one in force: nothing changed, as a native select
+    else if (holds(control) && dropdown.chosenAt(control, all) === at) return;   // the one in force: nothing changed, as a native select
     else dropdown.choose(control, at);
     ["input", "change"].forEach(type => control.dispatchEvent(new Event(type, {bubbles: true})));
     control.dispatchEvent(new CustomEvent("pick", {bubbles: true, detail: choice}));

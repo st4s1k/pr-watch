@@ -2242,7 +2242,8 @@ shipped is in `CHANGELOG.md`.
   PRs section, the tour's words and its two stops): the switches are the header's, drawn with the page.
   And by about 10 KB for our own dropdown (`ui/dropdown/`: its list, keys, placing and typing, its gallery states;
   `ui/textwidth/` stays for the Groups' names column): the app's WebKit drew the system's list as wide as its field,
-  and the maintainer: "dropdowns for the rules cut off names", then "don't rely on macos".
+  and the maintainer: "dropdowns for the rules cut off names", then "don't rely on macos". And by about 6 KB when the
+  page's other lists moved onto it (its box, menu and filter, their gallery states).
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files
@@ -2315,8 +2316,13 @@ shipped is in `CHANGELOG.md`.
   Enter Esc pick, typing narrows it, and the control keeps the focus: a screen reader reads a combobox and its
   listbox. A word to pick is a button: its value is the choice in force, its choices sit in `data-choices`. A field
   to type in names its list (`dropdown.list()`); there Enter picks only a row lit with ↓ ↑. A pick sends input,
-  change and pick from the control. Settings → Rules moved first; the page's other selects follow in part 2. The
-  menu-bar panel's native menu rows stay: the panel is frozen.
+  change and pick from the control. Every other choice is a box (`dropdown.box()`): a button with the choice in force
+  and a drawn chevron, its size set per place (a field, a filter, a card's moves, a finding's mark). A menu
+  (`dropdown.moves()`: Tell another session…, Send to another session) keeps its words, and each pick acts, the same
+  one again too. A row that is `off` reads muted and is never picked. An open list closes when its control is drawn
+  again, and follows it when the page moves it. A filter fills by `dropdown.filter()` ("All" first, the choice in
+  force kept while it is there). The time fields and the setup page move last. The menu-bar panel's native menu rows
+  stay: the panel is frozen.
   Why: the maintainer, 2026-10-09, when a rule's author list showed as narrow as its field ("bayv", "Dani"): "how
   about we create a plugin or component whatever for the dropdown ... this way we have more control and don't rely
   on macos", then "makes it a feature, and removes the bug fix".

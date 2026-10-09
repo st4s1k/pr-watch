@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every list on the page opens PR Watch's own list, as wide as its widest choice
+- **Changed** The Errors, Logs and Activity filters, the lists in Settings and Model per review now open PR Watch's
+  own list, not the system's. It is as wide as its widest choice and opens upward when there is no room below.
+- **Changed** A finding's mark, a teammate's comment's mark, "Send to another session" and "Tell another session…"
+  open the same list. Up, Down and Enter pick, Esc closes it, and typing narrows the list.
+- **Changed** "Tell another session…" and "Send to another session" keep their words after a pick. A row you cannot
+  pick, such as "No other Claude session of yours runs", shows in grey.
+- **Changed** An open list now moves with its box when lines load above it. The time fields and the setup page still
+  use the system's list; they move next.
+
 ## v1.136.0 · 2026-10-09
 
 ### An ack names the comment it was told, not findings already fixed

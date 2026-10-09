@@ -2,10 +2,11 @@
 // One line under a finding or a failing check (bin/owners.py): "API-12 is on it · 3 min", "Sent to API-12 at 14:52",
 // "Waits for a session"; amber when the session said not mine, red when stuck (no answer in 20 min:
 // bin/answerclock.py). The first item of a kind that asks something carries the card's moves: stuck: Open its window
-// (a session PR Watch started) and Send to another session; not mine: a select and "Send f1, f5 there"; nobody: a
-// select, "Give #199 to it" and "Start a new one" (only while nobody is on it). A check judged flaky also says PR
-// Watch's re-run (bin/checktell.py). candidates() is also the telling row's Tell another session list (ui/telling/). An
-// item stuck turns the card red, its word "2 findings · stuck 22 min" (over()).
+// (a session PR Watch started) and Send to another session (a menu); not mine: a box of the sessions and "Send f1, f5
+// there"; nobody: a box, "Give #199 to it" and "Start a new one" (only while nobody is on it); boxes and menus are
+// ui/dropdown/'s. A check judged flaky also says PR Watch's re-run (bin/checktell.py). candidates() is also the
+// telling row's Tell another session list (ui/telling/). An item stuck turns the card red, its word "2 findings ·
+// stuck 22 min" (over()).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
 // the Mac: {when, seconds, span, local}, the page's own (when, secondsSince, span, LOCAL_PAGE) unless given; the
 // page's esc, act and openTerminal.
@@ -27,10 +28,11 @@ const ownerUi = (() => {
     const seen = new Set([t.session]);
     return [...t.also || [], ...t.others || [], ...t.rest || []].filter(one => one.session && !seen.has(one.session) && seen.add(one.session));
   };
-  const options = list => list.map(one => `<option value="${esc(one.session)}">${esc(one.name)}</option>`).join("");
-  const pick = (pr, ids, label) => {                    // a select of the candidates; none: nothing to pick
+  const sessions = list => list.map(one => ({value: one.session, label: one.name}));
+  const owned = (pr, ids, label) => `data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(ids.join(","))}" aria-label="${esc(label)}"`;
+  const pick = (pr, ids, label) => {                    // a box of the candidates; none: nothing to pick
     const list = candidates(tellOf(pr));
-    return list.length ? `<select class="plainselect" data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(ids.join(","))}" aria-label="${esc(label)}">${options(list)}</select>` : "";
+    return list.length ? dropdown.box(sessions(list), list[0].session, owned(pr, ids, label), "plain") : "";
   };
   const link = (what, pr, ids, text, title) => `<button class="olink" data-owner-do="${what}" data-owner="${esc(keyOf(pr))}" data-ids="${
     esc(ids.join(","))}" title="${esc(title)}">${esc(text)}</button>`;
@@ -39,7 +41,7 @@ const ownerUi = (() => {
       const t = tellOf(pr), list = candidates(t);
       const started = t.state === "started" || String(t.tmux || "").startsWith("pr-watch+dev-");   // a window PR Watch started
       return `${started ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : ""}${list.length
-        ? `<select class="plainselect" data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(o.ids.join(","))}" data-owner-now="1" aria-label="Send to another session"><option value="">Send to another session</option>${options(list)}</select>` : ""}`;
+        ? dropdown.moves(sessions(list), "Send to another session", `${owned(pr, o.ids, "Send to another session")} data-owner-now="1"`) : ""}`;
     },
     "not mine": (pr, o) => {
       const choose = pick(pr, o.ids, "The session they go to");
@@ -80,8 +82,8 @@ const ownerUi = (() => {
 
   function bind(root, prs) {                            // the moves, after the cards are drawn
     const prOf = key => prs.find(p => keyOf(p) === key);
-    const give = (pr, select, ids) => {
-      const one = candidates(tellOf(pr)).find(s => s.session === select.value);
+    const give = (pr, box, ids) => {                    // to the session its box or menu holds
+      const one = candidates(tellOf(pr)).find(s => s.session === box.value);
       if (one) act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: "give", session: one.session, name: one.name, ids});
     };
     root.querySelectorAll("[data-owner-do]").forEach(button => button.onclick = () => {
@@ -91,9 +93,9 @@ const ownerUi = (() => {
       else if (button.dataset.ownerDo === "start") act("thread-tell", button, {repo: pr.repo, pr: pr.number, do: "start"});
       else give(pr, button.parentElement.querySelector("[data-owner-pick]"), ids);
     });
-    root.querySelectorAll("[data-owner-pick][data-owner-now]").forEach(select => select.onchange = () => {
-      const pr = prOf(select.dataset.ownerPick);
-      if (pr && select.value) give(pr, select, select.dataset.ids.split(",").filter(Boolean));
+    root.querySelectorAll("[data-owner-pick][data-owner-now]").forEach(menu => menu.onchange = () => {
+      const pr = prOf(menu.dataset.ownerPick);
+      if (pr && menu.value) give(pr, menu, menu.dataset.ids.split(",").filter(Boolean));
     });
   }
 

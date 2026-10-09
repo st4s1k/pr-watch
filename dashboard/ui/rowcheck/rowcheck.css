@@ -1,5 +1,5 @@
 /* Settings' list rows (ui/rowcheck/rowcheck.js): a row's problem on a line of its own under it, only its control red */
 @layer components {
   .rulesf .ruleline > .err { flex-basis: 100%; }
-  .rulesf input.bad, .rulesf select.bad { border-color: var(--red); }
+  .rulesf input.bad { border-color: var(--red); }
 }

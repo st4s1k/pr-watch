@@ -55,8 +55,7 @@ const teamUi = (() => {
     return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}">
       <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="This thread on GitHub">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
         t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>${comments(pr, t, when)}${ownerUi.html(pr, t.label, view)}
-      <div class="fside"><select data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub">${MARKS
-          .map(([v, w]) => `<option value="${v}"${(t.mark || "") === v ? " selected" : ""}>${w}</option>`).join("")}</select><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`).join("")}</div>`;
+      <div class="fside">${dropdown.box(dropdown.pairs(MARKS), t.mark || "", `data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub"`, "mark")}<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`).join("")}</div>`;
   }
 
   function prompted(pr) {                               // each thread as the page's Copy as prompt takes a finding (promptOf)
@@ -65,7 +64,7 @@ const teamUi = (() => {
         + t.comments.map(c => `${c.by}: ${c.text}`).join("\n")}));
   }
   function bind(root) {                                 // the status menu: here only, kept by the server; Post
-    root.querySelectorAll("select[data-teammark]").forEach(box => box.onchange = async () => {
+    root.querySelectorAll("button[data-teammark]").forEach(box => box.onchange = async () => {
       const [repo, pr] = box.dataset.teammark.split("#");
       box.closest(".finding").classList.toggle("marked", !!box.value);
       const said = await api.post("/api/teamcomments/mark", {repo, pr: Number(pr), id: box.dataset.thread, mark: box.value})

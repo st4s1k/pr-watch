@@ -4,7 +4,7 @@
 // "is on it" when the session ran pr-watch-ctl.sh claim or you gave it on a card (how and when: its hover) and its last
 // message reached it ("· claimed #199 at 14:52 · not delivered" when not), "· picked by PR Watch" when PR Watch only
 // proposes it. Another session on the ticket gets "API-7 is on this ticket too: it gets nothing"; changing it is Tell
-// another session…, on every line, a select of all your running sessions, the ticket's first, then the repo's, then
+// another session…, on every line, a menu of all your running sessions, the ticket's first, then the repo's, then
 // the rest, with Stop telling or Tell again at its end (the maintainer, on two round
 // buttons that changed who got the findings with one click: "this is error prone"; then "there's no tell another
 // session"). A session that said not mine keeps its name here in amber; with none on the ticket, "No session has
@@ -66,10 +66,11 @@ const tellingUi = (() => {
       if (value === "do:stop" || value === "do:again") onTell(value.slice(3), t);
       else if (value) onTell("switch", list.find(one => one.session === value));
     };
-    return html`<select class="plainselect" data-tell-do="change" aria-label=${`The session every PR of ${about(t)} tells`} onChange=${picked}>
-      <option value="">Tell another session…</option>${list.map(one => html`<option value=${one.session} title=${hover(one)}>${one.name}</option>`)}${
-      !list.length && html`<option value="" disabled>No other Claude session of yours runs</option>`}${
-      stop && html`<option value="do:stop">Stop telling</option>`}${more && html`<option value="do:again">Tell it again</option>`}</select>`;
+    const moves = [...list.map(one => ({value: one.session, label: one.name, title: hover(one)})),
+      ...list.length ? [] : [{value: "", label: "No other Claude session of yours runs", off: true}],
+      ...stop ? [{value: "do:stop", label: "Stop telling"}] : [], ...more ? [{value: "do:again", label: "Tell it again"}] : []];
+    return html`<button type="button" class="ddbox plain" value="" ...${dropdown.props(moves)} data-dd-menu="" data-tell-do="change"
+      aria-label=${`The session every PR of ${about(t)} tells`} onChange=${picked}>Tell another session…</button>`;   // a menu: ui/dropdown/
   }
 
   function Telling({tell: t, when, local, onTell = () => {}, onTerm = () => {}}) {

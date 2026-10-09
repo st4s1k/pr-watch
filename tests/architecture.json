@@ -1,11 +1,11 @@
 {
   "clock_reads": 43,
   "css_colours": 4,
-  "dashboard_bytes": 956113,
+  "dashboard_bytes": 962402,
   "gh_runs": 7,
   "lines": {
     "app/PRWatch.swift": 1094,
-    "bin/background.py": 2276,
+    "bin/background.py": 2273,
     "bin/conflicts.py": 421,
     "bin/pr-watchd.py": 670,
     "bin/prwatch.py": 2217,
@@ -14,7 +14,7 @@
     "bin/setup.py": 1582,
     "bin/update.py": 1169,
     "bin/watch-prs.py": 1288,
-    "dashboard/index.html": 3803,
+    "dashboard/index.html": 3787,
     "dashboard/server.py": 3121,
     "dashboard/setup.html": 780
   },

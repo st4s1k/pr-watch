@@ -9,13 +9,12 @@ const reviewModels = (() => {
   const id = key => "f_" + key.replace(/\./g, "_");
   const TRIAL = "Trial: Sonnet here, where a miss is cheap and the next pass reads that code again.";
 
-  function select(key, rule, value, label) {           // the choices; one written by hand: shown, the check makes it red
+  function boxField(key, rule, value, label) {         // the choices (ui/dropdown/); one written by hand: shown, the check makes it red
     const choices = [...rule.choices];
     if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);
     return `<div class="field mpart"><span class="name" hidden>${esc(label)}</span>`
-      + `<select id="${id(key)}" data-key="${esc(key)}" aria-label="${esc(label)}" aria-describedby="e_${id(key)}">`
-      + choices.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join("")
-      + `</select><div class="err" id="e_${id(key)}" hidden></div></div>`;
+      + dropdown.box(dropdown.pairs(choices), value, `id="${id(key)}" data-key="${esc(key)}" aria-label="${esc(label)}" aria-describedby="e_${id(key)}"`)
+      + `<div class="err" id="e_${id(key)}" hidden></div></div>`;
   }
 
   function row(kind, rules, value) {
@@ -23,7 +22,7 @@ const reviewModels = (() => {
     const trial = rule.trial ? `<div class="help mtrial"${value(model) === "sonnet" ? "" : " hidden"}>${TRIAL} `
       + `<a href="#activity" data-models-week>The week's numbers</a></div>` : "";
     return `<div class="mrow" data-kind="${esc(kind)}"><label class="name" for="${id(model)}">${esc(rule.label)}</label>`
-      + `<div class="mpick">${select(model, rule, value(model), `${rule.label} · model`)}${select(effort, rules[effort], value(effort), `${rule.label} · effort`)}</div>`
+      + `<div class="mpick">${boxField(model, rule, value(model), `${rule.label} · model`)}${boxField(effort, rules[effort], value(effort), `${rule.label} · effort`)}</div>`
       + `${trial}</div>`;
   }
 
@@ -39,7 +38,7 @@ const reviewModels = (() => {
 
   function wire(root, {week}) {                         // the trial's line follows its list; its link opens Activity
     root.querySelectorAll(".mrow .mtrial").forEach(line => {
-      const pick = line.closest(".mrow").querySelector('select[data-key$=".model"]');
+      const pick = line.closest(".mrow").querySelector('[data-key$=".model"]');
       pick.addEventListener("change", () => line.hidden = pick.value !== "sonnet");
       line.querySelector("[data-models-week]").onclick = e => { e.preventDefault(); week(); };
     });

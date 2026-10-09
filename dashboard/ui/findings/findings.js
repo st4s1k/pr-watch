@@ -22,10 +22,10 @@ const findingsUi = (() => {
     return `<span class="fsettle fs-${esc(s.kind)}">${esc(s.text)}</span>${s.kind === "call" ? `<span class="fpos">review: ${
       esc(s.review)}</span><span class="fpos">${esc(threadUi.sessionName(pr))}: ${esc(s.session)}</span>` : ""}`;
   }
-  const marks = (pr, f) => {                            // the box: a finding gone to you also takes either side's fix
+  const marks = (pr, f) => {                            // the box (ui/dropdown/): a finding gone to you also takes either side's fix
     const call = (settleOf(pr, f) || {}).kind === "call";
     return [["", call ? "Your call" : "Open"], ...call ? [["pick:review", "The review's fix"], ["pick:session",
-      `${esc(threadUi.sessionName(pr))}'s fix`]] : [], ["done", "Done"], ...f.mark === "fixed locally" ? [["fixed locally",
+      `${threadUi.sessionName(pr)}'s fix`]] : [], ["done", "Done"], ...f.mark === "fixed locally" ? [["fixed locally",
       "Fixed locally"]] : [], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   };
   const top = (pr, left) => (pr.settle || {}).top || (left.length ? word(left) : "all agreed · ready to push");   // the card's first line
@@ -56,8 +56,7 @@ const findingsUi = (() => {
         ? foldUi.box("pre", "", esc(f.fix), fold) : ""}${f.fallback
         ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}
         <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">${call ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}
-          <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${marks(pr, f)
-            .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button></div>${threadUi.thread(pr.thread, f.id, when, key)}</details></div>`;
+          ${dropdown.box(dropdown.pairs(marks(pr, f)), f.mark || "", `data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding"`, "mark")}<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button></div>${threadUi.thread(pr.thread, f.id, when, key)}</details></div>`;
   }
 
   const left = pr => (pr.review.findings || []).filter(f => !f.mark).length;   // the open ones: the Open part's name counts them

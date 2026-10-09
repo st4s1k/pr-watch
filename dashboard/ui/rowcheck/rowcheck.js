@@ -40,7 +40,7 @@ const rowCheck = (() => {
   }
 
   function reads(row) {                                 // what a row holds now: its fields, its list's logins
-    return [...row.querySelectorAll("input, select, [data-dd], [data-login]")]
+    return [...row.querySelectorAll("input, [data-dd], [data-login]")]
       .map(el => el.dataset.login ?? (el.type === "checkbox" ? el.checked : el.value)).join("\n");
   }
 
@@ -65,7 +65,7 @@ const rowCheck = (() => {
     }
     if (err) { err.textContent = text; err.hidden = !text; }
     row.classList.toggle("bad", !!text);
-    row.querySelectorAll("input.bad, select.bad, [data-dd].bad").forEach(el => {
+    row.querySelectorAll("input.bad, [data-dd].bad").forEach(el => {
       if (el.closest(ROWS) === row) { el.classList.remove("bad"); el.removeAttribute("aria-invalid"); }
     });
     if (!text || !control) return;

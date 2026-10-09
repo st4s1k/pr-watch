@@ -9,16 +9,17 @@ import { PALETTES } from '../hooks/palette.ts'
 import { board, look, view } from '../hooks/state.ts'
 import type { Drawing } from '../hooks/ui/context.ts'
 import { LONG, RUNNING, SHIPPING } from './fixtures.ts'
-import { has, opened, scrollTo, stubs } from './kit.tsx'
+import { clickTitle, drawn, has, opened, scrollTo, stubs } from './kit.tsx'
 
-// Each laying out counted; as it draws, it notes what moves and that a border pulses, as the board does
+// Each laying out counted; as it draws, it notes what moves (and draws it) and that a border pulses, as the board does
 function counted() {
   const n = { drawn: 0 }
   const layOut = (d: Drawing) => () => {
     n.drawn += 1
     d.moving.push({ key: 'journey', draw: { kind: 'dot' } as never, columns: 3 })
     d.pulsing = true
-    return { type: 'Box', props: { key: 'board-' + n.drawn }, children: [] } as unknown as RenderElement
+    const journey = { type: 'Raster', props: { key: 'journey' }, children: [] }
+    return { type: 'Box', props: { key: 'board-' + n.drawn }, children: [journey] } as unknown as RenderElement
   }
   return { n, layOut }
 }
@@ -27,7 +28,7 @@ const drawingWith = (more: Partial<Drawing> = {}): Drawing => ({ el: {} as Drawi
 
 // Puts the pane's state back after each test (the test's own copy of it)
 function keeping(body: () => void) {
-  const saved = { board: { ...board }, look: { ...look }, view: { ...view, folds: { ...view.folds }, tops: { ...view.tops } } }
+  const saved = { board: { ...board }, look: { ...look }, view: { ...view, toggles: { ...view.toggles }, folds: { ...view.folds }, tops: { ...view.tops } } }
   try {
     forgetLaid()
     board.data = RUNNING
@@ -65,7 +66,8 @@ test('each part of what the board is drawn from lays it out again, then keeps it
   const changes: [string, () => void][] = [
     ['the read', () => { board.data = { ...RUNNING } }],
     ['why it failed', () => { board.problem = 'Could not read' }],
-    ['a fold', () => { view.folds.errors = true }],
+    ['a fold', () => { view.folds.errors = false }],
+    ['a card a button opened', () => { view.toggles.log = true }],
     ['a list\'s first row', () => { view.tops.queue = 2 }],
     ['the list selected', () => { view.selected = 'bugs' }],
     ['a pick', () => { view.picks = { ...view.picks, queue: '8' } }],
@@ -93,11 +95,11 @@ test('the sessions opened while the pane is scrolled show at once, and stay open
   stubs(on, [RUNNING])
   const ui = await opened($, 140)
   await scrollTo(ui, 12)
-  await ui.press({ key: 'show' })
-  expect((await ui.find({ type: 'Button', key: 'show' }))?.props.label).toBe('Hide')
+  await clickTitle(ui, 'sessions')
+  expect([await drawn(ui, 'ses-h'), !!(await ui.find({ key: 'end-99104' }))]).toEqual([expect.stringMatching(/^▾ SESSIONS/), true])
   for (const offset of [30, 4, 0]) {
     await scrollTo(ui, offset)
-    expect([offset, (await ui.find({ type: 'Button', key: 'show' }))?.props.label]).toEqual([offset, 'Hide'])
+    expect([offset, !!(await ui.find({ key: 'end-99104' }))]).toEqual([offset, true])
   }
 })
 

@@ -1,4 +1,4 @@
-// The runner's log, behind Log: newest first, each line's time apart, green what went well, amber what went wrong
+// The runner's log, opened by Sessions' Log: newest first, each line's time apart, green what went well, amber what went wrong
 import type { BoardData } from '../model.ts'
 import { cut, pad } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -12,8 +12,7 @@ const WARN =
 export function Log({ data: d, width }: { data: BoardData; width: number }) {
   const iw = inside(width)
   return (
-    <BoardCard key="log" width={width}>
-      <Eyebrow key="log-h" width={iw} title="Runner log" extra="newest first · queue.log" />
+    <BoardCard key="log" width={width} head={<Eyebrow key="log-h" width={iw} title="Runner log" extra="newest first · queue.log" fold="log" />}>
       {(d.log || []).map((l, i) => {
         const when = (l.match(/^((?:yesterday |[A-Z][a-z]{2} |\d+ \S+ )?\d\d:\d\d) /) || ['', ''])[1] || ''
         const text = l.slice(when ? when.length + 1 : 0)

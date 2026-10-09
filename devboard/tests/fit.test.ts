@@ -27,9 +27,9 @@ test('wide: Released under Usage fills down to the bottom of the left column, it
   expect(h('released')).toBe(3 + 2 * rows)                           // as tall as what it shows
   expect(h('main') - h('side')).toBeLessThan(2)                     // ends level, or a line short of a release
   expect(drawnRows(b).released).toBe(rows)                         // what the scroll moves by
-  expect(said(must(b, 'released-h'))).toBe('RELEASED  1–' + rows + ' of 40')   // beside its dropdown and ▲ ▼: where it is, alone
+  expect(said(must(b, 'released-h'))).toBe('▾ RELEASED  1–' + rows + ' of 40')   // beside its dropdown and ▲ ▼: where it is, alone
   const wider = board(FILLED, 160)
-  expect(said(must(wider, 'released-h'))).toBe('RELEASED  1 new · 1–' + rowsOf(wider) + ' of 40')   // the short words where the long do not fit
+  expect(said(must(wider, 'released-h'))).toBe('▾ RELEASED  1 new · 1–' + rowsOf(wider) + ' of 40')   // the short words where the long do not fit
 })
 
 test('wide: a side column taller than the left shows 3; fewer releases than room, only those', () => {
@@ -45,7 +45,7 @@ test('wide: a side column taller than the left shows 3; fewer releases than room
 test('narrow: Released shows 3 in the one column, as before', () => {
   const b = board(FILLED, 95)
   expect([rowsOf(b), drawnRows(b).released]).toEqual([3, 3])
-  expect(said(must(b, 'released-h'))).toMatch(/^RELEASED  1 new since you last looked · 1–3 of 40/)
+  expect(said(must(b, 'released-h'))).toMatch(/^▾ RELEASED  1 new since you last looked · 1–3 of 40/)
 })
 
 test('its ▲ ▼ and keys move it by the rows it shows, and stop at its end', async ($, on) => {

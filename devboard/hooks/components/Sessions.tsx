@@ -1,18 +1,15 @@
-// Sessions, behind Show: the runners' own Claude sessions (End on each, after a question) and your pr-watch
-// sessions, busy first; the installed PR Watch's own sessions are no development and are not here. Its title line
-// holds Show and Log
+// Sessions, folded to its title line at first (a click on it opens it: folds.ts): the runners' own Claude sessions
+// (End on each, after a question) and your pr-watch sessions, busy first; the installed PR Watch's own sessions are no
+// development and are not here. Its title line holds Log, which opens and closes the runner's log under it
 import type { BoardData, OtherSession, RunnerSession } from '../model.ts'
 import { span, type Seg } from '../text.ts'
-import { Eyebrow, inside } from '../ui/Card.tsx'
+import { Eyebrow, inside, shut } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
 import { Line, type Press } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { busyDot } from '../ui/segs.ts'
 
-type SessionsProps = {
-  data: BoardData; width: number; wide: boolean; open: boolean; logOpen: boolean
-  onShow: () => void; onLog: () => void; onEnd: (s: RunnerSession) => void
-}
+type SessionsProps = { data: BoardData; width: number; wide: boolean; onLog: () => void; onEnd: (s: RunnerSession) => void }
 type Row = { name: string; state: string; minutes?: number; detail?: string; folder?: string }
 
 // One session: its dot (a busy one pulses), its name, its state and age; under it what it waits for, else its folder
@@ -43,15 +40,15 @@ function runnerRows(s: RunnerSession, w: number, onEnd: SessionsProps['onEnd']) 
     folder: s.cost != null ? s.cost.toFixed(2) + ' M units so far' : '' }, true, [{ key: 'end-' + s.pid, label: 'End', onPress: () => onEnd(s) }])
 }
 
-export function Sessions({ data: d, width, wide, open, logOpen, onShow, onLog, onEnd }: SessionsProps) {
+export function Sessions({ data: d, width, wide, onLog, onEnd }: SessionsProps) {
   const iw = inside(width)
   const s = d.sessions || { runner: [], other: [] }
   const count = (state: string) => s.other.filter((o) => o.state === state).length
   const rest = s.other.length - count('busy') - count('idle')
   const head = <Eyebrow key="ses-h" width={iw} title="Sessions"
     extra={count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') + ' · runner ' + s.runner.length}
-    buttons={[{ key: 'show', label: open ? 'Hide' : 'Show', onPress: onShow }, { key: 'log', label: logOpen ? 'Hide log' : 'Log', onPress: onLog }]} />
-  if (!open) return <BoardCard key="sessions" width={width}>{head}</BoardCard>
+    buttons={[{ key: 'log', label: 'Log', onPress: onLog }]} fold="sessions" />
+  if (shut('sessions')) return <BoardCard key="sessions" width={width} head={head} />
   const { Box } = drawing().el
   const gw = wide ? Math.floor((iw - 2) / 2) : iw
   const others = [...s.other].sort((a: OtherSession, b: OtherSession) => (ORDER[a.state] ?? 1) - (ORDER[b.state] ?? 1) || a.minutes - b.minutes)
@@ -59,8 +56,7 @@ export function Sessions({ data: d, width, wide, open, logOpen, onShow, onLog, o
   const idle = d.testing ? 'The suite runs without a Claude session.' : d.tests_job && d.tests_job.state === 'running'
     ? 'The tests job runs without a Claude session.' : 'No runner session now.'
   return (
-    <BoardCard key="sessions" width={width}>
-      {head}
+    <BoardCard key="sessions" width={width} head={head}>
       <Box key="groups" flexDirection={wide ? 'row' : 'column'} columnGap={wide ? 2 : undefined}>
         <Group key="g-runner" width={gw} title="Runners" count={s.runner.length} empty={idle} rows={s.runner.flatMap((r) => runnerRows(r, gw, onEnd))} />
         <Group key="g-yours" width={gw} title="Your pr-watch sessions" count={s.other.length} empty="None open." rows={[

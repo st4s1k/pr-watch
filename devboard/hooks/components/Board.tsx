@@ -9,11 +9,12 @@
 // above bugs queue"). Under them Watch across the full width (both open: side by side); then Waiting ("Waiting on the
 // side") alone across the full width, then Sessions and the log, and at the very bottom the tools in one fold.
 // Narrower, one column: the same two lanes (each Watch under its In flight card), then the Tests job, Usage, Released
-// and Waiting. Every line fits its width (cut with …, never wrapped).
+// and Waiting. Every line fits its width (cut with …, never wrapped). A click on a card's title line folds the card
+// to that line (folds.ts; the drawing's folds, ui/context.ts).
 import type { Chart } from '../dayview.ts'
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey, Picks } from '../lists.ts'
-import type { Fold } from '../state.ts'
+import type { Toggle } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
 import { roomOf } from '../dayroom.ts'
@@ -39,10 +40,10 @@ import { Watch } from './Watch.tsx'
 
 export const WIDE = 110
 
-// Which folds are open, each list's first row, the list a click selected, how many items each list card shows, the
-// Usage card's chart (the week or the day), the notifications kept, Claude Code's own model list (/config's model row),
-// for the runners' model dropdowns, and the version the board just updated to
-export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
+// What its buttons opened (the log, each Watch card), each list's first row, the list a click selected, how many items
+// each list card shows, the Usage card's chart (the week or the day), the notifications kept, Claude Code's own model
+// list (/config's model row), for the runners' model dropdowns, and the version the board just updated to
+export type BoardView = { toggles: Record<Toggle, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
   chart: Chart; models: string[]; updated?: string }
 
 // What the board's buttons do
@@ -50,7 +51,7 @@ export type BoardActions = {
   pause: () => void                       // the top line's Pause and each In flight card's (switches.ts runs it)
   stop: () => void                        // asks how first (switches.ts)
   start: () => void
-  toggle: (fold: Fold) => void
+  toggle: (what: Toggle) => void          // Sessions' Log, each In flight card's Watch
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
@@ -75,15 +76,15 @@ const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.
 
 // A lane in its place, `width` wide: its In flight card, its Watch under it when narrow, its queue
 function placed(l: LaneDef, p: Parts, width: number, wide: boolean) {
-  const fold = l.watch?.fold
-  return lane({ lane: l, data: p.data, width, wide, watching: !!fold && p.view.folds[fold], onWatch: () => fold && p.on.toggle(fold),
+  const watch = l.watch?.toggle
+  return lane({ lane: l, data: p.data, width, wide, watching: !!watch && p.view.toggles[watch], onWatch: () => watch && p.on.toggle(watch),
     onPause: p.on.pause, list: list(l.queue.list, p), watchHere: !wide })
 }
 
 // The Watch cards open: wide, across the full width, both side by side
 function watchRow({ data: d, width: cols, view }: Parts) {
   const sessions = d.sessions?.runner || []
-  const open = MAIN_LANES.flatMap((l) => (l.watch && view.folds[l.watch.fold] ? [l.watch.lane] : []))
+  const open = MAIN_LANES.flatMap((l) => (l.watch && view.toggles[l.watch.toggle] ? [l.watch.lane] : []))
   if (open.length < 2) return open.map((w) => <Watch sessions={sessions} lane={w} width={cols} />)
   const half = Math.floor((cols - 1) / 2)
   return [<Beside key="row-watch" gap={1}>
@@ -135,15 +136,12 @@ export function Board(p: BoardProps) {
       <SessionSettings data={d} width={cols} models={view.models} onSet={on.setting} />
       <Banner data={d} width={cols} />
       <Stuck rows={d.stuck || []} width={cols} />
-      <Notifications notes={view.notes} width={cols} open={view.folds.notify} onFold={() => on.toggle('notify')} onDismiss={on.dismiss} />
-      <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} open={view.folds.errors} onFold={() => on.toggle('errors')}
-        onClear={on.clearError} />
+      <Notifications notes={view.notes} width={cols} onDismiss={on.dismiss} />
+      <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} onClear={on.clearError} />
       {wide ? wideRows(parts) : narrowColumn(parts)}
-      <Sessions data={d} width={cols} wide={wide} open={view.folds.sessions} logOpen={view.folds.log}
-        onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />
-      {view.folds.log ? <Log data={d} width={cols} /> : null}
-      <ToolsFold data={d} width={cols} open={view.folds.tools} onFold={() => on.toggle('tools')} updated={view.updated}
-        lane={(l, width) => placed(l, parts, width, wide)} done={list('done', parts)} />
+      <Sessions data={d} width={cols} wide={wide} onLog={() => on.toggle('log')} onEnd={on.end} />
+      {view.toggles.log ? <Log data={d} width={cols} /> : null}
+      <ToolsFold data={d} width={cols} updated={view.updated} lane={(l, width) => placed(l, parts, width, wide)} done={list('done', parts)} />
     </Stack>
   )
 }

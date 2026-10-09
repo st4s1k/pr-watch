@@ -8,8 +8,8 @@ import type { BoardData, Flight, Tone } from './model.ts'
 import { releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
 import type { PauseLane } from './reader/watchlanes.ts'
-import type { Fold } from './state.ts'
 import { buildWait, lockSaid, NOTHING } from './runnerwait.ts'
+import type { Toggle } from './state.ts'
 import { pad, type Seg, type TextSeg } from './text.ts'
 import { BUILD_STAGES, TOOLS_STAGES, type StageDef } from './stages.ts'
 import { startWith } from './ui/segs.ts'
@@ -37,7 +37,7 @@ export type LaneDef = {
   read: (d: BoardData) => LaneState | null        // null: not read yet
   edge: (d: BoardData) => FlightEdge
   pause: PauseLane                                // its own Pause (switches.ts)
-  watch?: { fold: Fold; lane: '' | 'bugs' }       // its Watch card's fold, and whose sessions it shows; none: no Watch
+  watch?: { toggle: Toggle; lane: '' | 'bugs' }   // what opens its Watch card, and whose sessions it shows; none: no Watch
   queue: { list: QueueKey; title: string; empty: string }
 }
 
@@ -49,7 +49,7 @@ export const BUILD_LANE: LaneDef = {
       { t: ' · ' + last.when, d: true }] }] : [])]
     return { flight: d.flight || null, idle, unstuck: d.runner.unstuck, web: d.web }
   },
-  edge: runnerEdge, pause: 'queue', watch: { fold: 'watch', lane: '' },
+  edge: runnerEdge, pause: 'queue', watch: { toggle: 'watch', lane: '' },
   queue: { list: 'queue', title: 'Queue', empty: 'The queue is empty.' },
 }
 
@@ -90,7 +90,7 @@ function readBugs(d: BoardData): LaneState | null {
 
 export const BUGS_LANE: LaneDef = {
   title: 'Bugs in flight', keys: { card: 'bug-flight', short: 'bf', stage: 'bug-', journey: 'journey-bugs' }, stages: BUILD_STAGES,
-  noun: 'bug', read: readBugs, edge: bugEdge, pause: 'bugs', watch: { fold: 'watchBugs', lane: 'bugs' },
+  noun: 'bug', read: readBugs, edge: bugEdge, pause: 'bugs', watch: { toggle: 'watchBugs', lane: 'bugs' },
   queue: { list: 'bugs', title: 'Bugs', empty: 'No bugs queued.' },
 }
 

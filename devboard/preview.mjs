@@ -28,16 +28,18 @@ const suite = flag('suite')
 function drawPane(data) {
   const here = dirname(fileURLToPath(import.meta.url))
   const copy = mkdtempSync(join(tmpdir(), 'devboard-preview-'))
-  const presses = flags.map((f) => ({ sessions: 'show', log: 'log', errors: 'e-fold', watch: 'watch', watchbugs: 'watch-bugs', tools: 'tools-fold-b' })[f]).filter(Boolean)   // the folds to open
+  const presses = flags.map((f) => ({ log: 'log', watch: 'watch', watchbugs: 'watch-bugs' })[f]).filter(Boolean)   // the cards their buttons open
+  const titles = flags.map((f) => ({ sessions: 'sessions', errors: 'errors', tools: 'devtools-title' })[f]).filter(Boolean)   // the folds to open
   try {
     for (const part of ['.claude-plugin/plugin.json', 'hooks', 'types', 'tests/kit.tsx']) cpSync(join(here, part), join(copy, part), { recursive: true })
     mkdirSync(join(copy, 'tests'), { recursive: true })
     writeFileSync(join(copy, 'tests', 'preview.test.ts'), `import { test } from 'claude-code/testing'
-import { click, opened, pane, stubs } from './kit.tsx'
+import { click, clickTitle, opened, pane, stubs } from './kit.tsx'
 test('preview', async ($, on) => {
   const { calls } = stubs(on, [${JSON.stringify(data)}] as never, { suite: ${suite ? JSON.stringify(readFileSync(suite, 'utf8')) : 'undefined'} })
   const ui = await opened($, ${W + 4})
   for (const key of ${JSON.stringify(presses)}) await ui.press({ key })
+  for (const key of ${JSON.stringify(titles)}) await clickTitle(ui, key)
   if (${JSON.stringify(flag('select'))}) await click(ui, ${JSON.stringify(flag('select'))})
   const gate = (await ui.find({ key: 'gate-box' })) ? await ui.drawn({ in: 'gate-box' }) : null
   if (${JSON.stringify(!!suite)}) {

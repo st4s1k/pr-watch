@@ -170,7 +170,7 @@ const WEEK_BAR = '─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─'.repe
 
 test('the card: the 5-hour window, then the week in the same shape, the grey lines under it led by their marks', () => {
   expect(lines(DRAWN, 117)).toEqual([
-    'USAGE',
+    '▾ USAGE',
     '',
     '5-hour window   44 % · resets 01:49',
     '─'.repeat(35),
@@ -204,7 +204,7 @@ test('the card with the gate off: "builds never pause" after the box, no pause m
 })
 
 test('a narrow card drops each line\'s last parts and never wraps; the box stays', () => {
-  expect(lines(DRAWN, 110)).toEqual(['USAGE', '', '5-hour window   44 %', '─'.repeat(33), '', 'Week            44 % · 16 % ahead',
+  expect(lines(DRAWN, 110)).toEqual(['▾ USAGE', '', '5-hour window   44 %', '─'.repeat(33), '', 'Week            44 % · 16 % ahead',
     expect.any(String), '', '┃ calendar 28 %', '', '┇ pause 53 % · ' + BOX, 'no pause from Sun 19:59'])
   expect(lines({ ...DRAWN, estimated: true }, 110).slice(2, 6)).toEqual(['5-hour window ≈ 44 %', '─'.repeat(33),
     '',

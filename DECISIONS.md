@@ -781,10 +781,15 @@ shipped is in `CHANGELOG.md`.
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder your session sits in (one pr-watch told
   on that branch, newest first, else the repo's folder), only a clone of that repo on the PR's branch with that
-  head, with no optional locks (nothing written, not even the index). One pr-watch command on the review's list, not
-  `git -C` rules: the list is fixed when the session starts, the folder may be told after. It keeps the diff's patch
-  id (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding "fixed locally"
-  (done comes with the push), and a new finding goes only on a line that work changed (`localreview.py add`). Nothing
+  head, with no optional locks (nothing written, not even the index). A clone with another branch checked out counts
+  when its copy of the PR's branch moved off that head, on top of it or amended there (its reflog shows it sat at
+  that head): its commits are read (`git diff <head> refs/heads/<branch>`). A copy behind that head, or an older copy
+  that never sat there, is not the work, checked out or not. A folder whose branch moved comes before one still at the
+  head, and "no change" names each folder looked at and where its branch sits. One pr-watch command on the review's
+  list, not `git -C` rules: the list is fixed when the session starts, the folder may be told after. It keeps the
+  diff's patch id (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding
+  "fixed locally" (done comes with the push), and a new finding goes only on a line that work changed
+  (`localreview.py add`). Nothing
   left open: the review says "ready to push", the card says "all agreed · ready to push" (amber: it needs your push; with Auto-push on, "all agreed · your
   session pushes it": "Auto-fix pushes once everything is settled", above). A push
   whose change over the reviewed head has that patch id, with each open finding answered by the review after that
@@ -798,6 +803,8 @@ shipped is in `CHANGELOG.md`.
   is, so that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied".
   2026-10-07, a PR of the maintainer's: the review read the fix for f1 but never marked it; the push of that work was
   carried over with no pass and f1 stayed open at its old line, and its summary said "same patch" of a changed one.
+  2026-10-08: a session amended its fix on the PR's branch in its clone, then checked out another branch; the read
+  skipped that clone, read PR Watch's own checkout at the head and said "no change".
 - **Send to my session on a My PRs finding tells the PR's ticket's session; a finding told has an owner and a
   clock.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
   by id, in the words of Copy as prompt, with the commands that answer them, go to the PR's ticket's session (the

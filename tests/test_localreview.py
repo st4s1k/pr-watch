@@ -190,6 +190,81 @@ class ReadsTheLocalWork(Base):
                          "exactly that change needs no new review")
 
 
+class ReadsTheBranchNotCheckedOut(Base):
+    """Seen 2026-10-08: your session amended its fix on the PR's branch in your clone, then checked out another branch;
+    the read dropped that clone and read PR Watch's own checkout, still at the head reviewed: "no change"."""
+
+    def setUp(self):
+        super().setUp()
+        self.dev = os.path.join(self.tmp, "dev-api-199")  # a clean checkout at the head reviewed, as pr-watch's own
+        git(self.tmp, "clone", "-q", "-b", "feature/retry", self.clone, self.dev)
+        git(self.dev, "remote", "set-url", "origin", "https://github.com/acme/api.git")
+        state = self.config["state_dir"]
+        thread.seen_in(state, "api", 199, self.clone)
+        thread.seen_in(state, "api", 199, self.dev)       # newest first: the clean one is looked at first
+
+    def test_the_amended_branch_in_a_clone_on_another_branch_is_read_before_a_clean_checkout(self):
+        self.fix_locally()
+        git(self.clone, "commit", "-q", "--amend", "--no-edit")
+        amended = git(self.clone, "rev-parse", "HEAD")
+        git(self.clone, "checkout", "-q", "-b", "feature/other", "main")
+        before = self.state_of_the_folder()
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.state_of_the_folder(), before, "a read writes nothing in your folder")
+        self.assertIn(f"the local work in {os.path.realpath(self.clone)} (branch feature/retry) against "
+                      f"{self.head[:7]}", text)
+        self.assertIn("feature/retry is not checked out there: only its commits are read", text)
+        self.assertIn(f"diff (git diff {self.head[:7]} refs/heads/feature/retry):", text)
+        self.assertIn("+for _ in range(3): retry()", text)
+        self.assertIn("lines changed: src/db.py 4-5; src/retry.py 42", text)
+        local = self.record()["local"]
+        pushed = localreview.git(self.clone, *localreview.DIFF, self.head, amended)[1]
+        self.assertEqual((local["folder"], local["patch"]),
+                         (os.path.realpath(self.clone), localreview.patch_id(self.clone, pushed)),
+                         "the patch id of the amended commit: its push needs no new review")
+        self.assertTrue(local["patch"])
+
+    def test_only_a_clean_checkout_at_the_head_says_no_change_and_names_each_folder(self):
+        git(self.clone, "checkout", "-q", "main")
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn(f"no change against the head reviewed: nothing to mark fixed locally. Looked at: "
+                      f"{os.path.realpath(self.dev)} is on feature/retry at {self.head[:7]}, the head reviewed; "
+                      f"{os.path.realpath(self.clone)} is on main, not on the PR's feature/retry; its feature/retry "
+                      f"is at {self.head[:7]}, the head reviewed", text)
+        self.assertEqual(self.record()["local"]["folder"], os.path.realpath(self.dev))
+
+    def test_an_older_copy_of_the_branch_that_never_sat_at_the_head_is_not_the_work(self):
+        git(self.clone, "checkout", "-q", "main")         # the head reviewed was amended in another clone: here the
+        git(self.clone, "branch", "-q", "-D", "feature/retry")   # branch holds the copy before, its reflog no head
+        git(self.clone, "checkout", "-q", "-b", "feature/retry", "main")
+        self.write("src/retry.py", RETRY.replace("retry line 42\n", "while retry(): pass\n"))
+        git(self.clone, "commit", "-q", "-am", "the PR, before its amend")
+        older = git(self.clone, "rev-parse", "HEAD")
+        for checked in ("main", "feature/retry"):        # not checked out, then checked out: neither is read
+            with self.subTest(checked=checked):
+                git(self.clone, "checkout", "-q", checked)
+                code, text = localreview.read(self.config, "api", 199)
+                self.assertEqual(code, 0, text)
+                self.assertIn(f"no change against the head reviewed: nothing to mark fixed locally. Looked at: "
+                              f"{os.path.realpath(self.dev)} is on feature/retry at {self.head[:7]}, the head reviewed",
+                              text)
+                self.assertIn(f"its feature/retry is at {older[:7]}, an older copy" if checked == "main" else
+                              f"is on feature/retry at {older[:7]}, an older copy", text)
+                self.assertEqual(self.record()["local"]["folder"], os.path.realpath(self.dev))
+
+    def test_a_prs_branch_behind_the_head_reviewed_is_not_the_work(self):
+        shutil.rmtree(self.dev)
+        git(self.clone, "checkout", "-q", "main")
+        git(self.clone, "branch", "-q", "-f", "feature/retry", "main")   # an old copy of the branch, never pulled
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 1, text)
+        base = git(self.clone, "rev-parse", "main")
+        self.assertIn(f"its feature/retry is at {base[:7]}, behind the head reviewed", text)
+        self.assertNotIn("local", self.record())
+
+
 class ThePush(Base):
 
     def setUp(self):

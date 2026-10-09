@@ -32,32 +32,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    heading and its top border fold and open; heading buttons and lower rows do not fold; a heading whose border is
    scrolled away still folds; folds come back after a reload. In tmux one wheel tick moved the pane 2 rows.
 
-2. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
-   Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
-   pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
-   and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
-   to Monday, from a new `usage.py --series`. Elsewhere the board stays as it is, never an empty picture box.
-   Spec: specs/board-ghostty.md (picture specs/board-ghostty.png).
-   Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that we use
-   ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
-   other terminal apps" (answer: they keep today's look).
 
-3. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
-   The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
-   week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
-   session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
-   sessions (builds, fix and rebase sessions, their agents; usage/buildcost.py's way: each session's transcript and
-   its agents', never queue.log's "M units since"), in % of the week as the Usage card counts it (usage.py's
-   calibration, ≈ when estimated): "● runner: running · ≈ 31 %   ● bug runner: building · ≈ 9 %   ● tools runner:
-   building · ≈ 4 %"; then "others ≈ 6 %" (doctors, errors triage, the tests job's sessions), so the four add up to
-   what the runners used of the week's total. Each In flight card says its build's own cost so far in the same %
-   ("this build ≈ 2.1 %, usual ≈ 0.8 %") instead of M units. Which lane a session belongs to comes from its own
-   record (sessions/<stamp>-build.txt.how or the queue.log line naming its answer file); read with the board's 5 s
-   read, the sums kept per session so a read costs no more as the week grows. Tests: the shares from fixed
-   transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
-   Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
-
-4. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
+2. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
    The maintainer, 2026-10-10: "I'd color the queued items with yellow that might not make it into the current claude
    session limits based on estimated build time, do we have such estimates?", then "or just fading them, idk", then
    "yes" to fading with a divider. Today the board has one build time (the middle of the last 10 builds, all sizes) and
@@ -73,6 +49,41 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Each item's ≈ % in its hover where the surface has one. Tests: the estimate by size and kind and its fallbacks,
    the round-robin sum over three lanes, both lines, none when all fit, the gate's line.
    Confirmed: the maintainer, 2026-10-10: "yes" to the faded items under a dim divider (shown as text in the session).
+   Part 1 built by hand 2026-10-10 (b2a0511, the week at 95 %; the maintainer: "go" to a slim one without tests): the
+   build Queue only, one usual cost for every item (data.usual_build), the item being built counted by what it spent
+   (past the usual, a quarter more), the week's line only (devboard/hooks/forecast.ts). Left for this item: the cost by
+   size and kind, the 5-hour window's line, the Bugs and Tools queues and the three runners in turn, the gate's line,
+   each item's ≈ % in its hover, and the tests named above.
+   Pinned: right after "A click on any dev board card's header folds the card; no more Show and Hide buttons." (the
+   maintainer, 2026-10-10: "make sure the queue knows to finish it when the limit resets": first once the week resets,
+   Mon 12 08:00)
+
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+   Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
+   pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
+   and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
+   to Monday, from a new `usage.py --series`. Elsewhere the board stays as it is, never an empty picture box.
+   Spec: specs/board-ghostty.md (picture specs/board-ghostty.png).
+   Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that we use
+   ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
+   other terminal apps" (answer: they keep today's look).
+
+
+4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+   The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
+   week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
+   session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
+   sessions (builds, fix and rebase sessions, their agents; usage/buildcost.py's way: each session's transcript and
+   its agents', never queue.log's "M units since"), in % of the week as the Usage card counts it (usage.py's
+   calibration, ≈ when estimated): "● runner: running · ≈ 31 %   ● bug runner: building · ≈ 9 %   ● tools runner:
+   building · ≈ 4 %"; then "others ≈ 6 %" (doctors, errors triage, the tests job's sessions), so the four add up to
+   what the runners used of the week's total. Each In flight card says its build's own cost so far in the same %
+   ("this build ≈ 2.1 %, usual ≈ 0.8 %") instead of M units. Which lane a session belongs to comes from its own
+   record (sessions/<stamp>-build.txt.how or the queue.log line naming its answer file); read with the board's 5 s
+   read, the sums kept per session so a read costs no more as the week grows. Tests: the shares from fixed
+   transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
+   Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
+
 
 ## Waiting for the maintainer
 

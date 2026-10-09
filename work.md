@@ -50,6 +50,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    survive a reload; no Show or Hide label is left.
    Confirmed: the maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card
    and collapse it".
+   The ticket board does the same in its 0.30.0 (ticket-board-cc, 2026-10-09: every card's heading folds, kept in
+   the mod's $.store; told by the pr-watch session on the maintainer's "tell it to the ticketboard session as well").
 
 4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
    *(M · feature)* Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no

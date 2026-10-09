@@ -21,9 +21,7 @@
 Waiting for the maintainer (asked, pictures open):
 - (Answered 2026-10-10: Manual's status becomes "OK · 14 h ago", queued; the per-finding Send to another session
   goes, queued; the Everyone note, queued.)
-- Main's CI after Pulse goes: the red "main red since 14:02 · <check>" line under the repo on the Repos list?
-  Picture mockups/repos-mainci/repos-mainci.png. The drop-pulse item (PR Watch queue) already says so; change it if
-  the maintainer picks another place.
+- (Answered 2026-10-10: main's CI as the red line on the Repos list: "yes looks ok".)
 - API-3937 (trading #195–#197): its Auto-fix session ended; the cards ask for the next session. Tell the maintainer to
   pick API-023-trading (the live one: pid 48681; the other of that name is a dead IntelliJ tab until 0.31's rule ships
   in PR Watch). API-023 is API-3937's title number, not an old name (the ticket board names sessions so).

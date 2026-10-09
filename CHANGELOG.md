@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.142.0 · 2026-10-09
 
 ### Start on a ticket, part 1: the pr-implement skill and the commands it reports with
 - **Added** Nothing changes on the page yet. A new skill, `pr-implement`, installs with the others. It holds PR

@@ -1,6 +1,8 @@
 /* the dropdown (ui/dropdown/dropdown.js): look A's menu, as the page's .menu: flat, its edge only, the lit row grey;
    as wide as its widest choice, at most the window; about 10 rows (32 px each), then it scrolls. Over the sheets and
-   the toast (30 to 40), under the "?" tip (60) */
+   the toast (30 to 40), under the "?" tip (60). A box: the system's select as it looked here (its edge, the page's
+   fill, a field's padding), the chevron drawn at its right, red while its value breaks its rule; a place sets its size
+   with --dd-py, --dd-px, --dd-size and --dd-r, in any layer (a card's moves and a finding's mark have their own) */
 @layer components {
   .dd-host { position: fixed; z-index: 50; }
   .dd { --dd-tall: 334px; box-sizing: border-box; width: max-content; min-width: 120px; max-width: calc(100vw - 16px);
@@ -10,6 +12,19 @@
   .dd [role=option] { padding: 7px 8px; border-radius: 9px; overflow-wrap: anywhere; }   /* wraps only once the window caps it */
   .dd [role=option].at { background: var(--grey-bg); }
   .dd [role=option].now { color: var(--hl); font-weight: 650; }
+  .dd [role=option].off { color: var(--muted); font-style: italic; font-weight: 450; }
   .dd-none { padding: 7px 8px; color: var(--muted); font-style: italic; white-space: nowrap; }
   .dd-frame { display: inline-block; vertical-align: top; }
+  button.ddbox { position: relative; padding: var(--dd-py, 6px) calc(var(--dd-px, 9px) + 16px) var(--dd-py, 6px) var(--dd-px, 9px);
+    border: 1px solid var(--line); border-radius: var(--dd-r, 8px); background: var(--bg); color: var(--text); font: inherit;
+    font-size: var(--dd-size, inherit); line-height: normal; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: none; }
+  button.ddbox::after { content: ""; position: absolute; right: var(--dd-px, 9px); top: 50%; width: 5px; height: 5px;
+    border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-75%) rotate(45deg); }   /* ⌄ */
+  button.ddbox:hover { background: var(--bg); }
+  button.ddbox:active { transform: none; }
+  button.ddbox.plain, button.ddbox.mark { background: none; }   /* a card's moves, a finding's mark: on the card's surface */
+  button.ddbox.plain { --dd-py: 3px; --dd-px: 6px; --dd-size: 12.5px; --dd-r: 7px; }
+  button.ddbox.mark { --dd-py: 1px; --dd-px: 6px; --dd-size: 12px; --dd-r: 7px; }
+  button.ddbox[aria-invalid=true] { border-color: var(--red); }
+  button.ddbox[aria-invalid=true]:focus-visible { outline-color: var(--red); }
 }

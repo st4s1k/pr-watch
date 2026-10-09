@@ -691,7 +691,7 @@ class Pages(unittest.TestCase):
                  "Object.assign({}, pr.review, {findings: f, carried: {from: '2'.repeat(40), local: true}})});"
                  " d.innerHTML = mineCard(p); return [d.querySelector('.state').textContent,"
                  " d.querySelector('.mfacts').textContent, d.querySelector('.pushhint').textContent,"
-                 " d.querySelector('.finding select').value]; })()")
+                 " d.querySelector('.finding [data-mark]').value]; })()")
         self.assertEqual(page.js(local), ["all agreed · ready to push", "reviewed at 1990000: 3 findings, 0 open, 2 fixed "
                                           "locally · since 1111111: 1 fixed, 1 new · reviewed before the push",
                                           "A push of what the review read locally needs no new review.", "fixed locally"],
@@ -707,7 +707,7 @@ class Pages(unittest.TestCase):
                          ["Open 2", ["The finding and its fix", "The finding and its fix", "The finding"]],
                          "the part's name, \"Open\" and the count; each finding's blue › says what it opens to")
         self.assertEqual(page.js("[...document.querySelectorAll('.finding')].map(f => [f.classList.contains('marked'),"
-                                 " !!f.querySelector('.fnew'), f.querySelector('select').value])"),
+                                 " !!f.querySelector('.fnew'), f.querySelector('[data-mark]').value])"),
                          [[False, False, ""], [False, True, ""], [True, False, "not relevant"]])
         self.assertIn("Fixed since 1111111: 1", page.js("document.querySelector('.mpart[data-part=review] .freview > details.fixedlist').textContent"))
         self.assertEqual(page.js("document.querySelectorAll('.minecard [data-revmine]').length"), 0, "its head is reviewed")
@@ -801,7 +801,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js(edited).endswith(" · title or description edited since the review of 1990000: Review now reviews it again"),
                         page.js(edited))
         page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
-                "(document.querySelector('select[data-id=\"f2\"]')); 0")
+                "(document.querySelector('[data-mark][data-id=\"f2\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")
         self.assertEqual(page.wait("(e => e && e.textContent)(document.querySelector('.minecard .pushhint'))"),
                          hint(page.js("state.background.active")), "one left: the same line")
@@ -809,7 +809,7 @@ class Pages(unittest.TestCase):
             self.assertEqual([f["mark"] for f in json.load(saved)["findings"]], ["done", "", "not relevant"])
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "f3 still open")
         page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
-                "(document.querySelector('select[data-id=\"f3\"]')); 0")
+                "(document.querySelector('[data-mark][data-id=\"f3\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f3 marked done'")
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs", "no badge when none is open")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .pushhint').length"), 0, "no hint when none is open")
@@ -3771,6 +3771,10 @@ class Pages(unittest.TestCase):
         page.js(f"(box => {{ box.checked = false; box.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})({web})")
         self.assertEqual(page.js("document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/web\"]').value"), "off",
                          "and the switch its word")
+        page.js("(s => { s.value = 'comments'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
+                "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
+        self.assertEqual(page.js("[$('f_review_level').value, $('f_review_level').textContent]"), ["comments", "Comments only"],
+                         "Everyone's answer is what a review may do in Reviews, and its box shows it")
         page.js("(s => { s.value = 'ask'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
                 "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
         self.assertFalse(page.js("document.getElementById('f_auto_review_enabled').checked"),
@@ -4118,16 +4122,16 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_auto_review_models_full_model')")
         rows = page.js("[...document.querySelectorAll('#modelField .mrow')].map(r => [r.querySelector('.name').textContent,"
-                       " ...[...r.querySelectorAll('select')].map(s => s.value)])")
+                       " ...[...r.querySelectorAll('[data-dd]')].map(s => s.value)])")
         self.assertEqual(rows, [["Full review of others' PRs", "opus", "default"], ["Recheck of others' PRs", "opus", "default"],
                                 ["Your first private review", "opus", "default"], ["Your private recheck", "sonnet", "default"],
                                 ["Description-only pass", "opus", "default"], ["Conflict pass", "gpt", "default"],
                                 ["Failing-check pass", "opus", "default"], ["Answering your session", "opus", "default"]])
-        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_model option')].map(o => o.value + '=' + o.textContent)"),
+        self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_model')).map(o => o.value + '=' + o.label)"),
                          ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_effort option')].map(o => o.textContent)"),
+        self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_effort')).map(o => o.label)"),
                          ["Default (high)", "Low", "Medium", "High", "Extra high", "Max"])
-        self.assertEqual(page.js("document.querySelector('#f_review_level option').textContent"), "Default (Full review)",
+        self.assertEqual(page.js("dropdown.choices($('f_review_level'))[0].label"), "Default (Full review)",
                          "a list of the sheet's own says its default too")
         self.assertEqual(page.js("[[...document.querySelectorAll('#cfgForm .field.bad')].map(f => f.querySelector('.name').textContent),"
                                  " document.getElementById('e_f_auto_review_models_conflict_model').textContent]"),
@@ -5997,6 +6001,79 @@ class Pages(unittest.TestCase):
     ROWS = ("[...document.querySelectorAll('#errList > .eitem')].map(e => [e.querySelector('.pill').textContent,"
             " e.querySelector('.tag').textContent, e.querySelector('.emsg').textContent])")
 
+    def test_the_pages_lists_are_ours_as_wide_as_their_widest_choice(self):
+        """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
+        have more control and don't rely on macos", then "one dropdown of our own replaces all 11". The Errors sheet's,
+        the Logs' and Activity's filters and Settings' lists (a field's, Model per review's) are boxes of ours
+        (ui/dropdown/): a click opens our list at the box, every choice in it, the one in force lit, as wide as its widest
+        choice; ↓ and Enter pick, the box shows the pick and the page follows; typing narrows the list; Esc closes the
+        list, not the sheet."""
+        page, box = self.errors_page("#errors", ready="errorsOpen() && document.querySelectorAll('#errList .eitem').length > 0")
+        shown = "[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"
+        lit = "(l => l ? l.textContent : null)(document.querySelector('#ddList [role=option].at'))"
+        opened = "!!document.getElementById('ddList')"
+        rect = "(el => (r => [r.left, r.top, r.right, r.bottom, r.width].map(Math.round))(el.getBoundingClientRect()))"
+        laid = ("(text => { const s = document.createElement('span'), list = document.getElementById('ddList');"
+                " s.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'; s.textContent = text;"
+                " list.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })")
+
+        def opens(name):                                    # a click: our list at the box, every choice, the widest whole
+            page.js(f"$('{name}').click(); 0")
+            labels = page.js(f"dropdown.choices($('{name}')).map(c => c.label)")
+            self.assertEqual(page.js(shown), labels, name)
+            self.assertEqual(page.js(lit), page.js(f"dropdown.chosen($('{name}')).label"), f"{name}: the one in force lit")
+            listed, at = page.js(f"[{rect}($('ddList')), {rect}($('{name}'))]")
+            widest = max(page.js(f"{laid}({json.dumps(label)})") for label in labels)
+            self.assertGreaterEqual(listed[4] + 1, widest + 16, f"{name}: its widest choice shows whole")
+            self.assertTrue(listed[1] >= at[3] or listed[3] <= at[1], f"{name}: under its box, or over it")
+            self.assertEqual(page.js(f"[$('{name}').getAttribute('role'), $('{name}').getAttribute('aria-expanded'),"
+                                     f" document.activeElement === $('{name}')]"), ["combobox", "true", True], name)
+            return labels
+
+        self.assertEqual(opens("errSeverity"), ["All", "Critical", "Error", "Warning", "Info"])
+        page.key("ArrowDown", 40)
+        page.key("Enter", 13)
+        self.assertEqual(page.js(f"[$('errSeverity').value, $('errSeverity').textContent, {opened}]"), ["critical", "Critical", False],
+                         "↓ Enter pick; the box shows the pick")
+        self.assertEqual(page.js(self.ROWS), [["Critical", "watcher", "web block failed: gh is logged in as other-user, not octo-reviewer"]],
+                         "the sheet follows")
+        self.assertEqual(opens("errSource"), ["All", "reference repos", "updates", "watcher"])
+        page.key("Escape", 27)
+        self.assertEqual(page.js(f"[{opened}, errorsOpen(), $('errSource').value]"), [False, True, ""],
+                         "Esc closes the list, not the sheet, and picks nothing")
+        for letter in "up":                                 # typing opens it, narrowed, the first match lit
+            page.key(letter, ord(letter.upper()))
+        self.assertEqual(page.js(f"[{shown}, {lit}]"), [["updates"], "updates"])
+        page.key("Enter", 13)
+        self.assertEqual(page.js("[$('errSource').value, $('errSource').textContent]"), ["updates", "updates"])
+        page.js("closeErrors(); logSheet.open('errors'); 0")
+        page.wait("logSheet.shown() && logSheet.tab() === 'errors'")
+        for name, tab in (("errorsSeverity", "errors"), ("errorsSource", "errors"), ("eventsRepo", "events"),
+                          ("actKind", "activity"), ("actRepo", "activity")):
+            page.js(f"logSheet.open('{tab}'); 0")
+            page.wait(f"logSheet.tab() === '{tab}' && ('{tab}' !== 'activity' || !!activityTab.data())")
+            self.assertEqual(opens(name)[0], "All", name)
+            page.key("Escape", 27)
+            self.assertEqual(page.js(f"[{opened}, logSheet.shown()]"), [False, True], f"{name}: Esc closes the list, not the Logs")
+        page.js("logSheet.close(); 0")
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!$('f_review_level') && !!$('f_auto_review_models_full_model')")
+        for name in ("f_review_level", "f_auto_review_models_full_model", "f_auto_review_models_full_effort"):
+            self.section(page, name)
+            labels = opens(name)
+            page.key("Escape", 27)
+            self.assertTrue(page.js("$('settings').classList.contains('open')"), f"{name}: Esc closes the list, not Settings")
+        page.key("ArrowDown", 40)                            # the keyboard opens it too; the pick goes into the form
+        page.key("ArrowDown", 40)
+        page.key("Enter", 13)
+        picked = page.js("$('f_auto_review_models_full_effort').value")
+        self.assertEqual(page.js("$('f_auto_review_models_full_effort').textContent"),
+                         labels[[c["value"] for c in page.js("dropdown.choices($('f_auto_review_models_full_effort'))")].index(picked)])
+        self.assertEqual(page.js("getKey(readForm(), 'auto_review.models.full.effort')"), picked)
+        self.assertEqual(page.js("document.querySelectorAll('select:not(.tpick):not(.tunit), datalist, [list]').length"), 0,
+                         "none of the system's lists but the time fields', which move last")
+        self.assertEqual(page.errors(), [])
+
     def test_the_errors_panel_lists_filters_acknowledges_and_copies(self):
         page, box = self.errors_page()
         button = "[$('errorsBtn').textContent, $('errorsBtn').querySelector('.badge') && $('errorsBtn').querySelector('.badge')" \
@@ -6023,7 +6100,7 @@ class Pages(unittest.TestCase):
         def choose(select, value):
             page.js(f"$('{select}').value = '{value}'; $('{select}').dispatchEvent(new Event('change'))")
             return [row[2].split(":")[0] for row in page.js(self.ROWS)]
-        self.assertEqual(page.js("[...$('errSource').options].map(o => o.textContent)"),
+        self.assertEqual(page.js("dropdown.choices($('errSource')).map(o => o.label)"),
                          ["All", "reference repos", "updates", "watcher"])
         self.assertEqual(choose("errSeverity", "critical"), ["web block failed"])
         self.assertEqual(choose("errSeverity", "info"), [])
@@ -6099,7 +6176,7 @@ class Pages(unittest.TestCase):
         page.click("#errResolved > summary")
         page.wait("document.querySelectorAll('#healthList .hline b').length > 5")
         seen = ("[...document.querySelectorAll('#errList .pill, #errList .tag, #errList .emsg, #errList .etimes, #errList .efix,"
-                " #errList .eacts a, #errList button, #errList summary, .errbar label, .errbar select, #errorsBtn,"
+                " #errList .eacts a, #errList button, #errList summary, .errbar label, .errbar .ddbox, #errorsBtn,"
                 " #errorsBtn .badge, .health h3, #healthAgain, #healthList b, #healthList .htext, #healthList .hfix')]"
                 ".map(e => { let under = e;"
                 " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
@@ -7146,7 +7223,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.ACTS)[-1], "api #300 unblocked by you", "the oldest last")
         self.assertEqual(page.js("[document.activeElement.dataset.actPage, document.activeElement.textContent]"),
                          ["2", "2"], "Next is off on the last page: the keyboard stays on the pager")
-        self.assertEqual(page.js("[...$('actKind').options].map(o => o.textContent)"),
+        self.assertEqual(page.js("dropdown.choices($('actKind')).map(o => o.label)"),
                          ["All", "Old Stale-main guard (30)", "Review passes (7)", "Updates (0)", "Settings changed (0)"])
 
         def choose(select, value):
@@ -7186,7 +7263,7 @@ class Pages(unittest.TestCase):
         page.click("#activityBtn")
         page.wait("document.querySelectorAll('#actList .item').length === 20")
         seen = ("[...document.querySelectorAll('#actList .what, #actList .when, #actPager button:not(:disabled), #logsPath,"
-                " #logs-activity label, #logs-activity select, #logsTitle, #logsClose, .ltabs [role=tab], #activityBtn')].map(e => { let under = e;"
+                " #logs-activity label, #logs-activity .ddbox, #logsTitle, #logsClose, .ltabs [role=tab], #activityBtn')].map(e => { let under = e;"
                 " while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;"
                 " return [e.className || e.id || e.tagName, e.textContent.trim().slice(0, 30), getComputedStyle(e).color,"
                 " getComputedStyle(under).backgroundColor]; })")
@@ -7813,7 +7890,7 @@ class Pages(unittest.TestCase):
                          ["api #209: new replies or reviews from james"])
         page.js("$('eventsFilter').value = ''; $('eventsFilter').dispatchEvent(new Event('input', {bubbles: true}));"
                 " $('eventsRepo').value = 'web'; $('eventsRepo').dispatchEvent(new Event('change', {bubbles: true})); 0")
-        self.assertEqual(page.js("[...$('eventsRepo').options].map(o => o.value)"), ["", "api", "web"])
+        self.assertEqual(page.js("dropdown.choices($('eventsRepo')).map(o => o.value)"), ["", "api", "web"])
         self.assertEqual(page.js("document.querySelectorAll('#eventsList .item').length"), 2)
         page.click('[data-logtab="activity"]')
         page.wait("location.hash === '#logs/activity' && !$('logs-activity').hidden && $('logs-events').hidden")
@@ -7834,7 +7911,7 @@ class Pages(unittest.TestCase):
         page.js("$('errorsSeverity').value = 'error'; $('errorsSeverity').dispatchEvent(new Event('change', {bubbles: true})); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('#errorsList .item .what')].map(w => w.textContent)"),
                          ["web watch failed: HTTP 502"])
-        self.assertEqual(page.js("[...$('errorsSource').options].map(o => o.value)"), ["", "updates", "watcher"])
+        self.assertEqual(page.js("dropdown.choices($('errorsSource')).map(o => o.value)"), ["", "updates", "watcher"])
         self.assertRegex(page.js("$('logsErrorsLink').textContent"), r"^Errors · (none|\d+) open$")
         page.click("#logsErrorsLink")
         page.wait("errorsOpen() && !logSheet.shown()")

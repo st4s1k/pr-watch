@@ -1,0 +1,11 @@
+/* The tour's chapter menu (ui/tourpick/tourpick.js): the page's menu rows (index.html's .menu button), set in the tour's
+   card in place of its Back and Next, the card in the middle of the dimmed page. A chapter's last card says Next: <the
+   next chapter> on a line of its own, over Skip tour, Back and Done. Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .tourpick.menu { position: static; width: auto; padding: 0; border: 0; margin: 0 -8px 10px; }   /* the rows' text in line with the card's */
+  .tour #tourNextChapter:not([hidden]) { display: block; margin: -4px 0 12px; padding: 0; }
+  .tour.picking { background: var(--scrim); }
+  .tour.picking .hole, .tour.picking #tourBack, .tour.picking #tourNextChapter, .tour.picking #tourNext { display: none; }
+  .tour.picking .tcard { left: 50%; top: 18vh; transform: translateX(-50%); }
+  .tourpick-frame { width: 340px; box-sizing: border-box; padding: 14px 18px; background: var(--panel); }
+}

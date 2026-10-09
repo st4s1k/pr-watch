@@ -311,12 +311,7 @@ try:
         shot("recent", 1240, None, cards, header=False, clip=part("#timeline", pad=0).replace(
             "document.querySelector(sel)", "document.querySelector(sel).closest('section')"))
         page.wait("typeof tourReady === 'function' && tourReady()")
-        page.js("startTour(); 0")
-        for _ in range(12):                              # on to its stop at a card
-            if page.js("document.getElementById('tourTitle').textContent") == "A PR.":
-                break
-            page.js("tourNext(); 0")
-            time.sleep(0.4)
+        page.js("startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep(); 0")   # its stop at a card
         shot("tour", 1240, 900, "document.getElementById('tourTitle').textContent === 'A PR.'")
 
         # each section of Settings, as tall as it is; Repos & rules with a group and a rule (no fixture PR is theirs)

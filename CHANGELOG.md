@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour runs in chapters, with one short line per card
+- **Changed** The tour now runs in chapters: Main page, My PRs, Panels and menus, and Settings. Each card has a title
+  of up to 4 words and one line of up to 15. The menu-bar panel gets its own chapter in a later release.
+- **Changed** **Take the tour** in Settings and **Take the Tour** in the app's menu open a menu of the chapters. Click
+  a row to start that chapter, or use ↑, ↓ and Enter.
+- **Changed** Inside a chapter, the stops follow the page from top to bottom and from left to right. A chapter's last
+  card offers **Next:** with the next chapter's name, and **Done**.
+- **Changed** The first setup ends in the first chapter, Main page.
+- **Added** The stop on the PR bands shows an example card when Your turn is empty, so you never see a bare heading.
+
 ## v1.125.1 · 2026-10-09
 
 ### The card no longer shows a past closing time while the review owes your session an answer

@@ -1735,11 +1735,17 @@ shipped is in `CHANGELOG.md`.
 
 - **pr-watch is built from its own session** (opened in this folder), never from a session in a service repo.
 - **The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.**
-  A part only in Settings is named in the stop of what it serves; Settings has its own stops after ⚙, one per section
-  with its key field lit, then Search and the Save bar: the tour opens and closes Settings and saves nothing. A new
-  section gets its stop.
+  It runs in chapters, in this order: Main page, My PRs, Panels and menus, Settings, Menu-bar panel
+  (`dashboard/ui/tourchapters/`). Inside a chapter the stops follow the page's reading order: each one below the one
+  before, or on its row to its right; a stop in a panel or a menu the tour opened counts in that one. Each card is a
+  tooltip, not a manual: a title of up to 4 words and one line of up to 15, written to the writing-std skill (screen
+  text). A stop whose part is empty shows an Example, never a bare heading. The first setup starts chapter 1; Settings'
+  Take the tour and the app's menu open the menu of chapters (rows, no pills). A part only in Settings is named in the
+  stop of what it serves; the Settings chapter starts at ⚙, then one stop per section with its key field lit, then
+  Search and the Save bar: the tour opens and closes Settings and saves nothing. A new section gets its stop.
   Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
-  Then: "the walkthrough guide needs to do the same" (cover the settings).
+  Then: "the walkthrough guide needs to do the same" (cover the settings). Then (2026-10-09): "it jumps around",
+  "those are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits.
 - **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
   give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
   dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed

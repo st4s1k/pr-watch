@@ -66,8 +66,9 @@ wrong ("config.json does not parse: line 12: …") and that nothing is checked u
 Settings** and **Undo last save**; Errors has one critical record until then. Settings shows only that problem, no
 form. A save over it keeps the broken file as `config.json.broken`; updates wait until it reads.
 
-The sidebar ends with **Take the tour**, **Re-run setup**, a line, then **Uninstall** (on the Mac only), which says
-what it stops and removes and asks first. On a phone they end the list of sections.
+The sidebar ends with **Take the tour** (the menu of the tour's chapters), **Re-run setup**, a line, then
+**Uninstall** (on the Mac only), which says what it stops and removes and asks first. On a phone they end the list of
+sections.
 
 ## The keys
 

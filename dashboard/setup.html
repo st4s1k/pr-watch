@@ -662,7 +662,7 @@ async function install() {
   const a = answers;
   if (!a.repos.length) { toast("Choose at least one repo (step 2)", true); return; }
   busy(true); $("errors").innerHTML = "";
-  const first = !S.installed && !S.dryRun;             // a first setup ends in the dashboard's tour
+  const first = !S.installed && !S.dryRun;             // a first setup ends in the tour's first chapter
   render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
   const r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills,
     jira: a.jiraOn && a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null});
@@ -698,7 +698,7 @@ async function install() {
         <div class="what">${title}</div><p class="meta">${note}</p>
         ${runs ? '<button class="primary" id="openDash">Open the dashboard</button>' : ""}</div>`);
       busy(false); $("installBtn").textContent = again;
-      const dash = "/" + Q + (first ? "#tour" : "");
+      const dash = "/" + Q + (first ? "#tour/main" : "");
       if (runs) { $("openDash").onclick = () => location.href = dash; if (job.ok && !S.dryRun && (firstOk || manual)) setTimeout(() => location.href = dash, 4000); }
       break;
     }

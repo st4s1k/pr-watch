@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.131.2 · 2026-10-09
 
 ### A step a private pass is told not to use, such as git grep, is filed in Errors as a gap in its list
 - **Fixed** In Errors, a refused `git grep`, `grep`, `cat`, `ls` or `find` of a background pass is now info, not a

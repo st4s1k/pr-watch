@@ -128,6 +128,7 @@ export type Usage = {
   gate_opens?: string                              // "Sun 20:00", where the week's last 12 h start: no pause from then
   gate_free?: boolean                              // in the week's last 12 h now: no pause
   estimated?: boolean
+  week_unit?: number                               // M units in 1 % of the week (usage.py's calibration)
 }
 
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)

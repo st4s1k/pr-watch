@@ -4582,11 +4582,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
         self.assertEqual(phone.errors(), [])
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Its findings.", "Its steps.", "Auto-fix.", "Review now.",
-                  "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Its findings.", "Its steps.", "Auto-fix.", "Review now."]
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "A running check.", "Its findings.", "Its steps.",
+                  "Auto-fix.", "Review now.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "A running check.", "Its findings.", "Its steps.", "Auto-fix.", "Review now."]
     MINE_PR = """(() => { const one = state.myPrs[0];
-        state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+        state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
+          required: true, url: '#', since: '2026-10-07T10:00:00Z'}]}, behindMain: null, current: true, queued: null, background: null,
           startsByItself: false, conflict: null, rebase: null, follows: null, calls: [], autoFix: {on: false},
           past: {session: 's-1', at: '2026-10-07T10:00:00Z', reviewed: {title: '1 step done', did: [],
             steps: [{name: 'Code', what: 'Reads every changed file at the PR head', state: 'done', actions: 3}]}},
@@ -4608,8 +4609,8 @@ class Pages(unittest.TestCase):
     def test_the_my_prs_chapter_walks_a_pr_of_yours_from_top_to_bottom(self):
         """Item: "The tour's My PRs chapter walks a PR of yours from top to bottom." The maintainer: "doesn't cover the
         whole app". Chapter 2 opens the My PRs tab and walks it in reading order: the tab and its count, Auto-rebase,
-        the flow, one row (its state sentence, who owns each open item), its findings, its steps, its Auto-fix, Review
-        now, then your merged PRs. With no PR of yours an Example row with findings stands in. The tab you were on comes
+        the flow, one row (its state sentence, who owns each open item), a required check that runs, its findings, its
+        steps, its Auto-fix, Review now, then your merged PRs. With no PR of yours an Example row with findings stands in. The tab you were on comes
         back after Done, Skip or Escape, and while another chapter shows."""
         page = self.page()
         page.wait("state.myPrs && state.myPrs.length > 0")
@@ -4647,6 +4648,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "real data wins")
         parts = {s["title"]: s["parts"] for s in stops}
         self.assertEqual(parts["A PR of yours."], ["top", "msay"], "its row and its sentence first")
+        self.assertEqual(parts["A running check."], ["cirun"], "its required check that runs, under its sentence")
         self.assertEqual([p.split()[0] for p in parts["Its findings."]], ["fopen", "finding"])
         self.assertEqual(parts["Its steps."], ["csfold"])
         self.assertEqual(parts["Auto-fix."], ["fixslot"])

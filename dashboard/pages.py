@@ -21,7 +21,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js", "ui/bell/bell.js",
          "ui/thememenu/thememenu.js", "ui/themetiles/themetiles.js",
          "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
-         "ui/owner/owner.js", "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/merged/merged.js", "ui/mergedlist/mergedlist.js", "ui/rebase/rebase.js",
+         "ui/owner/owner.js", "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/cirunning/cirunning.js", "ui/merged/merged.js", "ui/mergedlist/mergedlist.js", "ui/rebase/rebase.js",
          "ui/mineswitches/mineswitches.js", "ui/mineflow/mineflow.js", "ui/mergeline/mergeline.js", "ui/onecommit/onecommit.js",
          "ui/whatsnew/whatsnew.js", "ui/duration/duration.js",
          "ui/pickmenu/pickmenu.js", "ui/shutdown/shutdown.js", "ui/fold/fold.js", "ui/thread/thread.js", "ui/telling/telling.js",
@@ -40,7 +40,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/pulse/pulse.js", "ui/pulse/pulsevisit.js")
 UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
-          "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
+          "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/shutdown/shutdown.css", "ui/fold/fold.css",
           "ui/thread/thread.css",

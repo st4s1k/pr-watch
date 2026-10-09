@@ -24,7 +24,7 @@ const sessionSheet = (() => {
   }
   function facts(row, when) {                           // what it is now, when it started, what it did and used
     return [row.rogue && `rogue: ${row.rogue}`, row.rogue && row.repo && row.tmux && `tmux ${row.tmux}`,
-      !row.own && row.rogue !== row.why && STATE[row.state](row, when), row.startedAt && `${row.own || row.rogue ? "since" : "started"} ${when(row.startedAt)}`,
+      !row.own && (!row.rogue || row.rogue !== row.why) && STATE[row.state](row, when), row.startedAt && `${row.own || row.rogue ? "since" : "started"} ${when(row.startedAt)}`,
       row.model, row.actions != null && plural(row.actions, "action"), units(row.units)].filter(Boolean).join(" · ");
   }
   function actions(row, local, onEndIt) {              // the ones that apply to it

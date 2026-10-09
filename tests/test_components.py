@@ -210,12 +210,26 @@ class Components(unittest.TestCase):
         self.assertEqual([problem for problem in page.js(PROBLEMS) if ": cut: " in problem], [], "nothing cut at 400 px")
         self.assertEqual(page.js(notes), [[True, True]] * 3, "under the sentence, still at the right")
 
+    def session_facts(self, *states):
+        """The Sessions gallery's states, each as its rows' lines of facts, in order."""
+        page = self.page("/gallery?only=sessions", "document.querySelectorAll('.gstate .sfacts').length > 0")
+        return [page.js(f"[...document.querySelectorAll('.gstate[data-state=\"{state}\"] .sfacts')].map(e => e.textContent)")
+                for state in states]
+
     def test_a_sessions_row_that_owes_your_session_an_answer_names_no_time(self):
         """It stays past its time until it answers: its row said a time already past."""
-        page = self.page("/gallery?only=sessions", "document.querySelectorAll('.gstate .sfacts').length > 0")
-        facts = page.js("[...document.querySelectorAll('.gstate[data-state=\"live and ended\"] .sfacts')].map(e => e.textContent)")
+        [facts] = self.session_facts("live and ended")
         self.assertTrue(facts[1].startswith("idle, open for questions until 18:27 · "), facts)
         self.assertTrue(facts[2].startswith("idle, open until it answers your session · "), facts)
+
+    def test_a_sessions_row_says_its_state_and_a_gone_window_says_why_once(self):
+        """Since v1.83.0 a live row with no rogue reason and no end reason lost its state ("running", "idle, open …"):
+        the check meant to keep a gone window's reason from showing twice matched two empty reasons too."""
+        live, rogue = self.session_facts("live and ended", "a rogue one")
+        self.assertEqual(live[0], "running · started 14:41 · Opus · 23 actions · 1.2 M units")
+        self.assertEqual(rogue[0], "rogue: no record holds it · tmux pr-watch-api-12 · running · since 14:41 · Opus")
+        self.assertEqual(rogue[1], "rogue: its window is gone · tmux pr-watch-api-212 · since 14:41 · Opus · 23 actions"
+                                   " · 1.2 M units", "its reason once, not again as its end")
 
     def test_the_theme_menu_and_settings_mode_have_their_accepted_look(self):
         """Item: the theme menu and Settings' Mode match their accepted look (specs/themepick-accepted.png and

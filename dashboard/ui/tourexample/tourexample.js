@@ -8,7 +8,7 @@ const tourSample = (() => {
     document.querySelectorAll(".tourex").forEach(el => { if (!stop || el.dataset.stop !== stop) el.remove(); });
   }
   // the stop's example, once: put by example.put (a band among the bands), else first in example.in (before its
-  // "nothing here" line)
+  // "nothing here" line); its tag after its repo, or example.tagAfter
   function show(step) {
     if (document.querySelector(".tourex")) return;
     const drawn = step.example.draw(), sample = typeof drawn === "string" ? fromHtml(drawn) : drawn;
@@ -17,7 +17,8 @@ const tourSample = (() => {
     }
     sample.classList.add("tourex"); sample.dataset.stop = step.title; sample.inert = true;
     const tag = document.createElement("span"); tag.className = "tag extag"; tag.textContent = "Example";
-    const at = sample.querySelector(".byline > .repo"); at ? at.after(tag) : (sample.querySelector(".what, .sname, .emsg") || sample).append(" ", tag);
+    const at = sample.querySelector(step.example.tagAfter || ".byline > .repo");   // tagAfter: a row of its own shape (the panel's)
+    at ? at.after(tag) : (sample.querySelector(".what, .sname, .emsg") || sample).append(" ", tag);
     if (step.example.put) { step.example.put(sample); return; }
     const into = document.querySelector(step.example.in), empty = into.querySelector(":scope > .clear, :scope > .item");
     empty ? empty.before(sample) : into.append(sample);

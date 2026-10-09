@@ -8288,6 +8288,111 @@ class Pages(unittest.TestCase):
         page.js("panelShown(false); 0")
         return page
 
+    MENU_BAR_STOPS = ["Power.", "How often it checks.", "Check now.", "The state.", "Your turn.", "Reviewing.", "Queued.", "My PRs.",
+                      "Switches.", "The menu."]           # Update.: with a new release only; Quit.: in the app's panel only
+    TOUR_ROWS = "[...document.querySelectorAll('#tourChapters [role=menuitem]')].map(b => b.textContent)"
+
+    def panel_fits(self, page):
+        """The view as tall as the panel's page, as the app sizes its panel (panelSize), and the tour placed again."""
+        height = page.js("$('page').offsetHeight")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 300, "height": height, "deviceScaleFactor": 1, "mobile": False})
+        page.js(f"new Promise(done => {{ const wait = () => innerHeight === {height}"
+                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        page.js("placeTour(); 0")
+
+    def test_the_menu_bar_panel_has_its_own_short_tour(self):
+        """Item: "The menu-bar panel has its own short tour." The maintainer (2026-10-09): "doesn't cover the whole
+        app", then "go, queue them" to its own short walk, shown only in the desktop app. The panel walks only chapter 5,
+        in its order: line 1's buttons, the state, each tile in order, picked while its stop shows and lit with its
+        list, then the switches and the menu's rows. Its card stays inside the panel, which is as tall as its page,
+        beside what it lights; the tile you had picked comes back after; closing the panel ends it. A tile with an
+        empty list shows an example row there, inert, tagged Example after its repo. The panel's Errors view gives
+        way to its tiles for the walk."""
+        page = self.panel()
+        page.js("panelPick = 'queued'; renderPanel(); panelErrors(true); startTour('panel'); 0")
+        self.assertEqual(page.js("[panelErrOpen, document.body.classList.contains('perr')]"), [False, False], "its tiles back")
+        n = len(self.MENU_BAR_STOPS)
+        self.assertEqual(page.js("tourSteps.map(s => s.title)"), self.MENU_BAR_STOPS)
+        before, tiles = None, []
+        for at, title in enumerate(self.MENU_BAR_STOPS):
+            page.js(f"tourAt = {at}; showTourStep(); 0")
+            page.wait(self.TOUR_READY)
+            self.panel_fits(page)
+            with self.subTest(stop=title):
+                self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"Menu-bar panel · {at + 1} of {n}", title])
+                self.assertEqual(page.js(self.TOUR_LIT), [True, True, True], "lit, the card inside the panel and beside it")
+                now = page.js(self.TOUR_PLACE)
+                if before:
+                    self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
+                before = now
+                tile = page.js("tourSteps[tourAt].tile || null")
+                if tile:
+                    tiles.append(tile)
+                    self.assertEqual(page.js("[panelPick, document.querySelector('#panelBody [aria-selected=true]').dataset.tile]"), [tile, tile],
+                                     "its tile picked")
+                    self.assertTrue(page.js("tourTargets(tourSteps[tourAt]).some(e => e.matches('.plist'))"), "its list lit, or its example")
+        self.assertEqual(tiles, ["me", "reviewing", "queued", "mine"], "the tiles in order")
+        self.assertEqual(page.js(self.TOUR_NOW)[3:6], ["Done", "", False], "the panel's only chapter: no next one")
+        page.click("#tourNext")
+        self.assertEqual(page.js("[$('tour').hidden, panelPick, $('page').inert]"), [True, "queued", False], "Done: your tile back")
+
+        page.js("startTour(); 0")                         # the menu of chapters, in the panel: its own only
+        self.assertEqual(page.js(self.TOUR_ROWS), ["Menu-bar panel"])
+        page.key("Escape", 27)
+        page.js("startTour('main'); 0")
+        self.assertTrue(page.js("$('tour').hidden"), "the page's chapters are never walked in the panel")
+        page.js("startTour('panel'); panelShown(false); 0")
+        self.assertTrue(page.js("$('tour').hidden"), "the panel closed: its tour ends")
+
+        page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.turn === 'me' || p.turn === 'ready') p.turn = 'author'; }));"
+                " renderPanel(); startTour('panel'); tourAt = tourSteps.findIndex(s => s.tile === 'me'); showTourStep(); 0")
+        page.wait(self.TOUR_READY)
+        self.assertEqual(page.js("[$('tourEx').textContent, document.querySelectorAll('.tourex').length,"
+                                 " [...document.querySelectorAll('.tourex .extag')].map(t => t.textContent), document.querySelector('.tourex').inert,"
+                                 " !!document.querySelector('.tourex .pr > .tag + .extag'), document.querySelectorAll('.tourex [data-url], .tourex [href]').length]"),
+                         ["An example: nothing waits for you right now.", 1, ["Example"], True, True, 0], "Your turn empty: an example row")
+        self.panel_fits(page)
+        self.assertEqual(page.js(self.TOUR_LIT), [True, True, True])
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[$('tour').hidden, document.querySelectorAll('.tourex').length]"), [True, 0])
+        self.assertEqual(page.errors(), [])
+
+    def test_the_menu_bar_chapter_is_offered_in_the_apps_window_and_its_panel_walks_it_once_by_itself(self):
+        """Item: "The menu-bar panel has its own short tour." A browser never offers it. The app's window offers it last
+        in the menu of chapters, and Settings' last card says Next: Menu-bar panel; either posts "panel-tour" (the app
+        opens its panel at #tour/panel) and the window's tour ends. The app's panel walks it once by itself at its
+        first open, once its tiles show, never again; the first setup's way in (#tour/main) makes it walk it again."""
+        page = self.page()
+        page.js("startTour(); 0")
+        self.assertNotIn("Menu-bar panel", page.js(self.TOUR_ROWS), "a browser: not offered")
+        page.key("Escape", 27)
+        page.js("window.told = []; window.webkit = {messageHandlers: {app: {postMessage: m => typeof m === 'string' && told.push(m)}}};"
+                " startTour(); 0")
+        self.assertEqual(page.js(self.TOUR_ROWS), ["Main page", "My PRs", "Panels and menus", "Settings", "Menu-bar panel"])
+        page.click('#tourChapters [data-chapter="panel"]')
+        self.assertEqual(page.js("[told, $('tour').hidden, $('page').inert]"), [["panel-tour"], True, False], "the app's panel walks it")
+        page.js("told.length = 0; startTour('settings'); tourBegin(TOUR.findIndex(c => c.id === 'settings'), true); 0")
+        page.wait("cfgDrawn !== ''")
+        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Save.", "Done", "Next: Menu-bar panel"])
+        page.click("#tourNextChapter")
+        self.assertEqual(page.js("[told, $('tour').hidden]"), [["panel-tour"], True])
+        page.wait("!$('settings').classList.contains('open')")
+        self.assertEqual(page.errors(), [])
+
+        before = ("window.webkit = {messageHandlers: {panel: {postMessage: () => {}}}};"   # the app's panel, never walked
+                  " try { localStorage.removeItem('prwatch.panelTour'); } catch (e) {}")
+        panel = self.page(f"{self.base}/panel?t={self.token}", before=before, ready="!document.getElementById('tour').hidden")
+        self.assertEqual(panel.js("[$('tourCount').textContent.split(' · ')[0], $('tourTitle').textContent, tourSteps.at(-1).title,"
+                                  " localStorage.getItem('prwatch.panelTour')]"),
+                         ["Menu-bar panel", "Power.", "Quit.", "1"], "its first open walks it, Quit too")
+        panel.js("panelShown(false); panelShown(true); 0")
+        self.assertIsNone(Sandbox.within(lambda: not panel.js("$('tour').hidden"), 1), "once: never again by itself")
+        panel.js("history.replaceState(null, '', location.pathname + location.search + '#tour/main'); tourPlace.fromHash(); 0")
+        self.assertIsNone(panel.js("localStorage.getItem('prwatch.panelTour')"), "the first setup's way in: walked again")
+        panel.js("panelShown(false); panelShown(true); 0")
+        panel.wait("!$('tour').hidden && $('tourTitle').textContent === 'Power.'")
+        self.assertEqual(panel.errors(), [])
+
     def test_the_panels_check_now_says_checking_from_the_press_until_its_answer(self):
         """The panel's status line, as the dashboard's chip: "Checking" from the press of its Check now until the answer,
         also after a read in between; then the state the answer carries."""

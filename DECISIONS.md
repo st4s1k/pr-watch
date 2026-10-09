@@ -2251,7 +2251,9 @@ shipped is in `CHANGELOG.md`.
   Right, a line per repo with main's CI ("main red since 14:02 · 4 open · 1 red": a red PR takes the oldest wait's
   place; your PRs count), then the 3 PRs with no move for the longest that wait on someone (your turn, ready, the
   author's turn). No buttons: a click on a line opens its card in the dashboard's own window, named the same each
-  time. A visit is the dashboard opening or showing again on the Mac itself (`POST /api/pulse/visit`, Mac only);
+  time. Its top line starts with "‹ Dashboard", a plain blue link, the way back in a browser and in the Mac app's
+  window, where ⌘1 leaves it too (the maintainer, 2026-10-09: "keep it like that, but add a button"). A visit is the
+  dashboard opening or showing again on the Mac itself (`POST /api/pulse/visit`, Mac only);
   never the panel, the pulse page, the phone, or the window the pulse page opens (`pr-watch-dashboard`). In the Mac
   app both open in its one window, as its own pages do. The server writes every word (bin/pulse/pageview.py), only
   for the read that asks (`/api/status?pulse=1`); pulse.log and a visit are the stream's "pulse" kind, which only

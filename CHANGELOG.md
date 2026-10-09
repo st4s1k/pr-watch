@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Pulse has a way back to the dashboard
+- **Fixed** Pulse starts with a blue **‹ Dashboard** link, before its title. A click shows the dashboard again, on
+  the tab you had. Before, Pulse filled the Mac app's window with no way back.
+- **Fixed** In the Mac app, **View → Dashboard** (`⌘1`) now leaves Pulse too. Before, it did nothing there.
+
 ## v1.133.1 · 2026-10-09
 
 ### A conflict pass no longer reads back its own comment

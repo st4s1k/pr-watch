@@ -1,8 +1,9 @@
 """The pulse page in headless Chrome (the dashboard at #pulse, dashboard/ui/pulse/): it shows instead of the dashboard,
-with no button; a new line of pulse.log shows without a reload; a click on a line opens its card in the dashboard's
-own window; a word of the top line lists its moves; on the phone the parts stack in one column; the header links to
-it; only the dashboard on the Mac keeps a visit, never the pulse page or the window it opens. Its words come from
-bin/pulse/tests/test_pageview.py's checks. Skipped without Google Chrome."""
+with no button; "‹ Dashboard" at its top left brings the dashboard back; a new line of pulse.log shows without a
+reload; a click on a line opens its card in the dashboard's own window; a word of the top line lists its moves; on the
+phone the parts stack in one column; the header links to it; only the dashboard on the Mac keeps a visit, never the
+pulse page or the window it opens. Its words come from bin/pulse/tests/test_pageview.py's checks. Skipped without
+Google Chrome."""
 import json
 import os
 import sys
@@ -62,6 +63,23 @@ class PulsePage(unittest.TestCase):
         self.assertTrue(page.js("document.querySelector('#pulsePage .ps-since b').textContent.startsWith('Since ')"))
         self.assertTrue(page.js("document.querySelector('#pulsePage .ps-live').textContent.startsWith('live · ')"))
         self.assertEqual(page.js("document.querySelectorAll('#pulsePage button').length"), 0)
+
+    def test_dashboard_at_its_top_left_brings_the_dashboard_back(self):
+        """On 2026-10-09 the Mac app opened Pulse in its own window and the page had no way back. "‹ Dashboard" now
+        starts its top line, before the title, blue as the header's links; a click leaves #pulse, the dashboard shows
+        again on the tab you had (not All, as a hashchange to no hash would), and that is a visit."""
+        page = self.page(self.url + "#pulse", before="localStorage.setItem('prwatch.tab', 'api')")
+        top = page.js("[...document.querySelector('#pulsePage .ps-top').children].map(e => [e.tagName, e.textContent])")
+        self.assertEqual(top[:2], [["A", "‹ Dashboard"], ["H2", "Pulse"]])
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('#pulsePage .ps-back')).color"),
+                         page.js("getComputedStyle(document.getElementById('pulseLink')).color"))
+        page.click("#pulsePage .ps-back")
+        page.wait("location.hash === '' && getComputedStyle(document.getElementById('page')).display !== 'none'")
+        self.assertFalse(page.js("location.href.includes('#')"))
+        self.assertEqual(page.js("tab"), "api")
+        self.assertTrue(page.js("document.getElementById('pulsePage').hidden"))
+        self.assertFalse(page.js("document.body.classList.contains('pulse-on')"))
+        self.box.wait_for(self.visit)
 
     def test_a_new_log_line_shows_without_a_reload(self):
         page = self.page(self.url + "#pulse")

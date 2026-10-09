@@ -96,7 +96,7 @@ const TOUR = (() => {
       {at: "#chip", title: "The status.", text: "It turns green after each check of GitHub. The ring counts down to the next."},
       {at: "#runBtn", title: "Check now.", text: "It reads GitHub right away and draws fresh cards."},
       {at: "#everyBtn", title: "How often it checks.", text: "Pick every minute up to every hour, or manual. Its menu also sets working hours."},
-      {at: "#pulseLink", title: "Pulse page.", text: "A live, view-only page for a second screen."},
+      {at: "#pulseLink", title: "Pulse page.", text: "A live, view-only page for a second screen. ‹ Dashboard brings you back."},
       {at: "#updBtn", title: "Update.", text: "A new release shows this button. It asks first, then installs and restarts."},
       {at: "#versionBtn", title: "What's new.", text: "The version you run. Click it to see what changed."},
       {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch."},

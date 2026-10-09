@@ -29,7 +29,8 @@ cannot read, or fails on, is refused.
 
 | Name | What it does | Who calls it |
 |---|---|---|
-| `limits(folders, branches, keys, jira_site)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name | `bin/devhands.py`, `bin/ticketstart.py` |
+| `limits(folders, branches, keys, jira_site, more)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name; `more`: the file of what PR Watch gives it after its launch | `bin/devhands.py`, `bin/ticketstart.py` |
+| `grown(limits)` | the limits with the folder and branch of each entry of their `more` file, read at each call | `bin/sessionguard.py` |
 | `settings(limits)` | the `--settings` JSON for the launch: one PreToolUse hook that runs `bin/sessionguard.py` with the limits | `bin/devhands.py` |
 | `check(call, limits, env)` | why one tool call is refused, `""` when it may run | `bin/sessionguard.py` |
 | `HOOK`, `MATCHER`, `GUARD` | the hook's path, the tools it guards, the start of every refusal | the tests |
@@ -48,7 +49,9 @@ Its modules have one job each:
 
 ## The files it owns
 
-None. Its limits travel in the hook's command line, out of the session's reach.
+None. Its limits travel in the hook's command line, out of the session's reach. Their `more` file is PR Watch's
+(`<state_dir>/devgrants/<session>.json`, `bin/devcheckouts.py`): outside the session's folders, so the guard refuses
+its writes there.
 
 ## Its tests
 

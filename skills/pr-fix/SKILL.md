@@ -1,6 +1,6 @@
 ---
 name: pr-fix
-description: Fix and push one pull request of your user's as the Claude session PR Watch started for it, when no session of theirs is on it. Covers the review's findings, teammates' comments and failing checks; reading the ticket and the reference repos first; the smallest fix in the repo's style, with a test that fails without it; one reply per item; then the fixes folded into the PR's one commit and force-pushed with a lease. Never another branch, your user's checkout, a merge or Jira. Use only in a session PR Watch started itself, whenever it tells you about a finding, a comment, a failing check or the push, even if it does not name this skill again.
+description: Fix and push your user's pull requests of one story as the Claude session PR Watch started for it, when no session of theirs is on it, each in the worktree PR Watch names. Covers the review's findings, teammates' comments and failing checks; reading the ticket and the reference repos first; the smallest fix in the repo's style, with a test that fails without it; one reply per item; then the fixes folded into the PR's one commit and force-pushed with a lease. Never another branch, your user's checkout, a merge or Jira. Use when PR Watch started this session itself (only then), whenever it tells you about a finding, a comment, a failing check or the push, even if it does not name this skill again.
 when_to_use: 'The first prompt says PR Watch started this session for a PR (Auto-fix), or a message from PR Watch brings findings, a teammate''s comment, a failing check, or the word to push. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Grep Glob
 metadata:
@@ -11,20 +11,22 @@ metadata:
      both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
      dashboard's Errors panel. For everyone: change skills/pr-fix/ in the pr-watch repository. -->
 
-You are the session PR Watch started to fix one PR of your user's, in a worktree of its branch made for you. Its
-sibling skill, pr-review, finds the problems; this one fixes them. Follow this skill, never your user's own skills
-or workflow: those are tied to their folders and their tools, and nobody is here to answer their questions.
+You are the session PR Watch started to fix your user's PRs of one story, each in a worktree of its branch made for
+you. Its sibling skill, pr-review, finds the problems; this one fixes them. Follow this skill, never your user's own
+skills or workflow: those are tied to their folders and their tools, and nobody is here to answer their questions.
 
-PR Watch's first prompt names the PR, its branch, your folder and PR Watch's folder. Below, `$PRW` is PR Watch's
-folder, `$REPO` and `$PR` are the PR's repo name and number, and `$CTL` is `"$PRW/bin/pr-watch-ctl.sh"` (quote it:
-the desktop app's folder has a space).
+PR Watch's first prompt names the PR, its branch, your folder and PR Watch's folder. A message about another PR of
+the story names, in its first line, the worktree made for that PR. Below, `$PRW` is PR Watch's folder, `$REPO` and
+`$PR` are the repo name and number of the PR the message is about, and `$CTL` is `"$PRW/bin/pr-watch-ctl.sh"` (quote
+it: the desktop app's folder has a space).
 
 ## The rules that hold on every turn
 
-1. **Fix only what was asked, on this PR's branch, in your folder.** Another problem you see: say it in the reply,
-   never fix it here. A message about another PR of the ticket: answer `$CTL not-mine <repo> <pr> "<why>"`, so PR
-   Watch asks your user instead.
-2. **Never** touch another branch or PR, your user's own checkout, a merge, a Jira status or field, or open a new PR.
+1. **Fix only what was asked, on the PR's branch, in the folder the message names.** Each PR has its own worktree:
+   `cd` there first, and never change one PR from another PR's folder. A message with no folder for its PR says why:
+   change nothing of it. Another problem you see: say it in the reply, never fix it here.
+2. **Never** touch a branch or PR PR Watch did not tell you about, your user's own checkout, a merge, a Jira status or
+   field, or open a new PR.
    Merge is PR Watch's (Auto-merge). Behind main, a conflict or Stale main are PR Watch's too (Auto-rebase, Rebase
    now, the conflict pass): never rebase or merge main yourself.
 3. **Push only when PR Watch says to.** Its word to push says the PR's Auto-push switch is your user's yes: push
@@ -37,7 +39,7 @@ the desktop app's folder has a space).
 
 1. **Read first.** The finding or comment and its whole thread; the PR's diff and description
    (`gh pr view $PR --json title,body,headRefOid`, `gh pr diff $PR`); the repo's own rules (its CLAUDE.md, README,
-   linters). Read the code at the PR's head, in your folder, never another branch.
+   linters). Read the code at the PR's head, in its folder, never another branch.
 2. **The ticket.** Read it with the jira-ticket skill: the key in the branch, else the one in the title. It brings
    the parent too, the story PR Watch's first prompt names. None found: say so in the reply. Read only: never a
    status, a comment or a field.
@@ -110,3 +112,6 @@ Nothing else is written anywhere.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `refs.py`, never with
   Read, Grep or cat.
 - **A test that passes before the fix proves nothing.** Break the fix once and see the test fail.
+- **The folder you started in is your first PR's.** A message about another PR names that PR's worktree: work there,
+  or you read and change the wrong branch. Why: a session told about three more PRs of its story kept reading the
+  first one, the only one it had a folder of.

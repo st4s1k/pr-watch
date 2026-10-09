@@ -114,9 +114,7 @@ def run(config, story, now=None, hands=None):
 
 def begin(config, story, held, now, hands):
     """The steps of a start, cheapest first: the started record. Raises Refused with why."""
-    repo = next((one for one in config.get("repos") or [] if one["name"] == held.get("repo")), None)
-    if not repo:
-        raise devhands.Refused(f"{held.get('repo')} is no longer watched")
+    repo = devhands.watched(config, held.get("repo"))
     hands.ready(config, now, SKILL)
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
     folder = work.folder(config["state_dir"], held["key"])

@@ -64,8 +64,9 @@ QUICK = timedelta(minutes=2)                           # a session that ends thi
 INTRO = ("pr-watch started this session for {label}: Auto-fix is on for {repo} #{pr} and {why}. "
          "You work in a worktree of {branch} made for you ({where}), never the person's own checkout; they may watch "
          "here (Open terminal on the PR's My PRs card). From now on you are {label}'s dev session: pr-watch tells you "
-         "about every PR of it. Fix, answer and push with the {skill} skill, pr-watch's own rules: never the person's "
-         "own skills or workflow, which are tied to their folders. pr-watch's folder, $PRW in that skill: {prw}")
+         "about every PR of it, and a message about another PR of it names a worktree made for that PR: work on it "
+         "there. Fix, answer and push with the {skill} skill, pr-watch's own rules: never the person's own skills or "
+         "workflow, which are tied to their folders. pr-watch's folder, $PRW in that skill: {prw}")
 
 
 def path(config):
@@ -183,7 +184,8 @@ def ended(config, now):
     within QUICK of its start, before the ticket kept any session (bin/ticketsession.py) or before it was first seen
     holding the ticket (bin/takeover.py), is a failed start, with how it ended: the findings it carried are untold,
     the ticket keeps no session of it (else the card would ask which is next instead), and its call is notified. Its
-    window, kept for its last screen, closes; its worktree goes when its PR is gone. Returns what to log."""
+    window, kept for its last screen, closes, and the worktrees it was given after its launch are no longer its
+    (bin/devcheckouts.py); its worktree goes when its PR is gone. Returns what to log."""
     import background                                     # here: its import is heavy, and the card needs none of it
     said = []
     for ticket, kept in read(config).items():
@@ -194,6 +196,7 @@ def ended(config, now):
         if not how:
             continue
         background.kill(kept["tmux"])
+        devhands.drop_grants(config, kept["session"])
         own = ticketsession.read(config).get(ticket) or {}       # no session kept: it was never seen running
         quick = now < prwatch.parse_stamp(kept["at"]) + QUICK or not own.get("session") or own["session"] == \
             kept["session"] and own.get("claimed") == ticketsession.STARTED and not own.get("pid")   # never seen
@@ -272,12 +275,7 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, labels
     empty why: no longer wanted, the claim gone); the findings it was to carry are untold again when its window did not
     start. One that takes the PR from a session of yours takes its ticket (bin/takeover.py: handover())."""
     import pushfixes                                      # here: it imports needsyou, which reads this module
-    branch = review.get("branch")
-    if not branch:
-        raise devhands.Refused("the PR's branch is not known yet")
-    repo = next((one for one in config["repos"] if one["name"] == repo_name), None)
-    if not repo:
-        raise devhands.Refused(f"{repo_name} is no longer watched")
+    branch, repo = devhands.branch_of(review), devhands.watched(config, repo_name)
     hands.ready(config, now)
     where = hands.worktree(config, repo, number, branch)
     session, name = str(uuid.uuid4()), session_name(config, ticket, label)
@@ -294,7 +292,7 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, labels
     devtell.remember(config, repo_name, number, told, now, f"its first prompt: {', '.join(ids)}", "prompt", ids=ids)
     try:                                                                         # first prompt then adds nothing
         hands.launch(config, repo, window_name(repo_name, number), where, session, name, text,
-                     devhands.pr_limits(config, where, branch))
+                     devhands.pr_limits(config, where, branch, session), devhands.pr_flags(config))
     except Exception:
         untell(config, repo_name, number, session, ids)
         raise

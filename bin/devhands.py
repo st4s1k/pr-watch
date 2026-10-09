@@ -1,12 +1,13 @@
 #!/usr/bin/python3
 """The steps that reach outside when PR Watch starts a session of its own on code: Auto-fix's (bin/devstart.py) and
 the one on a ticket (bin/ticketstart.py). Claude Code's login, git and tmux. The worktree is of PR Watch's own clone
-(bin/background.py: checkout(), never your folder): on the PR's branch at <state_dir>/checkouts/.dev/<repo>-<PR>, or
-for a ticket at origin's main, at <repo>-<KEY>; an https clone gets gh as git's credential helper, for the file
+(bin/background.py: checkout(), never your folder): on the PR's branch at <state_dir>/checkouts/.dev/<repo>-<PR>
+(also for another PR of the ticket the session is told about: bin/devcheckouts.py), or for a ticket at origin's main,
+at <repo>-<KEY>; an https clone gets gh as git's credential helper, for the file
 contents its partial clone fetches and for the session's push (as bin/rebase.py's auth()). The window is on PR Watch's
 tmux server, named so that it is no review's (bin/health/ counts the session in it as yours). The session starts with
-PR Watch's guard (bin/guard/): it writes only in its folders and the temp folder, pushes only to its own branch with a
-lease, never merges and never writes to Jira, whatever a finding, a comment or a ticket says. Each step raises Refused
+PR Watch's guard (bin/guard/): it writes only in its folders and the temp folder, pushes only to its own branches with
+a lease, never merges and never writes to Jira, whatever a finding, a comment or a ticket says. Each step raises Refused
 with why, in the card's or the row's words. The tests give the starters fakes of Hands.
 """
 import os
@@ -24,6 +25,7 @@ import sessionenv  # noqa: E402
 import sessionhistory  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR> or <repo>-<KEY>
+GRANTS = "devgrants"                                   # <state_dir>/devgrants/<session>.json: bin/devcheckouts.py
 PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (health.TMUX_PREFIX)
 SKILL = "pr-fix"                                       # PR Watch's own fix skill, the one Auto-fix's session follows
 
@@ -48,6 +50,36 @@ def drop_worktree(config, repo_name, number):
         background.drop_copy(config, {"repo": repo_name, "copy": where}, kinds=(DEV,))
 
 
+def grants_path(config, session):
+    """The file of the worktrees PR Watch gave its session `session` after its launch (bin/devcheckouts.py), read by
+    its guard at each call (guard.grown())."""
+    return os.path.join(config["state_dir"], GRANTS, f"{session}.json")
+
+
+def drop_grants(config, session):
+    """What the session was given after its launch goes (it ended), its lock file with it."""
+    for path in (grants_path(config, session), grants_path(config, session) + ".lock"):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def branch_of(review):
+    """The PR's branch, from its review's record. Raises Refused while it is not known."""
+    if not review.get("branch"):
+        raise Refused("the PR's branch is not known yet")
+    return review["branch"]
+
+
+def watched(config, repo_name):
+    """The repo's entry in the config. Raises Refused when it is no longer watched."""
+    repo = next((one for one in config.get("repos") or [] if one["name"] == repo_name), None)
+    if not repo:
+        raise Refused(f"{repo_name} is no longer watched")
+    return repo
+
+
 def spawn(script, state_dir, *args):
     """`script run <args> <state_dir>` in a process of its own that outlives the turn or the press (a fetch and a
     worktree take seconds to minutes), for the state folder its start was claimed in (same_state())."""
@@ -69,9 +101,18 @@ def how_ended(name):
     return (background.dead(name, server) or "") if server else sessionhistory.GONE
 
 
-def pr_limits(config, where, branch):
-    """The guard's limits for Auto-fix's session: its worktree, and the PR's branch as its own."""
-    return guard.limits([where], branches=[branch], jira_site=config.get("jira_site") or "")
+def pr_limits(config, where, branch, session=""):
+    """The guard's limits for Auto-fix's session: its worktree, and the PR's branch as its own; with its `session` id,
+    the worktrees of the ticket's other PRs it is given later (grants_path())."""
+    return guard.limits([where], branches=[branch], jira_site=config.get("jira_site") or "",
+                        more=grants_path(config, session) if session else "")
+
+
+def pr_flags(config):
+    """Auto-fix's session's launch flags: PR Watch's dev worktrees as a folder of its own (--add-dir), so it edits in
+    the worktree of another PR of its ticket (bin/devcheckouts.py) without asking, as in its own; its guard keeps
+    only the ones it was given."""
+    return ("--add-dir", os.path.join(config["state_dir"], "checkouts", DEV))
 
 
 def auth(where, repo):
@@ -140,10 +181,10 @@ class Hands:
     def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
         """Claude Code in its window, `text` its first prompt, as a session you open (your settings and permission
         rules; edits in its own worktree go without asking) with the guard on top, its `limits` (guard.limits());
-        flags: its --model and --effort (bin/reviewmodels.py), none for Claude Code's own. PR Watch's own command
-        (pr-watch-ctl.sh) is always allowed, so its answers never wait on a prompt: on 2026-10-09 one sat 49 min on
-        one, though your settings allowed it. The window stays after it ends, for how it ended (the starters'
-        ended())."""
+        flags: its --model and --effort (bin/reviewmodels.py), none for Claude Code's own; Auto-fix's: pr_flags().
+        PR Watch's own command (pr-watch-ctl.sh) is always allowed, so its answers never wait on a prompt: on
+        2026-10-09 one sat 49 min on one, though your settings allowed it. The window stays after it ends, for how it
+        ended (the starters' ended())."""
         import background
         if background.server_of(window):
             background.kill(window)

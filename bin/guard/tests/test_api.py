@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from guard import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["check", "limits", "settings"]
+GIVES = ["check", "grown", "limits", "settings"]
 WORK = "/state/checkouts/.dev/api-199"
 
 
@@ -48,6 +48,31 @@ class Settings(unittest.TestCase):
         self.assertEqual(api.limits(["/tmp"])["folders"], ["/tmp", tempfile.gettempdir()], "each folder once")
         self.assertEqual(api.limits([WORK], jira_site="")["jira"], "", "no site: curl to Jira is still read by its "
                                                                          "atlassian.net and /rest/api/")
+
+    def test_the_limits_grow_by_the_worktrees_pr_watch_gives_the_session_after_its_launch(self):
+        """Bug (2026-10-09): a story's dev session, told about the story's other PRs, had a checkout of its first one
+        only. PR Watch makes it one per PR and gives it that folder and branch in its `more` file."""
+        with tempfile.TemporaryDirectory() as folder:
+            more = os.path.join(folder, "s1.json")
+            limits = api.limits([WORK], branches=["feature/ABC-1"], more=more)
+            self.assertEqual(api.grown(limits), limits, "no file yet: as launched")
+            other = "/state/checkouts/.dev/api-200"
+            with open(more, "w") as out:
+                json.dump({"api#200": {"folder": other, "branch": "feature/ABC-2"}, "api#199": {"folder": WORK}}, out)
+            grown = api.grown(limits)
+            self.assertEqual(grown["folders"], [WORK, tempfile.gettempdir(), "/tmp", other], "each folder once")
+            self.assertEqual(grown["branches"], ["feature/ABC-1", "feature/ABC-2"])
+            write = {"tool_name": "Write", "tool_input": {"file_path": f"{other}/a.txt"}, "cwd": other}
+            self.assertTrue(api.check(write, limits), "as launched: the new worktree is not its")
+            self.assertEqual(api.check(write, grown), "", "given: it writes there")
+            lease = f"--force-with-lease=feature/ABC-2:{'1' * 40}"
+            push = {"tool_name": "Bash", "cwd": other,
+                    "tool_input": {"command": f"git push {lease} origin HEAD:feature/ABC-2"}}
+            self.assertEqual(api.check(push, grown), "", "and pushes to its branch")
+            with open(more, "w") as out:
+                out.write("not json")
+            self.assertEqual(api.grown(limits), limits, "a file it cannot read gives nothing")
+        self.assertNotIn("more", api.limits([WORK]), "a session with nothing to grow names no file")
 
     def test_the_settings_are_one_pre_tool_use_hook_on_every_tool_that_changes_something(self):
         limits = api.limits([WORK], branches=["feature/ABC-1"])
@@ -102,6 +127,16 @@ class Hook(unittest.TestCase):
                                          "cwd": WORK}), limits={"folders": 5})   # limits it cannot use: a crash
         self.assertEqual(done.returncode, 2, "exit 1 would let the call run")
         self.assertIn("PR Watch's guard: it could not read this call (", done.stderr)
+
+    def test_the_hook_reads_what_was_given_since_the_launch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            more, other = os.path.join(folder, "s1.json"), "/state/checkouts/.dev/api-200"
+            limits = api.limits([WORK], branches=["feature/ABC-1"], more=more)
+            write = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{other}/a.txt"}, "cwd": other})
+            self.assertEqual(self.run_hook(write, limits).returncode, 2)
+            with open(more, "w") as out:
+                json.dump({"api#200": {"folder": other, "branch": "feature/ABC-2"}}, out)
+            self.assertEqual(self.run_hook(write, limits).returncode, 0, "given after the launch: no new launch")
 
     def test_without_its_limits_it_says_how_it_runs(self):
         done = subprocess.run([sys.executable, api.HOOK], input="{}", capture_output=True, text=True, timeout=60)

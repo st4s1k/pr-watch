@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The gh call guard passes again
+- **Fixed** Nothing changes for you, only a test. `test_architecture.Ratchet.test_gh_runs_only_from_the_github_module`
+  failed on `v1.144.0` with 11 calls against 7.
+- **Fixed** The four extra were not calls. They were word lists the guard's own tests expect, such as
+  `["gh", "pr", "merge", "1"]`, in `bin/guard/tests/test_shell.py`.
+- **Changed** The `gh` and clock counts now leave out a plugin's own tests, as they already left out `tests/`. The
+  kept counts stay at 7 and 43.
+
 ## v1.144.0 · 2026-10-09
 
 ### My tickets says who is on each ticket, and you can claim one

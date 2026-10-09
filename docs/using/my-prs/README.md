@@ -183,8 +183,9 @@ On a phone the flow stacks, one step per row.
   fix is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on,
   your session posts a fix's reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies
   <repo> <pr>`); a *"not changed"* reply goes up only on your click. A reply of yours in the thread on GitHub, or the
-  thread resolved, takes the draft and **Post** away. A post that timed out may have landed: it is not posted again
-  until the next read settles it (your reply there, or **Post** comes back).
+  thread resolved, takes the draft and **Post** away. Before each post PR Watch reads the thread on GitHub again, so a
+  reply your session already posted itself is never posted a second time. A post that timed out may have landed: it
+  is not posted again until the next read settles it (your reply there, or **Post** comes back).
 - After the push, your session follows its own rules, as PR Watch's messages ask: it replies, resolves the threads
   that are fixed, and keeps open, with a reply saying why, the ones it disagrees with or that wait on something. PR
   Watch itself never resolves a thread.

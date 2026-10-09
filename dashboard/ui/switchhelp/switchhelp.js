@@ -3,7 +3,7 @@
 // component, circle(id) the same markup for a part built from strings, attrs(id) what makes another element show
 // them (My PRs' flow: a step's name, ui/mineflow/). One tooltip serves every circle, at the end of
 // the page so no box clips it: hover, keyboard focus or a tap shows it, under the circle (above where the window has
-// no room), kept inside the window; leaving, Escape, a scroll or a tap elsewhere hides it. A click on the circle
+// no room), kept inside the window (ui/tipplace/); leaving, Escape, a scroll or a tap elsewhere hides it. A click on the circle
 // never flips the switch it sits in. Settings keeps its own help line under each field and has no circle.
 const switchHelp = (() => {
   const {html, render} = htmPreact;
@@ -29,10 +29,7 @@ const switchHelp = (() => {
     }
     if (c !== at) pinned = false;                       // another circle: its own, shown until it is left
     at = c; tip.textContent = of(c.dataset.help).text; tip.hidden = false;
-    const r = c.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-    const below = r.bottom + EDGE + h <= innerHeight - EDGE || r.top - EDGE - h < EDGE;
-    tip.style.left = Math.max(EDGE, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - EDGE)) + "px";
-    tip.style.top = (below ? r.bottom + EDGE : r.top - EDGE - h) + "px";
+    tipPlace(tip, c, EDGE, EDGE);
   }
   function hide() {
     at = null; pinned = false;

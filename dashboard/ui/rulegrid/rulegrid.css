@@ -12,11 +12,10 @@
   table.eg td.com { background: color-mix(in srgb, var(--blue) 13%, transparent); color: color-mix(in srgb, var(--blue) 70%, var(--text)); }
   table.eg td.off { background: color-mix(in srgb, var(--text) 3.5%, transparent); color: var(--muted); }
   table.eg td.hov, table.eg td.c:focus-visible { outline: 1px solid color-mix(in srgb, var(--blue) 70%, var(--text)); }
-  .rgrid { position: relative; }
-  .rgrid > .tip { position: absolute; z-index: 5; width: 330px; max-width: calc(100% - 30px); white-space: normal;
+  .rgtip { position: fixed; z-index: 60; width: 330px; max-width: calc(100vw - 16px); pointer-events: none;   /* placed by the script */
     background: var(--grey-bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
     font-size: 12.5px; line-height: 1.5; box-shadow: var(--shadow); }
-  .rgrid > .tip span { color: var(--muted); }
+  .rgtip span { color: var(--muted); }
   .g-key { display: flex; gap: 14px; align-items: center; margin-top: 14px; font-size: 12px; color: var(--muted); }
   .g-key .k::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .g-key .k.full::before { background: color-mix(in srgb, var(--green) 50%, transparent); }

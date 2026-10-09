@@ -1824,6 +1824,12 @@ shipped is in `CHANGELOG.md`.
   about 11 KB (ui/bandfold/, the line): dashboard_bytes raised.
   Why: the layouts investigation (2026-10-03), "Unanimous" 3; the maintainer (2026-10-08) picked it, then "yes" to
   the mockup's panel 3 (layouts-picked).
+- **A tooltip sits at the end of the page, so no pane cuts it.** The "?" after a switch and the rule grid's cells show
+  one tooltip each, placed by `ui/tipplace/`: centred under its element, above where the window has no room, kept
+  inside the window. Leaving, a scroll or Escape hides it. Keyboard focus shows the grid's a frame later, after the
+  scroll that brought the cell into view. The page grows 723 bytes: `dashboard_bytes` raised by that alone.
+  Why: the maintainer (2026-10-09), on a right-hand cell's tooltip cut mid-word at the Settings pane's edge:
+  "tooltips get cut".
 
 ## How we build
 

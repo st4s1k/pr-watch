@@ -26,29 +26,35 @@ const ruleGrid = (() => {
       + `<div class="g-key">${keys}${grid.approve ? `<span class="k2">approval: ${grid.approve} everywhere</span>` : ""}</div>`;
   }
 
-  // the deciding rule under the cell, and the one it won over; on the grid's box, not in the table's (it may scroll)
-  function tip(root, cell) {
+  // the deciding rule under the cell, and the one it won over, at the end of the page (ui/tipplace/); leaving, a
+  // scroll, Escape or a redraw hides it. Focus shows it a frame later, after the scroll that brought the cell in view
+  const GAP = 6, EDGE = 8;                              // px: from the cell, and from the window's edges
+  let box = null, at = null;                            // at: the cell shown
+  function tip(cell) {
+    untip();
     const [what, where, decided, over] = JSON.parse(cell.dataset.tip);
-    const box = Object.assign(document.createElement("div"), {className: "tip", role: "tooltip", id: "ruleGridTip"});
+    if (!box) document.body.append(box = Object.assign(document.createElement("div"), {className: "rgtip", role: "tooltip", id: "ruleGridTip"}));
     box.innerHTML = `<b>${esc(what)}</b> ${esc(where)}<br>${esc(decided)}${over ? `<br><span>${esc(over)}</span>` : ""}`;
-    const at = cell.getBoundingClientRect(), base = root.getBoundingClientRect();
-    Object.assign(box.style, {left: `${at.left - base.left + 30}px`, top: `${at.top - base.top + 40}px`});
-    root.append(box);
-    cell.classList.add("hov"); cell.setAttribute("aria-describedby", box.id);
+    box.hidden = false;
+    tipPlace(box, cell, GAP, EDGE);
+    at = cell; cell.classList.add("hov"); cell.setAttribute("aria-describedby", box.id);
   }
-  function untip(root) {
-    root.querySelectorAll(".tip").forEach(box => box.remove());
-    root.querySelectorAll("td.hov").forEach(cell => { cell.classList.remove("hov"); cell.removeAttribute("aria-describedby"); });
+  function untip() {
+    if (box) box.hidden = true;
+    if (at) { at.classList.remove("hov"); at.removeAttribute("aria-describedby"); at = null; }
   }
+  window.addEventListener("scroll", untip, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") untip(); });
 
   function draw(el, {grid}) {
+    untip();
     el.innerHTML = html(grid);
-    el.classList.add("rgrid");
     if (el.dataset.wired) return;
     el.dataset.wired = "1";
-    const show = e => { const cell = e.target.closest && e.target.closest("td.c"); if (!cell || cell.classList.contains("hov")) return; untip(el); tip(el, cell); };
-    const hide = e => { if (e.target.closest && e.target.closest("td.c") && !e.target.closest("td.c").contains(e.relatedTarget)) untip(el); };
-    el.addEventListener("mouseover", show); el.addEventListener("focusin", show);
+    const show = e => { const cell = e.target.closest && e.target.closest("td.c"); if (cell && cell !== at) tip(cell); };
+    const hide = e => { if (e.target.closest && e.target.closest("td.c") && !e.target.closest("td.c").contains(e.relatedTarget)) untip(); };
+    el.addEventListener("mouseover", show);
+    el.addEventListener("focusin", e => requestAnimationFrame(() => { if (document.activeElement === e.target) show(e); }));
     el.addEventListener("mouseout", hide); el.addEventListener("focusout", hide);
   }
 

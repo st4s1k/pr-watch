@@ -50,8 +50,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    survive a reload; no Show or Hide label is left.
    Confirmed: the maintainer, 2026-10-09: "I don't want show/hide I want to be able to click the header of any card
    and collapse it".
-   The ticket board does the same in its 0.30.0 (ticket-board-cc, 2026-10-09: every card's heading folds, kept in
-   the mod's $.store; told by the pr-watch session on the maintainer's "tell it to the ticketboard session as well").
+   The ticket board does the same in its 0.30.0, merged as d05808a (~/Workspace/ticket-board; ticket-board-cc,
+   2026-10-10). Its notes for this build: the hit layer posts the row it was clicked on
+   (`surface.post({ down: true, y: e.y })`); with the layer starting under the rows scrolled away, the card's row is
+   y plus the hidden rows, and the heading is row 0 (top border) or 1. Checked there with real clicks in tmux: the
+   heading and its top border fold and open; heading buttons and lower rows do not fold; a heading whose border is
+   scrolled away still folds; folds come back after a reload. In tmux one wheel tick moved the pane 2 rows.
 
 4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.**
    *(M · feature)* Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no

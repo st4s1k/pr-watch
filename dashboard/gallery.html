@@ -23,8 +23,12 @@
 <main class="gallery" id="gallery" aria-label="Components"></main>
 <script>
 // Every component in each of its states (parts.js), side by side: for mockups, docs pictures and the page tests.
-// ?theme=<id> shows one theme (theme.js); ?only=<component> shows one component.
+// ?theme=<id> shows one theme (theme.js); ?only=<component> shows one component. A component the page draws wider
+// than the panel's 340 px is drawn at its page's width (WIDTH), so the page tests see the cuts the page shows.
 (() => {
+  const SETTINGS = 694;   // a Settings field: the sheet's 920 less its 190 nav and 2 × 18 padding
+  const PHONE = 386;      // a phone's 390, the page padding 16 a side where a frame pads 14
+  const WIDTH = {rules: SETTINGS, rulegrid: SETTINGS, rulegroups: SETTINGS, mergedlist: PHONE};
   const only = new URLSearchParams(location.search).get("only");
   for (const [name, spec] of Object.entries(parts)) {
     if (only && name !== only) continue;
@@ -35,6 +39,7 @@
     section.append(heading, row);
     for (const [state, props] of Object.entries(spec.states)) {
       const figure = document.createElement("figure"); figure.className = "gstate"; figure.dataset.state = state;
+      if (WIDTH[name]) figure.style.width = `${WIDTH[name]}px`;
       const caption = document.createElement("figcaption"); caption.textContent = state;
       const frame = document.createElement("div"); frame.className = spec.frame;
       figure.append(caption, frame); row.append(figure);

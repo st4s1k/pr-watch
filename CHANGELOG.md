@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The components page test passes again
+
+- **Fixed** Nothing changes for you, only the components page (`/gallery`) and its test.
+  `test_the_gallery_shows_every_state_of_every_component_in_every_theme` failed since v1.116.0.
+- **Fixed** The page drew Rules 340 px wide, while Settings draws it 694 px wide. So every rule line looked cut.
+  Rules, its groups and its grid now show at 694 px.
+- **Fixed** Your merged PRs in My PRs now show at a phone's width, so their titles fit as they do there.
+- **Fixed** A rule held while you drag it sits 14 px to the right on purpose. The test no longer counts that as a cut.
+- **Fixed** The Pulse view draws two sections of its own. The test now counts only the page's own sections.
+- **Added** A test checks that the components page draws Rules as wide as Settings does.
+
 ## v1.127.0 · 2026-10-09
 
 ### The tour's Main page chapter goes over the whole page in reading order

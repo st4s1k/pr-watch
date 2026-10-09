@@ -25,8 +25,11 @@ TRIES = 10                                               # a budget takes the be
 # Per state: the problems found in it, as text. A cut text: a box whose content is wider than it. A colour below 4.5
 # against the background under it (3 for bold text from 18.66 px, as WCAG's large text): the first solid one, with
 # every see-through one above it laid over it (a tint of 18 %). A color-mix() reads as "color(srgb 0.9 0.9 0.9 / a)",
-# its channels 0 to 1.
-PROBLEMS = """[...document.querySelectorAll('.gstate')].flatMap(figure => {
+# its channels 0 to 1. A moved box (a transform: a rule held mid-drag, 14 px to the right) is drawn where it moved, not
+# cut: the boxes are measured without their moves.
+PROBLEMS = """(() => { const unmoved = document.head.appendChild(document.createElement('style'));
+  unmoved.textContent = '.gstate * { transform: none !important; }';
+  try { return [...document.querySelectorAll('.gstate')].flatMap(figure => {
   const where = figure.closest('section').dataset.part + ' · ' + figure.dataset.state, found = [];
   const rgb = text => { const p = (text.match(/[\\d.]+/g) || []).map(Number);
     return text.startsWith('color(srgb') ? p.slice(0, 3).map(v => v * 255).concat(p.slice(3)) : p; };
@@ -51,7 +54,7 @@ PROBLEMS = """[...document.querySelectorAll('.gstate')].flatMap(figure => {
     if (ratio < (large ? 3 : 4.5)) found.push(where + ': contrast ' + ratio.toFixed(2) + ': ' + el.textContent.trim().slice(0, 40));
   }
   return found;
-})"""
+}); } finally { unmoved.remove(); } })()"""
 
 # The merged lists' tests: posts kept in `posted` (each answered ok), load() a no-op, merged(n, more) a merged PR of api
 # at day(10), today 10:00 (day(-14): yesterday 10:00)
@@ -97,9 +100,10 @@ class Components(unittest.TestCase):
 
     def test_the_gallery_shows_every_state_of_every_component_in_every_theme(self):
         """The spec: a test renders the gallery in every theme and fails on a console error, a cut text or a
-        contrast below the limit. A component is not done without its states there."""
+        contrast below the limit. A component is not done without its states there. Only the gallery's own sections: the
+        Pulse component draws two of its own."""
         page = self.page("/gallery", "document.querySelectorAll('.gstate').length > 0")
-        shown = page.js("Object.fromEntries([...document.querySelectorAll('#gallery section')]"
+        shown = page.js("Object.fromEntries([...document.querySelectorAll('#gallery > section')]"
                         ".map(s => [s.dataset.part, [...s.querySelectorAll('.gstate')].map(f => f.dataset.state)]))")
         self.assertEqual(shown, page.js("Object.fromEntries(Object.entries(parts).map(([n, p]) => [n, Object.keys(p.states)]))"))
         self.assertIn("repos", shown)
@@ -118,6 +122,9 @@ class Components(unittest.TestCase):
         page.js("const c = document.querySelector('.gstate .repo-line .count'); c.style.color = getComputedStyle(c).backgroundColor"
                 " === 'rgba(0, 0, 0, 0)' ? getComputedStyle(c.closest('.panel')).backgroundColor : 'red'; 0")
         self.assertTrue(any("contrast 1.00" in problem for problem in page.js(PROBLEMS)), "the check sees a bad colour")
+        page.js("document.querySelector('#gallery > [data-part=rules] .gstate').style.width = '340px'; 0")
+        self.assertTrue(any(problem.startswith("rules · the mockup's rules: cut") for problem in page.js(PROBLEMS)),
+                        "the check sees a cut, its moves off: Rules in the panel's 340 px")
 
     def test_the_gallery_shows_one_component_and_only_on_the_mac(self):
         page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate').length > 0")
@@ -127,6 +134,19 @@ class Components(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as refused:
             urllib.request.urlopen(f"{self.base}/gallery?t=wrong", timeout=30)
         self.assertEqual(refused.exception.code, 403, "the token, as every page")
+
+    def test_the_gallery_draws_rules_as_wide_as_settings_does(self):
+        """In the panel's 340 px every rule line was cut, while Settings draws Rules 694 px wide in a full sheet. The
+        gallery draws it as wide as Settings, so the cut check sees what the page shows."""
+        width = "Math.round(document.querySelector('.rulesf').getBoundingClientRect().width)"
+        page = self.dashboard()
+        page.js("openSettings(); 0")
+        page.wait("!!document.querySelector('.rulesf')")
+        page.click('#cfgNav [data-sec="repos"]')
+        settings = page.js(width)
+        self.assertGreater(settings, 340)
+        gallery = self.page("/gallery?only=rules", "document.querySelectorAll('.gstate').length > 0")
+        self.assertEqual(gallery.js(width), settings)
 
     def test_a_sessions_row_that_owes_your_session_an_answer_names_no_time(self):
         """It stays past its time until it answers: its row said a time already past."""

@@ -87,7 +87,8 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guar
 - **The gallery**: `/gallery` on the dashboard shows every component in each of its states (the `states` it gives
   `part()`), side by side; `&theme=cosmic` in another theme, `&only=repos` one component. Only on the Mac. A new
   component is not done without its states there; `tests/test_components.py` renders the gallery in every theme and
-  fails on an error, a cut text or a colour too faint to read.
+  fails on an error, a cut text or a colour too faint to read. Each state is 340 px wide, the panel's; a component the
+  page draws wider (Settings' Rules, 694 px) gets its page's width in the gallery's `WIDTH`.
 - **The guard tests** (`tests/test_architecture.py`): the big files only shrink; `gh` is started only by
   `core/github.py`'s `gh_run`; the time is read through `core/clock.py`'s `clock()`; colours stay in the tokens; the page loads no more
   code than before. Each count is a ratchet in `tests/architecture.json`: when a change brings one down, run

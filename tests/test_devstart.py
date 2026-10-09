@@ -146,6 +146,42 @@ class DevStart(unittest.TestCase):
         self.assertEqual((tell["state"], tell["ticket"], tell["ids"]), ("started", "ABC-120", ["f1", "f2"]))
         self.assertIn("Auto-fix started ABC-120's session", self.actions())
 
+    def test_its_first_prompt_has_it_follow_pr_watchs_own_fix_skill_never_your_own(self):
+        self.due()
+        hands = FakeHands()
+        devstart.run(self.config, "api", 199, T0, hands)
+        text = hands.launched[0]["text"]
+        self.assertIn("Fix, answer and push with the pr-fix skill, pr-watch's own rules: never the person's own skills "
+                      "or workflow", text)
+        self.assertIn(f"pr-watch's folder, $PRW in that skill: {devstart.prwatch.REPO_DIR}", text,
+                      "the skill's commands start from there")
+
+    def test_a_start_needs_the_pr_fix_skill_installed_and_says_where_to_install_it(self):
+        home = os.path.join(self.tmp, "home")
+        with mock.patch.dict(os.environ, {"HOME": home}), \
+                mock.patch.object(background, "tool", return_value=sys.executable), \
+                mock.patch.object(devhands.health, "ready", return_value=(True, None)):
+            with self.assertRaises(devhands.Refused) as refused:
+                devhands.Hands().ready(self.config, T0)
+            self.assertEqual(str(refused.exception), "the pr-fix skill is not installed (⚙ Settings → Re-run setup → "
+                                                     "Extras, Install the review skills)")
+            skill = os.path.join(home, ".claude", "skills", "pr-fix")
+            os.makedirs(skill)
+            open(os.path.join(skill, "SKILL.md"), "w").close()
+            devhands.Hands().ready(self.config, T0)              # installed: nothing refused
+
+    def test_the_skill_it_follows_ships_with_pr_watch_neutral_and_names_each_part_it_may_write(self):
+        with open(os.path.join(REPO, "skills", devhands.SKILL, "SKILL.md")) as source:
+            text = source.read()
+        self.assertTrue(text.startswith("---\nname: pr-fix\n"), "its frontmatter on line 1, its name its folder's")
+        for part in ("$CTL reply $REPO $PR", "$CTL comment $REPO $PR", "$CTL post-replies $REPO $PR",
+                     "$CTL ack $REPO $PR", "$CTL report", '"$PRW/bin/refs.py" sync', "jarentry.py",
+                     "--force-with-lease=<branch>:<old head>", "gh pr edit $PR --body-file", "gh pr comment $PR",
+                     "the jira-ticket skill", "the writing-std skill"):
+            self.assertIn(part, text)
+        for personal in ("/Users/", "~/Workspace"):
+            self.assertNotIn(personal, text, "neutral: paths and names come from the config")
+
     def test_the_session_it_started_becomes_the_tickets_and_is_not_told_the_findings_twice(self):
         hands = FakeHands(alive=self.alive)
         self.due()

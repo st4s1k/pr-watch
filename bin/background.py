@@ -260,9 +260,9 @@ def tool(name):
                 None)
 
 
-def skill_file():
-    """The pr-review skill a background session is told to use (./install.sh --skills installs it)."""
-    return os.path.join(os.path.expanduser("~"), ".claude", "skills", "pr-review", "SKILL.md")
+def skill_file(name="pr-review"):
+    """The skill a session PR Watch starts follows (pr-review; Auto-fix's own: pr-fix): install.sh --skills."""
+    return os.path.join(os.path.expanduser("~"), ".claude", "skills", name, "SKILL.md")
 
 
 def active(config, asked=False):

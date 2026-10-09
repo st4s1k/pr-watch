@@ -10,6 +10,11 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
 SKIP = {".DS_Store"}
+WHY = {"pr-review": "how Claude reviews a PR",         # what each skill gives: its line in the setup's Check step
+       "jira-ticket": "Claude reads the ticket behind a PR",
+       "writing-std": "Claude writes plain text people understand: messages, comments, tickets",
+       "check-reference": "Claude reads your reference repos",
+       "pr-fix": "the session Auto-fix starts fixes and pushes your PRs by PR Watch's rules"}
 
 
 def home():

@@ -59,6 +59,7 @@ from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem
 import reviewmodels  # noqa: E402
 import reviewsave  # noqa: E402
 import runlocks  # noqa: E402
+from skillfiles import WHY as SKILL_WHY  # noqa: E402
 import skillsync  # noqa: E402
 import update  # noqa: E402
 
@@ -68,10 +69,6 @@ JIRA_FILE = os.path.join(HOME, ".config", "jira", "credentials")
 BREW_PATHS = ("/opt/homebrew/bin", "/usr/local/bin")
 GH_DOWNLOAD = "https://cli.github.com"
 CLAUDE_DOWNLOAD = "https://docs.claude.com/en/docs/claude-code/setup"
-SKILL_WHY = {"pr-review": "how Claude reviews a PR",  # what each skill gives: its line in the Check step says it
-             "jira-ticket": "Claude reads the ticket behind a PR",
-             "writing-std": "Claude writes plain text people understand: messages, comments, tickets",
-             "check-reference": "Claude reads your reference repos"}
 
 
 def which(name):

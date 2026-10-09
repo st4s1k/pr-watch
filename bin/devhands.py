@@ -17,6 +17,7 @@ import prwatch  # noqa: E402
 import sessionenv  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR>
+SKILL = "pr-fix"                                       # PR Watch's own fix skill, the one its session follows
 
 
 class Refused(Exception):
@@ -49,11 +50,15 @@ class Hands:
     """What a start does outside; bin/devstart.py's run() takes another for the tests."""
 
     def ready(self, config, now):
-        """Claude Code and tmux are there, and Claude Code is logged in (else it would wait at its login screen)."""
+        """Claude Code, tmux and the pr-fix skill are there (without the skill the session would have no rules of
+        PR Watch's to follow), and Claude Code is logged in (else it would wait at its login screen)."""
         import background
         claude = background.tool("claude")
         if not claude or not background.tool("tmux"):
             raise Refused("Claude Code or tmux is not installed")
+        if not os.path.isfile(background.skill_file(SKILL)):
+            raise Refused(f"the {SKILL} skill is not installed (⚙ Settings → Re-run setup → Extras, Install the review "
+                          "skills)")
         logged_in, why = health.ready(prwatch.HOST, config, claude, now)
         if not logged_in:
             raise Refused(why)

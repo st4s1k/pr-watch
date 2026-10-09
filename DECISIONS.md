@@ -704,8 +704,9 @@ shipped is in `CHANGELOG.md`.
   (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of the PR's branch, of PR Watch's own clone
   (`<state_dir>/checkouts/.dev/<repo>-<PR>`, tracking origin's branch; never your checkout or repos[].folder), in a
   window of its own on PR Watch's tmux server, named so it is no review's (`pr-watch+dev-<repo>-<PR>`), the open
-  findings in its first prompt. It runs as a session you open (your settings and permission rules, edits in its
-  worktree without asking) and, being the first on the ticket, becomes the ticket's session: it debates, fixes and
+  findings in its first prompt. It follows PR Watch's own fix skill, `pr-fix`, never your own skills (the rule
+  "Auto-push needs no dev session"); without it installed nothing starts, a call. It runs as a session you open (your
+  settings and permission rules, edits in its worktree without asking) and, being the first on the ticket, becomes the ticket's session: it debates, fixes and
   pushes per Auto-fix's rules. One start per ticket, in a process of its own; at most 3 of them run or start at once;
   one that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. The card says "Auto-fix:
   started ABC-123's session · fixing f1, f2" with Open terminal (its window here); one it cannot start (no clone, 3

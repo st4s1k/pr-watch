@@ -33,6 +33,7 @@ import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import recency  # noqa: E402
 import refs  # noqa: E402
+import repocards  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
 import sidebyside  # noqa: E402
@@ -1097,12 +1098,9 @@ class GitHubRead(unittest.TestCase):
             if "--jq" in args:
                 return {"b": "main", "sha": "b" * 40}
             return [] if "/reviews" in args[1] else {}
-        with mock.patch.object(cardread, "gh", gh), mock.patch.multiple(
-                cardread.authors, name=lambda state_dir, host, author: author["login"],
-                remember=lambda state_dir, name, prs: None):
-            began = time.time()
-            data = cardread.read_one(repo, {"1": "pushed a -> b"}, None, folder, by_look)
-            return data, calls, time.time() - began
+        began = time.time()
+        data = repocards.read(repo, gh, None, folder, {"1": "pushed a -> b"}, by_look)
+        return data, calls, time.time() - began
 
     def test_a_repos_calls_are_read_side_by_side(self):
         data, calls, took = self.read()

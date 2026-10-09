@@ -20,10 +20,10 @@ atexit.register(shutil.rmtree, UNIT_HOME, True)
 os.environ["HOME"] = UNIT_HOME                         # nothing here may read or write the real home folder
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
-import cardread  # noqa: E402
 import ghreads  # noqa: E402
 import mainci  # noqa: E402
 import prwatch  # noqa: E402
+import repocards  # noqa: E402
 import test_minechecks  # noqa: E402
 from core import github  # noqa: E402
 
@@ -145,11 +145,7 @@ class CardsKeepIt(unittest.TestCase):
 
     def read(self):
         """The check's read of the repo, after the last one (its cards kept as the cards file keeps them)."""
-        with mock.patch.object(cardread, "gh", self.github.gh), \
-                mock.patch.object(cardread.behind, "lacks", lambda *args: {}), \
-                mock.patch.multiple(cardread.authors, name=lambda state_dir, host, author: author["login"],
-                                    remember=lambda state_dir, name, prs: None):
-            self.cards = cardread.read_one(API, {}, self.cards, self.folder)
+        self.cards = repocards.read(API, self.github.gh, self.cards, self.folder)
         return self.cards["mainCi"]
 
     def test_the_repo_s_cards_keep_main_s_ci_and_its_first_red(self):

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.125.1 · 2026-10-09
 
 ### The card no longer shows a past closing time while the review owes your session an answer
 - **Fixed** A review that owes your session an answer stays open past its time. Its card said "review done · open

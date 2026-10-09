@@ -22,7 +22,8 @@
 #   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
 # The runner runs in node: this file hands its arguments to runner/ts/cli.mjs (runner/ts.sh's run_node: the first
 # node that runs .ts files, 22.18 or newer), whose commands are runner/ts/commands.mjs (specs/runner-typescript.md).
-# Per item: the usage gate (usage/usage.py --gate, its numbers in state/gate.json; paused, it looks again every 30 min); a session builds and commits
+# Per item: the usage gate (usage/usage.py --gate, its numbers in state/gate.json; paused, it looks again after 30 min, or within
+# 30 s once state/gate.json changes); a session builds and commits
 # the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) checks that its changed
 # Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
 # one short fix session, then the check again; still failing parks the item (park) and the queue goes on. The loop:

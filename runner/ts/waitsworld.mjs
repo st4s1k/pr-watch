@@ -49,6 +49,7 @@ export function passWorld(f, idle) {
     stop: f.stop,
     unstop: () => rmSync(f.stop, { force: true }),
     gate: () => pythonLogged(f.log, join(f.t, 'usage', 'usage.py'), '--gate').ok,   // its errors in queue.log
+    gateFile: () => readText(join(f.s, 'gate.json')),   // the board's Gate box writes it
     idle: () => existsSync(mark),
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),
   }

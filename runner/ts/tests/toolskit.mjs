@@ -20,6 +20,7 @@ export function toolsKit() {
     checks: [],                                      // each check: true passed; none left: passed
     passed: true,                                    // the last check's
     gates: [],                                       // the usage gate at each look; none left: open
+    gateFiles: [],                                   // state/gate.json at each look; none left: '' (unchanged)
     branch: '',                                      // the worktree's branch
     branches: [],                                    // the branches there are
     fresh: true,                                     // a new worktree was made
@@ -45,6 +46,7 @@ export function toolsKit() {
     },
     unstop: () => step('unstop'),
     gate: () => w.gates.shift() ?? true,
+    gateFile: () => w.gateFiles.shift() ?? '',
     flight: (args) => w.flights.push(args.join(' ')),
     session: async (task, label) => {
       step(`session ${label}`)

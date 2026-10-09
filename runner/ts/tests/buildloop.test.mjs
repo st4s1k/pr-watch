@@ -11,6 +11,7 @@ import { test } from 'node:test'
 import { buildLoop, buildPrompt, NET_WAIT } from '../buildloop.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
+import { LOOK } from '../waits.ts'
 
 const STOP = '/s/STOP'
 const DEV = '/w/pr-watch-dev'
@@ -19,7 +20,7 @@ const DEV = '/w/pr-watch-dev'
 // each session's end, each ship's answer, the gate's answers, the lines the next apply prints (its commit: q-<base>,
 // one WORK.md-only commit), each queue push's sha on main (none left: the sha it was handed); a session with stop: true
 // presses STOP as it ends. What it did in w.steps, said in w.said, slept in w.slept (seconds in all)
-function world({ items = [], sessions = [], ships = [], gates = [], lane = '', inbox = [], queuePushes = [] } = {}) {
+function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], lane = '', inbox = [], queuePushes = [] } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
@@ -36,6 +37,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], lane = '', i
     devTree: () => step('dev tree'),
     unstop: () => step('unstop'),
     gate: () => gates.shift() ?? true,
+    gateFile: () => gateFiles.shift() ?? '',
     groom: async () => step('groom'),
     fetch: () => {},
     mainHead: () => 'main0',
@@ -268,8 +270,14 @@ test('a queue change that does not reach main: stopping, its inbox files kept, n
 test('the usage gate: the item being shipped waited for, then 30 min; asked again after', async () => {
   const w = world({ items: [''], gates: [false] })
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.equal(w.said[0], 'paused by the usage gate; looking again in 30 min')
+  assert.equal(w.said[0], 'paused by the usage gate; looking again in 30 min, or as soon as the gate changes')
   assert.equal(w.slept, GATE_WAIT)
+})
+
+test('the usage gate switched off while it waits: the wait ends at the next look, not after 30 min', async () => {
+  const w = world({ items: [''], gates: [false], gateFiles: ['{"points":21,"on":true}', '{"points":21,"on":true}', '{"points":21,"on":false}'] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(w.slept, LOOK)
 })
 
 test('the bug runner: an empty Bugs list waits for a bug, said once, then builds it', async () => {

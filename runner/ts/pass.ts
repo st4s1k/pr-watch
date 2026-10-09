@@ -1,7 +1,7 @@
 // What the two build loops do alike at each pass (buildloop.ts, toolsloop.ts): STOP ends them after their item, the
 // usage gate holds new builds, an empty list is said once and looked at again, an item that does not move stops them.
 // Pure: the runner's world comes in as a PassWorld (the real one: waitsworld.mjs's passWorld).
-import { nap, type WaitsWorld } from './waits.ts'
+import { LOOK, nap, type WaitsWorld } from './waits.ts'
 
 export const GATE_WAIT = 1800                       // seconds before the usage gate is asked again
 export const IDLE_WAIT = 300                        // before an empty list is looked at again
@@ -15,6 +15,7 @@ export type PassWorld = WaitsWorld & {
   stop: string                                      // its STOP file: it ends after its item
   unstop(): void                                    // that file gone
   gate(): boolean                                   // usage/usage.py --gate: false while builds wait
+  gateFile(): string                                // state/gate.json as it reads now ('' with none): a change ends the gate's wait
   idle(): boolean                                   // its idle mark (state/.bugs-idle, .tools-idle): the empty list said
   setIdle(on: boolean): void
 }
@@ -26,10 +27,13 @@ export function stopped(w: PassWorld, words: string): LoopEnd {
   return 'stopped'
 }
 
-// The usage gate is closed: said, then 30 min (a STOP ends the wait early)
+// The usage gate is closed: said, then 30 min, ended early by a STOP or by a change to the gate itself (the board's
+// Gate box: switched off, more points), looked at every LOOK seconds. The maintainer, 2026-10-09: "why didn't it unpause
+// as soon as I disabled the gate? check all runners for that bug": the bug runner waited out its 30 min with the gate off
 export function gateWait(w: PassWorld) {
-  w.say('paused by the usage gate; looking again in 30 min')
-  nap(w, GATE_WAIT, w.stop)
+  w.say('paused by the usage gate; looking again in 30 min, or as soon as the gate changes')
+  const was = w.gateFile()
+  for (let n = Math.ceil(GATE_WAIT / LOOK); n > 0 && !w.came(w.stop) && w.gateFile() === was; n--) w.sleep(LOOK)
 }
 
 // Nothing to build: <words> said once until there is, then 5 min

@@ -4279,7 +4279,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     TOUR_NOW = ("[$('tour').hidden, $('tourCount').textContent, $('tourTitle').textContent, $('tourNext').textContent,"
-                " $('tourMore').hidden, $('tourBack').disabled]")
+                " $('tourNextChapter').hidden ? '' : $('tourNextChapter').textContent, $('tourBack').disabled]")
 
     TOUR_LIT = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
                 " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
@@ -4287,56 +4287,109 @@ class Pages(unittest.TestCase):
                 " c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight,"
                 " c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right]; })()")
 
-    def test_the_tour_lights_one_element_at_a_time_and_walks_by_keys(self):
-        """Item: a guided tour. #tour (the first setup's way to the dashboard, the app's Take the Tour) dims the page
-        and lights one element, a card next to it: the 9 essentials, "1 of 10", then an optional More part. Next, Back,
-        the arrows, Escape and Skip tour; every step points at an element of the page; a step whose element is not
-        shown is skipped; Settings → Take the tour starts it again. The card stays in the window, also on a phone, and
-        reads 4.5:1 in every theme."""
-        page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
-        steps = page.js("TOUR.map(part => part.filter(step => !step.settings).map(step => [step.title, step.menu || step.example ? tourHas(step) && 1 : tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [10, 17])
+    def test_the_tour_runs_in_chapters_and_lights_one_element_at_a_time(self):
+        """Items: a guided tour, then "The tour runs in chapters, shows an example wherever a part is empty, and each
+        card is one short line." #tour/main (the first setup's way to the dashboard) dims the page and lights one
+        element, a card next to it: "Main page · 1 of n". Each card a title of up to 4 words and a line of up to 15.
+        A chapter's last card has Next: <the next chapter> and Done; Back from a chapter's first goes to the one
+        before. Next, Back, the arrows, Escape and Skip tour; every stop points at an element of the page or its
+        example; a stop whose element is not shown is skipped. #tour (the app's menu) and Settings → Take the tour
+        open the menu of chapters (rows, no pills), each row starting its chapter. The card stays in the window, also
+        on a phone, and reads 4.5:1 in every theme."""
+        page = self.page(self.url + "#tour/main", ready="!document.getElementById('tour').hidden")
+        self.assertEqual(page.js("TOUR.map(c => c.name)"), ["Main page", "My PRs", "Panels and menus", "Settings", "Menu-bar panel"])
+        for title, in_title, in_text in page.js("TOUR.flatMap(c => c.stops).map(s => [s.title, s.title.split(/\\s+/).length, s.text.split(/\\s+/).length])"):
+            with self.subTest(stop=title):                # a tooltip, not a manual
+                self.assertLessEqual(in_title, 4, "a title of up to 4 words")
+                self.assertLessEqual(in_text, 15, "one line of up to 15 words")
+        steps = page.js("TOUR.map(c => c.stops.filter(step => !step.settings).map(step => [step.title, step.menu || step.example ? tourHas(step) && 1 : tourTargets(step).length]))")
         for title, found in steps[0] + steps[1]:
-            with self.subTest(step=title):
-                self.assertGreater(found, 0, "no element on the page, nor its example")
+            if title not in ("Update.", "Support."):    # shown only with a new release, a support link
+                with self.subTest(step=title):
+                    self.assertGreater(found, 0, "no element on the page, nor its example")
         # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
         parts = ["#chip", "#everyBtn", "#powerBtn", "#runBtn", "#bellBtn", "#autoSw", "#everyMenu .pm-hours", "#tabs",
                  '[data-tab=":mine"]', "#needsYou .needsyou", "#logsBtn", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
                  "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2", "#prs .bandfold",
-                 "#prs .roundnext"]
-        self.assertEqual(page.js("(parts => { const lit = TOUR.flat().flatMap(s => [].concat(s.at, s.or || []));"
+                 "#prs .roundnext", "#pulseLink", "#updBtn"]
+        self.assertEqual(page.js("(parts => { const lit = TOUR.flatMap(c => c.stops).flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
-        self.assertEqual(page.js("TOUR.flat().filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
-        self.assertIn("team preset", page.js("TOUR[1].find(s => s.title === 'Repos.').text"), "they live in Settings: named, not lit")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "1 of 10", "The watcher's pulse.", "Next", True, True])
+        self.assertEqual(page.js("TOUR.flatMap(c => c.stops).filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
+        self.assertIn("team preset", page.js("TOUR[0].stops.find(s => s.title === 'Repos.').text"), "they live in Settings: named, not lit")
+        n = page.js("tourSteps.length")
+        self.assertEqual(page.js(self.TOUR_NOW), [False, f"Main page · 1 of {n}", "The status.", "Next", "", True])
         self.assertEqual(page.js("location.hash"), "", "the tour starts once from the address")
         lit = self.TOUR_LIT
         self.assertEqual(page.js(lit), [True, True, True], "lit, the card in the window and beside it")
         self.assertTrue(page.js("$('page').inert && document.activeElement === $('tourNext')"))
         page.key("ArrowRight", 39)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["2 of 10", "How often it checks."])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"Main page · 2 of {n}", "Check now."])
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1], "1 of 10")
-        for _ in range(9):
+        self.assertEqual(page.js(self.TOUR_NOW)[1], f"Main page · 1 of {n}")
+        for _ in range(n - 1):
             page.click("#tourNext")
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "10 of 10", "Settings.", "Next", True, False], "Settings' own stops follow")
-        page.js("tourAt = tourSteps.length - 1; showTourStep(); 0")
-        page.wait("cfgDrawn !== ''")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 13 of 13", "Tour, setup, Uninstall.", "Done", False, False])
-        page.click("#tourMore")
-        self.assertFalse(page.js("$('settings').classList.contains('open')"), "More is on the page: Settings closes")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 17", "Notifications."])
-        for _ in range(16):
-            page.key("ArrowRight", 39)
-            self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 17 of 17", "Support.", "Done", True])
-        page.js("tourBegin(1)")
+        self.assertEqual(page.js(self.TOUR_NOW), [False, f"Main page · {n} of {n}", "Recent.", "Done", "Next: My PRs", False])
+        page.click("#tourNextChapter")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["My PRs · 1 of 2", "My PRs."])
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 13 of 13", "Tour, setup, Uninstall."], "Back from More: the last essential, in Settings")
-        page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
-        page.wait("document.getElementById('tourCount').textContent === '7 of 9'")   # the card went: so does its step
-        self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"Main page · {n} of {n}", "Recent."], "Back from a chapter's first: the one before, at its end")
+        page.click("#tourNextChapter")
+        page.click("#tourNext")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["My PRs · 2 of 2", "The flow.", "Done", "Next: Panels and menus"])
+        page.click("#tourNextChapter")                     # the hours' stop opens the check menu and lights them there
+        self.assertEqual(page.js("[$('tourCount').textContent, $('tourTitle').textContent, $('everyMenu').hidden, (h => h.width > 0 && h.height > 0)(document.querySelector('#everyMenu .pm-hours').getBoundingClientRect())]"),
+                         ["Panels and menus · 1 of 1", "Working hours.", False, True])
+        self.assertEqual(page.js(self.TOUR_NOW)[3:5], ["Done", "Next: Settings"])
+        page.click("#tourNextChapter")                     # a click outside the menu: the tour's; the next stop closes it
+        self.assertEqual(page.js("[$('tourCount').textContent, $('tourTitle').textContent, $('everyMenu').hidden]"), ["Settings · 1 of 14", "Settings.", True])
+        page.click("#tourBack")
+        self.assertEqual(page.js("[$('tourTitle').textContent, $('everyMenu').hidden]"), ["Working hours.", False], "back: open again")
+        page.js("tourBegin(TOUR.findIndex(c => c.id === 'settings'), true); 0")
+        page.wait("cfgDrawn !== ''")
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 14 of 14", "Tour, setup, Uninstall.", "Done", "", False],
+                         "the last chapter with a stop: Done only (the menu-bar panel's is not in a browser)")
+        page.click("#tourNext")
+        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open'), $('everyMenu').hidden, $('page').inert]"),
+                         [True, False, True, False], "Done: Settings the tour opened closes")
+
+        page.js("history.replaceState(null, '', location.pathname + location.search + '#tour');"
+                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: the menu of chapters
+        page.wait("!document.getElementById('tour').hidden")
+        self.assertEqual(page.js("[$('tourTitle').textContent, [...document.querySelectorAll('#tourChapters [role=menuitem]')].map(b => b.textContent),"
+                                 " document.activeElement.dataset.chapter, ['tourBack', 'tourNext', 'tourNextChapter', 'tourHole'].map(id => getComputedStyle($(id)).display),"
+                                 " $('page').inert, location.hash]"),
+                         ["Take the tour.", ["Main page", "My PRs", "Panels and menus", "Settings"], "main", ["none"] * 4, True, ""],
+                         "a row per chapter with a stop to show, the keys on the first")
+        self.assertEqual(page.js("(c => [c.left >= 0 && c.right <= innerWidth, Math.abs(c.left + c.width / 2 - innerWidth / 2) < 2])($('tourCard').getBoundingClientRect())"),
+                         [True, True], "the card amid the dimmed page")
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js("document.activeElement.dataset.chapter"), "mine", "↓ to the next row")
+        page.key("End", 35)
+        self.assertEqual(page.js("document.activeElement.dataset.chapter"), "settings", "End: the last row")
+        page.key("Home", 36)
+        page.key("ArrowRight", 39)
+        self.assertEqual(page.js("[$('tour').hidden, $('tour').classList.contains('picking'), document.activeElement.dataset.chapter]"),
+                         [False, True, "main"], "Home: the first row; the arrows that walk a chapter do nothing here")
+        page.key("ArrowDown", 40)
+        page.key("Enter", 13)
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["My PRs · 1 of 2", "My PRs."], "Enter starts the row's chapter")
+        for chapter, name, first in (("main", "Main page", "The status."), ("mine", "My PRs", "My PRs."),
+                                     ("panels", "Panels and menus", "Working hours."), ("settings", "Settings", "Settings.")):
+            page.js("startTour(); 0")                     # the menu again, from where the tour is
+            page.click(f'#tourChapters [data-chapter="{chapter}"]')
+            with self.subTest(chapter=chapter):
+                self.assertEqual(page.js(self.TOUR_NOW)[1:3], [f"{name} · 1 of {page.js('tourSteps.length')}", first], "it starts its chapter")
+                self.assertEqual(page.js("[$('tour').classList.contains('picking'), $('tourChapters').children.length]"), [False, 0])
+                self.assertEqual(page.js(lit), [True, True, True])
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[$('tour').hidden, $('page').inert, $('settings').classList.contains('open')]"), [True, False, False])
+
+        page.js("startTour('main'); 0")
+        at, n = page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep();"
+                        " tourSteps[tourAt] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; [tourAt, tourSteps.length]")
+        page.wait(f"document.getElementById('tourCount').textContent === 'Main page · {at + 1} of {n - 1}'")   # the card went: so does its step
+        self.assertEqual(page.js("$('tourTitle').textContent"), "Next PR.")
         page.js("history.replaceState(null, '', location.pathname + location.search + '#errors');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: what it opens is on top
         page.wait("errorsOpen()")
@@ -4344,18 +4397,15 @@ class Pages(unittest.TestCase):
         page.js("closeErrors(); render(); 0")
         self.assertEqual(page.js("(was => { state.loading = true; const ready = tourReady(); state.loading = was; return [ready, tourReady()]; })(state.loading)"),
                          [False, True], "a read that runs: the tour waits for the cards")
-        page.js("startTour()")
-        page.key("Escape", 27)
-        self.assertEqual(page.js("[$('tour').hidden, $('page').inert, $('settings').classList.contains('open')]"), [True, False, False])
-        page.js("$('bellBtn').style.display = 'none'; document.querySelector('#everyMenu .pm-hours').style.display = 'none'; 0")   # not shown: skipped
+        page.js("$('bellBtn').style.display = 'none'; 0")   # not shown: skipped
         page.click("#gearBtn")
         page.wait("cfgDrawn !== ''")
         page.click("#cfgTour")
         page.wait("!document.getElementById('tour').hidden")
-        self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 10"])
-        self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
-        page.js("tourBegin(1)")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 14", "One tab per repo."], "Notifications and Working hours not shown: skipped")
+        self.assertEqual(page.js("[$('tour').classList.contains('picking'), $('settings').classList.contains('open')]"), [True, False],
+                         "Settings closes first, then the menu of chapters")
+        page.click('#tourChapters [data-chapter="main"]')
+        self.assertNotIn("Notifications.", page.js("tourSteps.map(s => s.title)"), "not shown: skipped")
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"
@@ -4367,42 +4417,75 @@ class Pages(unittest.TestCase):
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         page.click("#tourSkip")
         self.assertTrue(page.js("$('tour').hidden"))
-        page.js("$('bellBtn').style.display = ''; document.querySelector('#everyMenu .pm-hours').style.display = ''; 0")
-        page.js("startTour(); tourBegin(1); 0")            # the hours' stop opens the check menu and lights them there
-        page.click("#tourNext")                            # a click outside the menu: the tour's, it stays open
-        self.assertEqual(page.js("[$('tourTitle').textContent, $('everyMenu').hidden, (h => h.width > 0 && h.height > 0)(document.querySelector('#everyMenu .pm-hours').getBoundingClientRect())]"),
-                         ["Working hours.", False, True])
-        page.click("#tourNext")
-        self.assertEqual(page.js("[$('tourTitle').textContent, $('everyMenu').hidden]"), ["One tab per repo.", True], "the next stop closes it")
-        page.click("#tourBack")
-        self.assertFalse(page.js("$('everyMenu').hidden"), "back: open again")
-        page.click("#tourSkip")
-        self.assertEqual(page.js("[$('tour').hidden, $('everyMenu').hidden]"), [True, True], "the tour's end closes it")
+        page.js("$('bellBtn').style.display = ''; 0")
         for width in (390, 320):                          # a phone: the card fits and stays beside what it lights
             page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 760, "deviceScaleFactor": 1, "mobile": False})
             page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
                     " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
-            page.js("history.replaceState(null, '', location.pathname + location.search + '#tour');"
-                    " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu loads #tour
+            page.js("history.replaceState(null, '', location.pathname + location.search + '#tour/main');"
+                    " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # a chapter by its address
             page.wait("!document.getElementById('tour').hidden")
-            for at in range(page.js("tourSteps.length")):
-                page.js(f"tourAt = {at}; showTourStep()")
-                page.wait("!tourSteps[tourAt].settings || cfgDrawn !== ''")
-                with self.subTest(width=width, step=page.js("$('tourTitle').textContent")):
-                    self.assertEqual(page.js(lit), [True, True, True])
+            for chapter in page.js("TOUR.map(c => c.id)"):
+                page.js(f"startTour('{chapter}'); 0")
+                for at in range(page.js("tourShown() ? tourSteps.length : 0")):
+                    page.js(f"tourAt = {at}; showTourStep()")
+                    page.wait("!tourSteps[tourAt].settings || cfgDrawn !== ''")
+                    with self.subTest(width=width, step=page.js("$('tourTitle').textContent")):
+                        self.assertEqual(page.js(lit), [True, True, True])
             page.key("Escape", 27)
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
 
+    TOUR_PLACE = ("(() => { const step = tourSteps[tourAt], lit = tourTargets(step).map(e => e.getBoundingClientRect());"
+                  " const onPage = !step.settings && !step.menu, x = onPage ? scrollX : 0, y = onPage ? scrollY : 0;"
+                  " return {title: step.title, place: step.settings ? 'Settings: ' + step.settings : step.menu ? 'the interval menu' : 'the page',"
+                  " left: Math.min(...lit.map(r => r.left)) + x, right: Math.max(...lit.map(r => r.right)) + x,"
+                  " top: Math.min(...lit.map(r => r.top)) + y, bottom: Math.max(...lit.map(r => r.bottom)) + y}; })()")
+
+    @staticmethod
+    def reads_after(before, now):
+        """Reading order: below the one before, or on its row and not left of it (inside it counts), or in a column to
+        its right."""
+        if now["top"] >= before["bottom"] - 1:
+            return True
+        same_row = now["top"] < before["bottom"] and before["top"] < now["bottom"]
+        return now["left"] >= (before["left"] if same_row else before["right"]) - 1
+
+    def test_each_chapter_of_the_tour_walks_in_reading_order(self):
+        """Item: "The tour runs in chapters, …". The maintainer: "it jumps around". Inside a chapter each stop's element
+        is below the one before, or on its row to the right of it, or in a column to its right; a stop inside a panel
+        or a menu the tour opened counts in that one. Settings shows one section at a time, each its own place; the order
+        of Search, the Save bar and the foot is the Settings chapter's own item ("every setting gets a stop")."""
+        self.assertTrue(self.reads_after({"left": 0, "right": 100, "top": 0, "bottom": 30}, {"left": 120, "right": 200, "top": 0, "bottom": 30}))
+        self.assertTrue(self.reads_after({"left": 600, "right": 700, "top": 0, "bottom": 30}, {"left": 0, "right": 500, "top": 40, "bottom": 80}))
+        self.assertTrue(self.reads_after({"left": 0, "right": 500, "top": 900, "bottom": 940}, {"left": 520, "right": 900, "top": 100, "bottom": 300}))
+        self.assertTrue(self.reads_after({"left": 0, "right": 500, "top": 100, "bottom": 300}, {"left": 20, "right": 80, "top": 260, "bottom": 290}))
+        self.assertFalse(self.reads_after({"left": 120, "right": 200, "top": 0, "bottom": 30}, {"left": 0, "right": 100, "top": 0, "bottom": 30}))
+        self.assertFalse(self.reads_after({"left": 0, "right": 500, "top": 400, "bottom": 440}, {"left": 0, "right": 500, "top": 100, "bottom": 140}))
+        page = self.page()
+        for chapter in page.js("TOUR.map(c => c.id)"):
+            page.js(f"startTour('{chapter}'); 0")
+            before = None
+            for at in range(page.js("tourShown() ? tourSteps.length : 0")):
+                page.js(f"tourAt = {at}; showTourStep()")
+                page.wait("!tourSteps[tourAt].settings || cfgDrawn !== ''")
+                now = page.js(self.TOUR_PLACE)
+                with self.subTest(chapter=chapter, stop=now["title"]):
+                    if before and before["place"] == now["place"]:
+                        self.assertTrue(self.reads_after(before, now), (before, now))
+                before = now
+            page.js("endTour(); 0")
+        self.assertEqual(page.errors(), [])
+
     def test_the_tour_card_never_covers_what_it_lights_on_a_phone(self):
-        """At 320 px the card of a long stop (My PRs.) is taller than the room left above or below its tab once the
+        """At 320 px the card of a stop (My PRs.) can be taller than the room left above or below its tab once the
         header takes a line more (a longer chip text, a note): the tab goes up, the card under it. Seen as a flake: the
-        tour test failed there whenever the header was taller. Since v1.85.5 that stop's words alone make the card
-        taller than a 320 × 760 window: no side holds it whole, so it takes the taller side and its words scroll
-        (ui/tourspot/), by keys too, Next still in the window; placed again (its timer) it keeps where the reader
-        scrolled, the next stop starts at its first word, and one that fits is whole again. What it lights below the
-        window (the page scrolled) keeps the card in it."""
-        page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
+        tour test failed there whenever the header was taller. Words longer than a 320 × 760 window (made so here: the
+        stops are one short line since the tour runs in chapters) leave no side that holds the card whole, so it takes
+        the taller side and its words scroll (ui/tourspot/), by keys too, Next still in the window; placed again (its
+        timer) it keeps where the reader scrolled, the next stop starts at its first word, and one that fits is whole
+        again. What it lights below the window (the page scrolled) keeps the card in it."""
+        page = self.page(self.url + "#tour/mine", ready="!document.getElementById('tour').hidden")
         spot = "tourSpot.spot({left: 20, top: %d, bottom: %d}, {width: 300, height: %d, words: %d}, {width: 320, height: 760})"
         for (top, bottom, height, words), want in (
                 ((100, 140, 400, 300), {"left": 12, "top": 150, "words": None, "whole": True}),     # below it
@@ -4449,29 +4532,30 @@ class Pages(unittest.TestCase):
                         " && (c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right)}; })()")
 
     def test_the_tour_walks_through_settings(self):
-        """Item: the tour walks through Settings too. From the ⚙ stop, Next opens Settings and stops at each section in
-        the sidebar's order, its key field lit, then Search and the Save bar; Back to ⚙ or the tour's end closes it,
-        and nothing is saved. Edits are never dropped: the end asks Save / Discard / Keep editing. On a phone the
-        stops follow the list of sections, then one section."""
+        """Item: the tour walks through Settings too, its own chapter since the tour runs in chapters. From the ⚙ stop,
+        Next opens Settings and stops at each section in the sidebar's order, its key field lit, then Search and the
+        Save bar; Back to ⚙ or the tour's end closes it, and nothing is saved. Edits are never dropped: the end asks
+        Save / Discard / Keep editing. On a phone the stops follow the list of sections, then one section."""
         page = self.page()
         saved = self.box.read("config.json")
         sections = page.js("SECTIONS.map(([id]) => id)")
-        self.assertEqual(page.js("TOUR[0].filter(s => s.settings && !s.phone).map(s => s.settings)"), sections + ["search", "save", "foot"],
+        self.assertEqual(page.js("TOUR.find(c => c.id === 'settings').stops.filter(s => s.settings && !s.phone).map(s => s.settings)"), sections + ["search", "save", "foot"],
                          "a stop per section, in the sidebar's order, then Search, Save and the sidebar's foot")
-        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.title === 'Settings.'); showTourStep(); 0")
+        page.js("startTour('settings'); 0")
+        self.assertEqual(page.js("$('tourTitle').textContent"), "Settings.", "the chapter starts at ⚙")
         self.assertFalse(page.js("$('settings').classList.contains('open')"))
         page.click("#tourNext")
         page.wait("cfgDrawn !== ''")
         for at, section in enumerate(sections + ["search", "save", "foot"]):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(stop=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 1} of 13")
+                self.assertEqual(now["count"], f"Settings · {at + 2} of 14")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
                 if section in sections:
                     self.assertEqual(now["shown"], [section], "its section is the one shown")
             if at < 12:
                 page.click("#tourNext")
-        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Tour, setup, Uninstall.", "Done", False])
+        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Tour, setup, Uninstall.", "Done", ""], "the last chapter with a stop: no next one")
         page.js("tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
         page.click("#tourBack")
         self.assertEqual(page.js("[$('tourTitle').textContent, $('settings').classList.contains('open'), $('page').inert]"),
@@ -4481,7 +4565,7 @@ class Pages(unittest.TestCase):
         page.key("Escape", 27)
         self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open'), $('page').inert]"), [True, False, False])
 
-        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")   # an edit under the tour
+        page.js("startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")   # an edit under the tour
         page.wait("cfgDrawn !== ''")
         page.js("$('f_title').value = 'Changed'; $('f_title').dispatchEvent(new Event('input', {bubbles: true})); 0")
         self.assertTrue(page.js("cfgChanged()"))
@@ -4495,7 +4579,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.box.read("config.json"), saved, "the tour saved nothing")
         self.assertEqual(self.box.mutations(), [])
 
-        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.settings) + 4; showTourStep(); 0")   # the app's menu: Settings
+        page.js("startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings) + 4; showTourStep(); 0")   # the app's menu: Settings
         page.wait("cfgDrawn !== ''")
         page.js("history.replaceState(null, '', location.pathname + location.search + '#settings/updates');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")
@@ -4505,12 +4589,12 @@ class Pages(unittest.TestCase):
 
         page.js("window.realFetch = window.fetch; window.fetch = (url, opts) => /^\\/api\\/config/.test(url)"   # config.json does not read
                 " ? realFetch(url, opts).then(r => r.json()).then(d => new Response(JSON.stringify(Object.assign(d, {broken: 'config.json: a typo'}))))"
-                " : realFetch(url, opts); startTour(); tourAt = tourSteps.findIndex(s => s.title === 'Settings.'); showTourStep(); 0")
+                " : realFetch(url, opts); startTour('settings'); 0")
         page.click("#tourNext")
         page.wait("$('tourTitle').textContent === 'Settings.' && !$('settings').classList.contains('open')")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:4], ["10 of 10", "Settings.", "Done"], "no stop in it: back at ⚙")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:4], ["Settings · 1 of 1", "Settings.", "Done"], "no stop in it: back at ⚙")
         page.js("endTour(); window.fetch = (url, opts) => /^\\/api\\/config/.test(url) ? new Promise(() => {})"   # never read
-                " : realFetch(url, opts); startTour(); tourAt = tourSteps.findIndex(s => s.settings); showTourStep();"
+                " : realFetch(url, opts); startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings); showTourStep();"
                 " for (let i = 0; i < 25; i++) placeTour(); 0")
         self.assertEqual(page.js("[tourSteps.some(s => s.settings), $('tourTitle').textContent, $('settings').classList.contains('open')]"),
                          [False, "Settings.", False], "not read in 10 s: no stop in it")
@@ -4519,12 +4603,12 @@ class Pages(unittest.TestCase):
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 760, "deviceScaleFactor": 1, "mobile": False})
         page.js("new Promise(done => { const wait = () => innerWidth === 390"
                 " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
-        page.js("startTour(); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
+        page.js("startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
         page.wait("cfgDrawn !== ''")
         for at, section in enumerate(["list"] + sections + ["search", "save", "foot"]):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(phone=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 1} of 14")
+                self.assertEqual(now["count"], f"Settings · {at + 2} of 15")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
                 self.assertEqual(now["picked"], section not in ("list", "search", "foot"), "the list (with its foot), or one section")
                 if section in sections:
@@ -4546,10 +4630,11 @@ class Pages(unittest.TestCase):
                     " lit: t.length > 0 && t.every(r => r.left >= h.left && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom)}; })()")
 
     def test_the_tour_shows_an_example_where_the_page_has_nothing_to_show(self):
-        """Item: the tour shows an example where the page has nothing to show. With no PRs at all every stop is still
-        shown; a stop with nothing of its own (no card, nothing in line, nothing lately) shows a sample drawn by the
-        page's own functions, tagged Example, inert, and the tour card says so; it is gone when the tour moves on or
-        ends, and nothing is sent. With real PRs no example shows."""
+        """Items: the tour shows an example where the page has nothing to show, then "The tour runs in chapters, shows
+        an example wherever a part is empty, …". With no PRs at all every stop with an example is still shown; a stop
+        with nothing of its own (no card, nothing in line, nothing lately) shows a sample drawn by the page's own
+        functions, tagged Example, inert, lit with it (never a bare heading), and the tour card says so; it is gone
+        when the tour moves on or ends, and nothing is sent. With real PRs no example shows."""
         page = self.page()
         page.js("load = async () => {}; window.sent = []; const real = window.fetch;"
                 " window.fetch = (url, opts) => { if (opts && opts.method && opts.method !== 'GET') sent.push(String(url)); return real(url, opts); };"
@@ -4558,16 +4643,18 @@ class Pages(unittest.TestCase):
                 " state.background = Object.assign({}, state.background, {running: []}); render(); 0")
         self.assertEqual(page.js("[document.querySelectorAll('#prs .card').length, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '), $('timeline').textContent.trim()]"),
                          [0, "Nothing queued / Nothing queued", "Nothing yet"], "the page has nothing to show")
-        page.js("startTour()")
-        self.assertEqual(page.js("tourSteps.filter(s => !s.settings).length"), 10, "every stop is shown, also A PR.")
-        examples = {"A PR.": "An example: your turn is empty right now.",
+        page.js("startTour('main')")
+        self.assertTrue(page.js("TOUR[0].stops.filter(s => s.example).every(s => tourSteps.includes(s))"), "every stop with an example is shown, also A PR.")
+        examples = {"Who moves next.": "An example: your turn is empty right now.",
+                    "A PR.": "An example: your turn is empty right now.",
+                    "Next PR.": "An example: nothing waits for you right now.",
                     "The review queue.": "An example: nothing is queued right now.",
                     "Merged today.": "An example: nothing merged lately.",
                     "Recent.": "An example: nothing happened lately."}
         seen = []
-        for part in (0, 1):
+        for part in range(page.js("TOUR.length")):
             page.js(f"tourBegin({part})")
-            for at in range(page.js("tourSteps.length")):
+            for at in range(page.js("tourShown() ? tourSteps.length : 0")):
                 page.js(f"tourAt = {at}; showTourStep()")
                 page.wait("!tourSteps[tourAt].settings || cfgDrawn !== ''")
                 now = page.js(self.TOUR_EXAMPLE)
@@ -4593,7 +4680,7 @@ class Pages(unittest.TestCase):
                                                 "(document.querySelector('.tourex .extag'))")
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
-        self.assertEqual(seen, ["A PR.", "The review queue.", "Merged today.", "Recent."])
+        self.assertEqual(seen, ["Who moves next.", "A PR.", "Next PR.", "Merged today.", "The review queue.", "Recent."])
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '),"
                                  " getComputedStyle(document.querySelector('.band.me .clear')).display, sent]"),
@@ -4605,17 +4692,34 @@ class Pages(unittest.TestCase):
         real.js("load = async () => {}; state.background = Object.assign({}, state.background, {running: ['api#214']});"
                 " state.merged = {mine: [], prs: [mergedUi.fixture({mergedAt: new Date().toISOString()})]};"
                 " render(); startTour()")
-        for part in (0, 1):
+        for part in range(real.js("TOUR.length")):
             real.js(f"tourBegin({part})")
-            for at in range(real.js("tourSteps.length")):
+            for at in range(real.js("tourShown() ? tourSteps.length : 0")):
                 real.js(f"tourAt = {at}; showTourStep()")
                 self.assertEqual(real.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"), [0, True],
                                  real.js("$('tourTitle').textContent"))
         self.assertEqual(real.errors(), [])
 
+        other = self.page()                               # Your turn empty, PRs in the other bands: its heading is never bare
+        other.js("load = async () => {}; state.repos.forEach(r => r.prs.forEach(p => { if (p.turn === 'me') p.turn = 'author'; }));"
+                 " render(); startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'Who moves next.'); showTourStep()")
+        now = other.js(self.TOUR_EXAMPLE)
+        self.assertEqual([now["title"], now["said"], now["n"], now["lit"], other.js("!!document.querySelector('#prs .band.me .card.tourex')")],
+                         ["Who moves next.", "An example: your turn is empty right now.", 1, True, True])
+        other.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep()")
+        self.assertEqual(other.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"), [0, True], "a PR elsewhere: A PR. lights it")
+        real.js("endTour(); document.querySelector('#prs .band.me .bandfold').click(); 0")   # Your turn folded, its PRs counted
+        real.js("startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'Who moves next.'); showTourStep()")
+        self.assertEqual(real.js("[$('prs').querySelector('.band.me .bandfold').getAttribute('aria-expanded'), $('tourTitle').textContent,"
+                                 " document.querySelectorAll('.tourex').length, $('tourEx').hidden]"),
+                         ["false", "Who moves next.", 0, True], "a folded band with PRs is not empty")
+        real.js("endTour(); document.querySelector('#prs .band.me .bandfold').click(); 0")   # open again: the browser keeps a fold
+        self.assertEqual(real.errors(), [])
+        self.assertEqual(other.errors(), [])
+
     def test_the_first_setup_ends_in_the_tour_and_a_setup_run_again_does_not(self):
-        """Item: the tour starts once after the first setup: its Open the dashboard goes to #tour; Save and
-        reinstall goes to the dashboard as before."""
+        """Item: the tour starts once after the first setup: its Open the dashboard goes to #tour/main, the tour's
+        first chapter; Save and reinstall goes to the dashboard as before."""
         for installed in (False, True):
             setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
             setup.js("S.installed = %s; S.dryRun = false; step = 4; render(); post = async () => ({ok: true}); get = async path =>"
@@ -4629,7 +4733,7 @@ class Pages(unittest.TestCase):
                     self.assertTrue(setup.js("new Promise(done => setTimeout(() => done($('tour').hidden), 600))"))
                 else:
                     setup.wait("!document.getElementById('tour').hidden")
-                    self.assertEqual(setup.js(self.TOUR_NOW)[1], "1 of 10")
+                    self.assertRegex(setup.js(self.TOUR_NOW)[1], r"^Main page · 1 of \d+$")
             self.assertEqual(setup.errors(), [])
 
     def dialog(self, page, title):
@@ -8367,7 +8471,7 @@ class Pages(unittest.TestCase):
         consistency". The cards say Queued (its button too), the panel and the dashboard say Review queue and
         Nothing queued; no "in line", "Review line", "the line" or "first in line" on the pages, the tour or the docs."""
         read = ("[document.body.innerText, ...[...document.querySelectorAll('[title]')].map(e => e.title),"
-                " ...TOUR.flat().map(s => s.title + ' ' + s.text + ' ' + ((s.example || {}).say || ''))].join('\\n')")
+                " ...TOUR.flatMap(c => c.stops).map(s => s.title + ' ' + s.text + ' ' + ((s.example || {}).say || ''))].join('\\n')")
         page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
         page.js("load = () => Promise.resolve(); 0")      # what the test sets stays
         page.js(self.LINE + "; (() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"

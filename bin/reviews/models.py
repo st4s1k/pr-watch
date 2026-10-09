@@ -11,19 +11,17 @@ choices, and drops one written by hand that is not (nothing in Settings could fi
 
 A session's kind is decided as it starts (kind_of()), from what the start knows: a recheck that self-start turns into
 a full review (bin/selfrecheck.py decide()) keeps the recheck's model. The kind, model and effort go into the
-session's record and its line in sessions.log (bin/sessionhistory.py), for its card, the Sessions sheet and Activity.
+session's record and its line in sessions.log (history.py), for its card, the Sessions sheet and Activity.
 
 The short passes (bin/shortpass.py) have a row each: the conflict pass and the failing-check pass. So does PR Watch's
 own session on a ticket (Start on My tickets, bin/ticketstart.py: IMPLEMENTING), Opus by default.
 """
-import os
+from __future__ import annotations
+
 import sys
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fullreview  # noqa: E402
-from settings.api import one_of  # noqa: E402
-import shortpass  # noqa: E402
 
 OWN = "default"                                        # Claude Code's own: no flag
 ANSWERS = "channel"                                    # the review answering your session: its key from channels
@@ -44,9 +42,10 @@ TRIAL = "mine_recheck"                                 # Sonnet by default, the 
 EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]]
 OLD = {"model": ["sonnet", "opus"], "effort": [value for value, _ in EFFORTS]}   # the single keys': "" Claude Code's
 UNKNOWN = "Claude Code's"                              # OWN's words when PR Watch cannot tell what it is
+Choices = Sequence[Sequence[str]]                      # [[value, label]]
 
 
-def own_name(said=""):
+def own_name(said: Optional[str] = "") -> str:
     """OWN's choice in words: "Default (Opus 5.5)", "Default (high)"; "Default (Claude Code's)" when not known."""
     return f"Default ({said or UNKNOWN})"
 
@@ -57,54 +56,57 @@ DEFAULTS = {kind: {"model": "sonnet" if kind == TRIAL else "opus", "effort": OWN
 PRIVATE = {"full": "mine_first", "recheck": "mine_recheck", "description": "description"}   # selfrecheck.kind()'s
 
 
-def known(field, value):
+def known(field: str, value: str) -> bool:
     return any(value == choice for choice, _ in CHOICES[field])
 
 
-def old(review, field):
+def old(review: Any, field: str) -> str:
     """The old single key's value when it is one of its choices, else "" (none: the defaults)."""
     value = str(review.get(field) or "").strip() if isinstance(review, dict) else ""
     return value if value in OLD[field] else ""
 
 
-def said(choices):
+def said(choices: Choices) -> str:
     """A list's rule in words: "opus, sonnet or default"."""
     values = [value for value, _ in choices]
     return ", ".join(values[:-1]) + " or " + values[-1]
 
 
-def rules(own=None):
+def rules(match: Callable[[Choices], str], own: Optional[Mapping[str, str]] = None) -> Dict[str, Dict[str, Any]]:
     """Settings' rules (bin/setup.py RULES) of each kind's two lists; a kind's model rule also carries its row's
-    label, and the trial's says so ("trial"). own: {field: what Claude Code's own is, in words}
-    (bin/claudedefaults.py own()), shown in OWN's choice: "Default (Opus 5.5)"."""
+    label, and the trial's says so ("trial"). match(choices): the pattern a list's value matches (Settings' own,
+    bin/listrules.py one_of()). own: {field: what Claude Code's own is, in words} (bin/claudedefaults.py own()),
+    shown in OWN's choice: "Default (Opus 5.5)"."""
     found = {}
     for kind, label in KINDS:
         for field, choices in CHOICES.items():
             choices = [[value, own_name((own or {}).get(field)) if value == OWN else name] for value, name in choices]
             found[f"auto_review.models.{kind}.{field}"] = dict(
-                {"match": one_of(choices), "choices": choices, "rule": said(choices)},
+                {"match": match(choices), "choices": choices, "rule": said(choices)},
                 **({"label": label} if field == "model" else {}), **({"trial": True} if kind == TRIAL else {}))
     return found
 
 
-def given(review, kind):
+def given(review: Any, kind: str) -> Dict[str, str]:
     """What auto_review (`review`) holds for `kind`: {model, effort} as text, "" for one left out."""
-    models = review.get("models") if isinstance(review, dict) and isinstance(review.get("models"), dict) else {}
-    chosen = models.get(kind) if isinstance(models.get(kind), dict) else {}
+    models: Dict[str, Any] = review["models"] if isinstance(review, dict) and isinstance(review.get("models"), dict) \
+        else {}
+    chosen: Dict[str, Any] = models[kind] if isinstance(models.get(kind), dict) else {}
     return {field: str(chosen.get(field) or "").strip() for field in CHOICES}
 
 
-def defaults(review):
+def defaults(review: Any) -> Dict[str, Dict[str, str]]:
     """Each kind's {model, effort} where Settings leaves it empty: the old single keys of auto_review (`review`) when
     set to one of their choices, else DEFAULTS."""
     return {kind: {field: old(review, field) or DEFAULTS[kind][field] for field in CHOICES} for kind, _ in KINDS}
 
 
-def clean(review, check):
+def clean(review: Any, check: Callable[[str, str], Any]) -> Dict[str, Any]:
     """auto_review's model keys as Save keeps them: the old single model and effort while one of their choices (else
     dropped: no field shows them), and "models", each kind's two values, an empty one its default; check(key, value):
     Save's rule check."""
-    cleaned, fallback = {field: old(review, field) for field in OLD}, defaults(review)
+    cleaned: Dict[str, Any] = {field: old(review, field) for field in OLD}
+    fallback = defaults(review)
     cleaned["models"] = {kind: {field: text or fallback[kind][field] for field, text in given(review, kind).items()}
                          for kind, _ in KINDS}
     for kind, chosen in cleaned["models"].items():
@@ -113,7 +115,7 @@ def clean(review, check):
     return cleaned
 
 
-def of(config, kind):
+def of(config: Mapping[str, Any], kind: str) -> Dict[str, str]:
     """{model, effort} a session of `kind` runs with; a value config.json has by hand that is none of the choices
     takes the default (Save refuses it: clean())."""
     review = config.get("auto_review") if isinstance(config.get("auto_review"), dict) else {}
@@ -121,7 +123,7 @@ def of(config, kind):
     return {field: text if known(field, text) else fallback[field] for field, text in given(review, kind).items()}
 
 
-def as_read(config):
+def as_read(config: Mapping[str, Any]) -> Dict[str, Any]:
     """`config` (prwatch.expand()) with auto_review's model keys as sessions read them: "models", each kind's
     {model, effort} (of()), and no old single keys (they reach a session only through of()). Settings' change log
     compares two saves this way: the first Save, which writes each kind's default out, changes nothing."""
@@ -129,37 +131,40 @@ def as_read(config):
     return dict(config, auto_review=dict(kept, models={kind: of(config, kind) for kind, _ in KINDS}))
 
 
-def flags(choice):
+def flags(choice: Mapping[str, str]) -> List[str]:
     """claude's --model and --effort for a choice (of()); none for Claude Code's own."""
     return [part for field in CHOICES if choice.get(field) and choice[field] != OWN
             for part in (f"--{field}", choice[field])]
 
 
-def word(record):
+def word(record: Mapping[str, Any]) -> str:
     """A session's model in words, for its card and the Sessions sheet: "Sonnet", "Opus · high effort"; "" for a
     record from before it was kept."""
-    model, effort = record.get("model"), record.get("effort")
+    model: Any = record.get("model")
+    effort: Any = record.get("effort")
     if not model:
         return ""
-    name = "Claude Code's model" if model == OWN else dict(CHOICES["model"]).get(model, model)
-    level = dict(CHOICES["effort"]).get(effort, effort)
+    names: Dict[Any, Any] = dict(CHOICES["model"])
+    levels: Dict[Any, Any] = dict(CHOICES["effort"])
+    name = "Claude Code's model" if model == OWN else names.get(model, model)
+    level = levels.get(effort, effort)
     return name + (f" · {level.lower()} effort" if effort and effort != OWN else "")
 
 
-def kind_of(entry, private_kind, earlier):
-    """The kind of a pass about to start (entry: its queue entry): a short pass; your private review's
-    (private_kind: selfrecheck.kind(), None for someone else's PR); else a review of someone else's PR, a recheck
-    when a pass of this Mac read it to its end before (earlier: its latest, background.latest(); one stopped at its
-    time limit has no end: its retry is a full review still) and you did not ask for a full one (Review now), else
-    a full review."""
-    if shortpass.kind(entry):                          # a short pass (bin/shortpass.py): its kind is its row
-        return shortpass.kind(entry)
+def kind_of(short: Optional[str], private_kind: Optional[str], earlier: Any, pressed: bool) -> str:
+    """The kind of a pass about to start: a short pass's (short: bin/shortpass.py kind() of its queue entry, None for
+    a review); your private review's (private_kind: selfrecheck.kind(), None for someone else's PR); else a review of
+    someone else's PR, a recheck when a pass of this Mac read it to its end before (earlier: its latest, latest(); one
+    stopped at its time limit has no end: its retry is a full review still) and you did not ask for a full one
+    (pressed: Review now, bin/fullreview.py pressed()), else a full review."""
+    if short:                                          # a short pass: its kind is its row
+        return short
     if private_kind:
         return PRIVATE[private_kind]
-    return "recheck" if earlier and earlier.get("passEndedAt") and not fullreview.pressed(entry) else "full"
+    return "recheck" if earlier and earlier.get("passEndedAt") and not pressed else "full"
 
 
-def chosen(config, kind):
+def chosen(config: Mapping[str, Any], kind: str) -> Tuple[List[str], Dict[str, str]]:
     """What a start passes and keeps: (claude's flags, the record's fields {kind, model, effort})."""
     choice = of(config, kind)
     return flags(choice), dict(choice, kind=kind)

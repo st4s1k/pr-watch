@@ -22,8 +22,8 @@ from guard import api as guard  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import sessionenv  # noqa: E402
-import sessionhistory  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR> or <repo>-<KEY>
 GRANTS = "devgrants"                                   # <state_dir>/devgrants/<session>.json: bin/devcheckouts.py
@@ -99,7 +99,7 @@ def how_ended(name):
     runs. The window stays after its session ends (remain-on-exit), for this."""
     import background
     server = background.server_of(name)
-    return (background.dead(name, server) or "") if server else sessionhistory.GONE
+    return (background.dead(name, server) or "") if server else reviews.WINDOW_GONE
 
 
 def pr_limits(config, where, branch, session=""):
@@ -181,7 +181,7 @@ class Hands:
     def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
         """Claude Code in its window, `text` its first prompt, as a session you open (your settings and permission
         rules; edits in its own worktree go without asking) with the guard on top, its `limits` (guard.limits());
-        flags: its --model and --effort (bin/reviewmodels.py), none for Claude Code's own; Auto-fix's: pr_flags().
+        flags: its --model and --effort (bin/reviews/models.py), none for Claude Code's own; Auto-fix's: pr_flags().
         PR Watch's own command (pr-watch-ctl.sh) is always allowed, so its answers never wait on a prompt: on
         2026-10-09 one sat 49 min on one, though your settings allowed it. The window stays after it ends, for how it
         ended (the starters' ended())."""

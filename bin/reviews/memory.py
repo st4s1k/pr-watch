@@ -1,26 +1,26 @@
-"""How much of this Mac's memory PR Watch's review sessions take: each running pass's peak, read at each turn of
-the sessions (sample(), from background.settle(): a cycle's end and the review timer's minute; its tmux pane's process
-and all under it, in one ps call), kept on its record as "peakMB" and written to sessions.log with its end
-(sessionhistory.ended()); per_review(): a queue's average of its last LAST passes, for the question before a worker
-past 4 (dashboard/workerask.py). Never raises: a memory that cannot be read must not stop a turn.
+"""How much of this Mac's memory PR Watch's review sessions take: each running pass's peak, read at each turn of the
+sessions (sample(), from background.settle(): a cycle's end and the review timer's minute; its tmux pane's process and
+all under it, in one ps call), kept on its record as "peakMB" and written to sessions.log with its end
+(history.ended()); per_review(): a queue's average of its last LAST passes, for the question before a worker past 4
+(dashboard/workerask.py). Never raises: a memory that cannot be read must not stop a turn.
 """
-import os
+from __future__ import annotations
+
 import subprocess
 import sys
+from typing import Any, Callable, Collection, Dict, Mapping, MutableMapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import prwatch  # noqa: E402
-import reviewqueues  # noqa: E402
-import sessionhistory  # noqa: E402
+from core import commands  # noqa: E402
+from reviews import history  # noqa: E402
 
 LAST = 10                                              # per_review(): the average of this many passes at most,
 LEAST = 3                                              # and none with fewer: "not known yet"
 
 
-def resident():
+def resident() -> Dict[int, Tuple[int, int]]:
     """{pid: (its parent's pid, its memory in KB)} of every process, in one ps call; {} when ps fails."""
-    shown = prwatch.outside(["ps", "-A", "-o", "pid=,ppid=,rss="], timeout=10)
+    shown = commands.outside(["ps", "-A", "-o", "pid=,ppid=,rss="], timeout=10)
     found = {}
     for line in shown.stdout.splitlines() if shown.returncode == 0 else ():
         words = line.split()
@@ -29,9 +29,9 @@ def resident():
     return found
 
 
-def tree_kb(table, pid):
+def tree_kb(table: Mapping[int, Tuple[int, int]], pid: int) -> int:
     """The memory of `pid` and every process under it, in KB."""
-    children = {}
+    children: Dict[int, list] = {}
     for child, (parent, _) in table.items():
         children.setdefault(parent, []).append(child)
     total, todo, seen = 0, [pid], set()
@@ -45,16 +45,16 @@ def tree_kb(table, pid):
     return total
 
 
-def sample(sessions):
+def sample(sessions: MutableMapping[str, Any], windows: Callable[[], Optional[Mapping[str, Any]]]) -> None:
     """Raises each running pass's "peakMB" in `sessions` ({tmux name: record}, under its lock: background.settle())
-    to what its session takes now. Its window's process: rogue.windows(), read only while a pass runs."""
+    to what its session takes now. windows(): {tmux name: {"pid": its window's process}} (bin/rogue.py windows()),
+    asked only while a pass runs."""
     running = {name: record for name, record in sessions.items()
                if isinstance(record, dict) and not record.get("passEndedAt")}
     if not running:
         return
-    import rogue                                       # here, not at the top: it imports background, which imports us
     try:
-        panes = rogue.windows() or {}
+        panes = windows() or {}
     except (OSError, subprocess.SubprocessError):      # a tmux call that hangs past its 30 s: the next turn reads it
         return
     table = resident() if panes else {}
@@ -65,11 +65,11 @@ def sample(sessions):
             record["peakMB"] = megabytes
 
 
-def per_review(config, queue):
-    """{"mb": the average peak of the queue's last LAST passes that ended with one, "reviews": how many}, or None with
-    fewer than LEAST. A pass counts once: a session reopened later has its pass's id."""
-    passes = sessionhistory.each_once(row for row in sessionhistory.book(config)
-                                      if row.get("kind") in reviewqueues.KINDS[queue])
+def per_review(config: Mapping[str, Any], kinds: Collection[str]) -> Optional[Dict[str, int]]:
+    """{"mb": the average peak of the last LAST passes of these kinds (a queue's: bin/reviewqueues.py KINDS) that
+    ended with one, "reviews": how many}, or None with fewer than LEAST. A pass counts once: a session reopened later
+    has its pass's id."""
+    passes = history.each_once(row for row in history.book(config) if row.get("kind") in kinds)
     peaks = [row["peakMB"] for row in passes
              if isinstance(row.get("peakMB"), (int, float)) and not isinstance(row.get("peakMB"), bool)][-LAST:]
     return {"mb": round(sum(peaks) / len(peaks)), "reviews": len(peaks)} if len(peaks) >= LEAST else None

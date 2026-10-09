@@ -16,7 +16,7 @@ Usage (run in the background, keep the task id):
                         at every change; rm it to stop. The number picks the row of REVIEW_STEPS marked working;
                         rows before it are done, rows after it waiting.
 <status-file>.interval  optional: seconds between heartbeats, overrides the computed value.
-<status-file>.skipped.json  optional: the steps the pass skips from its start, with why (bin/reviewsteps.py).
+<status-file>.skipped.json  optional: the steps the pass skips from its start, with why (bin/reviews/steps.py).
 <status-file>.agents.json  optional: {"<agent label>": ["short name", "what it does"]}, written by the
                         session when it launches a workflow. Labels "verify:<lens>:<n>" and "critic"
                         get a description without an entry. Never put a finding's text here: the
@@ -46,7 +46,7 @@ When to push:
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
 The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes each step's count and
 the rows of "What the review did" into <status-file>.steps.json ("shown") as soon as they change: the dashboard's
-card follows them (bin/passcard.py).
+card follows them (bin/reviews/passcard.py; the lock's body: bin/reviews/lockbody.py).
 Stops by itself when the PR is CLOSED or MERGED. DRY_RUN=1 prints the body once and exits.
 
 --final pushes the finished body once, every step done, one line with the rest folded, prints the time it
@@ -56,7 +56,6 @@ counts come from <status-file>.steps.json, which the loop keeps; the card's fini
 ("finished", not with DRY_RUN=1). FINAL=1 does the same (older callers).
 """
 import glob
-import json
 import os
 import sys
 import time
@@ -69,12 +68,8 @@ no_lock = marker == "-"                                 # a pass without a lock 
 # <owner/repo> may also be a short name from config.json, or host/owner/repo; the host goes to gh via GH_HOST.
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import passloop  # noqa: E402
 import prwatch  # noqa: E402
-import reviewsteps  # noqa: E402
-from reviewsteps import REVIEW_STEPS, DONE, WORKING, coloured, plural  # noqa: E402
-from reviewactions import (MAX_ROWS, SessionLog, actions_fold, card_did, count_tool_calls, counts,  # noqa: E402
-                           finished_did, fold, per_step)
+from reviews import api as reviews  # noqa: E402
 if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
 else:
@@ -92,152 +87,9 @@ wf_dir = os.path.join(session_dir, "subagents", "workflows") if session_dir else
 transcript = session_dir + ".jsonl" if session_dir else None
 dry_run = os.environ.get("DRY_RUN") == "1"
 
-PHASE_NAMES = {"Find": "Looking for problems", "Verify": "Checking each finding", "Critic": "Looking for gaps"}
-
-
-def agent_calls(agent_file):
-    try:
-        with open(agent_file) as lines:
-            return count_tool_calls(lines)
-    except OSError:
-        return 0
-
-
-BODY_LIMIT = 60000                                     # GitHub refuses a review body over 65536 characters
 POLL = max(0.05, float(os.environ.get("PR_WATCH_STATUS_POLL") or 5))   # seconds between two looks at the local files
 MILESTONE_PUSH = 15                                    # a detail, waiting or workflow change pushes at most this often
 COUNT_PUSH = 20                                        # a count that moved, alone, pushes the lock at most this often
-
-
-def within_limit(build):
-    """build(limit) at the most rows per step that keeps the body within GitHub's size limit."""
-    for limit in (MAX_ROWS, 6, 1):
-        body = build(limit)
-        if len(body) <= BODY_LIMIT:
-            return body
-    return body
-
-
-def attached_runs():
-    """Workflow runs attached to THIS review: one run id (wf_…) or run directory per line in
-    <status-file>.workflows. Nothing attached, nothing shown — a build running in the same session must
-    never leak onto someone's PR (seen on two PRs, 2026-09-25)."""
-    try:
-        with open(status + ".workflows") as runs:
-            return {os.path.basename(line.strip().rstrip("/")) for line in runs if line.strip()}
-    except OSError:
-        return set()
-
-
-def running_workflows():
-    runs = attached_runs()
-    if not wf_dir or not runs:
-        return
-    for journal in sorted(glob.glob(os.path.join(wf_dir, "*", "journal.jsonl"))):
-        if os.path.basename(os.path.dirname(journal)) not in runs:
-            continue
-        agents = {}
-        with open(journal) as lines:
-            for line in lines:
-                try:
-                    event = json.loads(line)
-                except ValueError:
-                    continue
-                key = event.get("key")
-                if event.get("type") == "started" and key:
-                    agents[key] = {"label": event.get("label", "?"), "phase": event.get("phase") or "Work",
-                                   "file": os.path.join(os.path.dirname(journal), f"agent-{event.get('agentId')}.jsonl"),
-                                   "done": False}
-                elif key in agents:
-                    agents[key]["done"] = True
-        if agents and not all(agent["done"] for agent in agents.values()):
-            yield list(agents.values())
-
-
-def agent_names():
-    try:
-        with open(status + ".agents.json") as names:
-            return json.load(names)
-    except (OSError, ValueError):
-        return {}
-
-
-def describe(label, names):
-    """Returns (short name, what it does) for an agent label."""
-    if label in names:
-        name, what = names[label]
-        return name, what
-    parts = label.split(":")
-    if parts[0] == "verify" and len(parts) == 3:
-        lens = names.get(f"find:{parts[1]}", [parts[1]])[0]
-        return f"{lens} #{parts[2]}", f"Tries to disprove finding {parts[2]} of the {lens} check"
-    if label == "critic":
-        return "gaps", "Looks for what the other checks missed"
-    return parts[-1], ""
-
-
-def cell(text):
-    return str(text).replace("|", "/").replace("\n", " ")
-
-
-def workflow_tables():
-    """Returns (markdown, checks running, milestone key) for the workflows still running.
-    Phases still running come first and open; finished phases are folded into <details>."""
-    running_parts, finished_parts, running, milestone = [], [], 0, []
-    names = agent_names()
-    for agents in running_workflows():
-        phases = {}
-        for agent in agents:
-            phases.setdefault(agent["phase"], []).append(agent)
-        for phase, members in phases.items():
-            done = sum(agent["done"] for agent in members)
-            running += len(members) - done
-            milestone.append((phase, done, len(members)))
-            title = f"{PHASE_NAMES.get(phase, phase)}: {done} of {len(members)} done"
-            every_agent = table([(agent["label"], [agent]) for agent in members], names)
-            if done == len(members):
-                # Folded, so it can list every agent.
-                finished_parts.append(f"<details><summary>{DONE} {title}</summary>\n\n{every_agent}\n\n</details>")
-                continue
-            rows = grouped(members)
-            if len(rows) == len(members):
-                running_parts.append(f"**{WORKING} {title}**\n\n{every_agent}")
-                continue
-            # Open while it runs, so it shows one row per finder, with every agent in a fold under it.
-            running_parts.append(f"**{WORKING} {title}**\n\n{table(rows, names)}\n\n"
-                                 f"<details><summary>All {len(members)} checks</summary>\n\n{every_agent}\n\n</details>")
-    return "\n\n".join(running_parts + finished_parts), running, tuple(milestone)
-
-
-def table(rows, names):
-    return "\n".join(["| | Check | What it does | State |", "|---|---|---|---|"]
-                     + [row(label, group, names) for label, group in rows])
-
-
-def grouped(members):
-    """One row per agent, except "verify:<lens>:<n>" agents, which share one row per lens."""
-    rows = {}
-    for agent in members:
-        parts = agent["label"].split(":")
-        label = f"verify:{parts[1]}" if parts[0] == "verify" and len(parts) == 3 else agent["label"]
-        rows.setdefault(label, []).append(agent)
-    return list(rows.items())
-
-
-def row(label, group, names):
-    total = sum(agent_calls(agent["file"]) for agent in group)
-    done = sum(agent["done"] for agent in group)
-    marker = DONE if done == len(group) else WORKING
-    if label.startswith("verify:") and label.count(":") == 1:
-        lens = names.get(f"find:{label.split(':')[1]}", [label.split(":")[1]])[0]
-        found = len(group)
-        what = f"Tries to disprove the {found} finding{'s' if found > 1 else ''} of the {lens} check"
-        state = (f"done, {plural(total, 'action')}" if done == found
-                 else f"{done} of {found} done, {plural(total, 'action')}")
-        return f"| {marker} | {cell(lens)} | {cell(what)} | {coloured(state, 'green' if done == found else 'orange')} |"
-    name, what = describe(label, names)
-    state = f"{'done' if done else 'working'}, {plural(total, 'action')}"
-    return f"| {marker} | {cell(name)} | {cell(what)} | {coloured(state, 'green' if done else 'orange')} |"
 
 
 def heartbeat(running):
@@ -272,7 +124,7 @@ def pr_state():
 
 def where():
     """"api PR 215" for the records, and the PR's link."""
-    name = passloop.pass_record(status).get("repo") or repo
+    name = reviews.pass_record(status).get("repo") or repo
     return f"{name} PR {pr}", f"https://{os.environ.get('GH_HOST') or 'github.com'}/{repo}/pull/{pr}", name
 
 
@@ -316,7 +168,7 @@ def give_up(minutes):
         os.remove(status)                               # the card and "a review is running" end with it
     except OSError:
         pass
-    session = passloop.pass_record(status).get("session")
+    session = reviews.pass_record(status).get("session")
     if session:                                         # the claim, the watcher told, the dismissed lock folded away
         released = prwatch.outside([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                                  "watch-prs.py"), "release", name, str(pr), session],
@@ -332,77 +184,12 @@ def give_up(minutes):
                                                                                   else "dismissed")), flush=True)
 
 
-def clock(moment=None):
-    """"08:57 UTC (11:57 GMT+3)": UTC, the time every reader of the PR shares (the dashboard reads the "Updated HH:MM
-    UTC" part back), then the same moment on this Mac's clock. UTC alone when the Mac runs on UTC."""
-    moment = moment or datetime.now(timezone.utc)
-    local = moment.astimezone()
-    minutes = int(local.utcoffset().total_seconds() // 60)
-    if not minutes:
-        return f"{moment:%H:%M} UTC"
-    hours, rest = divmod(abs(minutes), 60)
-    return f"{moment:%H:%M} UTC ({local:%H:%M} GMT{'+' if minutes > 0 else '-'}{hours}{f':{rest:02d}' if rest else ''})"
-
-
-def load_starts():
-    """{step: tool calls when it began} from <status-file>.steps.json, only when it belongs to this session's log: a
-    new pass on the same PR reuses the pass folder, and its counts start again from 0. Seen: "working, -41 steps"
-    when a new pass read the step starts the previous pass had saved."""
-    try:
-        with open(status + ".steps.json") as starts:
-            saved = json.load(starts)
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(saved, dict) or "starts" not in saved or (transcript and saved.get("log") != transcript):
-        return {}
-    return {int(step): calls for step, calls in saved["starts"].items()}
-
-
-def save_starts(starts, shown=None, finished=None):
-    """`shown`: {step, actions, counts, did} the running lock shows now; the dashboard's reviewing card reads it, so the
-    page and the lock count the same. `finished`: the card's steps once the pass ended (reviewsteps.finished_card(),
-    with "did": every row, finished_did()), kept until the next pass on the PR (start-pass, self-start)."""
-    try:                                    # whole or not at all: the dashboard reads it at each change
-        with open(status + ".steps.json.tmp", "w") as out:
-            json.dump(dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {}),
-                           **({"finished": finished} if finished else {})), out)
-        os.replace(status + ".steps.json.tmp", status + ".steps.json")
-    except OSError:
-        pass
-
-
-def final_steps():
-    """(actions per step, where each step began) of the pass that ends: the loop's saved starts, the session's log."""
-    began = load_starts()
-    saved = bool(began)                     # no saved step starts: which step an action was in is not known
-    log = SessionLog(transcript)
-    calls_now = log.calls()
-    try:
-        current, _, _ = reviewsteps.read(status)   # the step the session is on now, even if the loop missed it
-        if current is not None and current not in began:
-            began[current] = calls_now
-    except OSError:
-        pass
-    return (per_step(log.listed, began, log.refused) if transcript and saved else {}), began
-
-
-def final_body(moment, steps, began):
-    """One line, the rest folded: the steps table, and under it the folded "What the review did"."""
-    table, skipped = reviewsteps.final_table(steps, began, reviewsteps.skipped(status))
-    total = sum(len(done) for done in steps.values())
-    summary = f"<b>Steps and what the review did</b> ({plural(total, 'action')})" if total else "<b>Steps</b>"
-    head = f"### {DONE} reviewed: {reviewsteps.done_words(skipped)} · Finished {clock(moment)}\n\n"
-    return within_limit(lambda limit: head + fold(summary, table + (f"\n\n{actions_fold(steps, None, limit)}"
-                                                                    if total else "")))
-
-
 if final:
     moment = datetime.now(timezone.utc)
-    steps, began = final_steps()
-    body = final_body(moment, steps, began)
+    steps, began = reviews.final_steps(status, transcript)
+    body = reviews.final_body(status, moment, steps, began)
     if not dry_run:                                     # the card's finished steps, also with no lock to update
-        save_starts(began, finished=dict(reviewsteps.finished_card(counts(steps), began, reviewsteps.skipped(status)),
-                                         did=finished_did(steps)))
+        reviews.save_starts(status, transcript, began, finished=reviews.finished_steps(status, steps, began))
     if dry_run:
         print(body)
     elif no_lock:
@@ -413,32 +200,31 @@ if final:
         print(f"final status pushed; finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     sys.exit(0)
 
-session_log, skips = SessionLog(transcript), reviewsteps.skipped(status)
-calls_at_start = load_starts()                  # a restarted loop keeps the counts of the steps before it
+session_log, skips = reviews.SessionLog(transcript), reviews.skipped_steps(status)
+calls_at_start = reviews.load_starts(status, transcript)   # a restarted loop keeps the counts of the steps before it
 last_key, next_at, last_push, pushed_shown, saved_shown, tables_at = None, 0.0, None, None, False, 0.0
 limit = quiet_limit()
 quiet, looked, last_moved, misses, retry_at = 0.0, prwatch.clock().timestamp(), activity(), 0, 0.0
 while os.path.exists(status):
     try:
-        current, detail, waiting = reviewsteps.read(status)
+        current, detail, waiting = reviews.read_status(status)
     except OSError:
         break
     calls_now = session_log.calls()
     if current is not None and current not in calls_at_start:
-        for number in range(current, len(REVIEW_STEPS) + 1):
+        for number in range(current, len(reviews.REVIEW_STEPS) + 1):
             calls_at_start.pop(number + 1, None)
         calls_at_start[current] = calls_now
         saved_shown = False
-    steps = (per_step(session_log.listed, {step: at for step, at in calls_at_start.items() if step <= current},
-                      session_log.refused)
+    steps = (reviews.actions_per_step(session_log.listed, {step: at for step, at in calls_at_start.items()
+                                                           if step <= current}, session_log.refused)
              if transcript and current is not None and current in calls_at_start else {})
-    shown = {"step": current, "actions": len(steps.get(current, [])), "counts": counts(steps),
-             "did": card_did(steps)} if steps else None
+    shown = reviews.lock_shows(current, steps)
     if current is not None and (saved_shown is False or shown != saved_shown):   # the card follows every action
-        save_starts(calls_at_start, shown)
+        reviews.save_starts(status, transcript, calls_at_start, shown)
         saved_shown = shown
     if time.monotonic() >= tables_at:                   # every agent log read whole: not at every look
-        workflows, running, milestone = workflow_tables()
+        workflows, running, milestone = reviews.workflow_tables(status, wf_dir)
         tables_at = time.monotonic() + MILESTONE_PUSH
     now = prwatch.clock().timestamp()
     moving = activity()
@@ -453,20 +239,9 @@ while os.path.exists(status):
     moved = (current, detail, waiting, milestone) != last_key
     if now >= retry_at and (since is None or (last_key and current != last_key[0]) or (moved and since >= MILESTONE_PUSH)
                             or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
-
-        def running_body(limit):
-            body = reviewsteps.headline(current, detail, waiting, skips)
-            if current is not None:
-                body += "\n\n" + reviewsteps.steps_table(current, steps, skips)
-                done = actions_fold(steps, current, limit)
-                body += f"\n\n{done}" if done else ""
-            if workflows:
-                name = REVIEW_STEPS[current - 1][0] if current is not None else "Current step"
-                body += f"\n\n#### {name}, in detail\n\n" + workflows
-            return body + f"\n\nUpdated {clock()}."
-        body = within_limit(running_body)
+        body = reviews.running_body(current, detail, waiting, skips, steps, workflows)
         if current is not None:
-            save_starts(calls_at_start, shown)          # the card's "changed at" moves with every push
+            reviews.save_starts(status, transcript, calls_at_start, shown)   # the card's "changed at" moves too
         wait = heartbeat(running)
         if dry_run:
             print(body)

@@ -1,7 +1,8 @@
 """My PRs' Auto review (bin/minereview.py), its flip (bin/settings/) and what a switch turned off takes off the
-queue (bin/switchoff.py): on unless turned off, it stops only the private reviews in line by themselves, the flip
-writes auto_review.mine.on and keeps the rest, and off takes those off the queue with one line each. No sandbox:
-plain functions, a temporary folder (the watcher and the pages: test_sessions.PrivateReview, test_pages)."""
+queue (bin/reviews/switchoff.py, its rows: bin/autotakes.py): on unless turned off, it stops only the private reviews
+in line by themselves, the flip writes auto_review.mine.on and keeps the rest, and off takes those off the queue with
+one line each. No sandbox: plain functions, a temporary folder (the watcher and the pages: test_sessions.PrivateReview,
+test_pages)."""
 import json
 import os
 import shutil
@@ -12,10 +13,11 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+import autotakes  # noqa: E402
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from settings import api as settings  # noqa: E402
-import switchoff  # noqa: E402
 
 MINE = {"repo": "api", "pr": 199, "why": "auto", "private": True}
 ASKED = {"repo": "api", "pr": 198, "why": "auto", "private": True, "asked": True}       # Review now
@@ -63,7 +65,7 @@ class Dropped(unittest.TestCase):
             return [entry["pr"] for entry in json.load(source)]
 
     def test_my_prs_auto_review_off_takes_only_your_private_reviews_in_line_by_themselves(self):
-        switchoff.drop(self.config, {minereview.KEY})
+        reviews.drop_switched_off(self.config, {minereview.KEY}, autotakes.rows(self.config))
         self.assertEqual(self.left(), [198, 197, 215])
         with open(os.path.join(self.tmp, "actions.log")) as log:
             said = log.read()
@@ -71,13 +73,13 @@ class Dropped(unittest.TestCase):
         self.assertEqual(said.count("dropped from the queue"), 1)
 
     def test_a_repo_s_auto_review_off_keeps_review_now_and_automatic_review_off_takes_all(self):
-        switchoff.drop(self.config, {"repos.api.auto_review"})
+        reviews.drop_switched_off(self.config, {"repos.api.auto_review"}, autotakes.rows(self.config))
         self.assertEqual(self.left(), [198])
-        switchoff.drop(self.config, {"auto_review.enabled"})
+        reviews.drop_switched_off(self.config, {"auto_review.enabled"}, autotakes.rows(self.config))
         self.assertEqual(self.left(), [])
 
     def test_a_switch_turned_on_takes_nothing(self):
-        switchoff.drop(self.config, set())
+        reviews.drop_switched_off(self.config, set(), autotakes.rows(self.config))
         self.assertEqual(self.left(), [199, 198, 197, 215])
 
 

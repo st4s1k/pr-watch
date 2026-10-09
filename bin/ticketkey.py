@@ -1,6 +1,6 @@
 """Which ticket a PR names: a Jira key (ABC-123) in its branch, its title or its description, the team's own key
 first. A PR that names none has no ticket to read: start-pass skips its review's Ticket step from the first status on
-(skips(), bin/reviewsteps.py), and self-start tells a private review so (ticket_line()).
+(skips(), bin/reviews/steps.py), and self-start tells a private review so (ticket_line()).
 
 Why: the maintainer, on a PR with no ticket key anywhere: the lock said "reviewing: step 2 of 6, Ticket · reading the
 ticket", and the finished one only "4 steps done, 2 skipped"."""
@@ -56,7 +56,7 @@ def in_pr(config, pr):
 
 
 def skips(ticket):
-    """The steps the pass skips for it (bin/reviewsteps.py begin()): with no ticket, Ticket."""
+    """The steps the pass skips for it (bin/reviews/steps.py begin()): with no ticket, Ticket."""
     return {} if ticket else {"Ticket": {"short": NO_TICKET, "why": NO_TICKET_WHY}}
 
 

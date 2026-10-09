@@ -7,7 +7,7 @@ never your checkout; a Resume takes up the one there), in a window on PR Watch's
 (pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its draft PR opens, the PR's card finds it as the
 ticket's dev session (bin/ticketsession.py), so no second one starts there. It follows PR Watch's skill pr-implement
 (reads, plans, asks you, waits for Build it), with the model of Settings › Reviews › Model per review's "Implementing
-a ticket" (bin/reviewmodels.py), and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
+a ticket" (bin/reviews/models.py), and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
 folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name, never
 merges and never writes to Jira. Its start and end are lines in sessions.log (Activity's models of the week), its
 end written here (ended(), close()), as no review record holds it. A story's next subtask, once the one before is
@@ -28,8 +28,7 @@ from guard import api as guard  # noqa: E402
 import devhands  # noqa: E402
 import messenger  # noqa: E402
 import prwatch  # noqa: E402
-import reviewmodels  # noqa: E402
-import sessionhistory  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import ticketfacts  # noqa: E402
 from tickets import api as tickets, plan, starts, work  # noqa: E402
 
@@ -104,11 +103,11 @@ def run(config, story, now=None, hands=None):
         import background
         background.kill(record["tmux"])
         return False, "given up"
-    sessionhistory.started(config, {"tmux": record["tmux"], "session": record["session"], "repo": record["repo"],
-                                    "kind": record["kind"], "model": record["model"], "effort": record["effort"]},
-                           now, job=f"implementing {held['key']}", ender=ENDER)
+    reviews.session_started(config, {"tmux": record["tmux"], "session": record["session"], "repo": record["repo"],
+                                     "kind": record["kind"], "model": record["model"], "effort": record["effort"]},
+                            now, job=f"implementing {held['key']}", ender=ENDER)
     prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch started its session in {record['where']} "
-                                            f"(tmux {record['tmux']}, {reviewmodels.word(record) or 'its model'})")
+                                            f"(tmux {record['tmux']}, {reviews.model_word(record) or 'its model'})")
     return True, f"started {held['key']}'s session"
 
 
@@ -120,7 +119,7 @@ def begin(config, story, held, now, hands):
     folder = work.folder(config["state_dir"], held["key"])
     os.makedirs(folder, exist_ok=True)
     limits = guard.limits([where, folder], keys=[held["key"]], jira_site=config.get("jira_site") or "")
-    flags, model = reviewmodels.chosen(config, reviewmodels.IMPLEMENTING)
+    flags, model = reviews.model_chosen(config, reviews.IMPLEMENTING)
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
     hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where), limits, flags)
     return dict(held, state="started", session=session, name=name, tmux=window, where=where,
@@ -145,14 +144,14 @@ class Acts:
         if how:
             import background                             # here: its import is heavy, and the tab needs none of it
             background.kill(record["tmux"])
-            sessionhistory.ended(config, {"tmux": record["tmux"]}, how)
+            reviews.session_ended(config, {"tmux": record["tmux"]}, how)
         return how
 
     def close(self, config, record, why):
         """Its session ends, `why` its end in sessions.log: the story's next subtask takes its worktree, which stays."""
         import background
         background.kill(record["tmux"])
-        sessionhistory.ended(config, {"tmux": record["tmux"]}, why)
+        reviews.session_ended(config, {"tmux": record["tmux"]}, why)
 
 
 ACTS = Acts()

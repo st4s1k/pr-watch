@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
-import reviewmodels  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 SEND_LIMIT = 120                                       # s a send may take
 TOOLS = ("SendMessage", "ToolSearch")                  # all the messenger has
@@ -76,7 +76,7 @@ def send(config, target, text, found=None):
                                                         session=target["session"], cwd=target["cwd"], message=text),
                             "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", "dontAsk",
                             "--strict-mcp-config", "--safe-mode",
-                            *reviewmodels.flags(reviewmodels.of(config, reviewmodels.ANSWERS))], timeout=SEND_LIMIT,
+                            *reviews.model_flags(reviews.model_of(config, reviews.ANSWERING))], timeout=SEND_LIMIT,
                            cwd=config["state_dir"],
                            stdin=subprocess.DEVNULL)
     return verdict(done)

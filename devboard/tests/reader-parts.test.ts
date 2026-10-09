@@ -1,7 +1,8 @@
 // An item built in parts: the In flight card says which part and what it does (while it builds, from the WORK.md its
 // build folder builds on; once handed to its check, from its commit's title), the Queue says how many parts and how
 // many shipped; an item with no parts as before. Made-up WORK.md texts and git answers only.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
 import { headOf, partsIn } from '../hooks/reader/parts.ts'

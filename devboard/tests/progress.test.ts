@@ -1,6 +1,7 @@
 // /progress: the board's read said in named sections, one line per thing (specs/progress-format.txt), with no Claude
 // turn and no Python; only where the board runs, elsewhere it goes on to whatever else answers /progress.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { RUNNING, STOPPED } from './fixtures.ts'
 import { HOME, start, stubs, TOOLS } from './kit.tsx'
 

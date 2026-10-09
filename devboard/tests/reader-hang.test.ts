@@ -3,7 +3,8 @@
 // and the watchdog (on it, or gave up); a Release within its usual time is not, nor one waiting for its turn at the
 // ship lock, nor a fix session while paused; a build past three times its usual, not when the Mac slept most of it,
 // its time awake when it did; the watchdog's "unstuck" line for an hour. Made-up lines and git answers only.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
 import { gaveUp, hoursMinutes, unstuck, usually } from '../hooks/reader/hang.ts'

@@ -1,7 +1,8 @@
 // /progress laid out in named sections, one line per thing (specs/progress-format.txt, the look the maintainer
 // accepted): the sections in their order, one with nothing in it left out, a long title cut with "…", at most three
 // releases listed, and today's releases read for it. Nothing real is read: made-up reads (world.ts).
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData, Release } from '../hooks/model.ts'
 import { itemsIn } from '../hooks/reader/parked.ts'
 import { read } from '../hooks/reader/progress.ts'

@@ -1,7 +1,8 @@
 // How many items each queue card shows: a dropdown in its title line, before its ▲ ▼ ("4 ▾": 4, 6, 8, 10, all; the
 // tools' also "fit", as tall as their In flight card beside it, at first); ▲ ▼ only when items are hidden, the scroll
 // by the rows shown; the pick kept across a reload of the board.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
 import { drawnRows } from '../hooks/fit.ts'
 import { inFlow, place, selectFace, type Node } from '../hooks/layout.ts'

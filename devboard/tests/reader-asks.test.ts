@@ -1,7 +1,8 @@
 // The daily groom's questions, only while their item is still in a list (the Queue, the Bugs, Waiting, the inboxes,
 // the tools' queue): an ask whose item the maintainer dropped by hand is not shown, one whose item is still there is,
 // tagged right after its title or not. Nothing real is read: a made-up world (world.ts).
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { stillAsked } from '../hooks/reader/asks.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { read } from '../hooks/reader/progress.ts'

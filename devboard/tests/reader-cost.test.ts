@@ -1,6 +1,7 @@
 // What a runner session cost: each reply's tokens weighed as usage.py weighs them, each reply once, a log read on from
 // where the last read stopped (it grows while its session runs), a log written anew read from its start.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { cost, costsOf, units, type Costs } from '../hooks/reader/cost.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { fakeIo, HOME, STATE } from './world.ts'

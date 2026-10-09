@@ -1,7 +1,8 @@
 // The reader's suite log of a release, for the board's Suite log pane (the port of test_suitelog.py): each failed test
 // with the last frame of its traceback and the error's first lines, each failed check, from the rerun when it ran
 // tests and failed, else the full run; then the whole log, its first lines left out past a limit. Made-up logs only.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { suiteLog } from '../hooks/reader/suitelog.ts'
 import { fakeIo, TOOLS } from './world.ts'
 

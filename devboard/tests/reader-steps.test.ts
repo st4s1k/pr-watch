@@ -2,7 +2,8 @@
 // <answer>.live lines (yesterday's when over 5 min later than now), each label's newest; on the In flight card a
 // build 18 min old (usually 6) with a step 1 min ago is not stuck, one whose last step is 18 min old is; another
 // lane's session does not count; a fix session's steps keep its Check from stuck, a build's do not. Made-up lines only.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
 import { lastStep, stepsBy } from '../hooks/reader/hang.ts'

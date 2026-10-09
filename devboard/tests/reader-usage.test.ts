@@ -2,7 +2,8 @@
 // when there is none), the runners' pause
 // (by you, by the health check, a stale health check saying nothing), the fetch of main at most once a minute, and
 // Python's round.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { round } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { read } from '../hooks/reader/progress.ts'

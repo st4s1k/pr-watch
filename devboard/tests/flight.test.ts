@@ -1,5 +1,6 @@
 // What is in flight: the journey bar, both runners' In flight cards with their cost, and the tests job.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import { journeyCells, journeyShape, nowAt } from '../hooks/journey.ts'
 import { PALETTES } from '../hooks/palette.ts'
 import { statusLine } from '../hooks/status.ts'

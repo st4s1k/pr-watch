@@ -1,7 +1,8 @@
 // A stuck stage on both In flight cards (the maintainer, 2026-10-08: "why is in flight red?"): the stage amber with
 // how long it runs, its usual time and the watchdog, the card's edge amber, never red; red stays for a runner that
 // stopped; "Unstuck at …" for an hour after the watchdog; every line fits.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
 import type { BoardData, Flight } from '../hooks/model.ts'
 import { BUGS_BUILDING, BUGS_STOPPED, RUNNING, SHIPPING_FLIGHT } from './fixtures.ts'
 import { board, edgeOf, find, fits, must, runs, said } from './kit.tsx'

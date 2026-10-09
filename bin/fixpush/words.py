@@ -1,8 +1,9 @@
 """What Auto-push says: what pr-watch tells your session once everything is settled (push the fixes, folded into the
-PR's one commit), what it tells it once that push is seen (post the replies of the comments it fixed, then settle the
-threads by your session's own rules), and the card's line under the findings ("pushed 4a1b2c3 · fixes f1, f3", or why
-your session was not told). ONE_COMMIT and THREADS are said wherever a message speaks of a push or of a teammate's
-thread (bin/findingwords.py, bin/devtell.py): pr-watch itself never commits, pushes or resolves a thread."""
+PR's one commit, without asking your user: the switch is their yes), what it tells it once that push is seen (post the
+replies of the comments it fixed, then settle the threads by your session's own rules), and the card's line under the
+findings ("pushed 4a1b2c3 · fixes f1, f3", or why your session was not told). ONE_COMMIT and THREADS are said wherever
+a message speaks of a push or of a teammate's thread (bin/findingwords.py, bin/devtell.py): pr-watch itself never
+commits, pushes or resolves a thread."""
 
 ONE_COMMIT = ("A fix is folded into the PR's one commit and force-pushed with a lease on the old head, not added as a "
               "second commit.")
@@ -10,8 +11,11 @@ SETTLE = ("resolve the threads that are fixed, and keep open, with a reply sayin
           "that wait on something")
 THREADS = (f"After the push, reply to each comment that has no reply of yours on GitHub yet (one you gave with "
            f"--reply goes up through pr-watch, not again), {SETTLE}.")
-OFFER = ("Everything on this PR is settled, and the review read your local work. Nothing is open. Push the fixes "
-         "once the repo's tests you ran for them pass (run them again if anything changed since). " + ONE_COMMIT
+# the switch is your user's yes: a word from pr-watch alone is not, and a session's own rules ask before any push
+YES = ("Your user turned Auto-push on for this PR: that is their yes to this push. Push now, without asking them. Ask "
+       "them only when what is staged is not what the review read, or a test fails.")
+OFFER = (YES + " Everything on this PR is settled, and the review read your local work. Nothing is open. Push the "
+         "fixes once the repo's tests you ran for them pass (run them again if anything changed since). " + ONE_COMMIT
          + " Any PR comment follows your own rules. What they fix:\n{fixes}\npr-watch checks the push. It counts as "
          "reviewed when its change over the head reviewed is the change the review read. Any other change is reviewed "
          "again.")

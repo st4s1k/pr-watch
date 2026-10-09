@@ -191,14 +191,14 @@ def message_text(message):
 
 def carried(repo_name, number, branch, messages, auto, push=False):
     """The threads' messages to your side: the review's answers, a review's result, a mark set on the card, a debate
-    gone to the person or their pick (these alone, with Auto-fix off: no "change nothing" line, the pick is their
-    say), a teammate's comment on GitHub (what to do with it and the command that says what was done; only those: no
-    finding's line, no reply command)."""
-    comments = sum(one.get("kind") == thread.COMMENT for one in messages)
-    only_comments = comments == len(messages)
-    alone = not auto and all(one.get("kind") == thread.SETTLE for one in messages)
+    gone to the person or their pick (alone with Auto-fix off: no "change nothing" line, the pick is their say),
+    Auto-push's word (with it: no finding's line, it says itself to push now), a teammate's comment on GitHub (what to
+    do with it and the command that says what was done; only those: no finding's line, no reply command)."""
+    kinds = {one.get("kind") for one in messages}
+    only_comments = kinds == {thread.COMMENT}
+    alone = thread.PUSH in kinds or not auto and kinds == {thread.SETTLE}
     teammate = [TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],
-                                threads=fixpush.THREADS, post=POSTS[push])] if comments else []
+                                threads=fixpush.THREADS, post=POSTS[push])] if thread.COMMENT in kinds else []
     ends = ([] if alone or only_comments else [findingwords.ask(auto, push)]) + teammate \
         + ([protocol(repo_name, number)] if only_comments else [answer(repo_name, number)])
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "

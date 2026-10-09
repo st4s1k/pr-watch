@@ -4,14 +4,15 @@ Auto-push: once every finding of your PR's private review is settled (fixed and 
 change, or agreed not a problem, none gone to you) and every teammate's open comment too (your session said it fixed,
 read by the review since, or not changed: `bin/pushready.py`), pr-watch tells your Claude session to push the fixes,
 folded into the PR's one commit and force-pushed with a lease on the old head, not added as a second commit; any PR
-comment follows its own rules. pr-watch never commits or pushes. A push whose change over the head reviewed is the
-change the review read counts as reviewed, a new commit on top or the PR's commit amended and force-pushed alike; the
-card then says "pushed 4a1b2c3 · fixes f1, f3", and your session is told to post its replies to the comments that push
-fixed, then to resolve the threads that are fixed and keep open, with a reply saying why, the ones it disagrees with or
-that wait on something. pr-watch never resolves a thread. A switch beside the PR's Auto-fix, on by default; off, the
-fixes stay staged for your push and Post stays yours. Enable Auto-push, beside Enable Auto-fix on the My PRs title
-(`auto_push.on`, on by default), off hides every card's switch and keeps the fixes staged, each PR's own kept for when
-it is on again.
+comment follows its own rules. The word to push says the switch is your yes. So your session pushes without asking
+you, unless what is staged is not what the review read, or a test fails. pr-watch never commits or pushes. A push
+whose change over the head reviewed is the change the review read counts as reviewed, a new commit on top or the PR's
+commit amended and force-pushed alike; the card then says "pushed 4a1b2c3 · fixes f1, f3", and your session is told to
+post its replies to the comments that push fixed, then to resolve the threads that are fixed and keep open, with a
+reply saying why, the ones it disagrees with or that wait on something. pr-watch never resolves a thread. A switch
+beside the PR's Auto-fix, on by default; off, the fixes stay staged for your push and Post stays yours. Enable
+Auto-push, beside Enable Auto-fix on the My PRs title (`auto_push.on`, on by default), off hides every card's switch
+and keeps the fixes staged, each PR's own kept for when it is on again.
 
 ## What it takes
 
@@ -31,7 +32,7 @@ it is on again.
 | `enabled`, `ENABLE_OFF` | Push in My PRs' flow, Enable Auto-push (on unless turned off), and why a PR's switch does not turn while it is off |
 | `on`, `put` | the PR's Auto-push (on unless turned off), and its switch set with a settings.log line |
 | `offered` | your session is told the push of one work read once (two turns at once tell it once) |
-| `offer`, `replies`, `READY` | the words to your session (push; post the replies), the card's line while it pushes |
+| `offer`, `replies`, `READY` | the words to your session (push, the switch as your yes; post the replies), the card's line while it pushes |
 | `ONE_COMMIT`, `THREADS` | how a fix is pushed (into the PR's one commit), and what your session does with the threads after the push: every message about a push or a teammate's comment says them (`bin/findingwords.py`, `bin/devtell.py`) |
 | `pushed`, `held`, `shown` | the card's line: the push seen at the PR's head, or why your session was not told |
 

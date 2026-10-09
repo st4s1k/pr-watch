@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your session pushes the settled fixes without asking you, when Auto-push is on
+- **Changed** With a PR's **Auto-push** on, your session pushes the settled fixes without asking you first. PR
+  Watch's word to push now says the switch is your yes.
+- **Changed** Your session asks you only when what is staged is not what the review read, or when a test fails.
+- **Fixed** A PR sat with its fixes settled and staged while its session asked "Fold and push now?". A word from PR
+  Watch alone was not your yes. The same message also said "do not commit or push yet", and now it says only "push
+  now".
+
 ## v1.136.1 · 2026-10-09
 
 ### Every list on the page opens PR Watch's own list, as wide as its widest choice

@@ -1,11 +1,11 @@
-"""What a running job uses, and keeping it through an update (bin/update.py).
+"""The review sessions' side of an update: the jobs that run now, what Update does to them, and the links they call
+pr-watch's scripts through, so an update can keep the version they started on. What a release changes, and the
+running jobs in words, are the updates feature's (bin/updates/: releasefiles.py, jobwords.py).
 
 A job is a background session (bin/background.py) while its pass runs (a review, a private review, a short pass)
-and a review pass run by hand (its status loop, bin/review-status.py). Job files
-are what a job runs or reads: JOB_PATHS (the scripts, the skills, the hooks a session is given, the LaunchAgent);
-the rest of a release is the app's: APP_PATHS (the app, the dashboard's pages, the docs). An update that changes no
-job file installs also while jobs run: the dashboard reads the sessions again from their own files. One that
-changes job files waits while a job runs, or, pressed, installs and keeps the version the jobs started on.
+and a review pass run by hand (its status loop, bin/review-status.py). An update that changes no job file installs
+also while jobs run: the dashboard reads the sessions again from their own files. One that changes job files waits
+while a job runs, or, pressed, installs and keeps the version the jobs started on.
 
 Each background session calls pr-watch's scripts through a link of its own (link()):
 <state_dir>/jobs/<its Claude Code session id>/<the app's or the checkout's folder name>, to the copy installed when
@@ -14,7 +14,6 @@ and points the running sessions' links at it (keep()); a session that starts lat
 prune(), at each turn of the sessions, takes away the links of the sessions that are gone, then the kept copies no
 link points at.
 """
-import hashlib
 import os
 import shutil
 import sys
@@ -24,49 +23,10 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import shortpass  # noqa: E402
+from updates import api as updates  # noqa: E402
 
-JOB_PATHS = ("bin/", "skills/", "launchd/")
-APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".gitignore", "ARCHITECTURE.md",
-             "CHANGELOG.md", "CLAUDE.md", "DECISIONS.md", "README.md", "WORK.md", "Install PR Watch.command",
-             "config.example.json", "install.sh", "uninstall.sh", "support.json",
-             "VERSION", "UPSTREAM", "skills.sha256")       # the last three: written into the app by bin/build-app.sh
-WORDS = {"jobs": "review machinery (bin/, skills/)", "app": "app"}   # what a release changes, as the dialog says it
 JOBS, KEPT = "jobs", "app-old"                         # in the state folder: the sessions' links, the kept versions
 SETTLE = 600                                           # a link this young is never pruned: its session may be starting
-SKIP = (".DS_Store", "__pycache__", ".git")
-
-
-def group(path):
-    """"jobs" or "app" for a path of a release (relative, "/" between folders); None for one neither list names."""
-    found = [name for name, paths in (("jobs", JOB_PATHS), ("app", APP_PATHS))
-             if any(path == known or known.endswith("/") and path.startswith(known) for known in paths)]
-    return found[0] if len(found) == 1 else None
-
-
-def groups(paths):
-    """What the changed `paths` touch, ["jobs", "app"] or part of it; a path no list names counts as a job's."""
-    touched = {group(path) or "jobs" for path in paths}
-    return [name for name in WORDS if name in touched]
-
-
-def hashes(root):
-    """{relative path: SHA-256} of the files under a copy of pr-watch."""
-    found = {}
-    for folder, folders, files in os.walk(root):
-        folders[:] = [name for name in folders if name not in SKIP]
-        for name in files:
-            if name in SKIP:
-                continue
-            path = os.path.join(folder, name)
-            with open(path, "rb") as source:
-                found[os.path.relpath(path, root).replace(os.sep, "/")] = hashlib.sha256(source.read()).hexdigest()
-    return found
-
-
-def changed(old_root, new_root):
-    """The paths that differ between two copies of pr-watch (changed, added or gone), sorted."""
-    old, new = hashes(old_root), hashes(new_root)
-    return sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))
 
 
 # ---------- the jobs that run ----------
@@ -135,24 +95,6 @@ def review_loops(listing, pattern=None):
         elif name.lower().startswith("python") and "/bin/review-status.py" in rest:
             found.append(line)
     return found
-
-
-def named(job):
-    """A job in a sentence: "the review of api #212", "a review run by hand"."""
-    return f"the {job['kind']} of {job['pr']}" if job["pr"] else f"a {job['kind']}"
-
-
-def why(jobs):
-    """Why a release that changes job files does not install now."""
-    names = [named(job) for job in jobs]
-    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    return f"it changes the review machinery while {listed} {'runs' if len(names) == 1 else 'run'}"
-
-
-def row(job):
-    """A job as the Update dialog lists it: "api #212 · step 4/6 Find"; one whose files are not kept (a review run by
-    hand) says it goes on with the new ones."""
-    return f"{job['pr'] or 'by hand'} · {job['step'] or job['kind']}" + ("" if job["kept"] else " · goes on with the new files")
 
 
 # ---------- the sessions' links, and the versions kept for them ----------
@@ -227,7 +169,7 @@ def keep(config, version):
     copy = os.path.join(config["state_dir"], KEPT, version, os.path.basename(top))
     if not os.path.isdir(copy):
         shutil.rmtree(copy + ".part", ignore_errors=True)
-        shutil.copytree(top, copy + ".part", symlinks=True, ignore=shutil.ignore_patterns(*SKIP))
+        shutil.copytree(top, copy + ".part", symlinks=True, ignore=shutil.ignore_patterns(*updates.SKIP_IN_COPY))
         os.rename(copy + ".part", copy)
     for path, target in links(config).items():
         if os.path.realpath(target) == os.path.realpath(top):

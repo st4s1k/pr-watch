@@ -76,7 +76,7 @@ class Copies(unittest.TestCase):
 
     def commit(self, message, *sections, tag=None, push=False, jobs=False):
         """A commit in src whose CHANGELOG.md has these sections on top of the ones from before releases; `jobs`: it
-        changes a job file too (bin/, bin/jobfiles.py), not only the app's."""
+        changes a job file too (bin/, bin/updates/releasefiles.py), not only the app's."""
         with open(os.path.join(self.src, "CHANGELOG.md"), "w") as out:
             out.write(HEADER + "".join(sections) + OLD)
         if jobs:
@@ -165,7 +165,8 @@ def untagged(text):
 
 
 class ReleaseNotes(unittest.TestCase):
-    """What's new and the update dialog: a tag on every bullet, a wrapped bullet read as one paragraph."""
+    """What's new and the update dialog: a tag on every bullet (a wrapped bullet read as one paragraph:
+    bin/updates/tests/test_notes.py)."""
 
     def test_every_bullet_of_a_release_or_unreleased_starts_with_its_tag(self):
         with open(os.path.join(REPO, "CHANGELOG.md")) as file:
@@ -179,15 +180,6 @@ class ReleaseNotes(unittest.TestCase):
         self.assertEqual(untagged(HEADER + "## v1.0.0 · 2030-01-01\n### A change\nA paragraph with no bullet.\n"),
                          ["A paragraph with no bullet."])
         self.assertEqual(untagged(HEADER + "## 2029-12-30 · Before releases\n- An old line stays as it is.\n"), [])
-
-    def test_a_wrapped_bullet_is_one_line(self):
-        import update
-        entry = update.sections(HEADER + "## v1.2.0 · 2030-01-03\n\n### A change\n"
-                                "- **Added** A thing that wraps\n  over a second line\n  and a third.\n"
-                                "- **Fixed** A short one.\n  - a nested bullet stays its own line\n")[0]
-        self.assertEqual(entry["parts"][0]["lines"], ["- **Added** A thing that wraps over a second line and a third.",
-                                                      "- **Fixed** A short one.",
-                                                      "  - a nested bullet stays its own line"])
 
 
 class WhatsNewSince(Copies):
@@ -310,7 +302,7 @@ class AutoUpdate(Copies):
         self.cycle()
         [record] = self.errors()
         self.assertEqual((record["severity"], record["count"]), ("warning", 1))
-        # git's error as update.git() keeps it (240 chars); the message cuts it again: a long temp path cuts it short
+        # git's error as checkout.git() keeps it (240 chars); the message cuts it again: a long temp path cuts it short
         said = "fetch failed: git fetch: " + f"fatal: '{self.remote}' does not appear to be a git repository"[:240]
         self.assertTrue(record["message"].startswith("Update check failed: " + said[:240]), record["message"])
         self.assertTrue(record["detail"].startswith(said), record["detail"])
@@ -358,7 +350,8 @@ class AutoUpdate(Copies):
 
     def test_a_failed_reapply_is_in_the_errors_panel(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        self.break_code(self.src, 'steps = reapply(config, skill_names(old), skill_names(new), commits=(old, new))',
+        self.break_code(self.src, 'reapplied(reapply.reapply(config, updates.skill_names(old), updates.skill_names(new), '
+                                  'commits=(old, new)))',
                         'sys.exit("re-apply broke")')      # the new release's re-apply fails
         v12 = self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
         self.cycle()
@@ -372,9 +365,11 @@ class AutoUpdate(Copies):
         is no app swap here; once it is done, nothing says installing: a mark an update left that stopped half-way
         neither (only an update that holds the lock installs)."""
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        line = 'steps = reapply(config, skill_names(old), skill_names(new), commits=(old, new))'
+        line = ('reapplied(reapply.reapply(config, updates.skill_names(old), updates.skill_names(new), '
+                'commits=(old, new)))')
         during = os.path.join(self.box.state, "status.during")
-        self.break_code(self.src, line, f"json.dump(status(config), open({during!r}, 'w')); " + line)
+        self.break_code(self.src, line,
+                        f"json.dump(updates.status(host, updatetop, config), open({during!r}, 'w')); " + line)
         self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
         self.cycle()
         with open(during) as seen:
@@ -391,7 +386,8 @@ class AutoUpdate(Copies):
 
     def test_an_automatic_update_that_breaks_is_in_the_errors_panel(self):
         self.box.edit_config(lambda c: c.update(auto_update=True))
-        self.break_code(self.installed, "print(json.dumps(auto(config)))", 'sys.exit("auto broke")')
+        self.break_code(self.installed, "print(json.dumps(updates.auto(host, updatetop, config)))",
+                        'sys.exit("auto broke")')
         self.assertEqual(self.cycle().returncode, 0, "the PR checks go on")
         [record] = self.errors()
         self.assertEqual((record["severity"], record["detail"]), ("error", "auto broke"))
@@ -540,8 +536,8 @@ class AutoUpdate(Copies):
         self.assertTrue(any("diverged" in t and "not in v1.1.0" in t for t in self.texts()), self.texts())
 
     def test_the_desktop_app_is_rebuilt_as_the_native_app(self):
-        """An update replaces the AppleScript Desktop app of before with the native one (bin/build-app.sh --link);
-        after that it is rebuilt only when its code changed."""
+        """An update replaces the AppleScript Desktop app of before with the native one (bin/build-app.sh --link, run
+        by bin/reapply.py); after that it is rebuilt only when its code changed."""
         app = os.path.join(self.box.home, "Desktop", "Test PR watch.app")
         os.makedirs(os.path.join(app, "Contents", "MacOS"))
         open(os.path.join(app, "Contents", "MacOS", "applet"), "w").close()
@@ -836,7 +832,7 @@ class AutoUpdate(Copies):
 class BetweenChecks(Copies):
     """An update never swaps the code under a running watcher check (2026-10-06: one that removed a module made the
     running check fail, "background failed: No module named 'channeljoin'"). A check holds the watcher's lock
-    (.pr-watchd.lock, bin/runlocks.py) and the swap takes it too. The remote has v1.1.0; the installed copy runs
+    (.pr-watchd.lock, bin/core/runlocks.py) and the swap takes it too. The remote has v1.1.0; the installed copy runs
     v1.0.0."""
 
     def setUp(self):
@@ -899,7 +895,7 @@ class BetweenChecks(Copies):
 
 
 class JobsUpdate(Copies):
-    """An update waits only when it changes what a running job uses (bin/jobfiles.py). The remote has v1.1.0, the
+    """An update waits only when it changes what a running job uses (bin/updates/). The remote has v1.1.0, the
     installed copy runs v1.0.0, and a review runs here by hand (its status loop: PR_WATCH_REVIEW_PATTERN)."""
     PATTERN = "sleep 97541"
 

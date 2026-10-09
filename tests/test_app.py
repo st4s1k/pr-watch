@@ -883,8 +883,8 @@ class Built(unittest.TestCase, App):
         self.assertNotIn(self.box.home, run("hdiutil", "info").stdout, "the DMG is detached")
 
     def test_an_app_is_never_swapped_under_a_running_check(self):
-        """A watcher check holds .pr-watchd.lock (bin/runlocks.py): the downloaded app waits for its end. One that runs
-        on past the wait (here 1 s) leaves this app as it was, with no error record: the update is tried again."""
+        """A watcher check holds .pr-watchd.lock (bin/core/runlocks.py): the downloaded app waits for its end. One that
+        runs on past the wait (here 1 s) leaves this app as it was, with no error record: the update is tried again."""
         self.listing()
         state = os.path.join(self.support, "state")
         os.makedirs(state, exist_ok=True)

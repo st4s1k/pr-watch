@@ -1,5 +1,5 @@
 """A watcher check that meets new code under it ends quietly (bin/codeswap.py): the code on disk is told by
-update.running() (the app's VERSION, a checkout's HEAD), here given. No process started."""
+the updates feature's running() (the app's VERSION, a checkout's HEAD), here given. No process started."""
 import os
 import sys
 import unittest
@@ -8,7 +8,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import codeswap  # noqa: E402
-import update  # noqa: E402
+from updates import api as updates  # noqa: E402
 
 
 class Swapped(unittest.TestCase):
@@ -20,7 +20,7 @@ class Swapped(unittest.TestCase):
         self.logged = []
 
     def on_disk(self, version):
-        running = mock.patch.object(update, "running", side_effect=version if callable(version) else lambda: version)
+        running = mock.patch.object(updates, "running", side_effect=version if callable(version) else lambda: version)
         running.start()
         self.addCleanup(running.stop)
 
@@ -69,7 +69,7 @@ class Turns(unittest.TestCase):
         self.on_disk, self.started_again = "v1.0.0", []
 
     def turns(self):
-        running = mock.patch.object(update, "running", side_effect=lambda: self.on_disk)
+        running = mock.patch.object(updates, "running", side_effect=lambda: self.on_disk)
         running.start()
         self.addCleanup(running.stop)
         return codeswap.turns(0, execv=lambda path, args: self.started_again.append((path, args)))

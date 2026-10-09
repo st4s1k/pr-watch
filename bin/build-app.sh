@@ -7,7 +7,7 @@
 #       Applications link: drag one onto the other) and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the
 #       SHA-256. The version is this copy's by default (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon.
 #   bin/build-app.sh --link <path>.app
-#       the app of this git checkout (install.sh puts it on the Desktop, bin/update.py rebuilds it): it runs the
+#       the app of this git checkout (install.sh puts it on the Desktop, bin/reapply.py rebuilds it): it runs the
 #       checkout's own files with its config ($PR_WATCH_CONFIG, or config.json here). This Mac's CPU only, no DMG;
 #       the old app is swapped out only once the new one is built.
 # Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
@@ -37,7 +37,7 @@ IDENTITY=${PR_WATCH_SIGN_IDENTITY:-}
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 command -v "$SWIFTC" > /dev/null || fail "no swiftc: install Apple's Command Line Tools (xcode-select --install)"
-[ -n "$VERSION" ] || VERSION=$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import update; print(update.version()[0])' \
+[ -n "$VERSION" ] || VERSION=$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from updates import api; print(api.version()[0])' \
   "$REPO_DIR/bin" 2>/dev/null) || VERSION=v0.0.0
 SHORT=$(sed -E 's/^v//; s/\+.*$//' <<<"$VERSION")
 [[ "$SHORT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || SHORT=0.0.0          # a commit: no release number yet

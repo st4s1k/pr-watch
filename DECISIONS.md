@@ -956,7 +956,7 @@ shipped is in `CHANGELOG.md`.
 - **My PRs' switches are one flow: Review, Fix, Push, Merge; Auto-rebase stays by the title.** The title and its
   count on one line, never wrapped, Auto-rebase at its right end; under the summary line, in a soft inset, Review
   (Auto review for My PRs), Fix (Enable Auto-fix), Push (Enable Auto-push) and Merge, each a slim switch with its
-  name and a few words under it, the line between two that are on green, else dashed grey. Push shows greyed and
+  name under it, the line between two that are on green, else dashed grey. Push shows greyed and
   cannot be turned while Fix is off (it replaces "shows while Enable Auto-fix is on"); Merge does not depend on
   Push. A step's name shows its "?" words on hover and focus. On a phone one step per row, the lines vertical. Each
   switch keeps its config key, its settings.log line and what it does. The summary line no longer says what
@@ -964,6 +964,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07), on four switches squeezed beside the title ("Auto-/rebase" and "My/PRs"
   wrapping): "need a better layout for these controls ... give me some options, maybe even a different toggle
   style", then "B: The flow".
+  Then (2026-10-09) the flow sits in one row as a stepper: four equal columns, each switch with its name centred
+  under it on one line, no words under the names (here and stacked), the switches on one level, the line between two
+  running from one switch's edge to the next one's; a name's hover and focus show its "?" words. Below 560 px it
+  stacks, one step per row. Why: at a band about 600 px wide the words wrapped onto 2 or 3 lines, the steps sat at
+  uneven heights and the lines were stubs. The maintainer: "I don't like how this looks", "A" to the stepper, then
+  "no need for those hints under the names, make the names hoverable as tooltips".
 - **Merge only into main: PR Watch merges a PR of yours once it is approved and green, never one into another
   branch.** Merge (`auto_merge.on`, off by default), the flow's last switch, merges at each check, inside the
   working hours, a PR of yours whose base is its repo's main branch, approved (GitHub's review decision), every

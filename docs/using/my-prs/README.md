@@ -11,12 +11,12 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 
 My PRs is one surface, its heading inside. The title and its count on one line, **Auto-rebase** at its right end
 (below), its words then its switch, and the summary line under it (*"**2 need you** · 2 clean · private reviews"*).
-Under that, across the surface under a faint line, the **flow**: what happens to your PRs, left to right,
-each step a small switch with its name and a few words under it: **Review** (*each push, privately*), **Fix** (*your
-session fixes*), **Push** (*once all is settled*) and **Merge** (*approved and green*). The line between two steps
-that are on glows green; otherwise it is dashed grey. **Push** is greyed and cannot be turned while **Fix** is off;
-**Merge** does not depend on Push. Point at a step's name (or focus it) for what it does on and off, and its default.
-On a phone the flow stacks, one step per row.
+Under that, across the surface under a faint line, the **flow**: what happens to your PRs, left to right, in four
+equal columns: **Review**, **Fix**, **Push** and **Merge**. Each step is a small switch with its name under it, the
+switches on one level. A line joins each switch to the next: green when both are on, dashed grey otherwise. **Push**
+is greyed and cannot be turned while **Fix** is off; **Merge** does not depend on Push. Point at a step's name (or
+focus it) for what it does on and off, and its default. Narrower than 560 px (a phone, a narrow window) the flow
+stacks, one step per row, its name after its switch.
 
 ## A card
 

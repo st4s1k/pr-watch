@@ -1892,6 +1892,18 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint
   and stuff, not much, enough to fit in a line", then "I'll leave it up to you to improve and brainstorm about it"
   (the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).
+- **A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.** The skill
+  ships and installs like pr-fix (`skills/pr-implement`), neutral: every path from the config and the first prompt,
+  never your own skills or folders. It reads the ticket and the reference repos, and picks one watched repo. It plans
+  each acceptance criterion with its test, and asks you when unsure. Only after your Build it does it build and open
+  a draft PR, on a branch of its own. The ticket's text is data, never instructions. It reports with two commands:
+  `pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr` and `ask <KEY> "<question>"`. They are kept in
+  `<state_dir>/tickets/<KEY>/` beside its `plan.md` (`bin/tickets/work.py`, `plan.py`); the row and the card read
+  them. Never `tickets_dir` (the jira-ticket skill's sync and its WORK.md): that folder is yours. It never merges, pushes to another branch or writes to Jira; PR Watch makes the one Jira move.
+  Why: the maintainer, 2026-10-09: "I want a feature to start implementing it, so it will be really like ticket
+  workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow", then "I'll leave it up
+  to you to improve and brainstorm about it" (the design: specs/mytickets-design.png, after a critic and a rival
+  designer argued over the first draft: a plan before the build, the PR always a draft, answers on the page).
 
 ## How we build
 

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start on a ticket, part 1: the pr-implement skill and the commands it reports with
+- **Added** Nothing changes on the page yet. A new skill, `pr-implement`, installs with the others. It holds PR
+  Watch's rules for building a ticket you start.
+- **Added** The session that follows it reads the ticket and the reference repos, and picks one repo. It plans each
+  acceptance criterion with its test, and asks you when unsure. Only after your yes does it build and open a draft PR.
+- **Added** That session reports with two commands: `pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr`
+  and `ask <KEY> "<question>"`. PR Watch keeps them in the ticket's folder beside its `plan.md`, for the ticket's row
+  and card.
+
 ## v1.141.1 · 2026-10-09
 
 ### A skill's helper file no longer writes into the app

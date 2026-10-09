@@ -56,6 +56,9 @@
 #                   ack <repo> <pr> [<id>,...|all]       that session is on the items PR Watch told it (bin/answers.py)
 #                   not-mine <repo> <pr> "<why>" [<id>,...|all]   they are not its: its words go on the card, and
 #                                        nothing more about the PR goes to it
+#                   step <KEY> read|plan|planned|build|test|pr   PR Watch's own session on a ticket says the step it
+#                                        starts (bin/ticketctl.py), for the ticket's row and card on My tickets
+#                   ask <KEY> "<question>"   that session asks you one question, then waits for your answer
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -227,6 +230,7 @@ case "$1" in
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
+  step|ask)    "$PY" -B "$HERE/ticketctl.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -248,5 +252,6 @@ case "$1" in
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
+               echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\"   PR Watch's own session on a ticket"
                exit 2 ;;
 esac

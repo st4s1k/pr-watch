@@ -1,0 +1,39 @@
+"""plan.md, the plan PR Watch's own session writes in a ticket's folder (skills/pr-implement gives its shape), read
+for the ticket's row and card: the lines "Repo:", "Why this repo:", "Also needs:" and "Tests not run here:", then one
+item per acceptance criterion, "- [planned|test written|done] <criterion>", with "  Test: <its test>" on the line
+under it."""
+from __future__ import annotations
+
+import re
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+
+FILE = "plan.md"
+STATUSES = ("planned", "test written", "done")         # a criterion's
+LINES = {"Repo": "repo", "Why this repo": "why", "Also needs": "needs", "Tests not run here": "untested"}
+ITEM = re.compile(r"- \[(" + "|".join(STATUSES) + r")\] (.+)")
+TEST = re.compile(r"\s+Test: (.+)")
+
+
+def read(text: str) -> dict:
+    """{"repo", "why", "needs", "untested": each line's text or None (the first of each counts), "criteria":
+    [{"text", "test", "status"}]}. An item with a status not in STATUSES is no criterion; a criterion with no Test:
+    line right under it has test None."""
+    found: dict = {name: None for name in LINES.values()}
+    criteria: list = []
+    last = None                                        # the criterion on the line just above, for its Test: line
+    for line in text.splitlines():
+        line = line.rstrip()
+        item, test = ITEM.fullmatch(line), TEST.fullmatch(line)
+        name, _, value = line.partition(":")
+        if item:
+            last = {"text": item.group(2).strip(), "test": None, "status": item.group(1)}
+            criteria.append(last)
+            continue
+        if test and last:
+            last["test"] = test.group(1).strip()
+        elif name in LINES and value.strip() and found[LINES[name]] is None:
+            found[LINES[name]] = value.strip()
+        last = None
+    return {**found, "criteria": criteria}

@@ -1,0 +1,125 @@
+"""A ticket PR Watch's own session works on (work.py, through api.py): its folder <state_dir>/tickets/<KEY>/, the step
+it starts and the question it asks (session.json), and its plan.md read for the row and the card (plan.py), in the
+shape the pr-implement skill writes. A temporary state folder; seconds."""
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from tickets import api, plan  # noqa: E402
+
+T0 = datetime(2026, 10, 9, 14, 41, tzinfo=timezone.utc)
+PLAN = """# ABC-7 · Cancel an order
+
+Repo: api
+Why this repo: the parent's other PRs are there
+
+## Acceptance
+
+- [planned] A pending order is cancelled.
+  Test: OrderTest.cancelsAPendingOrder
+- [test written] A shipped order is refused.
+  Test: OrderIT.refusesAShippedOrder
+- [done] The cancel shows in the log.
+"""
+
+
+class Folder(unittest.TestCase):
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp(prefix="pr-watch-ticketwork-")
+        self.addCleanup(shutil.rmtree, self.state, True)
+
+    def test_a_step_is_kept_with_its_time_in_the_tickets_folder(self):
+        api.step(self.state, "ABC-7", "read", T0)
+        self.assertEqual(api.work(self.state, "ABC-7"),
+                         {"step": "read", "stepAt": "2026-10-09T14:41:00Z", "plan": plan.read("")})
+        self.assertTrue(os.path.isfile(os.path.join(self.state, "tickets", "ABC-7", "session.json")))
+
+    def test_a_question_is_kept_until_the_next_step(self):
+        api.step(self.state, "ABC-7", "plan", T0)
+        api.ask(self.state, "ABC-7", "  Which repo:\n api or web? ", T0 + timedelta(minutes=2))
+        kept = api.work(self.state, "ABC-7")
+        self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
+                         ("plan", "Which repo: api or web?", "2026-10-09T14:43:00Z"), "one line, the step kept")
+        api.step(self.state, "ABC-7", "planned", T0 + timedelta(minutes=5))
+        kept = api.work(self.state, "ABC-7")
+        self.assertEqual(kept["step"], "planned")
+        self.assertNotIn("question", kept, "it moved on: the question went")
+        self.assertNotIn("askedAt", kept)
+
+    def test_a_key_that_is_no_jira_key_names_no_folder(self):
+        for key in ("", "abc-7", "ABC", "ABC-0", "../ABC-7", "ABC-7/..", "ABC-7 ", "7-ABC"):
+            with self.assertRaises(ValueError, msg=repr(key)):
+                api.step(self.state, key, "read", T0)
+        self.assertEqual(os.listdir(self.state), [], "nothing written")
+        for key in ("../ABC-7", "read.json"):
+            with self.assertRaises(ValueError, msg=repr(key)):
+                api.work(self.state, key)
+
+    def test_only_its_steps_in_their_words(self):
+        self.assertEqual(api.STEPS, ("read", "plan", "planned", "build", "test", "pr"))
+        with self.assertRaises(ValueError) as refused:
+            api.step(self.state, "ABC-7", "review", T0)
+        self.assertIn("read, plan, planned, build, test, pr", str(refused.exception))
+
+    def test_a_question_is_one_line_of_at_most_500_characters(self):
+        for question in ("", "  \n ", "x" * 501):
+            with self.assertRaises(ValueError):
+                api.ask(self.state, "ABC-7", question, T0)
+        api.ask(self.state, "ABC-7", "x" * 500, T0)
+
+    def test_no_record_before_the_first_word(self):
+        self.assertEqual(api.work(self.state, "ABC-7"), {"plan": plan.read("")})
+
+
+class Plan(unittest.TestCase):
+
+    def test_its_lines_and_each_criterion_with_its_test_and_status(self):
+        self.assertEqual(plan.read(PLAN), {
+            "repo": "api", "why": "the parent's other PRs are there", "needs": None, "untested": None,
+            "criteria": [{"text": "A pending order is cancelled.", "test": "OrderTest.cancelsAPendingOrder",
+                          "status": "planned"},
+                         {"text": "A shipped order is refused.", "test": "OrderIT.refusesAShippedOrder",
+                          "status": "test written"},
+                         {"text": "The cancel shows in the log.", "test": None, "status": "done"}]})
+
+    def test_a_status_not_its_own_is_no_criterion(self):
+        self.assertEqual(plan.read("- [started] A pending order is cancelled.\n  Test: OrderTest.x\n")["criteria"], [])
+
+    def test_a_test_line_belongs_only_to_the_criterion_right_above_it(self):
+        found = plan.read("- [done] A pending order is cancelled.\n- [started] B\n  Test: OrderTest.b\n"
+                          "- [planned] C\n\n  Test: OrderTest.c\n")
+        self.assertEqual([(one["text"], one["test"]) for one in found["criteria"]],
+                         [("A pending order is cancelled.", None), ("C", None)], "none under an item not read")
+
+    def test_the_first_of_a_line_counts(self):
+        found = plan.read("Repo: api\nRepo: web\nTests not run here: no database\nAlso needs: a PR in web: a button\n")
+        self.assertEqual((found["repo"], found["untested"], found["needs"]),
+                         ("api", "no database", "a PR in web: a button"))
+
+    def test_the_skills_own_example_reads_whole(self):
+        with open(os.path.join(REPO, "skills", "pr-implement", "SKILL.md")) as source:
+            example = re.search(r"```markdown\n(.*?)```", source.read(), re.S).group(1)
+        found = plan.read(example)
+        self.assertTrue(all(found[name] for name in ("repo", "why", "needs", "untested")), found)
+        self.assertEqual([(one["status"], bool(one["test"])) for one in found["criteria"]],
+                         [("planned", True), ("test written", True)], "the shape the skill gives is the one read")
+
+    def test_a_plan_read_from_the_folder(self):
+        state = tempfile.mkdtemp(prefix="pr-watch-ticketwork-")
+        self.addCleanup(shutil.rmtree, state, True)
+        os.makedirs(os.path.join(state, "tickets", "ABC-7"))
+        with open(os.path.join(state, "tickets", "ABC-7", "plan.md"), "w") as out:
+            out.write(PLAN)
+        self.assertEqual(api.work(state, "ABC-7"), {"plan": plan.read(PLAN)})
+
+
+if __name__ == "__main__":
+    unittest.main()

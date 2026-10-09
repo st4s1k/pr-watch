@@ -106,7 +106,11 @@ could choose which runners to leave going overnight"). One block each:
 7. **Releases**: the last 5, with time and title.
 8. **Usage**: % of the week and of the 5 h window, against the pace line (the calendar, or from a refill), the
    gate's points (gate.json, 0 by default) and what it does: "on pace" or "2 % ahead · on pace again about Thu 14:20",
-   and "no pause from Sun 20:00" (the week's last 12 h never pause; 2026-10-07).
+   and "no pause from Sun 20:00" (the week's last 12 h never pause; 2026-10-07). The card (2026-10-09, the maintainer:
+   "can you make something like this for the week under the 5 hour"): the 5-hour line and bar, then the week's in the
+   same shape, "Week  44 % · 16 % ahead" over a thin bar with the calendar ┃ and the pause ┇; then grey lines led by
+   their marks: "┃ calendar 28 % · resets Mon 07:59", "┇ pause 53 % · gate [on] 25 % ▲▼", "no pause from Sun 19:59".
+   Gate off: "┇ gate [off] · builds never pause". A line that does not fit drops its last part; the box stays.
 9. **Log**: queue.log's last 30 lines, new ones on top.
 10. **Errors** (2026-10-06, replacing the hand-over of PR Watch's new error records to the board's session; the
     maintainer: "I wanna see errors acked in devboard and the status of their processing, and I want to be able to

@@ -10,36 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
-   the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
-   gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
-   its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
-   "ok let's try this". Where: devboard/hooks/components/Usage.tsx (the wide card; UsageLine and GateLine, the calm
-   one-line view, stay). Expected, at the card's width (35 columns here):
-
-   ```
-   USAGE
-   5-hour window   44 % · resets 01:49
-   ━━━━━━━━━━━━━━━────────────────────
-
-   Week            44 % · 16 % ahead
-   ━━━━━━━━━━┃━━━━──┇─────────────────
-   ┃ calendar 28 % · resets Mon 07:59
-   ┇ pause 53 % · gate [on] 25 % ▲▼
-   no pause from Sun 19:59
-   ```
-
-   The title is "Usage". The 5-hour line and bar as today, first. The week's line in the same shape, its % in the same
-   column as the window's, then its pace in the week tone ("16 % ahead", "on pace", "3 % behind"; ≈ before an
-   estimate as today); its bar as thin as the window's, with the calendar ┃ and the pause ┇ marks on it. Under it, grey
-   lines, each led by the mark it names: the calendar and when the week resets (weekday and time, no date); where
-   builds pause and the gate's box (gatebox.tsx, as today: switch, points, ▲ ▼); from when nothing pauses. Gate off:
-   "┇ gate [off] · builds never pause", no "no pause" line; gate_free: its words on the last line. Gone: the separate
-   legend (━ used, ┃ calendar on their own lines), the "Resets" and "Gate" rows with values at both edges. A line
-   that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
-   card drops the last parts, never wraps.
-
-2. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+1. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
@@ -66,7 +37,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 
-3. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+2. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -542,3 +513,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   no longer sees a stuck suite there and sends no doctor. After a run that was cut off, the card names the last run that
   ended, and the cut release shows as next. The board part (1.14.1) reloads by itself; the tests job's change is live at
   the runners' restart.
+- **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* 2d9970d: The
+  Usage card now shows the 5-hour window's line and bar first, then the week in the same shape: "Week 44 % · 16 %
+  ahead", its % under the window's, over a thin bar with the calendar ┃ and the pause ┇ marks. Under it, grey lines each
+  led by its mark: "┃ calendar 28 % · resets Mon 07:59", "┇ pause 53 % · gate [on] 25 % ▲▼", and "no pause from Sun
+  19:59"; while builds wait, "on pace again about Thu 14:20" sits above that last line. Gate off reads "┇ gate [off] 25
+  % ▲▼ · builds never pause". The separate legend and the Resets and Gate rows are gone. A line that does not fit drops
+  its last part; the gate's box always stays. The calm one-line view is unchanged. The board reloads by itself (version
+  1.14.2).

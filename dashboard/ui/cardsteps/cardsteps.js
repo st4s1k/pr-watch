@@ -1,4 +1,4 @@
-// ---------- A reviewing card's steps, live, as the lock on GitHub says them (bin/passcard.py) ----------
+// ---------- A reviewing card's steps, live, as the lock says them (bin/reviews/passcard.py) ----------
 // Under "Reviewing · 3/6 Code": the six steps, each with its mark, name, what it does (a skipped one: why) and its state
 // with its action count; under them the fold "What the review did · N actions" (step, what, why, ×). Once the pass
 // ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My

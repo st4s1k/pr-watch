@@ -1,0 +1,60 @@
+"""Reviews' contract (api.py): what it gives, each name typed, and pyright finds no fault in its modules
+(tests/typecheck.py: on this Mac only, skipped where pyright is not). Seconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from reviews import api  # noqa: E402
+import layers  # noqa: E402
+import typecheck  # noqa: E402
+
+GIVES = ["SessionLog", "actions_per_step", "begin_pass", "begin_status", "call_changes", "carried_findings",
+         "clean_models", "died_words", "drop_status", "drop_switched_off", "each_pass_once", "end_private",
+         "final_body", "final_steps", "finish_pass", "finished_steps", "held_copies", "history_lines", "history_path",
+         "home", "hook_settings", "keep_silent", "keep_steps", "kind_of", "latest", "load", "load_starts", "lock_shows",
+         "memory_per_review", "model_chosen", "model_defaults", "model_flags", "model_of", "model_rules", "model_word",
+         "models_as_read", "no_mark_refused", "off_since", "others_since", "pass_found", "pass_progress", "pass_record",
+         "pass_reviewed", "read_status", "reopened_name", "running_body", "sample_memory", "save_starts", "session_at",
+         "session_book", "session_ended", "session_folder", "session_name", "session_started", "since_line",
+         "skipped_steps", "status_line", "status_path", "stop_pass", "stop_status_loops", "tidy_history",
+         "why_refusal", "workflow_tables"]
+CONSTANTS = ["ANSWERING", "EDITS", "IMPLEMENTING", "KIND_LABELS", "MEMORY_LEAST", "NO_LOCK", "NO_LONGER_HELD",
+             "OWN_MODEL", "OWN_STEPS", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_STEPS", "SESSION_KINDS",
+             "WHY_REFUSED", "WINDOW_GONE"]
+
+
+class Contract(unittest.TestCase):
+
+    def test_it_gives_these_names_each_function_typed(self):
+        given = {name: value for name, value in vars(api).items()
+                 if not name.startswith("_") and not isinstance(value, type(api))}
+        self.assertEqual(sorted(name for name, value in given.items() if callable(value)), GIVES,
+                         "a new name is part of the contract: README.md says it")
+        self.assertEqual(sorted(name for name, value in given.items() if not callable(value)), CONSTANTS)
+        self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
+
+    def test_the_names_its_callers_keep_reading(self):
+        """What a running review session and the records already on a Mac name: they do not change with the move."""
+        self.assertEqual(api.session_name("api", 215), "pr-watch-api-215", "a session's tmux name")
+        self.assertEqual(api.reopened_name("api", 215), "pr-watch-api-215-reopened")
+        self.assertEqual(api.NO_LOCK, "-", "a loop with no lock, as start-pass and self-start pass it")
+        self.assertEqual([name for name, _ in api.REVIEW_STEPS], ["Lock", "Ticket", "Code", "Find", "Comments",
+                                                                  "Verdict"])
+        self.assertIn("review-status.py", api.OWN_STEPS, "its own scripts need no why: their paths are unchanged")
+
+    def test_it_imports_no_part_of_the_top(self):
+        self.assertEqual([found for found in layers.violations() if found.startswith("bin/reviews/")], [],
+                         "a feature gets what it needs from core, the host or an argument")
+
+    @unittest.skipUnless(typecheck.pyright(), "pyright is not on this Mac: it is never shipped")
+    def test_pyright_finds_no_fault_in_its_modules(self):
+        code, said = typecheck.check("reviews")
+        self.assertEqual(code, 0, said)
+
+
+if __name__ == "__main__":
+    unittest.main()

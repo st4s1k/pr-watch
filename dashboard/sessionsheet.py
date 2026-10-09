@@ -1,7 +1,7 @@
-"""The Sessions sheet: every Claude session PR Watch started, live or ended (bin/sessionhistory.py's sessions.log),
+"""The Sessions sheet: every Claude session PR Watch started, live or ended (bin/reviews/history.py's sessions.log),
 and any rogue one (bin/rogue.py), one row each, live first, then the ended ones, newest first. Each row: its PR, its
 job, its head, started, ended and why, its state now (running; idle and open for questions until 18:27, or until it
-answers your session while it owes one an answer; ended), its model (bin/reviewmodels.py), its actions and its use of
+answers your session while it owes one an answer; ended), its model (bin/reviews/models.py), its actions and its use of
 your Claude usage (units, from its own session file: bin/sessionfile.py), and the buttons that apply: Open terminal,
 Stop or End session, Export (the page's own), End it on a red row. Also the count on the Sessions button and the
 menu-bar panel (badge()), and Export (export()).
@@ -18,11 +18,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
-import reviewmodels  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import rogue  # noqa: E402
 import sessionend  # noqa: E402
 import sessionfile  # noqa: E402
-import sessionhistory  # noqa: E402
 import sessionlog  # noqa: E402
 
 PER_PAGE = 50
@@ -44,7 +43,7 @@ def opened(said):
 
 def live_state(config, row, found):
     """({state, until, owes}, its record's kind) of a session the log has not ended: "running", "open" (opened()), or
-    "ended" when no record holds it any more; "running" while its ender (bin/sessionhistory.py) has not ended it."""
+    "ended" when no record holds it any more; "running" while its ender (bin/reviews/history.py) has not ended it."""
     if row.get("ender"):
         return {"state": "running"}, None
     name, session = row["tmux"], row.get("session")
@@ -73,7 +72,7 @@ def buttons(row, kind, exportable, found):
     if kind == "reopened" and background.session_name(row["repo"], row["pr"]) in found["sessions"]:
         live = False
     end = "" if not live else "review-stop" if row["state"] == "running" else "review-close"
-    if kind == "reopened" and row["tmux"] != background.reopened_name(row["repo"], row["pr"]):
+    if kind == "reopened" and row["tmux"] != reviews.reopened_name(row["repo"], row["pr"]):
         end = ""
     return {"term": live, "end": end, "export": (row.get("repo"), row.get("pr"), row.get("session")) in exportable,
             "endIt": bool(row["rogue"])}
@@ -83,19 +82,19 @@ def from_book(config, found, exportable, flagged):
     """The rows of the sessions sessions.log knows, with their state now (found: the records, and what runs);
     flagged: the rogue ones by window, each taken by its row."""
     rows = []
-    for row in sessionhistory.book(config):
+    for row in reviews.session_book(config):
         row, kind = dict(row, state="ended", rogue="", until=None, owes=False, own="", pid=None,
-                         model=reviewmodels.word(row)), None   # its model in words: "Sonnet", "Opus · high effort"
+                         model=reviews.model_word(row)), None   # its model in words: "Sonnet", "Opus · high effort"
         if not row["endedAt"]:
             state, kind = live_state(config, row, found)
             row.update(state)
             if not kind and not row.get("ender"):
-                row["why"] = sessionhistory.NO_RECORD
+                row["why"] = reviews.NO_LONGER_HELD
             mark = flagged.pop(row["tmux"], None) if kind else None
             if mark:
                 row["rogue"] = mark["why"]
-                if mark["why"] == sessionhistory.GONE:
-                    row.update(state="ended", why=sessionhistory.GONE)
+                if mark["why"] == reviews.WINDOW_GONE:
+                    row.update(state="ended", why=reviews.WINDOW_GONE)
             record = found[kind].get(row["tmux"]) or {} if kind else {}
             row.update(head=record.get("head") or row["head"], mine=bool(record.get("private")))
         row["can"] = buttons(row, kind, exportable, found)
@@ -113,7 +112,7 @@ def from_scan(flagged, found):
                      "repo": mark.get("repo") or (named.group(1) if named else None),
                      "pr": mark.get("pr") or (int(named.group(2)) if named else None), "job": "",
                      "head": None, "startedAt": mark.get("since"), "endedAt": None, "why": "", "detail": "",
-                     "state": "ended" if mark["why"] == sessionhistory.GONE else "running", "until": None,
+                     "state": "ended" if mark["why"] == reviews.WINDOW_GONE else "running", "until": None,
                      "rogue": mark["why"], "own": "",
                      "can": {"term": False, "end": "", "export": False, "endIt": True}})
     for part in rogue.own(found) if found else []:
@@ -161,7 +160,7 @@ def answer(config, page="1", now=None):
     at = min(max(1, int(page) if str(page).isdigit() else 1), pages)
     return {"rows": [tallied(row) for row in rows[(at - 1) * PER_PAGE:at * PER_PAGE]], "page": at, "pages": pages,
             "total": len(rows), "live": sum(1 for row in rows if row["state"] != "ended" and not row["own"]),
-            "rogue": sum(1 for row in rows if row["rogue"]), "path": sessionhistory.path_of(config)}
+            "rogue": sum(1 for row in rows if row["rogue"]), "path": reviews.history_path(config)}
 
 
 def badge(config):

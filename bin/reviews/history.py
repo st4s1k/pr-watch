@@ -2,12 +2,14 @@
 (the records in background/sessions.json and reopened.json are dropped when a window closes), kept KEPT_DAYS.
 
     {"at", "event": "start", "tmux", "session", "repo", "pr", "job", "head", "limit", "stay", "kind", "model",
-     "effort", "ender"}                                       kind, model, effort: bin/reviewmodels.py (none before);
-                                                              ender: the part that writes its end, for a session no
-                                                              review record holds (bin/ticketstart.py's)
+     "effort", "ender"}                                       kind, model, effort: models.py (none before); job: what
+                                                              it does, in words (its starter's; a review's:
+                                                              bin/sessionjob.py); ender: the part that writes its end,
+                                                              for a session no review record holds
+                                                              (bin/ticketstart.py's)
     {"at", "event": "end", "tmux", "why", "detail",          why: "finished: 2 findings", "Stop from the dashboard",
      "peakMB"}                                                "time limit", "died: exit 1", …;
-                                                              peakMB: the most memory its pass took (sessionmemory)
+                                                              peakMB: the most memory its pass took (memory.py)
     {"at", "event": "move", "tmux", "to"}                     its window took its channel's name (older versions)
     {"at", "event": "found", "session", "head", "found", "missed", "by"}   a private pass's reviewed head, its new
                                                               findings, and how many of them the pass before it ("by",
@@ -15,70 +17,54 @@
 
 book() reads it back: each start is one session, known by its window's name while it lives; an end in that name ends it,
 and so does a newer start in the same name ("replaced by a newer review": start() closes a PR's older window). Each
-check (rogue.check()) drops what is older than KEPT_DAYS and ends a session no record holds any more (tidy()), unless
-its ender writes its end, so no row says "running" for a window long gone. Never raises: a log that cannot be written
-must not stop a start or an end. A "found" line belongs to the pass of its session: its first start (a reopened one has
-its id).
+check (bin/rogue.py check()) drops what is older than KEPT_DAYS and ends a session no record holds any more (tidy()),
+unless its ender writes its end, so no row says "running" for a window long gone. Never raises: a log that cannot be
+written must not stop a start or an end. A "found" line belongs to the pass of its session: its first start (a
+reopened one has its id).
 """
+from __future__ import annotations
+
 import json
 import os
 import sys
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from filelock import locked  # noqa: E402
-import fullreview  # noqa: E402
-import prwatch  # noqa: E402
-import selfrecheck  # noqa: E402
-import selfreview  # noqa: E402
-import shortpass  # noqa: E402
+from core import clock, files  # noqa: E402
 
 LOG = "sessions.log"
 KEPT_DAYS = 28
 GONE = "its window is gone"
 NO_RECORD = "PR Watch no longer held it"
-PRIVATE_JOBS = {"full": "private review", "recheck": "recheck", "description": "private review of the description"}
 SIGNALS = {"exited with status ": "died: exit ", "was stopped by signal ": "died: signal "}   # background.dead()'s words
 
 
-def path_of(config):
+def path_of(config: Mapping[str, Any]) -> str:
+    """<state_dir>/sessions.log."""
     return os.path.join(config["state_dir"], LOG)
 
 
-def tmux_of(record):
+def tmux_of(record: Mapping[str, Any]) -> Optional[str]:
     """The window a record is about: a reopened one's "tmux" (its "name" is its PR's pass's), else its "name"."""
     return record.get("tmux") or record.get("name")
 
 
-def job_of(config, record):
-    """What a sessions.json record's session does, in words: a short pass (a conflict pass, a failing-check pass), your
-    private review (a recheck after the first one, the description alone), else a review of someone else's PR (a full
-    one when you asked)."""
-    if shortpass.kind(record):
-        return shortpass.noun(record)
-    if record.get("private"):
-        return PRIVATE_JOBS[selfrecheck.kind(selfreview.read(config, record.get("repo"), record.get("pr")), record)]
-    return "full review" if fullreview.pressed(record) else "review"
-
-
-def write(config, line, now=None):
-    line, path = dict(line, at=(now or prwatch.clock()).strftime(prwatch.STAMP)), path_of(config)
+def write(config: Mapping[str, Any], line: Mapping[str, Any], now: Optional[datetime] = None) -> None:
+    line, path = dict(line, at=(now or clock.clock()).strftime(clock.STAMP)), path_of(config)
     try:
-        with locked(path):                             # never between tidy()'s read and its write
+        with files.locked(path):                       # never between tidy()'s read and its write
             with open(path, "a") as log:
                 log.write(json.dumps(line, sort_keys=True) + "\n")
     except OSError:
         pass
 
 
-def started(config, record, now=None, job=None, ender=None):
-    """A session started in its window (record: its sessions.json or reopened.json record); job: its words, else
-    job_of() the record; ender: the part that writes its end, when no such record holds it."""
-    try:
-        job = job or job_of(config, record)
-    except Exception:                                  # a review record that cannot be read: the start is still kept
-        job = "review"
+def started(config: Mapping[str, Any], record: Mapping[str, Any], now: Optional[datetime] = None, job: str = "review",
+            ender: Optional[str] = None) -> None:
+    """A session started in its window (record: its sessions.json or reopened.json record); job: what it does, in
+    words (a review's: bin/sessionjob.py job_of()); ender: the part that writes its end, when no such record holds
+    it."""
     write(config, {"event": "start", "tmux": tmux_of(record), "session": record.get("session"),
                    "repo": record.get("repo"), "pr": record.get("pr"), "job": job, "head": record.get("head"),
                    "limit": record.get("limit"), "stay": record.get("stay"), "kind": record.get("kind"),
@@ -86,24 +72,26 @@ def started(config, record, now=None, job=None, ender=None):
           now)
 
 
-def ended(config, record, why, now=None, detail=""):
+def ended(config: Mapping[str, Any], record: Optional[Mapping[str, Any]], why: str, now: Optional[datetime] = None,
+          detail: str = "") -> None:
     """The session of `record` ended (None: there was none), and why."""
     if record:
         peak = {"peakMB": record["peakMB"]} if record.get("peakMB") else {}
         write(config, {"event": "end", "tmux": tmux_of(record), "why": why, "detail": detail, **peak}, now)
 
 
-def moved(config, name, to, now=None):
+def moved(config: Mapping[str, Any], name: str, to: str, now: Optional[datetime] = None) -> None:
     write(config, {"event": "move", "tmux": name, "to": to}, now)
 
 
-def found(config, session, head, new, missed, by, now=None):
+def found(config: Mapping[str, Any], session: Optional[str], head: Optional[str], new: int, missed: Optional[int],
+          by: Optional[str], now: Optional[datetime] = None) -> None:
     """A private pass (session) recorded its review of `head` with `new` new findings; `missed` of them the pass
     before it (by: its session) did not raise."""
     write(config, {"event": "found", "session": session, "head": head, "found": new, "missed": missed, "by": by}, now)
 
 
-def died(how, server):
+def died(how: Optional[str], server: Optional[str]) -> str:
     """A session that ended before its pass did, from background.dead()'s words: "died: exit 1", "died: signal kill";
     GONE when no tmux server had its window."""
     if not server:
@@ -111,18 +99,7 @@ def died(how, server):
     return next((how.replace(said, short) for said, short in SIGNALS.items() if how and how.startswith(said)), "died")
 
 
-def finished(config, record):
-    """A finished pass's end: "finished: 2 findings" for a private review that recorded its own, else "finished"."""
-    if not record.get("private") or shortpass.kind(record):
-        return "finished"
-    review = selfreview.read(config, record.get("repo"), record.get("pr")) or {}
-    found = review.get("findings") if str(review.get("reviewedAt") or "") >= str(record.get("startedAt") or "~") else None
-    if not isinstance(found, list):
-        return "finished"
-    return f"finished: {len(found) or 'no'} finding{'' if len(found) == 1 else 's'}"
-
-
-def lines(config):
+def lines(config: Mapping[str, Any]) -> List[Dict[str, Any]]:
     """The log's lines, oldest first; one that does not parse is left out."""
     found = []
     try:
@@ -140,13 +117,15 @@ def lines(config):
     return found
 
 
-def book(config):
+def book(config: Mapping[str, Any]) -> List[Dict[str, Any]]:
     """Every session the log knows, oldest first: {"tmux" (its window now), "session", "repo", "pr", "job", "head",
     "limit", "stay", "kind", "model", "effort", "ender", "startedAt", "endedAt" (None while it has no end), "why",
     "detail", "peakMB" (with its end: the most memory its pass took, or None)}, and on a pass with a "found" line
     "reviewed" (its head), "found" and "missed" (its own) and "missedLater" (what later passes found that it
     missed)."""
-    sessions, open_by_tmux, passes = [], {}, {}
+    sessions: List[Dict[str, Any]] = []
+    open_by_tmux: Dict[Any, Dict[str, Any]] = {}
+    passes: Dict[Any, Dict[str, Any]] = {}
     for line in lines(config):
         name = line.get("tmux")
         if line["event"] == "found":
@@ -176,7 +155,7 @@ def book(config):
     return sessions
 
 
-def each_once(rows):
+def each_once(rows: Iterable[Mapping[str, Any]]) -> Iterator[Mapping[str, Any]]:
     """The rows of `rows` (book()'s) whose session came in none before: a session reopened later has its pass's id,
     so each pass counts once."""
     seen = set()
@@ -186,13 +165,13 @@ def each_once(rows):
             yield row
 
 
-def held_in(books):
+def held_in(books: Iterable[str]) -> Set[str]:
     """The windows the records hold: the tmux names in sessions.json and reopened.json (books: their paths); one
     being reopened (its "<name>.next") too."""
-    names = set()
-    for book in books:
+    names: Set[str] = set()
+    for kept in books:
         try:
-            with open(book) as source:
+            with open(kept) as source:
                 records = json.load(source)
         except (OSError, ValueError):
             records = {}
@@ -200,24 +179,25 @@ def held_in(books):
     return names
 
 
-def tidy(config, now, books, how=None):
+def tidy(config: Mapping[str, Any], now: datetime, books: Sequence[str],
+         how: Optional[Callable[[str], str]] = None) -> int:
     """Each check: the lines older than KEPT_DAYS go, and a session with no end that no record holds any more gets
     one, NO_RECORD; one whose ender writes its end gets one only once its window no longer runs (how(its window): how
-    it ended, "" while it runs), in case its ender does not look for a while. books: the paths of sessions.json and reopened.json,
-    read and held locked (in that order, as a start, an end or a move takes them) while it decides, so no record is
-    seen halfway. Returns how many it ended."""
-    path, since = path_of(config), (now - timedelta(days=KEPT_DAYS)).strftime(prwatch.STAMP)
+    it ended, "" while it runs), in case its ender does not look for a while. books: the paths of sessions.json and
+    reopened.json, read and held locked (in that order, as a start, an end or a move takes them) while it decides, so
+    no record is seen halfway. Returns how many it ended."""
+    path, since = path_of(config), (now - timedelta(days=KEPT_DAYS)).strftime(clock.STAMP)
     if not os.path.exists(path):
         return 0
     try:
-        with locked(path):
+        with files.locked(path):
             every = lines(config)
             kept = [line for line in every if line["at"] >= since]
             if len(kept) != len(every):
-                prwatch.write_text(path, "".join(json.dumps(line, sort_keys=True) + "\n" for line in kept))
+                files.write_text(path, "".join(json.dumps(line, sort_keys=True) + "\n" for line in kept))
     except OSError:
         return 0
-    with locked(books[0]), locked(books[1]):
+    with files.locked(books[0]), files.locked(books[1]):
         held = held_in(books)
         loose = [row for row in book(config) if not row["endedAt"] and row["tmux"] not in held and not row["ender"]]
         for row in loose:

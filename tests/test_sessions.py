@@ -25,6 +25,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
 import sandbox  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
@@ -2605,7 +2606,7 @@ class Background(unittest.TestCase):
         self.assertEqual(self.sessions(), {}, "not left on the card as open for questions")
 
     def test_a_start_and_a_stop_are_in_sessions_log(self):
-        """Sessions: every session PR Watch starts, live or ended (bin/sessionhistory.py)."""
+        """Sessions: every session PR Watch starts, live or ended (bin/reviews/history.py)."""
         self.cycle(FAKE_CLAUDE="hang")
         self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
         session = self.sessions()["pr-watch-api-215"]["session"]
@@ -3354,8 +3355,8 @@ class PrivateReview(unittest.TestCase):
         self.assertTrue(self.box.wait_for(lambda: said() == "4 looking for problems\n", timeout=20, step=0.1), said())
         args = self.claude_args()[-1]
         self.assertIn(f"Edit(/{status})", args[args.index("--allowedTools") + 1:], "it may write its own steps")
-        code = ("import json, sys; sys.path.insert(0, 'bin'); import passcard;"
-                f" print(json.dumps(passcard.progress({status!r})['steps']))")
+        code = ("import json, sys; sys.path.insert(0, 'bin'); from reviews import api;"
+                f" print(json.dumps(api.pass_progress({status!r})['steps']))")
         out = self.box.run(["/usr/bin/python3", "-c", code])
         self.assertEqual(out.returncode, 0, out.stderr)
         steps = {step["name"]: (step["state"], step["why"]) for step in json.loads(out.stdout)}
@@ -4284,7 +4285,7 @@ class NoSecondEntry(unittest.TestCase):
         self.running_private()
         session = self.python("background.listing(config)['sessions']['api#199']")
         self.assertEqual((session["phase"], bool(session.get("begun"))), ("reviewing", True))
-        steps = session["progress"]["steps"]                # its steps from its self-start on (bin/passloop.py)
+        steps = session["progress"]["steps"]                # its steps from its self-start on (bin/reviews/passloop.py)
         self.assertEqual([(step["state"], step["why"]) for step in steps if step["name"] in ("Lock", "Verdict")],
                          [("skipped", "a private review: no lock on GitHub"),
                           ("skipped", "a private review: no verdict on GitHub")])
@@ -4711,7 +4712,7 @@ class PastKept(unittest.TestCase):
 
         def written(path, data):
             if path == background.home(config, "sessions.json"):
-                seen.append(background.latest(config, "api", 215))
+                seen.append(reviews.latest(config, "api", 215))
             write(path, data)
 
         with mock.patch.object(prwatch, "write_json", side_effect=written):

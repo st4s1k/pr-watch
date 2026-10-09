@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
 
@@ -41,7 +42,7 @@ def refusal(config, session, tmux_name=None, path=None):
         if waiting:
             newer = (waiting[0].get("head"), waiting[0].get("at"), "is queued since")
     if newer is None:
-        last = background.latest(config, mine.get("repo"), mine.get("pr")) if str(mine.get("pr")).isdigit() else None
+        last = reviews.latest(config, mine.get("repo"), mine.get("pr")) if str(mine.get("pr")).isdigit() else None
         if last and last.get("session") != mine.get("session") and not opened_after(mine, last):
             newer = (last.get("head"), last.get("passEndedAt") or last.get("startedAt"), "ran at")
     if newer is None:
@@ -77,8 +78,7 @@ def own_reading(config, mine, path):
 
 def edited_file(call):
     """The file a hook's tool call edits (Edit, Write, MultiEdit, NotebookEdit), else None."""
-    import background
     inputs = call.get("tool_input") if isinstance(call, dict) else None
-    if not isinstance(inputs, dict) or call.get("tool_name") not in background.EDITS:
+    if not isinstance(inputs, dict) or call.get("tool_name") not in reviews.EDITS:
         return None
     return inputs.get("file_path") or inputs.get("notebook_path") or None

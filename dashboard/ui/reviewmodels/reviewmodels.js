@@ -1,5 +1,5 @@
 // ---------- Settings → Reviews, "Model per review": a row per kind of session, its model and its effort ----------
-// The rows come from the rules GET /api/config sends (bin/reviewmodels.py rules(): auto_review.models.<kind>.model
+// The rows are the rules GET /api/config sends (bin/reviews/models.py rules(): auto_review.models.<kind>.model
 // carries the row's label, the trial's says "trial"; "Default (Opus 5.5)" names Claude Code's own), so the page keeps
 // no list of its own. Each list is a field as any other (data-key, its red line), so Save, the checks as you type and
 // the red mark work unchanged, on the list at fault only; a value written by hand that is no choice shows, red. The

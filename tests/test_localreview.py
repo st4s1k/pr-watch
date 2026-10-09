@@ -19,6 +19,7 @@ import background  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
@@ -123,7 +124,7 @@ class ReadsTheLocalWork(Base):
         here = os.path.join(REPO, "bin", "localreview.py")
         self.assertIn(f"Bash({here} *)", tools)
         self.assertFalse([rule for rule in tools if "git -C" in rule], "the folder is read by pr-watch's command only")
-        self.assertIn("localreview.py", background.OWN_STEPS, "its description needs no why")
+        self.assertIn("localreview.py", reviews.OWN_STEPS, "its description needs no why")
 
     def test_the_read_runs_as_the_session_runs_it_a_command_not_python3(self):
         self.fix_locally()                     # without its run bit it does not start (a session gets exit 126)

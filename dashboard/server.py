@@ -277,7 +277,7 @@ import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 import threadcarry  # noqa: E402
-import merged.api as merged_api, netpause.api as netpause_api, pulse.api as pulse_api  # noqa: E402,E401
+import merged.api as merged_api, netpause.api as netpause_api, pulse.api as pulse_api, reviews.api as reviews_api  # noqa: E402,E401
 sys.path.insert(0, HERE)
 import logread  # noqa: E402
 import mytickets, pages  # noqa: E402,E401
@@ -2503,7 +2503,7 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, UnicodeEncodeError) as failure:
                 self.send(410, {"ok": False, "message": f"The session no longer takes input: {failure}"})
                 return
-            if term.name.endswith(background.REOPENED) and time.time() - getattr(term, "touched", 0) > 20:
+            if term.name.endswith(reviews_api.REOPENED) and time.time() - getattr(term, "touched", 0) > 20:
                 term.touched = time.time()               # a reopened session closes stay_open_minutes after input
                 background.touched(settings_now(), term.name)
             self.send(200, {"ok": True})

@@ -1,10 +1,11 @@
 """Claude Code's own model and effort, the ones a session runs with when PR Watch passes no --model or --effort, in
-words for Settings' "Default" choices of Model per review: "Default (Opus 5.5)", "Default (high)" (bin/reviewmodels.py
-own_name(); "Default (Claude Code's)" when PR Watch cannot tell). Read only, never written: Claude Code keeps them.
+words for Settings' "Default" choices of Model per review: "Default (Opus 5.5)", "Default (high)"
+(bin/reviews/models.py own_name(); "Default (Claude Code's)" when PR Watch cannot tell). Read only, never written:
+Claude Code keeps them.
 
 Each as Claude Code picks it: its env variable first (settings.json's "env", then this process's), then settings.json.
 The model: ANTHROPIC_MODEL, else `model`, else the one a background session of PR Watch ran with (sessions.log,
-bin/sessionhistory.py; the "model" of its transcript's answers, bin/health/ transcript()), the latest of TOLD_BY's
+bin/reviews/history.py; the "model" of its transcript's answers, bin/health/ transcript()), the latest of TOLD_BY's
 first kind that has one, trying LATEST of each: a session on Claude Code's own model ran on the default itself; one on
 Opus, PR Watch's choice for every kind but the trial, runs the Opus this Claude Code has; one on Sonnet, the trial's,
 says nothing of it. The effort: CLAUDE_CODE_EFFORT_LEVEL, else `effortLevel`. Only text counts.
@@ -20,10 +21,9 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from health import api as health  # noqa: E402
-import reviewmodels  # noqa: E402
-import sessionhistory  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
-TOLD_BY = (reviewmodels.OWN, "opus")                   # the sessions whose model says the default, the best first
+TOLD_BY = (reviews.OWN_MODEL, "opus")                  # the sessions whose model says the default, the best first
 LATEST = 3                                             # the transcripts tried of each: an old one may be gone
 MODEL_ID = re.compile(r"(?:[\w.-]+\.)?claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:-v\d+(?::\d+)?)?")
 # claude-opus-5-5, claude-haiku-4-5-20251001, us.anthropic.claude-opus-5-5-v1:0 (Bedrock's)
@@ -85,9 +85,9 @@ def ran_with(session):
 def model(config, picked):
     """The model a session runs with when given no --model: the one Claude Code's settings pick (`picked`), else a
     background session's (TOLD_BY); "" when neither tells."""
-    if picked and picked != reviewmodels.OWN:
+    if picked and picked != reviews.OWN_MODEL:
         return picked
-    starts = [line for line in sessionhistory.lines(config) if line.get("event") == "start" and line.get("session")]
+    starts = [line for line in reviews.history_lines(config) if line.get("event") == "start" and line.get("session")]
     for told in TOLD_BY:
         for line in [line for line in reversed(starts) if line.get("model") == told][:LATEST]:   # the latest first
             found = ran_with(line["session"])

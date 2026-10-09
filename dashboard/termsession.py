@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
 import devstart  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 DEV_GONE = "the session Auto-fix started has ended, and it is never reopened"
 
@@ -27,4 +28,4 @@ def pick(config, repo_name, number, dev=False):
     if reopened:
         name = background.reopen(config, repo_name, number)
         session = {"name": name, "attach": background.attach_command(name)}
-    return session, reopened, background.latest(config, repo_name, number) or {}
+    return session, reopened, reviews.latest(config, repo_name, number) or {}

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.125.0 · 2026-10-09
 
 ### A live pulse page for a second screen
 - **Added** A **Pulse** link in the header opens a live page with no buttons, at `#pulse`. Keep it open on a second

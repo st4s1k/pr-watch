@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.131.0 · 2026-10-09
 
 ### A My PRs card says which check still runs and since when
 - **Fixed** Your PR's card now says when a required check still runs. Before, it looked green while Merge waited, and only a muted "waits for checks" hinted at it. Now the row says "Waits for test", with a blue mark, and "running since 17:24" under it.

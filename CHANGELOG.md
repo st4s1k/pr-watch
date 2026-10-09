@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.129.1 · 2026-10-09
 
 ### A background review can read the OpenAPI spec pages to quote a rule
 - **Fixed** A background review can now read the OpenAPI spec pages on `swagger.io` and `spec.openapis.org`.

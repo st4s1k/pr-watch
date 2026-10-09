@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A step a private pass is told not to use, such as git grep, is filed in Errors as a gap in its list
+- **Fixed** In Errors, a refused `git grep`, `grep`, `cat`, `ls` or `find` of a background pass is now info, not a
+  warning. Its hint says there is nothing to add: the Grep, Read or Glob tool does the same. Before, it asked you to
+  send the step to whoever keeps pr-watch. A step the list really lacks is still a warning.
+- **Changed** A private pass is told to search with the Grep tool, also in the ticket and the review records.
+
 ## v1.131.1 · 2026-10-09
 
 ### A skill clash right after an update runs the new skilltalk against the old messenger, and fails after the message went

@@ -79,9 +79,9 @@ PROMPT = """{task} pr-watch started this session in the background (tmux session
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status there: \
 the person reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr \
 view, diff, checks and list, gh run view and list), git's reading commands in this folder (no git -C: git runs here; \
-not git grep: the Grep tool, or git show <commit>:<path>), the reference repos only through {refs} (sync first, then \
-grep, show, ls), a file inside a dependency jar in ~/.m2/repository through {jar} <jar> [<entry>] (no entry: its \
-list), and reading files.
+not git grep or a Bash grep: the Grep tool (also for the ticket and the review records), or git show \
+<commit>:<path>), the reference repos only through {refs} (sync first, then grep, show, ls), a file inside a \
+dependency jar in ~/.m2/repository through {jar} <jar> [<entry>] (no entry: its list), and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...), VAR=value or a backslash before a space (quote that argument).
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \

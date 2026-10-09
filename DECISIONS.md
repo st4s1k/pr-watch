@@ -691,6 +691,13 @@ shipped is in `CHANGELOG.md`.
   words): tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it", "I don't see a robust
   communication protocol between review and dev sessions", then "ok" to the mockup, its 10 min nudge and 20 min red.
+  An ack or not-mine with no id, or "all", takes only what is open now (owners.open_now(), and the teammates'
+  comments told that wait for the session's word): a finding fixed or settled keeps its answer and time. A not-mine
+  with nothing open still refuses the PR, on every known id. A comment told is an id the session may name, by its
+  label (`c14701`); its answer shows under it as its owner line, "API-12 is on it", or not mine with its why, with
+  none of the card's moves. The page grows by 434 bytes for it: dashboard_bytes raised by that alone.
+  Why: the maintainer (2026-10-09), on a PR whose session was told a teammate's comment and acked with no id: the ack
+  named two findings fixed an hour before, never the comment, and the card looked stuck; "yes, queue the ack fix".
 - **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
   gone to you) and no session on its ticket for 10 min (the rule above; its own not seen gone; a session may claim it
   first, and "Start a new one" on the card ends the wait: bin/claimwait.py), PR Watch starts one

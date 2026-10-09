@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An ack names the comment it was told, not findings already fixed
+- **Fixed** A session that acks with no id now takes only what is still open. Before, it took findings settled long
+  ago, and the card looked stuck.
+- **Fixed** A teammate's comment told to your session is now an id it can ack, such as `c14701`. The timeline then
+  says "said ack on c14701".
+- **Added** Under that comment, the card shows who is on it: "API-12 is on it · 3 min". A "not mine" shows there
+  with its reason.
+- **Changed** A settled finding keeps its answer and its time. An ack with no id and nothing open is refused, and
+  the reply lists the ids the session can name.
+
 ## v1.135.1 · 2026-10-09
 
 ### The header's tests know today's parts

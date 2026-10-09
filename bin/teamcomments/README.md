@@ -46,8 +46,9 @@ more (told.py's WORDS). pr-watch never resolves a thread; your session follows i
 | Name | What it does |
 |---|---|
 | `register` | hooks `check` and `routes` |
-| `card(state_dir, repo, number, found=None, marked=None, words=None)` | the card's part: `{"threads", "changesRequested"}` or None; each thread with its `mark`, your session's word while it holds (`said`), `replied` (your reply is its last on GitHub) and `answered` (also once resolved, or its reply posted) (cards.py) |
+| `card(state_dir, repo, number, found=None, marked=None, words=None)` | the card's part: `{"threads", "changesRequested"}` or None; each thread with its `label` (`c812`), its `mark`, your session's word while it holds (`said`), `replied` (your reply is its last on GitHub) and `answered` (also once resolved, or its reply posted) (cards.py) |
 | `take(state_dir, repo, number, ready)` | the comments to tell your session now, marked told: each one once; none while `ready()` says nobody can take them (told.py) |
+| `waiting(state_dir, repo, number)` | `{label: when}` of the comments told to your session that wait for its word: what its `ack` takes, and the card's owner line under each (told.py) |
 | `MARK`, `MARKS` | the status menu's address, `POST /api/teamcomments/mark` `{"repo", "pr", "id", "mark"}`, and its words |
 | `POST` | Post's address, `POST /api/teamcomments/post` `{"repo", "pr", "id"}`: the draft posted once (post.py) |
 | `found`, `marked`, `words` | the read, your marks and your session's words, read once for every card |

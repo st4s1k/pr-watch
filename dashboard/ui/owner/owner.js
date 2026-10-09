@@ -16,7 +16,7 @@ const ownerUi = (() => {
   const WORDS = {                                       // each owner kind: its words and its tone
     "sent": (o, v) => [`Sent to ${o.who} at ${v.when(o.at)}`, ""],
     "on it": (o, v) => [`${o.who} is on it · ${v.span(v.seconds(o.since))}`, ""],
-    "not mine": (o, v) => [`${o.who} says not mine, ${v.when(o.at)}${o.acts && o.why ? `: "${o.why}"` : ""}`, "amber"],
+    "not mine": (o, v) => [`${o.who} says not mine, ${v.when(o.at)}${(o.acts || o.comment) && o.why ? `: "${o.why}"` : ""}`, "amber"],
     "stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: ${o.who} has not answered${nudged(v, o)}`, "red"],
     "review stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: the review has not answered${nudged(v, o)}`, "red"],
     "waits": () => ["Waits for a session", ""],

@@ -76,26 +76,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Waiting for the maintainer
 
-- **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* Parked by the tools runner on
-  2026-10-10 00:46: it clashes with main (devboard/.claude-plugin/plugin.json): rebase it by hand. Its branch:
-  tools/the-dev-board-s-versions-commits-specs-a (git -C ~/Workspace/pr-watch-tools log -p
-  main..tools/the-dev-board-s-versions-commits-specs-a). Back into the Queue by hand once settled. The item: The mod
-  API's `Link` element (claude-code types, LinkProps) draws a link the terminal opens: tested 2026-10-09, Ghostty and
-  IntelliJ's terminal open them on ⌘Click, Terminal.app draws plain words (no harm). Make links of: a release version
-  (its GitHub release page, the repo from pr-watch's origin), a commit hash (its commit page), a queue item's spec
-  (`specs/<name>.md` as a file:// URL), an error record (its `link`, already in model.ts). How: `TextSeg` gets an
-  optional `href` (hooks/text.ts); `Segment`/`Words` (hooks/ui/) draw a `Link` around such a run; widths and cutting
-  stay the same (fitParts). First read in the API docs how a Link and a Client's pointer share a click (the pane's hit
-  layers, hooks/hit.tsx, take the mouse); the build cannot click, so its note asks the maintainer to ⌘Click one in
-  Ghostty and in IntelliJ once it is live. Tests: a seg with href draws a Link, one without does not; the four kinds get
-  the right URL. Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that
-  we use ghostty? performance and UI", then, after the link test in IntelliJ and Terminal.app ("no links"), "ok" to
-  queueing links and block bars.
-
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
 
+- **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* 3fa123a: built by the tools
+  runner (c979c1e), parked at 00:46 for a clash on plugin.json's version with the hand-merged reviewer-stop fix;
+  rebased by hand on 2026-10-10 (1.17.0 kept), every board check passes. Its note asks the maintainer to ⌘Click a
+  link in Ghostty and in IntelliJ.
 - **A build that ends while its reviewer runs goes on, and the next build starts clean.** *(S · bug)* 56a7559: built
   by the tools runner (2dc13ac), parked at 00:11 for a clash with the gate fix in runner/ts/tests/buildloop.test.mjs;
   rebased by hand on 2026-10-10 (one conflict: the test world's arguments, both kept), runner, tests and types pass.

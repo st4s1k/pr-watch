@@ -1,5 +1,5 @@
-// What the In flight cards show of an item: its kind, commit, cost and release time; its journey; each stage, as a
-// card or a line; and what comes after it. And each card's own Pause, with its runner paused by you
+// The parts of a lane's In flight card (Lane.tsx) for its item: its kind, commit, cost and release time; its journey;
+// each stage, as a card or a line; and what comes after it. And each card's own Pause, with its runner paused by you
 import type { BoardData, Flight, NextBuild, Stage } from '../model.ts'
 import { journeyShape, type Weighed } from '../journey.ts'
 import type { PauseLane } from '../reader/watchlanes.ts'
@@ -28,18 +28,18 @@ const detailTone = (x: Stage): Partial<TextSeg> => (x.stuck ? { c: 'warning' }
   : x.failed || x.state === 'failed' ? { c: 'error' } : x.state === 'held' ? { c: 'inactive' } : { d: true })
 
 // A stage as a small card, for a wide pane: mark and name, its number, what it does on up to two lines
-export function StageCard({ stage: x, width }: { stage: Stage; width: number }) {
+export function StageCard({ stage: x, width, lane = '' }: { stage: Stage; width: number; lane?: string }) {
   const iw = inside(width)
   return (
-    <Card key={'st-' + x.name} width={width} edge={x.stuck ? 'warning' : x.state === 'running' ? 'permission' : x.state === 'failed' ? 'error' : 'dim'}>
-      <Line key="m" width={iw} segs={markOf(x)} />
+    <Card key={'st-' + lane + x.name} width={width} edge={x.stuck ? 'warning' : x.state === 'running' ? 'permission' : x.state === 'failed' ? 'error' : 'dim'}>
+      <Line key="m" width={iw} segs={markOf(x, lane)} />
       <Line key="v" width={iw} segs={value(x)} />
       {pack(x.detail.split(' · '), iw).map((t, i) => <Line key={'x' + i} width={iw} segs={[{ t, ...detailTone(x) }]} />)}
     </Card>
   )
 }
 
-// A stage on one line, for a narrow pane (and the bug runner's): mark and name, its number, what it does
+// A stage on one line, for a narrow pane (or a stage stuck): mark and name, its number, what it does
 export function StageLine({ stage: x, width, lane = '' }: { stage: Stage; width: number; lane?: string }) {
   const name = markOf(x, lane)
   const nameGap = Math.max(1, 10 - segsWidth(name))

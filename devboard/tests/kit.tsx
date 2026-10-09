@@ -190,6 +190,10 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
 }
 export const board = (d: BoardData | null, cols: number, ui: View = {}) => drawBoard(d, cols, ui).tree
 
+// One part of the board drawn on its own, as the board draws it
+export const drawPart = (part: () => RenderElement) =>
+  asNode(drawWith({ el: TABLE, terminal: true, palette: PALETTES.dark, frame: 0, moves: true, moving: [], pulsing: false }, part))
+
 // Reads of a drawn tree: an element by key (cards and lines keep their keys), the text it shows, run by run
 export function find(n: Node, key: string): Node | undefined {
   if (n.props?.key === key) return n

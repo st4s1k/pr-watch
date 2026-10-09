@@ -131,17 +131,16 @@ could choose which runners to leave going overnight"). One block each:
     stuff ... into a spoiler", "tools should be at the bottom, below sessions"): one fold at the very bottom, below
     Sessions and the log, folded by default to one line, "DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]"
     (the items the tools runner parked under work.md's "Waiting for the maintainer", amber; after the board loaded a
-    newer version, "devboard updated to <v>" first, until the read after the next). Open: their **In flight**,
-    "work.md, built by the tools runner" (or "built by hand"), work.md's item being built (its title, size and kind,
-    its stage; never a branch) and its stages a line each, Build, Check (tests and the type check), Merge (into the
-    live folder), Live (the runners after their restart; the board reloads by itself); beside it their **Queue**,
-    work.md's queue (never through PR Watch's queue), its first row the item being built, with Queue's dropdown and
-    one more choice, "fit", its first (2026-10-09; the maintainer: "why doesn't queue occupy maximum available
-    height?"): as many items as In flight beside it is tall, less its title line, never fewer than 4; narrow (one
-    over the other), 4 (`hooks/fit.ts`). Whoever builds writes
+    newer version, "devboard updated to <v>" first, until the read after the next). Open: their lane, as the lanes
+    above (2026-10-09; the maintainer: "you can move the queue for dev tools below the in flight dev tools and get rid
+    of the fit option, make it as any other queue"): their **In flight**, "work.md, built by the tools runner" (or
+    "built by hand"), work.md's item being built (its title, size and kind, its stage; never a branch) and its stages
+    Build, Check (tests and the type check), Merge (into the live folder), Live (the runners after their restart; the
+    board reloads by itself); under it their **Queue**, work.md's queue (never through PR Watch's queue), its first row
+    the item being built, with Queue's dropdown, 4 at first; each as wide as the fold. Whoever builds writes
     `state/tools-flight.json` at each stage (`runner/tools-flight.py`; the tools runner, specs/tools-runner.md, or by
-    hand with `--by hand`); Merge and Live are held (‖) while they wait. Nothing in flight: one line. No Watch of its
-    own: the tools runner's sessions are on the Sessions card ("tools build · pid …").
+    hand with `--by hand`); Merge and Live are held (‖) while they wait. Nothing in flight: "Nothing builds now." No
+    Watch of its own: the tools runner's sessions are on the Sessions card ("tools build · pid …").
 
 Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
 "ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
@@ -162,6 +161,18 @@ in flight, Bugs, each as wide as the column and as tall as what it shows; the si
 Released, and Released reaches further down now that the left column is taller. Watch stays under the two top
 columns. Narrow, one column: In flight (its Watch), Queue, Bugs in flight (its Watch), Bugs, then Tests job, Usage,
 Released and Waiting.
+
+One In flight view and one queue view for every lane (2026-10-09; the maintainer: "reuse the views for the inflight
+and queue for build, bugs and tools", "the stages can be configurable for that common in flight component, template
+design pattern or something like that"): a lane is its In flight card over its queue, as wide as each other; the
+main column is the runner's lane, then the bug runner's; the Dev tools fold is the tools'. Each lane is one
+definition (`hooks/lanes.ts`): its title, its stages (`hooks/stages.ts`: each its key, name, what it waits for, what
+it says once done, how its time reads, its share of the bar), its reader of what the card says now (its runner's
+state beside the title, why it stopped, what it says with nothing in flight), its edge, its Pause, its Watch and its
+queue. One component draws any definition (`hooks/components/Lane.tsx`): the title line, Pause and Watch, the
+runner's notes, then the item, its kind and cost, a "now" over the journey bar, and the lane's stages in its order,
+a card each where wide (none stuck) and a line each where narrow; a stage its reader does not give waits, with its
+definition's words. A new lane or a new stage is a new entry, no new component.
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default

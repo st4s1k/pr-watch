@@ -53,10 +53,12 @@ Layout:
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
   the stages Build, Check, Push, Release, the build's cost against the usual one; its edge pulses green while the
   runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
-  restarts, red only when it stopped; the bug runner's and the tools' In flight the same; an item built in parts names
+  restarts, red only when it stopped; the bug runner's and the tools' In flight the same, one card for every lane
+  (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
+  of them, its stages as cards where wide, as lines where narrow); an item built in parts names
   the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
   line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it, Bugs in flight under Queue (the bug
-  runner's item, a stage a line, its state; red stopped, amber not running), Tests job beside them (the full
+  runner's item, its stages as In flight's, its state; red stopped, amber not running), Tests job beside them (the full
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
@@ -75,12 +77,11 @@ Layout:
   left column, never fewer than 3: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
   flaky tests, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
-  after the board loaded a newer version, with one toast; open, their In flight beside their Queue: work.md's item
+  after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
   restart; the board reloads by itself), the last two held while they wait; and work.md's queue, that item first,
-  with the same dropdown and one more choice, "fit", its first: as many items as In flight beside it is tall, less its
-  title line, never fewer than 4, narrow 4, `hooks/fit.ts`; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  with the same dropdown, 4 at first; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
   over its rows, one over its title's words and one under it all, none over its dropdown, so the dropdown opens where
   it is: `ListCard` in hooks/ui/layers.tsx; with the pane scrolled, each starts at its card's first row in view, so it

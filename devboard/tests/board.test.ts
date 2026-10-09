@@ -21,7 +21,7 @@ test('wide: In flight, Queue, Bugs in flight, Bugs, beside the Tests job over Us
   const top = order.findIndex(([k]) => k === 'row-top')
   expect(order.slice(top + 1, top + 2)).toEqual([['waiting', 140]])                           // alone, the full width
   expect([find(b, 'row-queues'), find(b, 'row-lists')]).toEqual([undefined, undefined])
-  expect(blocks(must(b, 'stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
+  expect(blocks(must(b, 'f-stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
   expect(WIDE).toBe(110)
 })
 
@@ -185,10 +185,10 @@ test("each In flight card has its own Pause beside Watch: Resume while you pause
   expect(said(must(paused, 'bf-paused'))).toBe(' ‖  Paused by you since 21:04 · goes on where it stopped at Resume')
   expect(said(must(paused, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
   expect(labels(paused, 'head')).toEqual(['Pause', 'Stop'])     // the top line's Pause still pauses every runner
-  const idle = board(TOOLS_PAUSED_IDLE, 80, { tools: true })   // nothing in flight: its one line says it, its Resume stays
-  expect([labels(idle, 'f-h'), labels(idle, 'tools-flight')]).toEqual([['Resume', 'Watch'], ['Resume']])
+  const idle = board(TOOLS_PAUSED_IDLE, 80, { tools: true })   // nothing in flight: the card says it, its Resume stays
+  expect([labels(idle, 'f-h'), labels(idle, 'tf-h')]).toEqual([['Resume', 'Watch'], ['Resume']])
   expect(said(must(idle, 'f-paused'))).toMatch(/^ ‖  Paused by you since 20:30 · /)
-  expect(said(must(idle, 'tools-flight'))).toBe('IN FLIGHT  paused by you since 21:05')
+  expect(said(must(idle, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
   for (const cols of [60, 80, 140]) for (const d of [OWN_PAUSES, TOOLS_PAUSED_IDLE]) fits(board(d, cols, { tools: true }), cols)
 })
 

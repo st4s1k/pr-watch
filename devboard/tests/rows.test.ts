@@ -1,6 +1,6 @@
-// How many items each queue card shows: a dropdown in its title line, before its ▲ ▼ ("4 ▾": 4, 6, 8, 10, all; the
-// tools' also "fit", as tall as their In flight card beside it, at first); ▲ ▼ only when items are hidden, the scroll
-// by the rows shown; the pick kept across a reload of the board.
+// How many items each queue card shows: a dropdown in its title line, before its ▲ ▼ ("4 ▾": 4, 6, 8, 10, all, the
+// tools' too: no "fit" since their queue sits under their In flight); ▲ ▼ only when items are hidden, the scroll by
+// the rows shown; the pick kept across a reload of the board.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
@@ -20,37 +20,31 @@ const select = (tree: Node, list: string) => must(tree, 'rows-' + list)
 const line = (head: Node) => inFlow(head).map((k) => (k.type === 'Select' ? selectFace(k) : k.type === 'Button' ? '[ ' + k.props?.label + ' ]'
   : said(k).padEnd(Number(k.props?.width)))).join(' ')
 
-test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6, 8, 10, all; the tools\' also fit', () => {
+test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6, 8, 10, all; the tools\' the same, no fit', () => {
   const b = board({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true })
   const head = must(b, 'queue-head')
   expect(line(head)).toMatch(/^QUEUE  20 waiting +4 ▾  \[ ▲ \] \[ ▼ \]$/)            // agreed: "...waiting   4 ▾  [ ▲ ] [ ▼ ]"
   expect(line(head).length).toBe(must(b, 'queue').props?.width as number - 4)
-  expect([selectFace(select(b, 'queue')), selectFace(select(b, 'bugs')), selectFace(select(b, 'tools'))]).toEqual(['4 ▾', '4 ▾', 'fit ▾'])
+  expect([selectFace(select(b, 'queue')), selectFace(select(b, 'bugs')), selectFace(select(b, 'tools'))]).toEqual(['4 ▾', '4 ▾', '4 ▾'])
   const values = (list: string) => (select(b, list).props?.options as { value: string }[]).map((o) => o.value)
   expect([values('queue'), values('bugs'), values('tools')]).toEqual([['4', '6', '8', '10', 'all'], ['4', '6', '8', '10', 'all'],
-    ['4', '6', '8', '10', 'all', 'fit']])
+    ['4', '6', '8', '10', 'all']])
   expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^QUEUE  3 waiting +4 ▾$/)   // nothing hidden: no ▲ ▼
   for (const cols of [60, 80, 95, 110, 140]) {
     for (const picks of [{}, { queue: 'all', bugs: '10', tools: '6' }]) fits(board({ ...TWENTY, tools: toolsWith(9).tools }, cols, { tools: true, picks }), cols)
   }
 })
 
-test('fit: beside an In flight 8 lines tall the tools\' queue shows 7 rows, both cards end level; 6 items show whole, no ▲ ▼', () => {
-  const b = board(toolsWith(9), 140, { tools: true })
-  const flight = place(b, 140, 'tools-flight')!
-  expect(flight.height).toBe(8 + 2)                                                 // 8 lines inside its border
-  expect([rowsIn(b, 'tools'), drawnRows(b).tools, !!find(b, 't-down')]).toEqual([7, 7, true])
-  expect(place(b, 140, 'tools')!.height).toBe(flight.height)
-  const six = board({ ...RUNNING, tools: TOOLS_HELD }, 140, { tools: true })
-  expect([rowsIn(six, 'tools'), !!find(six, 't-up'), !!find(six, 't-down')]).toEqual([6, false, false])   // no blank rows
-  expect(place(six, 140, 'tools')!.height).toBe(3 + 6)
-  const idle = board({ ...toolsWith(9), tools: { ...toolsWith(9).tools!, flight: null } }, 140, { tools: true })
-  expect(rowsIn(idle, 'tools')).toBe(4)                                             // nothing in flight, one line: never fewer than 4
-})
-
-test('narrow (one over the other), fit shows 4', () => {
-  const b = board(toolsWith(9), 95, { tools: true })
-  expect([rowsIn(b, 'tools'), drawnRows(b).tools, !!find(b, 't-down')]).toEqual([4, 4, true])
+test('the tools\' queue shows 4 at first, wide or narrow, as many as picked, as tall as what it shows', () => {
+  for (const cols of [140, 95]) {
+    const b = board(toolsWith(9), cols, { tools: true })
+    expect([rowsIn(b, 'tools'), drawnRows(b).tools, !!find(b, 't-down')]).toEqual([4, 4, true])
+    expect(place(b, cols, 'tools')!.height).toBe(3 + 4)
+  }
+  const eight = board(toolsWith(9), 140, { tools: true, picks: { tools: '8' } })
+  expect([rowsIn(eight, 'tools'), drawnRows(eight).tools]).toEqual([8, 8])
+  const all = board({ ...RUNNING, tools: TOOLS_HELD }, 140, { tools: true, picks: { tools: 'all' } })
+  expect([rowsIn(all, 'tools'), !!find(all, 't-up'), !!find(all, 't-down')]).toEqual([6, false, false])   // no blank rows
 })
 
 test('6 on Queue shows 6 and scrolls by them; all shows every item and no ▲ ▼', async ($, on) => {
@@ -105,10 +99,10 @@ test('a pick is kept in $.state at once, and read back as the board starts again
   const ui = await opened($, 140)
   await ui.select({ plugin: 'devboard', key: 'rows-queue', value: '8' })
   await ui.select({ plugin: 'devboard', key: 'rows-bugs', value: 'all' })
-  expect(kept).toEqual([{ queue: '8', bugs: '4', tools: 'fit' }, { queue: '8', bugs: 'all', tools: 'fit' }])
+  expect(kept).toEqual([{ queue: '8', bugs: '4', tools: '4' }, { queue: '8', bugs: 'all', tools: '4' }])
   expect(await drawn(ui, 'queue')).toMatch(/ 8 +Item 8 +S · polish$/)
   await start($)                                                                    // a reload's session.start reads back what was kept
-  expect(read.at(-1)).toMatchObject({ value: { value: { queue: '8', bugs: 'all', tools: 'fit' } } })
+  expect(read.at(-1)).toMatchObject({ value: { value: { queue: '8', bugs: 'all', tools: '4' } } })
   expect(await drawn(ui, 'queue')).toMatch(/ 8 +Item 8 +S · polish$/)
 })
 
@@ -122,9 +116,10 @@ test('a board started afresh (a reload) shows the picks kept in $.state', async 
 })
 
 test('a pick\'s rows; a kept pick that is no choice of its card goes back to the first', () => {
-  expect([rowsFor('4', 20), rowsFor('10', 3), rowsFor('all', 20), rowsFor('all', 0), rowsFor('fit', 20, 7), rowsFor('fit', 20), rowsFor('x', 20)])
-    .toEqual([4, 10, 20, 0, 7, 4, 4])
+  expect([rowsFor('4', 20), rowsFor('10', 3), rowsFor('all', 20), rowsFor('all', 0), rowsFor('fit', 20), rowsFor('x', 20)])
+    .toEqual([4, 10, 20, 0, 4, 4])
   expect(picksOf({ queue: '6', bugs: 'fit', tools: 'all' })).toEqual({ queue: '6', bugs: '4', tools: 'all' })
+  expect(picksOf({ queue: '8', tools: 'fit' })).toEqual({ queue: '8', bugs: '4', tools: '4' })    // "fit" kept from before: 4
   expect([picksOf(null), picksOf('8'), picksOf({ queue: 6 })]).toEqual([FIRST_PICKS, FIRST_PICKS, FIRST_PICKS])
   expect([listOf('queue'), listOf('tools-title'), listOf('bugs-edge'), listOf('released'), listOf('flight'), listOf('bg-main')])
     .toEqual(['queue', 'tools', 'bugs', 'released', null, null])

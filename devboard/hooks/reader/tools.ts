@@ -4,7 +4,7 @@
 // size, kind, stage, since when, a note, the branch and who builds it) and the tools runner (tmux
 // pr-watch-tools-runner). Items parked wait under work.md's "## Waiting for the maintainer". The four stages: Build,
 // Check (tests and the type check), Merge (into the live folder), Live (the runners after their restart; the board
-// reloads by itself). Build and Check run; Merge and Live are held while they wait.
+// reloads by itself), as ../stages.ts lists them. Build and Check run; Merge and Live are held while they wait.
 import type { QueueItem, Stage, Stopped, Tools, ToolsFlight, ToolsRunner } from '../model.ts'
 import { hm, iso } from './clock.ts'
 import { asRecord, exists, out, readJson, str, type Io } from './io.ts'
@@ -15,10 +15,7 @@ import { planned } from './building.ts'
 import { itemsIn } from './parked.ts'
 import { listed, section } from './queue.ts'
 import { plain } from './text.ts'
-
-const STAGES: [string, string, number][] = [['build', 'Build', 6], ['check', 'Check', 2], ['merge', 'Merge', 1], ['live', 'Live', 1]]
-const WAITS: Record<string, string> = { build: '', check: 'tests and the type check', merge: 'into the live folder', live: "after the runners' restart" }
-const DONE: Record<string, string> = { build: 'built', check: 'passed', merge: 'merged', live: 'live' }
+import { TOOLS_STAGES, waiting as before } from '../stages.ts'
 
 type Record_ = Record<string, unknown>
 
@@ -61,25 +58,27 @@ function minutes(now: Date, start: unknown, end?: unknown) {
   return began ? Math.max(0, Math.floor((ended.getTime() - began.getTime()) / 60000)) : null
 }
 
-// The four stages: done before the one it is in, that one running (Build, Check) or held (Merge, Live), waiting after
+// The stages (TOOLS_STAGES): done before the one it is in, that one running (its time in minutes: Build, Check) or
+// held (no time: Merge, Live), waiting after
 export function stages(now: Date, record: Record_): Stage[] {
   const at: Record_ = { ...asRecord(record.at) }
   const stage = str(record.stage) || 'build'
   if (!(stage in at)) at[stage] = str(record.since)
-  const keys = STAGES.map(([k]) => k)
+  const keys = TOOLS_STAGES.map((s) => s.key)
   const current = keys.includes(stage) ? keys.indexOf(stage) : keys.length
-  return STAGES.map(([key, name, weight], i): Stage => {
-    const took = minutes(now, at[key], i + 1 < keys.length ? at[keys[i + 1]!] : undefined)
+  return TOOLS_STAGES.map((s, i): Stage => {
+    const { name, weight } = s
+    const took = minutes(now, at[s.key], i + 1 < keys.length ? at[keys[i + 1]!] : undefined)
+    const timed = s.time === 'minutes'
     if (i < current) {
-      const done = took !== null && (key === 'build' || key === 'check')
-      return { name, state: 'done', value: done ? String(took) : '✓', unit: done ? 'min' : '', detail: DONE[key]!, weight }
+      const done = took !== null && timed
+      return { name, state: 'done', value: done ? String(took) : '✓', unit: done ? 'min' : '', detail: s.done, weight }
     }
     if (i === current) {
-      const running = key === 'build' || key === 'check'
-      return { name, state: running ? 'running' : 'held', value: running ? String(took ?? 0) : '–', unit: running ? 'min' : '',
-        detail: str(record.note) || WAITS[key] || 'being built', weight, fraction: running ? 0.5 : 0 }
+      return { name, state: timed ? 'running' : 'held', value: timed ? String(took ?? 0) : '–', unit: timed ? 'min' : '',
+        detail: str(record.note) || s.waits || 'being built', weight, fraction: timed ? 0.5 : 0 }
     }
-    return { name, state: 'waits', value: '–', unit: '', detail: WAITS[key] || '', weight }
+    return before(s)
   })
 }
 

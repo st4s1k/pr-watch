@@ -42,17 +42,18 @@ seam showed between the rows: "I think the lines are too thick, look like double
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━┃━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE                                       │
-│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ 5-hour window   5 % · resets 15:20          │
-│ │ 43 min            │ │ 11:15             │ │ 11:16             │ │ 2 of ~4 min       │  │ │ ─────────────────────────────────────────── │
-│ │ 10:32 – 11:15     │ │ scripts parse     │ │ to main           │ │ v1.72.4           │  │ │                                             │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │                                             │
+│ │ 43 min            │ │ 11:15             │ │ 11:16             │ │ 2 of ~4 min       │  │ │ 5-hour window   5 % · resets 15:20          │
+│ │ 10:32 – 11:15     │ │ scripts parse     │ │ to main           │ │ v1.72.4           │  │ │ ─────────────────────────────────────────── │
 │ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ Week            20 % · 20 % behind          │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │ ────────╴────────┃─┇─────────────────────── │
-│ ◐ Next build: PR cards newest first, in every band, not by repo             4 of ~56 min │ │ ┃ calendar 40 % · resets Mon 08:00          │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ┇ pause 45 % · gate [on]   5 % ▲▼           │
-╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ no pause from Sun 20:00                     │
-│ QUEUE  3 waiting                                                                     4 ▾ │ ╰─────────────────────────────────────────────╯
+│ ◐ Next build: PR cards newest first, in every band, not by repo             4 of ~56 min │ │                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ┃ calendar 40 % · resets Mon 08:00          │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ ┇ pause 45 % · gate [on]   5 % ▲▼           │
+│ QUEUE  3 waiting                                                                     4 ▾ │ │ no pause from Sun 20:00                     │
+│  1  A push the channel's review reads counts as that head's review         S · behaviour │ ╰─────────────────────────────────────────────╯
 
-=== 95 columns, example data: one column, In flight, Queue, Bugs in flight, Bugs, then the Tests job, the week calm (one line, the gate under it), Released and Waiting; two Stuck rows, the Errors fold ===
+=== 95 columns, example data: one column, each lane its In flight over its queue (In flight, Queue, Bugs in flight, Bugs), then the Tests job, the week calm (one line, the gate under it), Released and Waiting; two Stuck rows, the Errors fold ===
 ◆ pr-watch dev  what the development flow runs    ● live · 10:41 · every 5 s [ Pause ] [ Stop ]
 runner        builds, fi… default (not known yet) ▾ default (not known yet) ▾ [ workflows off ]
 bug runner    builds, fi… default (not known yet) ▾ default (not known yet) ▾ [ workflows off ]
@@ -88,6 +89,7 @@ tools runner  builds, fi… default (not known yet) ▾ default (not known yet) 
 │ BUGS IN FLIGHT  building                                                [ Pause ] [ Watch ] │
 │ Bug number 1                                                                                │
 │ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:24                            │
+│                                                                                   now       │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │
 │ ✓ Build   15 min          01:05 – 01:20 · ready                                             │
 │ ✓ Check   01:20           scripts parse                                                     │
@@ -111,13 +113,11 @@ tools runner  builds, fi… default (not known yet) ▾ default (not known yet) 
 USAGE   ━━━━━━━━━━┃━┇━━━━━━━━━━━━━  20 %  on pace · 20 % behind · calendar 40 % · pause at 45 %
 GATE    [on]   5 % ▲▼ on pace · no pause from Sun 20:00
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ RELEASED  1 new since you last looked · 1–3 of 12                               [ ▲ ] [ ▼ ] │
-│ ● v1.72.13  00:36                                                              1.00 M units │
-│ │ Release 0                                                                                 │
-│ ○ v1.72.12  00:36                                                              1.00 M units │
-│ │ Release 1                                                                                 │
-│ ○ v1.72.11  00:36                                                              1.00 M units │
-│ │ Release 2                                                                                 │
+│ RELEASED  1 new since you last looked                                                       │
+│ ● v1.72.3  00:36                                                               3.20 M units │
+│ │ The Review now card test passes every time                                                │
+│ ○ v1.72.2  yesterday 23:59                                                     2.88 M units │
+│   A late read no longer puts back older cards                                               │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ WAITING ON THE SIDE                                                                         │
@@ -131,12 +131,12 @@ GATE    [on]   5 % ▲▼ on pace · no pause from Sun 20:00
 │ SESSIONS  1 busy · 0 idle · 1 blocked · runner 1                           [ Show ] [ Log ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ DEV TOOLS  nothing builds                                                0 waiting [ Show ] │
+│ DEV TOOLS  building: Tools card and Tools in flight on the dev board     6 waiting [ Show ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 95 columns, widest line 95
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
 
-=== 140 columns, example data: each queue under its own In flight card; the Tests job, Usage and Released beside them, Released down to the left column's bottom ===
+=== 140 columns, example data: the main column the runner's lane, then the bug runner's, each its In flight over its queue, the stages as cards; the Tests job, Usage and Released beside them, Released down to the main column's bottom ===
 ◆ pr-watch dev  what the development flow runs                                                 ● live · 10:41 · every 5 s [ Pause ] [ Stop ]
 runner        builds, fixes, rebases, doctors, triage … model: default (not known yet) ▾ effort: default (not known yet) ▾ [ workflows off ]
 bug runner    builds, fixes, rebases run on             model: default (not known yet) ▾ effort: default (not known yet) ▾ [ workflows off ]
@@ -151,36 +151,40 @@ tools runner  builds, fixes run on                      model: default (not know
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━┃━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE                                       │
-│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ 5-hour window   5 % · resets 15:20          │
-│ │ 43 min            │ │ 11:15             │ │ 11:16             │ │ 2 of ~4 min       │  │ │ ─────────────────────────────────────────── │
-│ │ 10:32 – 11:15     │ │ scripts parse     │ │ to main           │ │ v1.72.4           │  │ │                                             │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │                                             │
+│ │ 43 min            │ │ 11:15             │ │ 11:16             │ │ 2 of ~4 min       │  │ │ 5-hour window   5 % · resets 15:20          │
+│ │ 10:32 – 11:15     │ │ scripts parse     │ │ to main           │ │ v1.72.4           │  │ │ ─────────────────────────────────────────── │
 │ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ Week            20 % · 20 % behind          │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │ ────────╴────────┃─┇─────────────────────── │
-│ ◐ Next build: PR cards newest first, in every band, not by repo             4 of ~56 min │ │ ┃ calendar 40 % · resets Mon 08:00          │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ┇ pause 45 % · gate [on]   5 % ▲▼           │
-╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ no pause from Sun 20:00                     │
-│ QUEUE  3 waiting                                                                     4 ▾ │ ╰─────────────────────────────────────────────╯
-│  1  A push the channel's review reads counts as that head's review         S · behaviour │ ╭─────────────────────────────────────────────╮
-│  2  PR cards newest first, in every band, not by repo                      S · feature   │ │ RELEASED  1 new · 1–9 of 12     [ ▲ ] [ ▼ ] │
-│  3  A failing test check gets a short pass                                 S · bug       │ │ ● v1.72.13  00:36              1.00 M units │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ │ Release 0                                 │
-╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ ○ v1.72.12  00:36              1.00 M units │
-│ BUGS IN FLIGHT  building                                             [ Pause ] [ Watch ] │ │ │ Release 1                                 │
-│ Bug number 1                                                                             │ │ ○ v1.72.11  00:36              1.00 M units │
-│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:24                         │ │ │ Release 2                                 │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │ │ ○ v1.72.10  00:36              1.00 M units │
-│ ✓ Build   15 min          01:05 – 01:20 · ready                                          │ │ │ Release 3                                 │
-│ ✓ Check   01:20           scripts parse                                                  │ │ ○ v1.72.9  00:36               1.00 M units │
-│ ✓ Push    01:21           to main                                                        │ │ │ Release 4                                 │
-│ ⠋ Release 1 of ~3 min     v1.72.5 · being cut                                            │ │ ○ v1.72.8  00:36               1.00 M units │
-│ ◐ Next bug: Bug number 2                                                    2 of ~15 min │ │ │ Release 5                                 │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ○ v1.72.7  00:36               1.00 M units │
-╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ │ Release 6                                 │
-│ BUGS  1 building · 5 waiting                                            4 ▾  [ ▲ ] [ ▼ ] │ │ ○ v1.72.6  00:36               1.00 M units │
-│  ⠋  Bug number 2                                                                building │ │ │ Release 7                                 │
-│  1  Bug number 3                                                                S · bug  │ │ ○ v1.72.5  00:36               1.00 M units │
-│  2  Bug number 4                                                                S · bug  │ │ │ Release 8                                 │
-│  3  Bug number 5                                                                S · bug  │ ╰─────────────────────────────────────────────╯
+│ ◐ Next build: PR cards newest first, in every band, not by repo             4 of ~56 min │ │                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ┃ calendar 40 % · resets Mon 08:00          │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ ┇ pause 45 % · gate [on]   5 % ▲▼           │
+│ QUEUE  3 waiting                                                                     4 ▾ │ │ no pause from Sun 20:00                     │
+│  1  A push the channel's review reads counts as that head's review         S · behaviour │ ╰─────────────────────────────────────────────╯
+│  2  PR cards newest first, in every band, not by repo                      S · feature   │ ╭─────────────────────────────────────────────╮
+│  3  A failing test check gets a short pass                                 S · bug       │ │ RELEASED  1 new since you last looked       │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ● v1.72.9  00:36               1.00 M units │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ │ Release 0                                 │
+│ BUGS IN FLIGHT  building                                             [ Pause ] [ Watch ] │ │ ○ v1.72.8  00:36               1.00 M units │
+│ Bug number 1                                                                             │ │ │ Release 1                                 │
+│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:24                         │ │ ○ v1.72.7  00:36               1.00 M units │
+│                                                                                now       │ │ │ Release 2                                 │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │ │ ○ v1.72.6  00:36               1.00 M units │
+│                                                                                          │ │ │ Release 3                                 │
+│ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ ○ v1.72.5  00:36               1.00 M units │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ │ Release 4                                 │
+│ │ 15 min            │ │ 01:20             │ │ 01:21             │ │ 1 of ~3 min       │  │ │ ○ v1.72.4  00:36               1.00 M units │
+│ │ 01:05 – 01:20     │ │ scripts parse     │ │ to main           │ │ v1.72.5           │  │ │ │ Release 5                                 │
+│ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ ○ v1.72.3  00:36               1.00 M units │
+│ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │ │ Release 6                                 │
+│ ◐ Next bug: Bug number 2                                                    2 of ~15 min │ │ ○ v1.72.2  00:36               1.00 M units │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │   Release 7                                 │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╰─────────────────────────────────────────────╯
+│ BUGS  1 building · 5 waiting                                            4 ▾  [ ▲ ] [ ▼ ] │
+│  ⠋  Bug number 2                                                                building │
+│  1  Bug number 3                                                                S · bug  │
+│  2  Bug number 4                                                                S · bug  │
+│  3  Bug number 5                                                                S · bug  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ WAITING ON THE SIDE                                                                                                                      │
@@ -194,7 +198,7 @@ tools runner  builds, fixes run on                      model: default (not know
 │ SESSIONS  1 busy · 0 idle · 1 blocked · runner 1                                                                        [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ DEV TOOLS  nothing builds                                                                                             0 waiting [ Show ] │
+│ DEV TOOLS  building: Tools card and Tools in flight on the dev board                                                  6 waiting [ Show ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
@@ -214,40 +218,45 @@ tools runner  builds, fixes run on                      model: default (not know
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━┃━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE                                       │
-│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ 5-hour window   5 % · resets 15:20          │
-│ │ 43 min            │ │ 11:15             │ │ 11:16             │ │ 2 of ~4 min       │  │ │ ─────────────────────────────────────────── │
-│ │ 10:32 – 11:15     │ │ scripts parse     │ │ to main           │ │ v1.72.4           │  │ │                                             │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │                                             │
+│ │ 43 min            │ │ 11:15             │ │ 11:16             │ │ 2 of ~4 min       │  │ │ 5-hour window   5 % · resets 15:20          │
+│ │ 10:32 – 11:15     │ │ scripts parse     │ │ to main           │ │ v1.72.4           │  │ │ ─────────────────────────────────────────── │
 │ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ Week            20 % · 20 % behind          │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │ ────────╴────────┃─┇─────────────────────── │
-│ ◐ Next build: PR cards newest first, in every band, not by repo             4 of ~56 min │ │ ┃ calendar 40 % · resets Mon 08:00          │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ┇ pause 45 % · gate [on]   5 % ▲▼           │
-╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ no pause from Sun 20:00                     │
-│ QUEUE  3 waiting                                                                     4 ▾ │ ╰─────────────────────────────────────────────╯
-│  1  A push the channel's review reads counts as that head's review         S · behaviour │ ╭─────────────────────────────────────────────╮
-│  2  PR cards newest first, in every band, not by repo                      S · feature   │ │ RELEASED  1 new · 1–9 of 12     [ ▲ ] [ ▼ ] │
-│  3  A failing test check gets a short pass                                 S · bug       │ │ ● v1.72.13  00:36              1.00 M units │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ │ Release 0                                 │
-╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ ○ v1.72.12  00:36              1.00 M units │
-│ BUGS IN FLIGHT  building                                              [ Pause ] [ Hide ] │ │ │ Release 1                                 │
-│ Bug number 1                                                                             │ │ ○ v1.72.11  00:36              1.00 M units │
-│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:24                         │ │ │ Release 2                                 │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │ │ ○ v1.72.10  00:36              1.00 M units │
-│ ✓ Build   15 min          01:05 – 01:20 · ready                                          │ │ │ Release 3                                 │
-│ ✓ Check   01:20           scripts parse                                                  │ │ ○ v1.72.9  00:36               1.00 M units │
-│ ✓ Push    01:21           to main                                                        │ │ │ Release 4                                 │
-│ ⠋ Release 1 of ~3 min     v1.72.5 · being cut                                            │ │ ○ v1.72.8  00:36               1.00 M units │
-│ ◐ Next bug: Bug number 2                                                    2 of ~15 min │ │ │ Release 5                                 │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ○ v1.72.7  00:36               1.00 M units │
-╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ │ Release 6                                 │
-│ BUGS  1 building · 5 waiting                                            4 ▾  [ ▲ ] [ ▼ ] │ │ ○ v1.72.6  00:36               1.00 M units │
-│  ⠋  Bug number 2                                                                building │ │ │ Release 7                                 │
-│  1  Bug number 3                                                                S · bug  │ │ ○ v1.72.5  00:36               1.00 M units │
-│  2  Bug number 4                                                                S · bug  │ │ │ Release 8                                 │
-│  3  Bug number 5                                                                S · bug  │ ╰─────────────────────────────────────────────╯
+│ ◐ Next build: PR cards newest first, in every band, not by repo             4 of ~56 min │ │                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ┃ calendar 40 % · resets Mon 08:00          │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ ┇ pause 45 % · gate [on]   5 % ▲▼           │
+│ QUEUE  3 waiting                                                                     4 ▾ │ │ no pause from Sun 20:00                     │
+│  1  A push the channel's review reads counts as that head's review         S · behaviour │ ╰─────────────────────────────────────────────╯
+│  2  PR cards newest first, in every band, not by repo                      S · feature   │ ╭─────────────────────────────────────────────╮
+│  3  A failing test check gets a short pass                                 S · bug       │ │ RELEASED  1 new since you last looked       │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ ● v1.72.9  00:36               1.00 M units │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ │ Release 0                                 │
+│ BUGS IN FLIGHT  building                                              [ Pause ] [ Hide ] │ │ ○ v1.72.8  00:36               1.00 M units │
+│ Bug number 1                                                                             │ │ │ Release 1                                 │
+│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:24                         │ │ ○ v1.72.7  00:36               1.00 M units │
+│                                                                                now       │ │ │ Release 2                                 │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │ │ ○ v1.72.6  00:36               1.00 M units │
+│                                                                                          │ │ │ Release 3                                 │
+│ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ ○ v1.72.5  00:36               1.00 M units │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ │ Release 4                                 │
+│ │ 15 min            │ │ 01:20             │ │ 01:21             │ │ 1 of ~3 min       │  │ │ ○ v1.72.4  00:36               1.00 M units │
+│ │ 01:05 – 01:20     │ │ scripts parse     │ │ to main           │ │ v1.72.5           │  │ │ │ Release 5                                 │
+│ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ ○ v1.72.3  00:36               1.00 M units │
+│ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │ │ Release 6                                 │
+│ ◐ Next bug: Bug number 2                                                    2 of ~15 min │ │ ○ v1.72.2  00:36               1.00 M units │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │   Release 7                                 │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╰─────────────────────────────────────────────╯
+│ BUGS  1 building · 5 waiting                                            4 ▾  [ ▲ ] [ ▼ ] │
+│  ⠋  Bug number 2                                                                building │
+│  1  Bug number 3                                                                S · bug  │
+│  2  Bug number 4                                                                S · bug  │
+│  3  Bug number 5                                                                S · bug  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
-│ WATCH · RUNNER  build session · 15 min · 1.03 M units             │ │ WATCH · BUG RUNNER  no Claude session runs for it now              │
-│ (no step yet)                                                     │ │                                                                    │
+│ WATCH · RUNNER  build session · 12 min · 1.40 M units             │ │ WATCH · BUG RUNNER  no Claude session runs for it now              │
+│ 20:52 run    Time the look and its imports                        │ │                                                                    │
+│ 20:54 edit   tests/fakes/gh.py                                    │ │                                                                    │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ WAITING ON THE SIDE                                                                                                                      │
@@ -258,10 +267,10 @@ tools runner  builds, fixes run on                      model: default (not know
 │ Groom         0   no daily look yet                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 0 idle · 1 blocked · runner 1                                                                        [ Show ] [ Log ] │
+│ SESSIONS  0 busy · 0 idle · runner 1                                                                                    [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ DEV TOOLS  nothing builds                                                                                             0 waiting [ Show ] │
+│ DEV TOOLS  building: Tools card and Tools in flight on the dev board                                                  6 waiting [ Show ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
@@ -276,53 +285,99 @@ status: release █████───── 2/~4 min · bug release 1/~3 min 
 -- 140 columns, widest line 92
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
 
-=== The Dev tools fold at the very bottom, below Sessions and the log: folded, open, held, narrow ===
+=== The Dev tools fold at the very bottom, below Sessions and the log: folded, open, held, idle, narrow ===
 -- folded (by default), the last line of the board
-DEV TOOLS  building: Watch as its own card across the full width; columns end at their own height · 2 waiting                       [ Show ]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ DEV TOOLS  building: Tools card and Tools in flight on the dev board                                                  6 waiting [ Show ] │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
--- open (Show): their In flight beside their Queue, each at its own height
-DEV TOOLS  building: Watch as its own card across the full width; columns end at their own height · 2 waiting                       [ Hide ]
-╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
-│ IN FLIGHT  work.md, built by hand                                 │ │ QUEUE  1 building · 2 waiting                                      │
-│ Watch as its own card across the full width; columns end at thei… │ │  ⠋  Watch as its own card across the full width; …  building       │
-│ M · polish   building since 01:04 · 12 min                        │ │  1  The board reads the runner's state in TypeScr…  L · feature    │
-│ ━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━ ━━━━━━ ━━━━━━ │ │  2  The runner in TypeScript, in steps              XL · behaviour │
-│ ⠋ Build   12 min          the Watch card and the columns          │ ╰────────────────────────────────────────────────────────────────────╯
-│ ◌ Check   –               tests and the type check                │
-│ ◌ Merge   –               into the live folder                    │
-│ ◌ Live    –               after /reload-plugins or the runner's … │
-╰───────────────────────────────────────────────────────────────────╯
+-- open (Show): their lane, as the lanes above: their In flight over their Queue, each as wide as the fold, 4 at first
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ DEV TOOLS  building: Tools card and Tools in flight on the dev board                                                  6 waiting [ Hide ] │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ IN FLIGHT  work.md, built by the tools runner                                                                              [ Pause ] │ │
+│ │ Tools card and Tools in flight on the dev board                                                                                      │ │
+│ │ M · feature   building since 00:14 · 12 min                                                                                          │ │
+│ │                                       now                                                                                            │ │
+│ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │ │
+│ │                                                                                                                                      │ │
+│ │ ╭──────────────────────────────╮ ╭──────────────────────────────╮ ╭──────────────────────────────╮ ╭──────────────────────────────╮  │ │
+│ │ │ ⠋ Build                      │ │ ◌ Check                      │ │ ◌ Merge                      │ │ ◌ Live                       │  │ │
+│ │ │ 12 min                       │ │ –                            │ │ –                            │ │ –                            │  │ │
+│ │ │ the reader and the cards     │ │ tests and the type check     │ │ into the live folder         │ │ after the runners' restart   │  │ │
+│ │ ╰──────────────────────────────╯ ╰──────────────────────────────╯ ╰──────────────────────────────╯ ╰──────────────────────────────╯  │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ QUEUE  1 building · 6 waiting                                                                                       4 ▾  [ ▲ ] [ ▼ ] │ │
+│ │  ⠋  Tools card and Tools in flight on the dev board                                                                       building   │ │
+│ │  1  Tools item 2                                                                                                          S · polish │ │
+│ │  2  Tools item 3                                                                                                          S · polish │ │
+│ │  3  Tools item 4                                                                                                          S · polish │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 -- held: built and checked, it waits to be merged
-DEV TOOLS  waits to merge: Tools card and Tools in flight on the dev board · 9 waiting                                              [ Hide ]
-╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
-│ IN FLIGHT  work.md, built by hand                                 │ │ QUEUE  9 waiting                                       [ ▲ ] [ ▼ ] │
-│ Tools card and Tools in flight on the dev board                   │ │  1  The type check runs with the board's checks     S · behaviour  │
-│ M · feature   waits to merge since 00:24 · 3 min                  │ │  2  Queue, not Next up                              S · polish     │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━ ┃━━━━━ ━━━━━━ │ │  3  A green pulsing border on the In flight cards…  S · polish     │
-│ ✓ Build   58 min          built                                   │ │  4  Queue grooming by itself                        M · behaviour  │
-│ ✓ Check   9 min           passed                                  │ ╰────────────────────────────────────────────────────────────────────╯
-│ ‖ Merge   –               waits for the layout switch             │
-│ ◌ Live    –               after /reload-plugins or the runner's … │
-╰───────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ DEV TOOLS  waits to merge: Tools card and Tools in flight on the dev board                                            6 waiting [ Hide ] │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ IN FLIGHT  work.md, built by the tools runner                                                                              [ Pause ] │ │
+│ │ Tools card and Tools in flight on the dev board                                                                                      │ │
+│ │ M · feature   waits to merge since 01:02 · 3 min                                                                                     │ │
+│ │                                                                                                         now                          │ │
+│ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━ ┃━━━━━━━━━━━━ ━━━━━━━━━━━━━ │ │
+│ │                                                                                                                                      │ │
+│ │ ╭──────────────────────────────╮ ╭──────────────────────────────╮ ╭──────────────────────────────╮ ╭──────────────────────────────╮  │ │
+│ │ │ ✓ Build                      │ │ ✓ Check                      │ │ ‖ Merge                      │ │ ◌ Live                       │  │ │
+│ │ │ 40 min                       │ │ 8 min                        │ │ –                            │ │ –                            │  │ │
+│ │ │ built                        │ │ passed                       │ │ waits for the layout switch  │ │ after the runners' restart   │  │ │
+│ │ ╰──────────────────────────────╯ ╰──────────────────────────────╯ ╰──────────────────────────────╯ ╰──────────────────────────────╯  │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ QUEUE  6 waiting                                                                                                    4 ▾  [ ▲ ] [ ▼ ] │ │
+│ │  1  Tools item 2                                                                                                          S · polish │ │
+│ │  2  Tools item 3                                                                                                          S · polish │ │
+│ │  3  Tools item 4                                                                                                          S · polish │ │
+│ │  4  Tools item 5                                                                                                          S · polish │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
--- narrow, 95 columns: one over the other
-DEV TOOLS  building: Watch as its own card across the full width; columns end at thei… [ Hide ]
+-- nothing in flight
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ DEV TOOLS  nothing builds                                                                                             6 waiting [ Hide ] │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ IN FLIGHT  work.md                                                                                                         [ Pause ] │ │
+│ │ Nothing builds now.                                                                                                                  │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ QUEUE  6 waiting                                                                                                    4 ▾  [ ▲ ] [ ▼ ] │ │
+│ │  1  Tools item 2                                                                                                          S · polish │ │
+│ │  2  Tools item 3                                                                                                          S · polish │ │
+│ │  3  Tools item 4                                                                                                          S · polish │ │
+│ │  4  Tools item 5                                                                                                          S · polish │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+-- narrow, 95 columns: the stages a line each
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ IN FLIGHT  work.md, built by hand                                                           │
-│ Watch as its own card across the full width; columns end at their own height                │
-│ M · polish   building since 01:04 · 12 min                                                  │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
-│ ⠋ Build   12 min          the Watch card and the columns                                    │
-│ ◌ Check   –               tests and the type check                                          │
-│ ◌ Merge   –               into the live folder                                              │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                     │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ QUEUE  1 building · 2 waiting                                                               │
-│  ⠋  Watch as its own card across the full width; columns end at their own …  building       │
-│  1  The board reads the runner's state in TypeScript; /progress becomes a …  L · feature    │
-│  2  The runner in TypeScript, in steps                                       XL · behaviour │
+│ DEV TOOLS  building: Tools card and Tools in flight on the dev board     6 waiting [ Hide ] │
+│ ╭─────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ IN FLIGHT  work.md, built by the tools runner                                 [ Pause ] │ │
+│ │ Tools card and Tools in flight on the dev board                                         │ │
+│ │ M · feature   building since 00:14 · 12 min                                             │ │
+│ │                          now                                                            │ │
+│ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━ ━━━━━━━━ ━━━━━━━━ │ │
+│ │ ⠋ Build   12 min          the reader and the cards                                      │ │
+│ │ ◌ Check   –               tests and the type check                                      │ │
+│ │ ◌ Merge   –               into the live folder                                          │ │
+│ │ ◌ Live    –               after the runners' restart                                    │ │
+│ ╰─────────────────────────────────────────────────────────────────────────────────────────╯ │
+│ ╭─────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ QUEUE  1 building · 6 waiting                                          4 ▾  [ ▲ ] [ ▼ ] │ │
+│ │  ⠋  Tools card and Tools in flight on the dev board                          building   │ │
+│ │  1  Tools item 2                                                             S · polish │ │
+│ │  2  Tools item 3                                                             S · polish │ │
+│ │  3  Tools item 4                                                             S · polish │ │
+│ ╰─────────────────────────────────────────────────────────────────────────────────────────╯ │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 
 === The gate on the Usage card: on (pauses at calendar + points), no pause (the pause point at or past where it turns off), off ===
@@ -390,48 +445,44 @@ GATE    [off] 22 ▲▼ off · builds never pause (22 when on)
 │                                                                      + 2 other Claude sessions on this Mac                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-=== The bug runner's card in each state, as in a 140-column pane, and the status line ===
+=== The bug runner's card in each state, as in a 140-column pane (the same card as In flight), and the status line ===
 -- building+shipping
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮
-│ BUGS IN FLIGHT  building                                                                 │
-│ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │
-│  abcdef1    1.10 M units · 40 replies   release ~01:12                                   │
+│ BUGS IN FLIGHT  building                                             [ Pause ] [ Watch ] │
+│ Bug number 1                                                                             │
+│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:24                         │
+│                                                                                now       │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │
-│ ✓ Build   15 min          01:05 – 01:20 · ready                                          │
-│ ✓ Check   01:20           scripts parse                                                  │
-│ ✓ Push    01:21           to main                                                        │
-│ ⠋ Release 1 of ~3 min     v1.77.1 · being cut                                            │
-│ ◐ Next bug: The bug runner's second item has a rather long title so that …  2 of ~15 min │
+│                                                                                          │
+│ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │
+│ │ 15 min            │ │ 01:20             │ │ 01:21             │ │ 1 of ~3 min       │  │
+│ │ 01:05 – 01:20     │ │ scripts parse     │ │ to main           │ │ v1.72.5           │  │
+│ │ ready             │ │                   │ │                   │ │ being cut         │  │
+│ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │
+│ ◐ Next bug: Bug number 2                                                    2 of ~15 min │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
-status: push after the check · bug release 1/~3 min · tests v1.77.1 9/~29 min · week 22 %
+status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
 -- waiting
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮
-│ BUGS IN FLIGHT  waiting for a bug                                                        │
+│ BUGS IN FLIGHT  waiting for a bug                                    [ Pause ] [ Watch ] │
 │ No bug queued. It looks at main every 5 min.                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
-status: push after the check · tests v1.77.1 9/~29 min · week 22 %
+status: build █████───── 15/~30 min · release ~12:10 · week 20 %
 -- stopped
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮
-│ BUGS IN FLIGHT  stopped at 01:40                                                         │
+│ BUGS IN FLIGHT  stopped at 01:40                                     [ Pause ] [ Watch ] │
 │ why   the build session did not finish                                                   │
-│ on    The bug runner's second item has a rather long title so that it gets cut in the l… │
-│ Start it again with run-queue.sh start.                                                 │
-│ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │
-│  abcdef1    1.10 M units · 40 replies   release ~01:13                                   │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━━━━━━━━━ │
-│ ✓ Build   15 min          01:05 – 01:20 · ready                                          │
-│ ✓ Check   01:20           scripts parse                                                  │
-│ ✓ Push    01:21           to main                                                        │
-│ ◌ Release –               next patch, v1.76.4                                            │
-│  ‖  Next bug held: test_the_setup_page_chooses_your_team fails on v1.76.3                │
+│ on    Bug number 2.                                                                      │
+│ Start it again with run-queue.sh start.                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
-status: push after the check · ✕ bug runner stopped · tests v1.77.1 9/~29 min · week 22 %
+status: build █████───── 15/~30 min · release ~12:10 · ✕ bug runner stopped · week 20 %
 -- off
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮
-│ BUGS IN FLIGHT  not running                                                              │
+│ BUGS IN FLIGHT  not running                                          [ Pause ] [ Watch ] │
 │ Start it with run-queue.sh start.                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
-status: push after the check · tests v1.77.1 9/~29 min · week 22 %
+status: build █████───── 15/~30 min · release ~12:10 · week 20 %
 
 === The Tests job card in each state, 47 columns (its place in a 140-column pane), and the status line ===
 -- running

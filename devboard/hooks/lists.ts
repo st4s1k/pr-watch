@@ -26,19 +26,18 @@ export function listOf(layer: string): ListKey | null {
 
 // How many items each queue card shows, picked from the dropdown in its title line (the maintainer, 2026-10-09: "also
 // want a dropdown selection of how many items per queue I see for regular build and bug build, but the tool build
-// queue should occupy dev tools height + the same selector"): 4, 6, 8, 10 or all; the tools' queue also "fit", as
-// many as its In flight card beside it holds (fit.ts). Kept across reloads (listsio.ts)
+// queue should occupy dev tools height + the same selector"): 4, 6, 8, 10 or all, the tools' queue too (no "fit" since
+// it sits under its In flight: "get rid of the fit option, make it as any other queue"). Kept across reloads
+// (listsio.ts); a kept pick no longer offered goes back to 4
 export type Picks = Record<QueueKey, string>
 export const ALL = 'all'
-export const FIT = 'fit'
-export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', tools: FIT }
+export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', tools: '4' }
 export const QUEUES = Object.keys(FIRST_PICKS) as QueueKey[]
-export const choices = (list: QueueKey) => ['4', '6', '8', '10', ALL, ...(list === 'tools' ? [FIT] : [])]
+export const CHOICES = ['4', '6', '8', '10', ALL]
 
-// The rows a pick shows of `n` items; `fit`: the rows the room beside it holds
-export function rowsFor(pick: string, n: number, fit = QUEUE_ROWS) {
+// The rows a pick shows of `n` items
+export function rowsFor(pick: string, n: number) {
   if (pick === ALL) return n
-  if (pick === FIT) return fit
   const rows = Number.parseInt(pick, 10)
   return rows > 0 ? rows : QUEUE_ROWS
 }
@@ -46,7 +45,7 @@ export function rowsFor(pick: string, n: number, fit = QUEUE_ROWS) {
 // The picks kept, each one a queue card has among its choices; the first picks for the rest
 export function picksOf(kept: unknown): Picks {
   const k = (kept && typeof kept === 'object' ? kept : {}) as Record<string, unknown>
-  const one = (list: QueueKey) => (typeof k[list] === 'string' && choices(list).includes(k[list] as string) ? k[list] as string : FIRST_PICKS[list])
+  const one = (list: QueueKey) => (typeof k[list] === 'string' && CHOICES.includes(k[list] as string) ? k[list] as string : FIRST_PICKS[list])
   return Object.fromEntries(QUEUES.map((list) => [list, one(list)])) as Picks
 }
 

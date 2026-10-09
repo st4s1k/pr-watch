@@ -1,13 +1,14 @@
-// A queue as a list card (Queue, Bugs, Tools): its counts in its title ("1 building · 29 waiting"), then how many items
-// it shows, a dropdown ("4 ▾": 4, 6, 8, 10, all; the tools' also "fit", lists.ts), its ▲ ▼ only when items are hidden
+// A lane's queue (lanes.ts: Queue, Bugs, the tools' Queue) as a list card: its counts in its title ("1 building · 29
+// waiting"), then how many items it shows, a dropdown ("4 ▾": 4, 6, 8, 10, all; lists.ts), its ▲ ▼ only when items are hidden
 // (agreed, 2026-10-09: "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]"). It shows that many from `top`, no
 // blank rows; once a click selects it, the wheel and the keys move it by them, and so do its ▲ ▼. The item its runner
 // builds now is its first row: a spinner, its title in the running blue with a light along it, "building"; the rest
 // are numbered from 1. An item built in parts ends with them, grey: "5 parts · 1 shipped" (the maintainer, 2026-10-08:
 // "how am I supposed to know 1 queue item is 5 builds?")
-import type { QueueItem } from '../model.ts'
+import type { BoardData, QueueItem } from '../model.ts'
+import type { LaneDef } from '../lanes.ts'
 import { asNode, natural } from '../layout.ts'
-import { choices, clampTop, LISTS, QUEUE_ROWS, rowsFor, type ListKey, type QueueKey } from '../lists.ts'
+import { CHOICES, clampTop, LISTS, rowsFor, type ListKey, type QueueKey } from '../lists.ts'
 import { buttonsWidth, cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -16,8 +17,8 @@ import { HitLayer, ListCard } from '../ui/layers.tsx'
 import { kindSeg, spinner } from '../ui/segs.ts'
 
 export type ListProps = { width: number; top: number; selected: boolean; onScroll: (dir: -1 | 1) => void }
-// A queue card's dropdown: the pick, and what a new one does; `fit`, the rows its room holds at "fit"
-export type PickProps = { pick: string; onPick: (pick: string) => void; fit?: number }
+// A queue card's dropdown: the pick, and what a new one does
+export type PickProps = { pick: string; onPick: (pick: string) => void }
 type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; items: QueueItem[]; empty: string }
 
 // The ▲ ▼ of a list that holds more than it shows
@@ -50,7 +51,7 @@ function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, 
 // Its title line: the words (a hit layer over them: a click selects the list), the dropdown, two spaces, the ▲ ▼
 function head(list: QueueKey, title: string, extra: string, iw: number, pick: PickProps, buttons: Press[]) {
   const { Box, Button, Select } = drawing().el
-  const select = <Select key={'rows-' + list} options={choices(list).map((value) => ({ value }))} value={pick.pick} onSelect={pick.onPick} />
+  const select = <Select key={'rows-' + list} options={CHOICES.map((value) => ({ value }))} value={pick.pick} onSelect={pick.onPick} />
   const words = iw - natural(asNode(select)) - 1 - (buttons.length ? 1 + buttonsWidth(buttons.map((b) => b.label)) : 0)
   return (
     <Box key={list + '-head'} flexDirection="row" columnGap={1}>
@@ -65,9 +66,9 @@ function head(list: QueueKey, title: string, extra: string, iw: number, pick: Pi
   )
 }
 
-export function QueueList({ list, title, items, empty, width, top, selected, onScroll, pick, onPick, fit = QUEUE_ROWS }: QueueListProps) {
+function QueueList({ list, title, items, empty, width, top, selected, onScroll, pick, onPick }: QueueListProps) {
   const iw = inside(width)
-  const rows = rowsFor(pick, items.length, fit)
+  const rows = rowsFor(pick, items.length)
   const from = clampTop(top, items.length, rows)
   const shown = items.slice(from, from + rows)
   let n = 0
@@ -81,4 +82,10 @@ export function QueueList({ list, title, items, empty, width, top, selected, onS
         : <Line key={list + '0'} width={iw} segs={[{ t: empty, d: true }]} />}
     </ListCard>
   )
+}
+
+// A lane's queue: its list, its title, what it says when empty
+export function LaneQueue({ lane, data, ...list }: ListProps & PickProps & { lane: LaneDef; data: BoardData }) {
+  const q = lane.queue
+  return <QueueList list={q.list} title={q.title} items={LISTS[q.list].items(data)} empty={q.empty} {...list} />
 }

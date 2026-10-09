@@ -3,12 +3,12 @@
 // to five chapters. A stop lights `at` (or `or` when none of `at` shows) and says a title of up to 4 words and one line
 // of up to 15 (skills/writing-std, screen text). Inside a chapter each stop is below the one before, or on its row to
 // the right of it; a stop in a panel or a menu the tour opened counts in that one. settings: a Settings stop, opened at
-// that section (phone: shown on a phone only); panel: in a panel or a menu, opened at it (ui/tourpanel/); example:
-// what it draws while its part is empty (ui/tourexample/), put: where, when not first in its `in`. A chapter's tab:
-// the page's tab it walks, opened while it shows (ui/tourtab/). The page walks them (index.html: startTour,
-// tourExample); the examples use the page's cardOf, mineCard, quietRow, cardBar, approveButton, locks, queueRow,
-// lineEntries, timelineItem, autofixUi, mergedList, bandFold (ui/bandfold/), nextRound (ui/nextround/), logRow,
-// activityTab, sessionSheet and errorRow.
+// that section (phone: shown on a phone only; the chapter: ui/toursettings/); panel: in a panel or a menu, opened at
+// it (ui/tourpanel/); example: what it draws while its part is empty (ui/tourexample/), put: where, when not first in
+// its `in`. A chapter's tab: the page's tab it walks, opened while it shows (ui/tourtab/). The page walks them
+// (index.html: startTour, tourExample); the examples use the page's cardOf, mineCard, quietRow, cardBar,
+// approveButton, locks, queueRow, lineEntries, timelineItem, autofixUi, mergedList, bandFold (ui/bandfold/), nextRound
+// (ui/nextround/), logRow, activityTab, sessionSheet and errorRow.
 
 // An example is drawn by the page's own functions from this fixed PR, tagged Example, inert, its links taken out
 const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the payment call", lines: 42, url: "#",
@@ -184,24 +184,7 @@ const TOUR = (() => {
       {panel: "errors", at: "#errorsPanel .errbar", title: "Severity and source.", text: "Show one kind of error. Acknowledge all marks every open one as seen."},
       {panel: "errors", at: "#errList > .eitem", title: "One error.", text: "Once each, with how often and what to do. Acknowledge says you saw it.", example: error},
     ]},
-    {id: "settings", name: "Settings", stops: [
-      {at: "#gearBtn", title: "Settings.", text: "Repos, rules, reviews and more. Next opens it, and the tour saves nothing."},
-      // open at these stops only, at their section; closed again when the tour leaves them
-      {settings: "list", phone: true, at: ['#cfgNav [data-sec="general"]', '#cfgNav [data-sec="checking"]'], title: "The sections.", text: "Tap a section to open it. ‹ Settings goes back to the list."},
-      {settings: "general", at: ".field:has(#f_me)", title: "General.", text: "Your name, the theme, your GitHub login and how long merged PRs stay."},
-      {settings: "checking", at: ".field:has(#f_check_interval)", title: "Checking.", text: "How often it reads GitHub, your working hours and when it notifies you."},
-      {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, its model, and how much it may use."},
-      {settings: "mine", at: ".field:has(#f_auto_merge_method)", title: "My PRs.", text: "How Merge merges your PRs into main. It squashes by default."},
-      {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, and the rules that decide each PR's review."},
-      {settings: "jira", at: ".field:has(#f_reference_repos)", title: "Jira & references.", text: "Where reviews read tickets, and the repos they read for decisions."},
-      {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "Whether new releases install by themselves or wait for the Update button."},
-      {settings: "claude", at: ".field:has(#f_session_list)", title: "Claude Code.", text: "What a Claude session you open yourself gets from PR Watch."},
-      {settings: "phone", at: "#phoneField", title: "Phone.", text: "Your PRs and their buttons on your phone, on the same Wi-Fi."},
-      {settings: "advanced", at: ".field:has(#f_state_dir)", title: "Advanced.", text: "The state folder, the watcher's name and the update branch. You rarely need these."},
-      {settings: "search", at: "#cfgSearch", title: "Search.", text: "Type to find a setting by its name or its help. Escape clears it."},
-      {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change. The tour saved nothing."},
-      {settings: "foot", at: "#cfgFoot", title: "Tour, setup, Uninstall.", text: "This tour, the guided setup again, and Uninstall, which asks first."},
-    ]},
+    tourSettingsChapter,                                // ⚙, then every setting in the order shown (ui/toursettings/)
     {id: "panel", name: "Menu-bar panel", stops: []},   // its walk comes in its own item; a chapter with no stop is not offered
   ];
 })();

@@ -1768,15 +1768,20 @@ shipped is in `CHANGELOG.md`.
   never pressed. It sends only reads, and what it opened is inert under it. An empty list (events, Activity,
   Sessions, Errors) shows an Example row (dashboard_bytes raised). The first setup
   starts chapter 1; Settings' Take the tour and the app's menu open the menu of chapters (rows, no pills). A part only
-  in Settings is named in the stop of what it serves; the Settings chapter starts at ⚙, then one stop per section with
-  its key field lit, then Search and the Save bar: the tour opens and closes Settings and saves nothing. A new section
-  gets its stop.
+  in Settings is named in the stop of what it serves. Chapter 4 (ui/toursettings/) starts at ⚙, then walks each
+  section in the sidebar's order: its heading, then every setting in it in the order on screen (the rules: their
+  heading, each group, Add rule, Effective settings, Groups). Then Search, the sidebar's foot and the Save bar, in
+  reading order. On a phone: the list of sections first, the frame's stops on the list. The tour opens and closes
+  Settings and saves nothing. Every setting has its stop: a new one without fails the tour's test (dashboard_bytes
+  raised, about 8 KB).
   Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
   Then: "the walkthrough guide needs to do the same" (cover the settings). Then (2026-10-09): "it jumps around",
   "those are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits. Then
   (2026-10-09): "doesn't show Your turn example item, should go over the whole main page", and "go, queue them" to
   "My PRs: a row, its steps, its findings, Review now, Auto-rebase and Fix". Then (2026-10-09): "doesn't cover the
-  whole app", and "go, queue them" to "the tour opens each one, walks it, then closes it".
+  whole app", and "go, queue them" to "the tour opens each one, walks it, then closes it". Then (2026-10-09): "the
+  settings tour doesn't cover everything", and "go, queue them" to "every setting gets a stop, in the order shown on
+  screen".
 - **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
   give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
   dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed

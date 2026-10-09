@@ -23,8 +23,10 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
      Notifications and Power. Then the links: Logs, Check for updates, Activity, Sessions and one session, and
      Errors. It presses nothing: no check, no update, no shut down, no setting saved. An empty list shows an
      example: an event, an action, a session or an error.
-  4. **Settings**: it opens by itself and stops at each section, then Search, the Save bar and the sidebar's foot.
-     It closes again and saves nothing.
+  4. **Settings**: it opens by itself and walks each section in the sidebar's order: its heading, then every
+     setting in it from top to bottom. In Repos & rules that is the repos, each group of rules, Add rule, Effective
+     settings and Groups. Last come Search, the sidebar's foot and the Save bar. On a phone it starts at the list of
+     sections. It closes again and saves nothing.
   5. **Menu-bar panel**: not offered yet.
 - The page dims, one part stays lit, and a small card says what it is in one short line. Its count names the
   chapter: "My PRs · 1 of 10".

@@ -4358,14 +4358,15 @@ class Pages(unittest.TestCase):
         page.wait(self.TOUR_READY)
         self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["One error.", "Done", "Next: Settings"])
         page.click("#tourNextChapter")                     # a click outside the sheet: the tour's; the next stop closes it
+        s = page.js("TOUR.find(c => c.id === 'settings').stops.filter(tourHas).length")
         self.assertEqual(page.js("[$('tourCount').textContent, $('tourTitle').textContent, $('everyMenu').hidden, errorsOpen()]"),
-                         ["Settings · 1 of 14", "Settings.", True, False])
+                         [f"Settings · 1 of {s}", "Settings.", True, False])
         page.click("#tourBack")
         page.wait(self.TOUR_READY)
         self.assertEqual(page.js("[$('tourTitle').textContent, errorsOpen()]"), ["One error.", True], "back: open again")
         page.js("tourBegin(TOUR.findIndex(c => c.id === 'settings'), true); 0")
         page.wait("cfgDrawn !== ''")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 14 of 14", "Tour, setup, Uninstall.", "Done", "", False],
+        self.assertEqual(page.js(self.TOUR_NOW), [False, f"Settings · {s} of {s}", "Save.", "Done", "", False],
                          "the last chapter with a stop: Done only (the menu-bar panel's is not in a browser)")
         page.click("#tourNext")
         self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open'), $('everyMenu').hidden, $('page').inert]"),
@@ -4454,9 +4455,11 @@ class Pages(unittest.TestCase):
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
 
-    TOUR_PLACE = ("(() => { const step = tourSteps[tourAt], lit = tourTargets(step).map(e => e.getBoundingClientRect());"
+    TOUR_PLACE = ("(() => { const step = tourSteps[tourAt], main = $('cfgMain'), lit = tourTargets(step).map(e => (r => main.contains(e)"
+                  " ? {left: r.left, right: r.right, top: r.top + main.scrollTop, bottom: r.bottom + main.scrollTop} : r)(e.getBoundingClientRect()));"   # Settings' fields: where in its scrolling part
                   " const onPage = !step.settings && !step.panel, x = onPage ? scrollX : 0, y = onPage ? scrollY : 0;"
-                  " return {title: step.title, place: step.settings ? 'Settings: ' + step.settings : step.panel ? 'panel: ' + step.panel : 'the page',"
+                  " const section = SECTIONS.some(([id]) => id === step.settings);"   # one section shown at a time: each its own place
+                  " return {title: step.title, place: step.settings ? 'Settings' + (section ? ': ' + step.settings : '') : step.panel ? 'panel: ' + step.panel : 'the page',"
                   " left: Math.min(...lit.map(r => r.left)) + x, right: Math.max(...lit.map(r => r.right)) + x,"
                   " top: Math.min(...lit.map(r => r.top)) + y, bottom: Math.max(...lit.map(r => r.bottom)) + y,"
                   " exampleTop: (ex => ex ? ex.getBoundingClientRect().top + y : null)(document.querySelector('.tourex'))}; })()")
@@ -4481,8 +4484,8 @@ class Pages(unittest.TestCase):
         """Item: "The tour runs in chapters, …". The maintainer: "it jumps around". Inside a chapter each stop's element
         is below the one before, or on its row to the right of it, or in a column to its right; a stop inside a panel
         or a menu the tour opened counts in that one; an example goes when the tour moves on, and what follows may take
-        its place. Settings shows one section at a time, each its own place; the order of Search, the Save bar and the
-        foot is the Settings chapter's own item ("every setting gets a stop")."""
+        its place. Settings shows one section at a time, each its own place, where its fields are in its scrolling part;
+        its frame is one more: Search, the sidebar's foot, then the Save bar ("every setting gets a stop")."""
         self.assertTrue(self.reads_after({"left": 0, "right": 100, "top": 0, "bottom": 30}, {"left": 120, "right": 200, "top": 0, "bottom": 30}))
         self.assertTrue(self.reads_after({"left": 600, "right": 700, "top": 0, "bottom": 30}, {"left": 0, "right": 500, "top": 40, "bottom": 80}))
         self.assertTrue(self.reads_after({"left": 0, "right": 500, "top": 900, "bottom": 940}, {"left": 520, "right": 900, "top": 100, "bottom": 300}))
@@ -4741,30 +4744,34 @@ class Pages(unittest.TestCase):
                         " && (c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right)}; })()")
 
     def test_the_tour_walks_through_settings(self):
-        """Item: the tour walks through Settings too, its own chapter since the tour runs in chapters. From the ⚙ stop,
-        Next opens Settings and stops at each section in the sidebar's order, its key field lit, then Search and the
-        Save bar; Back to ⚙ or the tour's end closes it, and nothing is saved. Edits are never dropped: the end asks
-        Save / Discard / Keep editing. On a phone the stops follow the list of sections, then one section."""
+        """Items: the tour walks through Settings too, its own chapter since the tour runs in chapters, then "The tour's
+        Settings chapter has a stop for every setting." From the ⚙ stop, Next opens Settings and walks each section in
+        the sidebar's order, its heading and then every setting in it, then Search, the sidebar's foot and the Save bar;
+        Back to ⚙ or the tour's end closes it, and nothing is saved. Edits are never dropped: the end asks Save /
+        Discard / Keep editing. On a phone the stops follow the list of sections, then one section; the frame's stops
+        show the list."""
         page = self.page()
         saved = self.box.read("config.json")
         sections = page.js("SECTIONS.map(([id]) => id)")
-        self.assertEqual(page.js("TOUR.find(c => c.id === 'settings').stops.filter(s => s.settings && !s.phone).map(s => s.settings)"), sections + ["search", "save", "foot"],
-                         "a stop per section, in the sidebar's order, then Search, Save and the sidebar's foot")
+        walk = page.js("TOUR.find(c => c.id === 'settings').stops.filter(s => s.settings && !s.phone).map(s => s.settings)")
+        self.assertEqual([at for i, at in enumerate(walk) if not i or walk[i - 1] != at], sections + ["search", "foot", "save"],
+                         "each section once, in the sidebar's order, then Search, the sidebar's foot and the Save bar")
         page.js("startTour('settings'); 0")
         self.assertEqual(page.js("$('tourTitle').textContent"), "Settings.", "the chapter starts at ⚙")
         self.assertFalse(page.js("$('settings').classList.contains('open')"))
         page.click("#tourNext")
         page.wait("cfgDrawn !== ''")
-        for at, section in enumerate(sections + ["search", "save", "foot"]):
+        for at, section in enumerate(walk):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(stop=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 2} of 14")
+                self.assertEqual(now["count"], f"Settings · {at + 2} of {len(walk) + 1}")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
                 if section in sections:
                     self.assertEqual(now["shown"], [section], "its section is the one shown")
-            if at < 12:
+            if at < len(walk) - 1:
                 page.click("#tourNext")
-        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Tour, setup, Uninstall.", "Done", ""], "the last chapter with a stop: no next one")
+        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Save.", "Done", ""], "the last chapter with a stop: no next one")
+        self.assertEqual([self.box.read("config.json"), page.js("cfgChanged()")], [saved, False], "walked through: nothing changed")
         page.js("tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
         page.click("#tourBack")
         self.assertEqual(page.js("[$('tourTitle').textContent, $('settings').classList.contains('open'), $('page').inert]"),
@@ -4814,20 +4821,57 @@ class Pages(unittest.TestCase):
                 " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         page.js("startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
         page.wait("cfgDrawn !== ''")
-        for at, section in enumerate(["list"] + sections + ["search", "save", "foot"]):
+        for at, section in enumerate(["list"] + walk):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(phone=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 2} of 15")
+                self.assertEqual(now["count"], f"Settings · {at + 2} of {len(walk) + 2}")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
-                self.assertEqual(now["picked"], section not in ("list", "search", "foot"), "the list (with its foot), or one section")
+                self.assertEqual(now["picked"], section in sections, "one section, or the list (with Search, its foot and Save)")
                 if section in sections:
                     self.assertEqual(now["shown"], [section])
-            if at < 13:
+            if at < len(walk):
                 page.click("#tourNext")
         page.key("Escape", 27)
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open')]"), [True, False])
         self.assertEqual(self.box.read("config.json"), saved)
+        self.assertEqual(page.errors(), [])
+
+    SETTING_STOPS = """(() => {
+      const stops = TOUR.find(c => c.id === 'settings').stops.filter(s => SECTIONS.some(([id]) => id === s.settings));
+      const found = s => [].concat(s.at).map(sel => document.querySelector(sel)), lit = stops.flatMap(found).filter(Boolean);
+      const name = el => ((el.querySelector('.name') || {}).textContent || el.id || el.className).trim();
+      const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return {
+        astray: stops.flatMap(s => [].concat(s.at).filter(sel => !(el => el && el.closest('#sec_' + s.settings))(document.querySelector(sel)))
+          .map(sel => s.title + ' ' + sel)),
+        unlit: [...document.querySelectorAll('#cfgForm .cfgsec > .field')].filter(f => !lit.some(el => el === f || f.contains(el))).map(name),
+        rules: [...document.querySelectorAll('#rulesField > .rr-head, #ruleRows .rr-grp, #addRule, #ruleGrid, #groupRows')]
+          .filter(part => !lit.includes(part)).map(name),
+        jumps: SECTIONS.flatMap(([id]) => stops.filter(s => s.settings === id).map(s => [s.title, found(s)[0]])).filter(([, el]) => el)
+          .filter(([, el], i, all) => i && all[i - 1][1].closest('.cfgsec') === el.closest('.cfgsec') && !after(all[i - 1][1], el)).map(([title]) => title),
+        heads: SECTIONS.map(([id]) => stops.find(s => s.settings === id)).map(s => s && (found(s)[0] || {}).id),
+      };
+    })()"""
+
+    def test_the_settings_chapter_has_a_stop_for_every_setting(self):
+        """Item: "The tour's Settings chapter has a stop for every setting." The maintainer: "the settings tour doesn't
+        cover everything", then "go, queue them" to "every setting gets a stop, in the order shown on screen". Every
+        field Settings draws is lit by a stop (a new setting without one fails here), and so is each part of the rules:
+        their heading, each group, Add rule, the effective settings and Groups. A section's stops start at its heading
+        and follow it top to bottom; each stop's part is in its own section."""
+        page = self.page()
+        page.js("openSettings(); 0")
+        page.wait("cfgDrawn !== ''")
+        found = page.js(self.SETTING_STOPS)
+        self.assertEqual(found["astray"], [], "each stop's part is drawn, in its section")
+        self.assertEqual(found["unlit"], [], "every setting has its stop")
+        self.assertEqual(found["rules"], [], "each part of the rules has its stop")
+        self.assertEqual(found["jumps"], [], "a section's stops follow it top to bottom")
+        self.assertEqual(found["heads"], [f"sh_{id}" for id in page.js("SECTIONS.map(([id]) => id)")], "each section starts at its heading")
+        page.js("$('sec_advanced').insertAdjacentHTML('beforeend', '<div class=\"field\"><label class=\"name\">A new one</label></div>'); 0")
+        self.assertEqual(page.js(self.SETTING_STOPS)["unlit"], ["A new one"])
+        page.js("closeSettings(); 0")
         self.assertEqual(page.errors(), [])
 
     TOUR_EXAMPLE = ("(() => { const ex = [...document.querySelectorAll('.tourex')], h = $('tourHole').getBoundingClientRect();"

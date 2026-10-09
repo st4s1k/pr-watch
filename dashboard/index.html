@@ -3680,14 +3680,15 @@ function tourSettings(step) {                           // Settings is open at i
   }
   if (!open) { openSettings(); tourOpened = true; settingsReturn = tourReturn; }   // its close: back to where the tour began
   if (cfgSearchText()) { $("cfgSearch").value = ""; searchSettings(); }
-  tourPicked(step);
-  if (SECTIONS.some(([id]) => id === at)) {             // before the form is drawn: the section it draws at
-    cfgSection = at;
-    if ($("sec_" + at)) showSection(at, true);
+  if (SECTIONS.some(([id]) => id === at) && cfgSection !== at) {   // a new section (before the form is drawn: it draws there)
+    cfgSection = at; if ($("sec_" + at)) showSection(at, true);
   }
+  tourInSettings(step);                                 // in the same one it scrolls only to what is not in view
 }
-function tourPicked(step) {                             // a phone: the list of sections at its stops, else one section
-  $("settings").classList.toggle("picked", !(["list", "foot"].includes(step.settings) || step.settings === "search" && settingsNarrow()));
+function tourInSettings(step) {                         // a phone: one section at its stops, else the list (Search, foot, Save);
+  $("settings").classList.toggle("picked", SECTIONS.some(([id]) => id === step.settings));   // its part in view (a field: in
+  const el = tourTargets(step)[0], r = el && el.getBoundingClientRect(), m = el && el.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
+  if (r && (r.top < Math.max(m.top, 0) || r.bottom > Math.min(m.bottom, innerHeight))) el.scrollIntoView({block: "start"});   // its scrolling part), also once what is drawn late pushed it (the rules' grid)
 }
 function tourTargets(step, real) {                      // the step's elements on the page: each selector's first shown one
   for (const group of [step.at, step.or]) {             // (real: never its example)
@@ -3747,8 +3748,7 @@ function showTourStep() {
   if (tourSteps[tourAt].settings && cfgDrawn && $("settings").matches(".open.broken")) { tourDrop(tourSteps.filter(s => s.settings)); return; }   // config.json does not read: none in it
   tourPanel.show(tourSteps[tourAt]); tourExample(); tourSettings(tourSteps[tourAt]);
   const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
-  const r = first && first.getBoundingClientRect(), box = first && first.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
-  if (first && (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight))) first.scrollIntoView({block: step.settings ? "start" : "center"});   // in Settings: in its scrolling part
+  if (first && !step.settings && (r => r.top < 0 || r.bottom > innerHeight)(first.getBoundingClientRect())) first.scrollIntoView({block: "center"});   // Settings: tourInSettings
   const next = last ? tourNeighbour(1) : -1;            // a chapter's last card: on to the next one, or Done
   $("tourCount").textContent = `${TOUR[tourPart].name} · ${tourAt + 1} of ${tourSteps.length}`;
   $("tourTitle").textContent = step.title; $("tourText").textContent = step.text; $("tourWords").scrollTop = 0;
@@ -3768,7 +3768,7 @@ function placeTour() {                                  // 0, or how far the pag
   if (waits && ++tourMissed >= 25) tourDrop(tourSteps.filter(s => step.settings ? s.settings : s.panel === step.panel));
   else if (waits) Object.assign($("tourHole").style, {width: "0px", height: "0px"});   // the page dimmed, nothing lit yet
   if (waits) return;
-  if (step.settings) tourPicked(step);                  // the window crossed 700 px: the list or the section again
+  if (step.settings) tourInSettings(step);              // the window crossed 700 px: the list or the section again
   tourPanel.reveal(step);                               // a part a panel lists below the window: up into view
   const main = $("cfgMain").getBoundingClientRect();    // a tall field in Settings: lit as far as it shows
   const lit = tourTargets(step).map(el => (r => el.closest("#cfgMain")

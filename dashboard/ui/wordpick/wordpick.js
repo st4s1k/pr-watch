@@ -2,7 +2,7 @@
 // the word with a dotted underline, no box. A native select lies over the word, unseen, so the menu, the keyboard and
 // the screen reader are the system's own (Tab reaches the word, Space opens it); the word shows the choice. An empty
 // value reads muted ("default (manual)"), or muted and italic ("any repo"). text(): the same look for a word you type
-// (a login or a group), its width following what it holds. esc: common.js ----------
+// (a login or a group), its width following what it holds. esc: common.js; textWidth: ui/textwidth/ ----------
 const wordPick = (() => {
   // choices: [[value, label, word?]]: word, what the sentence shows for it where that is not its label in the menu
   // ("only when you ask" for "Only when you ask"); empty: the look of the value "" ("dflt" muted, "any" muted and
@@ -24,8 +24,19 @@ const wordPick = (() => {
       + `<input type="text" data-q="${esc(q)}" value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-label="${esc(label)}"`
       + ` data-list="${esc(list)}" autocomplete="off" spellcheck="false"></span>`;
   }
-  document.addEventListener("focusin", e => { if (e.target.matches(".wp-t > input")) e.target.setAttribute("list", e.target.dataset.list); });
-  document.addEventListener("focusout", e => { if (e.target.matches(".wp-t > input")) e.target.removeAttribute("list"); });
+  // the app's WebKit draws a datalist as wide as its field: while the word is edited, its box is as wide as its widest
+  // choice (--wp-open; the CSS caps it at the line); closed, the word's own width again
+  document.addEventListener("focusin", e => {
+    if (!e.target.matches(".wp-t > input")) return;
+    const input = e.target, list = document.getElementById(input.dataset.list);
+    input.setAttribute("list", input.dataset.list);
+    input.parentNode.style.setProperty("--wp-open", `${textWidth(input, list ? [...list.options].flatMap(o => [o.value, o.label]) : [])}px`);
+  });
+  document.addEventListener("focusout", e => {
+    if (!e.target.matches(".wp-t > input")) return;
+    e.target.removeAttribute("list");
+    e.target.parentNode.style.removeProperty("--wp-open");
+  });
 
   // every word under root shows its control's value now (a pick, a list of choices drawn again, a typed word)
   function sync(root) {

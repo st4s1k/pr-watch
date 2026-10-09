@@ -1,7 +1,8 @@
 // ---------- Settings → Repos & rules, Groups: a name for a list of authors, used in any rule. One line per group: its
 // name, its members as one muted line, Edit, ×; Edit opens its member list under it (each login with ×, and "+ add a
 // GitHub login" with the logins on the page) and reads Done. As specs/rules-accepted.png, column B (mockups/rules).
-// of(): a group as Save sends it. prs(): the PRs on the page ({author, authorName}). esc: common.js ----------
+// of(): a group as Save sends it. prs(): the PRs on the page ({author, authorName}). esc: common.js; textWidth:
+// ui/textwidth/ ----------
 const ruleGroups = (() => {
   const split = text => String(text || "").split(/[\s,]+/).map(x => x.trim().replace(/^@/, "")).filter(Boolean);   // "@mia" is mia
 
@@ -49,9 +50,7 @@ const ruleGroups = (() => {
   function fit(rows) {
     const names = [...rows.querySelectorAll(".gname")];
     if (!names.length) return;
-    const style = getComputedStyle(names[0]), pen = document.createElement("canvas").getContext("2d");
-    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    rows.style.setProperty("--gname", `${Math.ceil(Math.max(...names.map(n => pen.measureText(n.value || n.placeholder).width))) + 2}px`);
+    rows.style.setProperty("--gname", `${textWidth(names[0], names.map(n => n.value || n.placeholder)) + 2}px`);
   }
   const fitted = rows => { fit(rows); document.fonts.ready.then(() => fit(rows)); };   // again once the fonts are in
   const titleIfCut = name => { name.title = name.scrollWidth > name.clientWidth ? name.value : ""; };   // on hover

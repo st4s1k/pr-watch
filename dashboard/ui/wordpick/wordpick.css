@@ -7,7 +7,9 @@
   .wp-t > .wp-w { visibility: hidden; white-space: pre; }
   .wp-t > input { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 1px); font: inherit; color: inherit;
     background: none; border: 0; border-radius: 0; padding: 0; margin: 0; outline: none; }
-  .wp-t:focus-within > .wp-w { padding-right: 20px; }   /* its list's arrow, while it is edited */
+  .wp-t { --wp-arrow: 20px; }   /* its list's arrow, while it is edited */
+  .wp-t:focus-within > .wp-w { padding-right: var(--wp-arrow); }
+  .wp-t:focus-within { min-width: min(calc(var(--wp-open, 0px) + var(--wp-arrow)), 100%); }   /* its widest choice, at most the line */
   .wp-t > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
   .wp:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
   .wp.dflt { color: var(--muted); }

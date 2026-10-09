@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.136.0 · 2026-10-09
 
 ### An ack names the comment it was told, not findings already fixed
 - **Fixed** A session that acks with no id now takes only what is still open. Before, it took findings settled long

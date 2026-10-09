@@ -25,6 +25,18 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    shows 7 rows and no ▲ ▼ with 6 items; 6 on Queue shows 6 and scrolls by them; narrow fit shows 4; the pick
    survives a reload.
 
+2. **A runner stopped after its item stays stopped when the runners restart on new files.** *(S · bug)* Pinned:
+   first. On 2026-10-09 at about 02:10 the bug and tools runners were stopped after their items (`run-queue.sh
+   stop-bugs`, `stop-tools`): the maintainer wanted only the build runner overnight. At 02:13 the tools runner merged
+   runner files and asked for the restart (toolsland.ts goesLive, restart.ts restart): both runners still had their
+   tmux sessions (finishing their item), so restart() marked them and restartWait() started them again; this repeated
+   after every tools ship. From 02:10 to 11:00 the bug runner started 13 items and the tools runner 8. The maintainer:
+   "they should've been, I wanted only build to work, but many things shipped since last night". Where:
+   runner/ts/restart.ts restart(). Expected: a runner whose STOP file (STOP, STOP-bugs, STOP-tools) is there before
+   the restart gets no restart mark: it ends after its item and stays stopped; the tools runner restarting itself the
+   same. The restart's line names both: "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs".
+   Tests (control.test.mjs): a runner with its STOP file before the restart is not marked and restartWait() never
+   starts it; one without is restarted as now.
 
 ## Done
 

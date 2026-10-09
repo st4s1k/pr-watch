@@ -146,5 +146,5 @@ const sessionSheet = (() => {
       row({own: "PR Watch's tmux server", repo: null, pr: null, tmux: null, pid: 4321, actions: null, units: null, can: {}})]),
     "none yet": list([]),
     "many pages": list([row()], {page: 2, pages: 3}),
-  }}), {mount, open, close, shown, layer, count, exportSession, units});
+  }}), {mount, open, close, shown, layer, count, exportSession, units, read: () => last !== ""});   // read: its list came since it opened
 })();

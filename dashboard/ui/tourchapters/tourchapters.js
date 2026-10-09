@@ -3,11 +3,12 @@
 // to five chapters. A stop lights `at` (or `or` when none of `at` shows) and says a title of up to 4 words and one line
 // of up to 15 (skills/writing-std, screen text). Inside a chapter each stop is below the one before, or on its row to
 // the right of it; a stop in a panel or a menu the tour opened counts in that one. settings: a Settings stop, opened at
-// that section (phone: shown on a phone only); menu: in the interval's menu, opened at it; example: what it draws
-// while its part is empty (ui/tourexample/), put: where, when not first in its `in`. A chapter's tab: the page's tab
-// it walks, opened while it shows (ui/tourtab/). The page walks them (index.html: startTour, tourExample); the
-// examples use the page's cardOf, mineCard, quietRow, cardBar, approveButton, locks, queueRow, lineEntries,
-// timelineItem, autofixUi, mergedList, bandFold (ui/bandfold/) and nextRound (ui/nextround/).
+// that section (phone: shown on a phone only); panel: in a panel or a menu, opened at it (ui/tourpanel/); example:
+// what it draws while its part is empty (ui/tourexample/), put: where, when not first in its `in`. A chapter's tab:
+// the page's tab it walks, opened while it shows (ui/tourtab/). The page walks them (index.html: startTour,
+// tourExample); the examples use the page's cardOf, mineCard, quietRow, cardBar, approveButton, locks, queueRow,
+// lineEntries, timelineItem, autofixUi, mergedList, bandFold (ui/bandfold/), nextRound (ui/nextround/), logRow,
+// activityTab, sessionSheet and errorRow.
 
 // An example is drawn by the page's own functions from this fixed PR, tagged Example, inert, its links taken out
 const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the payment call", lines: 42, url: "#",
@@ -64,6 +65,26 @@ const TOUR = (() => {
   const mine = (say, empty) => ({say, in: mineBand, draw: mineSample, put: afterYours, empty});
   const noneOpened = () => !real(openCard);             // a part your opened card lacks: no stop, never the example beside it
   const opened = mine("no PR of yours is opened right now.", noneOpened);
+
+  // Panels and menus: a list with nothing in it shows one example row, first in it (its "nothing yet" line hidden)
+  const firstIn = (list, row, say, draw) => ({say, in: list, draw, empty: () => !real(`${list} ${row}`),
+    put: el => document.querySelector(list).prepend(el)});
+  const event = firstIn("#eventsList", ".item", "nothing was logged yet.", () => logRow.html({icon: ICON[KIND.push[1]],
+    colour: KIND.push[0], at: ago(300), what: "payments #123: new push", when: whenAgo(ago(300))}));
+  const action = firstIn("#actList", ".item", "PR Watch did nothing yet.",
+    () => activityTab.row({kind: "review", text: "payments #123: review pass, 2 findings", at: ago(900), url: "#"}));
+  const error = firstIn("#errList", "> .eitem", "no error so far.", () => errorRow({id: "example", severity: "warning",
+    source: "github", message: "GitHub did not answer in time.", count: 3, firstSeen: ago(7200), lastSeen: ago(600),
+    fixHint: "Nothing to do: the next check asks again.", text: "timeout after 30 s"}));
+  const session = {say: "no session ran yet.", in: "#sesList", empty: () => !real("#sesList .srow"),
+    put: el => document.getElementById("sesList").before(el),   // outside the list the sheet draws
+    draw() {                                            // its count line and one row, as the sheet draws them
+      const box = document.createElement("div");
+      sessionSheet.draw(box, {rows: [{repo: "payments", pr: 123, job: "review", model: "Opus", head: "abc1234", startedAt: ago(600),
+        state: "running", actions: 9, units: 840000, tmux: "pr-watch-payments-123", can: {term: true, end: "review-stop", export: true}}],
+        page: 1, pages: 1, live: 1, rogue: 0, when, local: LOCAL_PAGE});
+      return box;
+    }};
 
   return [
     {id: "main", name: "Main page", stops: [
@@ -136,8 +157,28 @@ const TOUR = (() => {
         example: {say: "nothing of yours merged lately.", in: mineBand, draw: () => mergedList.sample({byYou: true}),
           put: el => document.querySelector(mineBand).append(el)}},
     ]},
-    {id: "panels", name: "Panels and menus", stops: [
-      {at: "#everyMenu .pm-hours", menu: true, title: "Working hours.", text: "In them it checks at your pace. Outside them it checks slower, and reviews wait."},
+    {id: "panels", name: "Panels and menus", stops: [   // the header's, then the link row's: each opened, walked, closed
+      {panel: "every", at: "#everyMenu .pm-hours", title: "Working hours.", text: "In them it checks at your pace. Outside them it checks slower, and reviews wait."},
+      {panel: "every", at: ["#everyMenu .pm-head", "#everyMenu .pm-list"], title: "How often.", text: "Pick how often it reads GitHub, or type your own. Yours is lit."},
+      {panel: "every", at: ["#pmAfter", "#pmAfter + .pm-list"], title: "After hours.", text: "How often it checks outside your hours. Reviews wait for them."},
+      {panel: "whatsnew", at: ["#wnList .entry .etitle", "#wnList .entry .emeta"], or: "#wnList > *", title: "What's new.",
+        text: "What changed in the version you run. Earlier releases shows more."},
+      {panel: "whatsnew", at: "#dlgFoot .left", title: "Last update check.", text: "When it last looked for a new release, and whether updates install by themselves."},
+      {panel: "theme", at: ["#themeMenu .tm-row .tsw", "#themeMenu .tm-row .tm-tx"], title: "Theme families.", text: "One row per family: its colours, its name and a short hint."},
+      {panel: "theme", at: "#themeMenu .tm-row .tseg", title: "Light, Dark, Auto.", text: "A click switches the theme at once. Auto follows your Mac."},
+      {at: "#bellBtn", title: "Notifications on or off.", text: "A Mac notification for each new PR event. A critical error always notifies."},
+      {at: "#powerBtn", title: "Power.", text: "Shut down stops every check, review and update. The tour never presses it."},
+      {panel: "logs", at: ["#logsPanel [role=tablist]", "#logsErrorsLink"], title: "Three logs.", text: "Events, Activity and Errors, newest on top. The link opens the Errors sheet."},
+      {panel: "logs", at: "#logs-events .lbar", title: "Filter the events.", text: "Pick a repo, or type a PR number, a person or a word."},
+      {panel: "logs", at: "#eventsList .item", title: "One event.", text: "What the watcher saw on GitHub, and when. A click opens the PR.", example: event},
+      {at: "#checkUpd", title: "Check for updates.", text: "It looks for a new release now. The tour never presses it."},
+      {panel: "activity", at: "#logs-activity .errbar", title: "Kind and repo.", text: "Show one kind of action, or one repo's."},
+      {panel: "activity", at: "#actList .item", title: "One action.", text: "What PR Watch did under your name, and when. Newest first.", example: action},
+      {panel: "sessions", at: "#sessionsPanel .scount", title: "Live sessions.", text: "How many run now. A rogue one, left without its review, is red.", example: session},
+      {panel: "sessions", at: "#sessionsPanel .srow", title: "One session.", text: "Its PR, job and state. Open terminal shows its window; Export saves it.", example: session},
+      {panel: "errors", at: "#errorsPanel .hhead", title: "Health.", text: "PR Watch checks itself, one line per part. Check again runs it now."},
+      {panel: "errors", at: "#errorsPanel .errbar", title: "Severity and source.", text: "Show one kind of error. Acknowledge all marks every open one as seen."},
+      {panel: "errors", at: "#errList > .eitem", title: "One error.", text: "Once each, with how often and what to do. Acknowledge says you saw it.", example: error},
     ]},
     {id: "settings", name: "Settings", stops: [
       {at: "#gearBtn", title: "Settings.", text: "Repos, rules, reviews and more. Next opens it, and the tour saves nothing."},

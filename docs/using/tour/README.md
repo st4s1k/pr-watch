@@ -17,7 +17,11 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
      from top to bottom: its row, its findings and who owns each, its steps, Auto-fix and Review now. Last your
      merged PRs. With no open PR of yours it shows an example PR with findings. At the end the tab you were on comes
      back.
-  3. **Panels and menus**: the working hours in the interval's menu.
+  3. **Panels and menus**: it opens each panel and menu in turn, shows its parts and closes it again. First the
+     header's, from left to right: the interval's menu with its working hours, What's new, Themes, then
+     Notifications and Power. Then the links: Logs, Check for updates, Activity, Sessions and one session, and
+     Errors. It presses nothing: no check, no update, no shut down, no setting saved. An empty list shows an
+     example: an event, an action, a session or an error.
   4. **Settings**: it opens by itself and stops at each section, then Search, the Save bar and the sidebar's foot.
      It closes again and saves nothing.
   5. **Menu-bar panel**: not offered yet.
@@ -25,7 +29,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   chapter: "My PRs · 1 of 9".
 - A chapter's last card has **Next: <the next chapter>** over **Done**. Back on a chapter's first card goes to the
   end of the chapter before.
-- A stop with nothing to show yet (no PR in a band, nothing queued, nothing lately) shows an example tagged
+- A stop with nothing to show yet (no PR in a band, nothing queued, no session, no error) shows an example tagged
   **Example**, for that stop only. A band with no PR shows an example band in its place.
 - Use **Next** / **Back** or the arrow keys. **Skip tour** or Escape ends it. In the menu of chapters, ↑ and ↓ move
   between the rows.

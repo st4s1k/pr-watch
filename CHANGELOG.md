@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour's Reviewing now example shows its stage bar
+
+- **Fixed** The tour's Reviewing now stop now shows the review's stage bar under its example card. Since `v1.122.13`
+  that card drew no bar.
+- **Fixed** The example now carries the mark of a lock read from GitHub (`liveLock`), as a real card does. A test
+  checks its stages and steps.
+
 ## v1.137.6 · 2026-10-09
 
 ### Fixed a failing test of a reviewing card's steps

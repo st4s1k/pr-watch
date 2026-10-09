@@ -2,7 +2,8 @@
 script (fonts.css, common.css; theme.js, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
 guard (startguard.js, its own script before every other: a page that cannot start says so) and the
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
-policy runs inline code only). Then the saved theme, so the page paints in it, the words of each switch's "?"
+policy runs inline code only). A plugin's own parts (LATER) are not in the page: the page asks for them the first
+time they show (GET /api/later?name=…, later()); the gallery has them all. Then the saved theme, so the page paints in it, the words of each switch's "?"
 (bin/switchhelp.py), a rule's switch words (bin/prsettings.py), and the title."""
 import json
 import os
@@ -34,7 +35,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/sessionline/sessionline.js", "ui/cardbar/cardbar.js", "ui/approve/approve.js",
          "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/mineparts/mineparts.js",
          "ui/recency/recency.js", "ui/needsyou/needsyou.js",
-         "ui/cardfocus/cardfocus.js", "ui/nextround/nextround.js", "ui/bandfold/bandfold.js",
+         "ui/cardfocus/cardfocus.js", "ui/nextround/nextround.js", "ui/bandfold/bandfold.js", "ui/tickettab/tickettab.js",
          "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/toursettings/toursettings.js", "ui/tourmenubar/tourmenubar.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpanel/tourpanel.js", "ui/tourtile/tourtile.js", "ui/tourplace/tourplace.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
@@ -55,6 +56,8 @@ UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/pulse/pulse.css", "ui/tourpick/tourpick.css")
+LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/mytickets/mytickets.js")}   # a plugin's parts: styles first
+ALL_LATER = tuple(name for names in LATER.values() for name in names)   # the gallery shows them all
 COMMON_CSS = ("fonts.css", "common.css", "native.css")   # every page: its fonts, the shared look, the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints
 
@@ -68,6 +71,25 @@ def joined(names):
     return "\n".join(f"/* {name} */\n{read(name)}" for name in names)
 
 
+def of_kind(names, ending):
+    return [name for name in names if name.endswith(ending)]
+
+
+def later(name):
+    """A plugin's parts as the page adds them: {"css", "js"}, each its files joined; None for no such plugin."""
+    names = LATER.get(name)
+    return {"css": joined(of_kind(names, ".css")), "js": joined(of_kind(names, ".js"))} if names else None
+
+
+def later_route(query, state_dir):
+    """GET /api/later?name=mytickets: later(name), or 404."""
+    found = later((query.get("name") or [""])[0])
+    return (200, found) if found else (404, {"ok": False, "message": "no such part"})
+
+
+ROUTES = {("GET", "/api/later"): later_route}
+
+
 def page(name, ui, title):
     """The page `name` (index.html, setup.html, gallery.html) as served. ui: ui.json's keys ({"theme": …});
     title: the dashboard's title."""
@@ -77,7 +99,9 @@ def page(name, ui, title):
                        ("/*{{COMMON_CSS}}*/", lambda: joined(COMMON_CSS)),
                        ("/*{{COMMON_JS}}*/", lambda: joined(COMMON_JS)),
                        ("/*{{UI_CSS}}*/", lambda: joined(UI_CSS)),
-                       ("/*{{UI_JS}}*/", lambda: joined(VENDORED + UI_JS))):
+                       ("/*{{UI_JS}}*/", lambda: joined(VENDORED + UI_JS)),
+                       ("/*{{LATER_CSS}}*/", lambda: joined(of_kind(ALL_LATER, ".css"))),
+                       ("/*{{LATER_JS}}*/", lambda: joined(of_kind(ALL_LATER, ".js")))):
         if mark in html:
             html = html.replace(mark, text())
     html = html.replace("/*{{UI}}*/null", json.dumps(ui))   # the saved theme, before the page paints

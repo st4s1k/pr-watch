@@ -1,0 +1,70 @@
+"""Jira: where PR Watch's own code reaches it (the jira-ticket skill's scripts, bin/ticketroot.py's among them,
+still reach it themselves; they move here later). Your login is an email and an API token in
+~/.config/jira/credentials (JIRA_EMAIL=…, JIRA_TOKEN=…; ./install.sh --jira or the setup page write it), the site is
+config.json's jira_site.
+call() asks Jira's REST API once and gives its JSON, or raises Refused (the login: HTTP 401 or 403) or Failed (any
+other answer, or none), each with words to show. Its stand-in for tests: core/fakes.py's Jira."""
+import json
+import os
+import urllib.error
+import urllib.request
+from base64 import b64encode
+
+FILE = os.path.join(os.path.expanduser("~"), ".config", "jira", "credentials")
+TIMEOUT = 20                                           # s for one answer
+
+
+class Failed(Exception):
+    """Jira gave another answer than the JSON asked for, or none: status is its HTTP status, None for no answer."""
+
+    def __init__(self, status, text):
+        super().__init__(text)
+        self.status = status
+
+
+class Refused(Failed):
+    """Jira refused the login (HTTP 401 or 403): a wrong email or token, or a personal address."""
+
+
+def saved(key=None, path=None):
+    """(email, token, mode) from the credentials file; empty strings when missing. With `key`: (that value, "", mode)."""
+    path, values = path or FILE, {}
+    try:
+        with open(path) as source:
+            for line in source:
+                name, _, value = line.strip().partition("=")
+                values[name] = value.strip().strip('"').strip("'")
+        mode = oct(os.stat(path).st_mode & 0o777)[2:]
+    except OSError:
+        return "", "", ""
+    if key:
+        return values.get(key, ""), "", mode
+    return values.get("JIRA_EMAIL", ""), values.get("JIRA_TOKEN", ""), mode
+
+
+def login(site, path=None):
+    """(email, token) to reach `site` with, or None while the site, the email or the token is missing."""
+    email, token, _ = saved(path=path)
+    return (email, token) if site and email and token else None
+
+
+def call(site, path, body=None, login=None, timeout=TIMEOUT):
+    """Jira's JSON answer to GET site+path, or to a POST of `body` (a dict). login: (email, token), else the saved
+    one. Raises Refused or Failed."""
+    email, token = login or saved()[:2]
+    headers = {"Accept": "application/json", "Authorization": "Basic " + b64encode(f"{email}:{token}".encode()).decode()}
+    data = None
+    if body is not None:
+        data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+    request = urllib.request.Request(site.rstrip("/") + path, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
+            text = answer.read()
+    except urllib.error.HTTPError as failure:
+        raise (Refused if failure.code in (401, 403) else Failed)(failure.code, f"HTTP {failure.code}") from None
+    except Exception as failure:
+        raise Failed(None, f"no answer from {site}: {str(failure)[:120]}") from None
+    try:
+        return json.loads(text or b"{}")
+    except ValueError:
+        raise Failed(None, "its answer is not JSON") from None

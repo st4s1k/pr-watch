@@ -106,6 +106,18 @@ function leastBroken(rule, text) {                      // a number field's rule
   return Number.isInteger(number) && (number >= rule.least || (rule.off && number === 0))
     && (rule.most === undefined || number <= rule.most) ? "" : rule.rule;
 }
+function span(s) {                                      // 48 min, 3 h, 2 d, 18 w: weeks the largest (months vary);
+  if (s < 60) return s + " s";                          // rounded, never "60 min", "24 h" or "7 d" (as prwatch.span())
+  if (Math.round(s / 60) < 60) return Math.round(s / 60) + " min";
+  if (Math.round(s / 3600) < 24) return Math.round(s / 3600) + " h";
+  if (Math.round(s / 86400) < 7) return Math.round(s / 86400) + " d";
+  return Math.round(s / 604800) + " w";
+}
+function countdown(s) {                                 // 42 s in the last minute, then 59 min, 1 h 5 min (whole minutes, up)
+  if (s < 60) return s + " s";
+  const m = Math.ceil(s / 60), h = Math.floor(m / 60);
+  return h ? `${h} h` + (m % 60 ? ` ${m % 60} min` : "") : `${m} min`;
+}
 function timeShown(seconds) {                           // {number, unit}: whole hours in h, else min to 0.1 (exact: no rounding)
   if (seconds >= 3600 && seconds % 3600 === 0) return {number: seconds / 3600, unit: 3600, exact: true};
   const minutes = Math.round(seconds / 6) / 10;

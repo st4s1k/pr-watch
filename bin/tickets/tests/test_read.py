@@ -1,0 +1,187 @@
+"""My tickets' read of Jira, on the test kit with its fake Jira: the field ids found by their schema and kept a day,
+every page of the search in rank order, a ticket's sprint (active first, a closed one not counted), its points, its
+blockers; at most once every 5 minutes, only with a login; Jira down or the login refused keeps the last rows and
+goes to the Errors panel, a read that works again says so. Seconds: no install, no dashboard, no Chrome."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from core import fakes, files, jira  # noqa: E402
+from kit import Kit  # noqa: E402
+from tickets import api, fields, read, search  # noqa: E402
+
+SITE = "https://acme.atlassian.net"
+SPRINT, POINTS, NUMBER = "customfield_10020", "customfield_10016", "customfield_10028"
+FIELDS = [{"id": "summary", "name": "Summary", "schema": {"type": "string", "system": "summary"}},
+          {"id": "customfield_10099", "name": "Sprint", "schema": {"type": "string"}},   # a name, not the schema
+          {"id": SPRINT, "name": "Sprint", "schema": {"type": "array", "custom": fields.SPRINT}},
+          {"id": POINTS, "name": "Story point estimate", "schema": {"type": "number", "custom": fields.POINTS}},
+          {"id": NUMBER, "name": "Story Points", "schema": {"type": "number", "custom": fields.NUMBER}},
+          {"id": "customfield_10030", "name": "Risk", "schema": {"type": "number", "custom": fields.NUMBER}}]
+ACTIVE = {"id": 42, "name": "Sprint 42", "state": "active", "endDate": "2026-10-14T15:00:00.000Z"}
+CLOSED = {"id": 41, "name": "Sprint 41", "state": "closed", "endDate": "2026-09-30T15:00:00.000Z"}
+FUTURE = {"id": 43, "name": "Sprint 43", "state": "future", "startDate": "2026-10-15T08:00:00.000Z"}
+
+
+def issue(key, title="A ticket", status="To Do", category="new", sprints=None, points=None, **fields_too):
+    """One issue as /rest/api/3/search/jql gives it, with the fields a row reads."""
+    found = {"summary": title, "status": {"name": status, "statusCategory": {"key": category}},
+             "issuetype": {"name": "Story"}, "priority": {"name": "Medium"}, "parent": None, "issuelinks": [],
+             SPRINT: sprints, POINTS: points}
+    return {"key": key, "fields": dict(found, **fields_too)}
+
+
+def pages(*parts):
+    """The search's answers, one per page, by the body's nextPageToken: "p1" asks the second, "p2" the third."""
+    def answer(body):
+        at = int((body.get("nextPageToken") or "p0")[1:])
+        last = at == len(parts) - 1
+        return dict({"issues": parts[at], "isLast": last}, **({} if last else {"nextPageToken": f"p{at + 1}"}))
+    return answer
+
+
+class Read(unittest.TestCase):
+
+    def kit(self, *parts, listed=FIELDS, signed=("me@example.com", "token")):
+        self.jira = fakes.Jira({fields.FIELDS: listed, search.SEARCH: pages(*(parts or ([],)))}, signed=signed)
+        kit = Kit(config={"jira_site": SITE + "/"}, jira=self.jira).plug(api)
+        self.addCleanup(kit.close)
+        return kit
+
+    def check(self, kit):
+        kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
+        return read.kept(kit.state_dir)
+
+    def paths(self):
+        return [path for _, path, _ in self.jira.calls]
+
+    def test_the_field_ids_are_found_by_their_schema_never_by_a_name(self):
+        self.assertEqual(fields.found(FIELDS), {"sprint": SPRINT, "points": [POINTS, NUMBER]})
+        self.assertEqual(fields.found(FIELDS[:2]), {"sprint": None, "points": []}, "none found: none, never a guess")
+
+    def test_a_check_reads_every_page_in_rank_order_with_the_fields_found(self):
+        kit = self.kit([issue("API-3"), issue("API-1")], [issue("API-2")])
+        kept = self.check(kit)
+        self.assertEqual([row["key"] for row in kept["rows"]], ["API-3", "API-1", "API-2"], "Jira's rank, every page")
+        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH, search.SEARCH])
+        bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH]
+        self.assertEqual([body.get("nextPageToken") for body in bodies], [None, "p1"])
+        self.assertEqual(bodies[0]["jql"], "assignee = currentUser() AND statusCategory != Done ORDER BY Rank ASC")
+        self.assertTrue({SPRINT, POINTS, NUMBER, "summary", "status", "priority", "parent", "issuelinks"} <= set(bodies[0]["fields"]))
+        self.assertEqual((kept["site"], kept["at"], kept["sprints"], kept["points"]), (SITE, kit.clock.stamp(), True, True))
+        self.assertEqual(kept["rows"][0]["url"], SITE + "/browse/API-3")
+        self.assertEqual(sorted(kit.files()), ["tickets/fields.json", "tickets/read.json", "tickets/read.json.lock"])
+
+    def test_it_reads_at_most_every_five_minutes_and_the_fields_once_a_day(self):
+        kit = self.kit([issue("API-1")])
+        self.check(kit)
+        kit.clock.move(minutes=4)
+        self.check(kit)
+        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH], "not due: no call")
+        kit.clock.move(minutes=1)
+        self.check(kit)
+        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH, search.SEARCH], "5 min: again, the ids kept")
+        kit.clock.move(hours=24)
+        self.check(kit)
+        self.assertEqual(self.paths()[-2:], [fields.FIELDS, search.SEARCH], "a day: the ids asked again")
+
+    def test_a_time_that_does_not_read_is_due(self):
+        kit = self.kit([issue("API-1")])
+        files.write_json(read.path(kit.state_dir), {"site": SITE, "triedAt": "soon"})
+        files.write_json(os.path.join(kit.state_dir, "tickets", "fields.json"),
+                         {"site": SITE, "at": "never", "sprint": SPRINT, "points": []})
+        kept = self.check(kit)
+        self.assertEqual(([row["key"] for row in kept["rows"]], self.paths()), (["API-1"], [fields.FIELDS, search.SEARCH]))
+
+    def test_a_read_another_reader_claimed_is_not_asked_twice(self):
+        kit = self.kit([issue("API-1")])
+        self.assertEqual(read.claim(kit.state_dir, SITE, kit.clock.stamp(), kit.clock()), {}, "the watcher's, say")
+        self.assertEqual(self.check(kit), {"site": SITE, "triedAt": kit.clock.stamp()}, "the page's: not due")
+        self.assertEqual(self.jira.calls, [])
+
+    def test_no_login_reads_nothing(self):
+        kit = self.kit([issue("API-1")], signed=None)
+        self.assertEqual(self.check(kit), {})
+        self.assertEqual((self.jira.calls, kit.files()), ([], []))
+        kit.settings_now["jira_site"] = ""
+        self.jira.signed = ("me@example.com", "token")
+        self.assertEqual((self.check(kit), self.jira.calls), ({}, []), "no site: no login either")
+
+    def test_a_sprint_active_first_a_closed_one_never_and_the_points(self):
+        kit = self.kit([issue("API-1", sprints=[CLOSED, ACTIVE], points=3), issue("API-2", sprints=[CLOSED]),
+                        issue("API-3", sprints=[FUTURE], **{NUMBER: 2.5}), issue("API-4", sprints=None, points=None)])
+        rows = {row["key"]: row for row in self.check(kit)["rows"]}
+        self.assertEqual(rows["API-1"]["sprint"], {"id": 42, "name": "Sprint 42", "state": "active",
+                                                   "end": "2026-10-14T15:00:00.000Z"})
+        self.assertIsNone(rows["API-2"]["sprint"], "a closed sprint does not count")
+        self.assertEqual(rows["API-3"]["sprint"]["state"], "future")
+        self.assertEqual([rows[key]["points"] for key in ("API-1", "API-3", "API-4")], [3, 2.5, None])
+
+    def test_no_points_field_hides_the_column(self):
+        kit = self.kit([issue("API-1", points=5)], listed=FIELDS[:3])
+        kept = self.check(kit)
+        self.assertEqual((kept["points"], kept["rows"][0]["points"]), (False, None))
+
+    def test_a_row_names_its_parent_type_and_the_open_tickets_that_block_it(self):
+        blocks = {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}
+        links = [{"type": blocks, "inwardIssue": {"key": "API-8", "fields": {"status": {"statusCategory": {"key": "new"}}}}},
+                 {"type": blocks, "inwardIssue": {"key": "API-9", "fields": {"status": {"statusCategory": {"key": "done"}}}}},
+                 {"type": blocks, "outwardIssue": {"key": "API-10", "fields": {}}},
+                 {"type": {"name": "Relates", "inward": "relates to"}, "inwardIssue": {"key": "API-11", "fields": {}}}]
+        parent = {"key": "API-1", "fields": {"summary": "Payouts"}}
+        kit = self.kit([issue("API-5", "Retry the call", "In Progress", "indeterminate", issuelinks=links, parent=parent,
+                              priority={"name": "High"})])
+        row = self.check(kit)["rows"][0]
+        self.assertEqual({key: row[key] for key in ("title", "status", "category", "type", "priority", "parent", "blockedBy")},
+                         {"title": "Retry the call", "status": "In Progress", "category": "indeterminate", "type": "Story",
+                          "priority": "High", "parent": {"key": "API-1", "title": "Payouts"}, "blockedBy": ["API-8"]})
+
+    def test_jira_down_keeps_the_last_rows_and_reports_once_then_it_works_again(self):
+        kit = self.kit([issue("API-1")])
+        before = self.check(kit)
+        self.jira.answers[search.SEARCH] = jira.Failed(503, "HTTP 503")
+        kit.clock.move(minutes=5)
+        kept = self.check(kit)
+        self.assertEqual((kept["rows"], kept["at"], kept["failedAt"], kept["refused"]),
+                         (before["rows"], before["at"], kit.clock.stamp(), False))
+        reported = [args for kind, args, _ in kit.reported if kind == "report"]
+        self.assertEqual([args[:2] for args in reported], [("Jira", "warning")])
+        self.assertIn("HTTP 503", reported[0][2])
+        self.jira.answers[search.SEARCH] = pages([issue("API-2")])
+        kit.clock.move(minutes=5)
+        kept = self.check(kit)
+        self.assertEqual(([row["key"] for row in kept["rows"]], "failedAt" in kept), (["API-2"], False))
+        self.assertEqual([args[:2] for kind, args, _ in kit.reported if kind == "recovered"][-1], ("Jira", read.FAILED))
+
+    def test_a_refused_login_says_so(self):
+        kit = self.kit()
+        self.jira.answers[fields.FIELDS] = jira.Refused(401, "HTTP 401")
+        kept = self.check(kit)
+        self.assertEqual((kept["refused"], kept.get("rows")), (True, None))
+        self.assertEqual([more["fix_hint"] for kind, _, more in kit.reported if kind == "report"], [read.LOGIN])
+
+    def test_another_sites_read_is_none_of_yours(self):
+        kit = self.kit([issue("API-1")])
+        self.check(kit)
+        kit.settings_now["jira_site"] = "https://other.atlassian.net"
+        self.jira.answers[search.SEARCH] = pages([issue("OTH-1")])
+        answer = api.answer(kit, kit.state_dir, lambda config: {})
+        self.assertEqual((answer["count"], answer["note"]), (0, "Reading Jira…"), "the kept read is the old site's")
+        self.assertEqual(api.answer(kit, kit.state_dir, lambda config: {}, fresh=True)["count"], 1, "read at once")
+
+    def test_a_full_disk_is_reported_and_the_check_goes_on(self):
+        kit = self.kit([issue("API-1")])
+        os.makedirs(os.path.join(kit.state_dir, "tickets"))
+        files.write_text(os.path.join(kit.state_dir, "tickets", "fields.json"), "{}")
+        os.chmod(os.path.join(kit.state_dir, "tickets"), 0o500)
+        self.addCleanup(os.chmod, os.path.join(kit.state_dir, "tickets"), 0o700)
+        self.assertEqual(self.check(kit), {})
+        self.assertEqual([args[:2] for kind, args, _ in kit.reported if kind == "report"], [("Jira", "error")])
+
+
+if __name__ == "__main__":
+    unittest.main()

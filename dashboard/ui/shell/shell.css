@@ -65,6 +65,7 @@
     gap: var(--space-xs) var(--space-m); min-height: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .grid > .prsbox { grid-area: prs; } .grid > .side { grid-area: side; }
   .grid > .cover { grid-row: 2; grid-column: 1 / -1; }
+  .grid.wide > .prsbox { grid-column: 1 / -1; } .grid.wide > .side { display: none; }   /* My tickets: one row a line */
   @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px 20px; } }
   @media (max-width: 820px) {
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tabs" "links" "prs" "side"; }

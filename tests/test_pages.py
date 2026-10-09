@@ -3791,6 +3791,67 @@ class Pages(unittest.TestCase):
         self.assertFalse(saved["auto_review"]["enabled"])
         self.assertEqual(page.errors(), [])
 
+    def test_settings_a_right_hand_cell_of_the_grid_shows_its_tooltip_whole_inside_the_window(self):
+        """Bug: a right-hand cell of the effective settings showed its tooltip cut mid-word at the pane's edge (the
+        maintainer, 2026-10-09: "tooltips get cut"). It sits at the end of the page as the "?" tooltips do
+        (ui/tipplace/): under the cell or above it, 8 px inside the window, on top at its corners. Hover and keyboard
+        focus show it, also on a cell Tab scrolls into view; leaving, a scroll or Escape hides it."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(groups={"web team": ["mia"], "ops": ["olga"]}, rules=[
+            {"group": "web team", "review_level": "comments"}, {"group": "ops", "review_level": "none"},
+            {"repo": "api", "review_level": "ask"}]))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 760, "height": 700, "deviceScaleFactor": 1, "mobile": False})
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('addRule')")
+        self.section(page, "rulesField")
+        page.wait("document.querySelectorAll('#ruleGrid td.c').length > 3")
+        last = "[...document.querySelectorAll('#ruleGrid tr')][1].querySelector('td.c:last-child')"
+        settled = "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))"
+        page.js(f"{last}.scrollIntoView({{block: 'center'}}); {settled}")   # its scroll is over before the hover
+        tip = "(t => [!!t && !t.hidden, t ? t.parentElement === document.body : false])(document.getElementById('ruleGridTip'))"
+        placed = f"""((t, cell) => {{
+            const r = t.getBoundingClientRect(), c = cell.getBoundingClientRect();
+            t.style.pointerEvents = 'auto';               // elementFromPoint skips a box the mouse goes through
+            const top = [[r.left + 10, r.top + 10], [r.right - 10, r.top + 10], [r.left + 10, r.bottom - 10],
+              [r.right - 10, r.bottom - 10]].every(([x, y]) => t.contains(document.elementFromPoint(x, y)));   // inside its round corners
+            t.style.pointerEvents = '';
+            return {{inside: r.left >= 8 && r.top >= 8 && r.right <= innerWidth - 8 && r.bottom <= innerHeight - 8,
+              onTop: top, offCell: r.top >= c.bottom || r.bottom <= c.top, said: cell.textContent.startsWith(t.querySelector('b').textContent),
+              described: cell.getAttribute('aria-describedby')}}; }})(document.getElementById('ruleGridTip'), {last})"""
+        self.assertGreater(page.js(f"{last}.getBoundingClientRect().left + 330"), 760, "a cell whose old tooltip ran past the pane")
+        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
+        self.assertEqual(page.js(tip), [True, True], "hover shows it, at the end of the page")
+        self.assertEqual(page.js(placed), {"inside": True, "onTop": True, "offCell": True, "said": True, "described": "ruleGridTip"})
+        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseout', {{bubbles: true, relatedTarget: document.body}})); 0")
+        self.assertEqual(page.js(f"[{tip}[0], {last}.hasAttribute('aria-describedby')]"), [False, False], "leaving hides it")
+        scroll = "(m => { m.scrollTop += m.scrollTop > 40 ? -40 : 40; })(document.getElementById('cfgMain')); 0"
+        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
+        page.js(scroll)
+        page.wait(f"!{tip}[0]")                            # a scroll hides it
+
+        away = f"""((m, cell) => {{                         // the cell out of the pane's view, above or below it
+            const out = () => {{ const c = cell.getBoundingClientRect(), p = m.getBoundingClientRect(); return c.bottom < p.top || c.top > p.bottom; }};
+            m.scrollTop -= m.getBoundingClientRect().bottom - cell.getBoundingClientRect().top + 10;
+            if (!out()) m.scrollTop += cell.getBoundingClientRect().bottom - m.getBoundingClientRect().top + 10;
+            return out(); }})(document.getElementById('cfgMain'), {last})"""
+        self.assertTrue(page.js(away), "the right-hand cell scrolled out of view")
+        page.js(f"{last}.previousElementSibling.focus({{preventScroll: true}}); {settled}")
+        page.key("Tab", 9)                                # Tab brings the cell into view and focuses it
+        page.wait(f"{tip}[0]")
+        self.assertEqual(page.js(tip), [True, True], "keyboard focus shows it, after the scroll that brought the cell in")
+        self.assertEqual(page.js(placed), {"inside": True, "onTop": True, "offCell": True, "said": True, "described": "ruleGridTip"})
+        self.assertEqual(page.js("document.activeElement.getAttribute('aria-describedby')"), "ruleGridTip")
+        page.js(scroll)
+        page.wait(f"!{tip}[0]")                            # a scroll hides it, the focused cell's too
+        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
+        self.assertTrue(page.js(tip)[0])
+        page.key("Escape", 27)
+        self.assertFalse(page.js(tip)[0], "Escape hides it")
+        self.assertEqual(page.errors(), [])
+
     def test_settings_group_members_are_a_list_with_add_and_remove(self):
         """A group is one line (its name, its members, Edit, ×); Edit opens its members, one row per login with × on
         it, and the box under them adds by Enter: a paste with commas or spaces adds several, a login already there or

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.135.0 · 2026-10-09
 
 ### A finished review is one line on its card; What it did opens its steps in a panel
 - **Changed** After a review, its card keeps one line: "✓ Reviewed in 6 min · 6 steps · 61 actions". The six step

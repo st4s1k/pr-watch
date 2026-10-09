@@ -57,6 +57,12 @@ def python_files():
     return [path for path in sources() if path.endswith(".py")]
 
 
+def app_code():
+    """The Python the app runs: python_files() but a plugin's own tests (bin/<plugin>/tests/), left out as tests/ is.
+    Their expected ["gh", …] words start no gh."""
+    return [path for path in python_files() if "/tests/" not in path]
+
+
 def styles():
     """{path: CSS text}: every style sheet and every page's <style>, but the tokens."""
     found = {}
@@ -85,8 +91,8 @@ def measure():
     served = pages.page("index.html", {}, "PR Watch")   # all of it: markup a component takes over moves, never adds
     return {
         "lines": big,
-        "gh_runs": sum(len(GH_RUN.findall(read(path))) for path in python_files()),
-        "clock_reads": sum(len(CLOCK.findall(read(path))) for path in python_files()),
+        "gh_runs": sum(len(GH_RUN.findall(read(path))) for path in app_code()),
+        "clock_reads": sum(len(CLOCK.findall(read(path))) for path in app_code()),
         "css_colours": sum(colours(css) for css in styles().values()),
         "dashboard_bytes": len(served.encode()),
     }
@@ -130,6 +136,16 @@ class Ratchet(unittest.TestCase):
         self.assertLessEqual(self.now["dashboard_bytes"], self.kept["dashboard_bytes"],
                              "the page's always-loaded JS, CSS and markup grew: load the new part only when it is used, or say why in "
                              "DECISIONS.md and --raise dashboard_bytes")
+
+
+class Counted(unittest.TestCase):
+    """The gh and clock counts leave a plugin's own tests out and keep its code (DECISIONS, "Guard tests")."""
+
+    def test_a_plugin_s_tests_are_left_out_and_its_code_is_kept(self):
+        self.assertIn("bin/guard/tests/test_shell.py", python_files())
+        self.assertNotIn("bin/guard/tests/test_shell.py", app_code())
+        self.assertIn("bin/guard/shell.py", app_code())
+        self.assertIn("bin/core/github.py", app_code())
 
 
 class Components(unittest.TestCase):

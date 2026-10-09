@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' flow sits in one row
+- **Fixed** My PRs' flow fits in one row again in a window about 600 px wide. Before, its words wrapped onto 2 or 3
+  lines, the switches sat at uneven heights and the lines between them were short stubs.
+- **Changed** The flow now has four equal columns, each a switch with its name under it, on one line. A line joins
+  each switch to the next one: green when both are on, dashed grey otherwise.
+- **Changed** The words under the names are gone. Point at a name, or move to it with Tab, to read what the step
+  does.
+- **Changed** Narrower than 560 px, the flow still shows one step per row, now with names only.
+
 ## v1.134.1 · 2026-10-09
 
 ### A full review can no longer open a page in your browser

@@ -1855,6 +1855,72 @@ class Components(unittest.TestCase):
                          "a click on the row's ? does not flip the row")
         self.assertEqual(page.errors() + panel.errors(), [])
 
+    def test_my_prs_flow_sits_in_one_row_each_name_under_its_switch_its_words_on_hover(self):
+        """Item: "My PRs' flow sits in one row: the switches joined end to end, each name centred under its switch, its
+        words on hover" (specs/mineflow-stepper-accepted.png). At 600 and 900 px: four equal columns, each the switch
+        on top and its name centred under it, one line, no words under it; the switches level; the line between two
+        runs from one switch's edge to the next one's, at their middle. Under 560 px one step per row, its name after
+        its switch, the lines vertical. A name's hover and keyboard focus show its "?" words."""
+        page = self.page("/gallery?only=mineflow", "document.querySelectorAll('.gstate .mineflow').length > 0")
+        frame = "document.querySelector('.gstate .mineflow-frame')"   # Review, Fix and Push on
+        layout = ("(f => { const r = e => e.getBoundingClientRect(), steps = [...f.querySelectorAll('.flowstep')];"
+                  " const lines = b => { const range = document.createRange(); range.selectNodeContents(b);"
+                  " return range.getClientRects().length; };"
+                  " return {width: r(f.querySelector('.mineflow')).width, steps: steps.map(s => {"
+                  " const t = r(s.querySelector('.track')), b = s.querySelector('b'), n = r(b);"
+                  " return {left: r(s).left, top: r(s).top, width: r(s).width, text: s.textContent.trim(), name: b.textContent,"
+                  " lines: lines(b), track: [t.left, t.right, (t.top + t.bottom) / 2],"
+                  " name_at: [n.left, (n.left + n.right) / 2, n.top]}; }),"
+                  " links: [...f.querySelectorAll('.flowlink')].map(l => (x => [x.left, x.right, (x.top + x.bottom) / 2,"
+                  f" x.height > x.width])(r(l)))}}; }})({frame})")
+
+        def measure(width):
+            page.js(f"(f => {{ f.style.padding = '0'; f.style.width = f.parentElement.style.width = '{width}px'; }})({frame}); 0")
+            return page.js(layout)
+
+        names = ["Review", "Fix", "Push", "Merge"]
+        for width in (600, 900):
+            with self.subTest(width=width):
+                flow = measure(width)
+                steps, links = flow["steps"], flow["links"]
+                self.assertEqual(round(flow["width"]), width)
+                self.assertEqual([[s["name"], s["text"], s["lines"]] for s in steps], [[n, n, 1] for n in names],
+                                 "each name on one line, no words under it")
+                self.assertLess(max(s["width"] for s in steps) - min(s["width"] for s in steps), 1, "four equal columns")
+                middles = [s["track"][2] for s in steps]
+                self.assertLess(max(middles) - min(middles), 1, "the switches on one level")
+                for s in steps:
+                    self.assertLess(abs(s["name_at"][1] - (s["track"][0] + s["track"][1]) / 2), 1,
+                                    f"{s['name']} centred under its switch")
+                    self.assertGreater(s["name_at"][2], s["track"][2], f"{s['name']} under its switch")
+                self.assertEqual(len(links), 3)
+                for at, (left, right, middle, tall) in enumerate(links):
+                    self.assertFalse(tall)
+                    self.assertTrue(0 <= left - steps[at]["track"][1] <= 14, f"line {at + 1} starts by its left switch")
+                    self.assertTrue(0 <= steps[at + 1]["track"][0] - right <= 14, f"line {at + 1} ends by its right switch")
+                    self.assertLess(abs(middle - steps[at]["track"][2]), 1, f"line {at + 1} at the switches' middle")
+
+        flow = measure(500)
+        steps, links = flow["steps"], flow["links"]
+        self.assertEqual([[s["name"], s["text"], s["lines"]] for s in steps], [[n, n, 1] for n in names])
+        self.assertLess(max(s["left"] for s in steps) - min(s["left"] for s in steps), 1, "one step per row, under each other")
+        tops = [s["top"] for s in steps]
+        self.assertTrue(all(a < b for a, b in zip(tops, tops[1:])), tops)
+        self.assertTrue(all(s["name_at"][0] > s["track"][1] for s in steps), "each name after its switch")
+        self.assertTrue(all(tall for *_, tall in links), "the lines between them vertical")
+
+        tip = "(t => [!!t && !t.hidden, t ? t.textContent : ''])(document.getElementById('swtip'))"
+        review, fix = (f"{frame}.querySelectorAll('.flowstep b')[{at}]" for at in (0, 1))
+        words = page.js("switchHelp.text('mine_review')")
+        self.assertTrue(words)
+        page.js(f"{review}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
+        self.assertEqual(page.js(tip), [True, words], "hover on Review's name shows its words")
+        page.js(f"{review}.dispatchEvent(new MouseEvent('mouseout', {{bubbles: true, relatedTarget: document.body}})); 0")
+        self.assertFalse(page.js(tip)[0], "leaving hides them")
+        page.js(f"{fix}.focus(); 0")
+        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('auto_fix')")], "keyboard focus on Fix's name shows its words")
+        self.assertEqual(page.errors(), [])
+
     def test_healths_check_again_says_it_is_checking_then_what_came_of_it(self):
         """Item: "I press check, get no visual feedback". Pressed, Check again reads "Checking…" with a spinner and
         the rows dim; the answer is said next to the heading: nothing changed (moved words are no change), or the

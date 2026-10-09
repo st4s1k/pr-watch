@@ -1,10 +1,12 @@
 /* My PRs' header (ui/mineflow/mineflow.js and the page's renderMine), inside the band's surface (ui/minerow/): the
    title and its count on one line, never wrapped, larger than a band's, with Rebase all behind after them and
    Auto-rebase, its words then its switch, at the right end; the summary line under it, what needs you in bold; then
-   the flow across the surface under a faint line, each step a slim switch (28 x 16) with its name and words under it,
-   the line between two lit ones glowing green, else dashed grey; narrower than 560 px (a phone, the gallery) one step
-   per row, the lines vertical: a container query on the flow's place, so a narrow column stacks it too (Safari 16.0
-   has them). Look A's values: mockups/redesign-rows, extra.css: .mh, .sh.big, .msub, .flow, .node, .nl, .link.
+   the flow across the surface under a faint line: four equal columns, each a slim switch (28 x 16) with its name
+   centred under it, one line, the line between two switches from edge to edge (10 px off each), glowing green
+   between two lit ones, else dashed grey; narrower than 560 px (a phone, the gallery) one step per row, its name
+   after its switch, the lines vertical: a container query on the flow's place, so a narrow column stacks it too
+   (Safari 16.0 has them). Look A's values: mockups/redesign-rows, extra.css: .mh, .sh.big, .msub; the flow's:
+   mockups/flowfix2, extra.css: .ff-step-row, .ff-step (specs/mineflow-stepper-accepted.png).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.mine > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-s) 14px; margin: 0;
@@ -18,26 +20,30 @@
   .band.mine > .rbsum { padding: 0 var(--pad); }
 
   [data-mineflow], .mineflow-frame { container-type: inline-size; }
-  .mineflow { display: flex; align-items: center; margin: 0; padding: 14px var(--pad) 16px; border-top: 1px solid var(--hair); }
-  .flowstep { flex: 0 1 auto; gap: 9px; }              /* its size and glow: common.css's .switch; narrow: words wrap */
+  .mineflow { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 16px 8px;
+    border-top: 1px solid var(--hair); }
+  .flowstep { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .flowstep .switch { flex-direction: column; gap: 9px; }   /* its size and glow: common.css's .switch */
+  .flowstep .switch input { top: 0; left: calc(50% - 14px); }   /* over the track, centred above its name */
   .flowstep.locked .track { opacity: .45; }
   .flowstep.locked input:checked + .track { box-shadow: var(--track-ring); }   /* on but locked: no glow */
   .flowstep.locked input { cursor: not-allowed; }
-  .flowwords { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-  .flowwords b { font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap; }
-  .flowstep:not(.on) .flowwords b { color: var(--muted); }
-  .flowwords small { font-size: 12px; font-weight: 400; color: var(--muted); }
-  .mineflow .flowwords .swhelp { display: inline; width: auto; height: auto; margin: 0; border-radius: 0;
-    background: none; font-size: 13.5px; line-height: 1.25; cursor: help; }
-  .flowlink { flex: 1 1 28px; min-width: 12px; height: 2px; margin: 0 10px; border-radius: 1px;
+  .mineflow .flowstep .swhelp { display: inline; width: auto; height: auto; margin: 0; border-radius: 0; background: none;
+    font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--title); white-space: nowrap; cursor: help; }
+  .mineflow .flowstep:not(.on) .swhelp { color: var(--muted); }
+  .mineflow .flowstep .swhelp:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .flowlink { position: absolute; top: 7px; left: calc(50% + 24px); right: calc(-50% + 24px); height: 2px;
     background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 9px); }
   .flowlink.on { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 70%, var(--panel)), var(--green));
     box-shadow: 0 0 8px color-mix(in srgb, var(--green) 50%, transparent); }
   .mineflow-frame { padding: var(--space-s) var(--space-m); }
 
   @container (max-width: 560px) {
-    .mineflow { flex-direction: column; align-items: flex-start; }
-    .flowlink { flex: none; width: 2px; min-width: 0; height: 14px; margin: 4px 0 4px 13px;
+    .mineflow { grid-auto-flow: row; justify-items: start; row-gap: 22px; padding: 14px var(--pad) 16px; }
+    .flowstep { align-items: flex-start; }
+    .flowstep .switch { flex-direction: row; }
+    .flowstep .switch input { top: auto; left: 0; }
+    .flowlink { top: calc(100% + 4px); left: 13px; right: auto; width: 2px; height: 14px;
       background: repeating-linear-gradient(180deg, var(--line) 0 4px, transparent 4px 7px); }
   }
 }

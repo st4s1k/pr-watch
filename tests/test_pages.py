@@ -1209,9 +1209,9 @@ class Pages(unittest.TestCase):
         box.install()
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!$('mineReview')")
-        self.assertEqual(page.js("[$('mineReview').checked, $('mineReviewSw').parentElement.className,"
+        self.assertEqual(page.js("[$('mineReview').checked, $('mineReviewSw').parentElement === document.querySelector('.flowstep'),"
                                  " $('mineReviewSw').previousElementSibling, $('mineReviewSw').textContent.trim()]"),
-                         [True, "mineflow", None, "Revieweach push, privately"], "on by default, the flow's first step")
+                         [True, True, None, "Review"], "on by default, the flow's first step, its name only")
         page.click("#mineReviewSw .track")
         mine = lambda: (json.loads(box.read("config.json")).get("auto_review") or {}).get("mine")
         self.assertEqual(box.wait_for(lambda: mine() == {"on": False} and mine()), {"on": False},
@@ -1233,9 +1233,10 @@ class Pages(unittest.TestCase):
     def test_my_prs_flow_review_fix_push_merge_in_order_push_waits_for_fix_and_merge_saves_at_once(self):
         """Item: "My PRs' switches as one flow: Review, Fix, Push, Merge, with Auto-rebase by the title". The title
         and its count on one line, never wrapped, Auto-rebase at its right end; under the summary the flow's four
-        steps in order, each with its words; Push greyed and locked while Fix is off, Merge never locked by Push; the
-        line between two lit steps glows; Merge (off by default) saves auto_merge.on at once, logged as the switch, and
-        a card of yours says what it waits for; at phone width each step has a row of its own."""
+        steps in order, each its name only (its words on hover); Push greyed and locked while Fix is off, Merge never
+        locked by Push; the line between two lit steps glows; Merge (off by default) saves auto_merge.on at once,
+        logged as the switch, and a card of yours says what it waits for; at phone width each step has a row of its
+        own."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1256,13 +1257,13 @@ class Pages(unittest.TestCase):
                          "one surface (look A, mockups/redesign-rows): the flow under a faint line, no box of its own;"
                          " Auto-rebase's words, then its switch; the title larger than a band's")
         steps = ("[...document.querySelectorAll('.mineflow .flowstep')].map(s => [s.querySelector('b').textContent,"
-                 " s.querySelector('small').textContent, s.querySelector('input').checked, s.querySelector('input').disabled,"
+                 " s.textContent.trim(), s.querySelector('input').checked, s.querySelector('input').disabled,"
                  " s.querySelector('.swhelp').dataset.help])")
-        self.assertEqual(page.js(steps), [["Review", "each push, privately", True, False, "mine_review"],
-                                          ["Fix", "your session fixes", False, False, "auto_fix"],
-                                          ["Push", "once all is settled", True, True, "auto_push"],
-                                          ["Merge", "approved and green", False, False, "auto_merge"]],
-                         "Push on by default but locked while Fix is off; Merge off by default, never locked by Push")
+        self.assertEqual(page.js(steps), [["Review", "Review", True, False, "mine_review"],
+                                          ["Fix", "Fix", False, False, "auto_fix"],
+                                          ["Push", "Push", True, True, "auto_push"],
+                                          ["Merge", "Merge", False, False, "auto_merge"]],
+                         "names only; Push on by default but locked while Fix is off; Merge off by default, never locked by Push")
         links = "[...document.querySelectorAll('.mineflow .flowlink')].map(l => l.classList.contains('on'))"
         self.assertEqual(page.js(links), [False, False, False])
         self.assertEqual(page.js("document.querySelector('[data-switch=auto-push]').closest('.switch').title"),

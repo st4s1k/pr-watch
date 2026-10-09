@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.142.6 · 2026-10-09
 
 ### Fixed a failing test of the app's plugged-in features
 - **Fixed** Nothing changes for you, only a test. `test_the_errors_feature_is_plugged_in` failed since `v1.125.0`

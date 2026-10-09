@@ -1,7 +1,9 @@
-"""My tickets on the dashboard (bin/tickets/: the read of Jira and the tab's words): its two addresses, with what is on
-each ticket now from the dashboard's side. Your PR that names the ticket's key, in its branch or its title (the cards
-the check read, bin/cardread.py; the keys as bin/ticketkey.py finds them), the lowest number first; else a Claude
-session of yours on it, whose branch or name names the key (bin/devsession.py). A PR comes before a session."""
+"""My tickets on the dashboard (bin/tickets/: the read of Jira and the tab's words): its two addresses, with who is on
+each ticket from the dashboard's side, {key: {kind: what}} (bin/tickets/who.py picks what the row says). Your PR that
+names the ticket's key, in its branch or its title (the cards the check read, bin/cardread.py; the keys as
+bin/ticketkey.py finds them), the lowest number first; a Claude session of yours whose branch or name names the key
+(bin/devsession.py); your WORK.md for it in the tickets folder (bin/ticketlabels.py: the folder named after the key);
+a teammate's open PR whose title names it."""
 import os
 import sys
 
@@ -12,6 +14,7 @@ import devsession  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import ticketkey  # noqa: E402
+import ticketlabels  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 
@@ -20,15 +23,31 @@ def named(where, *texts):
     return [key for text in texts for key in ticketkey.keys(where, text)]
 
 
+def from_cards(config, listed, fact):
+    """{key: fact(repo name, pr)} of the open PRs the cards hold in each repo's `listed` list ("mine": yours, "prs":
+    your teammates'), by the keys their branch or title names, the lowest number first."""
+    found = {}
+    for name, repo in sorted(cardread.load(config)["repos"].items()):
+        for pr in sorted(repo.get(listed) or [], key=lambda one: one.get("number") or 0):
+            for key in named("branch", pr.get("branch")) + named("title", pr.get("title")):
+                found.setdefault(key, fact(name, pr))
+    return found
+
+
 def prs(config):
     """{key: {"pr": {repo, number}}} of your open PRs the cards hold."""
-    found = {}
-    cards = cardread.load(config)["repos"]
-    for name, repo in sorted(cards.items()):
-        for pr in sorted(repo.get("mine") or [], key=lambda one: one.get("number") or 0):
-            for key in named("branch", pr.get("branch")) + named("title", pr.get("title")):
-                found.setdefault(key, {"pr": {"repo": name, "number": pr["number"]}})
-    return found
+    return from_cards(config, "mine", lambda name, pr: {"pr": {"repo": name, "number": pr["number"]}})
+
+
+def teammates(config):
+    """{key: {"teammate": {repo, number, author}}} of your teammates' open PRs the cards hold."""
+    return from_cards(config, "prs", lambda name, pr: {"teammate": {
+        "repo": name, "number": pr["number"], "author": pr.get("authorName") or pr.get("author") or "a teammate"}})
+
+
+def works(config):
+    """{key: {"work": key}} of each ticket folder with a WORK.md in your tickets folder (tickets_dir)."""
+    return {key: {"work": key} for key in ticketlabels.index(config.get("tickets_dir"))["tickets"]}
 
 
 def sessions(config, found=None, look=None):
@@ -42,12 +61,16 @@ def sessions(config, found=None, look=None):
 
 
 def on(config):
-    """What is on each ticket: your PR, else your session. A session list that does not read leaves the PRs."""
+    """Who is on each ticket: {key: {kind: what}}. A session list that does not read leaves the rest."""
     try:
         listed = sessions(config)
     except Exception:                                     # Claude Code's list mid-write: the next read has it
         listed = {}
-    return dict(listed, **prs(config))
+    found = {}
+    for part in (prs(config), listed, works(config), teammates(config)):
+        for key, facts in part.items():
+            found.setdefault(key, {}).update(facts)
+    return found
 
 
 ROUTES = tickets.routes(prwatch.HOST, on)              # GET /api/tickets, POST /api/tickets/read

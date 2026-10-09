@@ -21,11 +21,14 @@ From the top:
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
 
 **My tickets** (`#my-tickets`) lists your Jira tickets that are not done, one line each: key, title, status, points,
-priority, and your PR or your Claude session on it. It takes both columns. Each active sprint has a heading, such as
-*"Sprint 42 · ends Wed 14 Oct · 9"*; the next sprints and the backlog fold under **Later**. A click on a line opens
-the ticket in Jira; *"PR #194 · on My PRs"* opens that PR's card. PR Watch reads Jira after a check, at most every 5
-minutes, and when you open the tab; it never writes to Jira. It needs the Jira login of Settings, **Jira &
-references**; without it the tab says *"Connect Jira to see your tickets."*
+priority, and who is on it. That is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder. It
+can also be a teammate's PR, or a branch on origin with the key. It takes both columns. Each active sprint has a
+heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*; the next sprints and the backlog fold under **Later**. A click on
+a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens that PR's card. PR Watch reads Jira after a check, at
+most every 5 minutes, and when you open the tab; it never writes to Jira. It needs the Jira login of Settings, **Jira &
+references**; without it the tab says *"Connect Jira to see your tickets."* The check after each read looks for branches
+with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>` says you are on a ticket, for the ticket board or any tool.
+PR Watch's own session on it then stops before its next step; `unclaim-ticket <KEY>` lets it go.
 
 ## Every part
 

@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -127,6 +128,19 @@ class MyTickets(unittest.TestCase):
         self.assertEqual([path for _, path, _, _ in StandIn.heard], ["/rest/api/3/field", "/rest/api/3/search/jql"])
         self.assertEqual(page.errors(), [])
 
+    def test_a_claim_says_so_in_dim_words_and_your_pr_stays_a_link(self):
+        claims = os.path.join(self.box.state, "tickets", "claims.json")
+        files.write_json(claims, {"API-8": {"by": "a terminal", "at": datetime.now(timezone.utc).strftime(clock.STAMP)}})
+        self.addCleanup(os.remove, claims)
+        page = self.page(self.url + "#my-tickets")
+        state = "(key => (s => [s.className, s.textContent.trim(), (s.querySelector('[title]') || {}).title || ''])" \
+                "(document.querySelector(`.tkrow[data-key=\"${key}\"] .pstate`)))"
+        claimed = page.js(f"{state}('API-8')")
+        self.assertEqual(claimed[:2], ["pstate m-idle dim", "You claimed it"])
+        self.assertTrue(claimed[2].endswith(" by a terminal"), claimed[2])
+        self.assertEqual(page.js(f"{state}('API-7')")[:2], ["pstate m-idle", "PR #199 · on My PRs"], "a link: not dim")
+        self.assertEqual(page.errors(), [])
+
     def test_a_phone_keeps_key_title_and_what_happens_now(self):
         page = self.page(self.url + "#my-tickets", width=390)
         self.assertEqual(page.js("(r => [...r.children].filter(c => getComputedStyle(c).display !== 'none')"
@@ -158,7 +172,8 @@ class MyTickets(unittest.TestCase):
 
 
 class WhatIsOnATicket(unittest.TestCase):
-    """dashboard/mytickets.py alone: your PR that names the key, else your session whose branch or name does."""
+    """dashboard/mytickets.py alone: your PR that names the key, your session whose branch or name does, your WORK.md
+    for it in the tickets folder, a teammate's PR whose title names it; all of them kept, the row picks."""
 
     def setUp(self):
         self.state = tempfile.mkdtemp(prefix="mytickets-")
@@ -181,6 +196,30 @@ class WhatIsOnATicket(unittest.TestCase):
                                                                    "API-10": {"session": "a session of yours"},
                                                                    "API-7": {"session": "API-7 fix"}},
                          "never one PR Watch started")
+
+    def test_your_work_md_and_a_teammates_pr_with_yours(self):
+        tickets = os.path.join(self.state, "notes")
+        for folder, work in (("api/API-1/API-1", True), ("api/API-1/API-3", False), ("web/WEB-2/WEB-4", True),
+                             ("api/notes", True)):
+            os.makedirs(os.path.join(tickets, folder))
+            if work:
+                files.write_text(os.path.join(tickets, folder, "WORK.md"), "# a ticket\n")
+        files.write_json(os.path.join(self.state, "dashboard-cards.json"), {"repos": {"api": {
+            "mine": [{"number": 199, "title": "API-7: mine", "branch": "x"}],
+            "prs": [{"number": 211, "title": "API-7 and API-9: theirs", "author": "alex", "authorName": "Alex Doe"},
+                    {"number": 205, "title": "API-9: the first", "author": "sam", "authorName": None}]}}})
+        config = {"state_dir": self.state, "tickets_dir": tickets}
+        self.assertEqual(mytickets.works(config), {"API-1": {"work": "API-1"}, "WEB-4": {"work": "WEB-4"}},
+                         "a folder named after a key, with a WORK.md")
+        self.assertEqual(mytickets.teammates(config),
+                         {"API-7": {"teammate": {"repo": "api", "number": 211, "author": "Alex Doe"}},
+                          "API-9": {"teammate": {"repo": "api", "number": 205, "author": "sam"}}}, "the lowest number first")
+        with unittest.mock.patch.object(mytickets, "sessions", return_value={"API-1": {"session": "api-1"}}):
+            found = mytickets.on(config)
+        self.assertEqual(found["API-7"], {"pr": {"repo": "api", "number": 199},
+                                          "teammate": {"repo": "api", "number": 211, "author": "Alex Doe"}})
+        self.assertEqual(found["API-1"], {"session": "api-1", "work": "API-1"}, "every kind kept: the row picks")
+        self.assertEqual(mytickets.works({"state_dir": self.state}), {}, "no tickets folder: none")
 
 
 if __name__ == "__main__":

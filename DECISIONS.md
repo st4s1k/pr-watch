@@ -1919,6 +1919,20 @@ shipped is in `CHANGELOG.md`.
   They put a guard hook in place of words for the limits. The maintainer, 2026-10-09: "I'll leave it up to you to
   improve and brainstorm about it".
 
+- **Nobody else on the ticket: PR Watch starts only on a ticket nobody is on, and your claim stops its session.**
+  Someone is on a ticket when your PR or a teammate's open PR names its key, or a Claude session of yours is on it.
+  So is a `WORK.md` of yours for it in the tickets folder, or a branch on origin with the key. A subtask's story
+  counts for its claim, session and `WORK.md`; a story's epic is no story. The row says the first of these ("You
+  claimed it", "Branch ABC-123-void on origin"); Start asks the same (`bin/tickets/who.py`, `api.taken`). The
+  branches are read at the first check after each Jira read, every watched repo's names by GraphQL.
+  `pr-watch-ctl.sh claim-ticket <KEY>` and `unclaim-ticket` are general commands, for the ticket board or any tool.
+  A claim is kept in `<state_dir>/tickets/claims.json` with who ran it; the first claim stays. On a claimed ticket,
+  the session's next `step` or `ask` keeps nothing and exits 3 with "Stop: …". The session stops there; its branch,
+  worktree and plan stay.
+  Why: a critic and a rival designer argued over the first draft of "Start on a ticket"
+  (specs/mytickets-design.png). They put a claim before any PR exists, so PR Watch never starts on a ticket someone
+  is on. The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+
 ## How we build
 
 - **pr-watch is built from its own session** (opened in this folder), never from a session in a service repo.

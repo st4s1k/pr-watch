@@ -78,15 +78,22 @@ def blocked_by(links: list) -> list:
 
 def row(issue: dict, site: str, ids: dict) -> dict:
     """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate), type,
-    priority, parent ({key, title} or None), points (or None), sprint (sprint()), blockedBy}."""
+    subtask (its type is a subtask's), priority, parent ({key, title} or None), points (or None), sprint (sprint()),
+    blockedBy}."""
     fields, key = issue.get("fields") or {}, issue["key"]
     status, parent = fields.get("status") or {}, fields.get("parent")
     return {"key": key, "title": fields.get("summary") or "", "url": f"{site}/browse/{key}",
             "status": status.get("name") or "", "category": category(fields),
             "type": (fields.get("issuetype") or {}).get("name") or "",
+            "subtask": bool((fields.get("issuetype") or {}).get("subtask")),
             "priority": (fields.get("priority") or {}).get("name") or "",
             "parent": {"key": parent.get("key") or "", "title": (parent.get("fields") or {}).get("summary") or ""}
             if parent else None,
             "points": points(fields, ids.get("points") or []),
             "sprint": sprint(fields.get(ids["sprint"])) if ids.get("sprint") else None,
             "blockedBy": blocked_by(fields.get("issuelinks") or [])}
+
+
+def story(row: dict) -> str | None:
+    """The key of a subtask's story (its parent), else None: a story's parent is its epic, no story."""
+    return (row.get("parent") or {}).get("key") or None if row.get("subtask") else None

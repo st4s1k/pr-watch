@@ -14,7 +14,7 @@ from kit import Kit  # noqa: E402
 from tickets import api, fields, search  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["answer", "ask", "register", "routes", "step", "work"]
+GIVES = ["answer", "ask", "claim", "register", "routes", "step", "taken", "unclaim", "work"]
 
 
 class Contract(unittest.TestCase):

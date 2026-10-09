@@ -114,7 +114,8 @@ SOURCES = [
         "kept": "The A to Z style guide, with its plain English entry and its words to avoid. The writing "
                 "guidelines on clear language, tone, structure and titles, which replaced \"Writing for GOV.UK\" in "
                 "2026. The rest of the guidance is not copied.",
-        "changes": "Converted from HTML to Markdown; menus and share links left out.",
+        "changes": "Converted from HTML to Markdown; menus and share links left out. The entry for PAYE agreements "
+                   "is taken out by hand after each fetch: the repo's word check refuses its name.",
     },
     {
         "folder": "microsoft",

@@ -12,12 +12,16 @@ export type FactsFile = {
   checks?: Record<string, Check[]>; reviews?: Record<string, Partial<Review>>; runs?: Record<string, Run[]>
   tests?: string[]; default_branch?: Record<string, string>; siblings?: string[]
   sessions_dir?: string; own_pid?: number; alive?: number[]; now_ms?: number; git?: Record<string, [string, string]>
+  exiting?: number[]                                  // processes stuck exiting: there for kill -0, not running
+  starts?: Record<string, string>                     // a pid's start as ps says it; else STARTED
   jira?: { issues?: Record<string, JiraIssue>; events?: Record<string, JiraEvent[]> } | null
 }
 
 export const ROOT = '/fixture'
 export const TICKETS = ROOT + '/tickets'
 export const CWD = '/work/acme-invoices'
+
+export const STARTED = 'Fri Oct  9 02:17:24 2026'           // when the fixture's processes started, as ps says it
 
 export class FakeFacts implements Facts {
   readonly f: FactsFile
@@ -80,7 +84,11 @@ export class FakeFacts implements Facts {
   async mtime() { return this.f.now_ms || 0 }
   async sessionsDir() { const d = this.f.sessions_dir || 'nowhere'; return d.startsWith('/') ? d : join(ROOT, d) }
   async ownPid() { return this.f.own_pid ?? -1 }
-  async alive(pid: number) { return (this.f.alive || []).includes(pid) }
+  async processes(pids: number[]) {
+    const { alive = [], exiting = [], starts = {} } = this.f
+    return new Map(pids.filter((p) => alive.includes(p) || exiting.includes(p))
+      .map((p) => [p, { start: starts[p] || STARTED, stat: exiting.includes(p) ? '?Es' : 'S+' }] as const))
+  }
   async nowMs() { return this.f.now_ms || 0 }
   async config() { return '' }
   async jiraSite() { return 'https://jira.example' }

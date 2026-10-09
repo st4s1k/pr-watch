@@ -1,0 +1,124 @@
+"""Model and effort per kind of session (bin/reviews/models.py): each kind's choice and its defaults (Opus, Sonnet for
+your private recheck; the old single keys as every kind's default), claude's flags, the words of a session's model,
+Settings' rules with what Claude Code's own is, and the kind of a pass as it starts, from what its caller knows (a
+short pass, your private review's kind, its latest pass, Review now). Plain functions. Seconds. Settings' Save and the
+change log, Activity and the Sessions sheet: tests/test_reviewmodels.py."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from reviews import api  # noqa: E402
+
+KINDS = ["full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel", "implementing"]
+
+
+def config(**review):
+    return {"auto_review": review}
+
+
+def listed(choices):
+    """Settings' pattern of a list's values, as bin/listrules.py one_of() makes it: the rules take it from their
+    caller."""
+    return "^(" + "|".join(value for value, _ in choices) + ")$"
+
+
+class Choice(unittest.TestCase):
+    def test_opus_everywhere_but_sonnet_for_your_private_recheck_with_claude_code_s_effort(self):
+        self.assertEqual({kind: api.model_of(config(), kind) for kind in KINDS},
+                         {kind: {"model": "sonnet" if kind == "mine_recheck" else "opus", "effort": "default"}
+                          for kind in KINDS})
+        self.assertEqual([kind for kind, _ in api.SESSION_KINDS], KINDS, "Settings' order")
+        self.assertEqual(api.KIND_LABELS["mine_recheck"], "Your private recheck")
+
+    def test_the_old_single_keys_are_every_kind_s_default_and_a_kind_s_own_value_wins(self):
+        old = config(model="sonnet", effort="high")
+        self.assertEqual({kind: api.model_of(old, kind) for kind in KINDS},
+                         {kind: {"model": "sonnet", "effort": "high"} for kind in KINDS})
+        mixed = config(model="sonnet", models={"full": {"model": "opus"}, "mine_recheck": {"effort": "low"}})
+        self.assertEqual(api.model_of(mixed, "full"), {"model": "opus", "effort": "default"})
+        self.assertEqual(api.model_of(mixed, "mine_recheck"), {"model": "sonnet", "effort": "low"})
+        self.assertEqual(api.model_of(config(model="", effort=""), "mine_recheck"),
+                         {"model": "sonnet", "effort": "default"}, "empty old keys: the built-in defaults")
+        self.assertEqual(api.model_defaults({"model": "opus", "effort": "low"})["mine_recheck"],
+                         {"model": "opus", "effort": "low"}, "what Settings shows where a kind is left empty")
+
+    def test_a_value_written_by_hand_that_is_no_choice_takes_the_default(self):
+        hand = config(model="gpt", models={"full": {"model": "Opus", "effort": "extreme"}, "conflict": "sonnet"})
+        self.assertEqual(api.model_of(hand, "full"), {"model": "opus", "effort": "default"})
+        self.assertEqual(api.model_of(hand, "conflict"), {"model": "opus", "effort": "default"})
+        self.assertEqual(api.model_of({}, "channel"), {"model": "opus", "effort": "default"}, "no auto_review at all")
+
+    def test_claude_gets_a_flag_only_for_a_model_or_effort_other_than_its_own(self):
+        self.assertEqual(api.model_flags({"model": "opus", "effort": "default"}), ["--model", "opus"])
+        self.assertEqual(api.model_flags({"model": "sonnet", "effort": "high"}),
+                         ["--model", "sonnet", "--effort", "high"])
+        self.assertEqual(api.model_flags({"model": "default", "effort": "default"}), [])
+        self.assertEqual(api.model_chosen(config(), "mine_recheck"),
+                         (["--model", "sonnet"], {"kind": "mine_recheck", "model": "sonnet", "effort": "default"}))
+
+    def test_a_session_s_model_in_words(self):
+        self.assertEqual([api.model_word(record) for record in (
+            {"model": "sonnet", "effort": "default"}, {"model": "opus", "effort": "xhigh"},
+            {"model": "default", "effort": "low"}, {})],
+            ["Sonnet", "Opus · extra high effort", "Claude Code's model · low effort", ""])
+
+    def test_the_kind_of_a_pass_as_it_starts(self):
+        """Its caller says what only the top knows: the short pass of its queue entry (bin/shortpass.py kind()), your
+        private review's kind (bin/selfrecheck.py kind()), its latest pass and whether you pressed Review now."""
+        read = {"head": "1", "passEndedAt": "2026-10-06T13:00:00Z"}
+        self.assertEqual([api.kind_of("conflict", "recheck", read, False), api.kind_of(None, "full", None, False),
+                          api.kind_of(None, "recheck", None, False), api.kind_of(None, "description", None, False),
+                          api.kind_of(None, None, None, False), api.kind_of(None, None, read, False),
+                          api.kind_of(None, None, read, True), api.kind_of(None, None, {"head": "1"}, False),
+                          api.kind_of(None, None, False, False)],
+                         ["conflict", "mine_first", "mine_recheck", "description", "full", "recheck", "full", "full",
+                          "full"],
+                         "someone else's PR: a recheck once a pass of this Mac read it to its end, unless you asked for"
+                         " a full one; the retry of a first pass stopped at its time limit is a full review still")
+
+
+class Rules(unittest.TestCase):
+    def test_each_kind_has_two_lists_its_row_s_label_and_the_trial_says_so(self):
+        rules = api.model_rules(listed)
+        self.assertEqual(sorted(rules), sorted(f"auto_review.models.{kind}.{field}" for kind in KINDS
+                                               for field in ("model", "effort")))
+        trial = rules["auto_review.models.mine_recheck.model"]
+        self.assertEqual((trial["label"], trial.get("trial"), trial["choices"], trial["rule"], trial["match"]),
+                         ("Your private recheck", True, [["opus", "Opus"], ["sonnet", "Sonnet"],
+                                                         ["default", "Default (Claude Code's)"]],
+                          "opus, sonnet or default", "^(opus|sonnet|default)$"))
+        self.assertNotIn("trial", rules["auto_review.models.full.model"])
+        self.assertEqual(rules["auto_review.models.full.effort"]["rule"], "default, low, medium, high, xhigh or max")
+
+    def test_each_default_choice_says_what_it_is_and_the_rules_stay(self):
+        named = api.model_rules(listed, {"model": "Opus 5.5", "effort": "high"})
+        plain = api.model_rules(listed)
+        self.assertEqual(named["auto_review.models.full.model"]["choices"],
+                         [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]])
+        self.assertEqual(named["auto_review.models.conflict.effort"]["choices"][0], ["default", "Default (high)"])
+        self.assertEqual(plain["auto_review.models.full.effort"]["choices"][0], ["default", "Default (Claude Code's)"])
+        self.assertEqual(api.model_rules(listed, {"model": "", "effort": "high"})["auto_review.models.full.model"]
+                         ["choices"][-1], ["default", "Default (Claude Code's)"], "none known: Claude Code's")
+        self.assertEqual({key: (rule["rule"], rule.get("label"), rule["match"]) for key, rule in named.items()},
+                         {key: (rule["rule"], rule.get("label"), rule["match"]) for key, rule in plain.items()},
+                         "only the words change: Save's rules and the rows' labels stay")
+
+    def test_save_keeps_each_kind_filled_in_and_checks_each_value(self):
+        checked = []
+        kept = api.clean_models({"model": "sonnet", "effort": "extreme", "models": {"conflict": {"model": "gpt"}}},
+                                lambda key, value: checked.append((key, value)))
+        self.assertEqual((kept["model"], kept["effort"]), ("sonnet", ""), "an old key that is no choice is dropped")
+        self.assertEqual(kept["models"]["conflict"], {"model": "gpt", "effort": "default"}, "Save's check refuses it")
+        self.assertIn(("auto_review.models.conflict.model", "gpt"), checked)
+        self.assertEqual(len(checked), 2 * len(KINDS), "each kind's two values")
+        read = api.models_as_read({"auto_review": {"model": "sonnet", "enabled": True}})["auto_review"]
+        self.assertEqual(read, {"enabled": True,
+                                "models": {kind: {"model": "sonnet", "effort": "default"} for kind in KINDS}},
+                         "as sessions read them: no old single keys")
+
+
+if __name__ == "__main__":
+    unittest.main()

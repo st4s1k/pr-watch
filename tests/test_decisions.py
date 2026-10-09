@@ -422,7 +422,7 @@ class WhatTheReviewDid(unittest.TestCase):
         each step was skipped, never a bare "skipped" (the maintainer: the lock said "reading the ticket" for a PR
         with no ticket, the finished one only "4 steps done, 2 skipped")."""
         import background
-        import reviewsteps
+        from reviews import api as reviews
         import ticketkey
         state, name = self.folder, "pr-watch-api-7"
         self.folder = os.path.join(state, "background", name)
@@ -430,11 +430,11 @@ class WhatTheReviewDid(unittest.TestCase):
         calls, starts = self.calls()
         starts = {3: starts[3], 4: starts[4], 6: starts[6]}            # no Ticket step, no Comments step
         session, status = self.pass_log(calls[:4] + calls[6:13] + calls[15:], {3: 4, 4: 9, 6: 11})
-        reviewsteps.begin(status, ticketkey.skips(ticketkey.find("readme-typo", "Fix a typo", "UTF-8 only")))
+        reviews.begin_status(status, ticketkey.skips(ticketkey.find("readme-typo", "Fix a typo", "UTF-8 only")))
         with open(status) as source:
             self.assertEqual(source.read(), "3 reading the code\n")
         none = "no ticket named in the branch, title or description"
-        self.assertEqual(reviewsteps.skipped(status), {2: {"short": "no ticket", "why": none}})
+        self.assertEqual(reviews.skipped_steps(status), {2: {"short": "no ticket", "why": none}})
         body = status_body(status, session)
         self.assertIn("### \U0001F7E1 reviewing: step 3 of 6, Code\n\n\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C\u2B1C "
                       "reading the code", body)
@@ -444,7 +444,7 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertEqual((card["step"], card["name"], card["detail"]), (3, "Code", "no ticket · reading the code"))
         with open(status, "w") as out:
             out.write("2 reading the description\n")                  # the session wrote 2 all the same
-        self.assertEqual(reviewsteps.read(status)[0], 3, "a skipped step is never the one it is on")
+        self.assertEqual(reviews.read_status(status)[0], 3, "a skipped step is never the one it is on")
         self.assertIn("reviewing: step 3 of 6, Code", status_body(status, session))
         with open(status, "w") as out:
             out.write("6 posting the verdict\n")
@@ -491,21 +491,20 @@ class WhatTheReviewDid(unittest.TestCase):
         """Item: when the review ends the list folds to one line, "Reviewed · 4 steps done, 2 skipped"; a skipped step
         says why (the pass's own reason in full, else what a step never entered means). --final keeps it for the card
         also with no lock to update ("-": a private review, a lock already off); a dry run keeps nothing."""
-        import passcard
-        import reviewsteps
+        from reviews import api as reviews
         import ticketkey
         calls, _ = self.calls()
         session, status = self.pass_log(calls[:4] + calls[6:13] + calls[15:], {3: 4, 4: 9, 6: 11})
-        reviewsteps.begin(status, ticketkey.skips(None))
+        reviews.begin_status(status, ticketkey.skips(None))
         with open(status, "w") as out:
             out.write("6 posting the verdict\n")
         status_body(status, session, final=True)
-        self.assertIsNone(passcard.reviewed(status), "a dry run keeps nothing")
+        self.assertIsNone(reviews.pass_reviewed(status), "a dry run keeps nothing")
         ended = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "--final",
                                 "github.com/acme/api", "7", "-", status, session], capture_output=True, text=True)
         self.assertEqual(ended.returncode, 0, ended.stderr)
         self.assertIn("no lock to update", ended.stdout)
-        done = passcard.reviewed(status)
+        done = reviews.pass_reviewed(status)
         self.assertEqual(done["title"], "4 steps done, 2 skipped")
         self.assertEqual([(step["name"], step["state"], step["why"]) for step in done["steps"]], [
             ("Lock", "done", None), ("Ticket", "skipped", "no ticket named in the branch, title or description"),
@@ -515,7 +514,7 @@ class WhatTheReviewDid(unittest.TestCase):
                          "the lock step's count too, from before the loop began")
         self.assertEqual(sum(row[3] for row in done["did"]), 15, "the rows add up to the pass's actions")
         self.assertTrue(done["did"] and all(len(row) == 5 for row in done["did"]),
-                        "every row with its kind, for What it did's panel (reviewactions.finished_did())")
+                        "every row with its kind, for What it did's panel (bin/reviews/actions.py finished_did())")
 
     def test_an_earlier_pass_in_the_same_session_is_not_counted(self):
         """A session a person opened may review one PR after another: step 1 begins after the last pass's end."""
@@ -629,6 +628,7 @@ class WhatTheReviewDid(unittest.TestCase):
     def test_a_call_the_why_hook_refused_never_ran_and_is_not_counted(self):
         """The session's hook (background.py why) refuses a description without a why; the session asks again with
         one. Only the call that ran is a row, and only it counts."""
+        from reviews import api as reviews
         calls = [("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"}),
                  ("Bash", {"command": "gh pr diff 7", "description": "Read the diff"}),
                  ("Bash", {"command": "gh pr diff 7", "description": "Read the diff — to see what changed"})]
@@ -636,7 +636,7 @@ class WhatTheReviewDid(unittest.TestCase):
         with open(session + ".jsonl", "a") as log:
             log.write(json.dumps({"type": "user", "message": {"content": [{
                 "type": "tool_result", "tool_use_id": "toolu_1", "is_error": True,
-                "content": f"PreToolUse:Bash hook error: [hook]: {prwatch.WHY_REFUSED}"}]}}) + "\n")
+                "content": f"PreToolUse:Bash hook error: [hook]: {reviews.WHY_REFUSED}"}]}}) + "\n")
         body = status_body(status, session, final=True)
         self.assertEqual(self.tables(body)["2. Ticket"], [("read the diff", "to see what changed", 1)])
         self.assertIn("<b>2. Ticket</b> · $\\color{green}{\\textsf{done, 1 action}}$", body)

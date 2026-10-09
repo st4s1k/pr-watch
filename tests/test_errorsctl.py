@@ -34,6 +34,7 @@ import background  # noqa: E402
 import errorsctl  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 
@@ -172,7 +173,7 @@ class Sessions(unittest.TestCase):
 
     def test_a_report_needs_no_why_in_its_description(self):
         call = {"tool_name": "Bash", "tool_input": {"command": self.REPORT, "description": "Report a problem"}}
-        self.assertEqual(background.why_refusal(call), "")
+        self.assertEqual(reviews.why_refusal(call), "")
 
     def test_each_review_s_prompt_says_report_as_its_list_spells_it(self):
         ctl = shlex.quote(os.path.join(APP, "pr-watch-ctl.sh"))

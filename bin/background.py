@@ -92,7 +92,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     leaves the queue with one line ("not started: Auto review is off for web since 17:43"). A PR asked for with Review
     now starts while it is Only when you ask (you asked for it), whichever rule or switch says it. The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
-            --name "review <repo> #<pr>" --permission-mode dontAsk [--model, --effort: its kind's, bin/reviewmodels.py]
+            --name "review <repo> #<pr>" --permission-mode dontAsk [--model, --effort: its kind's, bin/reviews/models.py]
             --allowedTools <the fixed list: gh, git,
             reading files, the skill, pr-watch's scripts, the skills' helpers, writing only in tickets_dir and the
             session's own folder, rm only there>
@@ -120,7 +120,7 @@ missing while sessions are left (revive_timer).
 State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the last
 start failed: "" for every PR, else per repo), claude-login.json (a good login check, kept 10 min: bin/health/login.py),
 and a folder per session for the files of its pass (the status file of review-status.py). Each start and end of a
-session, and why it ended, goes into <state_dir>/sessions.log (bin/sessionhistory.py: the Sessions sheet); each check
+session, and why it ended, goes into <state_dir>/sessions.log (bin/reviews/history.py: the Sessions sheet); each check
 looks for rogue sessions (bin/rogue.py). Actions go to actions.log: "web PR 77: background review started (tmux
 pr-watch-web-77)", "... finished; ...", "... stopped: ...", "... failed: ...", "... asked for from the dashboard"
 (Review now).
@@ -162,10 +162,8 @@ import localreview  # noqa: E402
 import minereview  # noqa: E402
 import newerreview  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-import passcard  # noqa: E402
 import passfolder  # noqa: E402
 import passfound  # noqa: E402
-import passloop  # noqa: E402
 from passnotes import tell  # noqa: E402  (what a turn said, told; other modules call it as background.tell)
 import pausepass  # noqa: E402
 import preparing  # noqa: E402
@@ -174,21 +172,21 @@ import queueplace  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
 import refusals  # noqa: E402
-import reviewmodels  # noqa: E402
 import reviewowes  # noqa: E402
 import reviewtools  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 import sessionenv  # noqa: E402
-import sessionhistory  # noqa: E402
-import sessionmemory  # noqa: E402
+import sessionjob  # noqa: E402
 import shortpass  # noqa: E402
 import startsoon  # noqa: E402
-import switchoff  # noqa: E402
 
+# moved into bin/reviews/, kept here for their many callers (background.home(config, …) and the like)
+home, load, session_name = reviews.home, reviews.load, reviews.session_name
 SOURCE = refusals.SOURCE                               # in the Errors panel
 PREFIX = health.TMUX_PREFIX                            # Claude Code's session list tells pr-watch's sessions by it
 TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
@@ -225,8 +223,6 @@ ask questions. This window closes {stay} minutes after the release."""
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "jarentry.py", "config.sh", "threadreply.py", "selfmark.py",
-             "localreview.py", "threadread.py", "settlefinding.py", "pr-watch-ctl.sh")   # pr-watch's own: no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -284,25 +280,6 @@ def minutes(config, key):
         return max(0, int(config["auto_review"].get(key)))
     except (TypeError, ValueError):
         return prwatch.AUTO_DEFAULTS[key]
-
-
-def session_name(repo_name, number):
-    return f"{PREFIX}{repo_name}-{int(number)}"
-
-
-# ---------- files ----------
-
-def home(config, *parts):
-    return os.path.join(config["state_dir"], "background", *parts)
-
-
-def load(path, default):
-    try:
-        with open(path) as source:
-            data = json.load(source)
-        return data if isinstance(data, type(default)) else default
-    except (OSError, ValueError):
-        return default
 
 
 def stamp(moment):
@@ -604,7 +581,7 @@ def own_copy(config, repo, entry, where, session):
     if repo.get("folder"):
         return None
     path = os.path.join(config["state_dir"], "checkouts", COPIES, f"{repo['name']}-{int(entry['pr'])}")
-    if path in held_copies(config):
+    if path in reviews.held_copies(config):
         path += f"-{session[:8]}"
     drop_copy(config, {"repo": repo["name"], "copy": path})   # its last pass's, if left: start() closes that window
     if not passfolder.make(where, repo, entry["pr"], path):
@@ -616,7 +593,8 @@ def own_copy(config, repo, entry, where, session):
 def sweep_copies(config, sessions):
     """Removes the passes' own folders no session record names (one left when its record was lost; an older
     version's in checkouts/.private)."""
-    named = {record.get("copy") for record in sessions.values() if isinstance(record, dict)} | held_copies(config)
+    named = {record.get("copy") for record in sessions.values() if isinstance(record, dict)} \
+        | reviews.held_copies(config)
     for kept in (COPIES, PRIVATE):
         folder = os.path.join(config["state_dir"], "checkouts", kept)
         for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
@@ -631,7 +609,7 @@ def drop_copy(config, record, reopened=False, kinds=(COPIES, PRIVATE)):
     path, folders = (record or {}).get("copy"), [os.path.join(config["state_dir"], "checkouts", kind) for kind in kinds]
     if not path or os.path.dirname(path) not in folders:
         return                                            # only a folder own_copy() made
-    if not reopened and path in held_copies(config):
+    if not reopened and path in reviews.held_copies(config):
         return
     clone = os.path.join(config["state_dir"], "checkouts", record["repo"])
     try:
@@ -705,33 +683,6 @@ def spelled(path):
     return [path] if quoted == path else [quoted, f'"{path}"']
 
 
-def why_refusal(call):
-    """Why a session's tool call is refused, "" when it may run: a Bash call whose description has no " — to <why>".
-    None needed where the table on the PR never shows the description: pr-watch's own scripts, the skills' helpers,
-    rm in its own folder, a post on GitHub and the setup lookups (fixed words, bookkeeping), and a helper agent's call
-    (the table shows the agent's own description)."""
-    if not isinstance(call, dict) or call.get("tool_name") != "Bash" or not isinstance(call.get("tool_input"), dict) \
-            or call.get("agent_id"):
-        return ""
-    command, said = str(call["tool_input"].get("command") or ""), str(call["tool_input"].get("description") or "")
-    try:
-        first = shlex.split(command)[0] if command.strip() else ""
-    except ValueError:                                    # an unclosed quote: Claude Code refuses it anyway
-        first = command.split()[0] if command.split() else ""
-    if first == "rm" or os.path.basename(first) in OWN_STEPS or "/skills/jira-ticket/" in first \
-            or prwatch.gh_writes(command) or re.match(r"\s*gh\s+(?:repo\s+view|auth)\b", command):
-        return ""
-    what, *why = prwatch.WHY.split(said.strip(), 1)
-    return "" if what.strip() and why and why[0].strip().lower() != "to" else prwatch.WHY_REFUSED
-
-
-def hook_settings(here):
-    """--settings for a session: its PreToolUse hook (`background.py why`, in `here`), for this session only: on Bash
-    (a why in each description) and on every edit (no change while a newer review of its PR runs: newerreview.py)."""
-    hook = {"type": "command", "command": shlex.quote(os.path.join(here, "background.py")) + " why"}
-    return json.dumps({"hooks": {"PreToolUse": [{"matcher": "|".join(("Bash",) + EDITS), "hooks": [hook]}]}})
-
-
 def pane_path(claude):
     """PATH inside the session: claude's and gh's folders first, then the watcher's, then the usual places."""
     folders = [os.path.dirname(claude), os.path.dirname(prwatch.gh_path())] + os.environ.get("PATH", "").split(":") \
@@ -758,8 +709,9 @@ def start(config, repo, entry, where, now, session=None):
     pass_kind = shortpass.module(entry)                   # a short pass (bin/shortpass.py): its own prompt and list
     here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
     kind = selfrecheck.kind(selfreview.read(config, repo["name"], number), entry)   # what a private pass reads
-    flags, choice = reviewmodels.chosen(config, reviewmodels.kind_of(entry, private and kind, not private and latest(
-        config, repo["name"], number)))                   # its kind's model and effort (Settings → Reviews)
+    flags, choice = reviews.model_chosen(config, reviews.kind_of(   # its kind's model and effort (Settings → Reviews)
+        shortpass.kind(entry), private and kind, not private and reviews.latest(config, repo["name"], number),
+        fullreview.pressed(entry)))
     prompt = pass_kind.prompt(config, repo, number, session, name, own, private, limit, stay, here) if pass_kind \
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) \
         + reviewowes.start_lines(config, repo["name"], number) if private \
@@ -770,7 +722,8 @@ def start(config, repo, entry, where, now, session=None):
     done = tmux("new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, pane_path(claude)),
                 claude, prompt, "--session-id", session,
                 "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
-                "--permission-mode", "dontAsk", "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
+                "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
+                "--allowedTools", *tools,
                 *(shortpass.launch_flags(pass_kind, spelled) if pass_kind
                   else selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()),
                 ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
@@ -849,14 +802,15 @@ def end_pass(config, record, why):
     if shortpass.kind(record):
         return ""
     if record.get("private"):                             # the loop of its steps only (self-start's)
-        passloop.stop(home(config, record["name"], "status"))
+        reviews.stop_pass(home(config, record["name"], "status"))
         return ""
     release_claims(config, record["session"])
     other = prwatch.live_claims(config).get((record["repo"], int(record["pr"])))
     if other:
         return f" (lock kept: session {str(other.get('session'))[:8]} reviews it)"
-    passloop.stop(home(config, record["name"], "status"))   # the same file for every pass on the PR: not before this;
-                                                          # start-pass's loop is detached: tmux going does not stop it
+    reviews.stop_pass(home(config, record["name"], "status"))   # the same file for every pass on the PR: not before
+                                                             # this; start-pass's loop is detached: tmux going does not
+                                                             # stop it
     repo = repo_of(config, record)
     if repo is None:
         return ""
@@ -1094,7 +1048,8 @@ def start_next(config, needs, now, skip=()):
                     record["copy"] = copy
                 sessions[record["name"]] = record
                 save_sessions(config, sessions)
-                sessionhistory.started(config, record, now)   # its PR's older window: "replaced by a newer review"
+                # its PR's older window, in sessions.log: "replaced by a newer review"
+                reviews.session_started(config, record, now, sessionjob.job_of(config, record))
                 keep_timer()
         except Exception as failure:                      # not logged in, tmux: no PR starts before the next cycle
             drop_copy(config, {"repo": repo["name"], "copy": copy})
@@ -1124,11 +1079,11 @@ def switched_off(config, repo, entry, now):
         return "its repo is no longer watched"
     on, why = active(config, asked=bool(entry.get("asked")))
     if not on:
-        return why + (switchoff.since(config, "auto_review.enabled") if why == "automatic review is off" else "")
+        return why + (reviews.off_since(config, "auto_review.enabled") if why == "automatic review is off" else "")
     if autotakes.off(config, repo, entry):                # its author's rules: a switch off decides
         return autotakes.reason(config, repo, entry)
     if minereview.stopped(config, entry):
-        return minereview.OFF + switchoff.since(config, minereview.KEY)
+        return minereview.OFF + reviews.off_since(config, minereview.KEY)
     if prwatch.off_state(config) or (
             not entry.get("asked") and not prwatch.working_hours(config, now.astimezone())["active"]):
         return None
@@ -1219,7 +1174,7 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
         (on, why), asks = active(config), active(config, asked=True)[0]   # off: what waits is dropped
         dropped = [entry for entry in entries if not on and not (asks and entry.get("asked"))]   # but a Review now while asks
         said += [(f"{entry.get('repo')} PR {entry.get('pr')}: background review not started: {why}"   # (a session you open follows)
-                  f"{switchoff.since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
+                  f"{reviews.off_since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
                  for entry in dropped]
         entries = [entry for entry in entries if entry not in dropped and entry.get("repo") in by_name   # your own PR's private review
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]] or entry.get("private")
@@ -1235,7 +1190,7 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
                     continue
                 if shortpass.kind(entry) and any(windows.get(name, shortpass.kind(entry)) != shortpass.kind(entry)
                                                  for name in (session_name(entry["repo"], entry["pr"]),
-                                                              reopened_name(entry["repo"], entry["pr"]))):
+                                                              reviews.reopened_name(entry["repo"], entry["pr"]))):
                     continue                              # another pass's window, open for questions: after it closes
                 quiet = prwatch.quiet_until(config, entry)
                 if quiet and quiet > now:                 # it waits for its author: a burst of events, one pass
@@ -1296,7 +1251,8 @@ def settle(config, sessions, now):
                            detail=f"{prwatch.one_line(failure, 200)}\n{traceback.format_exc()}",
                            fix_hint="Nothing to do when it passes; when it stays, send the support bundle.",
                            state_dir=config["state_dir"])
-    sessionmemory.sample(sessions)                        # each running pass's peak memory, for its end line
+    import rogue                                          # here, not at the top: it imports this module
+    reviews.sample_memory(sessions, rogue.windows)        # each running pass's peak memory, for its end line
     return said
 
 
@@ -1324,7 +1280,7 @@ def settle_one(config, sessions, name, now):
             if server:                                    # also a window whose Claude Code has ended
                 kill(name)
             refused(config, record)                       # also what it was asked while open for questions
-            sessionhistory.ended(config, record, sessionhistory.finished(config, record), now, why)
+            reviews.session_ended(config, record, sessionjob.finished(config, record), now, why)
             said += sessionend.ended(config, name, record, why, now, tag, noun(record), recheck_ended(config, record))
             drop_copy(config, record)
             del sessions[name]
@@ -1338,7 +1294,7 @@ def settle_one(config, sessions, name, now):
         refused(config, record)
         drop_copy(config, record)
         del sessions[name]
-        sessionhistory.ended(config, record, sessionhistory.died(how, server), now)
+        reviews.session_ended(config, record, reviews.died_words(how, server), now)
         died = DIED.format(tag=tag, what=what)
         failed(config, record, "error", died, f"tmux {name}{note}\n{screen}",
                f"{POSTED_NOTHING} {shortpass.module(record).AGAIN} Why it ended: in the details."
@@ -1359,7 +1315,7 @@ def settle_one(config, sessions, name, now):
         refused(config, record)
         drop_copy(config, record)
         del sessions[name]
-        sessionhistory.ended(config, record, "time limit", now, f"over its {record['limit']} min limit")
+        reviews.session_ended(config, record, "time limit", now, f"over its {record['limit']} min limit")
         startsoon.freed(config, queue=queue_of(record))   # its worker takes the next (not a session that died)
         repo = repo_of(config, record)
         again = repo is not None and not record.get("retried")   # once: a second stop there only notifies
@@ -1506,7 +1462,6 @@ def revive_timer(config):
 
 PAST_KEPT = 5
 PAST_KEYS = ("session", "name", "repo", "pr", "where", "copy", "private", "head", "queuedAt", "startedAt", "passEndedAt", "kind")
-REOPENED = "-reopened"
 
 
 class Nothing(RuntimeError):
@@ -1534,24 +1489,8 @@ def save_sessions(config, sessions):
     prwatch.write_json(home(config, "sessions.json"), sessions)
 
 
-def latest(config, repo_name, number):
-    """The PR's latest pass's session (past.json), or None."""
-    kept = load(home(config, "past.json"), {}).get(f"{repo_name}#{int(number)}") or []
-    return kept[-1] if kept and isinstance(kept[-1], dict) else None
-
-
-def reopened_name(repo_name, number):
-    return session_name(repo_name, number) + REOPENED
-
-
-def held_copies(config):
-    """The pass folders reopened sessions work in: no sweep or close of their pass removes them."""
-    return {record.get("copy") for record in load(home(config, "reopened.json"), {}).values()
-            if isinstance(record, dict) and record.get("copy")}
-
-
 def reopenable(config, record):
-    """Why `record` (latest()) cannot be opened again, "" when it can."""
+    """Why `record` (reviews.latest()) cannot be opened again, "" when it can."""
     if not record or not record.get("session"):
         return "no review session of this PR was recorded"
     if not health.transcript(record["session"]):
@@ -1580,14 +1519,14 @@ def remake_copy(config, record, repo):
 
 def reopen(config, repo_name, number, now=None, first=None):
     """Open terminal on a PR whose pass's window has closed: its latest session started again, `claude --resume
-    <id>` in its own folder, with the allowed list and the hook it had, in tmux reopened_name(). One already open of
-    that session is used as it is; one of an older session (a newer pass ran since) is closed once the latest can
-    start. Its record goes into reopened.json first (pending), so no start or sweep removes the folder it makes again;
-    a fetch for that folder holds no lock. first: its first message (what your session said, bin/threadreview.py: the
-    window answers your session). Returns the tmux name; raises Nothing saying why not."""
-    now, name = now or prwatch.clock(), reopened_name(repo_name, number)
+    <id>` in its own folder, with the allowed list and the hook it had, in tmux reviews.reopened_name(). One already
+    open of that session is used as it is; one of an older session (a newer pass ran since) is closed once the latest
+    can start. Its record goes into reopened.json first (pending), so no start or sweep removes the folder it makes
+    again; a fetch for that folder holds no lock. first: its first message (what your session said,
+    bin/threadreview.py: the window answers your session). Returns the tmux name; raises Nothing saying why not."""
+    now, name = now or prwatch.clock(), reviews.reopened_name(repo_name, number)
     path = home(config, "reopened.json")
-    record = latest(config, repo_name, number)
+    record = reviews.latest(config, repo_name, number)
     live = load(home(config, "sessions.json"), {}).get(session_name(repo_name, number))
     if isinstance(live, dict) and alive(session_name(repo_name, number)):
         raise Nothing("its review session runs now: Open terminal opens it")
@@ -1629,12 +1568,12 @@ def reopen(config, repo_name, number, now=None, first=None):
         own = home(config, record.get("name") or session_name(repo_name, number))
         os.makedirs(own, exist_ok=True)
         private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
-        flags, choice = reviewmodels.chosen(config, reviewmodels.ANSWERS if first else record.get("kind") or "full")
+        flags, choice = reviews.model_chosen(config, reviews.ANSWERING if first else record.get("kind") or "full")
         tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled)
         done = tmux("new-session", "-d", "-s", name, "-c", record["where"], *sessionenv.pairs(name, pane_path(claude)),
                     claude, *([first] if first else []), "--resume", record["session"], "--permission-mode", "dontAsk",
-                    "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
+                    "--settings", reviews.hook_settings(here), *flags, "--allowedTools", *tools,
                     *(selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
@@ -1651,7 +1590,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         records[name] = dict(fields, **choice, tmux=name, openedAt=stamp(now), lastInput=stamp(now),
                              **({"thread": True} if first else {}))
         prwatch.write_json(path, records)
-        sessionhistory.started(config, records[name], now, "reopened session")
+        reviews.session_started(config, records[name], now, "reopened session")
     sessionend.forget(config, repo_name, number)          # reopened: its card no longer says it ended
     with locked(home(config, "sessions.json")):
         keep_timer()                                      # it closes the reopened window in time
@@ -1669,7 +1608,7 @@ def close_reopened(config, name, why="End session"):
         record = records.pop(name, None)
         if record is not None:
             prwatch.write_json(path, records)
-            sessionhistory.ended(config, dict(record, tmux=name), why)   # under the lock: no check sees it halfway
+            reviews.session_ended(config, dict(record, tmux=name), why)   # under the lock: no check sees it halfway
     if record is None:
         return False
     kill(name)
@@ -1712,7 +1651,7 @@ def settle_reopened(config, now):
                 continue
             if not (why := sessionend.reopened_why(config, record, alive(name), stay, now)):
                 continue                                  # it stays
-            sessionhistory.ended(config, dict(record, tmux=name), why, now)
+            reviews.session_ended(config, dict(record, tmux=name), why, now)
             if server_of(name):
                 kill(name)
             del records[name]
@@ -1732,66 +1671,11 @@ def end_reopened(config, by):
         records = load(path, {})
         prwatch.write_json(path, {})
         for name, record in sorted(records.items()):
-            sessionhistory.ended(config, dict(record, tmux=name), f"End session from {by}")
+            reviews.session_ended(config, dict(record, tmux=name), f"End session from {by}")
     for name, record in sorted(records.items()):
         kill(name)
         drop_copy(config, record, reopened=True)
     return [f"{record.get('repo')} #{record.get('pr')}: reopened session closed" for record in records.values()]
-
-
-def session_at(config, name):
-    """The Claude Code session id of the review session in tmux `name` (sessions.json, else reopened.json), or None."""
-    for kept in ("sessions.json", "reopened.json"):
-        record = load(home(config, kept), {}).get(name)
-        if isinstance(record, dict) and record.get("session"):
-            return record["session"]
-    return None
-
-
-
-def reopened_of(config, repo_name, number):
-    """The reopened session of this PR that runs, or None."""
-    record = load(home(config, "reopened.json"), {}).get(reopened_name(repo_name, number))
-    return record if isinstance(record, dict) and alive(reopened_name(repo_name, number)) else None
-
-
-READ_GIT = {"log", "show", "diff", "status", "blame", "rev-parse", "ls-files", "ls-tree", "grep", "cat-file",
-            "range-diff", "merge-base", "describe", "shortlog", "rev-list", "name-rev", "reflog", "fetch", "help",
-            "version", "for-each-ref", "show-ref", "whatchanged", "diff-tree", "diff-files", "diff-index"}
-EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")   # the tools that change a file
-GH_READS, GH_READ_VERBS = {"auth", "search", "help", "version", "browse"}, {"view", "diff", "checks", "list", "status"}
-
-
-def changes(call):
-    """True for a tool call that changes something: Edit and Write, a gh call that posts or edits (gh api with
-    fields, gh pr review, comment, edit, …), a git command other than reading, rm, and pr-watch's own write steps
-    (watch-prs.py, review-status.py). Reading stays allowed."""
-    if not isinstance(call, dict):
-        return False
-    if call.get("tool_name") in EDITS:
-        return True
-    if call.get("tool_name") != "Bash" or not isinstance(call.get("tool_input"), dict):
-        return False
-    command = str(call["tool_input"].get("command") or "")
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
-    if not words:
-        return False
-    first = os.path.basename(words[0])
-    if first in ("rm", "watch-prs.py", "review-status.py", "mv", "cp", "tee", "touch", "mkdir"):
-        return True
-    if first == "gh":                                     # gh api: only one that posts; gh pr review, comment, …
-        if words[1:2] == ["api"]:
-            return bool(prwatch.gh_writes(command) or re.search(r"--method[\s=]+(?:POST|PATCH|PUT|DELETE)\b", command, re.I))
-        return not (words[1:2] and words[1] in GH_READS or words[2:3] and words[2] in GH_READ_VERBS)
-    if first == "git":
-        rest = words[1:]
-        while rest and rest[0].startswith("-"):           # -C <folder>, -c <key=value>, --no-pager
-            rest = rest[2:] if rest[0] in ("-C", "-c") else rest[1:]
-        return bool(rest) and rest[0] not in READ_GIT
-    return False
 
 
 def note_of(record, head_now, pushes):
@@ -1816,13 +1700,13 @@ def end(config, repo_name, number, by="the dashboard"):
         sessions = load(path, {})
         record = sessions.pop(name, None)
         if record is None:
-            if close_reopened(config, reopened_name(repo_name, number), f"End session from {by}"):
+            if close_reopened(config, reviews.reopened_name(repo_name, number), f"End session from {by}"):
                 reviewowes.left(config, repo_name, number, by)   # what it owed your session then: not asked again
                 return True, f"{repo_name} #{number}: reopened session closed"
             return False, f"{repo_name} #{number}: no background session"
         kill(name)
         save_sessions(config, sessions)
-        sessionhistory.ended(config, record, f"{'End session' if record.get('passEndedAt') else 'Stop'} from {by}")
+        reviews.session_ended(config, record, f"{'End session' if record.get('passEndedAt') else 'Stop'} from {by}")
     reviewowes.left(config, repo_name, number, by)        # what it owed your session then: not asked again
     refused(config, record)
     drop_copy(config, record)
@@ -2099,8 +1983,8 @@ def start_now(config):
 # ---------- what the dashboard shows ----------
 
 def progress(config, name):
-    """passcard.progress() of the pass `name` runs."""
-    return passcard.progress(home(config, name, "status"))
+    """reviews.pass_progress() of the pass `name` runs."""
+    return reviews.pass_progress(home(config, name, "status"))
 
 
 def listing(config):
@@ -2130,9 +2014,9 @@ def listing(config):
                 "endsAt": None if done else pausepass.ends_stamp(record, config), **pausepass.listed(record),
                 **(sessionend.pass_closing(config, record) if done else {"closesAt": None}),   # owes: no time
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
-                "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
+                "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviews.model_word(record)} if "model" in record else {}),
                 "progress": None if done else progress(config, name),
-                **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status"), record)) else {}),
+                **({"reviewed": finished} if done and (finished := reviews.pass_reviewed(home(config, name, "status"), record)) else {}),
                 **({"begun": record["begun"]} if record.get("begun") and not done else {}),
                 **({"private": True} if record.get("private") else {}), **shortpass.taken(record)}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
@@ -2194,10 +2078,10 @@ def main():
     if args[0] == "why":                                  # Claude Code's hook: exit 2 refuses, stderr says why
         try:
             call = json.load(sys.stdin)
-            refused = why_refusal(call)
+            refused = reviews.why_refusal(call)
         except ValueError:
             call, refused = None, ""                      # never block a session on a call it cannot read
-        if not refused and changes(call) and os.environ.get("PR_WATCH_CONFIG"):
+        if not refused and reviews.call_changes(call) and os.environ.get("PR_WATCH_CONFIG"):
             try:                                          # the newer session wins: no change from an older one
                 config = prwatch.load()
                 refused = newerreview.refusal(config, call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"),

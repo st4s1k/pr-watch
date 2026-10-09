@@ -1,6 +1,6 @@
 """Claude Code's own model and effort in words (bin/claudedefaults.py), for Settings' "Default (Opus 5.5)" and
-"Default (high)" (bin/reviewmodels.py rules()): the env, else settings.json, else (the model) a background session's
-transcript, else none; a model's id in words. No sandbox: a temporary Claude Code folder (CLAUDE_CONFIG_DIR) and
+"Default (high)" (bin/reviews/models.py rules()): the env, else settings.json, else (the model) a background
+session's transcript, else none; a model's id in words. No sandbox: a temporary Claude Code folder (CLAUDE_CONFIG_DIR) and
 state folder, sessions.log written here."""
 import json
 import os

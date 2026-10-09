@@ -25,11 +25,11 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import passcard  # noqa: E402
 from filelock import locked  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
 import reviewowes  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -189,22 +189,22 @@ def past(config, reopened, repo_name, number, sessions):
     """A PR's latest review session once its window has closed (Open terminal reopens it): {at (its pass's end, or
     its start), startedAt, queuedAt (when its PR went in line, or None), head, session, open (reopened now), why
     (nothing to reopen: why, else None), ended ("session ended: nothing to answer" when it ended so, else None),
-    reviewed (its finished steps and when it ran: passcard.reviewed())}; None while its pass's window is open, or when
-    it never had a session."""
+    reviewed (its finished steps and when it ran: reviews.pass_reviewed())}; None while its pass's window is open, or
+    when it never had a session."""
     import background                                     # here, not at the top: background imports this module
     if sessions["sessions"].get(f"{repo_name}#{number}"):
         return None
-    record = background.latest(config, repo_name, number)
+    record = reviews.latest(config, repo_name, number)
     if not record:
         return None
     note = prwatch.read_state(notes_path(config), state_dir=config["state_dir"]).get(f"{repo_name}#{number}")
     ended = isinstance(note, dict) and bool(record.get("session")) and note.get("session") == record["session"]
     return {"at": record.get("passEndedAt") or record.get("startedAt"), "startedAt": record.get("startedAt"),
             "queuedAt": record.get("queuedAt"), "head": (record.get("head") or "")[:7] or None,
-            "session": record.get("session"), "open": background.reopened_name(repo_name, number) in reopened,
+            "session": record.get("session"), "open": reviews.reopened_name(repo_name, number) in reopened,
             "why": background.reopenable(config, record) or None, "ended": f"session ended: {NOTHING}" if ended else None,
-            "reviewed": passcard.reviewed(background.home(config, background.session_name(repo_name, number),
-                                                          "status"), record)}
+            "reviewed": reviews.pass_reviewed(reviews.home(config, reviews.session_name(repo_name, number), "status"),
+                                              record)}
 
 
 def now(config, repo_name, number):

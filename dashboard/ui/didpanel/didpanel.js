@@ -9,7 +9,7 @@
 // it. As tall as the window allows; on a phone the steps sit above the rows. Opened by a card's What it did
 // (cardSteps.bind()). The page's esc, when and span.
 const didPanel = (() => {
-  const BOOK = "bookkeeping";                           // bin/reviewactions.py BOOK: the app's own rows
+  const BOOK = "bookkeeping";                           // bin/reviews/actions.py BOOK: the app's rows
   const $ = id => document.getElementById(id);
   let deps = null, given = null, picked = 0, back = null;
   const shown = () => !!$("didPanel") && $("didPanel").classList.contains("open");

@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import claudedefaults  # noqa: E402
 import prwatch  # noqa: E402
-import reviewmodels  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 import setup  # noqa: E402
 
@@ -39,5 +39,5 @@ def answer(config):
     raw = prwatch.read_raw() if os.path.exists(path) and not broken else None
     return {"config": prwatch.hours_moved(raw), "broken": broken, "path": path, "home": os.path.expanduser("~"),
             "hasBackup": os.path.exists(path + ".bak"), "defaults": setup.page_defaults(raw),
-            "rules": dict(setup.RULES, **reviewmodels.rules(own(config))),
+            "rules": dict(setup.RULES, **reviews.model_rules(settings_api.one_of, own(config))),
             "rowRules": settings_api.ROW_RULES, "permissionRules": setup.rules(config), "errors": problems(raw)}

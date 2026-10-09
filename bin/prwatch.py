@@ -112,24 +112,10 @@ from settings.api import (ASKED, AT_ONCE_MOST, AT_ONCE_QUEUES, AUTO_DEFAULTS, DE
 import settings.api as settings_api  # noqa: E402
 import automerge.api as automerge_api, errors.api as errors_api, pulse.api as pulse_api, tickets.api as tickets_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
+import reviews.api as reviews_api  # noqa: E402
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
 
-# a command's description, "<what it does> — to <why>" (the pr-review skill; review-status.py reads the why from it)
-WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)
-WHY_ASKED = "to the description: what you want to know"         # background.py why: its refusal, and what
-WHY_REFUSED = f"Add ' — to <why>' {WHY_ASKED}"                    # review-status.py finds a refused call by
-GH_FIELDS = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
-
-
-def gh_writes(command):
-    """True for a gh api call that changes something on GitHub: fields without -X GET, and a GraphQL call only
-    when it is a mutation (a GraphQL read passes its query as a field too)."""
-    if not re.search(r"\bgh\s+api\b", command):
-        return False
-    if re.search(r"\bgh\s+api\s+graphql\b", command):
-        return "mutation" in command
-    return bool(GH_FIELDS.search(command)) and not re.search(r"(?:-X|--method)\s*GET\b", command)
 
 
 AT_ONCE_FILE = "at-once.json"                          # in the state folder: when a raise asks again (raise_quiet)
@@ -983,43 +969,6 @@ def open_prs(host, repo, fields, name=None, source="watcher", run=None):
 
 # ---------- what a review of ours is: a lock, a finding, or the old Stale-main guard's hold ----------
 
-def stop_status_loops(status):
-    """Stops the review-status.py loops that push this status file to a lock (never a --final), and waits until they
-    and a gh call each may have started are gone, so none can land over the finished body. A loop start-pass started
-    leads its own process group: the whole group goes. Returns how many loops there were."""
-    listed = outside(["ps", "-axo", "pid=,command="], timeout=20).stdout
-    pids = []
-    for line in listed.splitlines():
-        pid, _, command = line.strip().partition(" ")
-        if pid.isdigit() and "review-status.py" in command and f" {status} " in f"{command} " \
-                and "--final" not in command.split():
-            pids.append(int(pid))
-    groups = []
-    for pid in pids:
-        try:
-            if os.getpgid(pid) == pid:                    # its own group (start-pass): its gh call goes with it
-                os.killpg(pid, signal.SIGTERM)
-                groups.append(pid)
-            else:                                         # a loop a session started itself: that process only
-                os.kill(pid, signal.SIGTERM)
-        except OSError:
-            pass
-    end = time.time() + 5
-    while time.time() < end and any(_running(pid, pid in groups) for pid in pids):
-        time.sleep(0.05)
-    return len(pids)
-
-
-def _running(pid, group):
-    """True while the process (or, with `group`, any process of its group) is there and not a zombie."""
-    listed = outside(["ps", "-axo", "pid=,pgid=,stat="], timeout=20).stdout
-    for line in listed.splitlines():
-        found = line.split()
-        if len(found) == 3 and int(found[1 if group else 0]) == pid and not found[2].startswith("Z"):
-            return True
-    return False
-
-
 def standing_hold(reviews, me):
     """The old guard's request that blocks the PR now, or None. GitHub counts only a reviewer's latest decisive
     review (APPROVED, CHANGES_REQUESTED, DISMISSED): it blocks when it is one of the guard's requests."""
@@ -1335,8 +1284,7 @@ def config_changes(old, new, values=False):
     """The keys a save of config.json changes, compared as the watcher reads them (a default written out is no
     change; a repo by its own keys; a kind of review by the model and effort it runs with): "check_interval",
     "repos.web added". values: (key, old value, new value) each instead (None, None for a repo added or removed)."""
-    import reviewmodels                                 # it imports this module back: here, not at the top
-    (before, after), changes = (reviewmodels.as_read(expand(one)) for one in (old, new)), []
+    (before, after), changes = (reviews_api.models_as_read(expand(one)) for one in (old, new)), []
 
     def walk(one, two, path):
         for key in sorted(set(one) | set(two)):
@@ -1687,7 +1635,7 @@ def save_config(raw, backup=False, by=None):
     60 → 300, repos.web.auto_review: true → false (dashboard: Settings)"; by, else PR_WATCH_BY, else the script's
     name): the dashboard's Activity panel. Not to actions.log: a review session's Monitor wakes on each of its
     lines, and Recent lists them. A review switch turned off (automatic review, a repo's or My PRs' Auto review) also
-    takes the PRs it stops off the review queue (bin/switchoff.py)."""
+    takes the PRs it stops off the review queue (bin/reviews/switchoff.py, bin/autotakes.py rows())."""
     path = config_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     try:
@@ -1713,8 +1661,9 @@ def save_config(raw, backup=False, by=None):
         config, said = expand(raw), ", ".join(change_text(*one) for one in changed)
         said = said if len(said) <= 900 else said[:899] + "…"   # the line's end (who) stays: lines stop at 1000
         log_action(config["state_dir"], f"config changed: {said} ({by})", SETTINGS_LOG)
-        import switchoff                                # here: it imports this module
-        switchoff.drop(config, {key for key, before, after in changed if before is not False and after is False})
+        import autotakes                                # here: it imports this module
+        reviews_api.drop_switched_off(config, {key for key, before, after in changed
+                                               if before is not False and after is False}, autotakes.rows(config))
 
 
 def gh_path():

@@ -24,13 +24,13 @@ import reviewowes  # noqa: E402
 import rogue  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfreview  # noqa: E402
-import sessionhistory  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import sessionsheet  # noqa: E402
 import threadcarry  # noqa: E402
 import test_sessionend as sessionend_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 from thread import api as thread  # noqa: E402
 
-NAME, REOPENED = sessionend_tests.NAME, sessionend_tests.NAME + background.REOPENED
+NAME, REOPENED = sessionend_tests.NAME, sessionend_tests.NAME + reviews.REOPENED
 ASKED = "Agreed, fixed locally and staged: can you read it?"
 OVER = ("api PR 215: private review session ended: its 30 min open for questions are over "
         "(tmux pr-watch-api-215)")
@@ -149,7 +149,7 @@ class Owes(sessionend_tests.Finished):
         """The bug: at 12:00 its card said "review done · open for questions until 10:30" while it stayed for the
         answer it owed."""
         self.review("")
-        sessionhistory.started(self.config, self.sessions()[NAME], stamp(sessionend_tests.STARTED), "private review")
+        reviews.session_started(self.config, self.sessions()[NAME], stamp(sessionend_tests.STARTED), "private review")
         self.assertEqual(self.said(),
                          (("2026-10-04T10:30:00Z", False), ("open", "2026-10-04T10:30:00Z", False)),
                          "it owes nothing: its 30 min from its pass's end")
@@ -164,7 +164,7 @@ class Owes(sessionend_tests.Finished):
         self.review("")
         self.ask("2026-10-04T10:10:00Z")
         self.answer("2026-10-04T10:12:00Z")
-        sessionhistory.started(self.config, self.sessions()[NAME], stamp(sessionend_tests.STARTED), "private review")
+        reviews.session_started(self.config, self.sessions()[NAME], stamp(sessionend_tests.STARTED), "private review")
         self.assertEqual(self.said(), (("2026-10-04T10:40:00Z", False), ("open", "2026-10-04T10:40:00Z", False)))
         self.assertEqual(self.turn("2026-10-04T10:39:00Z"), [sessionend_tests.STAYS], "open until 10:40")
         self.assertEqual(self.turn("2026-10-04T10:40:00Z"), [OVER])
@@ -173,8 +173,8 @@ class Owes(sessionend_tests.Finished):
         self.review("")
         self.sessions({})                                 # its pass's window closed
         self.reopened(lastInput="2026-10-04T10:00:00Z")
-        sessionhistory.started(self.config, background.load(background.home(self.config, "reopened.json"), {})[REOPENED],
-                               stamp("2026-10-04T09:46:00Z"), "review answering your session")
+        reopened = background.load(background.home(self.config, "reopened.json"), {})[REOPENED]
+        reviews.session_started(self.config, reopened, stamp("2026-10-04T09:46:00Z"), "review answering your session")
         [row] = sessionsheet.rows_of(self.config, stamp("2026-10-04T10:05:00Z"), None)
         self.assertEqual((row["state"], row["until"], row["owes"]), ("open", "2026-10-04T10:30:00Z", False))
         self.ask()
@@ -225,7 +225,7 @@ class Reopens(unittest.TestCase):
 
     def reopen(self, config, repo_name, number, now=None, first=None):
         self.reopened.append(first)
-        return self.OWN + background.REOPENED
+        return self.OWN + reviews.REOPENED
 
     def turn(self, minutes):
         """The threads' turn `minutes` after the question, and the runs it started: the reopens so far."""

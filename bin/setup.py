@@ -53,7 +53,7 @@ import automerge.api as automerge, netpause.api as netpause  # noqa: E402,E401
 from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
 from core import jira as jira_core  # noqa: E402
-import reviewmodels  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import reviewsave  # noqa: E402
 from core import runlocks  # noqa: E402
 import settings.api as settings_api  # noqa: E402
@@ -418,16 +418,16 @@ def report(items):
 
 # Every field's rule, as the page checks it as you type and Save applies it: the settings' own (bin/settings/ FIELDS)
 # and the ones other parts keep: the answer kept for a PR sent to the front of a full queue (bin/busyfront.py), each
-# kind's model and effort (bin/reviewmodels.py), how Merge merges (bin/automerge/).
-RULES = {**settings_api.FIELDS, "auto_review.when_busy": busyfront.RULE, **reviewmodels.rules(),
+# kind's model and effort (bin/reviews/models.py), how Merge merges (bin/automerge/).
+RULES = {**settings_api.FIELDS, "auto_review.when_busy": busyfront.RULE, **reviews.model_rules(settings_api.one_of),
          "auto_merge.method": automerge.RULE}
 
 
 def page_defaults(raw):
-    """Every key's default as Settings shows it: prwatch's, each feature's block (the host's settings point), and each
-    kind's model and effort from the config's own auto_review (its old single keys: bin/reviewmodels.py defaults())."""
+    """Every key's default as Settings shows it: prwatch's, each feature's block (the host's settings point), and
+    each kind's model and effort from the config's auto_review (its old keys: bin/reviews/models.py defaults())."""
     return dict(prwatch.DEFAULTS, **prwatch.HOST.settings(), auto_review=dict(
-        prwatch.AUTO_DEFAULTS, models=reviewmodels.defaults((raw or {}).get("auto_review"))))
+        prwatch.AUTO_DEFAULTS, models=reviews.model_defaults((raw or {}).get("auto_review"))))
 
 
 def update_branch_problem(config):

@@ -121,7 +121,7 @@ A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
   - its head moved (a push);
   - someone other than the reviewer commented, replied or reviewed since the mark (an approval with no text is not
-    news: bin/passmark.py);
+    news: bin/reviews/passmark.py);
   - someone other than the reviewer resolved one of the reviewer's review threads since the mark
     ("lena resolved your comment on src/app.py"): the author overrules that finding.
 The default branch moving is not news: the repo's Stale main check makes the author update the branch, and that
@@ -137,7 +137,7 @@ older open PRs may be missing from it), and "# reviews <pr> <JSON>" for each PR 
 read of the same check takes them: bin/cardread.py); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (core.github.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older one may hold "main", read
-by nothing), "threads" {open: n, resolved: [ids]}, the reviewer's threads at it, and "silent" (bin/passmark.py).
+by nothing), "threads" {open: n, resolved: [ids]}, the reviewer's threads at it, and "silent" (bin/reviews/passmark.py).
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
 import json
@@ -157,12 +157,10 @@ import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
 import passfolder  # noqa: E402
-import passloop  # noqa: E402
-import passmark  # noqa: E402
 import passverdict  # noqa: E402
 import selfreview  # noqa: E402
 import reviewdecision  # noqa: E402
-import reviewsteps  # noqa: E402
+from reviews import api as passes  # noqa: E402  (the review passes: `reviews` here is a PR's reviews on GitHub)
 import selfstart  # noqa: E402
 import shortcommands  # noqa: E402
 from core import git  # noqa: E402
@@ -170,7 +168,6 @@ from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
 import triagenote  # noqa: E402
 import sidebyside  # noqa: E402
-from passloop import NO_LOCK, remove  # noqa: E402
 
 LOOK_AT_ONCE = 8                                       # PRs a look reads side by side: reviews, comments, threads
 
@@ -306,7 +303,7 @@ def check_with_count(config, repo, only=None):
                 del fresh[number]
             if gone:
                 save(path, fresh)
-    baselines, noted, reviewed = {}, {}, {}           # threads (resolved_since), silent reviews (passmark), reviews
+    baselines, noted, reviewed = {}, {}, {}           # threads (resolved_since), silent reviews (passes), reviews
 
     def reason_of(pr, seen):
         number = str(pr["number"])
@@ -315,7 +312,7 @@ def check_with_count(config, repo, only=None):
         if pr["headRefOid"] != seen["head"]:
             return f"pushed {seen['head'][:7]} -> {pr['headRefOid'][:7]}"
         reviews = reviewed[pr["number"]] = cardread.reviews_of(repo, number)
-        who = passmark.others_since(repo, number, seen, reviews, noted)
+        who = passes.others_since(prwatch.gh, repo, number, seen, reviews, noted)
         resolved = [] if who else resolved_since(repo, number, seen, reviews, baselines)
         if who:
             return f"new replies or reviews from {', '.join(who)}"
@@ -347,7 +344,7 @@ def check_with_count(config, repo, only=None):
             for number, (at, threads) in baselines.items():
                 if (fresh.get(number) or {}).get("at") == at:   # not marked again meanwhile
                     fresh[number].setdefault("threads", threads)
-            passmark.keep_silent(fresh, noted)
+            passes.keep_silent(fresh, noted)
             save(path, fresh)
     others = sum(1 for pr in prs if pr["author"]["login"] != repo["me"])
     mine = [(pr["number"], pr["headRefOid"], pr["additions"] + pr["deletions"], pr.get("baseRefName") or "-",
@@ -382,7 +379,7 @@ def mark(config, repo, number, head, ready=False, held=None, clean=False, verdic
     dashboard offers Approve while the PR's head is still this one. held: nothing outstanding, but the approval
     waits for the branch's update (why): the next pass compares the PR's own patches (start-pass). clean: nothing
     outstanding: after a rebase by the author the next pass compares them too. verdict: end-pass's; "none" at the
-    earlier mark's head keeps what that pass found (passmark.carried)."""
+    earlier mark's head keeps what that pass found (passes.carried_findings)."""
     path = prwatch.review_state_file(config, repo)
     try:                                              # read before the time is taken: a thread resolved in
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
@@ -391,7 +388,7 @@ def mark(config, repo, number, head, ready=False, held=None, clean=False, verdic
         threads_not_read(repo, number, failure)
     with locked(path):
         state = load(path)
-        state[str(number)] = dict(passmark.carried(state.get(str(number)), head, verdict), head=head,
+        state[str(number)] = dict(passes.carried_findings(state.get(str(number)), head, verdict), head=head,
                                   at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         if threads is not None:
             state[str(number)]["threads"] = threads
@@ -697,7 +694,7 @@ def start_pass(config, repo, number, session, whole=False):
         print(f"not started: {prwatch.one_line(failure)}; claim released{left}")
         return 1
     ticket = ticketkey.in_pr(config, pr)
-    status, running = passloop.begin(config, repo, number, session, marker, ticketkey.skips(ticket), {
+    status, running = passes.begin_pass(config, repo, number, session, marker, ticketkey.skips(ticket), {
         "session": session, "repo": repo["name"], "pr": number, "head": head})   # "2 reading the ticket"; no ticket: 3
     print(f"lock: {marker}")
     print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
@@ -705,7 +702,7 @@ def start_pass(config, repo, number, session, whole=False):
     footer = commentfooter.line(level, settings["auto_approve"],
                                 lambda: pr.get("baseRefName") == rebase.default_branch(prwatch.HOST, repo))
     print(f"comment footer: {footer}" if footer else "comment footer: none (this pass never approves: no last line)")
-    print(passloop.status_line(status))
+    print(passes.status_line(status))
     print(f"status loop: {running}")
     print(f"PR {number}: {pr.get('title')} by {(pr.get('author') or {}).get('login')} · {pr.get('url')}")
     print(f"head: {head} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
@@ -714,7 +711,7 @@ def start_pass(config, repo, number, session, whole=False):
     passfolder.say(config, repo, number, session, head)   # its files: the PR's, or not
     print(ticketkey.ticket_line(ticket, steps=True))
     held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
-    line = fullreview.LINE if whole else passmark.since_line(held, head)   # else the head reviewed: what came since
+    line = fullreview.LINE if whole else passes.since_line(held, head)   # else the head reviewed: what came since
     if not line and (held.get("held") or held.get("clean")) and held.get("head") and held["head"] != head:
         line = after_update(repo, pr, held)
     if line:
@@ -983,14 +980,14 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     if held and not [found for found in held if found.get("session") == session]:
         print(f"refused: {what} is claimed by {held[0].get('session')}, not {session}: nothing done")
         return REFUSED
-    status = passloop.status_path(config, repo["name"], number)
+    status = passes.status_path(config, repo["name"], number)
     saved = load(status + ".pass.json")
     saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
     refused = verdict_refused(config, repo, number, verdict, note)
     if refused:
         print(f"refused: --verdict {verdict} on {what}: {refused}. Nothing done")
         return VERDICT_REFUSED
-    refused = None if do_mark else passmark.no_mark_refused(verdict, note, status if saved else None)
+    refused = None if do_mark else passes.no_mark_refused(verdict, note, status if saved else None)
     if refused:
         print(f"refused: --no-mark on {what}: {refused}. A pass that ran to its end records its mark, also when it "
               "found nothing new; --no-mark is for an early stop only. Nothing done: run it again without --no-mark")
@@ -1007,7 +1004,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
         print(text)
     try:
         marker = saved.get("marker")
-        if marker == NO_LOCK:
+        if marker == passes.NO_LOCK:
             print("no lock to take off (a pass an older version started)")
             marker = None
         elif not marker:
@@ -1018,7 +1015,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             except Exception as failure:
                 left = {"review": None}
                 failed(f"lock not found: {prwatch.one_line(failure)}", "lock", lock_hint, "critical")
-        stopped = prwatch.stop_status_loops(status)
+        stopped = passes.stop_status_loops(status)
         print("status loop stopped" if stopped else "no status loop was running")
         if marker:                                        # end-pass run again: that lock is already off
             try:
@@ -1028,15 +1025,15 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     taken, marker = marker, None
             except Exception:
                 pass                                      # the steps below say what fails
-        session_dir = saved.get("sessionDir") or passloop.session_folder(session)
+        session_dir = saved.get("sessionDir") or passes.session_folder(session)
         if not marker and os.path.exists(status):         # no lock left (one already off): the card's steps only
-            print(passloop.keep_steps(repo, number, status, session_dir))
+            print(passes.keep_steps(repo, number, status, session_dir))
         try:
             if marker:
-                print(passloop.finish(repo, number, marker, status, session_dir))
+                print(passes.finish_pass(repo, number, marker, status, session_dir))
         except Exception as failure:
             failed(f"final status not pushed: {prwatch.one_line(failure)}", "status", STATUS_HINT, "warning")
-        remove(status, status + reviewsteps.SKIPPED)
+        passes.drop_status(status)
         if marker:
             try:
                 dismissed = prwatch.dismiss_reviews(repo, number, [{"id": marker}], LOCK_OFF)
@@ -1203,7 +1200,7 @@ def self_main(config, action, args):
     code, message = selfreview.end(config, repo, number, none=len(args) == 4)
     print(message)
     if code == 0:
-        passloop.end_private(config, repo, number)       # its steps kept for the card, its loop stopped
+        passes.end_private(config, repo, number)       # its steps kept for the card, its loop stopped
         background.ended(config, session)
     sys.exit(code)
 

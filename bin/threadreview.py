@@ -20,12 +20,11 @@ from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
 import paneinput  # noqa: E402
 import prwatch  # noqa: E402
-import reviewmodels  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
 import sessionenv  # noqa: E402
 import sessionfile  # noqa: E402
-import sessionhistory  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -87,7 +86,7 @@ def busy(config, repo_name, number):
 def window(config, repo_name, number):
     """(tmux name, its record) of a window where a session of the PR's review runs and takes a message: its pass's,
     finished and open for questions, else a reopened one; None when there is none."""
-    own, reopened = background.session_name(repo_name, number), background.reopened_name(repo_name, number)
+    own, reopened = background.session_name(repo_name, number), reviews.reopened_name(repo_name, number)
     candidates = ((own, review_pass(config, repo_name, number)),
                   (reopened, background.load(background.home(config, "reopened.json"), {}).get(reopened)))
     for name, record in candidates:
@@ -151,7 +150,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     """A new session to answer when the review's own cannot be opened again: in the repo's folder (yours, or pr-watch's
     copy), with a private review's list, as reopened_name() (reopened.json, fresh). Returns its tmux name; raises
     RuntimeError saying why not."""
-    now, name = now or prwatch.clock(), background.reopened_name(repo_name, number)
+    now, name = now or prwatch.clock(), reviews.reopened_name(repo_name, number)
     repo = next((entry for entry in config["repos"] if entry["name"] == repo_name), None)
     claude = background.tool("claude")
     if repo is None:
@@ -161,13 +160,13 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     where = background.checkout(config, repo)
     if background.server_of(name):
         background.close_reopened(config, name, "replaced by a newer review session") or background.kill(name)
-    session, (flags, choice) = str(uuid.uuid4()), reviewmodels.chosen(config, reviewmodels.ANSWERS)
+    session, (flags, choice) = str(uuid.uuid4()), reviews.model_chosen(config, reviews.ANSWERING)
     here = jobfiles.link(config, session)
     done = background.tmux(
         "new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, background.pane_path(claude)),
         claude, prompt, "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
-        "--settings", background.hook_settings(here), *flags,
+        "--settings", reviews.hook_settings(here), *flags,
         "--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
         *selfreview.launch_flags(config, repo_name, background.spelled))
     if done.returncode != 0:
@@ -179,7 +178,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
                          "pr": int(number), "where": where, "private": True, "fresh": True, "thread": True,
                          "tmux": name, **choice, "openedAt": background.stamp(now), "lastInput": background.stamp(now)}
         prwatch.write_json(path, records)
-        sessionhistory.started(config, records[name], now, "review answering your session")
+        reviews.session_started(config, records[name], now, "review answering your session")
     with background.locked(background.home(config, "sessions.json")):
         background.keep_timer()
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: a new review session answers your session "

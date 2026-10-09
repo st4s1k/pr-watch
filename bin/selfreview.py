@@ -62,7 +62,7 @@ import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
-import passloop  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 from filelock import locked  # noqa: E402
@@ -353,9 +353,9 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
     prompt says git runs in its folder), watch-prs.py self-start and self-end, refs.py (the reference repos, fetched
     and read), jarentry.py (a file inside a dependency jar), the skill's config.sh and the ticket's fetch (printed
     only: denied_tools()), writing only in its repo's self-review
-    folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), what it needs
-    to answer your session (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices); pr-watch's
-    scripts in `here`."""
+    folder and, for its own pass on PR `number`, its status file (its card's steps: bin/reviews/passloop.py), what it
+    needs to answer your session (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices);
+    pr-watch's scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh {what} *)" for what in ("pr view", "pr diff", "pr checks", "pr list", "run view", "run list")]
@@ -368,7 +368,7 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
             + [f"Bash({start} *)" for start in myprs.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{folder(config, repo_name)}/**)"]
-            + ([f"Edit(/{passloop.status_path(config, repo_name, number)})"] if number is not None else [])
+            + ([f"Edit(/{reviews.status_path(config, repo_name, number)})"] if number is not None else [])
             + thread_tools(spelled) + jobfiles.ctl_tools(here, spelled, "report"))
 
 

@@ -438,10 +438,10 @@ While a session runs, it follows the watcher live with a background monitor on `
 
 **The same on the card.** The status loop writes each step's count and the rows of What the review did into
 `<status>.steps.json` as they change, and `--final` the finished steps with every row and its kind (also with no
-lock: `-`); the reviewing card reads them there (`bin/passcard.py`), never from GitHub, and the finished card's What
-it did panel shows every row, with when the pass ran from its session's record. A private review has no lock: `self-start` writes its status
+lock: `-`); the reviewing card reads them there (`bin/reviews/passcard.py`), never from GitHub, and the finished
+card's What it did panel shows every row, with when the pass ran from its session's record. A private review has no lock: `self-start` writes its status
 file and starts the loop with `-` (Lock, Comments and Verdict skipped), its session rewrites the file at each step,
-and `self-end` keeps the finished steps (`bin/passloop.py`).
+and `self-end` keeps the finished steps (`bin/reviews/passloop.py`).
 
 ## Automatic review: on, off, or limited
 

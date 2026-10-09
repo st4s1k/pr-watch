@@ -1,5 +1,5 @@
 """What a finished private pass of your PR found, for Activity's numbers of the week (dashboard/modelweek.py): one
-"found" line in sessions.log (bin/sessionhistory.py found()) with the head it reviewed, its new findings, and how many
+"found" line in sessions.log (bin/reviews/history.py found()) with the head it reviewed, its new findings, and how many
 of them the PR's code pass before it missed: the latest that recorded its review, whatever moved the record since (an
 Auto-rebase carried it to a new head, the answering review read a push). Missed: a new finding on a file the PR did
 not change since the head that pass reviewed (git diff --name-only in the pass's folder: a rebase's changes from main
@@ -18,12 +18,11 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import reviewmodels  # noqa: E402
-import selfreview  # noqa: E402
-import sessionhistory  # noqa: E402
 from core import git  # noqa: E402
+from reviews import api as reviews  # noqa: E402
+import selfreview  # noqa: E402
 
-READS_CODE = {reviewmodels.PRIVATE["full"], reviewmodels.PRIVATE["recheck"]}   # the private passes that read code
+READS_CODE = {reviews.PRIVATE_KINDS["full"], reviews.PRIVATE_KINDS["recheck"]}   # the private passes that read code
 
 
 def before(config, record):
@@ -31,7 +30,7 @@ def before(config, record):
     review (its "found" line: "reviewed", its head), from sessions.log; None when none did (its first, or from
     before)."""
     found = None
-    for row in sessionhistory.book(config):
+    for row in reviews.session_book(config):
         if row.get("session") == record.get("session"):
             break
         if row.get("kind") in READS_CODE and row.get("repo") == record.get("repo") \
@@ -69,7 +68,7 @@ def record(config, ended):
         new = [item for item in review.get("findings") or [] if isinstance(item, dict) and item.get("since") == "new"]
         earlier = before(config, ended)
         misses = missed(new, earlier["reviewed"], review.get("head"), ended.get("where")) if earlier else None
-        sessionhistory.found(config, ended.get("session"), review.get("head"), len(new), misses,
-                             earlier.get("session") if earlier and misses is not None else None)
+        reviews.pass_found(config, ended.get("session"), review.get("head"), len(new), misses,
+                           earlier.get("session") if earlier and misses is not None else None)
     except Exception:                                  # a record or a log that does not read: nothing counted
         pass

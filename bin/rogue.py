@@ -25,7 +25,7 @@ import sessionend  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 import reviewowes  # noqa: E402
-import sessionhistory  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 GROUP = "rogue sessions"                               # one warning in Errors, whatever it lists
 HOOK = re.compile(r"background\.py'? why")            # in the --settings of every session PR Watch starts (quoted)
@@ -147,7 +147,7 @@ def rogues(config, found, now):
             mark = {"tmux": name, "since": record.get("startedAt") or record.get("openedAt"), "repo": record.get("repo"),
                     "pr": record.get("pr"), "session": record.get("session")}
             if name not in found["windows"]:
-                shown.append(dict(mark, why=sessionhistory.GONE))
+                shown.append(dict(mark, why=reviews.WINDOW_GONE))
             elif kept == "sessions" and overdue(config, record, now):
                 shown.append(dict(mark, why=OVERDUE))
     sessions = {record.get("session") for kept in ("sessions", "reopened") for record in found[kept].values()}
@@ -172,15 +172,15 @@ def words(rogue):
 
 
 def check(config, now):
-    """Each check: sessions.log kept true (sessionhistory.tidy()), then the rogue sessions said: one warning in Errors
+    """Each check: sessions.log kept true (reviews.tidy_history()), then the rogue sessions said: one warning in Errors
     while some that the last check found are still there, recovered when none is left; their count kept for the
     dashboard (rogue.json, with what this check saw). Never raises."""
     try:
         found = scan(config, now)
         if found is None:
             return
-        sessionhistory.tidy(config, now, [background.home(config, f"{kept}.json") for kept in ("sessions", "reopened")],
-                            how=devhands.how_ended)
+        books = [background.home(config, f"{kept}.json") for kept in ("sessions", "reopened")]
+        reviews.tidy_history(config, now, books, how=devhands.how_ended)
         path = background.home(config, "rogue.json")
         seen, before = rogues(config, found, now), set(background.load(path, {}).get("seen") or [])
         shown = [rogue for rogue in seen if words(rogue) in before]
@@ -226,7 +226,7 @@ def end_it(config, tmux=None, pid=None, now=None):
         background.end(config, rogue["repo"], rogue["pr"], by="Sessions")
     else:
         background.close_reopened(config, rogue["tmux"], "End it from Sessions")
-        if rogue.get("repo") and rogue.get("pr") and rogue["why"] != sessionhistory.GONE:   # gone: it ended itself
+        if rogue.get("repo") and rogue.get("pr") and rogue["why"] != reviews.WINDOW_GONE:   # gone: it ended itself
             reviewowes.left(config, rogue["repo"], rogue["pr"], "Sessions")   # what it owed then: not asked again
     said = f"rogue session {words(rogue)} ended from Sessions"
     prwatch.log_action(config["state_dir"], said)

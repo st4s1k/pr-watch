@@ -3,7 +3,7 @@ version the service pins really ships, which the reference repos (read at their 
 dcdc3ca0d14e (2026-10-08): a review was refused `unzip -p <jar in ~/.m2/repository> <entry>` and could not confirm
 its point. Both reviews' lists run the command, no rule runs unzip, and the command reads only a jar under
 ~/.m2/repository. No sandbox: a temporary HOME with a jar built here, and the lists matched as the other list tests
-match a rule (fnmatch)."""
+match a rule (fnmatch). Its row on the lock, in fixed words: bin/reviews/tests/test_actions.py."""
 import fnmatch
 import os
 import shlex
@@ -19,7 +19,7 @@ REPO = os.path.dirname(TESTS)
 BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
 import background  # noqa: E402
-import reviewactions  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 
@@ -139,7 +139,7 @@ class Lists(unittest.TestCase):
 
     def test_it_needs_no_why_as_pr_watchs_other_scripts(self):
         call = {"tool_name": "Bash", "tool_input": {"command": SEEN[0], "description": "Read the imports list"}}
-        self.assertEqual(background.why_refusal(call), "")
+        self.assertEqual(reviews.why_refusal(call), "")
 
     def test_both_prompts_name_it_as_the_list_spells_it(self):
         jar = shlex.quote(os.path.join(APP, "jarentry.py"))
@@ -149,10 +149,6 @@ class Lists(unittest.TestCase):
                                              APP).split())
         self.assertIn(f"{jar} <jar> [<entry>] (a file inside a dependency jar in ~/.m2/repository", review)
         self.assertIn(f"a file inside a dependency jar in ~/.m2/repository through {jar} <jar> [<entry>]", private)
-
-    def test_a_jar_read_with_no_description_is_a_row_in_fixed_words(self):
-        self.assertEqual(reviewactions.act("Bash", {"command": SEEN[0]}, set()),
-                         ("read", "read a file inside a dependency jar"))
 
 
 if __name__ == "__main__":

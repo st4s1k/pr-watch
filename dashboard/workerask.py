@@ -1,7 +1,7 @@
 """The question before more workers (+ on a Review queue's head, or a Settings save that raises a number), asked
 before anything is saved: "Add another PR-review worker?". A raise to at most ALWAYS_PAST workers stays quiet after a
 yes for a while that grows (prwatch.raise_quiet(): 1 day, then 1 week, then 4 weeks); one past it always asks, also
-in that quiet time, and says what each review of its queue took on this Mac (bin/sessionmemory.py).
+in that quiet time, and says what each review of its queue took on this Mac (bin/reviews/memory.py).
 """
 import os
 import sys
@@ -9,8 +9,8 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import prwatch  # noqa: E402
-from reviewqueues import WORKER  # noqa: E402
-import sessionmemory  # noqa: E402
+from reviewqueues import KINDS, WORKER  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 ALWAYS_PAST = 4                                        # a raise to more workers than this always asks, with the cost
 REVIEWS = {"prs": "PR reviews", "mine": "private reviews of your PRs"}   # "The average of the last 10 PR reviews."
@@ -28,8 +28,8 @@ def title(raised):
 
 def cost(config, queue):
     """What each review of `queue` took on this Mac: {"reviews" (the queue's reviews, in words), "mb", "of" (how many
-    reviews the average counts)}; mb and of None while fewer than sessionmemory.LEAST are known."""
-    known = sessionmemory.per_review(config, queue) or {}
+    reviews the average counts)}; mb and of None while fewer than reviews.MEMORY_LEAST are known."""
+    known = reviews.memory_per_review(config, KINDS[queue]) or {}
     return {"reviews": REVIEWS[queue], "mb": known.get("mb"), "of": known.get("reviews")}
 
 
@@ -46,6 +46,6 @@ def question(config, raised):
     return {"title": heading, "yes": yes,
             "sub": f"{sum(new for _, new in raised.values())} reviews would run at the same time, each using your "
                    "Claude usage.",
-            "costs": [cost(config, queue) for queue in past], "least": sessionmemory.LEAST, "always": bool(past),
+            "costs": [cost(config, queue) for queue in past], "least": reviews.MEMORY_LEAST, "always": bool(past),
             "past": ALWAYS_PAST,
             "quietUntil": quiet.strftime(prwatch.STAMP)}

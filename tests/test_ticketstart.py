@@ -21,8 +21,7 @@ from core import files  # noqa: E402
 from guard import api as guard  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
-import reviewmodels  # noqa: E402
-import sessionhistory  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import ticketstart  # noqa: E402
 from tickets import plan, starts, work  # noqa: E402
 
@@ -73,7 +72,7 @@ class Run(unittest.TestCase):
         return starts.kept(self.config["state_dir"])[story]
 
     def log(self):
-        return sessionhistory.book(self.config)
+        return reviews.session_book(self.config)
 
     def test_it_starts_in_a_worktree_at_main_keyed_by_the_story_with_its_model_and_the_guard(self):
         hands = FakeHands()
@@ -95,7 +94,7 @@ class Run(unittest.TestCase):
         kept = self.kept()
         self.assertEqual((kept["state"], kept["session"], kept["tmux"], kept["where"], kept["kind"], kept["model"],
                           kept["effort"]), ("started", launched["session"], launched["window"], where,
-                                            reviewmodels.IMPLEMENTING, "sonnet", "high"))
+                                            reviews.IMPLEMENTING, "sonnet", "high"))
         row = self.log()[-1]
         self.assertEqual((row["tmux"], row["session"], row["kind"], row["model"], row["job"], row["ender"], row["endedAt"]),
                          (launched["window"], launched["session"], "implementing", "sonnet", "implementing ABC-11",
@@ -142,8 +141,8 @@ class Run(unittest.TestCase):
     def test_its_end_is_written_by_its_check_and_the_review_tidy_leaves_it(self):
         ticketstart.run(self.config, "ABC-1", T0, FakeHands())
         books = [os.path.join(self.tmp, name) for name in ("sessions.json", "reopened.json")]
-        self.assertEqual(sessionhistory.tidy(self.config, T0, books), 0, "no review record holds it: its ender ends it")
-        self.assertEqual(sessionhistory.tidy(self.config, T0, books, how=lambda name: ""), 0, "its window runs")
+        self.assertEqual(reviews.tidy_history(self.config, T0, books), 0, "no review record holds it: its ender ends")
+        self.assertEqual(reviews.tidy_history(self.config, T0, books, how=lambda name: ""), 0, "its window runs")
         record, gone = self.kept(), set()
         with mock.patch.object(background, "server_of", return_value=background.SERVER), \
                 mock.patch.object(background, "dead", return_value=""), \
@@ -157,7 +156,7 @@ class Run(unittest.TestCase):
     def test_a_check_ends_it_when_its_window_is_gone_before_its_ender_looks(self):
         ticketstart.run(self.config, "ABC-1", T0, FakeHands())
         books = [os.path.join(self.tmp, name) for name in ("sessions.json", "reopened.json")]
-        self.assertEqual(sessionhistory.tidy(self.config, T0, books, how=lambda name: "exited with status 1"), 1)
+        self.assertEqual(reviews.tidy_history(self.config, T0, books, how=lambda name: "exited with status 1"), 1)
         self.assertEqual(self.log()[-1]["why"], "exited with status 1")
 
     def test_the_next_subtask_s_first_prompt_says_which_came_before_and_to_branch_from_a_fresh_main(self):

@@ -39,14 +39,14 @@ const TOUR = (() => {
       put: el => bandFold.put($("prs"), el, name)}});
   const STEPS = [["Lock", "Holds the merge while the review runs"], ["Ticket", "Reads the story and its acceptance criteria"],
     ["Code", "Reads every changed file at the PR head"], ["Find", "Looks for problems and tries to disprove each one"],
-    ["Comments", "Posts one comment per problem, on its line, with a fix"], ["Verdict", "Posts the verdict and takes the lock off"]];   // bin/reviewsteps.py's six
+    ["Comments", "Posts one comment per problem, on its line, with a fix"], ["Verdict", "Posts the verdict and takes the lock off"]];   // bin/reviews/steps.py
   const reviewStep = ([name, what], i) => ({name, what, state: ["done", "done", "working"][i] || "waiting", actions: [2, 3, 4][i] ?? null});
   // a lock read from GitHub comes with liveLock (bin/cardread.py): without it the card draws no stages' bar (ui/stageline/)
   const reviewing = pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewing · step 3 of 6 · Code", liveLock: true,
     lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: STEPS.map(reviewStep)}}));
 
   // My PRs: one of yours, opened, as a private review left it: its sentence, a required check that runs, two findings
-  // with who is on each, its steps (a private review skips three: bin/reviewsteps.py's PRIVATE), its Auto-fix and
+  // with who is on each, its steps (a private review skips three: bin/reviews/steps.py PRIVATE), its Auto-fix and
   // Review now; after your PRs
   const PRIVATE = {Lock: "a private review: no lock on GitHub", Comments: "a private review: its findings show on My PRs",
     Verdict: "a private review: no verdict on GitHub"};

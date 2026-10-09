@@ -10,6 +10,7 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
@@ -95,7 +96,7 @@ def thread_reads(config, repo_name, number, now=None):
     import background
     limit = timedelta(minutes=background.minutes(config, "session_minutes"))
     tmux = begun.get("tmux") or ""
-    if not tmux or not begun.get("session") or background.session_at(config, tmux) != begun["session"] \
+    if not tmux or not begun.get("session") or reviews.session_at(config, tmux) != begun["session"] \
             or not background.alive(tmux) or (now or prwatch.clock()) >= at + limit:
         return None, None
     return begun.get("head"), begun.get("text")

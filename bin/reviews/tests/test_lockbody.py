@@ -1,0 +1,154 @@
+"""The lock's body (bin/reviews/lockbody.py) and the loop's file beside a pass's status (bin/reviews/stepsfile.py), as
+review-status.py pushes and keeps them: the running body with its steps and rows, the finished one folded to one line,
+within GitHub's size limit, the step starts kept only for this session's log, and what the card reads. Plain
+functions, a temporary folder, a session log written here. Seconds. The loop itself, run: tests/test_decisions.py."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from reviews import actions, api, lockbody, stepsfile  # noqa: E402
+
+BOOK, BOOK_WHY = actions.BOOK, actions.BOOK_WHY
+NO_TICKET = {2: {"short": "no ticket", "why": "no ticket named in the branch, title or description"}}
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.mkdtemp(prefix="pr-watch-lockbody-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.folder = folder
+        self.status = os.path.join(folder, "status")
+        self.transcript = os.path.join(folder, "s1.jsonl")
+
+
+class Body(Case):
+
+    def test_the_running_lock_has_its_step_its_bar_the_steps_and_what_it_did(self):
+        steps = {1: [(BOOK, "claim", BOOK_WHY)], 3: [("read", "read `a.py`", "to see it")] * 2}
+        body = api.running_body(3, "reading the code, 1 of 2 files", "", NO_TICKET, steps, "")
+        self.assertTrue(body.startswith("### \U0001F7E1 reviewing: step 3 of 6, Code\n\n"
+                                        "\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C\u2B1C reading the code, 1 of 2 files"),
+                        body)
+        self.assertIn("| \U0001F7E1 | **3. Code** | **Reads every changed file at the PR head** | "
+                      "$\\color{orange}{\\textsf{working, 2 actions so far}}$ |", body)
+        self.assertIn("<b>What the review did</b> (3 actions)", body)
+        self.assertIn("\n\nUpdated ", body)
+        waiting = api.running_body(None, "starting", "the ticket", {}, {}, "**a workflow**")
+        self.assertTrue(waiting.startswith("### \U0001F7E1 reviewing: starting\n\n\u23F3 **Waiting for:** the ticket"))
+        self.assertIn("#### Current step, in detail\n\n**a workflow**", waiting)
+
+    def test_a_body_over_github_s_limit_shows_fewer_rows_per_step(self):
+        built = []
+
+        def build(limit):
+            built.append(limit)
+            return "x" * (lockbody.BODY_LIMIT + 1 if limit > 1 else 10)
+        self.assertEqual(lockbody.within_limit(build), "x" * 10)
+        self.assertEqual(built, [actions.MAX_ROWS, 6, 1])
+
+    def test_its_times_say_utc_first(self):
+        moment = datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc)
+        said = lockbody.utc_time(moment)
+        self.assertTrue(said.startswith("08:57 UTC"), said)
+        self.assertTrue(said == "08:57 UTC" or said.startswith("08:57 UTC (") and " GMT" in said, said)
+
+
+class Finished(Case):
+    def log(self, *calls):
+        with open(self.transcript, "w") as out:
+            for index, (name, given) in enumerate(calls):
+                out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": f"t{index}", "name": name,
+                                                               "input": given}]}}) + "\n")
+
+    def test_the_finished_lock_folds_to_one_line_and_the_card_keeps_every_row(self):
+        self.log(("Bash", {"command": "'/x/bin/watch-prs.py' claim api 7 s1"}),
+                 ("Bash", {"command": "gh pr diff 7", "description": "Read the diff — to see what changed"}),
+                 ("Bash", {"command": "gh pr checks 7"}))
+        with open(self.status, "w") as out:
+            out.write("6 posting the verdict\n")
+        stepsfile.save_starts(self.status, self.transcript, {3: 1})
+        steps, began = api.final_steps(self.status, self.transcript)
+        self.assertEqual(began, {3: 1, 6: 3}, "the step it is on now, even if the loop missed it")
+        self.assertEqual(steps, {1: [(BOOK, "claim", BOOK_WHY)], 3: [("check", "read the diff", "to see what changed"),
+                                                                    ("check", "read the CI checks", "")], 6: []})
+        body = api.final_body(self.status, datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc), steps, began)
+        self.assertTrue(body.startswith("### \U0001F7E2 reviewed: 4 steps done, 2 skipped · Finished 08:57 UTC"), body)
+        self.assertIn("<summary><b>Steps and what the review did</b> (3 actions)</summary>", body)
+        card = api.finished_steps(self.status, steps, began)
+        self.assertEqual((card["title"], [step["state"] for step in card["steps"]]),
+                         ("4 steps done, 2 skipped", ["done", "done", "done", "skipped", "skipped", "done"]),
+                         "Ticket ran before the loop began: done; Find and Comments were never entered")
+        self.assertEqual([row[:4] for row in card["did"]], [["Lock", "pr-watch bookkeeping: claim", BOOK_WHY, 1],
+                                                            ["Code", "read the diff", "to see what changed", 1],
+                                                            ["Code", "read the CI checks", "", 1]])
+
+    def test_without_saved_step_starts_no_action_is_put_in_a_step(self):
+        self.log(("Bash", {"command": "gh pr checks 7"}))
+        with open(self.status, "w") as out:
+            out.write("4 looking for problems\n")
+        self.assertEqual(api.final_steps(self.status, self.transcript), ({}, {4: 1}))
+        self.assertEqual(api.final_steps(self.status, None), ({}, {4: 0}), "no log of the session: no counts")
+
+
+class StepsFile(Case):
+
+    def test_the_step_starts_are_kept_only_for_this_session_s_log(self):
+        self.assertEqual(api.load_starts(self.status, self.transcript), {})
+        api.save_starts(self.status, self.transcript, {2: 4, 3: 9})
+        self.assertEqual(api.load_starts(self.status, self.transcript), {2: 4, 3: 9})
+        self.assertEqual(api.load_starts(self.status, os.path.join(self.folder, "s2.jsonl")), {},
+                         "a new pass on the same PR: its counts start again from 0")
+        self.assertFalse(os.path.exists(self.status + stepsfile.SUFFIX + ".tmp"), "written whole")
+
+    def test_what_the_lock_shows_goes_beside_the_starts_for_the_card(self):
+        steps = {1: [(BOOK, "claim", BOOK_WHY)], 3: [("read", "read `a.py`", "")]}
+        shown = api.lock_shows(3, steps)
+        self.assertEqual(shown, {"step": 3, "actions": 1, "counts": {1: 1, 3: 1},
+                                 "did": [["Lock", "pr-watch bookkeeping (claim)", BOOK_WHY, 1],
+                                         ["Code", "read `a.py`", "", 1]]})
+        self.assertIsNone(api.lock_shows(3, {}), "nothing of the pass in the log yet")
+        api.save_starts(self.status, self.transcript, {3: 0}, shown)
+        with open(self.status, "w") as out:
+            out.write("3 reading the code\n")
+        card = api.pass_progress(self.status)
+        self.assertEqual((card["actions"], card["did"][1]), (1, ["Code", "read `a.py`", "", 1]))
+
+
+class Workflows(Case):
+
+    def journal(self, run, *events):
+        folder = os.path.join(self.folder, "workflows", run)
+        os.makedirs(folder)
+        with open(os.path.join(folder, "journal.jsonl"), "w") as out:
+            out.write("".join(json.dumps(event) + "\n" for event in events))
+
+    def test_only_the_runs_attached_to_this_review_show_one_table_per_phase(self):
+        self.journal("wf_1", {"type": "started", "key": "a", "label": "find:security", "phase": "Find", "agentId": 1},
+                     {"type": "started", "key": "b", "label": "verify:security:1", "phase": "Verify", "agentId": 2},
+                     {"type": "started", "key": "c", "label": "verify:security:2", "phase": "Verify", "agentId": 3},
+                     {"type": "done", "key": "a"})
+        self.journal("wf_2", {"type": "started", "key": "z", "label": "build", "phase": "Work", "agentId": 9})
+        wf_dir = os.path.join(self.folder, "workflows")
+        self.assertEqual(api.workflow_tables(self.status, wf_dir), ("", 0, ()), "nothing attached: nothing shown")
+        with open(self.status + ".workflows", "w") as out:
+            out.write("wf_1\n")
+        with open(self.status + ".agents.json", "w") as out:
+            json.dump({"find:security": ["security", "Looks for security problems"]}, out)
+        tables, running, milestone = api.workflow_tables(self.status, wf_dir)
+        self.assertEqual((running, milestone), (2, (("Find", 1, 1), ("Verify", 0, 2))))
+        self.assertIn("**\U0001F7E1 Checking each finding: 0 of 2 done**", tables)
+        self.assertIn("| security | Tries to disprove the 2 findings of the security check |", tables)
+        self.assertIn("<details><summary>\U0001F7E2 Looking for problems: 1 of 1 done</summary>", tables)
+        self.assertNotIn("build", tables, "a run of the same session not attached to this review never shows")
+        self.assertEqual(api.workflow_tables(self.status, None), ("", 0, ()), "no session folder: none")
+
+
+if __name__ == "__main__":
+    unittest.main()

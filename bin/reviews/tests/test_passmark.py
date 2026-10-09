@@ -1,12 +1,14 @@
-"""bin/passmark.py as plain functions: what is news since a PR's mark, and what a pass's end records."""
+"""A PR's mark (bin/reviews/passmark.py) as plain functions: what is news since it, and what a pass's end records. Its
+reads of GitHub go through the gh its caller gives (watch-prs.py: prwatch.gh), here a table. Seconds."""
 import os
 import sys
 import tempfile
 import unittest
 
-TESTS = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import passmark  # noqa: E402
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from reviews import passmark  # noqa: E402
 
 
 class News(unittest.TestCase):
@@ -37,11 +39,9 @@ class News(unittest.TestCase):
         answers = {"repos/acme/api/pulls/215/reviews/2/comments": [{"user": {"login": "mia"},
                                                                     "created_at": "2026-10-05T14:05:00Z"}]}
         asked = []
-        real = passmark.prwatch.gh
-        passmark.prwatch.gh = lambda host, api, path: asked.append(path.split("?")[0]) or answers.get(asked[-1])
-        self.addCleanup(setattr, passmark.prwatch, "gh", real)
+        gh = lambda host, api, path: asked.append(path.split("?")[0]) or answers.get(asked[-1])  # noqa: E731
         mark, noted = {"head": "abc", "at": "2026-10-05T14:12:00Z"}, {}
-        self.assertEqual(passmark.others_since(repo, 215, mark, reviews, noted), ["lena", "mia"],
+        self.assertEqual(passmark.others_since(gh, repo, 215, mark, reviews, noted), ["lena", "mia"],
                          "james and bo approved with nothing (bo's dismissed since); anna's is old; yours never counts")
         self.assertEqual(sorted(path for path in asked if "/reviews/" in path),
                          [f"repos/acme/api/pulls/215/reviews/{number}/comments" for number in (1, 2, 5)],
@@ -52,7 +52,7 @@ class News(unittest.TestCase):
         self.assertEqual(state["215"]["silent"], [1, 5])
         del asked[:]
         noted = {}
-        self.assertEqual(passmark.others_since(repo, 215, state["215"], reviews, noted), ["lena", "mia"])
+        self.assertEqual(passmark.others_since(gh, repo, 215, state["215"], reviews, noted), ["lena", "mia"])
         self.assertEqual([path for path in asked if "/reviews/" in path],
                          ["repos/acme/api/pulls/215/reviews/2/comments"], "the ones the mark keeps are not asked again")
         self.assertEqual(noted, {})

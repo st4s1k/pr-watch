@@ -1,7 +1,7 @@
-"""What the queue, the cards and Review now make of the rules and the switches (bin/autotakes.py, bin/switchoff.py,
-bin/background.py, dashboard/mine.py); the rules themselves, their check, its address and the grid:
-bin/settings/tests/. The maintainer: "how can we guarantee they are not contradictory?", "the toggle is just a
-heuristic, a shortcut", "I don't want to worry about global rules when I set a specific rule". No sandbox: plain
+"""What the queue, the cards and Review now make of the rules and the switches (bin/autotakes.py,
+bin/reviews/switchoff.py, bin/background.py, dashboard/mine.py); the rules themselves, their check, its address and
+the grid: bin/settings/tests/. The maintainer: "how can we guarantee they are not contradictory?", "the toggle is just
+a heuristic, a shortcut", "I don't want to worry about global rules when I set a specific rule". No sandbox: plain
 functions of a config, nothing written."""
 import os
 import sys
@@ -18,7 +18,6 @@ import background  # noqa: E402
 import mine  # noqa: E402
 import prwatch  # noqa: E402
 from settings import api as settings_api  # noqa: E402
-import switchoff  # noqa: E402
 
 GROUPS = {"java": ["dora", "ana"], "dotnet": ["dora", "dan"], "mobile": ["bo", "bea"]}
 
@@ -131,7 +130,7 @@ class Queue(unittest.TestCase):
 
     def test_a_switch_turned_off_drops_only_the_prs_it_decides(self):
         cfg = config([{"repo": "auth", "group": "dotnet", "review_level": "full"}], off=("auth",), enabled=False)
-        rows = {key: which for key, which, _ in switchoff.rows(cfg)}
+        rows = {key: which for key, which, _ in autotakes.rows(cfg)}
         dan, zed = {"repo": "auth", "pr": 1, "author": "dan"}, {"repo": "auth", "pr": 2, "author": "zed"}
         self.assertEqual([rows["repos.auth.auto_review"](dan), rows["repos.auth.auto_review"](zed)], [False, True])
         self.assertEqual([rows["auto_review.enabled"](dan), rows["auto_review.enabled"](zed)], [False, False],
@@ -153,7 +152,7 @@ class Gates(unittest.TestCase):
         with mock.patch.object(background.prwatch, "working_hours", return_value={"active": True}), \
                 mock.patch.object(background.prwatch, "off_state", return_value=False), \
                 mock.patch.object(background, "active", return_value=(True, None)), \
-                mock.patch.object(background.switchoff, "since", return_value=""):
+                mock.patch.object(background.reviews, "off_since", return_value=""):
             self.assertEqual(background.start_decision(cfg, auth, dict(dan, why="auto"), self.NOW), "start")
             self.assertEqual(background.start_decision(cfg, auth, dict(zed, why="auto"), self.NOW), "drop")
             self.assertEqual(background.switched_off(cfg, auth, dan, self.NOW), "")

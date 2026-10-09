@@ -27,6 +27,7 @@ import background  # noqa: E402
 import newerreview  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
 import shortpass  # noqa: E402
@@ -47,7 +48,7 @@ def start(config, repo, number):
     """`threadread.py start`: the reading of the PR's head begins, printed for the session; its exit code."""
     name, started = f"{repo['name']} PR {number}", selfreview.start_path(config, repo["name"], number, readsnow.THREAD)
     tmux = os.environ.get("PR_WATCH_BACKGROUND") or ""
-    session = background.session_at(config, tmux) if tmux else None
+    session = reviews.session_at(config, tmux) if tmux else None
     if not session:
         print(f"refused: {name}: a push is read here only by the review answering your session, in its window")
         return 3

@@ -23,6 +23,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import owners  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 AGAIN = timedelta(minutes=10)                          # a reopen for the same questions: not sooner
@@ -55,7 +56,7 @@ def start_lines(config, repo_name, number):
     import background                                     # here, not at the top: background imports this module
     import threadreview                                   # and so does this one, through background
     messages = had(config, repo_name, number, thread.of(config["state_dir"], repo_name, number))
-    name = background.reopened_name(repo_name, number)
+    name = reviews.reopened_name(repo_name, number)
     record = background.load(background.home(config, "reopened.json"), {}).get(name)
     if messages and isinstance(record, dict) and record.get("thread") and background.alive(name):
         messages = [message for message in messages if message["at"] > str(record.get("openedAt") or "")]

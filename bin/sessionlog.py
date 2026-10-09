@@ -106,7 +106,7 @@ def markdown(path, title, facts):
 
 
 def export(config, record, path, url=None, head_now=None, now=None):
-    """Writes the export of session `record` (background.latest() or a live session's) from its log `path`; returns
+    """Writes the export of session `record` (reviews.latest() or a live session's) from its log `path`; returns
     the file's path."""
     now = now or prwatch.clock()
     head = (record.get("head") or "")[:7]

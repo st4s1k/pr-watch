@@ -1,8 +1,8 @@
-"""Sessions: every Claude session PR Watch starts, live or ended, and any rogue one. sessions.log (bin/sessionhistory.py:
-a line per start and end, read back as one session each), the rogue sessions (bin/rogue.py: a window or a process no
-record holds, a record whose window is gone, a window past its time) and End it, the Sheet's rows
-(dashboard/sessionsheet.py) and what a session's own log says (bin/sessionfile.py). No sandbox: a temporary state
-folder, what tmux and ps answer given, the clock fixed."""
+"""Sessions: every Claude session PR Watch starts, live or ended, and any rogue one. What a pass's session does in
+sessions.log's words (bin/sessionjob.py; the log itself, bin/reviews/history.py: its own tests), the rogue sessions
+(bin/rogue.py: a window or a process no record holds, a record whose window is gone, a window past its time) and End
+it, the Sheet's rows (dashboard/sessionsheet.py) and what a session's own log says (bin/sessionfile.py). No sandbox: a
+temporary state folder, what tmux and ps answer given, the clock fixed."""
 import json
 import os
 import shutil
@@ -21,10 +21,11 @@ import background  # noqa: E402
 import fullreview  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import rogue  # noqa: E402
 import selfreview  # noqa: E402
 import sessionfile  # noqa: E402
-import sessionhistory  # noqa: E402
+import sessionjob  # noqa: E402
 import sessionsheet  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
@@ -46,13 +47,6 @@ class Case(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state, True)
         self.config = {"state_dir": self.state, "repos": [], "auto_review": {}, "notifications": False}
 
-    def lines(self):
-        with open(os.path.join(self.state, "sessions.log")) as log:
-            return [json.loads(line) for line in log]
-
-    def books(self):
-        return [background.home(self.config, f"{kept}.json") for kept in ("sessions", "reopened")]
-
     def records(self, sessions=None, reopened=None):
         for kept, records in (("sessions", sessions), ("reopened", reopened)):
             if records is not None:
@@ -64,109 +58,38 @@ class Case(unittest.TestCase):
                 "windows": {name: {"since": since, "pid": 100 + index} for index, (name, since) in enumerate(windows)}}
 
 
-class Book(Case):
-    def test_a_start_and_an_end_write_sessions_log(self):
-        sessionhistory.started(self.config, record(), T0, job="review")
-        sessionhistory.ended(self.config, record(), "Stop from the dashboard", T0 + timedelta(minutes=4))
-        self.assertEqual([(line["event"], line["tmux"], line["at"]) for line in self.lines()],
-                         [("start", NAME, at()), ("end", NAME, at(4))])
-        [row] = sessionhistory.book(self.config)
-        self.assertEqual((row["repo"], row["pr"], row["job"], row["head"], row["session"], row["startedAt"],
-                          row["endedAt"], row["why"]),
-                         ("api", 215, "review", "1a2b3c4d5e", "s-1", at(), at(4), "Stop from the dashboard"))
-
-    def test_a_session_with_no_end_is_live_and_an_end_with_no_start_is_left_out(self):
-        sessionhistory.ended(self.config, record(name="pr-watch-web-7"), "time limit", T0)
-        sessionhistory.started(self.config, record(), T0, job="review")
-        self.assertEqual([(row["tmux"], row["endedAt"]) for row in sessionhistory.book(self.config)], [(NAME, None)])
-
-    def test_a_newer_start_in_the_same_window_ends_the_older_one(self):
-        sessionhistory.started(self.config, record(), T0, job="review")
-        sessionhistory.started(self.config, record(session="s-2"), T0 + timedelta(minutes=40), job="full review")
-        older, newer = sessionhistory.book(self.config)
-        self.assertEqual((older["endedAt"], older["why"]), (at(40), "replaced by a newer full review"))
-        self.assertEqual((newer["session"], newer["endedAt"]), ("s-2", None))
-
-    def test_a_reopened_record_is_known_by_its_own_window(self):
-        reopened = record(tmux=NAME + "-reopened")            # its "name" stays its PR's pass's
-        sessionhistory.started(self.config, reopened, T0, job="reopened session")
-        sessionhistory.ended(self.config, reopened, "End session from the dashboard", T0)
-        self.assertEqual([(row["tmux"], row["why"]) for row in sessionhistory.book(self.config)],
-                         [(NAME + "-reopened", "End session from the dashboard")])
-
-    def test_a_move_keeps_the_session_in_its_channel_s_window(self):
-        sessionhistory.started(self.config, record(), T0, job="private review")
-        sessionhistory.moved(self.config, NAME, NAME + "-channel", T0 + timedelta(minutes=5))
-        sessionhistory.ended(self.config, {"tmux": NAME + "-channel"}, "channel closed", T0 + timedelta(minutes=50))
-        [row] = sessionhistory.book(self.config)
-        self.assertEqual((row["tmux"], row["job"], row["endedAt"], row["why"]),
-                         (NAME + "-channel", "private review", at(50), "channel closed"))
-
-    def test_a_move_into_a_name_a_gone_window_left_ends_that_one(self):
-        sessionhistory.started(self.config, record(name=NAME + "-channel", session="s-0"), T0, job="channel review")
-        sessionhistory.started(self.config, record(), T0 + timedelta(minutes=1), job="private review")
-        sessionhistory.moved(self.config, NAME, NAME + "-channel", T0 + timedelta(minutes=5))
-        older, newer = sessionhistory.book(self.config)
-        self.assertEqual((older["endedAt"], older["why"]), (at(5), "replaced by a newer private review"))
-        self.assertEqual((newer["tmux"], newer["endedAt"]), (NAME + "-channel", None))
-        self.records(sessions={}, reopened={NAME + "-channel": record()})
-        self.assertEqual(sessionhistory.tidy(self.config, T0 + timedelta(minutes=6), self.books()), 0,
-                         "nothing left open to end at every check")
-
-    def test_none_ends_nothing(self):
-        sessionhistory.ended(self.config, None, "replaced", T0)
-        self.assertFalse(os.path.exists(os.path.join(self.state, "sessions.log")))
-
-    def test_a_line_that_does_not_parse_is_left_out(self):
-        sessionhistory.started(self.config, record(), T0, job="review")
-        with open(os.path.join(self.state, "sessions.log"), "a") as log:
-            log.write("{not json\n[1, 2]\n" + json.dumps({"event": "start"}) + "\n")
-        self.assertEqual(len(sessionhistory.book(self.config)), 1)
-
-    def test_why_a_session_died(self):
-        self.assertEqual(sessionhistory.died("exited with status 1", "pr-watch"), "died: exit 1")
-        self.assertEqual(sessionhistory.died("was stopped by signal kill", "pr-watch"), "died: signal kill")
-        self.assertEqual(sessionhistory.died("ended", "pr-watch"), "died")
-        self.assertEqual(sessionhistory.died(None, None), "its window is gone")
+class Job(Case):
+    """What a pass's session does and how it finished, in sessions.log's words (bin/sessionjob.py): they read what the
+    top knows (the short passes, your private review's record, Review now). The log itself:
+    bin/reviews/tests/test_history.py."""
 
     def test_the_job_of_each_kind_of_pass(self):
         with mock.patch.object(selfreview, "read", return_value={"head": "abc"}):
-            self.assertEqual(sessionhistory.job_of(self.config, record(private=True)), "recheck")
-            self.assertEqual(sessionhistory.job_of(self.config, record(private=True, **{fullreview.KEY: True})),
+            self.assertEqual(sessionjob.job_of(self.config, record(private=True)), "recheck")
+            self.assertEqual(sessionjob.job_of(self.config, record(private=True, **{fullreview.KEY: True})),
                              "private review")
         with mock.patch.object(selfreview, "read", return_value=None):
-            self.assertEqual(sessionhistory.job_of(self.config, record(private=True)), "private review")
-        self.assertEqual(sessionhistory.job_of(self.config, record(conflict={"base": "main"})), "conflict pass")
-        self.assertEqual(sessionhistory.job_of(self.config, record(**{fullreview.KEY: True})), "full review")
-        self.assertEqual(sessionhistory.job_of(self.config, record()), "review")
+            self.assertEqual(sessionjob.job_of(self.config, record(private=True)), "private review")
+        self.assertEqual(sessionjob.job_of(self.config, record(conflict={"base": "main"})), "conflict pass")
+        self.assertEqual(sessionjob.job_of(self.config, record(**{fullreview.KEY: True})), "full review")
+        self.assertEqual(sessionjob.job_of(self.config, record()), "review")
+
+    def test_a_private_review_whose_record_cannot_be_read_still_starts_as_a_review(self):
+        with mock.patch.object(selfreview, "read", side_effect=ValueError("not json")):
+            self.assertEqual(sessionjob.job_of(self.config, record(private=True)), "review", "its start is kept")
 
     def test_a_finished_private_review_says_how_many_findings_its_own_pass_recorded(self):
         own = {"reviewedAt": at(10), "findings": [{"id": "f1"}, {"id": "f2"}]}
         with mock.patch.object(selfreview, "read", return_value=own):
-            self.assertEqual(sessionhistory.finished(self.config, record(private=True)), "finished: 2 findings")
-            self.assertEqual(sessionhistory.finished(self.config, record()), "finished", "someone else's PR")
+            self.assertEqual(sessionjob.finished(self.config, record(private=True)), "finished: 2 findings")
+            self.assertEqual(sessionjob.finished(self.config, record()), "finished", "someone else's PR")
         with mock.patch.object(selfreview, "read", return_value=dict(own, findings=[{"id": "f1"}])):
-            self.assertEqual(sessionhistory.finished(self.config, record(private=True)), "finished: 1 finding")
+            self.assertEqual(sessionjob.finished(self.config, record(private=True)), "finished: 1 finding")
         with mock.patch.object(selfreview, "read", return_value=dict(own, findings=[])):
-            self.assertEqual(sessionhistory.finished(self.config, record(private=True)), "finished: no findings")
+            self.assertEqual(sessionjob.finished(self.config, record(private=True)), "finished: no findings")
         with mock.patch.object(selfreview, "read", return_value=dict(own, reviewedAt=at(-60))):
-            self.assertEqual(sessionhistory.finished(self.config, record(private=True)), "finished",
+            self.assertEqual(sessionjob.finished(self.config, record(private=True)), "finished",
                              "an older review's findings are not this pass's")
-
-    def test_each_check_drops_what_is_older_than_4_weeks_and_ends_what_no_record_holds(self):
-        sessionhistory.started(self.config, record(name="pr-watch-web-7"), T0 - timedelta(days=29), job="review")
-        sessionhistory.ended(self.config, record(name="pr-watch-web-7"), "time limit", T0 - timedelta(days=29))
-        sessionhistory.started(self.config, record(), T0, job="review")
-        sessionhistory.started(self.config, record(name="pr-watch-api-220", session="s-2"), T0, job="review")
-        sessionhistory.started(self.config, record(tmux=NAME + "-reopened"), T0, job="reopened session")
-        self.records(sessions={NAME: record()}, reopened={NAME + "-reopened.next": record(pending=True)})
-        self.assertEqual(sessionhistory.tidy(self.config, T0 + timedelta(minutes=5), self.books()), 1)
-        rows = sessionhistory.book(self.config)
-        self.assertEqual([(row["tmux"], row["endedAt"], row["why"]) for row in rows],
-                         [(NAME, None, ""), ("pr-watch-api-220", at(5), sessionhistory.NO_RECORD),
-                          (NAME + "-reopened", None, "")])
-        self.assertEqual(sessionhistory.tidy(self.config, T0 + timedelta(minutes=6), self.books()), 0, "ended once")
-        self.assertEqual(sessionhistory.NO_RECORD, "PR Watch no longer held it", "the sheet says \"ended\" before it")
 
 
 class Rogue(Case):
@@ -192,7 +115,7 @@ class Rogue(Case):
     def test_a_record_without_a_window_is_rogue_and_end_it_ends_it_as_stop_does(self):
         found = self.found(sessions={NAME: record()})
         self.assertEqual([(one["tmux"], one["why"]) for one in rogue.rogues(self.config, found, T0)],
-                         [(NAME, sessionhistory.GONE)])
+                         [(NAME, reviews.WINDOW_GONE)])
         with mock.patch.object(rogue, "scan", return_value=found), mock.patch.object(background, "end") as end:
             self.assertTrue(rogue.end_it(self.config, tmux=NAME, now=T0)[0])
         end.assert_called_once_with(self.config, "api", 215, by="Sessions")
@@ -298,7 +221,7 @@ class Sheet(Case):
             return sessionsheet.rows_of(self.config, T0 + timedelta(minutes=20), found)
 
     def test_a_record_without_a_window_shows_as_ended_with_its_window_is_gone(self):
-        sessionhistory.started(self.config, record(), T0, job="review")
+        reviews.session_started(self.config, record(), T0, job="review")
         [row] = self.rows(self.found(sessions={NAME: record()}))
         self.assertEqual((row["state"], row["why"], row["rogue"], row["can"]["endIt"], row["can"]["term"]),
                          ("ended", "its window is gone", "its window is gone", True, False))
@@ -309,14 +232,14 @@ class Sheet(Case):
                          ("pr-watch-api-999", "api", 999, "running", rogue.NO_RECORD, True))
 
     def test_live_first_then_the_ended_ones_newest_first_with_their_state_and_buttons(self):
-        sessionhistory.started(self.config, record(name="pr-watch-api-209", session="s-0"), T0 - timedelta(hours=2),
-                               job="review")
-        sessionhistory.ended(self.config, record(name="pr-watch-api-209"), "finished", T0 - timedelta(hours=1))
-        sessionhistory.started(self.config, record(name="pr-watch-web-7", session="s-7", repo="web", pr=7),
-                               T0 - timedelta(hours=3), job="review")
-        sessionhistory.ended(self.config, record(name="pr-watch-web-7"), "time limit", T0 - timedelta(minutes=90))
-        sessionhistory.started(self.config, record(), T0, job="private review")
-        sessionhistory.started(self.config, record(name="pr-watch-api-220", session="s-2", pr=220), T0, job="review")
+        reviews.session_started(self.config, record(name="pr-watch-api-209", session="s-0"), T0 - timedelta(hours=2),
+                                job="review")
+        reviews.session_ended(self.config, record(name="pr-watch-api-209"), "finished", T0 - timedelta(hours=1))
+        reviews.session_started(self.config, record(name="pr-watch-web-7", session="s-7", repo="web", pr=7),
+                                T0 - timedelta(hours=3), job="review")
+        reviews.session_ended(self.config, record(name="pr-watch-web-7"), "time limit", T0 - timedelta(minutes=90))
+        reviews.session_started(self.config, record(), T0, job="private review")
+        reviews.session_started(self.config, record(name="pr-watch-api-220", session="s-2", pr=220), T0, job="review")
         sessions = {NAME: record(private=True, passEndedAt=at(10)), "pr-watch-api-220": record(session="s-2", pr=220)}
         rows = self.rows(self.found(windows=[(NAME, at()), ("pr-watch-api-220", at())], sessions=sessions))
         self.assertEqual([(row["tmux"], row["state"]) for row in rows], [
@@ -326,18 +249,18 @@ class Sheet(Case):
         self.assertEqual((rows[2]["can"]["end"], rows[2]["can"]["term"]), ("", False))
 
     def test_a_session_no_record_holds_shows_as_ended(self):
-        sessionhistory.started(self.config, record(), T0, job="review")
+        reviews.session_started(self.config, record(), T0, job="review")
         [row] = self.rows(self.found(windows=[]))
-        self.assertEqual((row["state"], row["why"], row["rogue"]), ("ended", sessionhistory.NO_RECORD, ""))
+        self.assertEqual((row["state"], row["why"], row["rogue"]), ("ended", reviews.NO_LONGER_HELD, ""))
 
     def test_a_reopened_window_gets_no_button_of_the_card_while_a_pass_of_its_pr_is_held(self):
         """The card's Open terminal and End session act on the PR's pass first: never offered for another window."""
         reopened = record(tmux=NAME + "-reopened", lastInput=at())
-        sessionhistory.started(self.config, reopened, T0, job="reopened session")
+        reviews.session_started(self.config, reopened, T0, job="reopened session")
         alone = self.found(windows=[(NAME + "-reopened", at())], reopened={NAME + "-reopened": reopened})
         [row] = self.rows(alone)
         self.assertEqual((row["state"], row["can"]["term"], row["can"]["end"]), ("open", True, "review-close"))
-        sessionhistory.started(self.config, record(session="s-2"), T0 + timedelta(minutes=5), job="review")
+        reviews.session_started(self.config, record(session="s-2"), T0 + timedelta(minutes=5), job="review")
         both = self.found(windows=[(NAME + "-reopened", at()), (NAME, at(5))], reopened={NAME + "-reopened": reopened},
                           sessions={NAME: record(session="s-2", startedAt=at(5))})
         rows = {row["tmux"]: row for row in self.rows(both)}
@@ -345,8 +268,8 @@ class Sheet(Case):
         self.assertEqual(rows[NAME]["can"]["end"], "review-stop")
 
     def test_export_only_for_a_session_past_json_keeps(self):
-        sessionhistory.started(self.config, record(), T0, job="review")
-        sessionhistory.ended(self.config, record(), "finished", T0)
+        reviews.session_started(self.config, record(), T0, job="review")
+        reviews.session_ended(self.config, record(), "finished", T0)
         [row] = self.rows(self.found())
         self.assertFalse(row["can"]["export"])
         prwatch.write_json(background.home(self.config, "past.json"), {"api#215": [record()]})

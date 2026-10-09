@@ -16,6 +16,7 @@ BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
 import background  # noqa: E402
 import jobfiles  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 
@@ -27,16 +28,16 @@ EXECUTABLE = "100755"
 def named_scripts():
     """The repo paths of the scripts a session runs: those its allowed tools name (a review's, and a private pass's
     with what it needs to answer your session: selfreview.allowed_tools()), its PreToolUse hook
-    (background.hook_settings()), jobfiles.scripts() and background.OWN_STEPS (its prompts')."""
+    (reviews.hook_settings()), jobfiles.scripts() and reviews.OWN_STEPS (its prompts')."""
     tools = (reviewtools.allowed_tools(CONFIG, "/own", BIN, background.spelled)
              + selfreview.allowed_tools(CONFIG, "api", background.spelled, BIN, 1))
-    hooks = json.loads(background.hook_settings(BIN))["hooks"]["PreToolUse"]
+    hooks = json.loads(reviews.hook_settings(BIN))["hooks"]["PreToolUse"]
     starts = ([shlex.split(rule[len("Bash("):-1])[0] for rule in tools if rule.startswith("Bash(")]
               + [shlex.split(hook["command"])[0] for entry in hooks for hook in entry["hooks"]])
     found = {os.path.relpath(path, REPO) for path in starts + jobfiles.scripts(BIN) if path.startswith(BIN + os.sep)}
     found |= {"skills/" + path[len(top) + 1:] for path in starts for top in SKILLS
               if path.startswith(top + "/") and "*" not in path}
-    found |= {f"bin/{name}" for name in background.OWN_STEPS if os.path.exists(os.path.join(BIN, name))}
+    found |= {f"bin/{name}" for name in reviews.OWN_STEPS if os.path.exists(os.path.join(BIN, name))}
     return sorted(found)
 
 

@@ -17,7 +17,7 @@ const tourSample = (() => {
     }
     sample.classList.add("tourex"); sample.dataset.stop = step.title; sample.inert = true;
     const tag = document.createElement("span"); tag.className = "tag extag"; tag.textContent = "Example";
-    const at = sample.querySelector(".byline > .repo"); at ? at.after(tag) : (sample.querySelector(".what") || sample).append(" ", tag);
+    const at = sample.querySelector(".byline > .repo"); at ? at.after(tag) : (sample.querySelector(".what, .sname, .emsg") || sample).append(" ", tag);
     if (step.example.put) { step.example.put(sample); return; }
     const into = document.querySelector(step.example.in), empty = into.querySelector(":scope > .clear, :scope > .item");
     empty ? empty.before(sample) : into.append(sample);

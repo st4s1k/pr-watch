@@ -238,7 +238,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
   name. One row on the card, under the review's steps, says *"API-12 · picked by PR Watch"*, the session's latest
   request in its name's hover. Another session on the ticket gets nothing, and the card says so in amber: *"API-7 is
-  on this ticket too: it gets nothing"*. **Tell another session…**, a select at the row's right and on every telling line,
+  on this ticket too: it gets nothing"*. **Tell another session…**, a list at the row's right and on every telling line,
   lists all your running Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
   the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
   can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
@@ -260,10 +260,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   started), and you get one notification, by your notification settings. Each item gets these once; a finding marked
   or a check turned green owes nothing. The same clock runs for the review: your session's question it has not answered.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
-  PR""*. Under the first one, a select and **Send f1, f5 there**; nothing more goes to the session that said no, and
+  PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.
 - **Nobody claimed it.** The row says *"No session has claimed #199"*, each open finding *"Waits for a session"*,
-  and under the first one a select, **Give #199 to it** and **Start a new one**. The note in **Session** gives
+  and under the first one a list of your sessions, **Give #199 to it** and **Start a new one**. The note in **Session** gives
   the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
   story's label (`UPL-018 · Auto-fix`), else its key. With the PR's
   Auto-fix off the row shows only once something was sent, and there is no note.

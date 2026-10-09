@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: One dropdown of our own replaces every native select and type-ahead list.
+Next: One dropdown of our own replaces every native select and type-ahead list, part 3: the time fields and the setup page
 Next bug: test_architecture.Ratchet.test_the_big_files_only_shrink_and_a_new_file_stays_small fails on v1.120.5.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -95,12 +95,16 @@ item says its size and kind after its title; a new item goes in by the same rule
    rule's word pickers open their list as wide as the widest name in it." added for the native list goes. No context
    menu (there is none today). The menu-bar panel's native-menu rows stay (DECISIONS: the panel is frozen). Built in
    parts if it is too big for one: 1 the component and Settings → Rules (word pickers, author and group fields); 2 the
-   rest. Gallery states for each; tour stops where a stop showed a native menu; dashboard_bytes raised. Tests: each
+   page's other lists; 3 the time fields and the setup page. Gallery states for each; tour stops where a stop showed a native menu; dashboard_bytes raised. Tests: each
    former select and datalist opens the component; the list is as wide as its widest choice; the keys pick; typing
    narrows; no <select> or <datalist> is left in dashboard/ (tests/test_architecture).
    Confirmed: the maintainer, 2026-10-09: "makes it a feature" to "one dropdown of our own replaces all 11 ... the author
-   and group fields use the same list ... the menu-bar panel's native menu rows stay". Built in 2 parts.
+   and group fields use the same list ... the menu-bar panel's native menu rows stay". Built in 3 parts: part 2 found
+   the time fields (common.js) shared with the setup page, which loads no components yet, so they move together in
+   part 3, with the setup page's GitHub host and team lists; then tests/test_architecture allows no select at all.
    Part 1 built 2026-10-09: the component (ui/dropdown/) and Settings → Rules (word pickers, author and group fields).
+   Part 2 built 2026-10-09: the page's other lists (the Errors, Logs and Activity filters, Settings' lists and Model
+   per review, a finding's and a teammate's comment's mark, the card's moves, Tell another session).
 2. **The review's lock shows its questions, its broad search and its limits, all in one fold under the heading.** *(L · feature)* On 2026-10-09 the lock's action log was "not neat, not slick, not modern", grew with every review, and showed keystrokes, not thinking. The maintainer: "I want to be able to communicate the AI algorithm and thinking for the author, for transparency, so that they would understand what is happening and why", then on … #92's hand-made version: "something like that". Expected: heading ("🟢 Reviewed 060e7bb · nothing to fix"), the emoji bar, a blank line, the italic time, then one closed fold "What the review checked · 8 questions, 18 files, its limits": Checked on purpose (the review's own questions, each with its source and a one-line answer), Searched broadly (every changed file and line, what it found), Not checked (its limits), and a "How this review works" fold. The pr-review skill writes the questions after the ticket and the diff, answers them as it goes, through a small helper the lock reads. No action log on GitHub.
    Confirmed: the maintainer, 2026-10-09: "something like that" (specs/lockqa-accepted.png, specs/lockqa-accepted.md).
    Spec: specs/lockqa.md

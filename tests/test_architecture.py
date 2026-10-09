@@ -164,6 +164,15 @@ class Components(unittest.TestCase):
                                     "and its style beside it, ui/<part>/<part>.css")
                     self.assertRegex(code, r"\bpart\(\"", "and its states, for the gallery: part(name, {…, states})")
 
+    def test_no_list_of_the_systems_is_left(self):
+        """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
+        have more control and don't rely on macos". Every select and type-ahead list of the dashboard is ours
+        (ui/dropdown/); the time fields (common.js) and the setup page move in the item's last part."""
+        found = {os.path.relpath(path, DASHBOARD) for path in glob.glob(os.path.join(DASHBOARD, "**", "*"), recursive=True)
+                 if path.endswith((".js", ".html", ".py")) and os.sep + "vendor" + os.sep not in path
+                 and re.search(r"<(select|datalist)\b|\slist=\"", read(os.path.relpath(path, REPO)))}
+        self.assertEqual(found, {"common.js", "setup.html"}, "a choice opens ui/dropdown/'s list, never the system's")
+
     def test_htm_templates_use_dollar_braces(self):
         for path in ui_files(".js"):
             for template in re.findall(r"html`(.*?)`", open(path, encoding="utf-8").read(), re.S):

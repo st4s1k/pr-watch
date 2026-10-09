@@ -59,7 +59,9 @@ const ruleBuiltin = (() => {
   // a switch or field takes a value, and tells the form as a click there would (change: its own listeners)
   function set(control, value) {
     if (!control) return;
-    if (control.type === "checkbox") control.checked = value; else control.value = value;
+    if (control.type === "checkbox") control.checked = value;
+    else if (control.matches("[data-dd]")) dropdown.set(control, value);   // a box shows it too (ui/dropdown/)
+    else control.value = value;
     ["change", "input"].forEach(type => control.dispatchEvent(new Event(type, {bubbles: true})));
   }
 

@@ -12,10 +12,12 @@ const logSheet = (() => {
     activity: "What pr-watch did under your name: review passes, updates, settings changes",
     errors: "Every error as it happened, newest first"};
   const SEVERITY = {critical: ["red", "error"], error: ["red", "error"], warning: ["amber", "error"], info: ["blue", "dot"]};
+  const SEVERITIES = Object.keys(SEVERITY).map(s => [s, s[0].toUpperCase() + s.slice(1)]);   // a Severity filter's choices
   const EVERY = 3000;                                   // a new line shows within 3 s
   const $ = id => document.getElementById(id);
   const words = id => $(id).value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const names = (entries, key) => [...new Set(entries.map(e => e[key]).filter(Boolean))].sort().map(n => [n, n]);
+  const filterBox = id => `<button type="button" class="ddbox" id="${id}"></button>`;   // ui/dropdown/'s, filled at mount
   let deps = null, views = {}, current = "events", back = null;
   const opened = new Set();                             // the errors whose detail is open: a new line keeps them open
   const shown = () => !!$("logsPanel") && $("logsPanel").classList.contains("open");
@@ -24,9 +26,9 @@ const logSheet = (() => {
   function events(pane) {                               // events.log: Repo, a text filter
     const hay = e => [e.repo, e.number ? "#" + e.number : "", e.text].concat(e.details).join(" ").toLowerCase();
     return {name: "events", file: "events.log", pane, nothing: "Nothing logged yet. What the watcher sees on GitHub shows here.",
-      bar: `<label>Repo <select id="eventsRepo"><option value="">All</option></select></label>
+      bar: `<label>Repo ${filterBox("eventsRepo")}</label>
         <input type="search" id="eventsFilter" placeholder="Filter: a PR number, a person, a word" aria-label="Filter the events" autocomplete="off" spellcheck="false">`,
-      fill: entries => deps.selectOptions($("eventsRepo"), names(entries, "repo")),
+      fill: entries => dropdown.filter($("eventsRepo"), names(entries, "repo")),
       shows: e => (!$("eventsRepo").value || e.repo === $("eventsRepo").value) && words("eventsFilter").every(w => hay(e).includes(w)),
       row(e, time) {
         const [colour, icon] = deps.kinds[e.kind] || deps.kinds.other;
@@ -37,10 +39,8 @@ const logSheet = (() => {
   }
   function errors(pane) {                               // errors-history.log: Severity and Source, as the Errors sheet's
     return {name: "errors", file: "errors-history.log", pane, nothing: "No error yet. Each time something fails, it shows here as it happened.",
-      bar: `<label>Severity <select id="errorsSeverity"><option value="">All</option><option value="critical">Critical</option>
-          <option value="error">Error</option><option value="warning">Warning</option><option value="info">Info</option></select></label>
-        <label>Source <select id="errorsSource"><option value="">All</option></select></label>`,
-      fill: entries => deps.selectOptions($("errorsSource"), names(entries, "source")),
+      bar: `<label>Severity ${filterBox("errorsSeverity")}</label><label>Source ${filterBox("errorsSource")}</label>`,
+      fill: entries => dropdown.filter($("errorsSource"), names(entries, "source")),
       shows: e => (!$("errorsSeverity").value || e.severity === $("errorsSeverity").value)
         && (!$("errorsSource").value || e.source === $("errorsSource").value),
       row(e, time) {
@@ -97,7 +97,7 @@ const logSheet = (() => {
 
   // The sheet's frame after the page's, its links, the open errors from the store. given: the page's {remember,
   // giveBack, syncLayers, top (its top layer), toast, local (on the Mac itself), icons, kinds (Recent's icon per
-  // event), ago, whenAgo, selectOptions, keepFocus, openRelease, openSettings, showWhatsNew, openErrors}
+  // event), ago, whenAgo, keepFocus, openRelease, openSettings, showWhatsNew, openErrors}
   function mount(given) {
     deps = given;
     const frame = document.createElement("div");
@@ -113,9 +113,9 @@ const logSheet = (() => {
     document.body.appendChild(frame);
     const follow = {toast: deps.toast, local: deps.local, changed};
     views = {events: logFollow.create(events($("logs-events")), follow), errors: logFollow.create(errors($("logs-errors")), follow)};
-    activityTab.mount($("logs-activity"), {icons: deps.icons, whenAgo: deps.whenAgo, selectOptions: deps.selectOptions,
-      remember: deps.remember, keepFocus: deps.keepFocus, openRelease: deps.openRelease,
-      openSettings: () => { close(); deps.openSettings(); }, showWhatsNew: deps.showWhatsNew, title: () => $("logsTitle"), changed});
+    dropdown.filter($("errorsSeverity"), SEVERITIES); ["eventsRepo", "errorsSource"].forEach(id => dropdown.filter($(id), []));
+    activityTab.mount($("logs-activity"), {icons: deps.icons, whenAgo: deps.whenAgo, remember: deps.remember,
+      keepFocus: deps.keepFocus, openRelease: deps.openRelease, openSettings: () => { close(); deps.openSettings(); }, showWhatsNew: deps.showWhatsNew, title: () => $("logsTitle"), changed});
     frame.addEventListener("toggle", e => {             // toggle does not bubble: caught on the way down
       if (e.target.dataset && e.target.dataset.detail) opened[e.target.open ? "add" : "delete"](e.target.dataset.detail);
     }, true);
@@ -134,5 +134,5 @@ const logSheet = (() => {
     const asked = fromHash(location.hash);
     if (asked) setTimeout(() => open(asked));           // once the page's script has run: open() uses its parts
   }
-  return {mount, open, close, shown, layer, refresh, fromHash, tab: () => current, views: () => views};
+  return {mount, open, close, shown, layer, refresh, fromHash, tab: () => current, views: () => views, SEVERITIES};
 })();

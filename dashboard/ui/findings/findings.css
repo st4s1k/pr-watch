@@ -25,14 +25,12 @@
   .finding .ffold[open] > summary { margin-bottom: 4px; }
   .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--well); font-size: 12px; line-height: 1.45;
     color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }   /* lines wrap: nothing cut, no scrollbar */
-  .finding select { font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 7px; border: 1px solid var(--line);
-    background: none; color: var(--text); }
   .finding.marked .ftext, .finding.marked pre { opacity: .55; }
   .finding.marked .ftext .fproblem { text-decoration: line-through; }
   .finding .fwhy { display: block; color: var(--muted); }
   .finding .fside { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 9px; font-size: 12px;
     color: var(--muted); }
-  .finding .fside select { margin-left: auto; }
+  .finding .fside .ddbox { margin-left: auto; }   /* its mark (ui/dropdown/) */
   .finding .fsettle { display: block; margin-top: 3px; color: var(--muted); }   /* its state, as the owner's line */
   .finding .fpos { display: block; color: var(--muted); font-size: 12.5px; }
   .finding .fsettle.fs-call { color: var(--amber); font-weight: 600; }

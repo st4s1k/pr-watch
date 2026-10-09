@@ -35,10 +35,13 @@ export function selectFace(n: Node) {
   return (n.props?.label ? n.props.label + ': ' : '') + (on ? on.label ?? on.value : '') + ' ▾'
 }
 
+// The words an element holds, those inside it too (a Text's Link)
+export const textOf = (n: Node): string => (n.children || []).map((c) => (typeof c === 'string' ? c : textOf(c))).join('')
+
 // How wide an element is when nothing stretches it
 export function natural(n: Node): number {
   if (typeof n.props?.width === 'number') return n.props.width
-  if (n.type === 'Text') return (n.children || []).reduce((w, c) => w + (typeof c === 'string' ? textWidth(c) : 0), 0)
+  if (n.type === 'Text') return textWidth(textOf(n))
   if (n.type === 'Raster') return num(n.props?.columns)
   if (n.type === 'Button') return textWidth(String(n.props?.label || '')) + 4
   if (n.type === 'Select') return textWidth(selectFace(n))

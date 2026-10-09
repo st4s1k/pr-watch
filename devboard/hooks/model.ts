@@ -34,6 +34,7 @@ export type Flight = {
   units?: number | null
   replies?: number | null
   release_eta?: string
+  pushed?: string               // the hash it went to main as (a replay over main gives a new one): its chip's link
   size?: string
   kind?: string
   stages: Stage[]
@@ -52,6 +53,7 @@ export type Ship = {
   commit: string; title: string; check: StageState; push: StageState; release: StageState; version: string; checked: string
   checked_at: string; later?: boolean; parked?: boolean
   running_secs?: number                            // its ship runs (node cli.mjs ship): for how long
+  pushed?: string                                  // the hash it went to main as, once pushed
 }
 
 // An item's own full suite (the runner before 2026-10-06), a rerun of failed tests alone, a release being cut
@@ -80,6 +82,7 @@ export type BugRunner = Runner & { state: string }
 export type QueueItem = {
   n: number; title: string; size: string; kind: string; building: boolean
   parts?: { total: number; shipped: number }          // an item built in parts: how many, how many shipped (reader/parts.ts)
+  spec?: string                                       // the spec its text names, its full path (reader/spec.ts)
 }
 export type Flaky = { time: string; commit: string; test: string }
 
@@ -228,6 +231,7 @@ export type BoardData = {
   inbox: string[]
   released?: Release[]          // the board: new since you last looked; /progress: today's (or since --since, --all)
   releases?: Release[]          // every release, newest first
+  web?: string | null           // pr-watch's web address, from its origin: where a release's and a commit's links go
   settled?: string[]            // parked or shipped past a flaky test, since you last looked
   building?: Building | null
   waiting?: string | null       // built, next to ship

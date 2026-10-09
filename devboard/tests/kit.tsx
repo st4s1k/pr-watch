@@ -8,7 +8,7 @@ import type { Engine, Mounted, Plugin } from 'claude-code/testing'
 import type { BoardData } from '../hooks/model.ts'
 import { Board, type BoardActions, type BoardView } from '../hooks/components/Board.tsx'
 import type { SessionRecord } from '../hooks/sessionname.ts'
-import { asNode, frame, inFlow, isRow, natural, type Node } from '../hooks/layout.ts'
+import { asNode, frame, inFlow, isRow, natural, textOf, type Node } from '../hooks/layout.ts'
 import { FIRST_PICKS, type Picks } from '../hooks/lists.ts'
 import { PALETTES, type Palette } from '../hooks/palette.ts'
 import type { Fold } from '../hooks/state.ts'
@@ -209,8 +209,7 @@ export const must = (n: Node, key: string) => {
   if (!found) throw new Error('nothing keyed ' + key)
   return found
 }
-export const texts = (n: Node | undefined): string[] => (!n ? [] : n.type === 'Text'
-  ? (n.children || []).filter((c): c is string => typeof c === 'string')
+export const texts = (n: Node | undefined): string[] => (!n ? [] : n.type === 'Text' ? [textOf(n)]
   : (n.children || []).flatMap((c) => (typeof c === 'string' ? [] : texts(c))))
 export const said = (n: Node | undefined) => texts(n).join('')
 export const isCard = (n: Node | undefined) => n?.props?.borderStyle === 'round'

@@ -16,6 +16,34 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Hand-over, 2026-10-10 ~00:45 (pr-watch session c7cdd110, in Ghostty, before /clear)
+
+Waiting for the maintainer (asked, pictures open):
+- Manual's status: "· last check …" goes first when the header is short? Picture mockups/manual-header/manual-header.png.
+  My mockup does NOT reproduce the two rows (the test page measured them); it only shows what changes. Still WORK.md's
+  "Waiting for the maintainer" 1.
+- Main's CI after Pulse goes: the red "main red since 14:02 · <check>" line under the repo on the Repos list?
+  Picture mockups/repos-mainci/repos-mainci.png. The drop-pulse item (PR Watch queue) already says so; change it if
+  the maintainer picks another place.
+- API-3937 (trading #195–#197): its Auto-fix session ended; the cards ask for the next session. Tell the maintainer to
+  pick API-023-trading (the live one: pid 48681; the other of that name is a dead IntelliJ tab until 0.31's rule ships
+  in PR Watch). API-023 is API-3937's title number, not an old name (the ticket board names sessions so).
+
+Done this session since 23:30 (all local to the tools repo unless said):
+- Gate wait ends when state/gate.json changes (3945623); the reviewer-stop fix rebased by hand and merged (56a7559);
+  the board's Tools queue reads the live work.md (39ca486); Usage card gap (7c89cb3); runners restarted onto all.
+- Main runner restarted 00:06 with `start 166ccb57` (part 5 shipped first); pr-watch-dev's leftovers on branch
+  stopped/pr-watch-dev-20261010-0006.
+- Tools queue: links on ⌘Click (building), fold any card by its header, Ghostty block bars + week chart
+  (specs/board-ghostty.md), each runner's % of the week.
+- PR Watch queue: Pulse dropped (main CI to the Repos list), move-outs as waves (wave 1 pinned first; wave 2; wave 3
+  pinned after 2; nine single items removed), the Everyone note (yes 2026-10-10), My tickets 1–4 (most shipped).
+- PR Watch bugs: card bottom padding, own commands allowed in started sessions + "waits for your approval",
+  ack on a merged PR refused, a story session's checkout per PR, dead (exiting) sessions dropped + folder on repeats.
+- Ticket board (ticket-board-cc): 0.30.0 fold by heading, 0.31.0 the session rule (agreed: pid runs, start matches,
+  ps state no E and not Z; one per id; folder when names repeat), 0.31.1 "N closed terminals hidden".
+- The gate stays off until the week resets Mon 08:00 (the maintainer: "nothing else we can do").
+
 ## Hand-over, 2026-10-09 23:30 (pr-watch session c7cdd110, moving from Terminal.app to Ghostty)
 
 - #194 (API-4424, trading) pushed at 13:13 as 8a668da; its merge waits for an approval.

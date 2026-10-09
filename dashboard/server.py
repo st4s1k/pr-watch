@@ -277,7 +277,7 @@ import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import switches  # noqa: E402
 import threadcarry  # noqa: E402
-import merged.api as merged_api, netpause.api as netpause_api  # noqa: E402,E401
+import merged.api as merged_api, netpause.api as netpause_api, pulse.api as pulse_api  # noqa: E402,E401
 sys.path.insert(0, HERE)
 import logread  # noqa: E402
 import pages  # noqa: E402
@@ -373,7 +373,7 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")
 UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when it changes what a running job uses
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
               "/api/terminal/", "/api/config/rollback", "/api/config/undo",   # a review session's terminal, Undo,
-              "/gallery", *merged_api.LOCAL)           # the component gallery, Delete (merged) branches
+              "/gallery", *merged_api.LOCAL, *pulse_api.LOCAL)   # the gallery, Delete (merged) branches, a visit
 RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
          "auto_update", "session_list")                # a Settings save from the phone may not change these
 PHONE_EVERY = float(os.environ.get("PR_WATCH_PHONE_EVERY") or 15)   # the network looked at this often while on
@@ -2608,7 +2608,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/gallery":
             self.send(200, page("gallery.html").encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
-            self.send(200, status())
+            self.send(200, pulse_api.with_page(settings_now(), status()) if query.get("pulse") else status())
         elif path == "/api/stream":
             phone_on = lambda: settings_now().get("phone_access") and PHONE.server   # noqa: E731
             HUB.serve(self, phone_on if self.remote else None)

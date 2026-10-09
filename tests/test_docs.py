@@ -79,7 +79,7 @@ def settings():
     return sections, keys
 
 
-USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs",
+USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs", "pulse",
          "menu-bar-panel", "phone", "themes", "updates", "tour"]   # the dashboard's parts, in the overview's order
 HEADER = {"everyBtn": "every 1m", "updBtn": "Update", "versionBtn": "The version", "coffeeBtn": "Buy me a coffee",
           "themeBtn": "The theme button", "bellBtn": "The bell", "gearBtn": "⚙ Settings", "powerBtn": "Power",

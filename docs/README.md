@@ -7,8 +7,9 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
   - [The header](using/header/README.md) · [Cards](using/cards/README.md) · [My PRs](using/my-prs/README.md) ·
     [Review queue](using/review-queue/README.md) · [Repos](using/repos/README.md) · [Recent](using/recent/README.md) ·
     [Errors](using/errors/README.md) · [Activity](using/activity/README.md) · [Logs](using/logs/README.md) ·
-    [The menu-bar panel](using/menu-bar-panel/README.md) · [On your phone](using/phone/README.md) ·
-    [Themes](using/themes/README.md) · [Updates](using/updates/README.md) · [The tour](using/tour/README.md)
+    [The pulse page](using/pulse/README.md) · [The menu-bar panel](using/menu-bar-panel/README.md) ·
+    [On your phone](using/phone/README.md) · [Themes](using/themes/README.md) · [Updates](using/updates/README.md) ·
+    [The tour](using/tour/README.md)
 - [Configuration](configuration/README.md): ⚙ Settings and how it saves; one page per section, with its picture:
   - [General](configuration/general/README.md) · [Checking](configuration/checking/README.md) ·
     [Reviews](configuration/reviews/README.md) · [My PRs](configuration/my-prs/README.md) ·

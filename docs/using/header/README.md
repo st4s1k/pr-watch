@@ -80,6 +80,8 @@ watcher on, unless you had pressed Shut down before: then it stays off until **P
 
 ## On the right
 
+- **Pulse**: opens the pulse page in a new browser window (the Mac app: in its window), a live view for a second
+  screen. See [The pulse page](../pulse/README.md).
 - **Needs you · 2**: shows only while something waits for your decision on My PRs (a finding gone to you, a push
   only you can clear); a click opens the first such card. See [My PRs](../my-prs/README.md).
 - **Update**: shows only when a new release is out. See [Updates](../updates/README.md).

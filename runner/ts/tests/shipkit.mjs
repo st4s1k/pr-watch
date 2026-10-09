@@ -21,7 +21,8 @@ export function shipKit() {
     pushes: [],                                      // each push, true when none left
     changelog: '## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n',
     tag: 'v1.2.3',
-    cuts: true,
+    cuts: [],                                        // each cut's outcome, true when none left
+    heads: [],                                       // origin/main at each look, main0 when none left
     base: [],                                        // the item's base commits ({ sha, subject })
     clashes: [],                                     // the shas of those that clash when picked
     item: { name: 'First item.', slug: 'first-item' },   // what park.py finds by a name it matches
@@ -81,14 +82,17 @@ export function shipKit() {
       return w.pushes.shift() ?? true
     },
     shipped: (sha) => step(`shipped ${sha}`),
-    mainHead: () => 'main0',
+    mainHead: () => w.heads.shift() ?? 'main0',
     newestTag: () => w.tag,
     changelogAt: () => w.changelog,
-    cut: (version) => {
-      step(`cut ${version}`)
-      return w.cuts
+    cut: (version, sha) => {
+      step(`cut ${version} at ${sha}`)
+      return w.cuts.shift() ?? true
     },
-    releaseLog: (version) => `/t/sessions/release-${version}.log`,
+    keepFailed: (version) => {
+      step(`keep the log of ${version}`)
+      return `/t/sessions/release-${version}-failed-1146.log`
+    },
     subject: () => 'First item. What it does.',
     parkTree: () => {
       step('park tree')

@@ -12,7 +12,7 @@ import { SHIP, shipKit } from './shipkit.mjs'
 test('main did not move: pushed, its sha the last shipped, then released, all under the ship lock', async () => {
   const w = shipKit()
   assert.equal(await pushAndRelease(w, 'item'), true)
-  assert.deepEqual(w.steps, ['hold', 'fetch', 'push item', 'shipped item', 'fetch', 'cut v1.3.0', 'let go'])
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'push item', 'shipped item', 'fetch', 'cut v1.3.0 at main0', 'let go'])
   assert.deepEqual(w.said, ['  pushed item to main', '  released v1.3.0'])
 })
 

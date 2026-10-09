@@ -23,7 +23,7 @@ test('it parses: pushed and released under the ship lock, no session', async () 
   const w = world()
   assert.equal(await ship(w, BUILT), 'shipped')
   assert.deepEqual(w.steps, ['parse python a.py', 'hold', 'fetch', `push ${BUILT}`, `shipped ${BUILT}`, 'fetch',
-    'cut v1.3.0', 'let go'])
+    'cut v1.3.0 at main0', 'let go'])
 })
 
 test('it does not parse: one fix session in the fix folder, its sha checked again and shipped', async () => {

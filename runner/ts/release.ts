@@ -1,16 +1,21 @@
 // A release of main's head as the next version (it was run-queue.sh's release_cut): minor when CHANGELOG.md's
 // Unreleased section has an **Added**, else patch; nothing when it has no Unreleased section (a test-only fix: it
-// ships with the next release). bin/release.sh cuts it in ../pr-watch-release. Pure: the runner's world comes in as a
-// ReleaseWorld, the real one in shipworld.mjs.
+// ships with the next release). bin/release.sh cuts it in ../pr-watch-release. A cut that fails because main moved
+// under it (a push from outside the ship lock, 2026-10-09) is cut again at main's new head. Pure: the runner's world
+// comes in as a ReleaseWorld, the real one in shipworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { short } from './names.ts'
+
+export const RECUTS = 3                             // a cut that main moved under is cut again at most 3 times
 
 export type ReleaseWorld = {
   fetch(): void                                     // git fetch origin in ../pr-watch, its SSH noise left out
   mainHead(): string                                // origin/main's sha
   newestTag(): string                               // the newest vX.Y.Z tag, '' when none
   changelogAt(sha: string): string                  // CHANGELOG.md at <sha>
-  cut(version: string): boolean                     // bin/release.sh <version> on origin/main, in ../pr-watch-release
-  releaseLog(version: string): string               // where it wrote what it said: sessions/release-<version>.log
+  cut(version: string, sha: string): boolean        // bin/release.sh <version> on <sha>, in ../pr-watch-release; what
+                                                    // it says in sessions/release-<version>.log
+  keepFailed(version: string): string               // that log kept as release-<version>-failed-<HHMM>.log: its path
   say(line: string): void                           // a queue.log line
 }
 
@@ -28,10 +33,26 @@ export function nextVersion(last: string, changelog: string): string {
 // main's head released as the next version; said in queue.log either way (a release that fails stops nothing)
 export function releaseCut(w: ReleaseWorld) {
   w.fetch()
-  const next = nextVersion(w.newestTag(), w.changelogAt(w.mainHead()))
-  if (!next) {
-    w.say('  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)')
-    return
+  let head = w.mainHead()
+  for (let again = 0; ; again++) {
+    const next = nextVersion(w.newestTag(), w.changelogAt(head))
+    if (!next) {
+      w.say('  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)')
+      return
+    }
+    if (w.cut(next, head)) {
+      w.say(`  released ${next}`)
+      return
+    }
+    const log = w.keepFailed(next)
+    w.fetch()
+    const moved = w.mainHead()
+    // its own fault, its own push (its tag is out: what failed came after it) or main keeps moving: the doctor
+    if (moved === head || w.newestTag() === next || again === RECUTS) {
+      w.say(`  release ${next} failed (see ${log})`)
+      return
+    }
+    w.say(`  main moved during the cut: cut again at ${short(moved)}`)
+    head = moved
   }
-  w.say(w.cut(next) ? `  released ${next}` : `  release ${next} failed (see ${w.releaseLog(next)})`)
 }

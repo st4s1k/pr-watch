@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The rule grid's tooltip is never cut by its pane
+- **Fixed** In Settings, the tooltip of a cell on the right of **Effective settings** now shows whole. It was cut
+  mid-word at the edge of the pane.
+- **Changed** The grid's tooltip now shows under its cell, or above it when the window has no room. It always stays
+  inside the window, as the "?" tooltips do.
+- **Changed** A scroll or `Esc` hides the grid's tooltip. Moving to a cell with `Tab` still shows it.
+
 ## v1.136.3 · 2026-10-09
 
 ### The code's size guard passes again

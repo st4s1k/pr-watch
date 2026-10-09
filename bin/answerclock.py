@@ -1,12 +1,12 @@
 #!/usr/bin/python3
 """Every message gets an answer or turns red. An item told to your session (a finding, a failing check) that it has
 not answered since, by a reply, `ack` or `not-mine` (bin/thread/answers.py), is owed by your side; your session's
-question the review has not answered is owed by the review's side (thread.waiting()). Only items open now count: a
-finding still open (not marked, not gone to you: bin/settle/), a check that still fails (bin/checktell.py). Per item
-and telling:
+question the review has not answered is owed by the review's side (thread.waiting(): only on the finding it was about,
+never on a new one a later review gave the same id). Only items open now count: a finding still open (not marked, not
+gone to you: bin/settle/), a check that still fails (bin/checktell.py). Per item and telling:
 
 - after NUDGE: one reminder, a message to that side (thread.NUDGE: carried as any other, bin/threadcarry.py), the
-  items due in one message;
+  items due in one message; the review's quotes your session's messages that wait;
 - after STUCK: the item turns red on the card ("Stuck 22 min: API-12 has not answered · nudged at 15:02",
   bin/owners.py) and one notification says so, by the app's rule (Notifications switch, working hours).
 
@@ -42,8 +42,8 @@ NUDGE = timedelta(minutes=10)                          # one reminder
 STUCK = timedelta(minutes=20)                          # red on the card, one notification
 REMIND = ("{items} {verb} for your answer since {since} (UTC). Answer now, one command each: ack, not-mine \"<why>\" "
           "or a reply. At 20 minutes the card turns red and the person is told.")
-REMIND_REVIEW = ("{items}: the dev session's message {verb} for your answer since {since} (UTC). Answer it with the "
-                 "reply command, as before.")
+REMIND_REVIEW = ("{items}: the dev session's {noun} {verb} for your answer since {since} (UTC). Answer with the "
+                 "reply command, as before. The {noun}:\n\n{messages}")
 
 
 def path(config):
@@ -75,12 +75,21 @@ def items(ids):
     return ids[0] if len(ids) == 1 else f"{', '.join(ids[:-1])} and {ids[-1]}"
 
 
-def remind(config, repo_name, number, side, ids, since, now):
+def reminder(side, entry, ids, since):
+    """The reminder's words. The review's quotes the messages that wait: the window it reaches may never have had
+    them (a new one, or one reopened after they went)."""
+    if side == "you":
+        return REMIND.format(items=items(ids), verb="waits" if len(ids) == 1 else "wait", since=since[11:16])
+    asked = thread.questions(entry, ids)
+    noun, verb = ("message", "waits") if len(asked) == 1 else ("messages", "wait")
+    return REMIND_REVIEW.format(items=items(ids), noun=noun, verb=verb, since=since[11:16],
+                                messages="\n\n".join(devtell.message_text(said) for said in asked))
+
+
+def remind(config, repo_name, number, side, entry, ids, since, now):
     """The side's one reminder for these items, a message of the PR's threads."""
-    words = REMIND if side == "you" else REMIND_REVIEW
-    text = words.format(items=items(ids), verb="waits" if len(ids) == 1 else "wait", since=since[11:16])
-    thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, TO[side], ids, text, now, kind=thread.NUDGE,
-               who="PR Watch")
+    thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, TO[side], ids,
+               reminder(side, entry, ids, since), now, kind=thread.NUDGE, who="PR Watch")
 
 
 def name_of(config, repo_name, number, side):
@@ -133,7 +142,7 @@ def tick(config, key, entry, kept, now):
         late = {one: at for one, at in (clock.get("stuck") or {}).items() if owed.get(one) == at}
         remind_ids = due_after(owed, nudged, NUDGE, now)
         if remind_ids:
-            remind(config, repo_name, number, side, remind_ids, owed[remind_ids[0]], now)
+            remind(config, repo_name, number, side, entry, remind_ids, owed[remind_ids[0]], now)
             nudged.update({one: owed[one] for one in remind_ids})
             when.update({one: now.strftime(prwatch.STAMP) for one in remind_ids})
             said.append(f"{repo_name} #{number}: reminded {name_of(config, repo_name, number, side)} of "

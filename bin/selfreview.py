@@ -67,6 +67,7 @@ import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 from filelock import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 FOLDER = "self-review"
 LOCALLY = "fixed locally"                              # read in your checkout, not pushed (bin/localreview.py)
@@ -311,6 +312,7 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)
         settle.reviewed(config["state_dir"], repo["name"], number, old.get("findings"), record["findings"])
+        thread.reviewed(config["state_dir"], repo["name"], number, record["findings"], record["reviewedAt"])
     drop(draft, started)
     import threadcarry                                    # here, not at the top: it imports this module
     threadcarry.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)

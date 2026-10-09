@@ -234,6 +234,8 @@ def add(config, repo_name, number, path, line, problem, fix=""):
              "link": prwatch.pr_url(repo, number) + "/files"})
         note_answer(record, key, True)                    # open by the review's word on that work
         prwatch.write_json(where, record)
+        thread.reviewed(config["state_dir"], repo_name, number, record["findings"][-1:],
+                        prwatch.clock().strftime(prwatch.STAMP))   # an id used again: the earlier one's words go
     return True, f"{repo_name} #{number}: {key} added at {path}:{line} (in the local work, not pushed)"
 
 

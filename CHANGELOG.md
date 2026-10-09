@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of which tests a changed file runs
+- **Fixed** Nothing changes for you, only a test. `test_a_top_module_runs_its_module_those_that_import_it_and_those_that_run_it`
+  failed since `v1.122.0`. That release added `test_mainci`, which imports `bin/ghreads.py`. So a change to that file
+  now rightly runs `test_mainci` too. The test expected only `test_ghreads`. It now finds the tests that import the file
+  by their text. It also checks one test that only the import rule finds.
+
 ## v1.137.1 · 2026-10-09
 
 ### Three Tell another session tests pass again

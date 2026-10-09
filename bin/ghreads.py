@@ -14,18 +14,16 @@ first read). A kept answer that cannot be read or written makes only a full read
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
+from core.github import head  # noqa: E402
 
 FOLDER = "gh-etags"                                    # <state_dir>/gh-etags/<hash of the call>.json
 KEEP_FOR = 7 * 24 * 3600                               # a kept answer not read for a week goes
-HEAD = re.compile(r"HTTP/\S+ (\d{3})\b.*?\r?\n\r?\n", re.S)   # -i: the status line and headers, then a blank line
-ETAG = re.compile(r"(?im)^etag:\s*(.+?)\s*$")
 PRUNED = set()                                         # the folders pruned in this process
 
 
@@ -87,15 +85,6 @@ def prune(where):
                 os.remove(os.path.join(where, name))
         except OSError:
             pass
-
-
-def head(stdout):
-    """What gh -i printed: (status, its ETag or None, the body after the head); None without a head (no answer)."""
-    found = HEAD.match(stdout or "")
-    if not found:
-        return None
-    etag = ETAG.search(found.group(0))
-    return int(found.group(1)), etag.group(1) if etag else None, stdout[found.end():]
 
 
 class Read:

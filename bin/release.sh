@@ -6,7 +6,7 @@
 #   bin/release.sh vX.Y.Z --no-dmg        no desktop app: the release gets no DMG from this Mac
 #   bin/release.sh vX.Y.Z --no-pictures   the README pictures stay as they are
 #   bin/release.sh vX.Y.Z --prerelease    a beta: published as a pre-release, which only installs with Beta updates
-#                                         on take (bin/ghreleases.py)
+#                                         on take (bin/updates/releases.py)
 #   bin/release.sh --promote vX.Y.Z       makes that pre-release a full release (and GitHub's latest), once its full
 #                                         tests passed: one GitHub call, never tried again once it reached GitHub;
 #                                         no other check (the tests job runs it at the tag it tested)

@@ -664,7 +664,7 @@ def releases(full):
 def release():
     """gh release create <tag> [--title T] [--notes-file F] [--verify-tag] [--draft] [--prerelease], gh release upload
     <tag> <file>... and gh release edit <tag> --draft=false (or --prerelease=false --latest), as bin/release.sh runs
-    them; gh release download <tag> -R [host/]owner/name -p <name> -D <folder>, as bin/update.py runs it."""
+    them; gh release download <tag> -R [host/]owner/name -p <name> -D <folder>, as bin/updates/appinstall.py runs it."""
     kind = ARGS[1] if len(ARGS) > 2 else ""
     if kind not in ("create", "upload", "edit", "download"):
         die(f"fake gh: unsupported release call: {' '.join(ARGS)}", kind="release")

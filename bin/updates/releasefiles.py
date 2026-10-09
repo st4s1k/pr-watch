@@ -1,0 +1,52 @@
+"""What a release changes: job files or the app's. Job files are what a running job (a background session's pass, a
+review run by hand) runs or reads: JOB_PATHS (the scripts, the skills, the hooks a session is given, the LaunchAgent);
+the rest of a release is the app's: APP_PATHS (the app, the dashboard's pages, the docs). An update that changes no
+job file installs also while jobs run: the dashboard reads the sessions again from their own files. One that
+changes job files waits while a job runs, or, pressed, installs and keeps the version the jobs started on
+(bin/jobfiles.py, the sessions' links)."""
+from __future__ import annotations
+
+import hashlib
+import os
+from typing import Dict, Iterable, List, Optional
+
+JOB_PATHS = ("bin/", "skills/", "launchd/")
+APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".gitignore", "ARCHITECTURE.md",
+             "CHANGELOG.md", "CLAUDE.md", "DECISIONS.md", "README.md", "WORK.md", "Install PR Watch.command",
+             "config.example.json", "install.sh", "uninstall.sh", "support.json",
+             "VERSION", "UPSTREAM", "skills.sha256")       # the last three: written into the app by bin/build-app.sh
+WORDS = {"jobs": "review machinery (bin/, skills/)", "app": "app"}   # what a release changes, as the dialog says it
+SKIP = (".DS_Store", "__pycache__", ".git")            # never part of a copy of pr-watch: not compared, not kept
+
+
+def group(path: str) -> Optional[str]:
+    """"jobs" or "app" for a path of a release (relative, "/" between folders); None for one neither list names."""
+    found = [name for name, paths in (("jobs", JOB_PATHS), ("app", APP_PATHS))
+             if any(path == known or known.endswith("/") and path.startswith(known) for known in paths)]
+    return found[0] if len(found) == 1 else None
+
+
+def groups(paths: Iterable[str]) -> List[str]:
+    """What the changed `paths` touch, ["jobs", "app"] or part of it; a path no list names counts as a job's."""
+    touched = {group(path) or "jobs" for path in paths}
+    return [name for name in WORDS if name in touched]
+
+
+def hashes(root: str) -> Dict[str, str]:
+    """{relative path: SHA-256} of the files under a copy of pr-watch."""
+    found = {}
+    for folder, folders, names in os.walk(root):
+        folders[:] = [name for name in folders if name not in SKIP]
+        for name in names:
+            if name in SKIP:
+                continue
+            path = os.path.join(folder, name)
+            with open(path, "rb") as source:
+                found[os.path.relpath(path, root).replace(os.sep, "/")] = hashlib.sha256(source.read()).hexdigest()
+    return found
+
+
+def changed(old_root: str, new_root: str) -> List[str]:
+    """The paths that differ between two copies of pr-watch (changed, added or gone), sorted."""
+    old, new = hashes(old_root), hashes(new_root)
+    return sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))

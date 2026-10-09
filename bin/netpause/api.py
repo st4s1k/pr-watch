@@ -16,7 +16,7 @@ NETWORK = "network"                                    # the Errors panel's sour
 OFFLINE = "offline:"                                   # the group of such a record: "offline:<host>" (prwatch.network_failure)
 CLAUDE = OFFLINE + "Claude"                            # the group of Claude's, when its servers do not answer
 NOT_A_PAUSE = ("update check",)                        # places whose failure alone pauses nothing: the releases' host
-                                                       # need not be a repo's (bin/update.py)
+                                                       # need not be a repo's (bin/updates/)
 DROP_BEFORE = timedelta(minutes=10)                    # a failure this long before the pause began is the drop's too
 # read, no host needed
 on, current, due, ended = pause.on, pause.current, pause.due, pause.ended

@@ -3520,7 +3520,7 @@ function progress(rows) {
     `<li><span class="icon ${colour}">${ICON[icon]}</span><span>${text}</span></li>`).join("")}</ul>`;
 }
 
-async function runUpdate(jobs = "ask") {               // jobs: when it changes what a running job uses (update.py hold())
+async function runUpdate(jobs = "ask") {               // jobs: when it changes what a running job uses (updates/hold.py)
   dialogBusy = true;
   $("dlgFoot").innerHTML = '<span class="left">Please keep this page open.</span>';
   const u = (state && state.update) || {};

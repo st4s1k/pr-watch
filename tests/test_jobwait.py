@@ -1,6 +1,6 @@
-"""An automatic update that waits for running jobs (bin/jobwait.py): it names the jobs that run now, never the list
-kept when it began, and a job's end tries it again at once. No sandbox: a temporary state folder, the ps listing and
-the tmux answers given, the next try's start caught."""
+"""An automatic update that waits for running jobs (bin/jobwait.py): a job's end tries it again at once. No sandbox: a
+temporary state folder, the ps listing and the tmux answers given, the next try's start caught. The wait itself, the
+jobs it names now and the try: bin/updates/tests (test_jobwords.py, test_hold.py, test_auto.py)."""
 import json
 import os
 import shutil
@@ -16,7 +16,9 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
-import update  # noqa: E402
+import prwatch  # noqa: E402
+import updatetop  # noqa: E402
+from updates import api as updates  # noqa: E402
 
 ORDERS, BILLING = "the review of orders #149", "the review of billing #74"
 START = jobwait.start                                     # State patches jobwait.start: no test starts a real try
@@ -31,8 +33,7 @@ class State(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state, True)
         self.config = {"state_dir": self.state, "auto_update": True, "label": "local.pr-watch"}
         self.passes([self.record("billing", 74), self.record("orders", 149)])
-        update.remember(self.config, autoWait={"release": "v1.1.0", "jobs": [BILLING, ORDERS], "at": "x", "next": "y",
-                                               "why": f"it changes the review machinery while {BILLING} and {ORDERS} run"})
+        self.waits(jobs=[BILLING, ORDERS], why=f"it changes the review machinery while {BILLING} and {ORDERS} run")
         for patch in (mock.patch.object(jobfiles.prwatch, "outside", return_value=SimpleNamespace(stdout="")),   # ps
                       mock.patch.object(background, "alive", return_value=True),                         # tmux
                       mock.patch.object(jobwait.prwatch, "agent_loaded", return_value=True),              # launchctl
@@ -42,6 +43,11 @@ class State(unittest.TestCase):
                       mock.patch.dict(os.environ, {"PR_WATCH_REVIEW_PATTERN": ""})):
             patch.start()
             self.addCleanup(patch.stop)
+
+    def waits(self, **wait):
+        """update.json's autoWait for v1.1.0, with these fields."""
+        wait = dict({"release": "v1.1.0", "at": "x", "next": "y"}, **wait)
+        updates.remember(prwatch.HOST, self.config, autoWait=wait)
 
     def record(self, repo, number):
         return {"name": f"pr-watch-{repo}-{number}", "repo": repo, "pr": number, "session": f"s-{repo}",
@@ -64,34 +70,6 @@ class State(unittest.TestCase):
             return call(), start.call_count
 
 
-class Now(State):
-
-    def test_a_pass_ended_since_is_not_named_and_none_left_says_so(self):
-        wait = update.read_state(self.config)["autoWait"]
-        self.assertEqual(jobwait.live(self.config, wait)["jobs"], [BILLING, ORDERS], "the records' order")
-        self.end("orders")
-        shown = jobwait.live(self.config, wait)
-        self.assertEqual((shown["jobs"], shown["why"]), ([BILLING], f"it changes the review machinery while {BILLING} runs"),
-                         "the kept list still names orders #149")
-        self.end("billing")
-        shown = jobwait.live(self.config, wait)
-        self.assertEqual((shown["jobs"], shown["why"], shown["release"]), ([], jobwait.NOTHING, "v1.1.0"))
-
-    def test_update_status_says_the_jobs_that_run_now(self):
-        with mock.patch.object(update, "local_state", return_value={"behind": 1, "newVersion": "v1.1.0"}):
-            self.assertEqual(update.status(self.config)["autoWait"]["jobs"], [BILLING, ORDERS])
-            self.end("billing")
-            self.assertEqual(update.status(self.config)["autoWait"]["jobs"], [ORDERS])
-
-    def test_a_wait_for_something_else_or_a_listing_that_fails_stays_as_written(self):
-        other = {"release": "v1.1.0", "why": "its download is not on the release yet", "jobs": None}
-        self.assertEqual(jobwait.live(self.config, other), other)
-        self.assertIsNone(jobwait.live(self.config, None))
-        wait = update.read_state(self.config)["autoWait"]
-        with mock.patch.object(jobfiles, "running", side_effect=OSError("ps")):
-            self.assertEqual(jobwait.live(self.config, wait), wait)
-
-
 class Ended(State):
 
     def test_ending_the_last_pass_starts_the_install_without_a_look(self):
@@ -99,16 +77,16 @@ class Ended(State):
         while every job it named still runs."""
         self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "both passes run")
         self.assertEqual(self.started(lambda: self.end("orders")), (None, 1))
-        update.remember(self.config, autoWait=dict(update.read_state(self.config)["autoWait"], jobs=[BILLING]))
+        self.waits(jobs=[BILLING])
         self.assertEqual(self.started(lambda: self.end("billing")), (None, 1), "the last one")
 
     def test_a_pass_that_ends_tries_it_now_also_one_run_by_hand(self):
         """A pass's end (watch-prs.py release, self-end, conflict-end: background.ended()) tries the waiting update,
         a background session's and one run by hand (no record), also where no background session ever started."""
-        update.remember(self.config, autoWait=dict(update.read_state(self.config)["autoWait"], jobs=["a review run by hand"]))
+        self.waits(jobs=["a review run by hand"])
         self.assertEqual(self.started(lambda: background.ended(self.config, "by-hand")), (None, 1),
                          "no record of it: its loop is over, the try starts")
-        update.remember(self.config, autoWait=dict(update.read_state(self.config)["autoWait"], jobs=["the review of api #212"]))
+        self.waits(jobs=["the review of api #212"])
         self.passes([self.record("api", 212)])
         path = background.home(self.config, "sessions.json")
         self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "the pass runs")
@@ -117,11 +95,12 @@ class Ended(State):
             self.assertIn("passEndedAt", json.load(source)["pr-watch-api-212"])
 
     def test_a_wait_written_after_a_job_ended_tries_again(self):
-        """A job that ended between the try's look at the jobs and its write of the wait: the write tries again."""
-        why = f"it changes the review machinery while {ORDERS} and the review of api #1 run"
-        self.assertEqual(self.started(lambda: update.wait_auto(self.config, "v1.1.0", why, after=300, jobs=[ORDERS, "the review of api #1"])),
-                         (None, 1))
-        self.assertEqual(self.started(lambda: update.wait_auto(self.config, "v1.1.0", "x", after=300, jobs=[BILLING, ORDERS])), (None, 0))
+        """A job that ended between the try's look at the jobs and its write of the wait: the write tries again (the
+        updates feature's wait calls the top's job_ended once it is written: bin/updates/tests/test_hold.py)."""
+        self.waits(jobs=[ORDERS, "the review of api #1"])
+        self.assertEqual(self.started(lambda: updatetop.job_ended(self.config)), (True, 1))
+        self.waits(jobs=[BILLING, ORDERS])
+        self.assertEqual(self.started(lambda: updatetop.job_ended(self.config)), (False, 0))
 
     def test_nothing_tries_off_shut_down_unloaded_or_with_no_jobs(self):
         with mock.patch.object(jobfiles, "running", return_value=[]):
@@ -131,38 +110,17 @@ class Ended(State):
             with mock.patch.object(jobwait.prwatch, "agent_loaded", return_value=False):
                 self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0),
                                  "the watcher unloaded: an uninstall ends the sessions")
-            update.remember(self.config, autoWait={"release": "v1.1.0", "why": "a download failed", "jobs": None})
+            self.waits(why="a download failed", jobs=None)
             self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "it waits for no job")
         with mock.patch.object(jobfiles, "running", side_effect=OSError("ps")):
-            update.remember(self.config, autoWait={"release": "v1.1.0", "jobs": [ORDERS]})
+            self.waits(jobs=[ORDERS])
             self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "never raises")
-
-
-class Retry(State):
-
-    def test_one_that_met_another_update_waits_for_it_then_tries_again(self):
-        answers = [{"action": "busy", "message": "an update is already running"},
-                   {"action": "updated", "message": "PR watch updated to v1.1.0"}]
-        with mock.patch.object(update, "auto", side_effect=answers) as auto, \
-                mock.patch.object(update, "installing_now", side_effect=[True, True, False]), \
-                mock.patch.object(jobwait.time, "sleep") as sleep:
-            self.assertEqual(jobwait.retry(self.config)["action"], "updated")
-        self.assertEqual((auto.call_count, sleep.call_count), (2, 2))
-        with mock.patch.object(update, "auto", return_value={"action": "deferred", "message": "m"}) as auto:
-            self.assertEqual(jobwait.retry(self.config)["action"], "deferred")
-        self.assertEqual(auto.call_count, 1, "a wait is an answer: no second try")
-
-    def test_one_with_nothing_to_do_drops_the_wait(self):
-        """Update pressed meanwhile ("finish"): the copy is up to date, so the wait is spent; kept, every job's end and
-        every timer turn would try again."""
-        with mock.patch.object(update, "auto", return_value={"action": "deferred", "message": "m"}):
-            jobwait.retry(self.config)
-        self.assertEqual(update.read_state(self.config)["autoWait"]["jobs"], [BILLING, ORDERS], "still waits")
-        with mock.patch.object(update, "auto", return_value={"action": "none", "message": "up to date"}):
-            jobwait.retry(self.config)
-        self.assertIsNone(update.read_state(self.config)["autoWait"])
         with mock.patch.object(jobfiles, "running", return_value=[]):
-            self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0))
+            updates.remember(prwatch.HOST, self.config, autoWait=None)
+            self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "a wait the try dropped")
+
+
+class Start(State):
 
     def test_the_try_runs_from_the_installed_copy_in_its_own_session(self):
         with mock.patch.object(jobwait.subprocess, "Popen") as popen:

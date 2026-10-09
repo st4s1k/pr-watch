@@ -294,7 +294,7 @@ import pagestart  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import fontfiles, refs, rulescheck  # noqa: E402,E401,F401   (fontfiles, rulescheck: their routes, on import)
 import reviewpress  # noqa: E402
-import runlocks  # noqa: E402
+from core import runlocks  # noqa: E402
 import configundo  # noqa: E402
 import settingsread  # noqa: E402
 import setup  # noqa: E402
@@ -304,8 +304,7 @@ import stream  # noqa: E402
 import sessionsheet  # noqa: E402
 import terminal  # noqa: E402
 import termsession  # noqa: E402
-import update  # noqa: E402
-import updaterestart  # noqa: E402
+import updaterestart, updatetop, updates.api as updates  # noqa: E402,E401
 import watched  # noqa: E402
 import whatsnew  # noqa: E402
 
@@ -364,7 +363,7 @@ TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.toke
 SERVER = None
 ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
-RESTART = newcode.Restart(lambda: update.installing_now(settings_now()), lambda: hand_over())   # on new code
+RESTART = newcode.Restart(lambda: updates.installing_now(settings_now()), lambda: hand_over())   # on new code
 last_request = time.time()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
 ON_REQUEST = newcode.nothing                         # main(): a request to a server on older code restarts it
@@ -912,7 +911,7 @@ def menu_summary():
 def update_info():
     """This repo's version and what an update would bring (local git only; the watcher does the fetching)."""
     try:
-        return update.status(settings_now())
+        return updates.status(prwatch.HOST, updatetop, settings_now())
     except Exception as failure:                          # e.g. not a git checkout: no badge, no button
         return {"error": str(failure)[:200]}
 
@@ -945,7 +944,7 @@ def look_for_update():
         return
     try:
         if int(config.get("update_check_interval") or 0) > 0 and not prwatch.off_state(config):   # off: no updates
-            update.check(config, write=not DRY_RUN)
+            updates.check(prwatch.HOST, updatetop, config, write=not DRY_RUN)
     except Exception as failure:
         report("updates", "error", f"Update check failed: {failure}", traceback.format_exc(),
                "Check for updates on the dashboard tries now.")
@@ -1226,7 +1225,7 @@ def follow_config(old, config):
     """The LaunchAgent after a save that changed a setting its plist is made of (PLIST_KEYS), from config `old` to
     `config`. The watcher reads check_interval at each start, so a new interval alone needs no reload. A plist on
     disk that is not the one `config` renders (the label, the state folder, Manual or not changed; or an older
-    version wrote it, as update.reapply finds it), or a watcher that is not loaded, is rewritten and reloaded (reload_agent; one that runs another copy is left there). Returns
+    version wrote it, as bin/reapply.py finds it), or a watcher that is not loaded, is rewritten and reloaded (reload_agent; one that runs another copy is left there). Returns
     what it did."""
     off = prwatch.off_state(old)
     if off and not prwatch.off_state(config):             # a new state folder: the watcher stays off there too
@@ -2709,7 +2708,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/update/check":                 # a look also with a config.json that does not parse, no install
             try:
-                answer = update.look_now(settings_now(), prwatch.config_broken(), write=not DRY_RUN)
+                answer = updates.look_now(prwatch.HOST, updatetop, settings_now(), prwatch.config_broken(), write=not DRY_RUN)
             except Exception as failure:
                 answer = {"ok": False, "message": f"check failed: {str(failure)[:200]}", "install": False, "notNow": None}
                 report("updates", "error", f"Update check failed: {failure}", traceback.format_exc())
@@ -2745,7 +2744,8 @@ class Handler(BaseHTTPRequestHandler):
             broken = prwatch.config_broken()
             try:
                 result = {"ok": False, "message": f"Not updated: {broken}. Undo last save first."} if broken \
-                    else update.apply(prwatch.load(), jobs=request["jobs"] if request.get("jobs") in UPDATE_JOBS else "ask")
+                    else updates.apply(prwatch.HOST, updatetop, prwatch.load(),
+                                       jobs=request["jobs"] if request.get("jobs") in UPDATE_JOBS else "ask")
             except Exception as failure:
                 result = {"ok": False, "message": f"update failed: {str(failure)[:200]}"}
                 report("updates", "error", f"Update failed: {failure}", traceback.format_exc())
@@ -3073,9 +3073,9 @@ def main():
     global SERVER, START_HEAD, ON_REQUEST
     opening = "--open" in sys.argv and not HANDOVER_PORT
     wizard = "--setup" in sys.argv or not config_exists()
-    START_HEAD = newcode.current(update.running)         # None: neither a git checkout nor the app, no restart
+    START_HEAD = newcode.current(updates.running)         # None: neither a git checkout nor the app, no restart
     pids = os.path.join(WATCH_DIR, prwatch.DASHBOARDS)
-    existing = None if HANDOVER_PORT else newcode.reusable(RUNFILE, pids, REPO_DIR, update.running)
+    existing = None if HANDOVER_PORT else newcode.reusable(RUNFILE, pids, REPO_DIR, updates.running)
     if existing:
         target = existing.replace("/?t=", "/setup?t=") if wizard else existing
         if opening:
@@ -3093,7 +3093,7 @@ def main():
     registered = register_pid()
     url = f"http://127.0.0.1:{server.server_address[1]}/{'setup' if wizard else ''}?t={TOKEN}"
     threading.Thread(target=idle_stop, args=(server,), daemon=True).start()
-    ON_REQUEST = newcode.follow(START_HEAD, update.running, RESTART.may, RESTART.begin)   # new code: restart
+    ON_REQUEST = newcode.follow(START_HEAD, updates.running, RESTART.may, RESTART.begin)   # new code: restart
     if config_exists():
         pause_moved()
         threading.Thread(target=look_for_update, daemon=True).start()

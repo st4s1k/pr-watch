@@ -56,10 +56,10 @@ from core import jira as jira_core  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
 import reviewmodels  # noqa: E402
 import reviewsave  # noqa: E402
-import runlocks  # noqa: E402
+from core import runlocks  # noqa: E402
 from skillfiles import WHY as SKILL_WHY  # noqa: E402
 import skillsync  # noqa: E402
-import update  # noqa: E402
+from updates import api as update  # noqa: E402  (its old name: the settings' lines that use it move out next)
 
 REPO_DIR = prwatch.REPO_DIR
 HOME = os.path.expanduser("~")
@@ -966,7 +966,7 @@ def config_line():
 
 
 def update_line(config, now):
-    info = update.read_state(config)
+    info = update.read_state(prwatch.HOST, config)
     off = "" if int(config.get("update_check_interval") or 0) else " · no look by itself (Look for updates every: Off)"
     if info.get("error"):
         return health_line("updates", "Updates", "amber", f"the last look failed: {info['error']}",

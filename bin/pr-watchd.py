@@ -112,7 +112,7 @@ from core import pagelink  # noqa: E402
 from health import api as health  # noqa: E402
 import mineevent  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-import runlocks  # noqa: E402
+from core import runlocks  # noqa: E402
 import startsoon, ticketstart  # noqa: E402,E401
 import updatestep  # noqa: E402
 

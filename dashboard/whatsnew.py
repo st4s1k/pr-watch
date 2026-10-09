@@ -10,7 +10,8 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
-import update  # noqa: E402
+from core.installed import APP  # noqa: E402
+from updates import api as updates  # noqa: E402
 
 import looks  # noqa: E402
 
@@ -22,9 +23,9 @@ UPDATED = re.compile(r"^\S+ pr-watch (?:auto-)?updated (v\d+\.\d+\.\d+)\S* -> ")
 
 def sections_here():
     """(the sections of the running version's CHANGELOG.md, newest first; the release it runs, or "")."""
-    if update.APP:
-        return update.sections(update.read_file(os.path.join(update.REPO_DIR, "CHANGELOG.md"))), update.app_version()
-    return update.changelog("HEAD"), update.version("HEAD")[1] or ""
+    if APP:
+        return updates.own_changelog(), updates.app_version()
+    return updates.changelog("HEAD"), updates.version("HEAD")[1] or ""
 
 
 def since(seen, entries, running):
@@ -33,14 +34,14 @@ def since(seen, entries, running):
     release: the running one's only."""
     named = re.match(r"^(v\d+\.\d+\.\d+)", seen or "")
     if not named:                                      # the running one's (a checkout: its newest section)
-        return ([entry for entry in entries if entry["version"] == running] if update.APP else [])[:1] or entries[:1]
-    low = update.release_key(named.group(1))
-    high = update.release_key(running) if update.RELEASE.match(running) else None
+        return ([entry for entry in entries if entry["version"] == running] if APP else [])[:1] or entries[:1]
+    low = updates.release_key(named.group(1))
+    high = updates.release_key(running) if updates.RELEASE.match(running) else None
 
     def brought(entry):
         if not entry["version"]:
-            return entry["title"] == "Unreleased" and not update.APP
-        key = update.release_key(entry["version"])
+            return entry["title"] == "Unreleased" and not APP
+        key = updates.release_key(entry["version"])
         return low < key and (high is None or key <= high)
     return [entry for entry in entries if brought(entry)]
 

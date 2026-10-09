@@ -1,12 +1,18 @@
-"""Files: PR Watch's own files written whole or not at all, one writer at a time (locked()), and the lock files that
-say what runs (held(), taken()). A feature's tests give it a temporary state folder (tests/kit.py), so the real files
+"""Files: PR Watch's own files written whole or not at all, one writer at a time (locked()), read back (a broken one
+kept aside and said: read_own()), and the lock files that say what runs (held(), taken(); their names: runlocks.py). A feature's tests give it a temporary state folder (tests/kit.py), so the real files
 are the stand-in here."""
 import contextlib
 import fcntl
 import json
 import os
 import random
+import sys
 import time
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.log import one_line  # noqa: E402
+
+STATE_SOURCE = "state"                                 # the Errors panel's source of a broken state file
 
 
 def write_text(path, text):
@@ -88,6 +94,42 @@ def read_json(path):
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def read_own(path, report, default=None, kind=dict, state_dir=None):
+    """A state file of pr-watch's own (JSON), or `default` ({}) when it is not there. One that does not parse, or
+    is not a `kind`, is broken: it is kept as <file>.broken (the one before replaced), the caller starts again from
+    `default` and writes a new one at its next save, and the Errors panel says so once (a warning through `report`,
+    prwatch.report's arguments: nothing of yours is lost, the file only remembers what pr-watch saw). One that cannot
+    be read (no permission) is an error there, and left where it is."""
+    default = {} if default is None else default
+    try:
+        with open(path, encoding="utf-8") as saved:
+            data = json.load(saved)
+        if isinstance(data, kind):
+            return data
+        why = f"it holds a {type(data).__name__}, not a {kind.__name__}"
+    except FileNotFoundError:
+        return default
+    except ValueError as failure:                      # not JSON (UnicodeDecodeError is one too)
+        why = f"it is not valid JSON ({one_line(failure, 120)})"
+    except OSError as failure:
+        report(STATE_SOURCE, "error", f"{os.path.basename(path)} cannot be read: {failure.strerror or failure}",
+               detail=path, fix_hint=f"Give your user read and write access to {os.path.dirname(path)}.",
+               state_dir=state_dir)
+        return default
+    kept = path + ".broken"
+    try:
+        os.replace(path, kept)
+    except FileNotFoundError:                          # another reader kept it a moment ago
+        return default
+    except OSError as failure:
+        kept = f"not kept ({failure.strerror or failure})"
+    report(STATE_SOURCE, "warning", f"{os.path.basename(path)} was broken and was started again",
+           detail=f"{path}: {why}; kept as {kept}",
+           fix_hint="Nothing to do: pr-watch rebuilds it at its next check. The broken copy is kept next to it "
+                    "for a bug report (Support bundle).", state_dir=state_dir)
+    return default
 
 
 def read_tables(path):

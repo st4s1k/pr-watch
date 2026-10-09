@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: One dropdown of our own replaces every native select and type-ahead list.
+Next: One dropdown of our own replaces every native select and type-ahead list, part 2: the rest
 Next bug: Rules lines are cut in Settings when the window is under about 860 px wide.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -138,7 +138,8 @@ item says its size and kind after its title; a new item goes in by the same rule
    former select and datalist opens the component; the list is as wide as its widest choice; the keys pick; typing
    narrows; no <select> or <datalist> is left in dashboard/ (tests/test_architecture).
    Confirmed: the maintainer, 2026-10-09: "makes it a feature" to "one dropdown of our own replaces all 11 ... the author
-   and group fields use the same list ... the menu-bar panel's native menu rows stay".
+   and group fields use the same list ... the menu-bar panel's native menu rows stay". Built in 2 parts.
+   Part 1 built 2026-10-09: the component (ui/dropdown/) and Settings → Rules (word pickers, author and group fields).
 2. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in

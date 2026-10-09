@@ -3626,8 +3626,8 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('addRule')")
         chosen = ("[...document.querySelectorAll('#ruleRows [data-q=repo]')]"
-                  ".map(s => [s.value, s.selectedOptions[0].text, s.classList.contains('unwatched')])")
-        choices = "[...document.querySelector('#ruleRows [data-q=repo]').options].map(o => o.text)"
+                  ".map(s => [s.value, dropdown.chosen(s).label, s.classList.contains('unwatched')])")
+        choices = "dropdown.choices(document.querySelector('#ruleRows [data-q=repo]')).map(c => c.label)"
         self.assertEqual(page.js(chosen), [["api", "api", False], ["acme/web", "web", False]], "owner/name shows as its repo")
         self.assertFalse(page.js("cfgChanged()"), "drawn as saved: nothing changed")
         api, web = '#repoRows .rline[data-repo="acme/api"]', '#repoRows .rline[data-repo="acme/web"]'
@@ -3670,7 +3670,7 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!document.getElementById('addRule')")
         shown = "[...document.querySelectorAll('#ruleRows .ruleline')].map(r => !r.querySelector('[data-opt=auto_approve]').hidden)"
         self.assertEqual(page.js(shown), [False, True])
-        self.assertEqual(page.js("[...document.querySelector('#ruleRows [data-q=auto_approve]').options].map(o => o.text)"),
+        self.assertEqual(page.js("dropdown.choices(document.querySelector('#ruleRows [data-q=auto_approve]')).map(c => c.label)"),
                          ["default (manual)", "auto", "manual"])
 
         def level(i, value):
@@ -3735,7 +3735,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(groups), ["web team", "ops"], "and still in its place")
         self.assertEqual(page.js("[...document.querySelectorAll('#ruleRows .rr-grp')].map(g => g.lastElementChild.className)"),
                          ["rr-fixed"] * 4, "the switches: the lowest line of their group")
-        self.assertEqual(page.js("[...document.querySelector('#rulesField select[data-b=\"level\"]').options].map(o => o.value)"),
+        self.assertEqual(page.js("dropdown.choices(document.querySelector('#rulesField [data-dd][data-b=\"level\"]')).map(c => c.value)"),
                          ["full", "comments", "ask", "none"], "Everyone's one question, four answers")
         api = "[...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=repo]').value === 'api')"
         page.js(f"(s => {{ s.value = 'ask'; s.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})"
@@ -3751,20 +3751,20 @@ class Pages(unittest.TestCase):
         page.wait(f"{cell} === 'Comments only'")          # unsaved: the grid follows
         switch = "document.querySelector('#repoRows .rline[data-repo=\"acme/api\"] [data-r=auto_review]')"
         page.js("(s => { s.value = 'off'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "(document.querySelector('#rulesField select[data-b=\"repo:acme/api\"]'))")
+                "(document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/api\"]'))")
         self.assertFalse(page.js(f"{switch}.checked"), "the built-in rule's word flips the repo's switch")
         page.wait("[...document.querySelectorAll('#rulesField [data-fixed=repo] .rr-lost')]"
                   ".some(note => note.textContent === 'the rules above win for every api PR')")   # the rules on api win
         self.assertEqual(page.js(cell), "Comments only", "a repo's switch is the lowest rule on that repo")
         web = "document.querySelector('#repoRows .rline[data-repo=\"acme/web\"] [data-r=auto_review]')"
         page.js(f"(box => {{ box.checked = false; box.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})({web})")
-        self.assertEqual(page.js("document.querySelector('#rulesField select[data-b=\"repo:acme/web\"]').value"), "off",
+        self.assertEqual(page.js("document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/web\"]').value"), "off",
                          "and the switch its word")
         page.js("(s => { s.value = 'ask'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "(document.querySelector('#rulesField select[data-b=\"level\"]'))")
+                "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
         self.assertFalse(page.js("document.getElementById('f_auto_review_enabled').checked"),
                          "Everyone's Only when you ask: the switch in Reviews off")
-        self.assertTrue(page.js("document.querySelector('#rulesField select[data-b=\"repo:acme/web\"]').disabled"),
+        self.assertTrue(page.js("document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/web\"]').disabled"),
                         "off for all: the repos' words greyed, as their switches")
         page.click("#cfgSave")
         page.wait("!document.getElementById('settings').classList.contains('open')")
@@ -3895,12 +3895,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(widths), [first], "a removed group's name no longer sets it")
         self.assertEqual(page.errors(), [])
 
-    def test_a_rules_author_word_opens_its_list_as_wide_as_its_widest_name(self):
-        """The maintainer: "dropdowns for the rules cut off names, should be to the width of the widest name". The app's
-        WebKit draws a datalist as wide as its field, and the author word ("PRs by mia") was only as wide as "mia". Now,
-        while it is edited, its box is as wide as its widest choice and the list's arrow, at most its line; closed, the
-        word keeps its own width. On a phone a rule's settings wrap one by one, so its line, and the box, stay in the row
-        (" · approval …" held its space inside, so the settings never broke apart and ran past the row)."""
+    def test_a_rules_words_open_our_own_list_as_wide_as_its_widest_choice(self):
+        """The maintainer: "how about we create a plugin or component whatever for the dropdown ... this way we have more
+        control and don't rely on macos": the app's WebKit drew the author's datalist as wide as its field ("bayv",
+        "Dani"). Now a rule's words and a group's "+ add a GitHub login" open one list of ours (ui/dropdown/): as wide as
+        its widest choice, never past the window, under its word or above it where there is no room, about 10 rows
+        before it scrolls; ↑ ↓ Enter Esc, typing narrows it, Tab goes on; a listbox for a screen reader, the field keeping
+        the focus. No select and no datalist is left in Rules. On a phone a rule's settings wrap inside its row."""
         box = Sandbox()
         self.addCleanup(box.close)
         name, long = "backend-release-owners", "everyone-who-reviews-the-mobile-apps-each-week"   # a group's, as a login's
@@ -3911,36 +3912,119 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.querySelector('#ruleRows .ruleline [data-q=who]')")
         self.section(page, "repos")
+        self.assertEqual(page.js("document.querySelectorAll('#rulesField select, #rulesField datalist, #rulesField [list]').length"),
+                         0, "no list of the system's is left in Rules")
         who = "document.querySelector('#ruleRows .ruleline [data-q=who]')"
-        box_of = f"(r => [r.left, r.right, r.width].map(Math.round))({who}.closest('.wp').getBoundingClientRect())"
-        line_of = f"(r => [r.left, r.right, r.width].map(Math.round))({who}.closest('.rr-s').getBoundingClientRect())"
-        # a name laid out in the word's own font, beside it and unseen: how wide the list must be to show it whole
-        laid = ("(text => { const s = document.createElement('span'), wp = %s.closest('.wp');"
+        level = "document.querySelector('#ruleRows .ruleline [data-q=review_level]')"
+        shown = "[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"
+        lit = "(l => l ? l.textContent : null)(document.querySelector('#ddList [role=option].at'))"
+        opened = "!!document.getElementById('ddList')"
+        rect = "(el => (r => [r.left, r.top, r.right, r.bottom, r.width].map(Math.round))(el.getBoundingClientRect()))"
+        settings = "document.getElementById('settings').classList.contains('open')"
+        # a name laid out in the list's own font, in it and unseen: how wide the list must be to show it whole
+        laid = ("(text => { const s = document.createElement('span'), list = document.getElementById('ddList');"
                 " s.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'; s.textContent = text;"
-                " wp.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })" % who)
-        closed = page.js(box_of)
-        self.assertLess(closed[2], page.js(f"{laid}({json.dumps(name)})"), "closed, the word is as wide as 'mia'")
-        page.js(f"{who}.focus(); 0")
-        self.assertEqual(page.js(f"{who}.getAttribute('list')"), "ruleAuthors")
-        field = page.js(f"{who}.getBoundingClientRect().width")
-        self.assertGreaterEqual(field + 1, page.js(f"{laid}({json.dumps(name)})") + 20, "a 22-letter name shows whole")
-        self.assertGreaterEqual(field + 1, page.js(f"{laid}({json.dumps(long)})") + 20, "the widest one sets it")
-        page.js(f"{who}.blur(); 0")
-        self.assertEqual(page.js(box_of), closed, "closed again, the word keeps its width")
-        self.assertIsNone(page.js(f"{who}.getAttribute('list')"))
+                " list.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })")
+
+        page.js(f"(el => {{ el.focus(); el.select(); }})({who}); 0")
+        self.assertFalse(page.js(opened), "the focus alone opens nothing")
+        page.call("Input.insertText", {"text": "e"})        # typed: the list under it, narrowed to what the field holds
+        names = page.js(shown)
+        self.assertIn(name, names)
+        self.assertIn(long, names)
+        self.assertTrue(all("e" in n.lower() for n in names), names)
+        self.assertEqual(page.js(f"[document.getElementById('ddList').getAttribute('role'), {who}.getAttribute('aria-expanded'),"
+                                 f" {who}.getAttribute('aria-controls'), document.activeElement === {who}]"),
+                         ["listbox", "true", "ddList", True], "a listbox; the field keeps the focus")
+        self.assertIsNone(page.js(lit), "nothing lit until ↓: Enter stays the field's own")
+        listed = page.js(f"{rect}(document.getElementById('ddList'))")
+        self.assertGreaterEqual(listed[4] + 1, page.js(f"{laid}({json.dumps(long)})") + 16, "the widest name shows whole")
+        word = page.js(f"{rect}({who}.closest('.wp'))")
+        self.assertLess(word[4], page.js(f"{laid}({json.dumps(name)})"), "the word keeps its own width")
+        self.assertGreaterEqual(listed[1], word[3], "under its word")
+        self.assertEqual(listed[0], word[0])
+        page.call("Input.insertText", {"text": "very"})     # "every…": one left
+        self.assertEqual(page.js(shown), [long])
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js(lit), long)
+        self.assertEqual(page.js(f"{who}.getAttribute('aria-activedescendant')"), page.js("document.querySelector('#ddList .at').id"))
+        page.key("Enter", 13)
+        self.assertEqual(page.js(f"[{who}.value, {opened}, {settings}]"), [long, False, True],
+                         "Enter picks it, and neither saves nor closes Settings")
+        page.key("Tab", 9)
+        self.assertTrue(page.js(f"document.activeElement === {level}"), "Tab reaches the next word")
+
+        page.click("#ruleRows .ruleline [data-q=review_level]")
+        labels, choices = page.js(f"[{shown}, dropdown.choices({level}).map(c => c.label)]")
+        self.assertEqual(labels, choices, "a click opens the word's list, every choice in it")
+        self.assertEqual(page.js(lit), page.js(f"dropdown.chosen({level}).label"), "the one in force lit")
+        self.assertEqual(page.js(f"[{level}.getAttribute('role'), {level}.getAttribute('aria-expanded')]"), ["combobox", "true"])
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js(lit), labels[(labels.index(page.js(f"dropdown.chosen({level}).label")) + 1) % len(labels)])
+        page.key("Escape", 27)
+        self.assertEqual(page.js(f"[{opened}, {settings}, {level}.value]"), [False, True, "comments"],
+                         "Esc closes the list, not Settings, and picks nothing")
+        page.key("ArrowDown", 40)                            # the keyboard opens it too
+        self.assertTrue(page.js(opened))
+        for letter, code in (("n", 78), ("o", 79), ("t", 84)):   # typing narrows it, the first match lit
+            page.key(letter, code)
+        self.assertEqual(page.js(shown), [label for label in labels if "not" in label.lower()])
+        page.key("Enter", 13)
+        self.assertEqual(page.js(f"[{level}.value, {opened}, document.activeElement === {level}]"), ["none", False, True])
+        self.assertEqual(page.js(f"{level}.textContent"), page.js(f"(c => c.word || c.label)(dropdown.chosen({level}))"),
+                         "the word shows the pick")
+        second = page.js(f"dropdown.choices({level})[1].value")
+        page.click("#ruleRows .ruleline [data-q=review_level]")
+        page.js("document.querySelectorAll('#ddList [role=option]')[1].click(); 0")   # a press on a row picks it
+        self.assertEqual(page.js(f"[{level}.value, {opened}]"), [second, False])
+        page.js(f"{level}.focus(); 0")
+        for key, code in (("Enter", 13), (" ", 32)):      # a closed word: the key opens it once, its click never shuts it
+            page.key(key, code)
+            self.assertTrue(page.js(opened), key)
+            page.key("Escape", 27)
+        every = ("[...document.querySelectorAll('#rulesField [data-dd]:not(:disabled)')].map(w => { w.click();"
+                 " const rows = [...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent); dropOpen.close();"
+                 " return [w.getAttribute('aria-label'), JSON.stringify(rows) === JSON.stringify(dropdown.choices(w).map(c => c.label))]; })")
+        words = page.js(every)
+        self.assertGreaterEqual(len(words), 10, "the rule's repo, answer and switches, and the built-in rules' words")
+        self.assertEqual([word for word in words if not word[1]], [], "every word opens its list, every choice in it")
+
+        page.click("#groupRows .gline [data-g=edit]")      # a group's "+ add a GitHub login": the same list
+        add = "document.querySelector('#groupRows .gline [data-g=add]')"
+        page.js(f"{add}.focus(); 0")
+        page.key("ArrowDown", 40)
+        picked = page.js(lit)
+        self.assertIsNotNone(picked, "↓ opens the logins on the page, the first lit")
+        page.key("Enter", 13)
+        self.assertIn(picked, page.js("[...document.querySelectorAll('#groupRows .gline .members li')].map(li => li.dataset.login)"),
+                      "a pick adds the login")
+        self.assertEqual(page.js(f"[{add}.value, {opened}, {settings}]"), ["", False, True])
+
+        logins = json.dumps([f"login-{i}" for i in range(30)])   # more than 10: it scrolls
+        page.js(f"dropdown.list('ruleAuthors', {logins}); {who}.focus(); dropOpen.show({who}, 'login', -1); 0")
+        self.assertEqual(page.js("(l => [l.scrollHeight > l.clientHeight, Math.round(l.clientHeight"
+                                 " / l.querySelector('[role=option]').offsetHeight)])(document.getElementById('ddList'))"), [True, 10])
+        page.js("dropOpen.close(); 0")
+        low = ("(() => { const b = document.createElement('button'); b.id = 'lowWord'; b.setAttribute('aria-label', 'Low');"
+               " b.dataset.dd = ''; b.dataset.choices = JSON.stringify(['one', 'two', 'three'].map(v => ({value: v, label: v})));"
+               " b.value = 'one'; b.style.cssText = 'position: fixed; left: 40px; bottom: 4px'; document.body.append(b);"
+               " dropOpen.show(b); return true; })()")
+        page.js(low)                                         # no room under its word: it opens upward
+        self.assertLessEqual(page.js(f"{rect}(document.getElementById('ddList'))")[3], page.js(f"{rect}($('lowWord'))")[1])
+        page.js("dropOpen.close(); $('lowWord').remove(); 0")
+
         page.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 900, "deviceScaleFactor": 1, "mobile": False})
         page.js("new Promise(done => { const wait = () => innerWidth === 320"
                 " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         inside = ("[...document.querySelectorAll('.rulesf .rr-row')].every(row => [...row.querySelectorAll('.rr-s *')]"
                   ".every(e => e.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1))")
         self.assertTrue(page.js(inside), "on a phone, every rule's settings wrap inside its row")
-        page.js(f"{who}.focus(); 0")
-        self.assertTrue(page.js(inside), "and the opened word stays in it")
-        opened, line = page.js(box_of), page.js(line_of)
-        self.assertLess(line[2], page.js(f"{laid}({json.dumps(long)})"), "the widest name is wider than a phone's line")
-        self.assertLessEqual(abs(opened[2] - line[2]), 1, "a phone's line caps it: it takes the whole line")
-        self.assertLessEqual(abs(opened[0] - line[0]), 1)
-        self.assertLessEqual(opened[1], line[1] + 1)
+        page.js(f"dropdown.list('ruleAuthors', [{json.dumps(long)}]); {who}.focus(); dropOpen.show({who}, '', -1); 0")
+        listed = page.js(f"{rect}(document.getElementById('ddList'))")
+        self.assertGreaterEqual(listed[0], 8, "the window caps it")
+        self.assertLessEqual(listed[2], 312)
+        self.assertTrue(page.js("(o => o.scrollWidth <= o.clientWidth)(document.querySelector('#ddList [role=option]'))"),
+                        "a name wider than a phone wraps, never cut")
         self.assertEqual(page.errors(), [])
 
     def test_settings_check_as_you_type_says_what_save_says(self):

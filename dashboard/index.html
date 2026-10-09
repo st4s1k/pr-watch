@@ -2836,11 +2836,11 @@ function rulesField(cfg, errors, meant) {
     + rulesList.field({rules: Array.isArray(cfg.rules) ? cfg.rules : [], groups, errors, meant, fixed: {}, fallback: {review_level: inForce(cfg, "review_level") || "full",
       auto_approve: !!inForce(cfg, "auto_approve"), suggest_conflicts: inForce(cfg, "suggest_conflicts") !== false, investigate_checks: inForce(cfg, "investigate_checks") !== false}})
     + `<div class="err" id="e_rules" hidden></div><button type="button" class="rr-add" id="addRule">+ Add rule</button><div id="ruleGrid">${ruleGrid.html(null)}</div>`
-    + ruleGroups.field(groups, errors, allPrs) + `<datalist id="ruleAuthors"></datalist><datalist id="memberAuthors"></datalist></div>`;
+    + ruleGroups.field(groups, errors, allPrs) + `</div>`;
 }
 function wireRules() {
   const edited = () => { refreshRules(); cfgEdited(); }, fresh = $("ruleRows").querySelector(".rr-new");
-  $("addRule").onclick = () => { fresh.insertAdjacentHTML("beforeend", rulesList.row({})); followRules(); fresh.lastElementChild.querySelector("select").focus(); edited(); };
+  $("addRule").onclick = () => { fresh.insertAdjacentHTML("beforeend", rulesList.row({})); followRules(); fresh.lastElementChild.querySelector("[data-dd]").focus(); edited(); };
   $("rulesField").addEventListener("click", e => { const x = e.target.closest(".ruleline [data-drop]"); if (x) { x.closest(".ruleline").remove(); edited(); } });
   $("rulesField").addEventListener("focusout", e => { if (e.target.matches('[data-q="who"], #groupRows [data-g="name"]')) setTimeout(edited); });   // typed: now to its group
   ruleGroups.wire($("rulesField"), allPrs, edited);
@@ -2867,10 +2867,10 @@ async function checkRules() {                           // never applies, disagr
   rulesList.found(answer, sent); ruleBuiltin.noted(answer.builtins);   // and on the switches: each repo's answer, amber
   ruleGrid.draw($("ruleGrid"), {grid: answer.grid});
 }
-function authorChoices() {                              // the groups, then the authors of the PRs on the page
+function authorChoices() {                              // the groups, then the authors of the PRs on the page (ui/dropdown/)
   const groups = Object.keys(ruleGroups.read()), logins = [...new Set(allPrs().map(p => p.author).filter(Boolean))].sort();
-  $("ruleAuthors").innerHTML = [...groups, ...logins.filter(l => !groups.includes(l))].map(v => `<option value="${esc(v)}">`).join("");
-  $("memberAuthors").innerHTML = logins.map(v => `<option value="${esc(v)}">`).join("");
+  dropdown.list("ruleAuthors", [...groups, ...logins.filter(l => !groups.includes(l))]);
+  dropdown.list("memberAuthors", logins);
 }
 function readRules() {                                  // {groups, rules} as Save sends them, the rules lowest first
   const groups = ruleGroups.read();

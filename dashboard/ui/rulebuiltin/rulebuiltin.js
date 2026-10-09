@@ -4,7 +4,7 @@
 // are reviewed only when you ask" while its Auto review is off), Everyone's the very last (the Automatic review switch
 // and Settings › Reviews: off is Only when you ask). Each word is bound to its switch or field in the form: a pick
 // here flips it there and the other way round, as both are one setting (Save writes it). One that never decides says
-// so in amber, from the check (noted()). esc: common.js; rulesList: ui/rules/ ----------
+// so in amber, from the check (noted()). esc: common.js; rulesList: ui/rules/; dropOpen: ui/dropdown/ ----------
 const ruleBuiltin = (() => {
   const ASK = "ask";
   const FIELDS = {auto: "f_auto_review_enabled", review_level: "f_review_level", auto_approve: "f_auto_approve",
@@ -66,8 +66,8 @@ const ruleBuiltin = (() => {
   // a pick on a built-in word: its switch or field takes it. Everyone's answer: Only when you ask turns Automatic
   // review off (and a review may do a Full review, as Not reviewed stays Not reviewed with the switch off); another
   // turns it on and is what a review may do
-  function pick(select, lines) {
-    const bound = select.dataset.b, value = select.value;
+  function pick(word, lines) {
+    const bound = word.dataset.b, value = word.value;
     if (bound.startsWith("repo:")) {
       const line = lines().find(row => row.dataset.repo === bound.slice(5));
       set(line && line.querySelector('[data-r="auto_review"]'), value === "on");
@@ -86,8 +86,11 @@ const ruleBuiltin = (() => {
       const box = root.querySelector(`[data-fixed="${key}"]`);
       if (!box || box.dataset.drawn === text) return;
       const focused = box.contains(document.activeElement) ? document.activeElement.dataset.b : null;   // a pick here
+      const listed = box.contains(dropOpen.control());   // its list open: open again on the word drawn anew
       box.innerHTML = text; box.dataset.drawn = text; wordPick.sync(box);
-      if (focused) [...box.querySelectorAll("[data-b]")].find(select => select.dataset.b === focused)?.focus();
+      const twin = focused && [...box.querySelectorAll("[data-b]")].find(word => word.dataset.b === focused);
+      if (twin) twin.focus();
+      if (twin && listed) dropOpen.show(twin);
     });
   }
 

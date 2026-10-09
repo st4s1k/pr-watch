@@ -1746,8 +1746,10 @@ class Components(unittest.TestCase):
                                  " d.querySelector('.csline').textContent))(document.createElement('div'))"),
                          "Reviewed · 6 steps", "an older pass: no time and no count known, none said")
         self.assertEqual(page.js("cardSteps.finished('api#1', null)"), "", "no finished pass here: nothing")
+        # a lock read from GitHub comes with liveLock (bin/cardread.py): the bar is the stages' (ui/reviewrail/), drawn
+        # only while a review runs
         shown = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0];"
-                        f" Object.assign(pr, {{turn: 'reviewing', lock: {json.dumps(lock)}}}); renderPrs();"
+                        f" Object.assign(pr, {{turn: 'reviewing', liveLock: true, lock: {json.dumps(lock)}}}); renderPrs();"
                         " const card = document.getElementById(`pr-${pr.repo}-${pr.number}`);"
                         " return [card.querySelectorAll('.csteps .cstep').length, card.querySelectorAll('.lockbox .bar i.skip').length]; })()")
         self.assertEqual(shown, [6, 1], "a reviewing card on the page lists them under its line, its bar's Review part too")

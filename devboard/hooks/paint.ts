@@ -12,7 +12,7 @@ import { mix, type Cell, type Palette, type Rgb } from './palette.ts'
 // session's dot, a title being built
 export type Draw =
   | { kind: 'journey'; shape: JourneyCell[]; live: boolean }
-  | { kind: 'usage'; usage: Usage }
+  | { kind: 'usage'; usage: Usage; thin?: boolean }
   | { kind: 'mini'; fraction: number }
   | { kind: 'spin' }
   | { kind: 'dot'; color: 'success' }
@@ -63,7 +63,7 @@ const barRow = (cells: Cell[]): Cell[] => cells.map(([ch, color, kind]) => (kind
 export function drawCells(draw: Draw, columns: number, p: Palette, frame: number): Cell[] {
   switch (draw.kind) {
     case 'journey': return barRow(journeyCells(draw.shape, p, frame))
-    case 'usage': return barRow(usageCells(draw.usage, columns, p))
+    case 'usage': return barRow(usageCells(draw.usage, columns, p, draw.thin))
     case 'mini': return barRow(miniCells(draw.fraction, columns, p))
     case 'spin': return spinCells(p, frame)
     case 'shimmer': return shimmerCells(draw.text, p, frame)

@@ -1,3 +1,4 @@
+#!/usr/bin/python3
 """Applies a queue item's docs at push time, in a worktree:
     ship.py <worktree> [--changelog FILE] [--remove "Item title."] [--in-progress TEXT]
 --changelog  inserts FILE's section at the top of CHANGELOG.md (after the intro); refuses, writing nothing, when the

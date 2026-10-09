@@ -6,11 +6,12 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
-  rebase-resolve, changelog-merge, live, health, errorwatch and errorstore), `ship.py` (build sessions run it; it
-  refuses release notes with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25
-  words: `writingcheck.py`; and an item that names a mockup when the build has no side-by-side picture in
-  `tests/looks/`, unless the item says "Nothing visible yet": `lookcheck.py`; and sets only its own runner's
-  "Next:" or "Next bug:" line of WORK.md's "## In progress", the bug runner's from `../pr-watch-bugs`: `nextline.py`;
+  rebase-resolve, changelog-merge, live, health, errorwatch and errorstore), `ship.py` (build sessions run it by its
+  path, so it is executable in git, as is every script with a #! line: `test_bypath.py`; it refuses release notes
+  with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
+  and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
+  says "Nothing visible yet": `lookcheck.py`; and sets only its own runner's "Next:" or "Next bug:" line of
+  WORK.md's "## In progress", the bug runner's from `../pr-watch-bugs`: `nextline.py`;
   when the two runners' ships meet, `workmd-merge.py` keeps both new lines with it),
   `prompt.md` (the build sessions' prompt) and `paths.py` (where every Python part finds the folders and the files they
   share; `ts/world.mjs`'s `folders` has the same); the tools runner: `tools-runner.sh` (a few lines: its loop runs in

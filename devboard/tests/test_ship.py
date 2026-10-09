@@ -14,7 +14,6 @@ stand-in check.py that counts the words of each sentence the way the real one do
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -61,7 +60,7 @@ class Worktree(unittest.TestCase):
             return source.read()
 
     def run_ship(self, *args):
-        return subprocess.run([sys.executable, SHIP, self.wt, *args], capture_output=True, text=True)
+        return subprocess.run([SHIP, self.wt, *args], capture_output=True, text=True)  # by its path, as the build prompt runs it
 
 
 class ShipChangelog(Worktree):

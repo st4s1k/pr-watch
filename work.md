@@ -10,19 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A release that main moved under is cut again at once, and a failed release keeps its own log.** *(S · bug)* On
-   2026-10-09 the build runner pushed f1c17cc at 11:43 and cut v1.132.2 under the ship lock. At 11:45 a session in
-   ../pr-watch pushed a DECISIONS commit (327a22c) straight to main, outside the lock. The cut took its pictures,
-   then bin/release.sh's check "main did not move" stopped it at 11:46: "release v1.132.2 failed", and a doctor
-   session ran for nothing. Then the bug runner cut v1.132.2 itself into the same sessions/release-v1.132.2.log
-   (runInto opens it with 'w'), so the failed cut's reason was gone. Where: runner/ts/release.ts releaseCut(),
-   shipworld.mjs cut() and releaseLog. Expected: when a cut fails and origin/main is no longer the head it cut, it
-   is cut again at the new head (at most 3 times, each said in queue.log: "main moved during the cut: cut again at
-   <sha>"); a failed cut's log is kept under its own name (release-<version>-failed-<HHMM>.log), and the "failed"
-   line names that file. Tests (release.test.mjs): a cut that fails once with main moved is cut again and released;
-   one that fails with main still in place is not; a failed log survives the next cut of the same version.
-
-2. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
+1. **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
    On 2026-10-09 the board drew In flight over Bugs in flight in the left column, and Queue beside Bugs in a row of
    their own under everything; the maintainer: "can you put build queue under the build in flight and bug queue under
    bug in flight", and "yes" to the mockup (~/Workspace/pr-watch-tools/mockups/queues-under-flight-140.txt, git-ignored; made from the live board at 140
@@ -34,7 +22,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    preview.txt redrawn. Tests: at 140 columns Queue's top is In flight's bottom and Bugs' top is Bugs in flight's
    bottom, both at the left column's width; narrow keeps that order.
 
-3. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
+2. **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** *(S ·
    bug)* On 2026-10-09 the ticket board's session (ticketboard 0.28.4) found that a Client hit layer over a tall card
    scrolled partly out of view keeps its full height counted from the window's top: it reaches past the card's
    bottom by the rows scrolled away and takes the hover and clicks of what lies below (their Refresh button under a
@@ -542,3 +530,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   names both, for example "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs", and the tools
   runner's queue.log line carries it. When no runner is left to restart, the tools item goes Done at once instead of
   waiting all night. Live at the runners' restart.
+- **A release that main moved under is cut again at once, and a failed release keeps its own log.** *(S · bug)* 3ba8b58:
+  When a release fails because someone else pushed to main during the cut, the runner now cuts it again at main's new
+  head, 3 times at most, and says "main moved during the cut: cut again at <sha>" in queue.log; no doctor starts for it.
+  A release that fails with main in place, or after its own tag went out, still says "release <version> failed" and gets
+  the doctor. Each failed cut's log is kept as sessions/release-<version>-failed-<HHMM>.log and the failed line names
+  that file, so the next cut of the same version no longer wipes the reason. Live at the runners' restart.

@@ -12,22 +12,27 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 - From core: `core.jira` through the host (`login`, `call`; the fake in tests), `core.files` (files written whole),
   `core.clock` (stamps, "14:41", "Tue 14 Oct"), `core.log` (`one_line`).
-- From the host: `check` (after each check of the watcher), `jira`, `report` / `recovered` (the Errors panel, source
-  "Jira").
-- From the dashboard, for the tab: `on(config)`, what is on each ticket from its side, `{key: {"pr": {repo, number}}}`
-  for your PR that names the key, or `{key: {"session": its name}}` for a Claude session of yours on it
-  (`dashboard/mytickets.py`).
+- From the host: `check` (after each check of the watcher), `jira`, `github` (`gh`: the branches on origin),
+  `report` / `recovered` (the Errors panel, sources "Jira" and "My tickets").
+- From the dashboard, for the tab: `on(config)`, who is on each ticket from its side, `{key: {kind: what}}`: `"pr":
+  {repo, number}` for your PR that names the key, `"session": its name` for a Claude session of yours on it,
+  `"work": the folder's key` for your WORK.md in the tickets folder, `"teammate": {repo, number, author}` for a
+  teammate's open PR that names it (`dashboard/mytickets.py`).
 
 ## What it gives
 
 | Name | What it does |
 |---|---|
-| `register` | hooks `check`: Jira read when due (`read.py`) |
+| `register` | hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
 | `routes(host, on)` | the tab's addresses, `GET /api/tickets` (the kept read's words) and `POST /api/tickets/read` (Jira read first when due: the tab opened) |
 | `answer(host, state_dir, on, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}` |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
 | `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
+| `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
+| `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
+| `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`; Start asks it). Its branches are the last look's; Start looks again first and leaves out its own session's branch and PR (part 4) |
+| `Claimed` | what `step` and `ask` raise on a ticket you claimed: `pr-watch-ctl.sh` then says "Stop: …" and exits 3 |
 | `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `STEPS` | its folder in the state folder, its source in the Errors panel, its two addresses, the steps its own session on a ticket reports |
 
 ## The files it owns
@@ -35,14 +40,21 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, sprints, points, triedAt}`, and
   while the last try failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
   it had; the tab greys them under "Jira did not answer at 14:46". A row: `{key, title, url, status, category, type,
-  priority, parent, points, sprint, blockedBy}`, in Jira's rank.
+  subtask, priority, parent, points, sprint, blockedBy}`, in Jira's rank.
 - `<state_dir>/tickets/fields.json`: the ids of the sprint and story points fields, read once a day from
   `/rest/api/3/field` by their schema, never by a name: `{at, site, sprint, points}`.
 - `<state_dir>/tickets/<KEY>/`: a ticket PR Watch's own session works on (`work.py`; the session follows
   `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question.
   `plan.md`, the session's plan, read by `plan.py`: the lines `Repo:`, `Why this repo:`, `Also needs:`, `Tests not
   run here:`, then one `- [planned|test written|done] <criterion>` with `  Test: <its test>` right under it.
-  `notes.md` is the session's alone. A key that is no Jira key names no folder.
+  `notes.md` is the session's alone. A key that is no Jira key names no folder. A ticket you claimed keeps neither a
+  step nor a question.
+- `<state_dir>/tickets/claims.json`: your claims, written whole: `{KEY: {by, at}}`. `by` is the Claude session that
+  ran `claim-ticket`, else the tool `PR_WATCH_BY` names, else "a terminal". The first claim stays.
+- `<state_dir>/tickets/branches.json`: the branches on origin that name your tickets' keys, written whole: `{read:
+  the Jira read's "at" they answer, keys: {KEY: [{repo, branch}]}}`. Read at the first check after each Jira read
+  that worked, from every watched repo, 100 names a call, at most 20 calls a repo. A repo that fails keeps the
+  branches it had. A key counts when it stands on its own in a branch's name, in any case.
 
 ## How it reads
 
@@ -59,5 +71,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   "Later · Sprint 43 and backlog · 3", closed until you open it. Without a sprint field: one list, no heading.
 - In a group: tickets that ask you, then running (both from item 2 on), then with a PR, then the rest in Jira's rank.
 - A row: key, title (its hover: the parent and the type), status (To Do grey, In Progress blue, In Review green,
-  others muted), points, priority (High and Highest amber), and what happens now: "PR #194 · on My PRs", a link to
-  its card, or "Your session is on it".
+  others muted), points, priority (High and Highest amber), and what happens now: who is on it, the first of these
+  (`who.py` `KINDS`, the words in `view.py` `WORDS`). "PR #194 · on My PRs", a link to its card; "Your session is on
+  it"; "You claimed it"; "Your WORK.md for ABC-123"; "PR #201 by Alex", a link to its card; "Branch ABC-123-void on
+  origin". A subtask's story counts too for its claim, its session and its WORK.md ("You claimed ABC-1"); a story's
+  epic is no story. Words are dim with a hover, links bright.

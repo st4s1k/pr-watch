@@ -5,7 +5,8 @@
     pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr   the step it starts
     pr-watch-ctl.sh ask <KEY> "<question>"                        one question for you; it then waits for your answer
 
-Prints what was kept; a key, a step or a question that is not one: exit 2 and why.
+Prints what was kept; a key, a step or a question that is not one: exit 2 and why. A ticket your user claimed
+(pr-watch-ctl.sh claim-ticket): exit 3, nothing kept, and the words that tell the session to stop there.
 
 Why: the maintainer (2026-10-09): "I want a feature to start implementing it, so it will be really like ticket
 workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow".
@@ -21,6 +22,9 @@ from tickets import api as tickets  # noqa: E402
 
 SAID = {"step": lambda key, words: f"{key}: step {words}",
         "ask": lambda key, words: f"{key}: asked; wait for the answer, PR Watch brings it"}
+CLAIMED = 3                                            # the exit of a ticket your user claimed: the session stops
+STOP = ("Stop: your user claimed {key} ({by}). Run nothing more for it: leave your branch, your folder and the plan as "
+        "they are. PR Watch shows the ticket as theirs.")
 
 
 def run(state_dir, args, at):
@@ -32,6 +36,8 @@ def run(state_dir, args, at):
         getattr(tickets, command)(state_dir, key, words, at)
     except ValueError as wrong:
         return 2, str(wrong)
+    except tickets.Claimed as claimed:
+        return CLAIMED, STOP.format(key=claimed.key, by=claimed.claim.get("by") or "a terminal")
     return 0, SAID[command](key, words)
 
 

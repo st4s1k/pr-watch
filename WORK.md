@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Start on a ticket, part 3: the claim: nobody else on the ticket (claim-ticket, unclaim-ticket, the row says who)
+Next: Start on a ticket, part 4: Start, the plan and Build it: one session per story in PR Watch's own clone, the one Jira move, the row's states, the Implementing model
 Next bug: none: the Bugs list is empty.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -72,6 +72,10 @@ item says its size and kind after its title; a new item goes in by the same rule
    `pr-watch-ctl.sh step` and `ask`, kept in the ticket's folder beside its plan.md, read for the row and the card.
    Part 2 built 2026-10-09: the guard (bin/guard/, a PreToolUse hook) holds the own fixer to its limits from its
    launch; part 4 gives it to the implementing session with `guard.limits([worktree, ticket folder], keys=[...])`.
+   Part 3 built 2026-10-09: the claim. The row says who is on a ticket (your PR or a teammate's, your session, your
+   claim, your WORK.md, a branch on origin); `claim-ticket` and `unclaim-ticket`; a claimed ticket's step says stop.
+   Part 4's Start asks `tickets.taken(...)` and refuses when it gives anyone; it reads the one key's branches again
+   first, and leaves out its own session's branch and draft PR.
    Pinned: right after "My tickets: your Jira tickets, one line each."
 2. **Plan, Build and Ready: My tickets' flow runs by itself.** *(M · feature)* At the top of My tickets, a stepper like My PRs' flow: Plan (PR Watch plans by itself each To Do ticket of your active sprints that nobody is on and nothing blocks, inside the working hours), Build (it builds after the plan without your Build it, for tickets up to 3 points), Ready (it marks the draft PR ready once the private review leaves nothing open and the tests ran), then "then My PRs: Review, Fix, Push, Merge". All off by default. Sessions at once 1 to 4, default 1.
    Confirmed: the maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff, not much, enough to fit in a line, and I want a feature to start implementing it … another universal skill like pr-fix inspired by ticket-workflow", "with toggles like auto-implement", "that new flow should accept extensions, like prompts / skills … I could connect my ticket workflow skill to it, or select a MD file on my mac with rules", then "I'll leave it up to you to improve and brainstorm about it" and "feel free to use adversareal debating whenever you see fit" (the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).

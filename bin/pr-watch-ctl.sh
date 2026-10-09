@@ -59,6 +59,9 @@
 #                   step <KEY> read|plan|planned|build|test|pr   PR Watch's own session on a ticket says the step it
 #                                        starts (bin/ticketctl.py), for the ticket's row and card on My tickets
 #                   ask <KEY> "<question>"   that session asks you one question, then waits for your answer
+#                   claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket, for the ticket board or any tool
+#                                        (bin/ticketclaim.py): PR Watch starts nothing on it, and its own session on
+#                                        it stops before its next step; unclaim-ticket lets it go
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -231,6 +234,7 @@ case "$1" in
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
   step|ask)    "$PY" -B "$HERE/ticketctl.py" "$@" ;;
+  claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -253,5 +257,6 @@ case "$1" in
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
                echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\"   PR Watch's own session on a ticket"
+               echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"
                exit 2 ;;
 esac

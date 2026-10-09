@@ -70,7 +70,7 @@ class Folder(unittest.TestCase):
         self.assertIn("read, plan, planned, build, test, pr", str(refused.exception))
 
     def test_a_question_is_one_line_of_at_most_500_characters(self):
-        for question in ("", "  \n ", "x" * 501):
+        for question in ("", "  \n ", "x" * 500 + "x"):
             with self.assertRaises(ValueError):
                 api.ask(self.state, "ABC-7", question, T0)
         api.ask(self.state, "ABC-7", "x" * 500, T0)

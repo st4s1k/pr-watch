@@ -1,7 +1,8 @@
 """pr-watch-ctl.sh step and ask (bin/ticketctl.py): PR Watch's own session on a ticket says the step it starts and asks
-you one question, kept in the ticket's folder for its row and card (bin/tickets/work.py). And the skill that session
-follows, skills/pr-implement: shipped neutral, it names each command it reports with, as the ctl takes them. A sandbox
-HOME; nothing reaches launchctl, gh or Jira."""
+you one question, kept in the ticket's folder for its row and card (bin/tickets/work.py); on a ticket you claimed,
+both say stop (exit 3). claim-ticket and unclaim-ticket (bin/ticketclaim.py): you are on the ticket, with who ran
+it. And the skill that session follows, skills/pr-implement: shipped neutral, it names each command it reports with,
+as the ctl takes them, and stops on a claim. A sandbox HOME; nothing reaches launchctl, gh or Jira."""
 import atexit
 import json
 import os
@@ -22,6 +23,7 @@ os.environ["HOME"] = HOME                              # nothing here may read o
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(HOME, "config.json")
 import skillfiles  # noqa: E402
+import ticketclaim  # noqa: E402
 import ticketctl  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
@@ -67,6 +69,42 @@ class Commands(unittest.TestCase):
         done = self.ctl("nothing-such")
         self.assertEqual(done.returncode, 2)
         self.assertIn("step <KEY> read|plan|planned|build|test|pr | ask <KEY>", done.stdout)
+        self.assertIn("claim-ticket <KEY> | unclaim-ticket <KEY>", done.stdout)
+
+    def test_claim_ticket_through_pr_watch_ctl_then_its_session_is_told_to_stop(self):
+        self.ctl("step", "ABC-7", "plan")
+        done = self.ctl("claim-ticket", "ABC-7")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("ABC-7: claimed.", done.stdout)
+        with open(os.path.join(self.state, "tickets", "claims.json")) as kept:
+            self.assertEqual(json.load(kept)["ABC-7"]["at"], "2026-10-09T14:41:00Z", "kept")
+        again = self.ctl("claim-ticket", "ABC-7")
+        self.assertEqual(again.returncode, 0)
+        self.assertIn("claimed already", again.stdout)
+        for words in (("step", "ABC-7", "build"), ("ask", "ABC-7", "Which repo?")):
+            stopped = self.ctl(*words)
+            self.assertEqual(stopped.returncode, ticketctl.CLAIMED, words)
+            self.assertTrue(stopped.stdout.startswith("Stop: your user claimed ABC-7"), stopped.stdout)
+        self.assertEqual(tickets.work(self.state, "ABC-7")["step"], "plan", "nothing more kept")
+        done = self.ctl("unclaim-ticket", "ABC-7")
+        self.assertEqual((done.returncode, done.stdout), (0, "ABC-7: let go. PR Watch may start on it again.\n"))
+        self.assertEqual(self.ctl("unclaim-ticket", "ABC-7").stdout, "ABC-7: nobody claimed it.\n")
+        self.assertEqual(self.ctl("step", "ABC-7", "build").returncode, 0, "let go: it goes on")
+
+    def test_claim_ticket_refuses_what_is_no_key_and_says_its_usage(self):
+        for words in (("claim-ticket", "abc-7"), ("unclaim-ticket", "../ABC-7")):
+            self.assertEqual(ticketclaim.run(self.state, list(words), T0, "a terminal")[0], 2, words)
+        code, said = ticketclaim.run(self.state, ["claim-ticket"], T0, "a terminal")
+        self.assertEqual(code, 2)
+        self.assertIn("pr-watch-ctl.sh claim-ticket <KEY>", said)
+        self.assertFalse(os.path.exists(os.path.join(self.state, "tickets")), "nothing kept")
+
+    def test_who_claims_the_session_that_runs_it_else_the_tool_else_a_terminal(self):
+        self.assertEqual(ticketclaim.claimer({"PR_WATCH_BY": "ticket-board"}, {"name": "API-205-export"}), "API-205-export")
+        self.assertEqual(ticketclaim.claimer({"PR_WATCH_BY": "ticket-board"}), "ticket-board")
+        self.assertEqual(ticketclaim.claimer({"PR_WATCH_BY": "pr-watch-ctl"}), "a terminal",
+                         "the ctl's own default names nobody")
+        self.assertEqual(ticketclaim.claimer({}), "a terminal")
 
 
 class Skill(unittest.TestCase):
@@ -89,6 +127,11 @@ class Skill(unittest.TestCase):
                      "the writing-std skill", "the pr-fix skill", "$CTL report", "jira-fetch.sh", "jira-render.py"):
             self.assertIn(part, self.text)
         self.assertNotIn("jira-sync", self.text, "its sync writes a WORK.md in your own ticket folders")
+
+    def test_it_stops_on_a_claim(self):
+        self.assertIn('"Stop:" (exit 3)', self.text)
+        self.assertTrue(ticketctl.STOP.startswith("Stop:"), "the words the skill names")
+        self.assertEqual(ticketctl.CLAIMED, 3)
 
     def test_it_never_merges_or_writes_to_jira(self):
         self.assertNotIn("gh pr merge", self.text)

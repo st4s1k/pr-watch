@@ -8,6 +8,8 @@
   .entry ul { margin: 0; padding-left: 0; list-style: none; }
   .entry .ptitle { font-weight: 600; margin: 8px 0 2px; }
   .entry li { padding: 3px 0; display: flex; gap: 8px; align-items: baseline; }
+  .entry li .text { overflow-wrap: anywhere; }   /* a test name or a path has no space: it breaks where it must, else
+     the line widens the dialog and it scrolls sideways */
   .entry li .tag.added { background: var(--green-bg); color: var(--green); }
   .entry li .tag.changed { background: var(--blue-bg); color: var(--blue); }
   .entry li .tag.fixed { background: var(--amber-bg); color: var(--amber); }

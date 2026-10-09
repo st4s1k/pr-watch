@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### What's new wraps a long name inside the dialog
+- **Fixed** In What's new, a long test name or path in a note now breaks onto the next line. The dialog keeps its
+  width and no longer scrolls sideways. Before, a name like `test_a_features_file_runs_its_own_tests_…` pushed the
+  note past the right edge and cut each of its lines.
+- **Fixed** The same holds in Earlier releases and in the update dialog's list of commits. The dialog still grows
+  with the notes, then scrolls up and down.
+
 ## v1.132.7 · 2026-10-09
 
 ### A PR row shows no steps; its review's result joins the review line

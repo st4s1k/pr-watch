@@ -11,13 +11,16 @@ import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, op
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
 
-test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Queue beside Bugs; Released beside Waiting', () => {
+test('wide: In flight over the bug runner\'s, beside the Tests job over Usage over Released; Queue beside Bugs; Waiting across', () => {
   const b = board(SHIPPING, 140)
   expect(shape(must(b, 'row-top')).map(([k, w]) => [k, w])).toEqual([['main', 92], ['side', 47]])
   expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['bug-flight', 92, false]])   // each column ends at its own
-  expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, false]])          // height: no card stretches
+  expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, false], ['released', 47, false]])   // height
   expect(shape(must(b, 'row-queues')).map(([k, w]) => [k, w])).toEqual([['queue', 69], ['bugs', 70]])
-  expect(shape(must(b, 'row-lists')).map(([k, w]) => [k, w])).toEqual([['released', 69], ['waiting', 70]])
+  const order = blocks(b).map((c) => [keyOf(c), c.props?.width])
+  const queues = order.findIndex(([k]) => k === 'row-queues')
+  expect(order.slice(queues + 1, queues + 2)).toEqual([['waiting', 140]])                     // alone, the full width
+  expect(find(b, 'row-lists')).toBeUndefined()
   expect(blocks(must(b, 'stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
   expect(WIDE).toBe(110)
 })

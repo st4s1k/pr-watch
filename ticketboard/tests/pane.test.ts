@@ -188,6 +188,7 @@ test('loading the architecture skill marks that step at once, before WORK.md say
   await start($)
   await command($, 'ABC-100')                                 // a new ticket: its export saved, nothing started
   const ui = await mount($)
+  await ui.press({ key: 'offer-show' })                       // the board asks first: no branch yet
   await sees(ui, clock, 'Check the architecture')
   await $.skill.prompt({ skill: 'check-architecture', text: 'The architecture repo.' })
   await sees(ui, clock, 'Survey the repo', 2000)

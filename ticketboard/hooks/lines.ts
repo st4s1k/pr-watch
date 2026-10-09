@@ -7,7 +7,7 @@ import { jiraRows, slackRows } from './rows/jira.ts'
 import { acceptanceCard, nextCard } from './rows/next.ts'
 import { sessionRows, type Talk } from './rows/sessions.ts'
 import { stackCard } from './rows/stack.ts'
-import { openingNodes, startingNodes, STORIES_BTN, storyNodes } from './rows/stories.ts'
+import { offerNodes, openingNodes, startingNodes, STORIES_BTN, storyNodes } from './rows/stories.ts'
 import { planningCard, storyCard } from './rows/story.ts'
 import { subtasksCard } from './rows/subtasks.ts'
 import { buttonRow, card, cardWidth, EDGE_X, EDGE_Y, fit, innerWidth, T, wrap, type BoardNode, type Row, type Seg } from './rows/text.ts'
@@ -19,7 +19,7 @@ export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } f
 // (board or stories), the closed stories folded or not, the talks, the cards the person opened or shut
 export type View = {
   left?: number | null; checking?: boolean; jira?: Jira | null
-  view?: string; showClosed?: boolean; talk?: Partial<Talk>; opening?: { key: string; title: string } | null; starting?: string
+  view?: string; showClosed?: boolean; offer?: string; talk?: Partial<Talk>; opening?: { key: string; title: string } | null; starting?: string
   fold?: Record<string, boolean>
 }
 
@@ -30,6 +30,7 @@ export type View = {
 // (view.fold).
 export function board(data: Data | null, cols: number, opened: string[] = [], problem = '', view: View = {}): BoardNode[] {
   const w = innerWidth(cols)
+  if (view.offer) return offerNodes(view.offer, (data && data.stories) || [], w)
   if (view.opening) return openingNodes(view.opening, w)
   if (view.starting && (!data || !data.ok)) return startingNodes(view.starting, w)
   if (view.view === 'stories' && data && data.service) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed), Boolean(view.checking))

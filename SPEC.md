@@ -69,7 +69,8 @@ and Jira cache in the temp folder).
   story of the repo) takes the repo too, by itself; the board reads once at start for it, also with no story. A subtask key names it after its story.
 - With no story on the branch, `/ticketboard` opens the Stories view. It lists the stories of local branches, then
   the repo's other story folders ("no branch yet"), and has a box for any ticket key. Choosing a story with no branch,
-  or typing a key, asks first (Cancel / Show the board only / Start the workflow). Start renames the session first,
+  typing a key, or `/ticketboard KEY` for a story with no folder or no branch, asks first. The pane asks, in place of
+  the board, with three buttons: Cancel / Show the board only / Start the workflow. Start renames the session first,
   then runs `/ticket-workflow start KEY`, and shows the story, or "Starting KEY" until its export is saved.
 - The Sessions card is one line while no conversation goes on ("14 on this Mac · 2 busy"). Its heading opens and
   shuts it, as the Jira card's does, and the board keeps the choice until it reloads. Open, it shows six sessions at a time, with ▲ ▼ and "1–6 of 14" in its title, and folds the ended

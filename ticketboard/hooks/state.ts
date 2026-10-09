@@ -24,7 +24,7 @@ export const board = {
   view: 'board',                       // what the pane shows: the board, or the repo's stories to pick one from
   opening: null as { key: string; title: string } | null,   // a story picked a moment ago, while it is read
   starting: '',                        // a ticket started from the board (start.ts), until its story folder is read
-  offer: '',                           // a key given to /ticketboard with no story folder: start.ts asks whether to start it
+  offer: '',                           // a ticket the pane asks whether to start (start.ts), until a button answers
   showClosed: false,                   // the Stories view lists the closed stories too
   fold: {} as Record<string, boolean>, // a card the person opened (true) or shut (false), by card key; else by what it holds
   nextCheck: 0,                        // clock time of the next GitHub check while the pane is open
@@ -79,7 +79,7 @@ export const sessionsView = {
 // What the pane draws besides the board's data, from the state above
 export const viewNow = (): View => ({
   left: board.left, checking: board.checking, jira: jira.last, view: board.view, showClosed: board.showClosed,
-  opening: board.opening, starting: board.starting, fold: board.fold,
+  opening: board.opening, starting: board.starting, offer: board.offer, fold: board.fold,
   talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft,
     top: sessionsView.top, showEnded: sessionsView.showEnded, selected: sessionsView.selected },
 })

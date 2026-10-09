@@ -34,7 +34,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/cardsteps/cardsteps.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js",
          "ui/recency/recency.js", "ui/needsyou/needsyou.js",
          "ui/cardfocus/cardfocus.js", "ui/nextround/nextround.js", "ui/bandfold/bandfold.js",
-         "ui/tourspot/tourspot.js", "ui/sessions/sessions.js", "ui/health/health.js",
+         "ui/tourspot/tourspot.js", "ui/tourchapters/tourchapters.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/pulse/pulse.js", "ui/pulse/pulsevisit.js")
@@ -53,7 +53,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
-          "ui/minerow/minerow.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/pulse/pulse.css")
+          "ui/minerow/minerow.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/pulse/pulse.css", "ui/tourpick/tourpick.css")
 COMMON_CSS = ("fonts.css", "common.css", "native.css")   # every page: its fonts, the shared look, the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints
 

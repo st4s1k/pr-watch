@@ -43,7 +43,7 @@ Each has its own page, with its picture:
 - [On your phone](phone/README.md): the dashboard on your phone, on the same Wi-Fi.
 - [Themes](themes/README.md): the theme families, each with Light, Dark or Auto, GitHub's own colours among them.
 - [Updates](updates/README.md): Update, Check for updates, auto-update, the restart, What's new.
-- [The tour](tour/README.md): the dashboard explained, one part at a time.
+- [The tour](tour/README.md): the app explained in chapters, one part at a time.
 
 What each setting does: [Configuration](../configuration/README.md).
 

@@ -47,6 +47,21 @@ def matches(command, rules):
     return any(fnmatch.fnmatchcase(command, rule[5:-1]) for rule in rules if rule.startswith("Bash("))
 
 
+def refused_log(folder, steps):
+    """A session's Claude Code log in `folder` where each of `steps` ((tool, its input)) was refused, as don't-ask
+    mode refuses; its path."""
+    path = os.path.join(folder, f"{SESSION}.jsonl")
+    with open(path, "w") as out:
+        for number, (name, given) in enumerate(steps):
+            out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": f"t{number}", "name": name,
+                                                           "input": given}]}}) + "\n")
+            out.write(json.dumps({"message": {"content": [{"type": "tool_result", "tool_use_id": f"t{number}",
+                                                           "content": f"Permission to use {name} has been denied "
+                                                                      "because Claude Code is running in don't ask "
+                                                                      "mode."}]}}) + "\n")
+    return path
+
+
 def fetches(url, rules):
     """True when a WebFetch of `url` matches one of the WebFetch(domain:...) rules: its host is that domain."""
     host = urllib.parse.urlsplit(url).hostname
@@ -105,7 +120,7 @@ class PrivateReview(unittest.TestCase):
         refs = shlex.quote(os.path.join(APP, "refs.py"))
         said = " ".join(prompt.split())
         for words in ("gh pr view, diff, checks and list, gh run view and list", "no git -C: git runs here",
-                      "not git grep",
+                      "not git grep or a Bash grep: the Grep tool (also for the ticket and the review records)",
                       f"the reference repos only through {refs} (sync first",
                       "a backslash before a space (quote that argument)"):
             self.assertIn(words, said)
@@ -175,17 +190,10 @@ class SpecPages(unittest.TestCase):
                       "only, to quote a rule from there; cite any other spec by its name and section.", said)
 
     def test_a_refused_web_step_names_its_url_or_its_search_in_errors(self):
-        denied = "Permission to use WebFetch has been denied because Claude Code is running in don't ask mode."
         steps = (("WebFetch", {"url": self.PAGE, "prompt": "Quote what this page says"}),
                  ("WebSearch", {"query": "OpenAPI 3.0 Authorization header parameter"}))
         with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, f"{SESSION}.jsonl")
-            with open(path, "w") as out:
-                for number, (name, given) in enumerate(steps):
-                    out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": f"t{number}", "name": name,
-                                                                   "input": given}]}}) + "\n")
-                    out.write(json.dumps({"message": {"content": [{"type": "tool_result", "tool_use_id": f"t{number}",
-                                                                   "content": denied}]}}) + "\n")
+            path = refused_log(folder, steps)
             record = {"session": SESSION, "repo": "auth", "pr": 225}
             with mock.patch.object(refusals.presence, "transcript", return_value=path), \
                     mock.patch.object(refusals.prwatch, "report") as report:
@@ -195,6 +203,48 @@ class SpecPages(unittest.TestCase):
         self.assertEqual([call.args[2] for call in report.call_args_list],
                          [f"Background review of auth #225: a step was refused: {step}" for step in named])
         self.assertEqual(record["refused"], named)
+
+
+class KeptOff(unittest.TestCase):
+    """Errors d47fc566c3f9 and 449b705bec80 (2026-10-08): a private text pass was refused a git grep and a grep of its
+    ticket, and each was a warning whose hint asked to add the step. Neither is a gap: git grep's -O<pager> runs a
+    command, and the Grep tool does what both do. Such a step is info, with a hint that says nothing is to add; a step
+    that is a gap stays a warning that asks for it."""
+    GIT_GREP = 'git grep -n -A1 -E "RETRY_(LIMIT|DELAY) =" 0123456789a -- src/test'
+    GREP = 'grep -n -i -E "retry|limit|delay" /Users/me/tickets/api/ABC-1/ABC-7/ABC-7.xml'
+
+    def told(self, *commands):
+        """What background.refused() files for a private pass of api #199 refused `commands`: {step: (severity,
+        hint)}."""
+        config = {"state_dir": STATE, "repos": [API]}
+        record = {"session": SESSION, "repo": "api", "pr": 199, "private": True}
+        with tempfile.TemporaryDirectory() as folder:
+            path = refused_log(folder, [("Bash", {"command": command}) for command in commands])
+            with mock.patch.object(refusals.presence, "transcript", return_value=path), \
+                    mock.patch.object(refusals.prwatch, "report") as report:
+                background.refused(config, record)
+        return {call.kwargs["detail"]: (call.args[1], call.kwargs["fix_hint"]) for call in report.call_args_list}
+
+    def test_a_refused_git_grep_or_bash_grep_is_info_that_names_the_grep_tool(self):
+        hint = "Nothing to add to the list: the Grep tool does the same. The session went on without it, or found " \
+               "another way."
+        self.assertEqual(self.told(self.GIT_GREP, self.GREP),
+                         {self.GIT_GREP: ("info", hint), self.GREP: ("info", hint)})
+
+    def test_a_refused_cat_ls_or_find_names_the_tool_that_does_the_same(self):
+        steps = {"cat /Users/me/tickets/api/ABC-7.xml": "Read", "ls -la /Users/me/tickets/api": "Glob",
+                 "find . -name '*.md'": "Glob"}
+        self.assertEqual(self.told(*steps), {step: ("info", refusals.KEPT_OFF_HINT.format(tool=tool))
+                                             for step, tool in steps.items()})
+
+    def test_a_refused_step_that_is_a_gap_stays_a_warning_that_asks_for_it(self):
+        gap = refusals.HINT.format(what="private review")
+        for command in ("gh api repos/acme/api/actions/runs", "grep -n x Retry.java | sh", "grep $(rm -rf ~) x",
+                        "ls; rm -rf /Users/me", "grep a#b; rm x", "grep x Retry.java\nrm -rf /Users/me",
+                        "find . -name '*.tmp' -delete", "find . -execdir rm {} +", 'grep "unclosed',
+                        "git -C /refs/architecture grep retry"):
+            with self.subTest(command=command):
+                self.assertEqual(self.told(command), {command: ("warning", gap)})
 
 
 class Skill(unittest.TestCase):

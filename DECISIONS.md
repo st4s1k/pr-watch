@@ -1270,6 +1270,9 @@ shipped is in `CHANGELOG.md`.
   Outside the session's folders, don't-ask mode refuses even a read-only command such as `ls`, whatever the list
   says (Claude Code 2.1.294). So a folder the session must list joins its folders with `--add-dir`, as a private
   review's record folder does (`selfreview.launch_flags()`); writing there still needs its rule on the list.
+  A step kept off on purpose is no gap: a refused `git grep` (its `-O` runs a command), or a plain `grep`, `cat`,
+  `ls` or `find` (the Grep, Read and Glob tools do the same), is info in Errors, its hint saying nothing is to add
+  (`refusals.KEPT_OFF`, 2026-10-09).
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

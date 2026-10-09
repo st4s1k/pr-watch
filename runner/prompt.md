@@ -30,6 +30,10 @@ and never start anything with run_in_background.
    never a whole big module (test_sessions, test_pages, test_server, test_update: minutes each): the runner's quick
    checks and the full suite every 4 items cover them (the maintainer: "man tests take long..."). UI: one screenshot run with
    ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
+   A new skill in `skills/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
+   current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:
+   neutral, paths from the config). A skill you change: run the update-skill skill on it before the commit. The
+   maintainer, 2026-10-09: "will the builder use create-skill?"
    A look item names a mockup or an accepted picture (mockups/<name>, specs/<name>-accepted.png). Copy that mockup's
    CSS values as they are, from its extra.css (or its .html or .js). An accepted picture's CSS is in the mockups/
    folder it was shot from. Leave out a mockup's `cursor: pointer`: a plain control has the arrow, as in a Mac app,

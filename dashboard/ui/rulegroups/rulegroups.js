@@ -44,6 +44,18 @@ const ruleGroups = (() => {
     return groups;
   }
 
+  // the names' column (--gname): as wide as the longest name, or "Group name" on a blank one, measured from the text
+  // (a width wins over field-sizing, and the app's WebKit may lack it); the CSS keeps it 70 px to a third of the row
+  function fit(rows) {
+    const names = [...rows.querySelectorAll(".gname")];
+    if (!names.length) return;
+    const style = getComputedStyle(names[0]), pen = document.createElement("canvas").getContext("2d");
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    rows.style.setProperty("--gname", `${Math.ceil(Math.max(...names.map(n => pen.measureText(n.value || n.placeholder).width))) + 2}px`);
+  }
+  const fitted = rows => { fit(rows); document.fonts.ready.then(() => fit(rows)); };   // again once the fonts are in
+  const titleIfCut = name => { name.title = name.scrollWidth > name.clientWidth ? name.value : ""; };   // on hover
+
   function toggle(row, open) {
     row.classList.toggle("open", open);
     row.querySelector(".gedit").hidden = !open;
@@ -65,15 +77,19 @@ const ruleGroups = (() => {
       const row = li.closest(".gline"), next = li.nextElementSibling || li.previousElementSibling;
       li.remove(); (next || row.querySelector('[data-g="add"]')).focus(); toggle(row, true); edited();
     };
+    const rows = root.querySelector("#groupRows"), nameInput = '#groupRows [data-g="name"]';
     root.addEventListener("click", e => {
       const row = e.target.closest(".gline");
       if (e.target.closest("#addGroup")) {
-        root.querySelector("#groupRows").insertAdjacentHTML("beforeend", line("", [], "", prs, true));
-        root.querySelector("#groupRows").lastElementChild.querySelector(".gname").focus(); edited();
+        rows.insertAdjacentHTML("beforeend", line("", [], "", prs, true));
+        fit(rows); rows.lastElementChild.querySelector(".gname").focus(); edited();
       } else if (row && e.target.closest('[data-g="edit"]')) toggle(row, !row.classList.contains("open"));
       else if (row && e.target.closest("[data-unmember]")) drop(e.target.closest("li"));
-      else if (row && e.target.closest("[data-drop]")) { row.remove(); edited(); }
+      else if (row && e.target.closest("[data-drop]")) { row.remove(); fit(rows); edited(); }
     });
+    root.addEventListener("input", e => { if (e.target.matches(nameInput)) fit(rows); });   // a rename, as you type
+    root.addEventListener("mouseover", e => { if (e.target.matches(nameInput)) titleIfCut(e.target); });
+    fitted(rows);
     root.addEventListener("keydown", e => {
       if (e.target.matches('#groupRows [data-g="add"]') && e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); add(e.target.closest(".gline")); }
       else if (e.target.matches("#groupRows .members li") && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); drop(e.target); }
@@ -81,9 +97,13 @@ const ruleGroups = (() => {
   }
 
   const PRS = () => [];
-  const draw = (el, {groups, open}) => { el.innerHTML = field(groups, open ? {["groups." + open]: ""} : {}, PRS); if (open) toggle(el.querySelector(".gline:last-child"), true); };
+  const draw = (el, {groups, open}) => {
+    el.innerHTML = field(groups, open ? {["groups." + open]: ""} : {}, PRS); fitted(el.querySelector("#groupRows"));   // the gallery adds el after
+    if (open) toggle(el.querySelector(".gline:last-child"), true);
+  };
   return Object.assign(part("rulegroups", {draw, frame: "panel", states: {
     "one line each, the second open": {groups: {dotnet: ["ana-lee", "dan-moss", "dora-ivy", "mia-kos"],
       mobile: ["bo-reid", "bea-ross", "cy-lane", "eli-park", "fay-wu"]}, open: "mobile"},
+    "the longest name sets the column": {groups: {"backend-dotnet": ["ana-lee", "dan-moss"], qa: ["bo-reid"]}, open: "qa"},
   }}), {field, of, blank, read, wire});
 })();

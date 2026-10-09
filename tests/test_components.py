@@ -24,9 +24,12 @@ TRIES = 10                                               # a budget takes the be
 # against the background under it (3 for bold text from 18.66 px, as WCAG's large text): the first solid one, with
 # every see-through one above it laid over it (a tint of 18 %). A color-mix() reads as "color(srgb 0.9 0.9 0.9 / a)",
 # its channels 0 to 1. A moved box (a transform: a rule held mid-drag, 14 px to the right) is drawn where it moved, not
-# cut: the boxes are measured without their moves.
+# cut: the boxes are measured without their moves. A drawn line (empty, aria-hidden, out of the flow) may reach past
+# its box on purpose: the line between two switches of My PRs' flow reaches the next one. It holds no text and pushes
+# none, so the boxes are measured without it too.
 CUT = "(el => getComputedStyle(el).display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)"
 NAMED = "(el => el.className + ' ' + el.textContent.trim().slice(0, 40))"   # a box, as a problem names it
+DRAWN = "(el => el.matches('[aria-hidden=\"true\"]:empty') && getComputedStyle(el).position === 'absolute')"
 
 
 def without_moves(scope):
@@ -35,7 +38,9 @@ def without_moves(scope):
 
 
 PROBLEMS = """(() => { const unmoved = document.head.appendChild(document.createElement('style'));
-  unmoved.textContent = '""" + without_moves(".gstate") + """';
+  unmoved.textContent = '""" + without_moves(".gstate") + """ .gstate [data-unmeasured] { display: none !important; }';
+  const drawn = [...document.querySelectorAll('.gstate *')].filter(""" + DRAWN + """);
+  drawn.forEach(el => { el.dataset.unmeasured = ''; });
   try { return [...document.querySelectorAll('.gstate')].flatMap(figure => {
   const where = figure.closest('section').dataset.part + ' · ' + figure.dataset.state, found = [];
   const rgb = text => { const p = (text.match(/[\\d.]+/g) || []).map(Number);
@@ -61,7 +66,7 @@ PROBLEMS = """(() => { const unmoved = document.head.appendChild(document.create
     if (ratio < (large ? 3 : 4.5)) found.push(where + ': contrast ' + ratio.toFixed(2) + ': ' + el.textContent.trim().slice(0, 40));
   }
   return found;
-}); } finally { unmoved.remove(); } })()"""
+}); } finally { unmoved.remove(); drawn.forEach(el => { delete el.dataset.unmeasured; }); } })()"""
 
 # The merged lists' tests: posts kept in `posted` (each answered ok), load() a no-op, merged(n, more) a merged PR of api
 # at day(10), today 10:00 (day(-14): yesterday 10:00)

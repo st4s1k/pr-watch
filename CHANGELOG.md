@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The × on a merged PR's line is easy to read again
+- **Fixed** The × at the end of each line in a merged list was too pale to read. Since `v1.132.10` it took the
+  mockup's faint grey, at a contrast of 2.5 to 3.7 where text needs 4.5. It now has the grey of the line's other
+  words.
+- **Fixed** Nothing changes in My PRs' flow, only a test. Since `v1.137.3`
+  `test_the_gallery_shows_every_state_of_every_component_in_every_theme` counted the line between two switches as
+  cut text. That line reaches the next switch on purpose, so the check now measures each box without it.
+
 ## v1.142.2 · 2026-10-09
 
 ### Fixed a failing test of the Push step in My PRs' flow

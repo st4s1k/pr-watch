@@ -8,16 +8,13 @@
 - **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens its card in the
   dashboard, lit, with **Open on GitHub** one click away.
 - **Puts your turn first**: one list, **Your turn** on top, each card with its reason and how long ago its PR last
-  moved; every band newest first. Each band folds at its heading; a long one shows one line per PR. A folded
-  row lights up a little under the mouse: a click opens it.
+  moved; every band newest first. Each band folds at its heading; a long one shows one line per PR.
 - **Takes you through them one at a time**: **Next ›** walks Ready for your approval, then Your turn, oldest first.
 - **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI; a
   click opens the PR, where Update branch is.
-- **Shows each review as it runs**: a reviewing card lists the six steps, live, and what the review did, as its
-  status on GitHub does; your own PRs' private reviews too. Reviewing now shows its review's stages in one bar: Next
-  check, Queue, Get code, Review (cut in the review's steps), Result. After a review, its result joins the row's review
-  line ("2 findings"), and the card keeps one line, "✓ Reviewed in 6 min", whose What it did opens every step and
-  action in a panel. Turning Auto review on checks at once.
+- **Shows each review as it runs**: a reviewing card lists the six steps, live, as its status on GitHub does; your
+  own PRs' private reviews too. After the review, its card says the result ("2 findings"), and **What it did**
+  opens every step. Turning Auto review on checks at once. [More](docs/using/cards/README.md#the-bands).
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.
 - **Waits out a lost network**: no VPN or no Wi-Fi is one line, "Paused · can't reach GitHub since 12:36", not a
   pile of errors. It goes on by itself once GitHub and Claude answer, and a review cut off goes on where it stopped.
@@ -129,5 +126,4 @@ All of them in [docs](docs/README.md):
 ---
 
 Like PR watch? **Buy me a coffee**: the button in the dashboard header, or the line on the setup page's last step,
-shows how (the details live in [`support.json`](support.json)). The header shows the cup alone only while its words
-would not fit on the header's one row, even with the status's second part gone.
+shows how (the details live in [`support.json`](support.json)).

@@ -19,8 +19,8 @@ reload.
 Your turn and Ready for your approval always show two lines per PR. The other bands show one line per PR when they
 have more than 4 PRs. They do so too when the PR column is narrow. That happens on a phone and in a window under
 about 650 px. It also happens under about 1050 px when the side column sits beside the PRs. A line holds the title,
-the repo and number, the state and the time. A click on a line opens its card in place; a click on that card's row
-makes it a line again. There is no switch for this.
+the repo and number, the state and the time. A line lights up a little under the mouse. A click on it opens its card
+in place; a click on that card's row makes it a line again. There is no switch for this.
 
 - **Your turn**: the PRs that wait for you. An amber dot before why it is here; at the right, how long ago the PR
   last moved (amber after 3 h). Another reviewer's approval with no text and no comments does

@@ -22,7 +22,8 @@ row, its name after its switch; every phone keeps the row.
 
 - Each PR is a row, as on the other tabs: a muted **›** and its title, then the repo, number and size under it; a
   mark and the state's words, what it waits for under them; at the right, when it last moved. No coloured edge, no
-  box. The **›** points right on a closed row and down on an opened one.
+  box. The **›** points right on a closed row and down on an opened one. A closed row lights up a little under the
+  mouse, and its **›** takes the text's colour.
 - The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by

@@ -25,12 +25,15 @@ import sys
 import urllib.parse
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, TESTS)
 import background  # noqa: E402
+import launches  # noqa: E402
 import refusals  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
@@ -182,6 +185,46 @@ class FullReview(unittest.TestCase):
         refs = shlex.quote(os.path.join(APP, "refs.py"))
         self.assertIn(f"{refs} (the reference repos: only it)", said)
         self.assertIn("a backslash before a space (quote that argument); git runs in this folder: no git -C", said)
+
+    def runs(self, command):
+        rules = reviewtools.allowed_tools({"tickets_dir": "/Users/me/tickets"}, f"{STATE}/background/pr-watch-api-215",
+                                          APP, background.spelled)
+        return matches(command, rules) and not matches(command, reviewtools.denied_tools())
+
+    def test_no_step_opens_a_page_in_your_browser(self):
+        """Found by the review of "A private pass may open a page in your browser" (2026-10-09): the full review's list
+        allows every gh command (Bash(gh *)) and refused none. gh browse is refused, and so are --web and -w, also
+        bundled (-cw), on gh's PR, run, repo and issue reads, and gh's short names pr ls and issue ls
+        (bin/ghbrowser.py); in gh run list, -w is --workflow, a read."""
+        for command in ("gh pr view 7 --web", "gh pr view -w 7", "gh pr view 7 -cw", "gh pr list -R acme/api -dw",
+                        "gh pr ls -w", "gh pr diff 7 -w", "gh pr checks 7 --web", "gh run view 4242 -vw --log-failed",
+                        "gh browse", "gh browse 7 -R acme/api", "gh browse src/app.py:12",
+                        "gh repo view -w", "gh repo view acme/api --web", "gh issue view 12 --web",
+                        "gh issue view 12 -cw", "gh issue list -R acme/api -w", "gh issue list --label bug --web",
+                        "gh issue ls --web"):
+            with self.subTest(command=command):
+                self.assertTrue(matches(command, ["Bash(gh *)"]), "an allowed start")
+                self.assertFalse(self.runs(command))
+        for command in ("gh pr view 7 --comments", "gh run list -R acme/api -w ci.yml",
+                        "gh run list --repo acme/api --workflow web.yml", "gh issue view 12 -c",
+                        "gh issue list -R acme/api --search web --json number", "gh repo view acme/api -b web",
+                        "gh repo view acme/api --json defaultBranchRef", "gh api repos/acme/api/pulls/7/comments"):
+            with self.subTest(command=command):
+                self.assertTrue(self.runs(command))
+
+    def test_it_starts_with_those_refusals_after_its_list_and_gh_opening_no_page(self):
+        """background.start() passes reviewtools.launch_flags() after the list, as a private review's. A spelling no
+        rule catches (`gh pr -R acme/api view 7 -w`) opens nothing either: gh opens its pages with GH_BROWSER, here
+        `true`, a command that does nothing."""
+        with tempfile.TemporaryDirectory() as state:
+            config = {"state_dir": state, "tickets_dir": "/Users/me/tickets", "auto_review": {}}
+            args = launches.new_session(config, API, {"pr": 215}, state,
+                                        datetime(2026, 10, 9, 8, 0, tzinfo=timezone.utc), SESSION, APP)
+        self.assertTrue(args[args.index(launches.CLAUDE) + 1].startswith("Review PR 215 of acme/api "))
+        self.assertLess(args.index("--allowedTools"), args.index("--disallowedTools"))
+        self.assertEqual(args[args.index("--disallowedTools") + 1:args.index(";")], reviewtools.denied_tools())
+        self.assertEqual(args[args.index("GH_BROWSER=true") - 1], "-e")
+        self.assertLess(args.index("GH_BROWSER=true"), args.index(launches.CLAUDE), "the session's environment")
 
 
 class SpecPages(unittest.TestCase):

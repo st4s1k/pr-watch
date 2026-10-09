@@ -4792,6 +4792,10 @@ class Reopen(unittest.TestCase):
         self.assertEqual(resumed[0]["args"][:2], ["--resume", kept["session"]])
         self.assertEqual(os.path.realpath(resumed[0]["cwd"]), os.path.realpath(kept["copy"]))
         self.assertIn("--allowedTools", resumed[0]["args"])
+        flags = resumed[0]["args"]
+        self.assertEqual(flags[flags.index("--disallowedTools") + 1:], reviewtools.denied_tools(),
+                         "reopened, it still opens no page in your browser: gh browse and --web stay refused")
+        self.assertEqual(resumed[0]["env"].get("GH_BROWSER"), "true", "and what no rule catches opens nothing")
         self.assertEqual((kept["kind"], resumed[0]["args"][resumed[0]["args"].index("--model") + 1]), ("full", "opus"),
                          "past.json keeps the pass's kind: reopened, it runs with that kind's model")
         self.assertIn("reopened with its memory (tmux pr-watch-api-215-reopened)", self.box.state_file("actions.log"))
@@ -5010,6 +5014,7 @@ class ThreadWithTheReview(unittest.TestCase):
         self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]),
                          os.path.realpath(os.path.join(self.box.state, "self-review", "api")))
         self.assertIn("--disallowedTools", args)
+        self.assertEqual(fresh[0]["env"].get("GH_BROWSER"), "true", "gh opens no page in your browser")
 
 
 class SessionExport(unittest.TestCase):

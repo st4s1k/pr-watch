@@ -113,7 +113,7 @@ def owner(one, at, kinds=OWNERS):
 def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=(), comments=None):
     """{item id: owner} of a card's open items, the first of each asking kind with its "acts" and the ids they move,
     then the comments'. entry: the PR's threads; clock: bin/answerclock.py's of(); line: the telling line
-    (devtell.card()), None when there is none; told_name: the session the last message went to (else the line's);
+    (tellcard.card()), None when there is none; told_name: the session the last message went to (else the line's);
     quiet: the findings marked or gone to you; failing: the names of the checks failing now; comments: {label: when
     told} of the teammates' comments told that wait for the session's word (teamcomments.waiting())."""
     line, comments = line or {}, comments or {}

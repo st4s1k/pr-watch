@@ -31,6 +31,7 @@ from health import sessionlist  # noqa: E402
 import messenger  # noqa: E402
 import owners  # noqa: E402
 import selfreview  # noqa: E402
+import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
 import threadreply  # noqa: E402
 import ticketroot  # noqa: E402
@@ -133,7 +134,7 @@ class Protocol(unittest.TestCase):
         after = self.chosen(T0 + 2 * MIN)
         self.assertEqual(after["sessions"][0]["session"], "id-API-7", "the claim wins")
         self.assertEqual(after["claimed"], {"by": "session", "at": "2026-10-08T14:53:00Z"})
-        line = devtell.card(self.config, "api", 199, BRANCH, after["sessions"], claimed=after["claimed"])
+        line = tellcard.card(self.config, "api", 199, BRANCH, after["sessions"], claimed=after["claimed"])
         self.assertEqual((line["state"], line["name"], line["claimed"]["by"], line["number"]),
                          ("telling", "API-7", "session", 199))
         self.found = [session("API-12", since="2026-10-08T15:00:00Z"), session("API-7", "/work/api-2")]
@@ -279,14 +280,14 @@ class Protocol(unittest.TestCase):
 
     def test_a_session_you_stopped_telling_owes_nothing(self):
         self.told(["f1", "f2"])
-        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        tellcard.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
         with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
             answerclock.due(self.config, T0 + 25 * MIN)
             notify.assert_not_called()
         self.assertEqual([m for m in thread.of(self.config["state_dir"], "api", 199).get("log") or []
                           if m["kind"] == thread.NUDGE], [], "nothing reaches it: no nudge, no red")
-        with mock.patch.object(devtell.prwatch, "clock", return_value=T0 + 60 * MIN):
-            devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        with mock.patch.object(tellcard.prwatch, "clock", return_value=T0 + 60 * MIN):
+            tellcard.press(self.config, "api", 199, "again", "id-API-12", "API-12")
         with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
             answerclock.due(self.config, T0 + 61 * MIN)
             notify.assert_not_called()                    # told again: the clock starts over
@@ -307,7 +308,7 @@ class Protocol(unittest.TestCase):
         shown = self.owners()
         self.assertEqual((shown["f1"]["kind"], shown["f1"]["who"], shown["f1"]["why"], shown["f1"]["acts"],
                           shown["f1"]["ids"]), ("not mine", "API-12", "#199 is API-7's PR", "not mine", ["f1", "f2"]))
-        line = devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], [{"session": "id-API-7"}])
+        line = tellcard.card(self.config, "api", 199, BRANCH, [session("API-12")], [{"session": "id-API-7"}])
         self.assertEqual((line["state"], line["refused"]["why"], line["others"]),
                          ("not mine", "#199 is API-7's PR", [{"session": "id-API-7"}]))
         with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
@@ -397,7 +398,7 @@ class Protocol(unittest.TestCase):
     # ---------- nobody claimed it ----------
 
     def test_nobody_on_it_waits_for_a_session_and_auto_fix_starts_one_after_10_min(self):
-        line = devtell.card(self.config, "api", 199, BRANCH, [], [], 2)
+        line = tellcard.card(self.config, "api", 199, BRANCH, [], [], 2)
         self.assertEqual((line["state"], line["number"], line["waits"]), ("none", 199, 2))
         shown = self.owners(line=line)
         self.assertEqual((shown["f1"]["kind"], shown["f1"]["acts"], shown["f1"]["ids"], shown["f2"]["kind"]),

@@ -22,7 +22,7 @@ from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
-import threadcarry  # noqa: E402
+import threadsays  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 FULL, OLD, NEW = "1110000" + "1" * 33, "3b57126" + "3" * 33, "4440000" + "4" * 33
@@ -69,7 +69,7 @@ class Base(unittest.TestCase):
         """self-end of a pass that wrote this start file and findings file: its message and the record."""
         prwatch.write_json(selfreview.start_path(self.config, "api", 5), start)
         prwatch.write_json(selfreview.draft_path(self.config, "api", 5), draft)
-        with mock.patch.object(threadcarry, "reviewed"):      # the record alone: nothing goes to your session here
+        with mock.patch.object(threadsays, "reviewed"):      # the record alone: nothing goes to your session here
             code, said = selfreview.end(self.config, API, 5)
         self.assertEqual(code, 0, said)
         return said, selfreview.read(self.config, "api", 5)

@@ -25,8 +25,10 @@ import devtell  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
 import minethread  # noqa: E402
 import selfreview  # noqa: E402
+import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
+import threadsays  # noqa: E402
 import ticketroot  # noqa: E402
 import ticketsession  # noqa: E402
 
@@ -100,9 +102,9 @@ class Fixture:
 
     def card(self, number, at=T0):
         shown = self.chosen(number, at)
-        return devtell.card(self.config, "api", number, selfreview.read(self.config, "api", number)["branch"],
-                            shown["sessions"], (), 1, shown["ticket"], shown["ended"],
-                            devsession.besides(self.found, shown["sessions"]))
+        return tellcard.card(self.config, "api", number, selfreview.read(self.config, "api", number)["branch"],
+                             shown["sessions"], (), 1, shown["ticket"], shown["ended"],
+                             devsession.besides(self.found, shown["sessions"]))
 
     def actions(self):
         try:
@@ -179,14 +181,14 @@ class TicketSession(Fixture, unittest.TestCase):
         self.assertEqual([one["name"] for one in card["also"]], ["API-7", "ABC-120 docs"],
                          "on a branch of the ticket, or with its key in its name; the newest discussion first")
         self.assertNotIn("sessions", card, "no picker")
-        threadcarry.reviewed(self.config, "api", 199, selfreview.read(self.config, "api", 199), T0)
+        threadsays.reviewed(self.config, "api", 199, selfreview.read(self.config, "api", 199), T0)
         self.run_once(199, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "API-12"], "the others get nothing")
 
     def test_no_press_but_change_session_changes_who_is_told(self):
         self.run_once(199)
         for do in ("pick", "switch"):
-            self.assertEqual(devtell.press(self.config, "api", 199, do, "id-API-7", "API-7"),
+            self.assertEqual(tellcard.press(self.config, "api", 199, do, "id-API-7", "API-7"),
                              (False, "which session?"), "the PR's own presses never change the ticket's session")
         self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
         self.assertIs(minethread.TELLS["switch"], minethread.give, "Tell another session's pick: thread-tell, do switch")
@@ -203,7 +205,7 @@ class TicketSession(Fixture, unittest.TestCase):
     def test_a_send_press_while_stopped_asks_which_session_and_picking_it_again_tells_it_again(self):
         """The maintainer (2026-10-08): Send all after Stop telling sent the findings to the session stopped."""
         self.run_once(199)                                # API-12, the ticket's own, told f1
-        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        tellcard.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
         self.run_once(199, T0 + timedelta(minutes=1))     # the stop, said once
         repos = [{"name": "api", "mine": [{"number": 199, "title": "Retry"}]}]
         with mock.patch.object(minethread.background, "listing", return_value={"sessions": {}}), \
@@ -226,7 +228,7 @@ class TicketSession(Fixture, unittest.TestCase):
     def test_a_stop_follows_its_session_to_a_new_id_in_the_same_process(self):
         """/clear starts a new session id in the same window: the ticket's claim follows it, and so does the stop."""
         self.run_once(199)
-        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        tellcard.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
         self.run_once(199, T0 + timedelta(minutes=1))     # the stop, said once
         self.found[0] = dict(self.found[0], session="id-API-12-cleared")   # the same process (pid), a new id
         self.run_once(199, T0 + timedelta(minutes=2))

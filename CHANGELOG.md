@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.138.0 · 2026-10-09
 
 ### The writing rules name the standards they come from
 - **Added** Each rule of the `writing-std` skill now names the standard behind it. The skill's new `references/`

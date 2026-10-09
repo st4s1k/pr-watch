@@ -92,9 +92,10 @@ watcher on, unless you had pressed Shut down before: then it stays off until **P
   still notifies with them off. See below.
 - **⚙ Settings**: everything else. See [Configuration](../../configuration/README.md).
 
-Buy me a coffee and Update keep their words while the header's one row has room for them. With less room, Buy me a
-coffee shows its cup alone first (its name in the tooltip), then Update its arrow alone (the tooltip names the new
-release).
+Buy me a coffee and Update keep their words while the header's one row has room for them. With less room, the status
+drops its second part first (**next in 40 s**, **· again right after**; the tooltip still says it). Then Buy me a
+coffee shows its cup alone (its name in the tooltip), then Update its arrow alone (the tooltip names the new
+release). A check never puts the buttons on a second row: its longer status drops its second part until it ends.
 
 On a phone, top to bottom: the title, with the version in its top right corner; the header's buttons on one row at
 the right; the status across the width; then Check now and the picker.

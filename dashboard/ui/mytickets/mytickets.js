@@ -1,7 +1,8 @@
 // ---------- My tickets: your Jira tickets that are not done, one line each, under a heading per active sprint ----------
 // A plugin's part: bin/tickets/ reads Jira and writes every word; ui/tickettab/ fetches this file the first time the
 // tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
-// last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira & references), each active
+// last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira & references), with a Jira
+// login the flow (ui/mineflow/'s stepper: Plan, Build, Ready, "then My PRs: Review, Fix, Push, Merge"), each active
 // sprint's heading and its rows, then the fold "Later · Sprint 43 and backlog · 3", closed until you open it. A row:
 // key, title (its hover: the parent and the type), status, points, priority, what happens now and its one button. PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
 // criteria" amber with Build it, "Planning · …", "Building · …" and "Draft PR #201 · private review" blue; "Stopped
@@ -66,8 +67,9 @@ const myTickets = (() => {
 
   // answer: GET /api/tickets; onSettings: Settings › Jira & references; onAct(key, act, more): the press ("start",
   // "build", "answer" with {text}, "stop"), its answer {ok, message} once the tab has drawn the answer it gave;
-  // onTerm(button): Open terminal on a card; local: the page runs on the Mac; opened: the keys whose card shows at first
-  function MyTickets({answer, onSettings, onAct, onTerm, local, opened: first}) {
+  // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
+  // local: the page runs on the Mac; opened: the keys whose card shows at first
+  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first}) {
     const a = answer, later = a.later, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first));
     const open = later && laterOpen;
     const flip = () => { laterOpen = !open; redraw(n => n + 1); };
@@ -78,15 +80,16 @@ const myTickets = (() => {
       <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}</span></h2>
       <p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
+      ${a.login && html`<div class="flowbox"><${mineFlow.Flow} ...${mineFlow.tickets(a.flow, onFlip)}/></div>`}
       ${a.groups.map(g => group(g, t))}
       ${later && html`<button class="tgroup later" aria-expanded=${open ? "true" : "false"} onClick=${flip}>${caret()}Later <span>· ${
         later.note}</span></button>${open && later.rows.flatMap(r => row(r, t))}`}
     </section>`;
   }
 
-  const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true}), onTerm = () => {}, local = false,
-    opened = []}) => render(html`<${MyTickets} answer=${answer} onSettings=${onSettings} onAct=${onAct} onTerm=${onTerm}
-      local=${local} opened=${opened}/>`, el);
+  const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true}), onFlip = () => {}, onTerm = () => {},
+    local = false, opened = []}) => render(html`<${MyTickets} answer=${answer} onSettings=${onSettings} onAct=${onAct}
+      onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened}/>`, el);
 
   // the gallery's states: the design's rows, cards opened, a read that failed, no login, no sprint field, only Later
   const line = (key, title, status, tone, points, priority, more = {}) => Object.assign({key, title, url: "#", status, tone,
@@ -128,7 +131,7 @@ const myTickets = (() => {
     line("API-209", "Limits: audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start})];
   const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start})];
   const read = (more, opened = []) => ({opened, local: true, answer: Object.assign({login: true, note: "from Jira at 14:41",
-    stale: false, refused: false, count: sprint.length + backlog.length, points: true,
+    stale: false, refused: false, count: sprint.length + backlog.length, points: true, flow: {plan: true},
     groups: [{title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint}],
     later: {note: "Sprint 43 and backlog · 1", rows: backlog}}, more)});
   return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {

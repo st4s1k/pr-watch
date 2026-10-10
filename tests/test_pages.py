@@ -3320,8 +3320,10 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
-                         ["General", "Checking", "Reviews", "My PRs", "Repos & rules", "Jira & references", "Updates",
-                          "Claude Code", "Phone", "Advanced"])
+                         ["General", "Checking", "Reviews", "My PRs", "Tickets", "Repos & rules", "Jira & references",
+                          "Updates", "Claude Code", "Phone", "Advanced"])
+        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
+                         "build up to 3 points · 1 session at once", "what the section holds (ui/settingssum/)")
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
         self.assertEqual(layout, {
@@ -3334,6 +3336,7 @@ class Pages(unittest.TestCase):
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
             "mine": ["auto_merge.method"],
+            "tickets": ["tickets.build_max_points", "tickets.at_once"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
@@ -4664,7 +4667,7 @@ class Pages(unittest.TestCase):
                  "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#pager", "#prs .band.me > .card", "#prs .band.me > h2",
                  "#prs .band.ready > h2", "#prs .band.reviewing > h2", "#prs .band.author > h2", "#prs .band.quiet:not(.skipped) > h2",
                  "#prs .band.skipped > h2", "#prs .band.me .cardbar.inround", "#prs .band.ready .cardbar.inround", "#pulseLink", "#updBtn",
-                 "#rebaseSw", "#prs .mineflow"]
+                 "#rebaseSw", "#prs .mineflow", "#prs .tkflow"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flatMap(c => c.stops).flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
         self.assertEqual(page.js("TOUR.flatMap(c => c.stops).filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
@@ -4855,7 +4858,7 @@ class Pages(unittest.TestCase):
 
     MAIN_STOPS = ["The title.", "The status.", "Check now.", "How often it checks.", "Pulse page.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
-                  "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
+                  "My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
                   "Author's turn.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.", "Recent."]
     BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Author's turn", "Quiet", "Not reviewed"]
 
@@ -4887,7 +4890,8 @@ class Pages(unittest.TestCase):
         self.assertEqual([s["band"] for s in stops if s["band"]], self.BANDS, "a stop per band, in the bands' order")
         self.assertEqual([s["title"] for s in stops if s["band"]], ["Your turn.", "Ready for your approval.", "Reviewing now.",
                                                                     "Author's turn.", "Quiet.", "Not reviewed."])
-        self.assertEqual([s["title"] for s in stops if s["example"]], ["Merged today."], "real bands: no example but the merged list's")
+        self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "Merged today."],
+                         "real bands: no example but My tickets' flow's, above them, and the merged list's")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"]):
                 self.assertTrue(self.reads_after(before, now), (before, now))
@@ -5243,7 +5247,8 @@ class Pages(unittest.TestCase):
                          [0, "Nothing queued / Nothing queued", "Nothing yet"], "the page has nothing to show")
         page.js("startTour('main')")
         self.assertTrue(page.js("TOUR[0].stops.filter(s => s.example).every(s => tourSteps.includes(s))"), "every stop with an example is shown, also A PR.")
-        examples = {"Your turn.": "An example: your turn is empty right now.",
+        examples = {"My tickets' flow.": "An example: the flow at the top of My tickets.",
+                    "Your turn.": "An example: your turn is empty right now.",
                     "A PR.": "An example: a PR waiting for you.",
                     "The card's buttons.": "An example: nothing waits for you right now.",
                     "Ready for your approval.": "An example: nothing waits for your approval.",
@@ -5294,7 +5299,7 @@ class Pages(unittest.TestCase):
                                                 "(document.querySelector('.tourex .extag'))")
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
-        self.assertEqual(seen, ["Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
+        self.assertEqual(seen, ["My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
                                 "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
                                 "One event.", "One action.", "Live sessions.", "One session.", "One error."])
         page.key("Escape", 27)

@@ -51,6 +51,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `Left` | what `before_push` raises on a ticket that left you, with `why`: `pr-watch-ctl.sh` says "Stop: …" and exits 3 |
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
 | `Facts` | what My tickets' flow asks outside the plugin (`flow.Facts`) |
+| `RULES` | the rules of Settings › Tickets' two numbers, `tickets.build_max_points` and `tickets.at_once` (`flow.RULES`): `bin/setup.py` |
 | `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its six addresses, the steps its own session on a ticket reports, the one before the push |
 
 ## The files it owns
@@ -144,6 +145,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 Config.json's block `tickets`, each switch off by default. Each step runs after each check of the watcher, inside the
 working hours only (automatic work), with a Jira login: Build, Ready, then Plan, each on its own (one that breaks goes
 to the Errors panel, and the others still run).
+The switches are the stepper at the top of the tab (`dashboard/ui/mineflow/`, the tab's answer's `"flow"`:
+`flow.switches()`); the page turns one as My PRs' are turned (`pr-watch-ctl.sh ticket-plan-on`, …: `prwatch.py
+set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. The two numbers are in Settings ›
+Tickets; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
 
 - **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each To Do ticket
   of your active sprints that nobody is on and that no open "is blocked by" link holds. It goes in the order of the

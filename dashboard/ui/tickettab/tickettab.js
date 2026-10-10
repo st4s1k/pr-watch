@@ -4,11 +4,13 @@
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
 // and adds them, as a terminal adds xterm.js. Each open asks for the tickets with a read of Jira when the kept one is
 // 5 min old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
-// /api/tickets). A press posts to /api/tickets/<act>; the answer it gives is drawn. The page's renderPrs calls
-// place() on every draw.
+// /api/tickets). A press posts to /api/tickets/<act>; the answer it gives is drawn. A switch of the flow turns at
+// once and goes through the page's act ("ticket-plan-on", as My PRs' switches: config.json and settings.log), then
+// the tab reads its answer again (refused: the switch turns back). The page's renderPrs calls place() on every
+// draw.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
-  let code = null, answer = null, failed = false, askedAt = 0, asking = false, box = null, actedAt = 0;
+  let code = null, answer = null, failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
 
   const load = () => code || (code = api.get("/api/later", {name: "mytickets"}).then(({css, js}) => {
     if (!js) throw new Error("no part");
@@ -22,18 +24,29 @@ const ticketTab = (() => {
       box.innerHTML = `<div class="empty">${failed ? "My tickets did not load. It tries again in a minute." : "Reading your tickets…"}</div>`;
       return;
     }
-    myTickets.draw(box, {answer, onSettings: () => { location.hash = SETTINGS; }, onAct: act, onTerm: openTerminal,
-      local: LOCAL_PAGE});
+    myTickets.draw(box, {answer, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
+      onTerm: openTerminal, local: LOCAL_PAGE});
   }
 
-  async function act(key, which, more) {                // {ok, message}, its answer drawn
+  const turned = (action, on) => {                      // the answer with that switch on or off
+    answer = Object.assign({}, answer, {flow: Object.assign({}, answer.flow, {[action.replace(/^ticket-/, "")]: on})});
+    actedAt = Date.now(); draw();
+  };
+  async function flip(action, on, control) {            // a switch of the flow: shown at once; refused, it turns back
+    turned(action, on);
+    const done = await act(`${action}-${on ? "on" : "off"}`, control);
+    turned(action, done && done.ok ? on : !on);         // as config.json has it now: a read sent before is dropped
+    ask(false);
+  }
+
+  async function press(key, which, more) {              // {ok, message}, its answer drawn
     const got = await api.post(`/api/tickets/${which}`, Object.assign({key}, more));
     if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
     return got;
   }
 
   async function ask(fresh) {                           // fresh: the tab opened, Jira read first when it is due
-    if (asking) return;
+    if (asking) { again = true; return; }                // a read on its way: one more after it (a switch turned)
     asking = true; const sent = askedAt = Date.now();
     try {
       const [, got] = await Promise.all([load(), fresh ? api.post("/api/tickets/read") : api.get("/api/tickets")]);
@@ -42,6 +55,7 @@ const ticketTab = (() => {
       failed = false;
     } catch (e) { failed = !answer; }                    // the last answer stays; none yet: says so, and asks again
     asking = false; draw();
+    if (again) { again = false; ask(false); }
   }
 
   function place(el, chosen) {                          // true when the tab is chosen: it drew into el (#prs)

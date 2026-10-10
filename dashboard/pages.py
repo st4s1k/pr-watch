@@ -37,7 +37,8 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/toursettings/toursettings.js", "ui/tourmenubar/tourmenubar.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpanel/tourpanel.js", "ui/tourtile/tourtile.js", "ui/tourplace/tourplace.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
-         "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/pulse/pulse.js", "ui/pulse/pulsevisit.js")
+         "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js", "ui/pulse/pulse.js",
+         "ui/pulse/pulsevisit.js")
 UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",

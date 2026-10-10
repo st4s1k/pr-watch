@@ -24,7 +24,9 @@ only after a change, and checks each field as you type with the rules Save appli
 
 - From the host (`core/host.py`): `settings()`, each feature's block of config.json with its defaults. The read of
   config.json, Save's check and the rules' address take the host first. Save's check needs the `errors` and
-  `auto_merge` blocks there, and `auto_merge.method` among the rules it is given: the app's host has both.
+  `auto_merge` blocks there, and `auto_merge.method` among the rules it is given: the app's host has both. A
+  feature's whole numbers (a rule with "least" under its block's name: `errors.still_failing_minutes`,
+  `tickets.at_once`) are checked and written into its block, each left out taking the block's default.
 - From core: `core.installed` (where this copy is, so where config.json is and the state folder's default),
   `core.log` (`one_line`), `core.host` (the host's type).
 - From the top, as an argument: Save's check takes `SaveParts` from `bin/setup.py`: every field's rule (`FIELDS` and

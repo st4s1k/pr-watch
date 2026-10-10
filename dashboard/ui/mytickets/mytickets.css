@@ -4,8 +4,8 @@
    as My PRs' (extra.css .tkrow + .tkrow::before). A row PR Watch's session holds opens its card under it
    (ui/ticketcard/), and its background stays lit (.tkrow.open). A container query on the band: a phone or a narrow
    window keeps key, title, what happens now and Start; Build it moves into the row's card. A read that failed greys
-   the rows. Look: specs/mytickets-design.png, its values from mockups/mytickets2
-   (extra.css: .band.tickets, .tkrow, .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup,
+   the rows. The flow under the line, with a Jira login: ui/mineflow/'s stepper. Look: specs/mytickets-design.png,
+   its values from mockups/mytickets2 (extra.css: .band.tickets, [data-mineflow], .tkrow, .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup,
    .tgroup.later, .pstate.dim, .tkrow.open). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors:
    the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
@@ -16,6 +16,7 @@
   .band.tickets > .bandnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0;
     padding: 0 var(--pad); }
   .band.tickets > .bandnote button { padding: 2px 12px; font-size: 12.5px; }
+  .band.tickets > .flowbox { margin: 6px var(--pad) 8px; }   /* the flow: ui/mineflow/ (.tkflow) */
   .tkrow { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr) 84px 44px 58px 300px; gap: 12px;
     align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: 12.5px; }
   .band.tickets.nopoints .tkrow { grid-template-columns: 74px minmax(0, 1fr) 84px 58px 300px; }

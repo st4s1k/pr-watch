@@ -49,7 +49,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import background, busyfront  # noqa: E402,E401
-import automerge.api as automerge, netpause.api as netpause  # noqa: E402,E401
+import automerge.api as automerge, netpause.api as netpause, tickets.api as tickets  # noqa: E402,E401
 from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
 from core import jira as jira_core  # noqa: E402
@@ -418,9 +418,9 @@ def report(items):
 
 # Every field's rule, as the page checks it as you type and Save applies it: the settings' own (bin/settings/ FIELDS)
 # and the ones other parts keep: the answer kept for a PR sent to the front of a full queue (bin/busyfront.py), each
-# kind's model and effort (bin/reviews/models.py), how Merge merges (bin/automerge/).
+# kind's model and effort (bin/reviews/models.py), how Merge merges (bin/automerge/), Tickets' numbers (bin/tickets/).
 RULES = {**settings_api.FIELDS, "auto_review.when_busy": busyfront.RULE, **reviews.model_rules(settings_api.one_of),
-         "auto_merge.method": automerge.RULE}
+         "auto_merge.method": automerge.RULE, **tickets.RULES}
 
 
 def page_defaults(raw):

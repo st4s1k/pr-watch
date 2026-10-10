@@ -51,6 +51,9 @@ const tourSettingsChapter = (() => {
         "The model and effort for each kind of review session."]]),                                // them, taller than a phone
     ...section("mine", "My PRs.", "What happens to your own PRs by itself.", [
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
+    ...section("tickets", "Tickets.", "What happens to your Jira tickets by itself.", [
+      [field("tickets.build_max_points"), "Build up to.", "Build builds a plan by itself only for tickets of up to these points."],
+      [field("tickets.at_once"), "Sessions at once.", "How many tickets PR Watch plans or builds at the same time, 1 to 4."]]),
     ...section("repos", "Repos & rules.", "The repos you watch, and the rules that decide each PR's review.", [
       ["#repoField", "Repos.", "The repos whose PRs you review. Each has its own Auto review switch."],
       ["#rulesField > .rr-head:not(.gh)", "Rules.", "Each rule says how some PRs are reviewed. The higher rule wins."],

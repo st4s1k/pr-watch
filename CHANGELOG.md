@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.148.0 · 2026-10-10
 
 ### Plan, Build and Ready, part 1: My tickets' flow runs by itself from config.json
 - **Added** Nothing changes on the page yet: its switches come in the next part. Until then, each step is turned on in

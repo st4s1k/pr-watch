@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Plan, Build and Ready, part 2: My tickets' flow has its switches, and Settings has Tickets
+- **Added** At the top of My tickets, under its line, the flow: Plan, Build and Ready, each a switch, then "then
+  My PRs: Review, Fix, Push, Merge". All three are off by default, and a name's hover says what its switch does.
+- **Added** A switch turns at once, as My PRs' switches do. It is saved in `config.json`'s `tickets` block and named
+  in the Activity log. `pr-watch-ctl.sh ticket-plan-on`, `ticket-build-on` and `ticket-ready-on` turn them too.
+- **Added** Settings has a new section, Tickets, after My PRs. "Build by itself up to (points)" is 3 by default, and
+  "Sessions at once" is 1 to 4, 1 by default.
+- **Added** The tour has a stop for the flow, and one for each setting of Tickets.
+
 ## v1.148.0 · 2026-10-10
 
 ### Plan, Build and Ready, part 1: My tickets' flow runs by itself from config.json

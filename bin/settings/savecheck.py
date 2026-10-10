@@ -112,9 +112,12 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
         working[key] = hhmm(value) or value
         check(f"working_hours.{key}", value)
     clean["after_hours_interval"] = number("after_hours_interval")
-    told = raw["errors"] if isinstance(raw.get("errors"), dict) else {}
-    minutes = number("errors.still_failing_minutes", told, blocks["errors"])
-    clean["errors"] = dict(told, still_failing_minutes=minutes)
+    for name, defaults in blocks.items():                 # each feature's block: its whole numbers, by their rules
+        told = raw[name] if isinstance(raw.get(name), dict) else {}
+        keys = [field.split(".", 1)[1] for field, rule in parts.rules.items()
+                if field.startswith(name + ".") and "least" in rule]   # errors.still_failing_minutes, tickets.at_once
+        if keys:
+            clean[name] = dict(told, **{key: number(f"{name}.{key}", told, defaults) for key in keys})
     clean["update_check_interval"], clean["merged_keep"] = number("update_check_interval"), number("merged_keep")
     branch = text("update_branch")
     if check("update_branch", branch) and branch:

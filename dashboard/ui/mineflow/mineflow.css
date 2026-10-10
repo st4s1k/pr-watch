@@ -10,6 +10,9 @@
    every phone keeps the row (specs/flowrow-accepted.png).
    Look A's values: mockups/redesign-rows, extra.css: .mh, .sh.big, .msub; the flow's: mockups/flowfix2, extra.css:
    .ff-step-row, .ff-step (specs/mineflow-stepper-accepted.png).
+   My tickets' flow (.tkflow, in a .flowbox): its three steps in equal columns, then the words "then My PRs: …" in one
+   twice as wide, muted, level with the switches; stacked, they come last. Its values: mockups/mytickets2, extra.css:
+   .tkflow, .flowtail (specs/mytickets-design.png).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.mine > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-s) 14px; margin: 0;
@@ -22,7 +25,7 @@
   .band.mine > .bandnote b { color: var(--text); font-weight: 600; }
   .band.mine > .rbsum { padding: 0 var(--pad); }
 
-  [data-mineflow], .mineflow-frame { container-type: inline-size; }
+  [data-mineflow], .mineflow-frame, .flowbox { container-type: inline-size; }
   .mineflow { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 16px 8px;
     border-top: 1px solid var(--hair); }
   .flowstep { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -39,10 +42,13 @@
     background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 9px); }
   .flowlink.on { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 70%, var(--panel)), var(--green));
     box-shadow: 0 0 8px color-mix(in srgb, var(--green) 50%, transparent); }
+  .mineflow.tkflow { grid-template-columns: 1fr 1fr 1fr 2fr; }
+  .flowtail { align-self: start; padding-top: 2px; color: var(--muted); font-size: 12.5px; }
   .mineflow-frame { padding: var(--space-s) var(--space-m); }
 
   @container (max-width: 267px) {
     .mineflow { grid-auto-flow: row; justify-items: start; row-gap: 22px; padding: 14px var(--pad) 16px; }
+    .mineflow.tkflow { grid-template-columns: none; }
     .flowstep { align-items: flex-start; }
     .flowstep .switch { flex-direction: row; }
     .flowstep .switch input { top: auto; left: 0; }

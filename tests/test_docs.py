@@ -177,8 +177,8 @@ class Docs(unittest.TestCase):
         the picture script takes one per section from the page's own SECTIONS."""
         sections, _ = settings()
         self.assertEqual([id_ for id_, _, _ in sections],
-                         ["general", "checking", "reviews", "mine", "repos", "jira", "updates", "claude", "phone",
-                          "advanced"])
+                         ["general", "checking", "reviews", "mine", "tickets", "repos", "jira", "updates", "claude",
+                          "phone", "advanced"])
         folders = [folder for _, _, folder in sections]
         self.assertEqual(sorted(folders), sorted(os.path.basename(os.path.dirname(page)) for page in PARTS
                                                  if page.startswith("docs/configuration/")))

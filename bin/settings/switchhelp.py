@@ -6,7 +6,8 @@ Settings keeps its own help line under each field and shows no circle.
 A row's default is a config key read from config.json's defaults (defaults.py), so the words follow a changed
 default, or True/False for a switch kept outside them: a repo's two switches are on unless turned off there
 (switches.py), a PR's own Auto-fix is off until you turn it on (bin/myprs/autofix.py), its Auto-push on until you
-turn it off (bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own).
+turn it off (bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own), and My tickets' three off
+(bin/tickets/flow.py).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".
 """
@@ -62,6 +63,17 @@ SWITCHES = (
      "Once all is settled, the session is told to push the fixes in the PR's one commit, then to post its replies "
      "to the comments fixed.",
      "The settled fixes stay staged for your push."),
+    ("ticket_plan", "My tickets' Plan", False,
+     "PR Watch plans each To Do ticket of your active sprints that nobody is on and nothing blocks, inside the "
+     "working hours. It uses your Claude plan.",
+     "Only Start plans a ticket."),
+    ("ticket_build", "My tickets' Build", False,
+     "A plan that is ready is built without your Build it, for a ticket of up to the points in Settings › "
+     "Tickets. A ticket with no points waits for you.",
+     "The row waits for your Build it."),
+    ("ticket_ready", "My tickets' Ready", False,
+     "The draft PR is marked ready for review once its private review leaves nothing open and the tests ran.",
+     "You mark it ready on GitHub."),
 )
 
 

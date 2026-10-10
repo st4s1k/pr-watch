@@ -1,8 +1,8 @@
 """My tickets' flow (flow.py, autobuild.py, autoready.py, api.follow()): its switches are off by default and its
 numbers kept in range; Build builds a ready plan of a ticket up to its points, and says when its session did not get
 it; Ready marks a draft PR ready once its private review leaves nothing open and every criterion is done, never on a
-ticket you stopped or claimed; none of them outside the working hours, and one step that breaks stops no other. Plan:
-test_autoplan.py. On the test kit, with fake acts and facts; seconds."""
+ticket you stopped or claimed; none of them outside the working hours, and one step that breaks stops no other. The
+tab's answer carries the three switches, and Settings › Tickets' numbers have their rules. Plan: test_autoplan.py. On the test kit, with fake acts and facts; seconds."""
 import os
 import sys
 import unittest
@@ -68,6 +68,13 @@ class Settings(unittest.TestCase):
         api.register(kit)
         self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_ready": False,
                                                      "build_max_points": 3, "at_once": 1})
+
+    def test_the_stepper_reads_its_three_switches_and_settings_checks_its_two_numbers(self):
+        self.assertEqual(flow.switches({}), {"plan": False, "build": False, "ready": False}, "all off by default")
+        self.assertEqual(flow.switches({"tickets": {"auto_plan": True, "auto_ready": True, "auto_build": "yes"}}),
+                         {"plan": True, "build": False, "ready": True})
+        self.assertEqual(api.RULES, {"tickets.build_max_points": {"least": 0, "rule": "a whole number of 0 or more"},
+                                     "tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}})
 
     def test_a_place_in_a_queue(self):
         self.assertEqual([ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 102, 111)],
@@ -244,6 +251,16 @@ class Follow(Setup):
         self.assertEqual(self.acts.launched, [(self.state, "ABC-7")], "Plan still ran")
         self.assertEqual([args[2][:35] for kind, args, _ in kit.reported if kind == "report"],
                          ["My tickets' Ready by itself broke: "])
+
+    def test_the_tab_s_answer_carries_the_stepper_s_switches_with_or_without_a_jira_login(self):
+        kit = self.kit([inside("ABC-8")], repos=REPOS[:1])
+        kit.settings_now["tickets"] = {"auto_plan": True, "auto_build": True}
+        self.assertEqual(api.answer(kit, self.state, lambda config: {}, self.acts)["flow"],
+                         {"plan": True, "build": True, "ready": False})
+        kit.jira.signed = None
+        kit.settings_now["tickets"] = {}
+        self.assertEqual(api.answer(kit, self.state, lambda config: {}, self.acts)["flow"],
+                         {"plan": False, "build": False, "ready": False})
 
     def test_no_jira_login_no_flow(self):
         kit = self.kit([inside("ABC-8")], repos=REPOS[:1])

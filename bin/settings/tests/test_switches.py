@@ -33,8 +33,17 @@ class Flip(unittest.TestCase):
 
     def test_the_actions_and_the_pages_names_for_them(self):
         self.assertEqual(sorted(api.SWITCH_ACTIONS), ["set-auto-fix", "set-auto-merge", "set-auto-push",
-                                                      "set-auto-rebase", "set-auto-review", "set-mine-review"])
+                                                      "set-auto-rebase", "set-auto-review", "set-mine-review",
+                                                      "set-ticket-build", "set-ticket-plan", "set-ticket-ready"])
         self.assertEqual(api.PAGE_SWITCHES["notify"], "Notifications", "settings.log's name of a page's flip")
+        self.assertEqual(api.PAGE_SWITCHES["ticket-plan"], "My tickets' Plan")
+
+    def test_my_tickets_switches_write_its_block(self):
+        raw = {"tickets": {"at_once": 2}}
+        self.assertTrue(api.flip(raw, "set-ticket-plan", True).startswith("My tickets' Plan on: "))
+        self.assertEqual(api.flip(raw, "set-ticket-build", True)[:23], "My tickets' Build on: a")
+        self.assertEqual(api.flip(raw, "set-ticket-ready", False), "My tickets' Ready off")
+        self.assertEqual(raw, {"tickets": {"at_once": 2, "auto_plan": True, "auto_build": True, "auto_ready": False}})
 
 
 if __name__ == "__main__":

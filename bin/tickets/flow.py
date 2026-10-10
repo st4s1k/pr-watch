@@ -4,7 +4,8 @@ is on and nothing blocks (autoplan.py). Build (`auto_build`): a plan that is rea
 a ticket of up to `build_max_points` points (autobuild.py). Ready (`auto_ready`): a draft PR is marked ready once My
 PRs' private review leaves nothing open and the tests ran (autoready.py). `at_once`, 1 to 4: how many of PR Watch's
 sessions on your tickets may plan or build at once. Each runs inside the working hours only: it is automatic work.
-What the plugin cannot read itself comes from the top (Facts)."""
+The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them), the two
+numbers are in Settings › Tickets (RULES). What the plugin cannot read itself comes from the top (Facts)."""
 from __future__ import annotations
 
 import sys
@@ -16,6 +17,11 @@ BLOCK = "tickets"                                      # its block of config.jso
 DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_ready": False, "build_max_points": 3, "at_once": 1}
 PLAN, BUILD, READY = "auto_plan", "auto_build", "auto_ready"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
+NAMES = {"plan": PLAN, "build": BUILD, "ready": READY}   # the page's names of the switches, in the flow's order
+# Settings › Tickets' two numbers, checked as you type and by Save (bin/settings/ fields.py's rules)
+RULES = {f"{BLOCK}.build_max_points": {"least": 0, "rule": "a whole number of 0 or more"},
+         f"{BLOCK}.at_once": {"least": AT_ONCE[0], "most": AT_ONCE[1],
+                              "rule": f"a whole number from {AT_ONCE[0]} to {AT_ONCE[1]}"}}
 
 
 class Facts(Protocol):
@@ -38,6 +44,11 @@ def block(config: dict) -> dict:
 def on(config: dict, switch: str) -> bool:
     """One of PLAN, BUILD, READY: on only when config.json says so."""
     return block(config).get(switch) is True
+
+
+def switches(config: dict) -> dict:
+    """{"plan", "build", "ready"}: each switch on or off, as the tab's flow draws them."""
+    return {name: on(config, switch) for name, switch in NAMES.items()}
 
 
 def number(value: object) -> float | None:

@@ -6,28 +6,48 @@
 // (ui/switchhelp/): no words under it. The boxes are mineSwitches' (data-switch: bound and flipped there, after
 // mount). In a window under 300 px (the flow under 268 px) it stacks: one switch per row, the line between them
 // vertical; every phone keeps the row. The page leaves <div data-mineflow>.
+// My tickets' flow is the same stepper (tickets(): Plan, Build, Ready, then the words "then My PRs: Review, Fix, Push,
+// Merge" in a wider last column), drawn by the tab (ui/mytickets/) in a <div class="flowbox">: its switches are
+// the tab's, each step's flip(on, its label) turns it (no data-switch: mineSwitches never binds them).
 const mineFlow = (() => {
   const {html, render} = htmPreact;
   const STEPS = [{action: "mine-review", name: "Review"}, {action: "auto-fix", name: "Fix"},
     {action: "auto-push", name: "Push"}, {action: "auto-merge", name: "Merge"}];
+  const TICKETS = [{key: "plan", action: "ticket-plan", name: "Plan", help: "ticket_plan"},   // bin/tickets/flow.py
+    {key: "build", action: "ticket-build", name: "Build", help: "ticket_build"},
+    {key: "ready", action: "ticket-ready", name: "Ready", help: "ticket_ready"}];
+  const TICKETS_TAIL = "then My PRs: " + STEPS.map(s => s.name).join(", ");   // "then My PRs: Review, Fix, Push, Merge"
   const lit = s => s.on && !s.locked;
   const nameOf = action => (STEPS.find(s => s.action === action) || {}).name;
+  const flipped = s => s.flip && (event => s.flip(event.currentTarget.checked, event.currentTarget.closest(".switch")));
 
-  function Flow({steps}) {                              // [{action, name, label, help, ids, on, locked, needs}]
-    return html`<div class="mineflow" role="group" aria-label="What happens to your PRs">${steps.map((s, at) => html`
+  // steps: [{action, name, label, help, ids, on, locked, needs, flip}]; tail: words after the last step
+  function Flow({steps, label = "What happens to your PRs", tail = ""}) {
+    return html`<div class=${"mineflow" + (tail ? " tkflow" : "")} role="group" aria-label=${label}>${
+      steps.map((s, at) => html`
       <div class=${"flowstep" + (lit(s) ? " on" : "") + (s.locked ? " locked" : "")}>
         <label class="switch" id=${s.ids && s.ids[0]} title=${s.locked ? `Turn ${nameOf(s.needs)} on first` : undefined}>
-          <input type="checkbox" id=${s.ids && s.ids[1]} data-switch=${s.action} aria-label=${s.label} checked=${s.on}
-            disabled=${s.locked}/><span class="track"></span><b ...${switchHelp.attrs(s.help)}>${s.name}</b>
+          <input type="checkbox" id=${s.ids && s.ids[1]} data-switch=${s.flip ? undefined : s.action}
+            aria-label=${s.label} checked=${s.on} disabled=${s.locked} onChange=${flipped(s)}/><span
+            class="track"></span><b ...${switchHelp.attrs(s.help)}>${s.name}</b>
         </label>
         ${at < steps.length - 1
           && html`<span class=${"flowlink" + (lit(s) && lit(steps[at + 1]) ? " on" : "")} aria-hidden="true"></span>`}
-      </div>`)}</div>`;
+      </div>`)}${tail && html`<div class="flowtail">${tail}</div>`}</div>`;
   }
 
   const draw = (el, props) => render(html`<${Flow} ...${props}/>`, el);
   const steps = () => STEPS.map(s => Object.assign({}, s, mineSwitches.step(s.action)));
   const mount = root => root.querySelectorAll("[data-mineflow]").forEach(el => draw(el, {steps: steps()}));
+  // My tickets' flow: on {plan, build, ready} as the tab's answer says; onFlip(action, on, label) turns one
+  const tickets = (on, onFlip) => ({label: "What happens to your tickets", tail: TICKETS_TAIL, steps: TICKETS.map(s =>
+    Object.assign({}, s, {label: `My tickets' ${s.name}`, on: !!(on || {})[s.key],
+      flip: (now, control) => onFlip(s.action, now, control)}))});
+  const ticketsSample = on => {                         // the tour's example, where the tab is not open
+    const box = Object.assign(document.createElement("div"), {className: "flowbox"});
+    draw(box, tickets(on, () => {}));
+    return box;
+  };
 
   const sample = (on, locked = []) => ({steps: STEPS.map((s, at) => Object.assign({}, s, {label: s.name,
     help: ["mine_review", "auto_fix", "auto_push", "auto_merge"][at], on: on.includes(s.name), locked: locked.includes(s.name),
@@ -37,5 +57,8 @@ const mineFlow = (() => {
     "all on": sample(["Review", "Fix", "Push", "Merge"]),
     "Fix off: Push greyed, Merge on": sample(["Review", "Push", "Merge"], ["Push"]),
     "all off": sample([]),
-  }}), {mount});
+    "My tickets: Plan on": tickets({plan: true}, () => {}),
+    "My tickets: Plan and Build on": tickets({plan: true, build: true}, () => {}),
+    "My tickets: all off": tickets({}, () => {}),
+  }}), {Flow, mount, tickets, ticketsSample});
 })();

@@ -43,13 +43,13 @@ const dropdown = (() => {
   const listed = control => control.matches("[data-dd-list]") ? lists[control.dataset.ddList] || [] : choices(control);
 
   // a box: the choice in force (else the first) and a chevron; attrs: its own (id, data-…, aria-label); look: "plain"
-  // (no fill, as a card's moves), "mark" (a finding's), else a field's. A menu: its words stay, each choice is a move
+  // (no fill, as a card's moves), "mark" (a finding's), else a field's
   const opening = (look, value) => `<button type="button" class="ddbox${look ? " " + look : ""}" value="${esc(value)}"`;
   function box(list, value, attrs = "", look = "") {
     const now = list.find(c => c.value === value) || list[0] || {value: "", label: ""};
     return `${opening(look, now.value)}${picker(list)} ${attrs}>${esc(now.label)}</button>`;
   }
-  const moves = (list, words, attrs = "", look = "plain") => `${opening(look, "")}${picker(list)} data-dd-menu ${attrs}>${esc(words)}</button>`;
+
   // a list drawn again (a filter's sources): the choice in force stays while it is there, else the first. The control
   // becomes a picker at its first fill (a filter written in a page's markup); filter(): "All" first, then [[value, label]]
   function refill(control, list) {
@@ -87,8 +87,8 @@ const dropdown = (() => {
   const MARKS = pairs([["", "Open"], ["fixed", "Fixed"], ["wontfix", "Won't fix"]]);
   const BOXES = `<div class="field"><div>${box(LEVELS, "comments", 'aria-label="A field"')}</div></div>`   // each look, closed
     + `<p class="errbar">Severity ${box(pairs([["", "All"], ["error", "Error"]]), "", 'aria-label="A filter"')}</p>`
-    + `<p class="finding"><span class="fside">${box(MARKS, "fixed", 'aria-label="A mark"', "mark")} `
-    + `${moves(SESSIONS, "Send to another session", 'aria-label="A menu"')}</span></p>`;
+    + `<p class="finding"><span class="fside">${box(MARKS, "fixed", 'aria-label="A mark"', "mark")}</span></p>`
+    + `<p>${opening("plain", "")}${picker(SESSIONS)} data-dd-menu aria-label="A menu">API-12</button> is on it</p>`;   // a menu: a session's name (ui/telling/)
   const draw = (el, {shown, at, now = null, said = "", boxes = false}) => boxes ? el.innerHTML = BOXES
     : render(html`<${DropList} id=${"ddState"} label="A choice" shown=${shown} at=${at} now=${now} said=${said} onPick=${() => {}}
       onHover=${() => {}}/>`, el);
@@ -100,5 +100,5 @@ const dropdown = (() => {
     "a menu: a row to hover, one that cannot be picked": {shown: SESSIONS, at: 0},
     "the boxes, closed: a field, a filter, a mark, a menu": {boxes: true},
   }}), {DropList, choices, pairs, chosenAt, chosen, choose, set, setChoices, menu, props, picker, typed, list, listed, box,
-    moves, filter, narrow});
+    filter, narrow});
 })();

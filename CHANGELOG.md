@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A stuck finding points at the Session line instead of its own menu
+- **Changed** A finding or check stuck for 20 min no longer has its own **Send to another session** menu.
+  The session's name on the Session line is the one place to switch.
+- **Changed** The stuck line now ends with "switch the session below", or "above" on a check, while another
+  session of yours runs. **Open its window** stays.
+- **Changed** Picking another session on the Session line sends it the stuck items at once, as the old menu did.
+
 ## v1.151.1 · 2026-10-10
 
 ### A session's name on a My PRs card is its own menu

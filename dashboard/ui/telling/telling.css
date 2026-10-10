@@ -1,5 +1,5 @@
-/* Telling: which Claude session pr-watch tells about a PR (its ticket's own), one row on its My PRs card with Tell
-   another session… at its right (a menu of all your sessions, on every line: ui/dropdown/), the others on the ticket in amber
+/* Telling: which Claude session pr-watch tells about a PR (its ticket's own), one row on its My PRs card, the session's
+   name its own menu (all your sessions, on every line: ui/dropdown/'s plain box), the others on the ticket in amber
    under it, with none there the note of how a session claims it, and in amber why Auto-fix could not start one
    (ui/telling/telling.js), in the card's Session part (ui/mineparts/). The who row's values from the accepted
    mockups (mockups/session-protocol: .sp-who; mockups/cardparts: .k-line, no line over or under it).
@@ -13,14 +13,9 @@
   .tellline .dot { margin: 0 6px; color: var(--muted); }
   .tellline .tellwords.ended { color: var(--amber); }
   .tellline .tellwords.start.failed { color: var(--amber); }
-  .tellline .tname { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
   .tellline .tellalso { margin-top: 4px; font-size: var(--text-s); color: var(--amber); }
-  .tellline .tellwho { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }   /* narrow: the menu under the name */
-  .tellline .tellwho > span { flex: 1 1 12em; }      /* the name whole: under 12em of room the menu wraps */
   .tellline .tellwho .m { color: var(--muted); }
-  .tellline .tellwho .tname { text-decoration: none; }
-  .tellline .tellwho .ddbox { margin-left: auto; width: 160px; }   /* as wide as "Tell another session…": a long name
-                                                                      does not move it */
-  .tellline .tellwords .ddbox { margin-left: 8px; }
+  .tellline button.ddbox.tpick { --dd-py: 1px; --dd-size: inherit; max-width: 100%; vertical-align: baseline; }
+                                                     /* the name in its sentence, at its size and weight */
   .waitnote code { font-size: 12px; }
 }

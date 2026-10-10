@@ -1,21 +1,19 @@
 // ---------- Telling: which Claude session pr-watch tells about a PR, one row on its My PRs card ----------
-// "API-12 is on it" with Tell another session… at its right (bin/devtell.py; mockups/card-structure): the PR's
-// ticket's own session, the same for every PR of it (bin/ticketsession.py), its latest request in its name's hover.
-// "is on it" when the session ran pr-watch-ctl.sh claim or you gave it on a card (how and when: its hover) and its last
-// message reached it ("· claimed #199 at 14:52 · not delivered" when not), "· picked by PR Watch" when PR Watch only
-// proposes it. Another session on the ticket gets "API-7 is on this ticket too: it gets nothing"; changing it is Tell
-// another session…, on every line, a menu of all your running sessions, the ticket's first, then the repo's, then
-// the rest, with Stop telling or Tell again at its end (the maintainer, on two round
-// buttons that changed who got the findings with one click: "this is error prone"; then "there's no tell another
-// session"). A session that said not mine keeps its name here in amber; with none on the ticket, "No session has
-// claimed #90", and the moves sit under the first item (ui/owner/). When the ticket's own ends, the line says so and
-// asks which one is next. Shown while the PR's Auto-fix is on or something was told (dashboard/threadcard.py); the
-// card leaves an empty .tellline with data-tell (slot()). With the PR's Auto-fix on, PR Watch starts one after 10 min
-// with no claim (bin/devstart.py): the line says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open
-// terminal (its window here), or in amber why it could not (also a "needs your call" on the card); one that took the PR
-// from yours, "PR Watch's own session fixes this: <why>" (bin/takeover.py). Values of the who row from the accepted
-// mockups (mockups/session-protocol, mockups/card-structure: .mk-who). The page's act, esc and openTerminal; ownerUi's
-// candidates.
+// "API-12 ▾ is on it" (bin/devtell.py; mockups/card-structure): the PR's ticket's own session, the same for every PR
+// of it (bin/ticketsession.py), its latest request in its name's hover. The name is its own menu (the maintainer,
+// 2026-10-10: "y" to the name being the dropdown): "Switch to:", all your running sessions, the ticket's first, then
+// the repo's, then the rest, and Stop telling or Tell again last; nobody told: "2 findings wait for a session ▾".
+// "is on it" when the session ran pr-watch-ctl.sh claim or you gave it on a card (how and when: its hover) and its
+// last message reached it ("· claimed #199 at 14:52 · not delivered" when not), "· picked by PR Watch" when PR Watch
+// only proposes it. Another session on the ticket gets "API-7 is on this ticket too: it gets nothing" (the
+// maintainer, on round buttons that changed who got the findings with one click: "this is error prone"). A session
+// that said not mine keeps its name here in amber; with none on the ticket, the moves also sit under the first item
+// (ui/owner/). When the ticket's own ends, the line asks which one is next. Shown while the PR's Auto-fix is on or
+// something was told (dashboard/threadcard.py); the card leaves an empty .tellline with data-tell (slot()). With
+// Auto-fix on, PR Watch starts one after 10 min with no claim (bin/devstart.py): "Auto-fix: started ABC-123 ▾'s
+// session · fixing f1, f2" with Open terminal, or in amber why it could not; one that took the PR from yours, "PR
+// Watch's own session ▾ fixes this: <why>" (bin/takeover.py). The who row's values: mockups/session-protocol and
+// mockups/card-structure (.mk-who). The page's act, esc and openTerminal; ownerUi's candidates.
 const tellingUi = (() => {
   const {html, render} = htmPreact;
   const STATUS = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
@@ -26,15 +24,17 @@ const tellingUi = (() => {
   const status = t => t.told ? (STATUS[t.told.status] || (() => ""))(t) : "";
   const hover = one => one.asked ? `Last asked: "${one.asked}"` : "";
   const about = t => t.ticket || "this PR";
-  const LINE = {                                       // the states with no who row, in words
-    off: (t, when) => html`Auto-fix off for this PR: nothing is sent by itself${t.told ? html` · <span class="tname" title=${hover(t)}>${t.name}</span>, by Send: ${told(t, when)}` : ""}`,
-    ended: t => `${t.ended.name}, the session on ${about(t)}, ended: nothing is told until ` + (ownerUi.candidates(t).length
-      ? "you pick the next one" : `you open one on ${about(t)} and pick it here`),
-    starting: t => `Auto-fix: starting ${about(t)}'s session in its own worktree of ${t.branch}…`,
-    started: (t, when) => `${t.because ? `PR Watch's own session fixes this: ${t.because}`
-      : `Auto-fix: started ${about(t)}'s session`}${t.ids && t.ids.length ? ` · fixing ${t.ids.join(", ")}` : ""}${
+  const own = (t, p) => t.ticket ? html`${p(t.ticket, hover(t))}'s session` : p("this PR's session", hover(t));
+  const LINE = {                                       // the states with no who row, in words; p: a name as its menu
+    off: (t, when, p) => html`Auto-fix off for this PR: nothing is sent by itself · ${t.told
+      ? html`${p(t.name, hover(t))}, by Send: ${told(t, when)}` : html`Send tells ${p(t.name || "a session", hover(t))}`}`,
+    ended: (t, when, p) => html`${t.ended.name}, the session on ${about(t)}, ended: nothing is told until ${
+      ownerUi.candidates(t).length ? "" : `you open one on ${about(t)}, then `}you pick ${p("a session")}`,
+    starting: (t, when, p) => html`Auto-fix: starting ${own(t, p)} in its own worktree of ${t.branch}…`,
+    started: (t, when, p) => html`${t.because ? html`${p("PR Watch's own session", hover(t))} fixes this: ${t.because}`
+      : html`Auto-fix: started ${own(t, p)}`}${t.ids && t.ids.length ? ` · fixing ${t.ids.join(", ")}` : ""}${
       t.told ? " · " + told(t, when) : ""}`,
-    "start failed": t => `Auto-fix could not start ${about(t)}'s session: ${t.why}`,
+    "start failed": (t, when, p) => html`Auto-fix could not start ${own(t, p)}: ${t.why}`,
   };
   const CLAIMED = {session: (t, when) => `claimed #${t.number} at ${when(t.claimed.at)}`,
     card: (t, when) => `given #${t.number} at ${when(t.claimed.at)}`};
@@ -59,34 +59,38 @@ const tellingUi = (() => {
   const button = (what, title, onClick, text) => html`<span class="dot" aria-hidden="true">·</span><button class="linkbtn"
     data-tell-do=${what} title=${title} onClick=${onClick}>${text}</button>`;
 
-  function change(t, local, onTell, own = true) {       // Tell another session…: another one, or Stop telling / Tell again
-    if (!local) return "";                               // own: those two too (the who row's; a line in words has buttons)
-    const list = ownerUi.candidates(t), stop = own && telling(t) && !again(t), more = own && again(t);   // all yours
-    const picked = e => {
-      const value = e.target.value;
-      e.target.value = "";
-      if (value === "do:stop" || value === "do:again") onTell(value.slice(3), t);
-      else if (value) onTell("switch", list.find(one => one.session === value));
+  // a name as its menu (title: its hover); the phone: the words alone
+  function picker(t, local, onTell) {
+    return (words, title = "") => {
+      if (!local) return words;
+      const list = ownerUi.candidates(t), stop = telling(t) && !again(t);
+      const picked = e => {
+        const value = e.target.value;
+        e.target.value = "";
+        if (value === "do:stop" || value === "do:again") onTell(value.slice(3), t);
+        else if (value) onTell("switch", list.find(one => one.session === value));
+      };
+      const moves = [...list.length ? [{value: "", label: "Switch to:", off: true}] : [],
+        ...list.map(one => ({value: one.session, label: one.name, title: hover(one)})),
+        ...list.length ? [] : [{value: "", label: "No other Claude session of yours runs", off: true}],
+        ...stop ? [{value: "do:stop", label: "Stop telling", title: "pr-watch tells this session nothing more about this PR, and says so to it"}] : [],
+        ...again(t) ? [{value: "do:again", label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}] : []];
+      return html`<button type="button" class="ddbox plain tpick" value="" ...${dropdown.props(moves)}
+        data-dd-menu="" data-tell-do="change" title=${title || undefined} aria-label=${`The session every PR of ${about(t)} tells: ${
+        t.name || "nobody yet"}`} onChange=${picked}>${words}</button>`;   // a menu: ui/dropdown/
     };
-    const moves = [...list.map(one => ({value: one.session, label: one.name, title: hover(one)})),
-      ...list.length ? [] : [{value: "", label: "No other Claude session of yours runs", off: true}],
-      ...stop ? [{value: "do:stop", label: "Stop telling"}] : [], ...more ? [{value: "do:again", label: "Tell it again"}] : []];
-    return html`<button type="button" class="ddbox plain" value="" ...${dropdown.props(moves)} data-dd-menu="" data-tell-do="change"
-      aria-label=${`The session every PR of ${about(t)} tells`} onChange=${picked}>Tell another session…</button>`;   // a menu: ui/dropdown/
   }
+  const waiting = t => t.waits ? `${t.waits} finding${t.waits === 1 ? " waits" : "s wait"} for` : `#${t.number} waits for`;
 
   function Telling({tell: t, when, local, onTell = () => {}, onTerm = () => {}}) {
-    const others = !!(t.also && t.also.length);
-    const row = t.state === "none" ? html`<div class="tellwho"><span><b>No session has claimed #${t.number}</b></span></div>`
-      : META[t.state] && html`<div class=${"tellwho " + t.state.replace(" ", "-")}><span><b class="tname" title=${hover(t)}>${t.name}</b> <span
-        class="m" title=${metaTip(t, when)}>${META[t.state](t, when)}</span></span>${change(t, local, onTell)}</div>`;
-    return html`${row || html`<div class=${"tellwords " + t.state} title=${why(t)}>${LINE[t.state](t, when)}${
+    const others = !!(t.also && t.also.length), p = picker(t, local, onTell);
+    const row = t.state === "none" ? html`<div class="tellwho none"><span><b>${waiting(t)} ${p("a session")}</b></span></div>`
+      : META[t.state] && html`<div class=${"tellwho " + t.state.replace(" ", "-")}><span><b>${p(t.name, hover(t))}</b> <span
+        class="m" title=${metaTip(t, when)}>${META[t.state](t, when)}</span></span></div>`;
+    return html`${row || html`<div class=${"tellwords " + t.state} title=${why(t)}>${LINE[t.state](t, when, p)}${
       local && t.state === "started"
       && button("term", "Its window here: watch it work and answer its questions; Close leaves it running", onTerm,
-        "Open terminal")}${local && t.state === "started" && telling(t) && !again(t)
-      && button("stop", "pr-watch tells this session nothing more about this PR, and says so to it", () => onTell("stop", t),
-        "Stop telling")}${local && again(t) && t.state !== "telling" && button("again", "pr-watch tells this session the open findings again, then each new message",
-        () => onTell("again", t), `Tell ${t.name} again`)}${change(t, local, onTell, false)}</div>`}
+        "Open terminal")}</div>`}
       ${others && !["ended", "none"].includes(t.state) && html`<div class="tellalso">${tooLine(t)}</div>`}`;
   }
 
@@ -122,7 +126,7 @@ const tellingUi = (() => {
     "picked by PR Watch": line("telling", {told: delivered}),
     "given on a card": line("telling", {told: delivered, claimed: {by: "card", at: "2026-10-06T22:30:00Z"}}),
     "another on the ticket": line("telling", {told: delivered, also: [other], claimed}),
-    "tell another session lists all your sessions": line("telling", {told: delivered, claimed, rest: [
+    "its name's menu lists all your sessions": line("telling", {told: delivered, claimed, rest: [
       {session: "s4", name: "WEB-3", busy: false, since: "2026-10-06T21:50:00Z", asked: "tidy the login page"}]}),
     "said not mine": line("not mine", {refused: {name: "API-12", at: "2026-10-06T22:39:00Z", why: "#199 is API-7's PR"},
       others: [other]}),

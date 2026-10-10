@@ -1533,7 +1533,7 @@ class Pages(unittest.TestCase):
         under it on the card". One line per message, "<who> · <time> · <text>", newest last, folded past 3; its text
         as written, its code a code block, a diff one line that opens to it, one past 6 lines folded with Show all; a
         question waiting for the review's answer says so; one row says which session pr-watch tells, and with none on
-        the PR's ticket it says "No session has claimed #199", each open finding "Waits for a session", and the note in
+        the PR's ticket it says "2 findings wait for a session ▾", each open finding "Waits for a session", and the note in
         place of what starts the next review gives the claim command (the maintainer, on "No Claude session on
         <branch>": "why is nothing happening"; then "ok" to the mockup mockups/session-protocol)."""
         box = Sandbox()
@@ -1594,7 +1594,7 @@ class Pages(unittest.TestCase):
                          "none is on the PR's ticket in this sandbox: the note in the Session part says how to claim it")
         self.assertEqual(page.js("[document.querySelector('.minecard .tellline .tellwho').textContent, "
                                  "document.querySelectorAll('.minecard .pushhint').length]"),
-                         ["No session has claimed #199", 0], "the row says nobody has it; the note stands in place of "
+                         ["2 findings wait for a session", 0], "the row says nobody has it; the note stands in place of "
                          "the next review's")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .finding .ownerline')].map(e => e.textContent)"),
                          ["Waits for a session", "Waits for a session"], "each open finding says it waits")

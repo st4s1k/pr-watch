@@ -1,6 +1,7 @@
 # Settings → Tickets
 
-What happens to your Jira tickets by itself, and your own rules for PR Watch's session on them. Back to [Configuration](../README.md) or the [README](../../../README.md).
+What happens to your Jira tickets by itself, your own rules for PR Watch's session on them, and the skill your own
+session starts with. Back to [Configuration](../README.md) or the [README](../../../README.md).
 The switches themselves sit in the flow at the top of the **My tickets** tab: **Plan**, **Build** and **Ready**
 ([The dashboard → My tickets](../../using/README.md)).
 
@@ -50,3 +51,21 @@ start until its draft PR. The tickets **Plan** starts next wait their turn: thei
 session uses your Claude plan.
 
 Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.
+
+### Start in my session
+
+A skill of yours, such as `ticket-workflow`, picked from the ones installed in `~/.claude/skills`. With one picked,
+each row of **My tickets** gets a **⋯** menu at its right end, with **Start in my session**. It opens your own Claude
+session on that ticket. Its first prompt is *"Use the ticket-workflow skill: let's work on ABC-123"*, and you drive it.
+
+The session is yours, not PR Watch's: your settings and your permission rules, and no guard. It opens in your local
+folder of the repo PR Watch picks for the ticket. Set that folder with the repo's **⋯** in Repos & rules. Its terminal
+opens on the page, and **Open terminal** in the same menu opens it again while it runs.
+
+PR Watch claims the ticket first, so its own session never starts there. The row then says *"You claimed it"*, and
+*"Your session is on it"* once Claude Code lists your session. The claim stays after your session ends: a ticket you
+began stays yours. The menu item does not show while a session is on the ticket already, yours or PR Watch's. It
+shows only on the Mac.
+
+**None** turns it off. A pick counts at once: no **Save** needed. On the phone it only shows. Kept in
+`<state folder>/instructions/mine.json`, and each change is a line in `settings.log`.

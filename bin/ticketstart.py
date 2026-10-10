@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Start on My tickets: PR Watch's own Claude session on a ticket, one per story, the steps outside the tickets plugin
 (bin/tickets/start.py keeps the start and calls these through ACTS: launch, tell, ended; window() is Open terminal's
-on the ticket's card).
+on the ticket's card). ACTS' mine is Start in my session's: your own session, not PR Watch's (bin/ticketmine.py).
 
 The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
 never your checkout; a Resume takes up the one there), in a window on PR Watch's tmux server
@@ -34,6 +34,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketfacts  # noqa: E402
 import ticketflow  # noqa: E402
+import ticketmine  # noqa: E402
 from tickets import api as tickets, plan, read, starts, work  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
@@ -176,6 +177,14 @@ class Acts:
         import background
         background.kill(record["tmux"])
         reviews.session_ended(config, {"tmux": record["tmux"]}, why)
+
+    def mine(self, config, key, repo, name, prompt):
+        """Start in my session: your own session on the ticket, in your folder (bin/ticketmine.py)."""
+        return ticketmine.open_session(config, key, repo, name, prompt)
+
+    def runs(self, record):
+        """True while that session's window runs."""
+        return ticketmine.runs(record)
 
 
 ACTS = Acts()

@@ -12,8 +12,10 @@
 // ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes) and draws
 // the tab it gives; one refused says why on the row. A click elsewhere on a row PR Watch's session holds opens its
 // card under it (ui/ticketcard/: the question and your answer, the steps, the repo, the criteria, Stop),
-// Enter or Space too; on any other row it opens the ticket in Jira. On a phone: key, title, what happens now, Start
-// (Build it in the card).
+// Enter or Space too; on any other row it opens the ticket in Jira. On the Mac, a row's ⋯ at its right end
+// (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
+// ticket and its terminal here; Open terminal opens that session again while it runs. On a phone: key, title, what
+// happens now, Start (Build it in the card).
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/mytickets-design.png (mockups/mytickets2).
 const myTickets = (() => {
@@ -25,17 +27,23 @@ const myTickets = (() => {
   const refused = {};                                  // {key: {why, until}} of a press the server refused: a minute
   let pressing = "";                                    // the key whose press waits for its answer
 
-  const go = url => event => { if (!event.target.closest("a, button")) window.open(url, "_blank", "noopener"); };
+  const inside = event => event.target.closest("a, button, .tkmenu");   // a press of its own: never the row's
+  const go = url => event => { if (!inside(event)) window.open(url, "_blank", "noopener"); };
   const tone = n => n.tone ? "pstate m-" + n.tone : "pstate m-idle" + (n.href ? "" : " dim");
   const now = n => html`<div class=${tone(n)}><div class="why"><i class="mk"></i>${
     n.href ? html`<a href=${n.href}>${n.text}</a>` : html`<span title=${n.title || undefined}>${n.text}</span>`}</div></div>`;
-  const press = (key, act, onAct, redraw, more) => async () => {
+  const press = (key, act, onAct, redraw, more, then) => async () => {   // then(): after a press that went
     if (pressing) return;
     pressing = key; delete refused[key]; redraw(n => n + 1);
     const got = await onAct(key, act, more).catch(failure => ({ok: false, message: failure.message || "no answer"}));
     if (!got.ok) refused[key] = {why: got.message || "refused", until: Date.now() + 60e3};
     pressing = ""; redraw(n => n + 1);
+    if (got.ok && then) then();
   };
+  const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
+    textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket
+  const menu = (r, t) => t.local && r.menu && r.menu.length > 0 && html`<${ticketMenu.TicketMenu} k=${r.key} items=${r.menu}
+    onPick=${act => act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, t.redraw, undefined, () => t.onTerm(yours(r)))()}/>`;
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", text: refused[r.key].why})
     : r.now && now(r.now);
   const button = (r, onAct, redraw) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
@@ -47,7 +55,7 @@ const myTickets = (() => {
   // local, onTerm}
   const row = (r, t) => {
     const open = !!r.card && t.opened.has(r.key), flip = () => t.flip(r.key);
-    const click = r.card ? event => { if (!event.target.closest("a, button")) flip(); } : go(r.url);
+    const click = r.card ? event => { if (!inside(event)) flip(); } : go(r.url);
     return [rowLine(r, t, open, click, r.card && keyed(flip)), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
       c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm}
       onAct=${(act, more) => press(r.key, act, t.onAct, t.redraw, more)()}/>`];
@@ -59,14 +67,13 @@ const myTickets = (() => {
     <span class=${"tst" + (r.tone ? " " + r.tone : "")}>${r.status}</span>
     ${t.points && html`<span class="tm num">${r.points}</span>`}
     <span class=${"tm" + (r.high ? " high" : "")}>${r.priority}</span>
-    <div class="tstate">${said(r)}${
-      button(r, t.onAct, t.redraw)}</div>
+    <div class="tstate">${said(r)}${button(r, t.onAct, t.redraw)}${menu(r, t)}</div>
   </div>`;
   const group = (g, t) => html`${g.title && html`<div class="tgroup">${g.title} <span>· ${g.note}</span></div>`}${
     g.rows.flatMap(r => row(r, t))}`;
 
   // answer: GET /api/tickets; onSettings: Settings › Jira & references; onAct(key, act, more): the press ("start",
-  // "build", "answer" with {text}, "stop"), its answer {ok, message} once the tab has drawn the answer it gave;
+  // "build", "answer" with {text}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first
   function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first}) {
@@ -94,9 +101,10 @@ const myTickets = (() => {
   // the gallery's states: the design's rows, cards opened, a read that failed, no login, no sprint field, only Later
   const line = (key, title, status, tone, points, priority, more = {}) => Object.assign({key, title, url: "#", status, tone,
     points, priority, high: ["High", "Highest"].includes(priority), hover: "API-100: Payments · Story", now: null,
-    button: null}, more);
+    button: null, menu: []}, more);
+  const mine = [{label: "Start in my session", act: "mine"}], again = [{label: "Open terminal", act: "term"}];
   const pr = {kind: "pr", text: "PR #194 · on My PRs", href: "#my-prs/api/194"};
-  const yours = {kind: "session", text: "Your session is on it", title: "API-205-export"};
+  const yourSession = {kind: "session", text: "Your session is on it", title: "API-205 · ticket-workflow"};
   const branch = {kind: "branch", text: "Branch api-202-retry on origin", title: "api: api-202-retry"};
   const claimed = {kind: "claim", text: "You claimed it", title: "Claimed at 14:52 by a terminal"};
   const asks = {kind: "asks", tone: "you", text: "Asks you: which states count as void?", title: "Which states count as void?"};
@@ -124,12 +132,12 @@ const myTickets = (() => {
     line("API-197", "Export: name the file by its bank", "To Do", "todo", "1 pt", "Low", {now: waits}),
     line("API-202", "Payments: retry the call after a timeout", "In Progress", "prog", "8 pts", "Medium", {now: branch}),
     line("API-203", "Payments: stop a retry that never ends", "To Do", "todo", "3 pts", "High", {now: claimed}),
-    line("API-205", "Export: name the file by its date", "In Progress", "prog", "2 pts", "Medium", {now: yours}),
+    line("API-205", "Export: name the file by its date", "In Progress", "prog", "2 pts", "Medium", {now: yourSession, menu: again}),
     line("API-207", "Export: retry when the bank times out", "In Progress", "prog", "2 pts", "Medium",
       {now: ended, button: {label: "Resume", act: "start", primary: false}, card: cards.ended}),
     line("API-198", "Export: a header line for the file", "Code Review", "", "1 pt", "Low"),
-    line("API-209", "Limits: audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start})];
-  const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start})];
+    line("API-209", "Limits: audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine})];
+  const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine})];
   const read = (more, opened = []) => ({opened, local: true, answer: Object.assign({login: true, note: "from Jira at 14:41",
     stale: false, refused: false, count: sprint.length + backlog.length, points: true, flow: {plan: true},
     groups: [{title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint}],

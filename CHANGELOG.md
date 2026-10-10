@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start in my session: your own Claude session on a ticket, from its row
+- **Added** Settings › Tickets › **Start in my session**: pick one of your skills, such as `ticket-workflow`. Each
+  row of My tickets then has a **⋯** menu with **Start in my session**.
+- **Added** It opens your own Claude session on the ticket, in your folder of the repo. Its first prompt is "Use the
+  ticket-workflow skill: let's work on ABC-123", and you drive it.
+- **Added** The session has your settings and your permissions, with no guard. Its terminal opens on the page, and
+  **Open terminal** in the same menu opens it again while it runs.
+- **Added** PR Watch claims the ticket before your session opens, so its own session never starts there. The claim
+  stays after your session ends: a ticket you began stays yours.
+- **Added** A session that cannot open says why on the row, such as a repo with no folder of yours. Its claim goes
+  again.
+
 ## v1.150.0 · 2026-10-10
 
 ### Your instructions, part 1: your own rules on top of PR Watch's skill

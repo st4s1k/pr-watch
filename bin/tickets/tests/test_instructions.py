@@ -184,7 +184,7 @@ class Routes(unittest.TestCase):
         self.assertEqual(table["GET", api.INSTRUCTIONS]({}, kit.state_dir)[1]["items"], [])
 
     def test_its_changes_answer_only_on_the_mac(self):
-        self.assertEqual(api.LOCAL, ("/api/tickets/instructions/",))
+        self.assertEqual(api.LOCAL, ("/api/tickets/instructions/", "/api/tickets/mine"))
         self.assertTrue(all(path.startswith(api.LOCAL) for path in api.CHANGES), "a path on the Mac, a text it follows")
         self.assertFalse(api.INSTRUCTIONS.startswith(api.LOCAL), "the list itself shows on the phone too")
 

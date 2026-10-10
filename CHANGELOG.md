@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.150.0 · 2026-10-10
 
 ### Your instructions, part 1: your own rules on top of PR Watch's skill
 - **Added** Settings › Tickets has **Your instructions**: your own rules for PR Watch's session on a ticket. Add a

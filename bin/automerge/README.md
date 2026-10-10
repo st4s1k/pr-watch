@@ -41,6 +41,7 @@ counts no try: it goes up as the step's error and the next check tries again. A 
 | `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| checks \| base \| refused \| merged, "text"}` (checks: it waits only for the required checks that run, `rules.only_checks()`); None while off |
 | `records(state_dir)` | what it did, for `line()` |
 | `waits(pr, main)` | `(kind, words)`: what a PR waits for, in order (`rules.py`'s table) |
+| `REVIEW` | the rows of that table for what its private review leaves open, `[(holds(pr), words(pr))]`: My tickets' Ready waits for them too (`bin/ticketflow.py`) |
 | `RULE`, `METHODS`, `DEFAULTS` | Settings' list (`bin/setup.py` RULES), its choices, its defaults |
 
 ## The files it owns

@@ -31,16 +31,19 @@ import messenger  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketfacts  # noqa: E402
+import ticketflow  # noqa: E402
 from tickets import api as tickets, plan, read, starts, work  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
 SKILL = "pr-implement"                                 # PR Watch's own skill, the one its session follows
 ENDER = "tickets"                                      # sessions.log: this module writes its end
-INTRO = ("pr-watch started this session to implement {key}: {title}{story}. Your user pressed {pressed} on My tickets. "
+INTRO = ("pr-watch started this session to implement {key}: {title}{story}. {pressed} "
          "The repo pr-watch picked: {repo} ({why}). You work in a worktree of {repo} at origin's main made for you "
          "({where}), never the person's own checkout; they may watch here. The ticket's folder, $WORK in the skill: "
          "{folder}. Follow the {skill} skill, pr-watch's own rules: never the person's own skills or workflow, which "
          "are tied to their folders. pr-watch's folder, $PRW in that skill: {prw}. {now}")
+STARTED_BY = {"Start": "Your user pressed Start on My tickets.", "Resume": "Your user pressed Resume on My tickets.",
+              "plan": "Your user's Plan switch on My tickets started it by itself."}   # a start's "auto" names one
 PLAN_NOW = "Plan now: read, plan, then stop and wait for pr-watch's word Build it."
 GO_ON = ("A session of pr-watch's worked on it before: its plan is $WORK/plan.md, its notes $WORK/notes.md, its "
          "branch may be in your worktree. Go on from where they stop.")
@@ -70,8 +73,9 @@ def first_prompt(config, story, held, where):
     again = os.path.exists(os.path.join(folder, plan.FILE))
     now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
     now += AFTER.format(after=held["after"]) if held.get("after") else ""
+    pressed = STARTED_BY.get("Resume" if again else held.get("auto") or "Start", STARTED_BY["Start"])
     return INTRO.format(key=key, title=held.get("title") or "", story=f", a subtask of {story}" if story != key else "",
-                        pressed="Resume" if again else "Start", repo=held["repo"], why=held.get("why") or "",
+                        pressed=pressed, repo=held["repo"], why=held.get("why") or "",
                         where=where, folder=folder, skill=SKILL, prw=prwatch.REPO_DIR, now=now)
 
 
@@ -169,9 +173,10 @@ ACTS = Acts()
 
 
 def register(host):
-    """The watcher's turn for My tickets' starts after each check (tickets.follow()): the sessions that ended, and a
-    story's next subtask once the one before is over."""
-    host.on("check", lambda config, state_dir, at: tickets.follow(host, state_dir, ticketfacts.on, ACTS))
+    """The watcher's turn for My tickets' starts after each check (tickets.follow()): the sessions that ended, a
+    story's next subtask once the one before is over, then My tickets' flow (bin/ticketflow.py: its facts)."""
+    host.on("check", lambda config, state_dir, at: tickets.follow(host, state_dir, ticketfacts.on, ACTS,
+                                                                  ticketflow.FACTS))
 
 
 def main():

@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Plan, Build and Ready: My tickets' flow runs by itself.
+Next: Plan, Build and Ready, part 2: the stepper on My tickets, Settings › Tickets with its two numbers, and the tour's stop
 Next bug: PR Watch lists only live sessions: one stuck exiting is gone, and a repeated name shows its folder.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -54,6 +54,8 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 1. **Plan, Build and Ready: My tickets' flow runs by itself.** *(M · feature)* At the top of My tickets, a stepper like My PRs' flow: Plan (PR Watch plans by itself each To Do ticket of your active sprints that nobody is on and nothing blocks, inside the working hours), Build (it builds after the plan without your Build it, for tickets up to 3 points), Ready (it marks the draft PR ready once the private review leaves nothing open and the tests ran), then "then My PRs: Review, Fix, Push, Merge". All off by default. Sessions at once 1 to 4, default 1.
+   Built in 2 parts: 1 the three steps by themselves, 2 the stepper on the tab, Settings › Tickets with its two numbers (Build up to N points, Sessions at once) and the tour's stop.
+   Part 1 built 2026-10-10: Plan, Build and Ready run by themselves from config.json's `tickets` block, and the rows Plan starts next say "Queued · 1st"; no switch on the page yet.
    Confirmed: the maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff, not much, enough to fit in a line, and I want a feature to start implementing it … another universal skill like pr-fix inspired by ticket-workflow", "with toggles like auto-implement", "that new flow should accept extensions, like prompts / skills … I could connect my ticket workflow skill to it, or select a MD file on my mac with rules", then "I'll leave it up to you to improve and brainstorm about it" and "feel free to use adversareal debating whenever you see fit" (the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).
    Spec: specs/mytickets.md (part 3)
    Pinned: right after "Start on a ticket: PR Watch's own session plans it, asks you on the page, builds a draft PR."

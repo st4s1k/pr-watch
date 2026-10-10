@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Plan, Build and Ready, part 1: My tickets' flow runs by itself from config.json
+- **Added** Nothing changes on the page yet: its switches come in the next part. Until then, each step is turned on in
+  config.json's `tickets` block, and all are off by default.
+- **Added** Plan (`auto_plan`) starts PR Watch's session on each To Do ticket of your active sprints that nobody is on
+  and nothing blocks. It goes in the order of the rows.
+- **Added** Sessions at once (`at_once`, 1 to 4, default 1) limits how many of those sessions plan or build. The
+  tickets that wait say "Queued · 1st".
+- **Added** Build (`auto_build`) says Build it for you to a plan that is ready, for a ticket of up to
+  `build_max_points` points (3 by default).
+- **Added** Ready (`auto_ready`) marks the draft PR ready for review. That happens once its private review leaves
+  nothing open and every criterion of the plan is done.
+- **Changed** Each step runs only inside the working hours. When a start of Plan's fails, Plan waits and tries that
+  ticket again an hour later.
+
 ## v1.147.0 · 2026-10-10
 
 ### A ticket PR Watch builds has a card: answer its question there, follow its steps, or stop it

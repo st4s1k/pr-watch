@@ -372,7 +372,7 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")
 UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when it changes what a running job uses
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
               "/api/terminal/", "/api/config/rollback", "/api/config/undo",   # a review session's terminal, Undo,
-              "/gallery", *merged_api.LOCAL, *pulse_api.LOCAL)   # the gallery, Delete (merged) branches, a visit
+              "/gallery", *merged_api.LOCAL, *pulse_api.LOCAL, *mytickets.LOCAL)   # the gallery, Delete branches, a visit, your instructions
 RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
          "auto_update", "session_list")                # a Settings save from the phone may not change these
 PHONE_EVERY = float(os.environ.get("PR_WATCH_PHONE_EVERY") or 15)   # the network looked at this often while on

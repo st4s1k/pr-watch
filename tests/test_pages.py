@@ -326,6 +326,49 @@ class Pages(unittest.TestCase):
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
             return plistlib.load(source)
 
+    def test_your_instructions_are_a_plain_list_at_the_top_of_tickets_and_each_change_acts_at_once(self):
+        """Item "Your instructions: your own rules and skills on top of PR Watch's skill", part 1 (specs/mytickets.md
+        part 4; mockups/mytickets2's Settings › Tickets): at the top of Tickets its line, the list, Add a file, Add a
+        skill and Add text, then the guard's line. Add text keeps it at once, as a file of its own, and Save never
+        shows; a file that is not there is refused under the editor (Enter keeps, never the form's Save; Escape drops);
+        Edit opens it in place with its words; × takes it off, its file with it. Escape on the closed Where list drops
+        the editor, never Settings."""
+        page = self.page(self.url + "#settings/tickets", ready="!!document.querySelector('#instrField[data-loaded]')")
+        field = "#instrField"
+        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} > .help')].map(h => h.textContent)"), [
+            "PR Watch's own skill (pr-implement) always runs. These come on top, the repo's own after every repo's, so the repo's win.",
+            "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands."])
+        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} [data-iadd]')].map(b => b.textContent)"),
+                         ["Add a file", "Add a skill", "Add text"])
+        key = "(k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true})))"
+        page.click(f'{field} [data-iadd="text"]')
+        page.wait(f"!!document.activeElement && document.activeElement.matches('{field} .iedit textarea')")
+        page.js("document.activeElement.value = 'Use AssertJ, never Hamcrest.'; 0")
+        page.click(f"{field} [data-isave]")
+        page.wait(f"document.querySelectorAll('{field} .irow').length === 1 && !document.querySelector('{field} .iedit')")
+        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} .irow > span')].map(s => s.textContent)"),
+                         ["Every repo", "Text", "Use AssertJ, never Hamcrest."])
+        text = os.path.join(self.box.state, "instructions", "use-assertj-never-hamcrest.md")
+        self.assertTrue(os.path.exists(text), "a text is a file of its own")
+        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "it acted at once: nothing for Save")
+        page.click(f'{field} [data-iadd="file"]')
+        page.wait(f"!!document.activeElement && document.activeElement.matches('{field} .iedit input')")
+        page.js(f"document.activeElement.value = '~/Notes/none.md'; {key}('Enter'); 0")
+        page.wait(f"(e => !!e && e.textContent === 'No file at ~/Notes/none.md')(document.querySelector('{field} .iedit .err'))")
+        self.assertEqual(page.js(f"document.querySelectorAll('{field} .irow').length"), 1, "refused: nothing kept")
+        page.js(f"document.querySelector('{field} .iedit [data-ifield=\"where\"]').focus(); {key}('Escape'); 0")
+        page.wait(f"!document.querySelector('{field} .iedit')")
+        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"), "Escape left Settings open")
+        page.click(f"{field} [data-iedit]")
+        page.wait(f"!!document.querySelector('{field} .iedit textarea')")
+        self.assertEqual(page.js(f"document.querySelector('{field} .iedit textarea').value"), "Use AssertJ, never Hamcrest.\n")
+        page.click(f"{field} [data-icancel]")
+        page.wait(f"document.querySelectorAll('{field} .irow').length === 1")
+        page.click(f"{field} [data-iremove]")
+        page.wait(f"document.querySelectorAll('{field} .irow').length === 0")
+        self.assertFalse(os.path.exists(text), "× takes its file with it")
+        self.assertEqual(page.errors(), [])
+
     def test_a_config_that_does_not_parse_is_said_with_undo_last_save(self):
         """From the error audit: one typo in config.json and the page loaded nothing. It loads with the settings the
         dashboard had, says what is wrong on its red line, and Settings shows that instead of a form of defaults."""
@@ -3336,7 +3379,7 @@ class Pages(unittest.TestCase):
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
             "mine": ["auto_merge.method"],
-            "tickets": ["tickets.build_max_points", "tickets.at_once"],
+            "tickets": ["instrField", "tickets.build_max_points", "tickets.at_once"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],

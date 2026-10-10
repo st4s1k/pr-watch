@@ -65,7 +65,8 @@ def pointers():
 
 def settings():
     """Settings as the page draws it: its sections [(id, name, folder)] (SECTIONS, in the sidebar's order; the folder
-    is the name: "Repos & rules" is repos-and-rules) and its fields {key: section} (FIELDS, and the parts drawn
+    is the name: "Repos & rules" is repos-and-rules) and its fields {key: section} (FIELDS, a section's rows kept
+    in its component (ui/ticketsettings/), and the parts drawn
     apart: the repos, rules and groups, the phone switch; and the old single model and effort, which no field shows
     and Save still checks: Model per review reads them as every kind's default)."""
     text = read("dashboard/index.html")
@@ -74,6 +75,8 @@ def settings():
                 for id_, name in re.findall(r'^  \["(\w+)", "([^"]+)", "', listed, flags=re.M)]
     keys = dict(re.findall(r'^  \["([\w.]+)", "[^"]*", "\w+", ".*", "(\w+)"\],$', fields, flags=re.M))
     assert len(keys) == fields.count('\n  ["'), "a row of FIELDS the pattern does not read"
+    own = read("dashboard/ui/ticketsettings/ticketsettings.js").split("const FIELDS = [", 1)[1].split("];", 1)[0]
+    keys.update(re.findall(r'^ +\["([\w.]+)", "[^"]*", "\w+", ".*", "(\w+)"\],$', own, flags=re.M))   # a section's own rows
     keys.update({"repos": "repos", "rules": "repos", "groups": "repos", "phone_access": "phone",
                  "auto_review.model": "reviews", "auto_review.effort": "reviews"})
     return sections, keys

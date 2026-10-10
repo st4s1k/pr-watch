@@ -13,3 +13,4 @@ from tickets import api as tickets  # noqa: E402
 
 # GET /api/tickets; POST read, start, build, and the card's answer and stop
 ROUTES = tickets.routes(prwatch.HOST, ticketfacts.on, ticketstart.ACTS)
+LOCAL = tickets.LOCAL                                  # your instructions change only on the Mac (LOCAL_ONLY)

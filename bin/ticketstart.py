@@ -10,7 +10,9 @@ ticket's dev session (bin/ticketsession.py), so no second one starts there. It f
 (reads, plans, asks you, waits for Build it), with the model of Settings › Reviews › Model per review's "Implementing
 a ticket" (bin/reviews/models.py), and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
 folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name, never
-merges and never writes to Jira. Its start and end are lines in sessions.log (Activity's models of the week), its
+merges and never writes to Jira. Your instructions (Settings › Tickets) come on top of the skill: written to the
+ticket's folder as instructions.md at each start, the first prompt names that file; one whose file is gone stops the
+start, and the row says which (bin/tickets/extraprompt.py). Its start and end are lines in sessions.log (Activity's models of the week), its
 end written here (ended(), close()), as no review record holds it. A story's next subtask, once the one before is
 over, gets a new session in the same worktree (bin/tickets/subtasks.py): the guard's limits name one ticket.
 register(host) gives the watcher's check that turn (bin/pr-watchd.py), so it comes without the tab open.
@@ -67,12 +69,14 @@ def session_name(story):
     return f"{story} · Implementing"
 
 
-def first_prompt(config, story, held, where):
-    """The session's first prompt: the ticket, the repo and why, its folders, the skill; a Resume says to go on."""
+def first_prompt(config, story, held, where, extra=""):
+    """The session's first prompt: the ticket, the repo and why, its folders, the skill; a Resume says to go on.
+    extra: the sentence of your instructions (tickets.extra()), "" with none."""
     key, folder = held["key"], work.folder(config["state_dir"], held["key"])
     again = os.path.exists(os.path.join(folder, plan.FILE))
     now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
     now += AFTER.format(after=held["after"]) if held.get("after") else ""
+    now += f" {extra}" if extra else ""
     pressed = STARTED_BY.get("Resume" if again else held.get("auto") or "Start", STARTED_BY["Start"])
     return INTRO.format(key=key, title=held.get("title") or "", story=f", a subtask of {story}" if story != key else "",
                         pressed=pressed, repo=held["repo"], why=held.get("why") or "",
@@ -120,13 +124,18 @@ def begin(config, story, held, now, hands):
     """The steps of a start, cheapest first: the started record. Raises Refused with why."""
     repo = devhands.watched(config, held.get("repo"))
     hands.ready(config, now, SKILL)
-    where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
     folder = work.folder(config["state_dir"], held["key"])
     os.makedirs(folder, exist_ok=True)
+    try:
+        extra = tickets.extra(config["state_dir"], repo["name"], folder, SKILL)
+    except tickets.Gone as gone:                          # read fresh at each start: no start without it
+        raise devhands.Refused(str(gone)) from None
+    where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
     limits = guard.limits([where, folder], keys=[held["key"]], jira_site=config.get("jira_site") or "")
     flags, model = reviews.model_chosen(config, reviews.IMPLEMENTING)
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
-    hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where), limits, flags)
+    hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where, extra), limits,
+                 flags)
     return dict(held, state="started", session=session, name=name, tmux=window, where=where,
                 at=now.strftime(prwatch.STAMP), **model)
 

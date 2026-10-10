@@ -17,7 +17,8 @@ key in `config.json`, its default and its rule.
 - [Reviews](reviews/README.md): automatic review, auto approve, what a review may do, its limits, the model and effort
   per kind of review.
 - [My PRs](my-prs/README.md): how Merge merges your PRs.
-- [Tickets](tickets/README.md): how many points Build takes by itself, how many sessions work at once.
+- [Tickets](tickets/README.md): your own instructions on top of PR Watch's skill, how many points Build takes by
+  itself, how many sessions work at once.
 - [Repos & rules](repos-and-rules/README.md): the repos you watch, rules per repo or author, groups, team presets.
 - [Jira & references](jira-and-references/README.md): the Jira site and team, the tickets folder, reference repos.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.

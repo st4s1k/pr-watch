@@ -58,6 +58,19 @@ class Words(unittest.TestCase):
             self.assertEqual((got["kind"], got["tone"], got["text"], got.get("title"), got.get("button")),
                              (kind, tone, text, title, button), text)
 
+    def test_your_answer_held_for_approval_asks_you_and_one_told_goes_back_to_its_step(self):
+        got = own.line(dict(STARTED, tmux="pr-watch+dev-api-ABC-8"), {"step": "plan", "asked": "Voided only?",
+                                                                      "answer": "Both", "answerHeld": "Approve it there",
+                                                                      "plan": PLAN}, None)
+        self.assertEqual((got["kind"], got["tone"], got["text"], got["title"]),
+                         ("asks", "you", "Approve your answer in its session",
+                          "Approve it there · its window: pr-watch+dev-api-ABC-8"), "first in its group, amber")
+        told = own.line(STARTED, {"step": "plan", "asked": "Voided only?", "answer": "Both", "plan": PLAN}, None)
+        self.assertEqual((told["kind"], told["text"]), ("running", "Planning · writing the plan"))
+        at_pr = own.line(STARTED, {"step": "pr", "asked": "Squash it?", "answer": "Yes", "plan": PLAN}, PR)
+        self.assertEqual((at_pr["text"], at_pr["href"]), ("Draft PR #201 · private review", "#my-prs/api/201"),
+                         "an answer at its PR keeps the PR's link")
+
     def test_the_draft_pr_is_a_link_to_its_card_and_says_tests_not_run_here(self):
         got = said(STARTED, "pr", pr=PR)
         self.assertEqual((got["kind"], got["tone"], got["text"], got["href"]),

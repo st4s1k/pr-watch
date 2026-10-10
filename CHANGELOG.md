@@ -6,6 +6,25 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket PR Watch builds has a card: answer its question there, follow its steps, or stop it
+- **Added** Click the row of a ticket PR Watch's session works on, and its card opens under the row. Enter or Space
+  opens it too.
+- **Added** The card first says what happens and whose move it is, such as "It asks you one question before it plans
+  the build. Yours to answer."
+- **Added** The card shows the question, the steps from Read to Draft PR, the repo and why, and each acceptance
+  criterion with its status.
+- **Added** Type your answer and press **Send**, on the Mac or the phone. PR Watch tells the session through the
+  messenger, and the row stops asking you.
+- **Added** If Claude Code holds your answer for approval, the row says "Approve your answer in its session", and
+  **Errors** says where to approve it.
+- **Added** **Stop** ends the session but keeps its branch, worktree and plan. The row then says "You stopped it",
+  and **Resume** goes on from the plan.
+- **Added** **Open terminal** shows the session's window, on the Mac only. **Open in Jira** opens the ticket. On a
+  phone, the card also has **Build it**.
+- **Changed** The tour's My tickets stop now says to click a started ticket for its plan and questions.
+
 ## v1.146.5 · 2026-10-10
 
 ### Rebase, updates, settings and reviews move into plugins of their own

@@ -1,6 +1,8 @@
 """Which tmux session Open terminal attaches (dashboard/server.py's POST /api/terminal/open): a PR's review session,
 its window while it runs, else its latest session reopened with its memory (background.reopen()); with "dev", the
-session Auto-fix started for the PR's ticket (bin/devstart.py), never reopened: it is yours, as one you open."""
+session Auto-fix started for the PR's ticket (bin/devstart.py), never reopened: it is yours, as one you open; with
+"ticket", PR Watch's own session on that ticket (My tickets' card, bin/ticketstart.py) while its window runs, never
+reopened: Resume on its row starts a new one from its plan."""
 import os
 import sys
 
@@ -10,8 +12,37 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
 import devstart  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+import ticketstart  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 DEV_GONE = "the session Auto-fix started has ended, and it is never reopened"
+TICKET_GONE = "PR Watch's session on it is not running: Resume on its row starts it again from its plan"
+
+
+def label(request):
+    """What the request opens, in words: "API-7" for a ticket's session, "api #12" for a PR's. ValueError, with the
+    page's words, when it names neither."""
+    if request.get("ticket"):
+        return tickets.checked(str(request["ticket"]))
+    try:
+        return f"{request.get('repo') or ''} #{int(request.get('pr'))}"
+    except (TypeError, ValueError):
+        raise ValueError("which PR?") from None
+
+
+def chosen(config, request, head_now, pushes_since):
+    """(its session {"name", "attach"}, True when reopened, the record its log comes from ({"session", ...}), the
+    terminal's top line) for a request label() took. head_now(repo, number) and pushes_since(repo, number, stamp):
+    the server's, for a PR's line. Raises background.Nothing with why when there is nothing to open."""
+    if request.get("ticket"):
+        found = ticketstart.window(config, request["ticket"])
+        if not found:
+            raise background.Nothing(TICKET_GONE)
+        return found, False, found, ""
+    repo, number = str(request.get("repo") or ""), int(request.get("pr"))
+    session, reopened, record = pick(config, repo, number, bool(request.get("dev")))
+    return session, reopened, record, background.note_of(record, head_now(repo, number),
+                                                         pushes_since(repo, number, record.get("startedAt")))
 
 
 def pick(config, repo_name, number, dev=False):

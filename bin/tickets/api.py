@@ -1,6 +1,7 @@
 """My tickets: your Jira tickets that are not done, read at a check and kept in the state folder, the tab's words, and
-Start and Build it: PR Watch's own session on a ticket (README.md beside it: what it takes, what it gives, the files
-it owns). Its one Jira write: Build it moves the ticket from To Do to In Progress (move.py).
+Start and Build it: PR Watch's own session on a ticket, and its card's Send and Stop (README.md beside it: what it
+takes, what it gives, the files it owns). Its one Jira write: Build it moves the ticket from To Do to In Progress
+(move.py).
 register(host) reads Jira after each check of the watcher, when due (read.py); routes(host, on, acts) are the tab's
 addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
 (`acts`: start.Acts); follow(host, state_dir, on, acts) is their turn after each check (bin/ticketstart.py hooks
@@ -17,8 +18,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (branches, claims, fields, left, own, read, start, subtasks, view, who,  # noqa: E402
-                     work as ticketwork)
+from tickets import (answer as answers, branches, claims, fields, keys, left, own, read, start,  # noqa: E402
+                     stop, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -26,6 +27,7 @@ PUSH = ticketwork.PUSH                                 # the step before the pus
 SOURCE = read.SOURCE                                   # its failures' source in the Errors panel
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
+ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
@@ -49,14 +51,22 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
-    """The handler of Start or Build it: the request's {"key"}; its answer {"ok", "message" when not, "answer": the
-    tab's answer after it}."""
+    """The handler of a press, Start, Build it, Send or Stop (PRESSES): the request's {"key"} ("text" for Send); its
+    answer {"ok", "message" when not, "answer": the tab's answer after it}."""
     def handle(request: dict, state_dir: str) -> tuple:
-        key = str((request or {}).get("key") or "")
-        status, said = start.start(host, state_dir, on, acts, key) if which == START else \
-            start.build(host, state_dir, acts, key)
+        asked = request or {}
+        status, said = PRESSES[which](host, state_dir, on, acts, str(asked.get("key") or ""), asked)
         return status, dict(said, answer=answer(host, state_dir, on, acts))
     return handle
+
+
+PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (status, {"ok", "message" when not})
+    START: lambda host, state_dir, on, acts, key, asked: start.start(host, state_dir, on, acts, key),
+    BUILD: lambda host, state_dir, on, acts, key, asked: start.build(host, state_dir, acts, key),
+    ANSWER: lambda host, state_dir, on, acts, key, asked: answers.answer(host, state_dir, acts, key,
+                                                                        str(asked.get("text") or "")),
+    STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key),
+}
 
 
 def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
@@ -64,10 +74,12 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         GET  /api/tickets         the tab's answer from the kept read
         POST /api/tickets/read    the same, Jira read first when its read is EVERY s old: the tab opened
         POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it (start.start())
-        POST /api/tickets/build   Build it on {"key"}: its session told, the ticket moved to In Progress"""
+        POST /api/tickets/build   Build it on {"key"}: its session told, the ticket moved to In Progress
+        POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
+        POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)"""
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
-            ("POST", START): _act(host, on, acts, START), ("POST", BUILD): _act(host, on, acts, BUILD)}
+            **{("POST", path): _act(host, on, acts, path) for path in PRESSES}}
 
 
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts) -> None:
@@ -120,6 +132,11 @@ def taken(host: Host, state_dir: str, on: Callable[[dict], dict], key: str) -> d
     each Jira read); Start looks again first (start.start()), and Resume leaves out its own session's branch and PR."""
     found = who.facts(state_dir, on(dict(host.config(), state_dir=state_dir)))
     return view.now_line(who.first(found, key, read.story_of(state_dir, key)), host.clock())
+
+
+def checked(key: str) -> str:
+    """The key; ValueError for one that is no Jira key (it would name another folder or record)."""
+    return keys.checked(key)
 
 
 def work(state_dir: str, key: str) -> dict:

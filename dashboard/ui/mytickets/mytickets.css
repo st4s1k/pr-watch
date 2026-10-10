@@ -1,11 +1,13 @@
 /* My tickets (ui/mytickets/mytickets.js): one surface, the title and its count, the line under it, then each active
    sprint's heading and one row per ticket, the Later fold last under a thin line. A row: key, title, status, points,
    priority, what happens now and its one button (Start; Build it, primary, at the right); the line between two rows
-   as My PRs' (extra.css .tkrow + .tkrow::before). A container query on the band: a phone or a narrow window keeps
-   key, title, what happens now and Start (Build it waits for a wider window or the card). A read that failed greys
-   the rows. Look: specs/mytickets-design.png, its values from mockups/mytickets2 (extra.css: .band.tickets, .tkrow,
-   .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup, .tgroup.later, .pstate.dim). Not in the page: the tab fetches it
-   (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+   as My PRs' (extra.css .tkrow + .tkrow::before). A row PR Watch's session holds opens its card under it
+   (ui/ticketcard/), and its background stays lit (.tkrow.open). A container query on the band: a phone or a narrow
+   window keeps key, title, what happens now and Start; Build it moves into the row's card. A read that failed greys
+   the rows. Look: specs/mytickets-design.png, its values from mockups/mytickets2
+   (extra.css: .band.tickets, .tkrow, .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup,
+   .tgroup.later, .pstate.dim, .tkrow.open). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors:
+   the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.tickets { margin: 0 0 18px; background: var(--panel); border-radius: 12px; padding: 14px 0 6px;
     container-type: inline-size; }
@@ -46,6 +48,8 @@
   .tgroup .mcar svg { width: 12px; height: 12px; }
   .tgroup.later[aria-expanded="true"] .mcar svg { transform: rotate(90deg); }
   .band.tickets.stale .tkrow, .band.tickets.stale .tgroup { opacity: .55; }   /* a read that failed: the last one, greyed */
+  .tkrow[tabindex] { outline-offset: -2px; }
+  .tkrow.open { background: color-mix(in srgb, var(--text) 4%, transparent); }   /* its card opened under it */
   @container (max-width: 760px) {                       /* a phone: key, title, what happens now */
     .band.tickets .tkrow, .band.tickets.nopoints .tkrow { grid-template-columns: 70px minmax(0, 1fr) 120px; gap: 8px; }
     .band.tickets .tkrow > .tst, .band.tickets .tkrow > .tm { display: none; }

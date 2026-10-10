@@ -1,6 +1,6 @@
 """My tickets on the dashboard (bin/tickets/: the read of Jira, the tab's words, Start and Build it): its addresses,
 with who is on each ticket from PR Watch's side (bin/ticketfacts.py) and what a start does outside the plugin
-(bin/ticketstart.py's ACTS: the session's launch, Build it through the messenger, its end)."""
+(bin/ticketstart.py's ACTS: the session's launch, Build it and your answer through the messenger, its end, Stop)."""
 import os
 import sys
 
@@ -11,4 +11,5 @@ import ticketfacts  # noqa: E402
 import ticketstart  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
-ROUTES = tickets.routes(prwatch.HOST, ticketfacts.on, ticketstart.ACTS)   # GET /api/tickets; POST read, start, build
+# GET /api/tickets; POST read, start, build, and the card's answer and stop
+ROUTES = tickets.routes(prwatch.HOST, ticketfacts.on, ticketstart.ACTS)

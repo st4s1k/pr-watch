@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Start on My tickets: PR Watch's own Claude session on a ticket, one per story, the steps outside the tickets plugin
-(bin/tickets/start.py keeps the start and calls these through ACTS: launch, tell, ended).
+(bin/tickets/start.py keeps the start and calls these through ACTS: launch, tell, ended; window() is Open terminal's
+on the ticket's card).
 
 The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
 never your checkout; a Resume takes up the one there), in a window on PR Watch's tmux server
@@ -30,7 +31,7 @@ import messenger  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketfacts  # noqa: E402
-from tickets import api as tickets, plan, starts, work  # noqa: E402
+from tickets import api as tickets, plan, read, starts, work  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
 SKILL = "pr-implement"                                 # PR Watch's own skill, the one its session follows
@@ -124,6 +125,16 @@ def begin(config, story, held, now, hands):
     hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where), limits, flags)
     return dict(held, state="started", session=session, name=name, tmux=window, where=where,
                 at=now.strftime(prwatch.STAMP), **model)
+
+
+def window(config, key):
+    """Open terminal's session for ticket `key` (My tickets' card, dashboard/termsession.py): {"name", "session",
+    "attach"} of PR Watch's session on it while its window runs, else None."""
+    import background                                     # here: its import is heavy, and the tab needs none of it
+    _, record = starts.of(config["state_dir"], key, read.story_of(config["state_dir"], key))
+    if not record or record.get("state") != "started" or not background.alive(record["tmux"]):
+        return None
+    return {"name": record["tmux"], "session": record["session"], "attach": background.attach_command(record["tmux"])}
 
 
 class Acts:

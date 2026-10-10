@@ -4,7 +4,7 @@ and backlog · 3": future sprints and no sprint, closed. A closed sprint does no
 sprint field, one list with no heading. In a group: tickets that ask you first, then running, then with a PR, then the rest in
 Jira's rank (ORDER). Each row: key, title (its hover: the parent and the type), status and its tone, points,
 priority, and what happens now: PR Watch's own session on it (own.py: "Plan ready · 4 criteria" and Build it, "Waits
-for ABC-11's PR"), else
+for ABC-11's PR"; its card, card.py), else
 who is on it (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it";
 "Branch ABC-123-void on origin"), else Start on a To Do ticket."""
 from __future__ import annotations
@@ -54,16 +54,18 @@ def now_line(on: tuple | None, now: datetime) -> dict | None:
 
 
 def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None) -> dict:
-    """One row's words; mine: own.line() while PR Watch's session is on the ticket, its button the row's."""
+    """One row's words; mine: own.lines()' while PR Watch's session is on the ticket, its button the row's and its card
+    (card.py) the one a click on the row opens, else None."""
     parent = row.get("parent")
     hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type")) if part)
     said = dict(mine or {}) or now_line(on, now)
+    shown = said.pop("card", None) if said else None
     act = said.pop("button", None) if said else \
         own.button("Start", own.START) if row.get("category") == search.TODO else None
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": TONES.get(row["status"].strip().lower(), ""), "points": points(row.get("points")),
             "priority": row.get("priority") or "", "high": (row.get("priority") or "").strip().lower() in HIGH,
-            "now": said, "button": act}
+            "now": said, "button": act, "card": shown}
 
 
 def ordered(rows: list) -> list:

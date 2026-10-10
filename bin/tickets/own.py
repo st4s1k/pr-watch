@@ -1,77 +1,86 @@
 """What a ticket's row says while PR Watch's own session is on it (starts.py's record, the session's steps and plan
 from work.py), and the one button the row then has. Its words, in the order the session goes: "Starting its session";
-"Planning · reading the ticket"; "Asks you: …"; "Plan ready · 4 criteria" with Build it ("Approve Build it in its
-session" while Claude Code holds that message for your approval); "Building · tests, 3 of 4 criteria"; "Draft PR #201
+"Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your
+answer for your approval); "Plan ready · 4 criteria" with Build it ("Approve Build it in its session", the same);
+"Building · tests, 3 of 4 criteria"; "Draft PR #201
 · private review", a link to its card ("PR #201 · on My PRs" once you mark it ready); "Stopped before the push:
 reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start; one whose
-session ended, with Resume (a new session goes on from the plan). A story's other subtask you pressed Start on: "Waits
-for ABC-11's PR", dim. The kinds order the rows of a group (view.ORDER): asks, then running, then a PR; their tone
-colours the dot (amber yours, blue running, none for one that waits)."""
+session ended, with Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on its
+card (stop.py). A story's other subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows
+of a group (view.ORDER): asks, then running, then a PR; their tone colours the dot (amber yours, blue running, none
+for one that waits). Which words: WORDS, by situation.py's name. Each ticket a start holds also gets its card's words
+(card.py)."""
 from __future__ import annotations
 
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import starts, work  # noqa: E402
+from tickets import card, plan, situation, starts, work  # noqa: E402
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the draft PR"}
 START, BUILD = "start", "build"                        # the row's acts: POST /api/tickets/start, /api/tickets/build
 TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run", "waits": ""}   # amber yours, blue running
-
-
-def criteria(number: int) -> str:
-    return "1 criterion" if number == 1 else f"{number} criteria"
-
-
-def done_of(listed: list) -> str:
-    """", 3 of 4 criteria" of a plan with criteria, "" without."""
-    done = sum(one["status"] == "done" for one in listed)
-    return f", {done} of {criteria(len(listed))}" if listed else ""
+STOPPED = "Its branch, worktree and plan stay: Resume goes on from its plan"   # the hover of one you stopped
 
 
 def button(label: str, act: str, primary: bool = False) -> dict:
     return {"label": label, "act": act, "primary": primary}
 
 
-def started(record: dict, said: dict, pr: dict | None) -> dict:
-    """The row's words for a session that runs (state "started"); said: what it reported (work.record())."""
-    step, plan = said.get("step"), said.get("plan") or {}
-    listed = plan.get("criteria") or []
-    if said.get("stopped"):
-        return {"kind": "stopped", "text": f"Stopped before the push: {said['stopped']}",
-                "title": "Its branch, worktree and plan stay"}
-    if said.get("question"):
-        return {"kind": "asks", "text": f"Asks you: {said['question']}", "title": said["question"]}
+def running(record: dict, said: dict, pr: dict | None) -> dict:
+    """"Planning · writing the plan", "Building · tests, 3 of 4 criteria": its step, while nothing waits for you."""
+    step, listed = said.get("step"), (said.get("plan") or {}).get("criteria") or []
     if step in PLANNING:
         return {"kind": "running", "text": f"Planning · {PLANNING[step]}"}
-    if step == "planned" and record.get("held"):
-        return {"kind": "asks", "text": "Approve Build it in its session",
-                "title": f"{record['held']} · its window: {record.get('tmux')}"}
-    if step == "planned" and not record.get("build"):
-        return {"kind": "asks", "text": f"Plan ready · {criteria(len(listed))}",
-                "button": button("Build it", BUILD, primary=True)}
-    if step == "pr" and pr:
-        shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft", True) else \
-            f"PR #{pr['number']} · on My PRs"
-        untested = " · tests not run here" if plan.get("untested") else ""
-        return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
-    shown = BUILDING.get(step or "", "starting")
-    return {"kind": "running", "text": f"Building · {shown}{done_of(listed) if step in ('build', 'test') else ''}"}
+    done = plan.done_of(listed) if step in ("build", "test") else ""
+    return {"kind": "running", "text": f"Building · {BUILDING.get(step or '', 'starting')}{done}"}
+
+
+def opened(record: dict, said: dict, pr: dict) -> dict:
+    """Its PR, a link to its card on My PRs."""
+    shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft", True) else \
+        f"PR #{pr['number']} · on My PRs"
+    untested = " · tests not run here" if (said.get("plan") or {}).get("untested") else ""
+    return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
+
+
+def ended(record: dict, said: dict, pr: dict | None) -> dict:
+    mine = record.get("byYou")
+    return {"kind": "stopped", "text": "You stopped it" if mine else "Its session ended",
+            "title": STOPPED if mine else record.get("error") or "", "button": button("Resume", START)}
+
+
+def held(what: str, notice: str, record: dict) -> dict:
+    """A message of yours Claude Code holds for your approval in its window."""
+    return {"kind": "asks", "text": f"Approve {what} in its session",
+            "title": f"{notice} · its window: {record.get('tmux')}"}
+
+
+WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind, text, title or href, button}
+    "starting": lambda record, said, pr: {"kind": "running", "text": "Starting its session"},
+    "failed": lambda record, said, pr: {"kind": "stopped",
+                                        "text": f"Could not start: {record.get('error') or 'it broke'}",
+                                        "title": record.get("error") or "", "button": button("Start", START)},
+    "ended": ended,
+    "left": lambda record, said, pr: {"kind": "stopped", "text": f"Stopped before the push: {said['stopped']}",
+                                      "title": "Its branch, worktree and plan stay"},
+    "asks": lambda record, said, pr: {"kind": "asks", "text": f"Asks you: {said['question']}",
+                                      "title": said["question"]},
+    "answer held": lambda record, said, pr: held("your answer", said["answerHeld"], record),
+    "build held": lambda record, said, pr: held("Build it", record["held"], record),
+    "plan ready": lambda record, said, pr: {
+        "kind": "asks", "text": f"Plan ready · {plan.criteria(len((said.get('plan') or {}).get('criteria') or []))}",
+        "button": button("Build it", BUILD, primary=True)},
+    "answered": running, "planning": running, "building": running,
+    "pr": opened,
+}
 
 
 def words(record: dict, said: dict, pr: dict | None) -> dict:
-    state, about = record.get("state"), " · ".join(part for part in (
-        f"In {record.get('repo')}" if record.get("repo") else "", record.get("why"), record.get("moved")) if part)
-    if state == "starting":
-        return {"kind": "running", "text": "Starting its session", "title": about}
-    if state == "failed":
-        return {"kind": "stopped", "text": f"Could not start: {record.get('error') or 'it broke'}",
-                "title": record.get("error") or "", "button": button("Start", START)}
-    if state == "ended":
-        return {"kind": "stopped", "text": "Its session ended", "title": record.get("error") or "",
-                "button": button("Resume", START)}
-    found = started(record, said, pr)
+    about = " · ".join(part for part in (f"In {record.get('repo')}" if record.get("repo") else "", record.get("why"),
+                                         record.get("moved")) if part)
+    found = WORDS[situation.of(record, said, pr)](record, said, pr)
     return found if "title" in found or "href" in found else dict(found, title=about)
 
 
@@ -92,14 +101,14 @@ def waiting(record: dict) -> dict:
 
 
 def lines(state_dir: str, found: dict) -> dict:
-    """{key: line()} of each ticket a start of PR Watch's holds, and of those that wait for it while it holds its
-    story (starts.holds()); found: who.facts() (your PR of the key)."""
+    """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
+    it while it holds its story (starts.holds()); found: who.facts() (your PR of the key)."""
     shown = {}
     for record in starts.kept(state_dir).values():
         if not record.get("key"):
             continue
-        said = work.record(state_dir, record["key"])
+        said, pr = work.record(state_dir, record["key"]), (found.get(record["key"]) or {}).get("pr")
         if starts.holds(record, said):
             shown.update(waiting(record))
-        shown[record["key"]] = line(record, said, (found.get(record["key"]) or {}).get("pr"))
+        shown[record["key"]] = dict(line(record, said, pr), card=card.card(record, said, pr))
     return shown

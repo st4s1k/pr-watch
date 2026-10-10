@@ -1,7 +1,9 @@
 """A ticket PR Watch's own session works on (Start on My tickets): its folder <state_dir>/tickets/<KEY>/. The session
 reports there with two commands (bin/ticketctl.py: pr-watch-ctl.sh step and ask), kept in session.json: {"step",
-"stepAt", "question", "askedAt"}; a new step clears the question, which it asked before it moved on. A ticket that
-left you before the push (left.py) adds "stopped" (why) and "stoppedAt", until a next step. Its plan is plan.md
+"stepAt", "question", "askedAt"}; a new step clears the question, which it asked before it moved on. Your answer on
+the ticket's card (answer.py) takes the question's place: "asked" (the question), "answer", "answeredAt", and
+"answerHeld" while Claude Code holds it for your approval, until its next step or question. A ticket that left you
+before the push (left.py) adds "stopped" (why) and "stoppedAt", until a next step. Its plan is plan.md
 beside it (plan.py reads it for the row and the card). Its notes.md is the session's alone. A ticket you claimed
 (claims.py), or a subtask of a story you claimed (its story from the kept Jira read), takes neither a step nor a
 question: the session stops before its next step."""
@@ -20,6 +22,8 @@ RECORD = "session.json"
 STEPS = ("read", "plan", "planned", "build", "test", "pr")
 PUSH = "pr"                                            # the step before the push: the ticket must still be yours
 LONGEST = 500                                          # characters of a question: one question, not a report
+# your answer to its question (answered()): none once the session takes a next step or asks again
+ANSWERED = {"asked": None, "answer": None, "answeredAt": None, "answerHeld": None}
 
 
 def folder(state_dir: str, key: str) -> str:
@@ -33,7 +37,7 @@ def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
     if name not in STEPS:
         raise ValueError(f"{name!r} is no step: one of {', '.join(STEPS)}")
     return _change(state_dir, key, {"step": name, "stepAt": at.strftime(clock.STAMP), "question": None,
-                                    "askedAt": None, "stopped": None, "stoppedAt": None})
+                                    "askedAt": None, "stopped": None, "stoppedAt": None, **ANSWERED})
 
 
 def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
@@ -42,7 +46,16 @@ def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
     question = " ".join((question or "").split())
     if not question or len(question) > LONGEST:
         raise ValueError(f"a question is one line of 1 to {LONGEST} characters")
-    return _change(state_dir, key, {"question": question, "askedAt": at.strftime(clock.STAMP)})
+    return _change(state_dir, key, {"question": question, "askedAt": at.strftime(clock.STAMP), **ANSWERED})
+
+
+def answered(state_dir: str, key: str, question: str, text: str, at: datetime, held: str = "") -> bool:
+    """You answered `question` on the ticket's card, `text` told to its session (held: Claude Code's notice while it
+    holds the message for your approval): kept in the question's place. False, nothing kept, when the session moved
+    on meanwhile (a next step or another question)."""
+    return _write(state_dir, key, {"question": None, "askedAt": None, "asked": question, "answer": text,
+                                   "answeredAt": at.strftime(clock.STAMP), "answerHeld": held or None},
+                  when=lambda kept: kept.get("question") == question) is not None
 
 
 def stop(state_dir: str, key: str, why: str, at: datetime) -> dict:
@@ -52,7 +65,8 @@ def stop(state_dir: str, key: str, why: str, at: datetime) -> dict:
 
 
 def record(state_dir: str, key: str) -> dict:
-    """{"step", "stepAt", "question", "askedAt", "stopped", "stoppedAt"} as kept ({} before the first), and "plan": plan.read() of plan.md."""
+    """{"step", "stepAt", "question", "askedAt", your answer (ANSWERED), "stopped", "stoppedAt"} as kept ({} before
+    the first), and "plan": plan.read() of plan.md."""
     where = folder(state_dir, key)
     try:
         with open(os.path.join(where, plan.FILE), encoding="utf-8") as source:
@@ -67,10 +81,13 @@ def _change(state_dir: str, key: str, change: dict) -> dict:
     return _write(state_dir, key, change)
 
 
-def _write(state_dir: str, key: str, change: dict) -> dict:
+def _write(state_dir: str, key: str, change: dict, when=lambda kept: True) -> dict | None:
+    """The record with `change` (a None value drops its name), kept when `when(the record kept)` holds, else None."""
     path = os.path.join(folder(state_dir, key), RECORD)
     with files.locked(path):
-        kept = {**files.read_json(path), **change}
-        kept = {name: value for name, value in kept.items() if value is not None}
+        kept = files.read_json(path)
+        if not when(kept):
+            return None
+        kept = {name: value for name, value in {**kept, **change}.items() if value is not None}
         files.write_json(path, kept)
     return kept

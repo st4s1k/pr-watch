@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from tickets import api, plan  # noqa: E402
+from tickets import api, plan, work  # noqa: E402
 
 T0 = datetime(2026, 10, 9, 14, 41, tzinfo=timezone.utc)
 PLAN = """# ABC-7 · Cancel an order
@@ -53,6 +53,30 @@ class Folder(unittest.TestCase):
         self.assertEqual(kept["step"], "planned")
         self.assertNotIn("question", kept, "it moved on: the question went")
         self.assertNotIn("askedAt", kept)
+
+    def test_your_answer_takes_the_questions_place_until_its_next_step_or_question(self):
+        api.step(self.state, "ABC-7", "plan", T0)
+        api.ask(self.state, "ABC-7", "Voided only?", T0)
+        self.assertTrue(work.answered(self.state, "ABC-7", "Voided only?", "Both", T0 + timedelta(minutes=1)))
+        kept = api.work(self.state, "ABC-7")
+        self.assertEqual((kept.get("question"), kept["asked"], kept["answer"], kept["answeredAt"], kept.get("answerHeld")),
+                         (None, "Voided only?", "Both", "2026-10-09T14:42:00Z", None), "the row stops asking you")
+        api.ask(self.state, "ABC-7", "And Suspended?", T0 + timedelta(minutes=2))
+        kept = api.work(self.state, "ABC-7")
+        self.assertEqual((kept["question"], "answer" in kept, "asked" in kept), ("And Suspended?", False, False),
+                         "a new question: the old answer went")
+        work.answered(self.state, "ABC-7", "And Suspended?", "No", T0, held="it waits for your approval")
+        self.assertEqual(api.work(self.state, "ABC-7")["answerHeld"], "it waits for your approval")
+        api.step(self.state, "ABC-7", "planned", T0 + timedelta(minutes=3))
+        self.assertFalse({"asked", "answer", "answeredAt", "answerHeld"} & set(api.work(self.state, "ABC-7")),
+                         "its next step: the answer went")
+
+    def test_an_answer_to_a_question_it_no_longer_asks_keeps_nothing(self):
+        api.ask(self.state, "ABC-7", "Voided only?", T0)
+        api.ask(self.state, "ABC-7", "And Suspended?", T0)   # it moved on while your answer went
+        self.assertFalse(work.answered(self.state, "ABC-7", "Voided only?", "Both", T0))
+        kept = api.work(self.state, "ABC-7")
+        self.assertEqual((kept["question"], "answer" in kept), ("And Suspended?", False))
 
     def test_a_key_that_is_no_jira_key_names_no_folder(self):
         for key in ("", "abc-7", "ABC", "ABC-0", "../ABC-7", "ABC-7/..", "ABC-7 ", "7-ABC"):

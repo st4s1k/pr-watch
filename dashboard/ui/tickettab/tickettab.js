@@ -4,8 +4,8 @@
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
 // and adds them, as a terminal adds xterm.js. Each open asks for the tickets with a read of Jira when the kept one is
 // 5 min old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
-// /api/tickets). Start and Build it post to /api/tickets/start or /build; the answer they give is drawn. The page's
-// renderPrs calls place() on every draw.
+// /api/tickets). A press posts to /api/tickets/<act>; the answer it gives is drawn. The page's renderPrs calls
+// place() on every draw.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let code = null, answer = null, failed = false, askedAt = 0, asking = false, box = null, actedAt = 0;
@@ -22,11 +22,12 @@ const ticketTab = (() => {
       box.innerHTML = `<div class="empty">${failed ? "My tickets did not load. It tries again in a minute." : "Reading your tickets…"}</div>`;
       return;
     }
-    myTickets.draw(box, {answer, onSettings: () => { location.hash = SETTINGS; }, onAct: act});
+    myTickets.draw(box, {answer, onSettings: () => { location.hash = SETTINGS; }, onAct: act, onTerm: openTerminal,
+      local: LOCAL_PAGE});
   }
 
-  async function act(key, which) {                      // {ok, message}, its answer drawn
-    const got = await api.post(`/api/tickets/${which}`, {key});
+  async function act(key, which, more) {                // {ok, message}, its answer drawn
+    const got = await api.post(`/api/tickets/${which}`, Object.assign({key}, more));
     if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
     return got;
   }

@@ -1,0 +1,112 @@
+"""The card of a ticket PR Watch's own session holds: a click on its row opens it under the row
+(dashboard/ui/ticketcard/). Its words, as the card structure asks: the state sentence first and whose move it is
+("Yours to answer." amber, "Its move." blue), by situation.py's name (SAY), then its named parts. Question: the
+question it asks, with your answer box, while its session runs; or the one you answered and your answer, until its
+next step. Steps: Read, Plan, Build, Test, Draft PR, done green, the current one amber when it waits for you or blue
+while it runs. Repo: the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md
+with its status. And what its buttons may do: Open terminal and Stop while its session runs. The page adds Open in
+Jira, and the row's own button (Build it, Resume)."""
+from __future__ import annotations
+
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from tickets import plan as plans, situation, starts  # noqa: E402
+
+STEPS = ("Read", "Plan", "Build", "Test", "Draft PR")
+AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 4}   # its step: the card's current one
+YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
+ITS_MOVE = "Its move."
+KEPT = " Its branch, worktree and plan stay."
+HELD = "waits for your approval in its session."         # a message of yours Claude Code holds
+NO_PLAN, NO_CRITERIA = "No plan yet.", "Its plan lists no criterion yet."
+
+
+def why(record: dict, none: str) -> str:
+    return (record.get("error") or none).rstrip(".")
+
+
+def criteria(said: dict) -> list:
+    return (said.get("plan") or {}).get("criteria") or []
+
+
+def asks(record: dict, said: dict, pr: dict | None) -> str:
+    when = "before it plans the build" if said.get("step") in situation.PLANNING else \
+        "before the build" if said.get("step") == "planned" else "while it builds"
+    return f"It asks you one question {when}."
+
+
+def ended(record: dict, said: dict, pr: dict | None) -> str:
+    return ("You stopped it." if record.get("byYou") else f"Its session ended: {why(record, 'it stopped')}.") + KEPT
+
+
+def building(record: dict, said: dict, pr: dict | None) -> str:
+    words = {"planned": "It starts the build.", "build": f"It builds the change{plans.done_of(criteria(said))}.",
+             "test": "It runs the repo's tests.", "pr": "It opens the draft PR."}
+    return words.get(said.get("step") or "", "It starts the build.")
+
+
+def opened(record: dict, said: dict, pr: dict) -> str:
+    return f"Its draft PR #{pr['number']} is open: the private review runs on My PRs." if pr.get("draft", True) \
+        else f"PR #{pr['number']} is open, on My PRs."
+
+
+SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose move: yours in words, "" for its own)
+    "starting": (lambda record, said, pr: f"PR Watch starts its session in {record.get('repo') or 'the repo'}.", ""),
+    "failed": (lambda record, said, pr: f"It could not start: {why(record, 'it broke')}.", "Yours to start again."),
+    "ended": (ended, "Yours to resume."),
+    "left": (lambda record, said, pr: f"It stopped before the push: {said['stopped']}.{KEPT}", "Yours to decide."),
+    "asks": (asks, "Yours to answer."),
+    "answer held": (lambda record, said, pr: f"Your answer {HELD}", "Yours to approve."),
+    "build held": (lambda record, said, pr: f"Build it {HELD}", "Yours to approve."),
+    "plan ready": (lambda record, said, pr: f"Its plan is ready: {plans.criteria(len(criteria(said)))}. "
+                   "Build it starts the build.", "Yours to decide."),
+    "answered": (lambda record, said, pr: "It has your answer and goes on.", ""),
+    "planning": (lambda record, said, pr: "It writes the plan." if said.get("step") == "plan" else
+                 "It reads the ticket and writes the plan.", ""),
+    "building": (building, ""),
+    "pr": (opened, ""),
+}
+
+
+def sentence(record: dict, said: dict, pr: dict | None) -> dict:
+    """{"say", "owner", "tone"}: where it is (situation.py) and whose move it is."""
+    say, owner = SAY[situation.of(record, said, pr)]
+    return {"say": say(record, said, pr), "owner": owner or ITS_MOVE, "tone": YOURS if owner else ITS}
+
+
+def steps(said: dict, pr: dict | None, tone: str) -> list:
+    """[{"name", "state": "done", the tone of the current one, or "" for one to come}]."""
+    at = len(STEPS) if said.get("step") == "pr" and pr else AT.get(said.get("step"), 0)
+    return [{"name": name, "state": "done" if place < at else tone if place == at else ""}
+            for place, name in enumerate(STEPS)]
+
+
+def question(said: dict) -> dict | None:
+    """{"text", "answer": your answer's line or None (then the box)}, or None when it asks nothing."""
+    if said.get("question"):
+        return {"text": said["question"], "answer": None}
+    if said.get("answer"):
+        held = " · it waits for your approval in its session" if said.get("answerHeld") else ""
+        return {"text": said.get("asked") or "", "answer": f"Your answer: {said['answer']}{held}"}
+    return None
+
+
+def repo(record: dict, plan: dict) -> dict:
+    """{"name", "why", "needs"}: the plan's when it wrote them, else what the start picked."""
+    needs = f"Also needs: {plan['needs']}" if plan.get("needs") else ""
+    return {"name": plan.get("repo") or record.get("repo") or "", "why": plan.get("why") or record.get("why") or "",
+            "needs": needs}
+
+
+def card(record: dict, said: dict, pr: dict | None) -> dict:
+    """The card's words. record: starts.py's; said: work.record(); pr: your PR that names the key or None."""
+    plan, listed, told = said.get("plan") or {}, criteria(said), sentence(record, said, pr)
+    runs = record.get("state") == "started"              # its session hears an answer, and has a window
+    return {**told, "question": question(said) if runs else None, "steps": steps(said, pr, told["tone"]),
+            "untested": f"Tests not run here: {plan['untested']}" if plan.get("untested") else "",
+            "repo": repo(record, plan),
+            "criteria": [{"text": one["text"], "status": "" if one["status"] == "planned" else one["status"]}
+                         for one in listed],
+            "empty": "" if listed else NO_PLAN if said.get("step") in situation.PLANNING else NO_CRITERIA,
+            "term": runs, "stop": record.get("state") in starts.RUNNING}

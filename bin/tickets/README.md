@@ -4,7 +4,8 @@ My tickets: the Jira tickets assigned to you and not done, for the dashboard's M
 (`dashboard/ui/mytickets/`). It reads Jira after a check of the watcher, at most once every 5 minutes, and at once
 when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Start on a
 To Do ticket starts PR Watch's own Claude session on it (`start.py`), and Build it moves the ticket from To Do to In
-Progress (`move.py`): its one write to Jira.
+Progress (`move.py`): its one write to Jira. A click on the row of a ticket that session holds opens its card
+(`card.py`): you answer its question there (`answer.py`) and stop it (`stop.py`).
 
 Only with a Jira login: the site in Settings › Jira & references (`jira_site`), the email and the token in
 `~/.config/jira/credentials`. Without one the tab says "Connect Jira to see your tickets." and reads nothing.
@@ -23,8 +24,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   teammate's open PR that names it (`dashboard/mytickets.py`); `"pr"` also says whether it is a draft.
 - From the dashboard, for a start: `acts` (`start.Acts`, `bin/ticketstart.py`'s `ACTS`): `launch(config, story)`
   starts the story's session in a process of its own; `tell(config, record, text)` sends it a message through the
-  messenger; `ended(config, record)` says how its session ended, `""` while it runs; `close(config, record, why)` ends
-  it for the story's next subtask.
+  messenger (Build it, and your answer on the card); `ended(config, record)` says how its session ended, `""` while it
+  runs; `close(config, record, why)` ends it, for the story's next subtask or Stop on the card.
 - From the watcher: `bin/ticketstart.py`'s `register(host)` hooks `follow` to `check` with `on` (`bin/ticketfacts.py`)
   and `acts`, so a story's next subtask starts without the tab open.
 
@@ -33,8 +34,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | Name | What it does |
 |---|---|
 | `register` | hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
-| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it; `{ok, message, answer}`) |
-| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now` and `button` |
+| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card) and `POST /api/tickets/stop` (`{"key"}`: Stop on the card); each `{ok, message, answer}` |
+| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now`, `button` and `card` (`card.py`, or null: a click opens Jira) |
 | `follow(host, state_dir, on, acts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`). Never raises |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
@@ -46,7 +47,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `Claimed` | what `step` and `ask` raise on a ticket you claimed: `pr-watch-ctl.sh` then says "Stop: …" and exits 3 |
 | `Left` | what `before_push` raises on a ticket that left you, with `why`: `pr-watch-ctl.sh` says "Stop: …" and exits 3 |
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
-| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its four addresses, the steps its own session on a ticket reports, the one before the push |
+| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its six addresses, the steps its own session on a ticket reports, the one before the push |
 
 ## The files it owns
 
@@ -57,8 +58,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/fields.json`: the ids of the sprint and story points fields, read once a day from
   `/rest/api/3/field` by their schema, never by a name: `{at, site, sprint, points}`.
 - `<state_dir>/tickets/<KEY>/`: a ticket PR Watch's own session works on (`work.py`; the session follows
-  `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question. A
-  ticket that left you before the push adds `stopped` (why) and `stoppedAt`, until a next step.
+  `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question. Your
+  answer on the card takes the question's place, `asked` (the question), `answer`, `answeredAt` and, while Claude
+  Code holds it for your approval, `answerHeld`, until the next step or question. A ticket that left you before the
+  push adds `stopped` (why) and `stoppedAt`, until a next step.
   `plan.md`, the session's plan, read by `plan.py`: the lines `Repo:`, `Why this repo:`, `Also needs:`, `Tests not
   run here:`, then one `- [planned|test written|done] <criterion>` with `  Test: <its test>` right under it.
   `notes.md` is the session's alone. A key that is no Jira key names no folder. A ticket you claimed keeps neither a
@@ -68,7 +71,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/starts.json`: PR Watch's own sessions on your tickets, one per story, written whole under its
   lock (`starts.py`): `{STORY: {key, title, repo, why, state, at}}`. A ticket that is no subtask is its own story.
   `state` is `starting` (Start was pressed), `started` (with `session`, `name`, `tmux`, `where`, `kind`, `model`,
-  `effort`), `failed` or `ended` (with `error`). Build it adds `build` (when, kept before the message goes), `moved`
+  `effort`), `failed` or `ended` (with `error`; `byYou` after Stop on the card). Build it adds `build` (when, kept before the message goes), `moved`
   (the move in words) and, while Claude Code holds the message for your approval, `held` (its notice). `sprint`: the
   active sprint the ticket was in at its start. `waiting`: the story's other subtasks you pressed Start on while
   this one holds the story; `after`: the subtask this one came after.
@@ -127,4 +130,27 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - The row (`own.py`): "Starting its session", "Planning · reading the ticket", "Asks you: …", "Plan ready · 4
   criteria" with Build it, "Building · tests, 3 of 4 criteria", "Draft PR #201 · private review" (a link to its card).
   One that could not start says why, with Start; one whose session ended, with Resume (`sweep()` finds it as the tab
-  draws). A Resume keeps its repo, and says in the first prompt whether Build it was said.
+  draws); "You stopped it", with Resume, after Stop. A Resume keeps its repo, and says in the first prompt whether
+  Build it was said.
+
+## The card
+
+A click on the row of a ticket PR Watch's session holds opens its card under the row (Enter or Space too); a second
+click folds it. Any other row opens the ticket in Jira. The card (`card.py`, drawn by
+`dashboard/ui/ticketcard/`):
+
+- The state sentence first, then whose move it is: "It asks you one question before it plans the build. Yours to
+  answer." (amber), "It runs the repo's tests. Its move." (blue).
+- **Question**: the question, the answer box and Send. Send tells the session your answer with its question through
+  the messenger (`answer.py`), from the Mac or the phone; then "Your answer: …" stands in its place until the
+  session's next step. One the session did not get keeps the question and the row says why. One Claude Code holds
+  for your approval: the row says "Approve your answer in its session", amber, and Errors says where.
+- The row and the card read one name for where the session is (`situation.py`), each from its own table of words
+  (`own.WORDS`, `card.SAY`), so they never tell it apart.
+- **Steps**: Read, Plan, Build, Test, Draft PR; done green with ✓, the current one amber when it waits for you and
+  blue while it runs. "Tests not run here: …" after them when the plan says so.
+- **Repo**: the repo and why, the plan's when it wrote them; "Also needs: …" for a second repo.
+- **Acceptance**: each criterion of `plan.md`, with "· test written" or "· done"; "No plan yet." before it.
+- The buttons: Open terminal while its session runs, on the Mac only (the page's terminal on its window,
+  `dashboard/termsession.py`); Open in Jira; Stop while it starts or runs. Stop ends the session and keeps its
+  branch, worktree and plan (`stop.py`); the row then has Resume. On a phone the card also holds Build it.

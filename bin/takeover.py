@@ -13,7 +13,7 @@ session fixes this: no session of yours answered in 10 min".
 
 While a session Auto-fix started has the ticket, another session that claims one of its PRs or answers for one (ack,
 not-mine, a reply, a word on a teammate's comment) is told it is taken (refusal()): one writer on a branch. You can
-still give the ticket to a session of yours on the card (Tell another session).
+still give the ticket to a session of yours on the card (its name's menu).
 
 Why: the maintainer (2026-10-09), on a PR whose session had ended overnight while a comment waited for the morning:
 "do we need a dev session when we have those turned on", then "go with your pick" (DECISIONS: "Auto-push needs no dev

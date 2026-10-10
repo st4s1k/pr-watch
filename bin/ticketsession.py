@@ -14,7 +14,7 @@ When it ends, PR Watch says so once (actions.log) and every card of the ticket a
 told meanwhile. One that comes back is the ticket's again.
 
 A session claims a PR with `pr-watch-ctl.sh claim <repo> <pr>` (bin/claims.py), or you give it one on the card
-("Tell another session", "Give #N to it"): either ties the ticket to it, and PR Watch's own pick ("the first on it") only
+(the session's name's menu, "Give #N to it"): either ties the ticket to it, and PR Watch's own pick ("the first on it") only
 proposes until then: the card says "picked by PR Watch". A pick never replaces a claim; a claim replaces anything. A
 session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is never picked for it again; a pick
 of one named for another story is dropped at the next send, and the ticket chooses again.
@@ -319,7 +319,7 @@ def hears(config, repo_name, number, review, session, now=None):
 
 
 def switch(config, repo_name, number, session, name=None, found=None, now=None):
-    """Tell another session on a card: (ok, message). The session picked becomes the ticket's own for every PR of
+    """A session picked in a card's name menu: (ok, message). The session picked becomes the ticket's own for every PR of
     it; it must be one of yours that runs now."""
     running = devsession.by_id(health.sessions() if found is None else found)
     if session not in running:

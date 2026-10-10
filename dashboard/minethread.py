@@ -1,6 +1,6 @@
 """The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
 PR's Auto-fix switch (bin/myprs/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
-telling, Tell again and Tell another session (bin/tellcard.py, bin/ticketsession.py). Which PR of yours, its
+telling, Tell again and another session, in the session's name's menu (bin/tellcard.py, bin/ticketsession.py). Which PR of yours, its
 private review, and what the press may do; what it owes the PR's ticket's session goes at once (bin/threadcarry.py,
 in a background thread)."""
 import os
@@ -28,10 +28,10 @@ from thread import api as thread  # noqa: E402
 
 ACTIONS = ("thread-send", "thread-autofix", "thread-autopush", "thread-tell")
 STOPPED = {                                            # a press while you stopped telling the ticket's session
-    "send": "{pr}: you stopped telling {who}, so nothing goes to it. Which session gets it? Pick one in Tell "
-            "another session, or choose Tell it again.",
-    "auto-fix": "{pr}: Auto-fix on, but you stopped telling {who}: nothing goes to it until you choose Tell it again "
-                "or pick one in Tell another session.",
+    "send": "{pr}: you stopped telling {who}, so nothing goes to it. Which session gets it? Pick one in {who}'s "
+            "menu on the card, or choose Tell again there.",
+    "auto-fix": "{pr}: Auto-fix on, but you stopped telling {who}: nothing goes to it until you choose Tell again or "
+                "another session in {who}'s menu on the card.",
 }
 
 
@@ -171,10 +171,10 @@ PRESSES = {"thread-send": send, "thread-autofix": auto_fix, "thread-autopush": a
 
 
 def give(config, name, number, request):
-    """Tell another session on the telling row, and "Give #N to it", "Send f1, f5 there", "Send to another session" under
+    """A session picked in the telling row's name menu, and "Give #N to it", "Send f1, f5 there", "Send to another session" under
     an item: the session picked runs the PR's ticket from now on, for every PR of it (a claim you made:
     bin/ticketsession.py), and the items named (ids) go to it now: findings by a Send, checks with their reading
-    (bin/checktell.py). Picking one you stopped telling is its Tell it again."""
+    (bin/checktell.py). Picking one you stopped telling is its Tell again."""
     ok, message = ticketsession.switch(config, name, number, request.get("session"), request.get("name"))
     if ok and devtell.stopped_for(devtell.of(config, name, number), request.get("session")):
         tellcard.press(config, name, number, "again", request["session"], request.get("name"))
@@ -198,7 +198,7 @@ def start_now(config, name, number, request):
         return False, f"{ticket['ticket']}'s story is being read from Jira: try again in a minute"
     chosen = ticketsession.chosen(config, name, number, review, health.sessions())
     if chosen["sessions"] or chosen["ended"]:
-        return False, f"{name} #{number}: a session is on it already: Tell another session gives it to another"
+        return False, f"{name} #{number}: a session is on it already: pick another in its name's menu on the card"
     claimwait.skip(config, ticket["key"], prwatch.clock())
     return True, f"{name} #{number}: PR Watch starts a session for {ticket['ticket'] or 'it'} now"
 

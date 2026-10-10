@@ -244,7 +244,7 @@ def welcome(config, repo_name, number, session):
 
 def stopped_for(tell, session):
     """True when you stopped telling this session about the PR (Stop telling on its card): nothing goes to it, by
-    itself or by a Send, until you pick it again (Tell it again, or Tell another session back to it)."""
+    itself or by a Send, until you pick it again (Tell again, or picked back in the name's menu)."""
     return bool(session) and tell.get("stopped") == session
 
 

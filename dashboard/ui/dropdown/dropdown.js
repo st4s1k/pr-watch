@@ -1,5 +1,5 @@
 // ---------- dropdown: our own list for a word to pick (ui/wordpick/), a box to pick in (a Settings field, a filter, a
-// finding's mark), a menu (Tell another session…) or a field to type in, never the system's (the maintainer,
+// finding's mark), a menu (a session's name on a card) or a field to type in, never the system's (the maintainer,
 // 2026-10-09: "this way we have more control and don't rely on macos"). The list is as wide as its widest choice, at
 // most the window; it scrolls past about 10 rows; a screen reader reads it as a listbox. Its control keeps the focus:
 // ui/dropdown/dropopen.js opens the list under it, places it and takes the keys. A picker's choices live in its

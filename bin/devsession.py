@@ -3,7 +3,7 @@
 folder, how recent its discussion is and its latest request; never one pr-watch started (its reviews run on its own
 tmux server; its messenger and the queue runner's builds are headless). Which one is told about a PR is its ticket's
 own (bin/ticketsession.py, bin/devtell.py); those in the repo on another branch are named on the card (elsewhere()),
-and all the others of yours are listed after them in Tell another session (besides()).
+and all the others of yours are listed after them in the session's name's menu on the card (besides()).
 
 Read only: one git call for a folder's origin and one for its branch, kept LOOK_FOR s (the page reads every card).
 """

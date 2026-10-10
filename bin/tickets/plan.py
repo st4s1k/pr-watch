@@ -16,6 +16,17 @@ ITEM = re.compile(r"- \[(" + "|".join(STATUSES) + r")\] (.+)")
 TEST = re.compile(r"\s+Test: (.+)")
 
 
+def criteria(number: int) -> str:
+    """"1 criterion", "4 criteria"."""
+    return "1 criterion" if number == 1 else f"{number} criteria"
+
+
+def done_of(listed: list) -> str:
+    """", 3 of 4 criteria" of read()'s criteria, "" for none."""
+    done = sum(one["status"] == "done" for one in listed)
+    return f", {done} of {criteria(len(listed))}" if listed else ""
+
+
 def read(text: str) -> dict:
     """{"repo", "why", "needs", "untested": each line's text or None (the first of each counts), "criteria":
     [{"text", "test", "status"}]}. An item with a status not in STATUSES is no criterion; a criterion with no Test:

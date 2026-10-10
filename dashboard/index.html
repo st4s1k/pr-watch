@@ -1804,9 +1804,9 @@ async function openTerminal(button) {
   const [repo, pr] = button.dataset.term.split("#");
   if (termNow) closeTerminal();
   termReturn = {el: button instanceof Node ? button : null, key: `[data-term="${CSS.escape(button.dataset.term)}"]`};   // back to its button, also after a re-render
-  $("termTitle").textContent = `${repo} #${pr}: ${button.dataset.dev ? "its dev session, started by Auto-fix" : "its review session"}`;
+  $("termTitle").textContent = button.dataset.title || `${repo} #${pr}: ${button.dataset.dev ? "its dev session, started by Auto-fix" : "its review session"}`;
   $("termPath").textContent = "Type here to answer it; Esc and Tab go to the session. Close leaves it running.";
-  $("termNote").hidden = $("termNewer").hidden = true;
+  $("termNote").hidden = $("termNewer").hidden = true; $("termExport").hidden = !!button.dataset.ticket;
   termSay(/Reopen/.test(button.textContent) ? "Reopening its session with its memory…" : "Connecting…");
   $("termPanel").classList.add("open"); syncLayers(); $("termTitle").focus();
   const now = termNow = {id: null, queue: "", sending: null, abort: new AbortController(), repo, pr: Number(pr), dev: !!button.dataset.dev};
@@ -1823,7 +1823,7 @@ async function openTerminal(button) {
   let answer;
   try {
     answer = await fetch("/api/terminal/open" + Q, {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({repo, pr: Number(pr), dev: now.dev, cols: term.cols, rows: term.rows}), signal: now.abort.signal});
+      body: JSON.stringify({repo, pr: Number(pr), ticket: button.dataset.ticket, dev: now.dev, cols: term.cols, rows: term.rows}), signal: now.abort.signal});
   } catch (failure) { if (termNow === now) termSay(`Not connected: ${failure.message}`, true); return; }
   if (!answer.ok) {
     let data = {};

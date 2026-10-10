@@ -2,15 +2,17 @@
 // A plugin's part: bin/tickets/ reads Jira and writes every word; ui/tickettab/ fetches this file the first time the
 // tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
 // last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira & references), each active
-// sprint's heading and its rows, then the fold "Later · Sprint 43 and backlog · 3", closed until you open it. A row: key, title (its hover: the parent and the type), status, points, priority, what happens
-// now and its one button. PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
+// sprint's heading and its rows, then the fold "Later · Sprint 43 and backlog · 3", closed until you open it. A row:
+// key, title (its hover: the parent and the type), status, points, priority, what happens now and its one button. PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
 // criteria" amber with Build it, "Planning · …", "Building · …" and "Draft PR #201 · private review" blue; "Stopped
 // before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
 // story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
 // session is on it", "You claimed it", "Branch ABC-123-void on origin", dim words with a hover. Else Start on a To Do
-// ticket. A press waits for the server's answer (Build it tells the session first: up to two minutes) and draws the
-// tab it gives; one refused says why on the row. A click elsewhere on a row opens the ticket in Jira. On a phone:
-// key, title, what happens now, Start (Build it waits for the Mac or the card).
+// ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes) and draws
+// the tab it gives; one refused says why on the row. A click elsewhere on a row PR Watch's session holds opens its
+// card under it (ui/ticketcard/: the question and your answer, the steps, the repo, the criteria, Stop),
+// Enter or Space too; on any other row it opens the ticket in Jira. On a phone: key, title, what happens now, Start
+// (Build it in the card).
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/mytickets-design.png (mockups/mytickets2).
 const myTickets = (() => {
@@ -26,10 +28,10 @@ const myTickets = (() => {
   const tone = n => n.tone ? "pstate m-" + n.tone : "pstate m-idle" + (n.href ? "" : " dim");
   const now = n => html`<div class=${tone(n)}><div class="why"><i class="mk"></i>${
     n.href ? html`<a href=${n.href}>${n.text}</a>` : html`<span title=${n.title || undefined}>${n.text}</span>`}</div></div>`;
-  const press = (key, act, onAct, redraw) => async () => {
+  const press = (key, act, onAct, redraw, more) => async () => {
     if (pressing) return;
     pressing = key; delete refused[key]; redraw(n => n + 1);
-    const got = await onAct(key, act).catch(failure => ({ok: false, message: failure.message || "no answer"}));
+    const got = await onAct(key, act, more).catch(failure => ({ok: false, message: failure.message || "no answer"}));
     if (!got.ok) refused[key] = {why: got.message || "refused", until: Date.now() + 60e3};
     pressing = ""; redraw(n => n + 1);
   };
@@ -37,39 +39,56 @@ const myTickets = (() => {
     : r.now && now(r.now);
   const button = (r, onAct, redraw) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
     disabled=${!!pressing} onClick=${press(r.key, r.button.act, onAct, redraw)}>${pressing === r.key ? "…" : r.button.label}</button>`;
-  const row = (r, points, onAct, redraw) => html`<div class="tkrow" key=${r.key} data-key=${r.key} onClick=${go(r.url)}>
+  const keyed = flip => event => {                     // Enter or Space on a row with a card: as a click
+    if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
+  };
+  // [the row, and its card under it when opened], each keyed; t: the tab's {points, onAct, redraw, opened, flip,
+  // local, onTerm}
+  const row = (r, t) => {
+    const open = !!r.card && t.opened.has(r.key), flip = () => t.flip(r.key);
+    const click = r.card ? event => { if (!event.target.closest("a, button")) flip(); } : go(r.url);
+    return [rowLine(r, t, open, click, r.card && keyed(flip)), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
+      c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm}
+      onAct=${(act, more) => press(r.key, act, t.onAct, t.redraw, more)()}/>`];
+  };
+  const rowLine = (r, t, open, click, keys) => html`<div class=${"tkrow" + (open ? " open" : "")} key=${r.key} data-key=${r.key}
+    onClick=${click} tabIndex=${keys ? 0 : undefined} onKeyDown=${keys || undefined}>
     <span class="tkey">${r.key}</span>
     <a class="otitle" href=${r.url} target="_blank" rel="noopener" title=${r.hover || undefined}>${r.title}</a>
     <span class=${"tst" + (r.tone ? " " + r.tone : "")}>${r.status}</span>
-    ${points && html`<span class="tm num">${r.points}</span>`}
+    ${t.points && html`<span class="tm num">${r.points}</span>`}
     <span class=${"tm" + (r.high ? " high" : "")}>${r.priority}</span>
     <div class="tstate">${said(r)}${
-      button(r, onAct, redraw)}</div>
+      button(r, t.onAct, t.redraw)}</div>
   </div>`;
-  const group = (g, points, onAct, redraw) => html`${g.title && html`<div class="tgroup">${g.title} <span>· ${g.note}</span></div>`}${
-    g.rows.map(r => row(r, points, onAct, redraw))}`;
+  const group = (g, t) => html`${g.title && html`<div class="tgroup">${g.title} <span>· ${g.note}</span></div>`}${
+    g.rows.flatMap(r => row(r, t))}`;
 
-  // answer: GET /api/tickets; onSettings: Settings › Jira & references; onAct(key, "start" or "build"): the press,
-  // its answer {ok, message} once the tab has drawn the answer it gave
-  function MyTickets({answer, onSettings, onAct}) {
-    const a = answer, later = a.later, [, redraw] = useState(0);
+  // answer: GET /api/tickets; onSettings: Settings › Jira & references; onAct(key, act, more): the press ("start",
+  // "build", "answer" with {text}, "stop"), its answer {ok, message} once the tab has drawn the answer it gave;
+  // onTerm(button): Open terminal on a card; local: the page runs on the Mac; opened: the keys whose card shows at first
+  function MyTickets({answer, onSettings, onAct, onTerm, local, opened: first}) {
+    const a = answer, later = a.later, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first));
     const open = later && laterOpen;
     const flip = () => { laterOpen = !open; redraw(n => n + 1); };
+    const t = {points: a.points, onAct, redraw, opened, local, onTerm, flip: key => setOpened(was => {
+      const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "") + (a.points ? "" : " nopoints");
     return html`<section class=${cls} aria-label="My tickets">
       <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}</span></h2>
       <p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
-      ${a.groups.map(g => group(g, a.points, onAct, redraw))}
+      ${a.groups.map(g => group(g, t))}
       ${later && html`<button class="tgroup later" aria-expanded=${open ? "true" : "false"} onClick=${flip}>${caret()}Later <span>· ${
-        later.note}</span></button>${open && later.rows.map(r => row(r, a.points, onAct, redraw))}`}
+        later.note}</span></button>${open && later.rows.flatMap(r => row(r, t))}`}
     </section>`;
   }
 
-  const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true})}) =>
-    render(html`<${MyTickets} answer=${answer} onSettings=${onSettings} onAct=${onAct}/>`, el);
+  const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true}), onTerm = () => {}, local = false,
+    opened = []}) => render(html`<${MyTickets} answer=${answer} onSettings=${onSettings} onAct=${onAct} onTerm=${onTerm}
+      local=${local} opened=${opened}/>`, el);
 
-  // the gallery's states: the design's rows, a read that failed, no login, no sprint field, only Later
+  // the gallery's states: the design's rows, cards opened, a read that failed, no login, no sprint field, only Later
   const line = (key, title, status, tone, points, priority, more = {}) => Object.assign({key, title, url: "#", status, tone,
     points, priority, high: ["High", "Highest"].includes(priority), hover: "API-100: Payments · Story", now: null,
     button: null}, more);
@@ -87,11 +106,16 @@ const myTickets = (() => {
   const waits = {kind: "waits", tone: "", text: "Waits for API-196's PR",
     title: "PR Watch's session takes it once API-196's PR is merged or closed"};
   const start = {label: "Start", act: "start", primary: false};
-  const sprint = [line("API-191", "Payments: void the bets of a voided market", "In Progress", "prog", "8 pts", "Medium", {now: asks}),
+  const cards = ticketCard.samples;
+  const sprint = [line("API-191", "Payments: void the bets of a voided market", "In Progress", "prog", "8 pts", "Medium",
+    {now: asks, card: cards.asks}),
     line("API-192", "Payments: void the bets of a cancelled event", "To Do", "todo", "3 pts", "High",
-      {now: ready, button: {label: "Build it", act: "build", primary: true}}),
+      {now: ready, button: {label: "Build it", act: "build", primary: true}, card: cards.ready}),
     line("API-208", "Export: keep the file a week", "In Progress", "prog", "2 pts", "Medium", {now: left}),
-    line("API-193", "Payments: archive a retry with its reason", "In Progress", "prog", "3 pts", "High", {now: building}),
+    line("API-206", "Payments: void a suspended market", "To Do", "todo", "2 pts", "Medium",
+      {now: {kind: "running", tone: "run", text: "Planning · writing the plan", title: "In payments"}, card: cards.answered}),
+    line("API-193", "Payments: archive a retry with its reason", "In Progress", "prog", "3 pts", "High",
+      {now: building, card: cards.building}),
     line("API-196", "Export: name the file by date", "In Review", "rev", "1 pt", "Low", {now: draft}),
     line("API-194", "Payments: count the retries that start later", "In Review", "rev", "5 pts", "High", {now: pr}),
     line("API-197", "Export: name the file by its bank", "To Do", "todo", "1 pt", "Low", {now: waits}),
@@ -99,15 +123,18 @@ const myTickets = (() => {
     line("API-203", "Payments: stop a retry that never ends", "To Do", "todo", "3 pts", "High", {now: claimed}),
     line("API-205", "Export: name the file by its date", "In Progress", "prog", "2 pts", "Medium", {now: yours}),
     line("API-207", "Export: retry when the bank times out", "In Progress", "prog", "2 pts", "Medium",
-      {now: ended, button: {label: "Resume", act: "start", primary: false}}),
+      {now: ended, button: {label: "Resume", act: "start", primary: false}, card: cards.ended}),
     line("API-198", "Export: a header line for the file", "Code Review", "", "1 pt", "Low"),
     line("API-209", "Limits: audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start})];
   const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start})];
-  const read = more => ({answer: Object.assign({login: true, note: "from Jira at 14:41", stale: false, refused: false,
-    count: sprint.length + backlog.length, points: true, groups: [{title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint}],
+  const read = (more, opened = []) => ({opened, local: true, answer: Object.assign({login: true, note: "from Jira at 14:41",
+    stale: false, refused: false, count: sprint.length + backlog.length, points: true,
+    groups: [{title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint}],
     later: {note: "Sprint 43 and backlog · 1", rows: backlog}}, more)});
   return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {
     "two groups, Later closed": read({}),
+    "a card opened: it asks you": read({}, ["API-191"]),
+    "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
     "Jira did not answer": read({note: "Jira did not answer at 14:46", stale: true}),
     "no Jira login": read({login: false, note: "Connect Jira to see your tickets.", count: 0, groups: [], later: null}),
     "no sprint or points field": read({points: false, groups: [{title: "", note: "", rows: sprint}], later: null, count: sprint.length}),

@@ -1,0 +1,30 @@
+/* A ticket's card (ui/ticketcard/ticketcard.js), under its row on My tickets: the state sentence and whose move it is,
+   then its named parts, each on a thin line, then its buttons. The current step amber when it waits for you, blue
+   while it runs, as the row's dot. Values from mockups/mytickets2 (extra.css: .tcard, .tsay, .towner, .tpart, .tq,
+   .tans, .tsteps, .tdim, .tac, .tbtns); .tkcard here, as the tour's own card is .tcard. Narrow, as on a phone, My
+   tickets' band (a container) puts the row's Build it here. Not in the page: the tab fetches it (ui/tickettab/).
+   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .tkcard { margin: 0 var(--pad) 10px; padding: 12px 14px; border-radius: 10px;
+    background: color-mix(in srgb, var(--text) 4%, transparent); font-size: 13px; }
+  .tsay { margin: 0 0 10px; color: var(--title); font-weight: 600; }
+  .towner { color: var(--amber); font-weight: 600; } .towner.run { color: var(--blue); }
+  .tpart { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .tpart > b { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  .tpart > div { min-width: 0; }                        /* a phone: the answer box and Send stay inside the card */
+  .tq { margin: 0 0 8px; } .tq.tdim { margin: 0; }
+  .tans { display: flex; gap: 8px; margin: 0; }
+  .tans input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); }
+  .tsteps { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
+  .tsteps .done { color: var(--green); } .tsteps .now { color: var(--amber); font-weight: 650; }
+  .tsteps .now.run { color: var(--blue); }
+  .tdim { color: var(--muted); font-size: 12.5px; }
+  .tac div { padding: 1px 0; }
+  .tbtns { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .tbtns .rowact { display: none; }                     /* the row's Build it: here only where the row hides it */
+  @container (max-width: 760px) {
+    .tbtns .rowact { display: inline-block; }
+  }
+  .ticketcard-frame { padding: var(--space-s) 0; }     /* the gallery's frame */
+}

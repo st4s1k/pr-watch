@@ -2095,6 +2095,35 @@ class Components(unittest.TestCase):
                          "a click on the row's ? does not flip the row")
         self.assertEqual(page.errors() + panel.errors(), [])
 
+    def test_my_tickets_flow_is_the_same_stepper_with_its_words_after_it(self):
+        """Item "Plan, Build and Ready: My tickets' flow runs by itself", part 2 (specs/mytickets-design.png,
+        mockups/mytickets2: .tkflow, .flowtail): Plan, Build and Ready in three equal columns, the switches level and
+        joined, then "then My PRs: Review, Fix, Push, Merge" muted in a column twice as wide, its top by the switches'.
+        Its boxes carry no data-switch (mineSwitches never binds them): a turn goes to the tab's onFlip. Stacked under
+        268 px, the words come last."""
+        page = self.page("/gallery?only=mineflow", "document.querySelectorAll('.gstate .tkflow').length > 0")
+        frame = "document.querySelector('.gstate[data-state=\"My tickets: Plan on\"] .mineflow-frame')"
+        layout = ("(f => { const r = e => e.getBoundingClientRect(), steps = [...f.querySelectorAll('.flowstep')], tail = f.querySelector('.flowtail');"
+                  " return {names: steps.map(s => s.querySelector('b').textContent), on: steps.map(s => s.classList.contains('on')),"
+                  " widths: steps.map(s => r(s).width), tail: [tail.textContent, r(tail).width, r(tail).top, r(tail).left],"
+                  " tracks: steps.map(s => r(s.querySelector('.track')).top), last: Math.max(...steps.map(s => r(s).bottom)),"
+                  " bound: f.querySelectorAll('[data-switch]').length}; })(%s)" % frame)
+        page.js(f"(f => {{ f.style.padding = '0'; f.style.width = f.parentElement.style.width = '900px'; }})({frame}); 0")
+        flow = page.js(layout)
+        self.assertEqual((flow["names"], flow["on"], flow["bound"]), (["Plan", "Build", "Ready"], [True, False, False], 0))
+        self.assertLess(max(flow["widths"]) - min(flow["widths"]), 1, "three equal columns")
+        self.assertLess(abs(flow["tail"][1] - 2 * flow["widths"][0]), 1, "the words' column twice as wide")
+        self.assertEqual(flow["tail"][0], "then My PRs: Review, Fix, Push, Merge")
+        self.assertLess(max(flow["tracks"]) - min(flow["tracks"]), 1, "the switches on one level")
+        self.assertLess(abs(flow["tail"][2] - flow["tracks"][0]), 6, "the words level with the switches")
+        page.js(f"(f => {{ f.style.width = f.parentElement.style.width = '258px'; }})({frame}); 0")
+        flow = page.js(layout)
+        self.assertGreaterEqual(flow["tail"][2], flow["last"] - 1, "stacked: the words come last")
+        page.js("(box => { document.body.append(box); mineFlow.draw(box, mineFlow.tickets({}, (action, on) =>"
+                " window.turned = [action, on])); box.querySelectorAll('input')[1].click(); })(document.createElement('div')); 0")
+        self.assertEqual(page.js("window.turned"), ["ticket-build", True], "a turn goes to onFlip")
+        self.assertEqual(page.errors(), [])
+
     def test_my_prs_flow_sits_in_one_row_each_name_under_its_switch_its_words_on_hover(self):
         """Item: "My PRs' flow sits in one row: the switches joined end to end, each name centred under its switch, its
         words on hover" (specs/mineflow-stepper-accepted.png). From 268 px of flow up (item "My PRs' flow stays one

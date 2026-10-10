@@ -30,6 +30,7 @@ START, BUILD = "/api/tickets/start", "/api/tickets/build"
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
 Facts = flow.Facts                                     # what My tickets' flow asks the top: working, waits_for
+RULES = flow.RULES                                     # Settings › Tickets' two numbers and their rules
 watched = pick.watched                                 # (config, name) -> the watched repo of that name, or None
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
@@ -41,18 +42,19 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     """The tab's answer (view.view()): the kept read, or with `fresh` Jira read first when it is due (the tab opened).
     on(config) -> {key: {kind: what}}, who is on each ticket from the dashboard's side (who.py), asked only with a
     Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep()). While Plan is on, the
-    tickets it starts next say "Queued · 1st" (autoplan.queued())."""
+    tickets it starts next say "Queued · 1st" (autoplan.queued()). "flow": the stepper's three switches
+    (flow.switches())."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.fresh(host, config, state_dir) if fresh else read.kept(state_dir)
     if kept.get("site") != read.site_of(config):
         kept = {}                                         # another site's read: none of yours
     if not login:
-        return view.view(kept, login, {}, host.clock())
+        return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config))
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
     mine = {**autoplan.queued(config, state_dir, kept, found), **own.lines(state_dir, found)}
-    return view.view(kept, login, found, host.clock(), mine)
+    return dict(view.view(kept, login, found, host.clock(), mine), flow=flow.switches(config))
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:

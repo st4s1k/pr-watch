@@ -2001,6 +2001,13 @@ shipped is in `CHANGELOG.md`.
   when My PRs' private review has read its head and left nothing open, by Merge's own rules. Every criterion of the
   plan must be done, with no "Tests not run here:". Neither acts on a ticket you claimed; Ready not on one you
   stopped.
+  The switches are a stepper at the top of My tickets, under its line, with a Jira login: My PRs' flow
+  (`ui/mineflow/`) with Plan, Build and Ready, then "then My PRs: Review, Fix, Push, Merge" in a column twice as wide.
+  A switch turns as My PRs' do (`pr-watch-ctl.sh ticket-plan-on`, …), so each keeps a settings.log line and its "?"
+  words. The two numbers are a section of Settings, **Tickets**, after My PRs, as plain fields ("Build by itself up
+  to (points)", "Sessions at once"), checked as you type and by Save. The stepper sits in the page, not in the tab's
+  part, so the tour can show it from the main page: about 6 KB more with the Settings section and the tour's stops
+  (`dashboard_bytes` raised).
   Why: specs/mytickets.md (part 3); the maintainer, 2026-10-09: "with toggles like auto-implement", then "I'll leave
   it up to you to improve and brainstorm about it". The hours: what runs on its own keeps to them (above). The count:
   a session that waits for you still holds its Claude session, and at the draft PR My PRs' flow takes over. No Start

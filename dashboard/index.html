@@ -2500,6 +2500,7 @@ const SECTIONS = [
   ["checking", "Checking", "How often pr-watch looks at GitHub, and when it tells you."],
   ["reviews", "Reviews", "What a review does by itself, and how much of your plan it may use."],
   ["mine", "My PRs", "What happens to your own PRs by itself."],
+  ["tickets", "Tickets", "What happens to your Jira tickets by itself."],
   ["repos", "Repos & rules", "The repos you watch, and what a review may do per repo or author."],
   ["jira", "Jira & references", "Where the review skills read tickets, decisions and contracts."],
   ["updates", "Updates", "How new releases of PR Watch come in."],
@@ -2531,6 +2532,8 @@ const FIELDS = [
   ["auto_rebase.on", "Auto-rebase my PRs when main moves", "checkbox", "A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on today's main. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them. It skips (in red on its My PRs card) on conflicts, a failed check, someone else's commits, or your local unpushed or uncommitted work; nothing is overwritten. A repo's Auto-rebase check (its ⋯ in Repos & rules) runs before each push. One switch for every repo, the same as the one by the My PRs title.", "reviews"],
   ["auto_review.mine.on", "Auto-review my PRs", "checkbox", "Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off: none starts by itself and the ones in the queue leave it; Review now on a My PRs card still runs one. Automatic review off stops these too. Review, in the flow under the My PRs title, does the same.", "reviews"],
   ["auto_merge.method", "Merge my PRs with", "select", "How Merge, the last switch of My PRs' flow, merges a PR of yours into main once it is approved and green: Squash (the default: one commit), Merge commit or Rebase. The repo must allow it on GitHub; one it refuses says why on the PR's card.", "mine"],
+  ["tickets.build_max_points", "Build by itself up to (points)", "number", "Build, the second switch at the top of My tickets, builds a plan by itself only for a ticket of up to this many points. A ticket with no points waits for your Build it. Default 3.", "tickets"],
+  ["tickets.at_once", "Sessions at once", "number", "How many of PR Watch's sessions on your tickets may plan or build at the same time, 1 to 4. The others wait their turn on My tickets: Queued · 1st, Queued · 2nd. Each one uses your Claude plan. Default 1.", "tickets"],
   ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. Only when you ask is Automatic review off: Review now still runs one, at this level. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
@@ -2721,27 +2724,10 @@ function markNav(keys) {
     const sec = $("sec_" + b.dataset.sec), bad = !!sec && !!sec.querySelector(MARKED), dot = b.querySelector(".dot");
     dot.hidden = !bad && !changed.has(b.dataset.sec); dot.classList.toggle("bad", bad);
     dot.title = bad ? "Something here needs fixing" : "Changes not saved yet";
-    b.querySelector(".sum").textContent = sectionSummary(b.dataset.sec, cfg);
+    b.querySelector(".sum").textContent = settingsSummary.of(b.dataset.sec, cfg, {value: key => inForce(cfg, key), timeText,
+      rules: cfgRules, phone: !!$("phoneOn") && $("phoneOn").checked});   // ui/settingssum/
   });
   return SECTIONS.filter(([id]) => changed.has(id)).map(([, name]) => name);
-}
-function sectionSummary(id, cfg) {                      // the phone's list: what each section holds now
-  const n = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
-  const every = (key, off) => { const v = Number(inForce(cfg, key)); return v === 0 ? off : "every " + timeText(v); };
-  const from = inForce(cfg, "working_hours.from"), to = inForce(cfg, "working_hours.to");
-  const hours = !inForce(cfg, "working_hours.on") ? "working hours off" : from === to ? "all day" : `${from}–${to}`;
-  return {
-    general: [inForce(cfg, "me"), inForce(cfg, "github_host")].filter(Boolean).join(" · ") || "title, theme, GitHub login",
-    checking: [every("check_interval", "manual"), hours].join(" · "),
-    reviews: [inForce(cfg, "auto_review.enabled") ? "automatic" : "manual only", inForce(cfg, "auto_approve") ? "auto approve" : "manual approve"].join(" · "),
-    mine: `Merge: ${(((cfgRules["auto_merge.method"] || {}).choices || []).find(([value]) => value === inForce(cfg, "auto_merge.method")) || ["", "Squash"])[1]}`,
-    repos: [n(cfg.repos.length, "repo"), n(cfg.rules.length, "rule"), n(Object.keys(cfg.groups).length, "group")].join(" · "),
-    jira: inForce(cfg, "jira_site") ? String(inForce(cfg, "jira_site")).replace(/^https?:\/\//, "") : "site, team, tickets folder",
-    updates: [inForce(cfg, "auto_update") ? "install automatically" : "ask first", every("update_check_interval", "no look by itself")].join(" · "),
-    claude: inForce(cfg, "session_list") ? "waiting PRs on" : "waiting PRs off",
-    phone: $("phoneOn") && $("phoneOn").checked ? "on" : "off",
-    advanced: "state folder, LaunchAgent name, update branch",
-  }[id] || "";
 }
 // Search: the fields of every section whose name or help has it, under their section's name; Escape clears it
 function cfgSearchText() { return $("cfgSearch").value.trim().toLowerCase(); }

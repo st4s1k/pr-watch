@@ -44,6 +44,18 @@ then in Jira's order. Before it pushes the draft PR, PR Watch asks Jira whether 
 Reassigned, Done or out of its sprint: the session stops, keeps its work, and the line says *"Stopped before the
 push: …"*.
 
+At the top of the tab, under the line, is the flow: **Plan**, **Build** and **Ready**, each a switch, then *"then My
+PRs: Review, Fix, Push, Merge"*. All three are off by default; each runs only inside the working hours. A name's
+hover says what its switch does.
+
+- **Plan** starts PR Watch's session by itself on each To Do ticket of your active sprints that nobody is on and
+  nothing blocks, in the order of the rows. The ones it starts next say *"Queued · 1st"*.
+- **Build** presses Build it for you on a ready plan, for a ticket of up to 3 points. A ticket with no points waits.
+- **Ready** marks the draft PR ready for review once its private review leaves nothing open and the tests ran.
+
+Settings › [Tickets](../configuration/tickets/README.md) holds the points Build takes and how many sessions work at
+once (1 to 4, default 1).
+
 ## Every part
 
 Each has its own page, with its picture:

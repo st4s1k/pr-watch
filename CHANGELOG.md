@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your instructions, part 1: your own rules on top of PR Watch's skill
+- **Added** Settings › Tickets has **Your instructions**: your own rules for PR Watch's session on a ticket. Add a
+  file on your Mac, an installed skill, or text.
+- **Added** Each one applies to every repo or to one repo. A repo's own come after every repo's, so they win where
+  two differ.
+- **Added** A change counts at once, with no **Save**. A text is kept as its own file in
+  `<state folder>/instructions/`, never in `config.json`.
+- **Added** At each start, PR Watch writes them to `instructions.md` in the ticket's folder, and the session reads
+  that file first. A file is read again each time.
+- **Added** A file or skill that is gone stops the start. The ticket's row says which one, with **Start** to try
+  again.
+- **Added** None of them lifts PR Watch's limits. A guard still refuses a merge, a push to main or another branch,
+  and work in your checkout.
+- **Added** On the phone the list only shows. You change it on the Mac.
+
 ## v1.149.0 · 2026-10-10
 
 ### Plan, Build and Ready, part 2: My tickets' flow has its switches, and Settings has Tickets

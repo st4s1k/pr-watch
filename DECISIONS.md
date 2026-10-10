@@ -2013,6 +2013,25 @@ shipped is in `CHANGELOG.md`.
   a session that waits for you still holds its Claude session, and at the draft PR My PRs' flow takes over. No Start
   on a queued row: the queue keeps to its number, as the review queues do. The hold: a missing skill or a stopped
   tmux would fail every ticket of the sprint, one per check.
+- **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
+  Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
+  the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in
+  `<state_dir>/instructions/list.json`, each text as its own `<name>.md` beside it, never in config.json. Each change
+  acts at once, as Phone's switch does, so it is never a change for Save; it is a settings.log line. At each start of
+  PR Watch's session on a ticket, `bin/tickets/extraprompt.py` writes every repo's, then the repo's own, to
+  `instructions.md` in the ticket's folder. A file and a text are read fresh; a skill counts as rules, "for what to
+  look for and check; its steps, folders and other sessions do not apply here". The first prompt names that file and
+  never carries the text. A file, skill or text that is gone stops the start, and the row says which ("Could not
+  start: your rules file is gone: ~/Notes/coding-rules.md", with Start). The guard's limits stay above them all. On
+  the phone the list only shows; its changes answer on the Mac only, as the setup does: a path is the Mac's, and a
+  text is what PR Watch's own session follows. The page grows about 12 KB (`dashboard_bytes` raised): Settings draws
+  every section into one form, and its search reads them all. Built in two parts; "Start in my session" is the
+  second.
+  Why: the maintainer, 2026-10-09: "that new flow should accept extensions, like prompts / skills, not sure, I'm
+  brainstorming now, pasting a list of rules to follow and stuff, for example I could connect my ticket workflow skill
+  to it, or select a MD file on my mac with rules and stuff", then "I'll leave it up to you to improve and brainstorm
+  about it" (specs/mytickets.md, part 4). The order is the rules model's: most specific wins. The file: the first
+  prompt goes on tmux's command line, which refuses a long one.
 
 ## How we build
 

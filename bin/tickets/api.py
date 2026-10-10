@@ -9,7 +9,8 @@ hooks it): a story's next subtask (subtasks.py), then My tickets' flow, Plan, Bu
 the switches; `facts`: flow.Facts); step(), ask() and work() are what PR Watch's own session on a ticket reports in
 its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left
 you (left.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket
-(who.py)."""
+(who.py). Your instructions, Settings › Tickets' list of your own rules and skills (instructions.py), have their own
+addresses; extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py)."""
 from __future__ import annotations
 
 import sys
@@ -18,8 +19,9 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, failures,  # noqa: E402
-                     fields, flow, keys, left, own, pick, read, start, stop, subtasks, view, who, work as ticketwork)
+from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
+                     failures, fields, flow, instructions, keys, left, own, pick, read, start, stop, subtasks, view,
+                     who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -28,6 +30,11 @@ SOURCE = read.SOURCE                                   # its failures' source in
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
+INSTRUCTIONS = "/api/tickets/instructions"             # Settings › Tickets' list; its changes, each its own address
+CHANGES = {INSTRUCTIONS + "/add": instructions.add, INSTRUCTIONS + "/edit": instructions.edit,
+           INSTRUCTIONS + "/remove": instructions.remove}
+LOCAL = (INSTRUCTIONS + "/",)                          # its changes, never from the phone: a path on the Mac, a text
+                                                       # PR Watch's own session follows (the dashboard's LOCAL_ONLY)
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
 Facts = flow.Facts                                     # what My tickets' flow asks the top: working, waits_for
 RULES = flow.RULES                                     # Settings › Tickets' two numbers and their rules
@@ -36,6 +43,7 @@ Claimed = claims.Claimed                               # step() and ask() on a t
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
 BROKE = "My tickets' {step} by itself broke"           # a step of My tickets' flow that broke, there too
 Left = left.Left                                       # before_push() on a ticket that left you: its session stops
+Gone = extraprompt.Gone                                # extra() with an instruction's file, skill or text gone
 
 
 def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, fresh: bool = False) -> dict:
@@ -83,10 +91,41 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it (start.start())
         POST /api/tickets/build   Build it on {"key"}: its session told, the ticket moved to In Progress
         POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
-        POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)"""
+        POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)
+        GET  /api/tickets/instructions          your instructions, the watched repos and the installed skills
+        POST /api/tickets/instructions/add      {"kind", "where", "value"}: one more, at the list's end
+        POST /api/tickets/instructions/edit     {"id", "where", "value"}: one changed, its kind kept
+        POST /api/tickets/instructions/remove   {"id"}: one gone, a text's file with it
+    Each change answers {"ok", "message" when not} and the list as GET gives it; it answers only on the Mac (LOCAL)."""
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
-            **{("POST", path): _act(host, on, acts, path) for path in PRESSES}}
+            ("GET", INSTRUCTIONS): lambda query, state_dir: (200, _yours(host, state_dir)),
+            **{("POST", path): _act(host, on, acts, path) for path in PRESSES},
+            **{("POST", path): _change(host, path) for path in CHANGES}}
+
+
+def _repos(host: Host) -> list:
+    """The watched repos' names: where an instruction may apply besides every repo."""
+    return [repo["name"] for repo in host.config().get("repos") or []]
+
+
+def _yours(host: Host, state_dir: str) -> dict:
+    """Settings › Tickets' list (instructions.listed())."""
+    return instructions.listed(state_dir, _repos(host))
+
+
+def _change(host: Host, which: str) -> Callable[[dict, str], tuple]:
+    """The handler of a change of your instructions (CHANGES): its answer with the list after it."""
+    def handle(request: dict, state_dir: str) -> tuple:
+        status, said = CHANGES[which](state_dir, request or {}, _repos(host))
+        return status, dict(said, **_yours(host, state_dir))
+    return handle
+
+
+def extra(state_dir: str, repo: str, folder: str, skill: str) -> str:
+    """At a start of PR Watch's session on a ticket in `repo`: your instructions for it written to <folder>/
+    instructions.md; the sentence its first prompt adds, "" with none. Raises Gone: no start."""
+    return extraprompt.write(state_dir, repo, folder, skill)
 
 
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, facts: Facts) -> None:

@@ -37,7 +37,8 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/toursettings/toursettings.js", "ui/tourmenubar/tourmenubar.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpanel/tourpanel.js", "ui/tourtile/tourtile.js", "ui/tourplace/tourplace.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
-         "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js", "ui/pulse/pulse.js",
+         "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js",
+         "ui/instructions/instructions.js", "ui/ticketsettings/ticketsettings.js", "ui/pulse/pulse.js",
          "ui/pulse/pulsevisit.js")
 UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
@@ -51,7 +52,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.
           "ui/prrow/prrow.css", "ui/bandfold/bandfold.css", "ui/reviewrail/reviewrail.css", "ui/pager/pager.css", "ui/logrow/logrow.css",
           "ui/recent/recent.css", "ui/hairline/hairline.css",
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
-          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css",
+          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/instructions/instructions.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/pulse/pulse.css", "ui/tourpick/tourpick.css")

@@ -29,8 +29,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    of the board's own (hooks/ui/), built from a Button and a box placed over what lies below (position="absolute", as
    ui/layers.tsx places the hit layers and buttons): a click on "all ▾" opens the list over the card, nothing moves;
    a click on an option picks it and closes the list; a click outside or Escape closes it; the arrow keys and Enter
-   still work. Near the pane's bottom it opens upward. Both places use it; no `Select` is left. Tests: open, pick by
-   click, close by Escape and by a click outside, the card's height the same open and closed.
+   still work. Near the pane's bottom it opens upward. An absolute box covers only the cells its text draws
+   (create-mod, "Do not use the API's Select"): pad each option to the list's full width, with a background, so no
+   line below shows through. Both places use it; no `Select` is left in the board. Once it is live, put a copy in
+   create-mod's template (~/.claude/skills/create-mod/assets/template/hooks/ui/) and name its file in that skill's
+   Select gotcha in place of "once it ships" (the maintainer, 2026-10-10: "replace all dropdowns, update create-mod
+   to know this as a general solution"). Tests: open, pick by click, close by Escape and by a click outside, the
+   card's height the same open and closed; check by real clicks in tmux (create-mod, "See the real terminal").
    Confirmed: 2026-10-10, the maintainer: "yes" to "click opens over the card, nothing moves; click an option picks
    it; the queue cards and the runners' model and effort pickers".
 

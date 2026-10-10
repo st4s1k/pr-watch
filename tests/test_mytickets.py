@@ -166,6 +166,90 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js(ROWS)[0], "API-8", "it needs you: first")
         self.assertEqual(page.errors(), [])
 
+    def held(self, step, question=None):
+        """PR Watch's session on API-8, its window running on PR Watch's tmux server: at `step`, asking `question`."""
+        window, now = "pr-watch+dev-api-API-8", datetime.now(timezone.utc).strftime(clock.STAMP)
+        done = self.box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", window, "-c", self.box.home, "sleep", "300"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.addCleanup(self.box.run, ["tmux", "-L", "pr-watch", "kill-session", "-t", "=" + window])
+        starts = os.path.join(self.box.state, "tickets", "starts.json")
+        files.write_json(starts, {"API-8": {"key": "API-8", "title": "Name the export by date", "repo": "api",
+                                            "why": "the only repo PR Watch watches", "state": "started", "at": now,
+                                            "session": "s1", "name": "API-8 · Implementing", "tmux": window, "where": "/w"}})
+        self.addCleanup(os.remove, starts)
+        folder = os.path.join(self.box.state, "tickets", "API-8")
+        self.addCleanup(shutil.rmtree, folder, True)
+        files.write_json(os.path.join(folder, "session.json"), dict({"step": step, "stepAt": now},
+                                                                    **({"question": question, "askedAt": now} if question else {})))
+        files.write_text(os.path.join(folder, "plan.md"), "Repo: api\nWhy this repo: the parent's PRs\n\n"
+                         "- [done] The export is named by its date\n  Test: ExportTest.namesByDate\n"
+                         "- [planned] A second export that day gets a number\n")
+        return window
+
+    def test_a_click_on_a_row_pr_watchs_session_holds_opens_its_card_and_stop_ends_its_session(self):
+        """Item: "Start on a ticket", part 6. The card: the question and your answer box, the steps, the repo, the
+        criteria, Open terminal, Open in Jira and Stop; Stop ends the session and the row has Resume."""
+        window = self.held("plan", "Voided only, or Cancelled too?")
+        page = self.page(self.url + "#my-tickets")
+        self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "closed at first")
+        page.click('.tkrow[data-key="API-8"] .tkey')
+        page.wait("!!document.querySelector('.tkcard[data-key=\"API-8\"]')")
+        card = "document.querySelector('.tkcard')"
+        self.assertEqual(page.js(f"[{card}.previousElementSibling.dataset.key, {card}.previousElementSibling.className,"
+                                 f" {card}.querySelector('.tsay').textContent,"
+                                 f" [...{card}.querySelectorAll('.tpart > b')].map(b => b.textContent),"
+                                 f" {card}.querySelector('.tq').textContent, {card}.querySelector('.tans input').placeholder,"
+                                 f" [...{card}.querySelectorAll('.tsteps > span')].map(s => [s.textContent, s.className]),"
+                                 f" [...{card}.querySelectorAll('.tac > div')].map(d => d.textContent),"
+                                 f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
+                                 ".map(b => b.textContent)]"),
+                         ["API-8", "tkrow open", "It asks you one question before it plans the build. Yours to answer.",
+                          ["Question", "Steps", "Repo", "Acceptance"], "Voided only, or Cancelled too?", "Your answer",
+                          [["Read ✓", "done"], ["Plan", "now you"], ["Build", ""], ["Test", ""], ["Draft PR", ""]],
+                          ["1. The export is named by its date · done", "2. A second export that day gets a number"],
+                          ["Open terminal", "Open in Jira", "Stop"]])
+        self.assertEqual(page.js(f"{card}.querySelector('.tpart:nth-of-type(3) > div').textContent.trim()"),
+                         "api · the parent's PRs")
+        state = "(document.querySelector('.tkrow[data-key=\"API-8\"] .pstate') || {}).textContent"
+        page.js("(i => { i.value = '  Both: Voided and Cancelled '; i.form.requestSubmit(); })"
+                "(document.querySelector('.tkcard .tans input'))")   # Send: no process of its session runs here
+        page.wait(f"({state} || '').trim().startsWith('Its session did not get your answer')")
+        self.assertEqual(page.js(f"{state}.trim()"), "Its session did not get your answer: the session is gone: no "
+                                                     "process of it runs", "the messenger's why, on the row")
+        self.assertEqual(page.js(f"[!!{card}.querySelector('.tans input'), {card}.querySelector('.tq').textContent]"),
+                         [True, "Voided only, or Cancelled too?"], "the question stays, its box too")
+        page.click(".tkcard button.danger")
+        page.wait(f"({state} || '').trim() === 'You stopped it'")
+        self.assertEqual(page.js(f"[document.querySelector('.tkrow[data-key=\"API-8\"] .tstate button').textContent,"
+                                 f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
+                                 f".map(b => b.textContent), {card}.querySelector('.tsay').textContent]"),
+                         ["Resume", ["Open in Jira"], "You stopped it. Its branch, worktree and plan stay. Yours to resume."])
+        self.assertNotEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
+                            "its window closed")
+        enter = "(r => { r.focus(); r.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); })" \
+                "(document.querySelector('.tkrow[data-key=\"API-8\"]'))"
+        page.js(enter)
+        self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "Enter on the row folds it")
+        page.js(enter)
+        self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 1, "and opens it again")
+        page.click('.tkrow[data-key="API-8"] .tkey')
+        self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "a second click folds it")
+        self.assertEqual(page.js("document.querySelector('.tkrow[data-key=\"API-7\"]').tabIndex"), -1,
+                         "a row with no card of PR Watch's opens Jira: not a toggle")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_phones_card_holds_build_it_the_row_has_no_room_for(self):
+        self.held("planned")
+        page = self.page(self.url + "#my-tickets", width=390)
+        shown = "(el => !!el && getComputedStyle(el).display !== 'none')"
+        self.assertFalse(page.js(f"{shown}(document.querySelector('.tkrow[data-key=\"API-8\"] .tstate button.primary'))"))
+        page.click('.tkrow[data-key="API-8"] .tkey')
+        page.wait("!!document.querySelector('.tkcard')")
+        self.assertEqual(page.js("[...document.querySelectorAll('.tkcard .tbtns button')]"
+                                 ".filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent)"),
+                         ["Build it", "Open terminal", "Open in Jira", "Stop"])
+        self.assertEqual(page.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
+
     def test_a_phone_keeps_key_title_and_what_happens_now(self):
         page = self.page(self.url + "#my-tickets", width=390)
         self.assertEqual(page.js("(r => [...r.children].filter(c => getComputedStyle(c).display !== 'none')"

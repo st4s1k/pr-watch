@@ -1977,6 +1977,16 @@ shipped is in `CHANGELOG.md`.
   per story, a plan before the build, the one Jira move at the build "so your team and a second PR Watch see it
   taken", the subtasks in order, "the next one only once the previous PR is merged", and a ticket that leaves you
   stopped "before the push". The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+- **A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.** A
+  click on the row opens the card under it; other rows still open Jira. The card says first what happens and whose
+  move it is. Then come Question, Steps, Repo and Acceptance, read from the session's folder and its `plan.md`
+  (`bin/tickets/card.py`). Send tells the session your answer through the messenger, as Build it does; the answer
+  then takes the question's place until the session's next step. Stop ends the session and keeps its branch,
+  worktree and plan; the row says "You stopped it", with Resume. Open terminal opens its window on the Mac only. A
+  phone's card holds the row's Build it, which the phone's row has no room for. The page grows by 153 bytes:
+  `dashboard_bytes` raised by that.
+  Why: specs/mytickets.md (part 2, "The card" and "Asking you, on the page"): "the card's answer box sends your
+  answer to the session through the messenger … It works from the phone; Open terminal stays for the Mac".
 
 ## How we build
 

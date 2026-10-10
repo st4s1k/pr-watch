@@ -184,7 +184,8 @@ keeps it up while someone looks at it.
                            the app, which quits by itself. Its answer's "left" lists what still runs (empty:
                            nothing); after it, this server stops.
     POST /api/terminal/open {"repo", "pr", "cols", "rows", "dev"}: Open terminal on a card: that PR's background
-                           review session (dev: Auto-fix's, dashboard/termsession.py; tmux attach) on a pseudo-terminal
+                           review session (dev: Auto-fix's; {"ticket"} instead: PR Watch's session on that ticket,
+                           dashboard/termsession.py; tmux attach) on a pseudo-terminal
                            here, its output streamed (X-Terminal-Id names it) until the page closes it or it ends. A PR
                            whose window has closed: its latest session started again with its memory
                            (background.reopen(), X-Terminal-Reopened 1); 404 saying why when there is nothing to
@@ -2510,31 +2511,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def terminal_stream(self, request):
         global last_request
-        repo, number = str(request.get("repo") or ""), request.get("pr")
         try:
-            number = int(number)
-        except (TypeError, ValueError):
-            self.send(400, {"ok": False, "message": "which PR?"})
+            label = termsession.label(request)           # a PR's session, or a ticket's (My tickets' card)
+        except ValueError as why:
+            self.send(400, {"ok": False, "message": str(why)})
             return
-        config = settings_now()
         try:                                             # its window, else its latest session with its memory
-            session, reopened, record = termsession.pick(config, repo, number, bool(request.get("dev")))
+            session, reopened, record, note = termsession.chosen(settings_now(), request, head_now, pushes_since)
         except background.Nothing as why:
-            self.send(404, {"ok": False, "message": f"{repo} #{number}: nothing to reopen: {why}"})
+            self.send(404, {"ok": False, "message": f"{label}: nothing to reopen: {why}"})
             return
         except Exception as failure:
-            report("terminal", "error", f"{repo} #{number}: the session did not reopen: {failure}",
-                   traceback.format_exc())
+            report("terminal", "error", f"{label}: the session did not reopen: {failure}", traceback.format_exc())
             self.send(500, {"ok": False, "message": f"The session did not reopen: {prwatch.one_line(failure, 200)}"})
             return
-        note = background.note_of(record, head_now(repo, number), pushes_since(repo, number, record.get("startedAt")))
         try:
             term = terminal.open_terminal(session["name"], request.get("cols"), request.get("rows"))
         except terminal.TooMany as failure:
             self.send(409, {"ok": False, "message": str(failure)})
             return
         except Exception as failure:
-            report("terminal", "error", f"{repo} #{number}: the terminal did not open: {failure}",
+            report("terminal", "error", f"{label}: the terminal did not open: {failure}",
                    traceback.format_exc(), fix_hint=f"In a terminal: {session['attach']}")
             self.send(500, {"ok": False, "message": f"The terminal did not open: {failure}"})
             return

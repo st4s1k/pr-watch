@@ -54,7 +54,8 @@ UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/pulse/pulse.css", "ui/tourpick/tourpick.css")
-LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/mytickets/mytickets.js")}   # a plugin's parts: styles first
+LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
+                       "ui/ticketcard/ticketcard.js", "ui/mytickets/mytickets.js")}   # first, then a row's card, the tab
 ALL_LATER = tuple(name for names in LATER.values() for name in names)   # the gallery shows them all
 COMMON_CSS = ("fonts.css", "common.css", "native.css")   # every page: its fonts, the shared look, the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints

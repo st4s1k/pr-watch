@@ -2393,8 +2393,8 @@ class Components(unittest.TestCase):
     def test_every_box_and_menu_opens_our_own_list(self):
         """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
         have more control and don't rely on macos", then "one dropdown of our own replaces all 11". A finding's mark, a
-        teammate's comment's mark, the card's moves (a box of the sessions, Send to another session), the session's name
-        on the telling row and Model per review are boxes or menus of ours (ui/dropdown/), none the system's: a click opens our list with every choice, a box's
+        teammate's comment's mark, the card's moves (a box of the sessions), the session's name on the telling row and
+        Model per review are boxes or menus of ours (ui/dropdown/), none the system's: a click opens our list with every choice, a box's
         choice in force lit; a pick shows on a box, a menu keeps its words, a row that is off is never picked."""
         every = ("[...document.querySelectorAll('.gstate [data-dd]')].map(b => { b.click();"
                  " const rows = [...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent),"
@@ -2422,7 +2422,7 @@ class Components(unittest.TestCase):
                          "a row that is off: nothing picked, the list stays")
         page.js("document.querySelectorAll('#ddList [role=option]')[0].click(); 0")
         page.js(f"{moves}.click(); document.querySelectorAll('#ddList [role=option]')[0].click(); 0")
-        self.assertEqual(page.js(f"[heard, {moves}.textContent]"), [["s7", "s7"], "Send to another session"],
+        self.assertEqual(page.js(f"[heard, {moves}.textContent]"), [["s7", "s7"], "API-12"],
                          "a menu's pick acts each time, its words stay")
         page.js(f"{mark}.click(); {mark}.closest('.gstate').prepend(Object.assign(document.createElement('div'),"
                 " {style: 'height: 120px'})); 0")              # the page moves the box: its list follows it
@@ -2435,26 +2435,65 @@ class Components(unittest.TestCase):
 
     def test_the_cards_moves_give_the_pr_to_the_session_picked(self):
         """The card's moves (ui/owner/) on our own list: "Send f1 there" gives the PR to the session its box shows, after a
-        pick too; a pick on Send to another session gives it at once, the same session again too."""
+        pick too."""
         page = self.page("/gallery?only=owner", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.acted = []; window.act = (what, control, body) => { acted.push([what, body.do, body.session, body.ids]); };
           window.pr = {repo: 'web', number: 199, thread: {tell: {state: 'telling', session: 's12', name: 'API-12-web', also: [],
             others: [{session: 's7', name: 'API-7-web', branch: 'main'}, {session: 's8', name: 'API-8-web', branch: 'main'}]},
-            owners: {f1: {kind: 'not mine', who: 'API-12', at: 'x', why: 'not mine', acts: 'not mine', ids: ['f1']},
-              f2: {kind: 'stuck', who: 'API-12', since: 'x', acts: 'stuck', ids: ['f2']}}}};
+            owners: {f1: {kind: 'not mine', who: 'API-12', at: 'x', why: 'not mine', acts: 'not mine', ids: ['f1']}}}};
           const view = {when: () => '15:12', seconds: () => 60, span: () => '1 min', local: true};
           window.root = document.createElement('div'); document.body.append(root);
-          root.innerHTML = ownerUi.html(pr, 'f1', view) + ownerUi.html(pr, 'f2', view); ownerUi.bind(root, [pr]); 0""")
-        box, menu = "root.querySelector('[data-owner-pick]:not([data-owner-now])')", "root.querySelector('[data-owner-now]')"
-        self.assertEqual(page.js(f"[{box}.textContent, {menu}.textContent]"), ["API-7-web", "Send to another session"])
+          root.innerHTML = ownerUi.html(pr, 'f1', view); ownerUi.bind(root, [pr]); 0""")
+        box = "root.querySelector('[data-owner-pick]')"
+        self.assertEqual(page.js(f"{box}.textContent"), "API-7-web")
         page.js(f"{box}.click(); 0")
         page.key("ArrowDown", 40)
         page.key("Enter", 13)
         page.js("root.querySelector('[data-owner-do=give]').click(); 0")
         self.assertEqual(page.js("acted"), [["thread-tell", "give", "s8", ["f1"]]], "the session its box shows")
-        for _ in range(2):
-            page.js(f"{menu}.click(); document.querySelectorAll('#ddList [role=option]')[0].click(); 0")
-        self.assertEqual(page.js("acted.slice(1)"), [["thread-tell", "give", "s7", ["f2"]]] * 2, "at once, the same one again too")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_stuck_item_points_at_the_session_line_and_has_no_menu_of_its_own(self):
+        """Item: "A stuck finding has no session picker of its own: the session's name on the Session line is the one
+        place to switch." The maintainer, 2026-10-10, on trading #195's four stuck findings, each with its own Send to
+        another session beside the Session line's picker: "do we need the send to another session dropdown?", then
+        "yes" to dropping it. The first stuck item's red line ends with where to switch: a finding's "below" (the
+        Session part comes after Open), a check's "above" (Checks comes after Session); Open its window stays for a
+        session PR Watch started. No other session runs, or the phone (the name is no menu there): no such words. A
+        switch on the Session line sends the items stuck to the session picked at once, as their own menu did."""
+        page = self.page("/gallery?only=owner", "document.querySelectorAll('.gstate').length > 0")
+        page.js("""window.card = (owners, more) => ({repo: 'web', number: 199, thread: {owners, tell: Object.assign({state: 'started',
+            session: 's12', name: 'API-12-web', also: [], others: [{session: 's7', name: 'API-7-web', branch: 'main'}]}, more)}});
+          window.stuck = {kind: 'stuck', who: 'API-12', since: new Date(Date.now() - 22 * 60000).toISOString()};
+          window.view = local => ({when: () => '15:12', seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => '1 min', local});
+          window.drawn = (pr, id, local = true) => { const el = document.createElement('div'); el.innerHTML = ownerUi.html(pr, id, view(local));
+            return [[...el.querySelectorAll('.ownerline')].map(l => [l.textContent, l.className]),
+              [...el.querySelectorAll('.owneracts button')].map(b => b.textContent), el.querySelectorAll('[data-dd]').length]; }; 0""")
+        findings = "card({f5: Object.assign({}, stuck, {acts: 'stuck', ids: ['f5', 'f6']}), f6: stuck})"
+        self.assertEqual(page.js(f"drawn({findings}, 'f5')"),
+                         [[["Stuck 22 min: API-12 has not answered · switch the session below", "ownerline red"]], ["Open its window"], 0],
+                         "a finding: the Session line is below it; its window stays, no menu")
+        self.assertEqual(page.js(f"drawn({findings}, 'f6')"), [[["Stuck 22 min: API-12 has not answered", "ownerline red"]], [], 0],
+                         "the moves only under the first")
+        checks = "card({'check:test': Object.assign({}, stuck, {acts: 'stuck', ids: ['check:test']})}, {state: 'telling'})"
+        self.assertEqual(page.js(f"drawn({checks}, 'check:test')"),
+                         [[["Stuck 22 min: API-12 has not answered · switch the session above", "ownerline red"]], [], 0],
+                         "a check: the Session line is above it; a session you opened has no window here")
+        alone = "card({f5: Object.assign({}, stuck, {acts: 'stuck', ids: ['f5']})}, {others: []})"
+        self.assertEqual(page.js(f"drawn({alone}, 'f5')"), [[["Stuck 22 min: API-12 has not answered", "ownerline red"]], ["Open its window"], 0],
+                         "no other session runs: nothing to switch to")
+        self.assertEqual(page.js(f"drawn({findings}, 'f5', false)"), [[["Stuck 22 min: API-12 has not answered", "ownerline red"]], [], 0],
+                         "the phone: the session's name is no menu there")
+        page.js(f"""window.acted = []; window.act = (what, control, body) => {{ acted.push([what, body.do, body.session, body.ids]); }};
+          window.pr = {findings}; window.root = document.createElement('div'); document.body.append(root);
+          root.innerHTML = tellingUi.slot(pr); tellingUi.mount(root, [pr], {{when: () => '15:12', local: true}}); 0""")
+        page.js("(s => { s.value = 's7'; s.dispatchEvent(new Event('change')); })(root.querySelector('[data-dd][data-tell-do=change]')); 0")
+        self.assertEqual(page.js("acted"), [["thread-tell", "switch", "s7", ["f5", "f6"]]],
+                         "the Session line's switch sends the items stuck to the session picked at once, as their menu did")
+        page.js("""acted = []; pr.thread.owners = {f5: {kind: 'sent', who: 'API-12', at: 'x'}}; root.innerHTML = tellingUi.slot(pr);
+          tellingUi.mount(root, [pr], {when: () => '15:12', local: true});
+          (s => { s.value = 's7'; s.dispatchEvent(new Event('change')); })(root.querySelector('[data-dd][data-tell-do=change]')); 0""")
+        self.assertEqual(page.js("acted"), [["thread-tell", "switch", "s7", []]], "nothing stuck: the switch alone")
         self.assertEqual(page.errors(), [])
 
     def test_a_merged_pr_stays_in_violet_with_its_remove_and_its_delete_remote_branch(self):

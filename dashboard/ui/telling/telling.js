@@ -13,7 +13,7 @@
 // Auto-fix on, PR Watch starts one after 10 min with no claim (bin/devstart.py): "Auto-fix: started ABC-123 ▾'s
 // session · fixing f1, f2" with Open terminal, or in amber why it could not; one that took the PR from yours, "PR
 // Watch's own session ▾ fixes this: <why>" (bin/takeover.py). The who row's values: mockups/session-protocol and
-// mockups/card-structure (.mk-who). The page's act, esc and openTerminal; ownerUi's candidates.
+// mockups/card-structure (.mk-who). The page's act, esc and openTerminal; ownerUi's candidates and stuckIds.
 const tellingUi = (() => {
   const {html, render} = htmPreact;
   const STATUS = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
@@ -104,7 +104,8 @@ const tellingUi = (() => {
     return t && t.state === "none" && t.waits ? `<span class="waitnote">A session claims a PR with one command: <code>pr-watch-ctl.sh claim ${
       esc(pr.repo)} ${pr.number}</code>. With Auto-fix on and no claim in 10 min, PR Watch starts one.</span>` : "";
   };
-  const tell = (pr, what, one) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name});
+  const tell = (pr, what, one) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name,
+    ids: what === "switch" ? ownerUi.stuckIds(pr) : []});   // a switch: the items stuck go to it at once
   function mount(root, prs, {when, local}) {            // each card's line, after the cards are drawn
     root.querySelectorAll(".tellline[data-tell]").forEach(el => {
       const pr = prs.find(p => `${p.repo}#${p.number}` === el.dataset.tell);

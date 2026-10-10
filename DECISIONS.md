@@ -690,8 +690,11 @@ shipped is in `CHANGELOG.md`.
   reply (bin/answers.py); only the session told, or the ticket's own, may answer. An item open now (a finding not
   marked, a check still failing), told and not answered any of those ways: one reminder at 10 min (with the PR's
   Auto-fix on, PR Watch's own session takes the PR instead: "Auto-push needs no dev session"); at 20 min it
-  turns red on the card, "Stuck 22 min: API-12 has not answered · nudged at 15:02", with Send to another session
-  (and Open its window for a session PR Watch started), and one notification by the app's rule (bin/answerclock.py).
+  turns red on the card, "Stuck 22 min: API-12 has not answered · nudged at 15:02 · switch the session below" (a
+  check's: "above"; only while another session runs, on the Mac), with Open its window for a session PR Watch
+  started, and one notification by the app's rule (bin/answerclock.py). A stuck item has no session menu of its
+  own: the session's name on the Session line is the one place to switch, and a switch there sends the items stuck
+  to the session picked at once.
   Each item gets its reminder and its notification once per telling; an answer brings none back. The same clock
   runs for the review: your session's question it has not answered. Not mine puts the session's words on its items
   in amber, with a select and "Send f1, f5, f6 there" under the first; nothing more goes to that session. Nobody on
@@ -710,6 +713,8 @@ shipped is in `CHANGELOG.md`.
   none of the card's moves. The page grows by 434 bytes for it: dashboard_bytes raised by that alone.
   Why: the maintainer (2026-10-09), on a PR whose session was told a teammate's comment and acked with no id: the ack
   named two findings fixed an hour before, never the comment, and the card looked stuck; "yes, queue the ack fix".
+  Why one place to switch: trading #195 showed four Send to another session menus beside the Session line's own; the
+  maintainer (2026-10-10): "do we need the send to another session dropdown?", then "yes" to dropping it.
 - **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
   gone to you) or a teammate's comment that waits for a session, and no session on its ticket for 10 min (the rule
   above; its own not seen gone; a session may claim it first, and "Start a new one" on the card ends the wait:
@@ -2547,10 +2552,10 @@ shipped is in `CHANGELOG.md`.
   to type in names its list (`dropdown.list()`); there Enter picks only a row lit with ↓ ↑. A pick sends input,
   change and pick from the control. Every other choice is a box (`dropdown.box()`): a button with the choice in force
   and a drawn chevron, its size set per place (a field, a filter, a card's moves, a finding's mark). A menu
-  (`dropdown.moves()`: a session's name on a card, Send to another session) keeps its words, and each pick acts, the same
-  one again too. A row that is `off` reads muted and is never picked. An open list closes when its control is drawn
-  again, and follows it when the page moves it. A filter fills by `dropdown.filter()` ("All" first, the choice in
-  force kept while it is there). The time fields and the setup page move last. The menu-bar panel's native menu rows
+  (`data-dd-menu`: a session's name on a card) keeps its words, and each pick acts, the same one again too. A row
+  that is `off` reads muted and is never picked. An open list closes when its control is drawn again, and follows it
+  when the page moves it. A filter fills by `dropdown.filter()` ("All" first, the choice in force kept while it is
+  there). The time fields and the setup page move last. The menu-bar panel's native menu rows
   stay: the panel is frozen.
   Why: the maintainer, 2026-10-09, when a rule's author list showed as narrow as its field ("bayv", "Dani"): "how
   about we create a plugin or component whatever for the dropdown ... this way we have more control and don't rely

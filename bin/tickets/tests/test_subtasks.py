@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, claims, order, pick, prs, read, starts, work  # noqa: E402
+from test_flow import FakeFacts  # noqa: E402
 from test_start import REPOS, SITE, FakeActs, refs, row  # noqa: E402
 
 HELD = {"key": "ABC-11", "title": "ABC-11's title", "repo": "api", "why": pick.ONLY, "state": "started",
@@ -85,7 +86,7 @@ class Next(unittest.TestCase):
         return kit
 
     def follow(self, kit, on=None):
-        api.follow(kit, self.state, lambda config: on or {}, self.acts)
+        api.follow(kit, self.state, lambda config: on or {}, self.acts, FakeFacts())
 
     def test_once_its_pr_merged_the_next_in_order_starts_in_a_new_session(self):
         kit = self.kit([pr(201, "MERGED", "abc-11-void")])
@@ -98,6 +99,13 @@ class Next(unittest.TestCase):
         self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
         self.assertEqual(kit.lines[-1], "ABC-12: ABC-11: its PR #201 merged, so PR Watch's session on ABC-1 takes it, "
                                         f"in api ({pick.ONLY})")
+
+    def test_one_my_tickets_plan_put_in_line_says_so_when_it_starts(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], held=dict(HELD, byPlan=["ABC-12", "ABC-13"]))
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["auto"], kept["waiting"], kept["byPlan"]),
+                         ("ABC-12", "plan", ["ABC-13"], ["ABC-13"]))
 
     def test_a_closed_pr_or_a_ticket_that_left_you_lets_the_next_go_too(self):
         kit = self.kit([pr(201, "CLOSED", "abc-11-void")])
@@ -158,8 +166,9 @@ class Next(unittest.TestCase):
             raise OSError("disk full")
         self.acts.close = broken
         self.follow(kit)
-        self.assertEqual(kit.reported[-1][1][:2], ("My tickets", "warning"))
-        self.assertIn("disk full", kit.reported[-1][1][2])
+        [said] = [args for kind, args, _ in kit.reported if kind == "report"]   # the flow's steps after it still ran
+        self.assertEqual(said[:2], ("My tickets", "warning"))
+        self.assertIn("disk full", said[2])
 
 
 if __name__ == "__main__":

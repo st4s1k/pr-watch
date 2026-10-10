@@ -4,11 +4,12 @@ takes, what it gives, the files it owns). Its one Jira write: Build it moves the
 (move.py).
 register(host) reads Jira after each check of the watcher, when due (read.py); routes(host, on, acts) are the tab's
 addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
-(`acts`: start.Acts); follow(host, state_dir, on, acts) is their turn after each check (bin/ticketstart.py hooks
-it): a story's next subtask (subtasks.py); step(), ask() and work() are what PR Watch's own session on a ticket
-reports in its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a
-ticket that left you (left.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is
-on a ticket (who.py)."""
+(`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
+hooks it): a story's next subtask (subtasks.py), then My tickets' flow, Plan, Build and Ready by themselves (flow.py:
+the switches; `facts`: flow.Facts); step(), ask() and work() are what PR Watch's own session on a ticket reports in
+its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left
+you (left.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket
+(who.py)."""
 from __future__ import annotations
 
 import sys
@@ -16,10 +17,9 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (answer as answers, branches, claims, fields, keys, left, own, read, start,  # noqa: E402
-                     stop, subtasks, view, who, work as ticketwork)
+from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, failures,  # noqa: E402
+                     fields, flow, keys, left, own, pick, read, start, stop, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -29,15 +29,19 @@ TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
+Facts = flow.Facts                                     # what My tickets' flow asks the top: working, waits_for
+watched = pick.watched                                 # (config, name) -> the watched repo of that name, or None
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
+BROKE = "My tickets' {step} by itself broke"           # a step of My tickets' flow that broke, there too
 Left = left.Left                                       # before_push() on a ticket that left you: its session stops
 
 
 def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, fresh: bool = False) -> dict:
     """The tab's answer (view.view()): the kept read, or with `fresh` Jira read first when it is due (the tab opened).
     on(config) -> {key: {kind: what}}, who is on each ticket from the dashboard's side (who.py), asked only with a
-    Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep())."""
+    Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep()). While Plan is on, the
+    tickets it starts next say "Queued · 1st" (autoplan.queued())."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.fresh(host, config, state_dir) if fresh else read.kept(state_dir)
@@ -47,7 +51,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
         return view.view(kept, login, {}, host.clock())
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
-    return view.view(kept, login, found, host.clock(), own.lines(state_dir, found))
+    mine = {**autoplan.queued(config, state_dir, kept, found), **own.lines(state_dir, found)}
+    return view.view(kept, login, found, host.clock(), mine)
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
@@ -82,18 +87,30 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES}}
 
 
-def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts) -> None:
+def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, facts: Facts) -> None:
     """After each check of the watcher, with a Jira login: the sessions of PR Watch's that ended (start.sweep()),
     then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits
-    for it (subtasks.py). on, acts: as answer()'s. Never raises: what broke goes to the Errors panel."""
+    for it (subtasks.py). Then My tickets' flow, each step while its switch is on and inside the working hours: Build
+    (autobuild.py), Ready (autoready.py), then Plan (autoplan.py). on, acts: as answer()'s; facts: Facts. Never
+    raises: each step that breaks goes to the Errors panel on its own, and the others still run."""
+    config = dict(host.config(), state_dir=state_dir)
     try:
-        if read.signed(host, dict(host.config(), state_dir=state_dir)):
-            subtasks.follow(host, state_dir, on, acts)
-    except Exception as failure:                          # a full disk, a broken file: the next check tries again
-        host.report(branches.SOURCE, "warning", f"{FOLLOW}: {log.one_line(failure, 200)}",
-                    fix_hint="The next check tries again.", state_dir=state_dir, recovers=True)
+        if not read.signed(host, config):
+            return
+        working = facts.working(config)
+    except Exception as failure:                          # a broken file, the clock: the next check tries again
+        failures.failed(host, state_dir, FOLLOW, failure)
         return
-    host.recovered(branches.SOURCE, FOLLOW, state_dir=state_dir, prefix=True)
+    for what, step in ((FOLLOW, lambda: subtasks.follow(host, state_dir, on, acts)),
+                       (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
+                       (BROKE.format(step="Ready"), lambda: autoready.ready(host, state_dir, on, facts, working)),
+                       (BROKE.format(step="Plan"), lambda: autoplan.plan(host, state_dir, on, acts, working))):
+        try:
+            step()
+        except Exception as failure:                      # a full disk, a broken file: the next check tries again
+            failures.failed(host, state_dir, what, failure)
+            continue
+        failures.worked(host, state_dir, what)
 
 
 def before_push(host: Host, state_dir: str, key: str) -> None:
@@ -145,7 +162,9 @@ def work(state_dir: str, key: str) -> dict:
 
 
 def register(host: Host) -> None:
-    """Reads Jira after each check of the watcher, when due and logged in; then, after a read that worked, looks for
-    the branches on origin that name its tickets."""
+    """Its block of config.json, "tickets" (My tickets' flow: flow.DEFAULTS). Reads Jira after each check of the
+    watcher, when due and logged in; then, after a read that worked, looks for the branches on origin that name its
+    tickets."""
+    host.on("settings", lambda: {flow.BLOCK: dict(flow.DEFAULTS)})
     host.on("check", lambda config, state_dir, at: read.fresh(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: branches.fresh(host, config, state_dir))

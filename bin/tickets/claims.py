@@ -58,6 +58,12 @@ def unclaim(state_dir: str, key: str) -> dict | None:
     return gone
 
 
+def claimed(state_dir: str, key: str, story: str | None = None) -> bool:
+    """True when you claimed the ticket or its story: My tickets' flow does nothing more on it."""
+    found = kept(state_dir)
+    return any(one and one in found for one in (key, story))
+
+
 def hold(state_dir: str, key: str, story: str | None = None) -> None:
     """Raises Claimed when you claimed the ticket or its story: PR Watch's own session stops before its next step."""
     found = kept(state_dir)

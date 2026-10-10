@@ -161,9 +161,11 @@ class TheAppsHost(unittest.TestCase):
             ("POST", "/api/teamcomments/post")],
             "each feature's addresses: the errors feature's, Merged's, the pulse page's visit, the rules' check and "
             "team comments'")
-        self.assertEqual(prwatch.HOST.settings(), {"errors": {"still_failing_minutes": 30},
-                                                   "auto_merge": {"on": False, "method": "squash"}},
-                         "each feature's block of config.json: the errors feature's and Merge's")
+        self.assertEqual(prwatch.HOST.settings(), {
+            "errors": {"still_failing_minutes": 30}, "auto_merge": {"on": False, "method": "squash"},
+            "tickets": {"auto_plan": False, "auto_build": False, "auto_ready": False, "build_max_points": 3,
+                        "at_once": 1}},
+            "each feature's block of config.json: the errors feature's, Merge's and My tickets' flow")
         self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
         self.assertIs(github.KEPT, prwatch.kept_answers)
         self.assertIs(prwatch.gh_run, github.gh_run, "one place starts gh")

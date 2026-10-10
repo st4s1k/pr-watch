@@ -54,7 +54,8 @@ hover says what its switch does.
 - **Ready** marks the draft PR ready for review once its private review leaves nothing open and the tests ran.
 
 Settings › [Tickets](../configuration/tickets/README.md) holds the points Build takes and how many sessions work at
-once (1 to 4, default 1).
+once (1 to 4, default 1). Its **Your instructions** add your own rules on top of PR Watch's skill: a file on your Mac,
+an installed skill, or text, for every repo or one repo.
 
 ## Every part
 

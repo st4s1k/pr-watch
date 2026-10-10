@@ -23,7 +23,7 @@ import background  # noqa: E402
 import devhands  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketstart  # noqa: E402
-from tickets import plan, starts, work  # noqa: E402
+from tickets import extraprompt, instructions, plan, starts, work  # noqa: E402
 
 T0 = datetime(2026, 10, 9, 9, 0, tzinfo=timezone.utc)
 HELD = {"key": "ABC-11", "title": "Void the bets", "repo": "api", "why": "from the parent's PRs", "state": "starting",
@@ -140,6 +140,26 @@ class Run(unittest.TestCase):
         self.assertEqual((hands.launched, self.log()), ([], []))
         self.hold(dict(HELD, repo="gone"))
         self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, FakeHands()), (False, "gone is no longer watched"))
+
+    def test_your_instructions_for_its_repo_are_written_to_its_folder_and_its_first_prompt_names_them(self):
+        instructions.add(self.config["state_dir"], {"kind": "text", "where": "api", "value": "Money in cents."}, ["api"])
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        page = os.path.join(work.folder(self.config["state_dir"], "ABC-11"), extraprompt.FILE)
+        self.assertIn(extraprompt.LINE.format(skill="pr-implement", path=page), hands.launched[0]["text"])
+        with open(page) as written:
+            self.assertIn("Money in cents.", written.read(), "the text itself: never on tmux's command line")
+
+    def test_a_rules_file_that_is_gone_stops_the_start_before_its_worktree(self):
+        rules = os.path.join(self.tmp, "coding-rules.md")
+        files.write_text(rules, "Name tests after the rule.\n")
+        instructions.add(self.config["state_dir"], {"kind": "file", "where": "", "value": rules}, ["api"])
+        os.remove(rules)
+        hands = FakeHands(fail="worktree", why="its worktree was made")
+        self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands),
+                         (False, f"your rules file is gone: {rules}"))
+        self.assertEqual((self.kept()["state"], self.kept()["error"], hands.launched),
+                         ("failed", f"your rules file is gone: {rules}", []), "its row says which, with Start")
 
     def test_only_a_start_that_is_claimed(self):
         self.hold(dict(HELD, state="started"))

@@ -45,7 +45,7 @@ def press(config, repo_name, number, do, session, name=None):
 
 
 def told_again(config, repo_name, number):
-    """Tell it again: each item its session owes an answer starts its clock over (bin/answerclock.py), so the time it
+    """Tell again: each item its session owes an answer starts its clock over (bin/answerclock.py), so the time it
     was stopped never counts."""
     owed = thread.owed(thread.of(config["state_dir"], repo_name, number))
     thread.told(config["state_dir"], repo_name, number, list(owed), prwatch.clock())
@@ -59,14 +59,14 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     said "not mine" (state "not mine": nothing goes to it, the card asks where the items go). sessions: the ticket's
     that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's story, None when it names none (one
     session per PR); ended: {name, at} while the ticket's own is gone, then none of `sessions` is told and the line
-    asks which one is next (Tell another session: `also`, then `rest`). state: "off" (the PR's Auto-fix off: nothing by
-    itself), "none" (no session on the ticket: "No session has claimed #N", `waits` open findings wait for one, none
+    asks which one is next (the name's menu: `also`, then `rest`). state: "off" (the PR's Auto-fix off: nothing by
+    itself), "none" (no session on the ticket: "N findings wait for a session ▾", `waits` open findings wait for one, none
     gone to you), "telling", "stopped" (Stop telling; also with Auto-fix off: a Send is refused too), "no messaging"
     (a Claude Code without it: the hook tells it at its next prompt), "not mine", "ended". also: the ticket's other
     sessions, which get nothing, each with its latest request for its hover (asked); others: your sessions in the repo
     on another branch (devsession.elsewhere()); rest: the rest of your running sessions, the most recent first
     (devsession.besides()), the same shape as also, no key when there are none. The card's selects offer also,
-    others, then rest (Tell another session on every line drawn, also Auto-fix's starting line, which "none" becomes:
+    others, then rest (the session's name's menu on every line drawn, also Auto-fix's starting line, which "none" becomes:
     bin/devstart.py; Send to another session, Give #N to it)."""
     tell, auto = devtell.of(config, repo_name, number), myprs.auto_fix_on(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",

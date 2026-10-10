@@ -126,7 +126,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(devsession.asked("id-none"), "")
 
     def test_the_latest_request_is_read_again_only_when_the_log_changed(self):
-        """Tell another session lists every session of yours on every card: an unchanged log is read once."""
+        """The session's name's menu lists every session of yours on every card: an unchanged log is read once."""
         logs = os.path.join(self.tmp, "claude", "projects", "work-api")
         os.makedirs(logs)
         path = os.path.join(logs, "id-API-12.jsonl")
@@ -271,7 +271,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(devsession.elsewhere(self.config, "api", "", [session("API-12")], self.look), [],
                          "no branch known: nobody is on another one")
         self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2)["others"], others,
-                         "a session on the branch is told: the others are what Tell another session offers")
+                         "a session on the branch is told: the others are what the name's menu offers")
         myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, [], others, 2),
                          {"state": "off", "number": 199, "branch": BRANCH, "ticket": None},
@@ -331,7 +331,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
         myprs.put_auto_fix(self.config, "api", 199, False, "test")
         self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped",
-                         "Auto-fix off: still stopped, so its line offers Tell it again")
+                         "Auto-fix off: still stopped, so its line offers Tell again")
         self.assertEqual(tellcard.press(self.config, "api", 199, "again", "id-API-12", "API-12"),
                          (True, "Telling API-12 again: Auto-fix is off for this PR, so Send to my session tells it"),
                          "with Auto-fix off no findings go by themselves")

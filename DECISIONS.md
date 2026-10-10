@@ -617,10 +617,10 @@ shipped is in `CHANGELOG.md`.
   first prompt; no telling line, but a note next to the PR's Auto-fix, in place of what starts the next review: "The
   finding waits for a session on <branch>; the first one you open there gets it." ("The 2 findings wait"), then the
   sessions in the repo's clones on other branches, each with its branch ("Other sessions in api: API-7 on main").
-  A Claude Code without session messaging: the hook's way, as before. "Stop telling <name>" per PR, said to it; "Tell
-  <name> again" sends the open findings once more (also after a message held or not delivered). After a stop nothing
-  about the PR goes to that session, by itself or by a press, also with Auto-fix off, until you pick it again (Tell it
-  again, or Tell another session… back to it); a Send press then asks which session (the maintainer, 2026-10-08: "yes", on
+  A Claude Code without session messaging: the hook's way, as before. "Stop telling" per PR, the last row of the
+  session's name menu, said to it; "Tell again" there sends the open findings once more (also after a message held or
+  not delivered). After a stop nothing about the PR goes to that session, by itself or by a press, also with Auto-fix
+  off, until you pick it again (Tell again, or picked back in the name's menu); a Send press then asks which session (the maintainer, 2026-10-08: "yes", on
   a stop that a Send and the review's answer went past). Each message is built
   from fixed templates (bin/devtell.py) and sent by one short `claude -p` run whose list is SendMessage and
   ListAgents, in the state folder, within 2 min; a message Claude Code holds for an approval is said on the box with
@@ -642,8 +642,8 @@ shipped is in `CHANGELOG.md`.
   per key (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. A session
   claims it with `pr-watch-ctl.sh claim <repo> <pr>` (`unclaim` lets it go): the session is the one that runs the
   command, found by its process (the nearest ancestor with `~/.claude/sessions/<pid>.json`, then the newest file of
-  that session id: bin/caller.py), never by folder, branch or name. A claim, or your pick on the card (Change
-  session, Give #N to it), ties the ticket to it for all its PRs (bin/ticketsession.py). Until then PR Watch picks
+  that session id: bin/caller.py), never by folder, branch or name. A claim, or your pick on the card (the
+  session's name's menu, Give #N to it), ties the ticket to it for all its PRs (bin/ticketsession.py). Until then PR Watch picks
   the first of your sessions that works on the ticket (on the PR's branch, on a branch of the ticket, or with its key
   in its name) and tells it, but only proposes: the card says "API-12 · picked by PR Watch", and a claim beats it.
   A pick never replaces a claim; neither does a session's claim while a session Auto-fix started has the ticket ("it
@@ -656,10 +656,12 @@ shipped is in `CHANGELOG.md`.
   Auto-fix names the session it starts with the label. The card's row: "API-12 is on it" (claimed by it, or given on
   a card, and its last message reached it: "Claimed #199 at 14:52" in its hover; one that did not reach it says
   "API-12 · claimed #199 at 14:52 · not delivered"; "API-12 · picked by PR Watch" while PR Watch only proposes), the
-  session's last request in its name's hover, Tell another session… at its right, on every line (a select of all your running sessions, never one
-  PR Watch started or a headless run: the ticket's others first, then the repo's, then the rest, the most recent
-  first; with none, "No other Claude session of yours runs"; Stop telling or Tell again at its end); another one on
-  the ticket gets "API-7 is on this ticket too: it gets nothing". When it
+  session's last request in its name's hover. The session's name is its own menu, on every line ("API-12 ▾ is on
+  it", "Auto-fix: started ABC-123 ▾'s session", "a session ▾" while nobody is told: "2 findings wait for a session
+  ▾"): "Switch to:" and all your running sessions, never one PR Watch started or a headless run (the ticket's others
+  first, then the repo's, then the rest, the most recent first; with none, "No other Claude session of yours runs"),
+  then Stop telling or Tell again last; Open terminal stays a link beside it. Another one on the ticket gets "API-7
+  is on this ticket too: it gets nothing". When it
   ends, PR Watch says so once (actions.log) and every card of the ticket asks which is next, telling nobody
   meanwhile (with the PR's Auto-fix on, PR Watch's own session takes it 10 min later: "Auto-push needs no dev
   session"); one that comes back is the ticket's again. Stop telling and Auto-fix stay per PR.
@@ -672,7 +674,9 @@ shipped is in `CHANGELOG.md`.
   All your sessions in the select: a PR was tied to a session that said it was not its PR, and the one doing it was
   on no branch of the ticket, so the card had no way to pick it; the maintainer (2026-10-08): "there's no tell
   another session", then "yes" to it on every line, listing all your running sessions. The page grows by about
-  0.8 KB for it: dashboard_bytes raised.
+  0.8 KB for it: dashboard_bytes raised. The name as the menu: the maintainer (2026-10-10), "can we rename the
+  session dropdown for a better fitting name?", then "y" to the session's name being the dropdown, in place of Tell
+  another session… and the Stop telling link.
   Named for another story: a PR's findings went to the session named with another story's label, the first on
   its branch; the maintainer (2026-10-07): "isn't this <its own label>?", then "ok" to the fix.
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
@@ -691,7 +695,7 @@ shipped is in `CHANGELOG.md`.
   Each item gets its reminder and its notification once per telling; an answer brings none back. The same clock
   runs for the review: your session's question it has not answered. Not mine puts the session's words on its items
   in amber, with a select and "Send f1, f5, f6 there" under the first; nothing more goes to that session. Nobody on
-  the ticket: "No session has claimed #90", each open item "Waits for a session", a select, "Give #90 to it" and
+  the ticket: "2 findings wait for a session ▾", each open item "Waits for a session", a select, "Give #90 to it" and
   "Start a new one" (only then) under the first, and a note with the claim command. Under every open finding and failing check
   its owner (bin/owners.py): "Sent to API-12 at 14:52", "API-12 is on it · 3 min", "Waits for a session". A reply
   names the session that ran the command, never the one told. Values from the mockup's CSS (ui/owner/,
@@ -846,7 +850,7 @@ shipped is in `CHANGELOG.md`.
   teammate's comment alone starts it too. The session it starts has the ticket from its launch, and nothing is told
   until it is first seen running. On every PR of the ticket, the failing checks and comments yours was told go to it
   again. Your session's later claim, ack, not-mine, reply or word on a comment is refused: "api #199 is taken: PR
-  Watch's own session fixes it now …". Tell another session on the card gives it back. A session PR Watch started is
+  Watch's own session fixes it now …". Picking it in the card's session name menu gives it back. A session PR Watch started is
   never taken from, and one that ended is not started again by itself. The card: "PR Watch's own session fixes this:
   no session of yours answered in 10 min" (or "API-12 ended"). The page grows by 343 bytes for it (the line's words,
   a gallery state): dashboard_bytes raised by that.
@@ -1228,8 +1232,8 @@ shipped is in `CHANGELOG.md`.
   10 px in from the band); one muted sentence first, what it waits for and on whom, then its checks ("2 open findings
   wait for API-12. Checks green.", `ui/minesay/`), the only line in the card under it; then its parts, each name in a
   muted left column on its first line, split by space (`ui/mineparts/`): Branch (behind, conflicts, one commit),
-  Open N (each finding: severity and where, what, its owner, a blue › with words), Session ("API-12 is on it",
-  Tell another session…), Checks (the check's name is its Details link; all green: "all 9 checks passed"), Merge
+  Open N (each finding: severity and where, what, its owner, a blue › with words), Session ("API-12 ▾ is on it",
+  the name its menu), Checks (the check's name is its Details link; all green: "all 9 checks passed"), Merge
   (while it is on), Review (summary, criteria, then one line: the steps fold with the review's facts on it, no
   status line); the buttons last. Every fold a blue › with words. Below 560 px each name is a heading above its
   part. The review's stages show only while it runs, as Reviewing now's bar.
@@ -2543,7 +2547,7 @@ shipped is in `CHANGELOG.md`.
   to type in names its list (`dropdown.list()`); there Enter picks only a row lit with ↓ ↑. A pick sends input,
   change and pick from the control. Every other choice is a box (`dropdown.box()`): a button with the choice in force
   and a drawn chevron, its size set per place (a field, a filter, a card's moves, a finding's mark). A menu
-  (`dropdown.moves()`: Tell another session…, Send to another session) keeps its words, and each pick acts, the same
+  (`dropdown.moves()`: a session's name on a card, Send to another session) keeps its words, and each pick acts, the same
   one again too. A row that is `off` reads muted and is never picked. An open list closes when its control is drawn
   again, and follows it when the page moves it. A filter fills by `dropdown.filter()` ("All" first, the choice in
   force kept while it is there). The time fields and the setup page move last. The menu-bar panel's native menu rows

@@ -58,7 +58,7 @@ row, its name after its switch; every phone keeps the row.
 - The parts, each only when it has something to say:
   - **Branch**: behind main or in conflict, in red, with **Copy as prompt**; more than one commit; what a rebase did.
   - **Open 2**: each open finding, and your teammates' open comments under **From reviewers**.
-  - **Session**: the session that works on it (*"API-12 is on it"* with **Tell another session…**), what Auto-fix
+  - **Session**: the session that works on it (*"**API-12 ▾** is on it"*: its name is a menu), what Auto-fix
     sent (*"sent to API-12 at 12:41"*) and pushed (*"pushed 4a1b2c3 · fixes f1, f3"*).
   - **Checks**: the failing checks and the required ones that run, or *"all 9 checks passed"*.
   - **Merge**: what Merge waits for, while Merge is on.
@@ -240,12 +240,13 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
   name. One row on the card, under the review's steps, says *"API-12 · picked by PR Watch"*, the session's latest
   request in its name's hover. Another session on the ticket gets nothing, and the card says so in amber: *"API-7 is
-  on this ticket too: it gets nothing"*. **Tell another session…**, a list at the row's right and on every telling line,
-  lists all your running Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
+  on this ticket too: it gets nothing"*. The session's name is its own menu, on every telling line (**API-12 ▾**,
+  **ABC-123 ▾**'s session, or **a session ▾** while nobody is told). Under **Switch to:** it lists all your running
+  Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
   the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
   can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
-  PR of the ticket from now on (*"API-12 is on it"*, *"Given #199 at 14:52"* in its hover), and its end has **Stop telling API-12** (or **Tell API-12
-  again**). When the ticket's session
+  PR of the ticket from now on (*"API-12 is on it"*, *"Given #199 at 14:52"* in its hover). The menu's last row is
+  **Stop telling** (or **Tell again** once stopped). When the ticket's session
   ends, PR Watch says so once (in actions.log) and the card asks which one is next; nothing is told meanwhile, and
   one that comes back is the ticket's again.
 - **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
@@ -265,7 +266,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.
-- **Nobody claimed it.** The row says *"No session has claimed #199"*, each open finding *"Waits for a session"*,
+- **Nobody claimed it.** The row says *"2 findings wait for a session ▾"*, each open finding *"Waits for a session"*,
   and under the first one a list of your sessions, **Give #199 to it** and **Start a new one**. The note in **Session** gives
   the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
   story's label (`UPL-018 · Auto-fix`), else its key. It follows PR Watch's own fix skill, `pr-fix`, never your own
@@ -279,7 +280,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   The row says *"PR Watch's own session fixes this: no session of yours answered in 10 min"* (or *"API-12 ended"*),
   with **Open terminal**. It gets what yours was told and has not answered: findings, failing checks and teammates'
   comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken;
-  **Tell another session** on the card gives it back. A session PR Watch started is never taken from, and one that
+  picking it in the session's name menu on the card gives it back. A session PR Watch started is never taken from, and one that
   ended is not started again by itself.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,
@@ -289,7 +290,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - A reply on the card names the session that ran the reply command, never the one PR Watch told.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
-  session did not take within 2 min says *"not delivered"*, with **Tell API-12 again**; **Copy as prompt** stays.
+  session did not take within 2 min says *"not delivered"*, with **Tell again** in its name's menu; **Copy as prompt** stays.
 - At a prompt, with the PR's **Auto-fix** on and **Show waiting PRs when you start Claude** on (Settings → Claude
   Code: one hook in `~/.claude/settings.json`), a session on that branch not told yet hears the open findings once
   per review, with the command that answers them, when it is the ticket's session or the ticket has none yet (then

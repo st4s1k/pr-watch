@@ -1376,7 +1376,7 @@ class Components(unittest.TestCase):
         self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "not reached"})})[1],
                          "waits for you to pick another session", "its session is gone: nobody has the items")
         self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "not delivered"})})[1],
-                         "waits for you", "not delivered: Tell it again is yours")
+                         "waits for you", "not delivered: Tell again is yours")
         self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "held"})})[1],
                          "waits for your approval in API-12")
         self.assertEqual(say({"review": two})[0], "2 open findings wait for you.", "nothing told: you")
@@ -2246,13 +2246,14 @@ class Components(unittest.TestCase):
                          ["C", "B"], "a check that came, then one that went")
         self.assertEqual(page.errors(), [])
 
-    def test_the_telling_row_says_who_is_on_it_and_changes_only_through_tell_another_session(self):
+    def test_the_telling_row_says_who_is_on_it_and_changes_only_through_its_name(self):
         """One dev session per ticket, and a session claims its PR: the card says who is told in one row, "is on it"
         when it claimed the PR or you gave it on a card (how and when in its hover), "picked by PR Watch" when PR Watch
         only proposes it, its last request in its name's hover, and the others on the ticket in amber, never a
-        choice; only Tell another session…, a menu (ui/dropdown/), picks another or stops telling (the maintainer, on two round
-        buttons that changed who got the findings with one click: "this is error prone"; then "ok" to the mockups
-        mockups/session-protocol and mockups/card-structure). Nobody on it: "No session has claimed #74"."""
+        choice (the maintainer, on two round buttons that changed who got the findings with one click: "this is error
+        prone"). The session's name is its own menu (ui/dropdown/; the maintainer, 2026-10-10: "y" to the name being
+        the dropdown): "Switch to:", the ticket's other sessions, then Stop telling. Nobody on it: "2 findings wait
+        for a session ▾"."""
         page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.told = []; window.tl = document.createElement('div'); tl.className = 'tellline'; document.body.append(tl);
           window.tellAs = more => tellingUi.draw(tl, {when: () => '00:22', local: true,
@@ -2264,19 +2265,21 @@ class Components(unittest.TestCase):
           tellAs({}); 0""")
         self.assertEqual(page.js("[tl.querySelector('.tellwho > span').textContent, tl.querySelector('.tellwho .m').title]"),
                          ["API-12 is on it", "Claimed #74 at 00:22"], "card-structure.png's words; how and when in the hover")
-        self.assertEqual(page.js("tl.querySelector('.tname').title"), 'Last asked: "fix the retry"')
+        select = "tl.querySelector('[data-dd][data-tell-do=change]')"
+        self.assertEqual(page.js(f"[{select}.textContent, {select}.title, {select}.parentElement.tagName]"),
+                         ["API-12", 'Last asked: "fix the retry"', "B"], "the name itself is the menu, bold, its hover kept")
         self.assertEqual(page.js("tl.querySelector('.tellalso').textContent"), "API-7 is on this ticket too: it gets nothing")
-        self.assertEqual(page.js("tl.querySelectorAll('input, [role=radio], [role=radiogroup], [role=menu]').length"), 0,
-                         "no choice on the card but the menu")
+        self.assertEqual(page.js("tl.querySelectorAll('input, [role=radio], [role=radiogroup], [role=menu], .linkbtn').length"), 0,
+                         "no choice on the card but the name's menu: no Stop telling button")
+        self.assertNotIn("Tell another session", page.js("tl.textContent"))
         page.js("[...tl.querySelectorAll('*')].filter(e => !e.closest('[data-dd]')).forEach(e => e.click()); 0")
         self.assertEqual(page.js("told"), [], "a click on the row changes nothing")
-        select = "tl.querySelector('[data-dd][data-tell-do=change]')"
-        self.assertEqual(page.js(f"[{select}.textContent, dropdown.choices({select}).map(o => [o.value, o.label])]"),
-                         ["Tell another session…", [["s2", "API-7"], ["do:stop", "Stop telling"]]],
-                         "its words; the ticket's other sessions, then Stop telling")
+        self.assertEqual(page.js(f"dropdown.choices({select}).map(o => [o.value, o.label, !!o.off])"),
+                         [["", "Switch to:", True], ["s2", "API-7", False], ["do:stop", "Stop telling", False]],
+                         "Switch to:, the ticket's other sessions, then Stop telling last")
         page.js(f"(s => {{ s.value = 's2'; s.dispatchEvent(new Event('change')); }})({select}); 0")
-        self.assertEqual(page.js(f"[told, {select}.value, {select}.textContent]"), [[["switch", "s2"]], "", "Tell another session…"],
-                         "a pick, and the menu is back")
+        self.assertEqual(page.js(f"[told, {select}.value, {select}.textContent]"), [[["switch", "s2"]], "", "API-12"],
+                         "a pick, and the name is back")
         page.js(f"(s => {{ s.value = 'do:stop'; s.dispatchEvent(new Event('change')); }})({select}); 0")
         self.assertEqual(page.js("told[1]"), ["stop", "s1"])
         page.js("tellAs({claimed: null}); 0")
@@ -2285,14 +2288,22 @@ class Components(unittest.TestCase):
         page.js("tellAs({claimed: {by: 'card', at: 'x'}}); 0")
         self.assertEqual(page.js("[tl.querySelector('.tellwho > span').textContent, tl.querySelector('.tellwho .m').title]"),
                          ["API-12 is on it", "Given #74 at 00:22"])
+        page.js("tellAs({state: 'stopped'}); 0")
+        self.assertEqual(page.js(f"[{select}.textContent, dropdown.choices({select}).map(o => o.label).slice(-1)[0]]"),
+                         ["API-12", "Tell again"], "stopped: Tell again last, in place of Stop telling")
         page.js("tellAs({state: 'none', name: null, session: null, also: [], waits: 2}); 0")
-        self.assertEqual(page.js("[tl.querySelector('.tellwho').textContent, tl.querySelectorAll('[data-dd]').length]"),
-                         ["No session has claimed #74", 0], "its moves sit under the first finding (ui/owner/)")
+        self.assertEqual(page.js(f"[tl.querySelector('.tellwho').textContent, {select}.textContent]"),
+                         ["2 findings wait for a session", "a session"], "nobody told: a session ▾ in the name's place")
+        page.js("tellAs({state: 'none', name: null, session: null, also: [], waits: 1}); 0")
+        self.assertEqual(page.js("tl.querySelector('.tellwho').textContent"), "1 finding waits for a session")
+        page.js("tellAs({state: 'none', name: null, session: null, also: [], waits: 0}); 0")
+        self.assertEqual(page.js(f"[tl.querySelector('.tellwho').textContent, {select}.getAttribute('aria-label')]"),
+                         ["#74 waits for a session", "The session every PR of ABC-123 tells: nobody yet"])
 
     def test_a_message_that_did_not_reach_its_session_says_so_in_plain_words(self):
         """#74's card (2026-10-08) printed Claude Code's refusal word for word, the session id and a folder path in it.
         A message that did not reach its session says "<the name it was told under> no longer runs, so it was not
-        told"; the reason goes to its hover, and Tell another session offers Tell it again or another session."""
+        told"; the reason goes to its hover, and the name's menu offers Tell again or another session."""
         page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.tl = document.createElement('div'); tl.className = 'tellline'; document.body.append(tl);
           tellingUi.draw(tl, {when: () => '00:22', local: true, onTell: () => {}, tell: {state: 'telling', number: 74,
@@ -2313,11 +2324,12 @@ class Components(unittest.TestCase):
                       "held: it waits for your approval there, Stop telling still stops it")
         self.assertEqual(page.errors(), [])
 
-    def test_tell_another_session_shows_on_every_telling_line_and_lists_all_your_sessions(self):
+    def test_the_session_name_is_a_menu_on_every_telling_line_and_lists_all_your_sessions(self):
         """The maintainer (2026-10-08), on a card whose ⋯ had only Open terminal and End session, its PR tied to a
-        session that was not on it: "there's no tell another session". Tell another session is on every line, also with
-        nobody else on the ticket or nobody told; it lists the ticket's other sessions, the repo's, then the rest of
-        yours."""
+        session that was not on it: "there's no tell another session"; then (2026-10-10) "y" to the session's name
+        being the dropdown. Every line's session name is its menu, also with nobody else on the ticket or nobody told
+        ("a session"); it lists the ticket's other sessions, the repo's, then the rest of yours, then Stop telling or
+        Tell again. The lines in words keep only Open terminal beside it."""
         page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.told = []; window.tl = document.createElement('div'); tl.className = 'tellline'; document.body.append(tl);
           window.drawn = (state, more) => tellingUi.draw(tl, {when: () => '00:22', local: true,
@@ -2325,17 +2337,33 @@ class Components(unittest.TestCase):
             tell: Object.assign({state, number: 90, branch: 'feature/ABC-123', ticket: 'ABC-123', name: 'API-12',
               session: 's1', busy: true, asked: 'fix the retry', told: null, also: [], rest: [], claimed: null}, more)}); 0""")
         select = "tl.querySelector('[data-dd][data-tell-do=change]')"
-        for state, more in (("telling", {}), ("off", {}), ("stopped", {}), ("no messaging", {}),
-                            ("not mine", {"refused": {"name": "API-12", "at": "x", "why": "not mine"}}),
-                            ("ended", {"ended": {"name": "API-12", "at": "x"}}), ("starting", {}),
-                            ("started", {"ids": ["f1"]}), ("start failed", {"why": "no clone"})):
-            page.js(f"drawn({json.dumps(state)}, {json.dumps(more)}); 0")
-            self.assertEqual(page.js("tl.querySelectorAll('[data-dd][data-tell-do=change]').length"), 1, state)
+        for state, more, name in (("telling", {}, "API-12"), ("off", {}, "API-12"), ("stopped", {}, "API-12"),
+                                  ("no messaging", {}, "API-12"),
+                                  ("not mine", {"refused": {"name": "API-12", "at": "x", "why": "not mine"}}, "API-12"),
+                                  ("ended", {"ended": {"name": "API-12", "at": "x"}}, "a session"),
+                                  ("starting", {}, "ABC-123"), ("started", {"ids": ["f1"]}, "ABC-123"),
+                                  ("started", {"ids": ["f1"], "because": "no answer in 10 min"}, "PR Watch's own session"),
+                                  ("start failed", {"why": "no clone"}, "ABC-123"),
+                                  ("started", {"ticket": None}, "this PR's session")):
+            with self.subTest(state=state, name=name):
+                page.js(f"drawn({json.dumps(state)}, {json.dumps(more)}); 0")
+                self.assertEqual(page.js(f"[tl.querySelectorAll('[data-dd][data-tell-do=change]').length, {select}.textContent,"
+                                         " /Tell another session|Stop telling|again/.test(tl.textContent)]"), [1, name, False])
+        page.js("drawn('started', {ids: ['f1', 'f2']}); 0")
+        self.assertEqual(page.js("[tl.querySelector('.tellwords').textContent, [...tl.querySelectorAll('.linkbtn')].map(b => b.textContent)]"),
+                         ["Auto-fix: started ABC-123's session · fixing f1, f2·Open terminal", ["Open terminal"]],
+                         "the ticket's key is the menu; Open terminal stays a link beside it")
+        self.assertEqual(page.js(f"dropdown.choices({select}).map(o => o.label)"),
+                         ["No other Claude session of yours runs", "Stop telling"], "Stop telling moved into the menu")
+        page.js("drawn('off', {told: {at: 'x', what: 'f1', status: 'failed', notice: 'the messenger did not start'}}); 0")
+        self.assertEqual(page.js(f"[{select}.textContent, dropdown.choices({select}).map(o => o.label).slice(-1)[0], "
+                                 "tl.querySelectorAll('.linkbtn').length]"), ["API-12", "Tell again", 0],
+                         "its last message did not go: Tell again in the menu, no button")
         page.js("""drawn('telling', {rest: [{session: 's9', name: 'WEB-3', busy: false, since: null, asked: 'tidy the login'},
             {session: 's8', name: 'API-9', busy: true, since: null, asked: ''}]}); 0""")
         self.assertEqual(page.js("tl.querySelectorAll('.tellalso').length"), 0, "nobody else on the ticket: no amber line")
         self.assertEqual(page.js(f"dropdown.choices({select}).map(o => [o.value, o.label, o.title || ''])"),
-                         [["s9", "WEB-3", 'Last asked: "tidy the login"'], ["s8", "API-9", ""],
+                         [["", "Switch to:", ""], ["s9", "WEB-3", 'Last asked: "tidy the login"'], ["s8", "API-9", ""],
                           ["do:stop", "Stop telling", ""]], "a session of another ticket and folder")
         page.js(f"(s => {{ s.value = 's9'; s.dispatchEvent(new Event('change')); }})({select}); 0")
         self.assertEqual(page.js(f"[told, {select}.value]"), [[["switch", "s9"]], ""],
@@ -2347,30 +2375,33 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"dropdown.choices({select}).map(o => o.value).filter(v => v && !v.startsWith('do:'))"),
                          ["s2", "s5", "s9"], "the ticket's first, then the repo's, then the rest, each once")
         page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}}); 0")
-        self.assertIn("you open one on ABC-123 and pick it here", page.js("tl.querySelector('.tellwords').textContent"))
+        self.assertEqual(page.js("tl.querySelector('.tellwords').textContent"),
+                         "API-12, the session on ABC-123, ended: nothing is told until you open one on ABC-123, then you "
+                         "pick a session")
         self.assertEqual(page.js(f"dropdown.choices({select}).map(o => [o.label, !!o.off])"),
                          [["No other Claude session of yours runs", True]], "a row to read, not to pick")
         page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, rest: [{session: 's9', name: 'WEB-3', busy: false}]}); 0")
-        self.assertIn("until you pick the next one", page.js("tl.querySelector('.tellwords').textContent"),
-                      "one of another ticket counts as one to pick")
+        self.assertEqual(page.js("tl.querySelector('.tellwords').textContent"),
+                         "API-12, the session on ABC-123, ended: nothing is told until you pick a session",
+                         "one of another ticket counts as one to pick")
         draws = page.js("tellingUi.draw(tl, {when: () => '', local: false, tell: {state: 'telling', number: 91, "
                         "name: 'API-12', session: 's1', also: [], rest: [{session: 's9', name: 'WEB-3'}]}}); "
-                        "tl.querySelectorAll('[data-dd]').length")
-        self.assertEqual(draws, 0, "the phone: no menu")
+                        "[tl.querySelectorAll('[data-dd]').length, tl.querySelector('.tellwho > span').textContent]")
+        self.assertEqual(draws, [0, "API-12 · picked by PR Watch"], "the phone: the name alone, no menu")
         self.assertEqual(page.errors(), [])
 
     def test_every_box_and_menu_opens_our_own_list(self):
         """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
         have more control and don't rely on macos", then "one dropdown of our own replaces all 11". A finding's mark, a
-        teammate's comment's mark, the card's moves (a box of the sessions, Send to another session) and Model per review
-        are boxes or menus of ours (ui/dropdown/), none the system's: a click opens our list with every choice, a box's
+        teammate's comment's mark, the card's moves (a box of the sessions, Send to another session), the session's name
+        on the telling row and Model per review are boxes or menus of ours (ui/dropdown/), none the system's: a click opens our list with every choice, a box's
         choice in force lit; a pick shows on a box, a menu keeps its words, a row that is off is never picked."""
         every = ("[...document.querySelectorAll('.gstate [data-dd]')].map(b => { b.click();"
                  " const rows = [...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent),"
                  " lit = document.querySelector('#ddList .at'), now = document.querySelector('#ddList .now'); dropOpen.close();"
                  " return [b.getAttribute('aria-label'), JSON.stringify(rows) === JSON.stringify(dropdown.choices(b).map(c => c.label)),"
                  " dropdown.menu(b) ? !now : !!now && now === lit]; })")
-        for part in ("owner", "teamcomments", "reviewmodels", "dropdown"):
+        for part in ("owner", "teamcomments", "reviewmodels", "telling", "dropdown"):   # the dropdown gallery last: used below
             with self.subTest(part=part):
                 page = self.page(f"/gallery?only={part}", "document.querySelectorAll('.gstate').length > 0")
                 self.assertEqual(page.js("document.querySelectorAll('select, datalist, [list]').length"), 0, "none of the system's")

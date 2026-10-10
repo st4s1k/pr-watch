@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session's name on a My PRs card is its own menu
+- **Changed** On a My PRs card, the session's name is now the menu that switches it: "API-12 ▾ is on it".
+  The same goes for "Auto-fix: started ABC-123 ▾'s session".
+- **Changed** The menu starts with "Switch to:" and your running sessions, the ticket's first.
+  Its last row is **Stop telling**, or **Tell again** once you stopped it.
+- **Changed** With nobody told, the row says "2 findings wait for a session ▾". **Open terminal** stays a link beside it.
+- **Changed** The **Tell another session…** menu and the **Stop telling** link are gone. Their messages now point at the name's menu.
+
 ## v1.151.0 · 2026-10-10
 
 ### Start in my session: your own Claude session on a ticket, from its row

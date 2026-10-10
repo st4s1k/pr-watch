@@ -14,7 +14,7 @@ const mineSay = (() => {
     const tail = `-${repo}`;
     return name && repo && name.endsWith(tail) && name.length > tail.length ? name.slice(0, -tail.length) : name || "your session";
   };
-  const UNTOLD = {"not reached": "you to pick another session"};   // its last message did not reach it: Tell it again
+  const UNTOLD = {"not reached": "you to pick another session"};   // its last message did not reach it: Tell again
   const WHO = {                                         // the session told (bin/devtell.py's state): who the items wait for
     telling: (t, repo) => tellingUi.untold(t) ? UNTOLD[t.told.status] || "you"
       : t.told && t.told.status === "held" ? `your approval in ${short(t.name, repo)}` : short(t.name, repo),

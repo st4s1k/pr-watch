@@ -1987,6 +1987,25 @@ shipped is in `CHANGELOG.md`.
   `dashboard_bytes` raised by that.
   Why: specs/mytickets.md (part 2, "The card" and "Asking you, on the page"): "the card's answer box sends your
   answer to the session through the messenger … It works from the phone; Open terminal stays for the Mac".
+- **My tickets' flow: Plan, Build and Ready run by themselves, each while its switch is on; all off by default.**
+  config.json's block `tickets` (`bin/tickets/flow.py`). Each runs after each check, inside the working hours only.
+  Plan (`auto_plan`) starts PR Watch's session, as Start does, on each To Do ticket of your active sprints that nobody
+  is on and nothing open blocks. It goes in the rows' order: the sprint that ends first, then Jira's rank. Sessions at
+  once (`at_once`, 1 to 4, default 1) counts a session from its start until its draft PR, also while it asks you or
+  waits for Build it. A Start you press runs at once and counts too. The others say "Queued · 1st" and have no Start.
+  Plan never starts again a ticket its session had: one that ended, failed or that you stopped is yours to Resume.
+  It plans a story's subtasks, not the story, and none while the story's session ended on a ticket still yours. One
+  of its starts that fails holds Plan, and is tried again an hour later.
+  Build (`auto_build`) says Build it for you to a plan that is ready, for a ticket of up to `build_max_points` (3);
+  one with no points never builds by itself. Ready (`auto_ready`) runs `gh pr ready` on the draft PR, once. That is
+  when My PRs' private review has read its head and left nothing open, by Merge's own rules. Every criterion of the
+  plan must be done, with no "Tests not run here:". Neither acts on a ticket you claimed; Ready not on one you
+  stopped.
+  Why: specs/mytickets.md (part 3); the maintainer, 2026-10-09: "with toggles like auto-implement", then "I'll leave
+  it up to you to improve and brainstorm about it". The hours: what runs on its own keeps to them (above). The count:
+  a session that waits for you still holds its Claude session, and at the draft PR My PRs' flow takes over. No Start
+  on a queued row: the queue keeps to its number, as the review queues do. The hold: a missing skill or a stopped
+  tmux would fail every ticket of the sprint, one per check.
 
 ## How we build
 

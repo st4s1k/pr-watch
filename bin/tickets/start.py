@@ -6,7 +6,8 @@ who.py; anyone on it, no start, and the row says who. Else it picks the repo (pi
 of PR Watch's own clone and starts Claude Code there, with the guard). One that could not start, or whose session
 ended, has Start or Resume: the same start, in the repo it had, its own branch and PR left out of who is on it.
 Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger), then the ticket moves
-from To Do to In Progress (move.py), the one Jira write. Each act is one line in actions.log.
+from To Do to In Progress (move.py), the one Jira write. Each act is one line in actions.log. My tickets' flow starts
+and builds by itself the same way (autoplan.py: auto "plan"; autobuild.py: its own Build it).
 
 A story's other subtask, while its session holds the story (starts.holds()), waits: Start keeps it in the record's
 "waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR
@@ -29,9 +30,11 @@ SOURCE = branches.SOURCE                               # the Errors panel's sour
 OWN = ("pr", "branch")                                 # what its own session left: no one else on the ticket
 TOLD, HELD = ("sent", "held"), "held"                 # the messenger's: a message that went; one held for approval
 BUILDING = ("build", "test", "pr")                     # the steps of a session that builds
-BUILD_IT = ("PR Watch: Build it. Your user said yes to your plan of {key}. Build it now by the pr-implement skill: "
-            "your branch, the change, a test per criterion, the tests, the draft PR. PR Watch moves the ticket to In "
-            "Progress itself.")
+BUILD_NOW = ("Build it now by the pr-implement skill: your branch, the change, a test per criterion, the tests, the "
+             "draft PR. PR Watch moves the ticket to In Progress itself.")   # the flow's Build says it too
+BUILD_IT = "PR Watch: Build it. Your user said yes to your plan of {key}. " + BUILD_NOW
+BY_PLAN = "plan"                                       # a start's "auto" when My tickets' Plan made it (autoplan.py)
+STARTED = {"": "Start", BY_PLAN: "Plan by itself"}     # a start's "auto" (none: your Start), in actions.log
 
 
 class Acts(Protocol):
@@ -84,9 +87,10 @@ def nobody_on(host: Host, config: dict, state_dir: str, found: dict, key: str, r
     return on_it["text"] if on_it else ""
 
 
-def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str) -> tuple:
+def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, auto: str = "") -> tuple:
     """Start (or Resume) on ticket `key`: (200, {"ok": True}) once its start is kept and launched, else (4xx,
-    {"ok": False, "message": why, in the row's words})."""
+    {"ok": False, "message": why, in the row's words}). auto: "plan" when My tickets' flow starts it by itself (a key
+    of STARTED; its record keeps it, for the session's first prompt), "" for your Start."""
     config, now = config_of(host, state_dir), host.clock()
     row, rows = row_of(state_dir, key)
     if not read.signed(host, config) or not row:
@@ -106,7 +110,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     if on_it:
         return 409, no(on_it)
     if waits:
-        return wait(host, state_dir, story, held, key)
+        return wait(host, state_dir, story, held, key, auto)
     watched = [repo["name"] for repo in config.get("repos") or []]
     try:
         repo, why = (held["repo"], held.get("why") or "") if again and held.get("repo") in watched else \
@@ -115,34 +119,39 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
         return 409, no(str(failure))
     told = {name: held[name] for name in ("build", "moved") if again and name in held}   # Build it said before
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
+    planned = [other for other in held.get("byPlan") or [] if other in waiting]   # those Plan put there
+    failed_plan = held.get("key") == key and held.get("state") == "failed" and held.get("auto") == BY_PLAN
+    mark = auto or (BY_PLAN if failed_plan else "")   # your Start on a failed Plan start keeps Plan's hold
     after = {"after": held["key"]} if held.get("key") not in (None, key) else {}   # its worktree held another's work
     record = {"key": key, "title": row.get("title") or "", "repo": repo, "why": why, "state": "starting",
               "at": now.strftime(clock.STAMP), **sprint_of(row), **told, **after,
-              **({"waiting": waiting} if waiting else {})}
+              **({"waiting": waiting} if waiting else {}), **({"byPlan": planned} if planned else {}),
+              **({"auto": mark} if mark else {})}
     if not starts.claim(state_dir, story, record):
         return 409, no(f"PR Watch's session is on {story} already")
     os.makedirs(work.folder(state_dir, key), exist_ok=True)
     acts.launch(config, story)
-    host.log(state_dir, f"{key}: {'Resume' if again else 'Start'} on My tickets: PR Watch starts its session in "
-                        f"{repo} ({why})")
+    host.log(state_dir, f"{key}: {'Resume' if again else STARTED[auto]} on My tickets: PR Watch starts its session "
+                        f"in {repo} ({why})")
     return 200, {"ok": True}
 
 
-def wait(host: Host, state_dir: str, story: str, held: dict, key: str) -> tuple:
+def wait(host: Host, state_dir: str, story: str, held: dict, key: str, auto: str = "") -> tuple:
     """Ticket `key` waits for the story's session, on `held`'s ticket until its PR is over: (200, {"ok": True}) once
     kept, (409, why) when the story changed meanwhile."""
-    if not starts.settle(state_dir, story, held, dict(held, waiting=[*(held.get("waiting") or []), key])):
+    planned = {"byPlan": [*(held.get("byPlan") or []), key]} if auto else {}   # its next start says Plan made it
+    if not starts.settle(state_dir, story, held, dict(held, waiting=[*(held.get("waiting") or []), key], **planned)):
         return 409, no(f"PR Watch's session on {story} changed meanwhile: press Start again")
-    host.log(state_dir, f"{key}: Start on My tickets: it waits for {held['key']}'s PR; PR Watch's session on {story} "
-                        "takes it next")
+    host.log(state_dir, f"{key}: {STARTED[auto]} on My tickets: it waits for {held['key']}'s PR; PR Watch's session "
+                        f"on {story} takes it next")
     return 200, {"ok": True}
 
 
-def build(host: Host, state_dir: str, acts: Acts, key: str) -> tuple:
-    """Build it on ticket `key`: kept first (a second press is refused), then its session told, then the one Jira
-    move; (200, {"ok": True, "moved": its words}), else (4xx, {"ok": False, "message": why}). A message the session
-    holds for your approval moves nothing yet: the row says to approve it there, and sweep() moves the ticket once
-    the session says it builds."""
+def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT, by: str = "Build it") -> tuple:
+    """Build it on ticket `key`: kept first (a second press is refused), then its session told `text`, then the one
+    Jira move; (200, {"ok": True, "moved": its words}), else (4xx, {"ok": False, "message": why}). A message the
+    session holds for your approval moves nothing yet: the row says to approve it there, and sweep() moves the ticket
+    once the session says it builds. by: who said it, in actions.log (the flow's Build: autobuild.py)."""
     config = config_of(host, state_dir)
     row, _ = row_of(state_dir, key)
     story, record = starts.of(state_dir, key, search.story(row) if row else None)
@@ -154,7 +163,7 @@ def build(host: Host, state_dir: str, acts: Acts, key: str) -> tuple:
     if not starts.settle(state_dir, story, record, pressed):
         return 409, no("Build it was pressed already")
     try:
-        status, notice = acts.tell(config, record, BUILD_IT.format(key=key))
+        status, notice = acts.tell(config, record, text.format(key=key))
     except Exception as failure:                          # the messenger broke: nothing was told
         status, notice = "failed", log.one_line(failure, 160)
     if status not in TOLD:
@@ -162,7 +171,7 @@ def build(host: Host, state_dir: str, acts: Acts, key: str) -> tuple:
         return 409, no(f"Its session did not get Build it: {notice}")
     if status == HELD:
         starts.settle(state_dir, story, pressed, dict(pressed, held=notice or "it waits for your approval"))
-        host.log(state_dir, f"{key}: Build it on My tickets: its session holds it for your approval")
+        host.log(state_dir, f"{key}: {by} on My tickets: its session holds it for your approval")
         host.report(SOURCE, "info", f"{key}: Build it waits for your approval in PR Watch's session",
                     fix_hint=f"Approve it in its window, {record.get('tmux')}, on PR Watch's tmux server. Claude Code "
                     "holds a message between sessions in different permission modes.", state_dir=state_dir,
@@ -170,7 +179,7 @@ def build(host: Host, state_dir: str, acts: Acts, key: str) -> tuple:
         return 200, {"ok": True, "moved": ""}
     moved = move.to_in_progress(host, read.site_of(config), state_dir, key)
     starts.settle(state_dir, story, pressed, dict(pressed, moved=moved))
-    host.log(state_dir, f"{key}: Build it on My tickets: its session was told; {moved}")
+    host.log(state_dir, f"{key}: {by} on My tickets: its session was told; {moved}")
     return 200, {"ok": True, "moved": moved}
 
 

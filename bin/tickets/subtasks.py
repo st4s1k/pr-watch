@@ -25,7 +25,7 @@ def over(host: Host, config: dict, state_dir: str, record: dict) -> str:
         return f"{key}: {said['stopped']}"
     if said.get("step") != "pr":
         return ""
-    repo = next((one for one in config.get("repos") or [] if one["name"] == record.get("repo")), None)
+    repo = pick.watched(config, record.get("repo"))
     found = prs.over(host, repo, key, said.get("stepAt") or "") if repo else None
     return f"{key}: {SAID[found['state']].format(number=found['number'])}" if found else ""
 
@@ -57,13 +57,16 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
         except ValueError as failure:
             dropped.append((key, str(failure)))
             continue
+        planned = record.get("byPlan") or []             # the ones My tickets' Plan put in line
         chosen = {"key": key, "title": row.get("title") or "", "repo": repo, "why": because, "state": "starting",
-                  "at": host.clock().strftime(clock.STAMP), "after": record["key"], **start.sprint_of(row)}
+                  "at": host.clock().strftime(clock.STAMP), "after": record["key"], **start.sprint_of(row),
+                  **({"auto": start.BY_PLAN} if key in planned else {})}
         rest = waiting[waiting.index(key) + 1:]
         chosen.update({"waiting": rest} if rest else {})
+        chosen.update({"byPlan": [one for one in planned if one in rest]} if set(planned) & set(rest) else {})
         break
     if not starts.settle(state_dir, story, record, chosen or {name: value for name, value in record.items()
-                                                              if name != "waiting"}):
+                                                              if name not in ("waiting", "byPlan")}):
         return                                            # changed meanwhile: the next check looks again
     for key, said in dropped:
         host.log(state_dir, f"{key}: no longer waits for PR Watch's session on {story}: {said}")

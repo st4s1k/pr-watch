@@ -1,0 +1,183 @@
+"""Plan by itself (autoplan.py): PR Watch starts its session on the To Do tickets of your active sprints that nobody
+is on and nothing blocks, in the rows' order, while fewer than Sessions at once plan or build; the rest say "Queued ·
+1st" with no Start. It leaves to you what its session worked on, a story's subtask while another of the story is
+yours to Resume, and a story with subtasks (it takes the subtasks); a subtask of a story its session holds waits and
+takes no session; a start of its that failed holds it, and is tried again an hour later; nothing outside the working
+hours or after a Jira read that failed. On the test kit, with fake acts; seconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import files  # noqa: E402
+from tickets import api, autoplan, claims, pick, read, start, starts, work  # noqa: E402
+from test_flow import LATER, inside, running  # noqa: E402
+from test_start import REPOS, SITE, Setup, row  # noqa: E402
+
+STORY = {"key": "ABC-1", "title": "The story"}
+
+
+def sub(key, **more):
+    """A subtask of story ABC-1 in the active sprint."""
+    return dict(inside(key), parent=STORY, subtask=True, **more)
+
+
+class Plan(Setup):
+
+    def setUp(self):
+        self.kit_ = self.kit([inside("ABC-7"), inside("ABC-8")], repos=REPOS[:1])
+
+    def rows(self, *rows):
+        files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE, "rows": list(rows)})
+
+    def flow(self, at_once=1, plan_on=True):
+        self.kit_.settings_now["tickets"] = {"auto_plan": plan_on, "at_once": at_once}
+
+    def hold(self, records):
+        files.write_json(starts.path(self.state), records)
+
+    def plan(self, on=None, hours=True):
+        autoplan.plan(self.kit_, self.state, lambda config: on or {}, self.acts, hours)
+
+    def queued(self):
+        return autoplan.queued(self.kit_.settings_now, self.state, read.kept(self.state), {})
+
+    def test_off_or_outside_the_working_hours_it_starts_nothing(self):
+        self.flow(plan_on=False)
+        self.plan()
+        self.flow()
+        self.plan(hours=False)
+        self.assertEqual((self.acts.launched, starts.kept(self.state)), ([], {}))
+
+    def test_it_starts_the_first_to_do_ticket_of_the_active_sprints_in_the_rows_order(self):
+        self.rows(dict(inside("ABC-5"), sprint={"id": 43, "name": "Sprint 43", "state": "future"}),
+                  dict(row("ABC-6", parent=None), sprint=None), inside("ABC-7", end=LATER, sprint=44),
+                  inside("ABC-8"), inside("ABC-9"))
+        self.flow()
+        self.plan()
+        self.assertEqual(starts.kept(self.state), {"ABC-8": {
+            "key": "ABC-8", "title": "ABC-8's title", "repo": "api", "why": pick.ONLY, "state": "starting",
+            "at": "2026-10-06T10:00:00Z", "sprint": "Sprint 42", "auto": "plan"}},
+            "the sprint that ends first, then Jira's rank; never a future sprint or the backlog")
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-8")])
+        self.assertEqual(self.kit_.lines, [f"ABC-8: Plan by itself on My tickets: PR Watch starts its session in api "
+                                           f"({pick.ONLY})"])
+
+    def test_it_leaves_what_is_blocked_someone_s_not_to_do_or_worked_on_before(self):
+        self.rows(inside("ABC-2", blockedBy=["ABC-1"]), inside("ABC-3"),
+                  inside("ABC-4", status="In Progress", category="indeterminate"), inside("ABC-5"), inside("ABC-6"),
+                  inside("ABC-7"), inside("ABC-9"), inside("ABC-8"))
+        self.flow(at_once=4)
+        claims.claim(self.state, "ABC-3", "a terminal", self.kit_.clock())
+        self.hold({**running("ABC-5", state="ended", error="exited"), **running("ABC-10", story="ABC-90",
+                                                                               waiting=["ABC-6"])})
+        work.step(self.state, "ABC-9", "plan", self.kit_.clock())   # its folder: a session worked on it
+        self.plan(on={"ABC-7": {"session": "abc-7 notes"}})
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-8")], "only the one nobody is on and nothing holds")
+
+    def test_it_keeps_to_sessions_at_once(self):
+        self.rows(inside("ABC-6"), inside("ABC-7"), inside("ABC-8"))
+        self.flow(at_once=2)
+        self.hold({**running("ABC-1"), **running("ABC-2"), **running("ABC-3")})
+        for key, step in (("ABC-1", "planned"), ("ABC-2", "pr"), ("ABC-3", "build")):
+            work.step(self.state, key, step, self.kit_.clock())
+        work.stop(self.state, "ABC-3", "moved to Done", self.kit_.clock())
+        self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-6")],
+                         "one waits for Build it and counts; one at its draft PR or stopped does not")
+        self.assertEqual(autoplan.busy(self.state), 2)
+        self.plan()
+        self.assertEqual(len(self.acts.launched), 1, "both sessions busy now")
+
+    def test_a_failed_jira_read_starts_nothing(self):
+        self.flow()
+        files.write_json(read.path(self.state), {"at": "2026-10-06T09:00:00Z", "site": SITE, "rows": [inside("ABC-8")],
+                                                 "failedAt": "2026-10-06T09:58:00Z", "error": "HTTP 502"})
+        self.plan()
+        self.assertEqual(self.acts.launched, [])
+
+    def test_a_subtask_whose_story_its_session_holds_waits_and_takes_no_session(self):
+        self.rows(sub("ABC-12"), inside("ABC-8"))
+        self.flow()
+        self.hold(running("ABC-11", story="ABC-1"))
+        self.plan()
+        self.assertEqual((starts.kept(self.state)["ABC-1"]["waiting"], starts.kept(self.state)["ABC-1"]["byPlan"]),
+                         (["ABC-12"], ["ABC-12"]), "its start then says Plan made it")
+        self.assertEqual(self.acts.launched, [], "the story's session is the one busy: ABC-8 stays queued")
+        self.assertEqual(self.kit_.lines[-1], "ABC-12: Plan by itself on My tickets: it waits for ABC-11's PR; PR "
+                                              "Watch's session on ABC-1 takes it next")
+
+    def test_a_subtask_waits_while_the_story_s_ended_session_is_on_a_ticket_still_yours(self):
+        self.rows(sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12"))
+        self.flow()
+        ended = running("ABC-11", story="ABC-1", state="ended", byYou=True, error="You stopped it")
+        self.hold(ended)
+        work.step(self.state, "ABC-11", "plan", self.kit_.clock())
+        self.plan()
+        self.assertEqual((self.acts.launched, starts.kept(self.state)), ([], ended), "ABC-11 keeps its Resume")
+        self.rows(sub("ABC-12"))                          # ABC-11 is done
+        self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["after"], "ABC-11")
+
+    def test_a_story_with_subtasks_is_planned_through_its_subtasks(self):
+        self.rows(dict(inside("ABC-1")), sub("ABC-12"))
+        self.flow()
+        self.plan()
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
+
+    def test_a_start_of_its_that_failed_holds_it_and_is_tried_again_an_hour_later(self):
+        self.flow()
+        failed = {"ABC-8": dict(running("ABC-8")["ABC-8"], state="failed", error="no clone of api here",
+                                at="2026-10-06T09:30:00Z", auto="plan")}
+        self.hold(failed)
+        self.plan()
+        self.assertEqual(self.acts.launched, [], "the same cause would fail ABC-7 too")
+        self.assertEqual(self.queued()["ABC-7"]["title"], autoplan.HELD.format(key="ABC-8"))
+        self.hold({"ABC-8": dict(failed["ABC-8"], at="2026-10-06T08:30:00Z")})
+        self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-8")], "the same ticket again")
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "starting")
+
+    def test_your_start_on_it_keeps_the_hold_until_it_starts(self):
+        self.flow()
+        self.hold({"ABC-8": dict(running("ABC-8")["ABC-8"], state="failed", error="no clone of api here",
+                                 at="2026-10-06T09:30:00Z", auto="plan")})
+        self.assertEqual(start.start(self.kit_, self.state, lambda config: {}, self.acts, "ABC-8")[0], 200)
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["auto"], "plan", "should it fail again, Plan still waits")
+        self.assertEqual(self.kit_.lines[-1], f"ABC-8: Start on My tickets: PR Watch starts its session in api "
+                                              f"({pick.ONLY})")
+
+    def test_a_retry_someone_is_on_now_holds_plan_no_more(self):
+        self.flow()
+        self.hold({"ABC-8": dict(running("ABC-8")["ABC-8"], state="failed", error="no clone of api here",
+                                 at="2026-10-06T08:30:00Z", auto="plan")})
+        claims.claim(self.state, "ABC-8", "a terminal", self.kit_.clock())
+        self.plan()
+        self.assertNotIn("auto", starts.kept(self.state)["ABC-8"])
+        self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-7")])
+
+    def test_the_rows_say_queued_1st_with_no_start(self):
+        self.rows(inside("ABC-6"), inside("ABC-7"), inside("ABC-8"))
+        self.flow(at_once=2)
+        self.hold(running("ABC-6"))
+        found = self.queued()
+        self.assertEqual({key: said["text"] for key, said in found.items()},
+                         {"ABC-7": "Queued · 1st", "ABC-8": "Queued · 2nd"})
+        self.assertEqual((found["ABC-8"]["tone"], found["ABC-8"]["title"]),
+                         ("", "PR Watch plans it when a session is free (Sessions at once: 2)"))
+        self.flow(plan_on=False)
+        self.assertEqual(self.queued(), {})
+        self.flow()
+        shown = api.answer(self.kit_, self.state, lambda config: {}, self.acts)
+        line = next(one for group in shown["groups"] for one in group["rows"] if one["key"] == "ABC-8")
+        self.assertEqual((line["now"]["text"], line["button"]), ("Queued · 2nd", None))
+
+
+if __name__ == "__main__":
+    unittest.main()

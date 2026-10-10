@@ -52,13 +52,16 @@ def only_checks(pr):
 
 
 # In order, the first that holds is what the card says: (holds(pr), its words(pr)). A new wait is a new row.
-WAITS = (
-    (lambda pr: pr.get("draft"), lambda pr: "waits: it is a draft"),
+REVIEW = (   # what My PRs' private review leaves open on it (My tickets' Ready waits for these too)
     (lambda pr: pr.get("reviewing"), lambda pr: "waits for its private review"),
     (lambda pr: pr.get("findings"), lambda pr: f"waits for {plural(pr['findings'], 'open finding')}"),
     (lambda pr: pr.get("local"), lambda pr: "waits for your push of the fixes"),
     (lambda pr: pr.get("stale"), lambda pr: "waits for a review of its last push"),
     (lambda pr: pr.get("calls"), lambda pr: "waits for your call"),
+)
+WAITS = (
+    (lambda pr: pr.get("draft"), lambda pr: "waits: it is a draft"),
+    *REVIEW,
     (lambda pr: pr.get("comments"), lambda pr: f"waits for {plural(pr['comments'], 'open comment')}"),
     (lambda pr: pr.get("reviewDecision") == "CHANGES_REQUESTED", lambda pr: "waits: changes requested"),
     (lambda pr: pr.get("reviewDecision") != "APPROVED", lambda pr: "waits for an approval"),

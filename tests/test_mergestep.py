@@ -151,6 +151,20 @@ class Facts(unittest.TestCase):
         self.assertFalse(self.facts(self.record("done", head="0" * 40))["stale"], "nothing was left open")
         self.assertEqual(self.facts(None), {"findings": 0, "local": 0, "stale": False}, "never reviewed")
 
+    def test_the_watcher_s_read_says_whether_its_private_review_read_this_head(self):
+        """My tickets' Ready waits for that (bin/ticketflow.py): a review of this head and of this description."""
+        from unittest import mock
+        import mergefacts
+        repo = {"name": "api", "repo": "acme/api", "host": "github.com"}
+        for record, reviewed in ((self.record("done"), True), (self.record("done", head="0" * 40), False),
+                                 (None, False), (self.record("done", textSeen="another hash", text="its hash"), False)):
+            with mock.patch.object(mergefacts.selfreview, "read", return_value=record), \
+                    mock.patch.object(mergefacts.needsyou, "of", return_value=[]), \
+                    mock.patch.object(mergefacts.teamcomments, "card", return_value=None), \
+                    mock.patch.object(mergefacts.rebase, "results", return_value={}):
+                found = mergefacts.read({"state_dir": "/nowhere"}, repo, {"number": 199, "head": HEAD}, {})
+            self.assertIs(found["reviewed"], reviewed, record)
+
 
 
 class SettingsMethod(unittest.TestCase):

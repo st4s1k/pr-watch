@@ -121,6 +121,15 @@ class Run(unittest.TestCase):
         self.assertIn(ticketstart.GO_ON + ticketstart.BUILT, text)
         self.assertNotIn(ticketstart.PLAN_NOW, text)
 
+    def test_a_start_of_my_tickets_flow_says_its_plan_switch_started_it(self):
+        self.hold(dict(HELD, auto="plan"))
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        text = hands.launched[0]["text"]
+        self.assertIn("Your user's Plan switch on My tickets started it by itself.", text)
+        self.assertNotIn("pressed Start", text)
+        self.assertIn(ticketstart.PLAN_NOW, text, "it plans, then waits for Build it")
+
     def test_a_start_that_cannot_be_made_is_kept_with_why(self):
         hands = FakeHands(fail="ready", why="the pr-implement skill is not installed")
         self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands),
@@ -182,7 +191,7 @@ class Run(unittest.TestCase):
         with mock.patch.object(ticketstart.tickets, "follow") as follow:
             hook(self.config, self.config["state_dir"], T0)
         self.assertEqual(follow.call_args.args, (host, self.config["state_dir"], ticketstart.ticketfacts.on,
-                                                 ticketstart.ACTS))
+                                                 ticketstart.ACTS, ticketstart.ticketflow.FACTS))
 
     def test_build_it_goes_to_the_sessions_own_socket(self):
         record = dict(HELD, state="started", session="s1", name="ABC-1 · Implementing", where="/w")

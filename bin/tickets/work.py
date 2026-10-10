@@ -31,6 +31,15 @@ def folder(state_dir: str, key: str) -> str:
     return os.path.join(state_dir, fields.FOLDER, keys.checked(key))
 
 
+def worked(state_dir: str) -> set:
+    """The keys of every ticket with a folder: PR Watch's session worked on it, or its start made one."""
+    try:
+        names = os.listdir(os.path.join(state_dir, fields.FOLDER))
+    except OSError:
+        return set()
+    return {name for name in names if keys.KEY.fullmatch(name) and os.path.isdir(folder(state_dir, name))}
+
+
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
     """The session starts step `name`: kept with its time; a question it asked before goes (it moved on), so does a
     stop. Claimed when you claimed the ticket."""

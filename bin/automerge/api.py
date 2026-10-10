@@ -13,6 +13,7 @@ run = merge.run                                        # (host, config, repo, pr
 line = merge.line                                      # (config, records, repo name, pr, main) -> the card's line
 records = record.of                                    # (state_dir) -> what it did, for line()
 waits = rules.waits                                    # (pr, main) -> (kind, words)
+REVIEW = rules.REVIEW                                  # [(holds(pr), words(pr))]: what its private review leaves open
 RULE = {"match": "^(" + "|".join(value for value, _ in METHODS) + ")$", "choices": [list(m) for m in METHODS],
         "rule": "Squash, Merge commit or Rebase"}      # Settings → My PRs' list (bin/setup.py RULES)
 

@@ -5,8 +5,10 @@ process makes the worktree and the window), "started" (its session runs: "sessio
 "model", "effort"), "failed" (it could not start: "error"), "ended" (its window ended: "error" says how). Build it adds
 "build" (when it was told) and "moved" (what the one Jira move did, in words). "sprint": the active sprint the ticket
 was in at its start (left.py: out of it, it stops before the push). "waiting": the story's other subtasks you
-pressed Start on, while this one holds the story (holds()); "after": the subtask the session took this one after
-(subtasks.py)."""
+pressed Start on (or My tickets' Plan put there), while this one holds the story (holds()); "after": the subtask the
+session took this one after (subtasks.py). "auto": "plan" when My tickets' Plan started it, not your Start
+(autoplan.py), and "byPlan" the waiting ones Plan put there; "ready": when its Ready marked the draft PR ready for
+review (autoready.py)."""
 from __future__ import annotations
 
 import os

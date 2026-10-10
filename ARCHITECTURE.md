@@ -18,7 +18,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
              · myprs · tickets · guard · rebase · updates · settings · reviews · (the rest)
                            |
          ----------------- core -------------------
-   clock · commands · files · runlocks · log · github · git · jira · installed · reviewbody · host · fakes
+   clock · commands · files · runlocks · log · github · git · jira · installed · reviewbody · words · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -43,6 +43,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `git.py` | git in PR Watch's own clones and the reference folders: `run` never raises, `must` raises in git's words; gh's login for an https origin; a PR's head fetched | none: a test runs git in a folder of its own |
 | `jira.py` | where PR Watch's code reaches Jira (the jira-ticket skill's scripts still reach it themselves): your saved login (`saved`, `login`) and one REST call (`call`); `Refused` (401, 403) and `Failed` say what went wrong | `fakes.Jira` |
 | `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
+| `words.py` | words every part writes the same way: a place in a queue (`ordinal`: "1st", "2nd") | none: plain text |
 | `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), the app's own folder (`APP_SUPPORT`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values; a test names its config with `PR_WATCH_CONFIG` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
@@ -95,7 +96,8 @@ and code (My tickets' `ui/mytickets/`, added by `ui/tickettab/` when the tab ope
 other part. Its addresses the dashboard wires itself when they need facts from outside the plugin (`dashboard/mytickets.py`
 gives `bin/tickets/` what is on each ticket, `bin/ticketfacts.py`, and `bin/ticketstart.py`'s acts: Start's session,
 Build it's message). A turn after the check that needs them is hooked by the part that has them: the watcher calls
-`ticketstart.register`, so a story's next subtask starts without the tab open.
+`ticketstart.register`, so a story's next subtask starts without the tab open, and My tickets' flow gets
+`bin/ticketflow.py`'s facts there (the working hours, and whether a draft PR's private review left anything open).
 
 ## The test kit
 

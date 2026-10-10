@@ -8,6 +8,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import preparing  # noqa: E402
 import prwatch  # noqa: E402
+from core.words import ordinal  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
 
 
@@ -36,10 +37,6 @@ def next_start(config, key, short, first):
             f"one of the {found['atOnce'][queue]} reviews that run now"
         return f"{short} is first in the queue: it starts at {first} after {runs}", False
     return f"{short} is first in the queue: it starts at {first} after the review starting now", False
-
-
-def ordinal(number):
-    return f"{number}{'th' if 11 <= number % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
 
 
 def fronted(said, short):

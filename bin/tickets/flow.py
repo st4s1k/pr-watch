@@ -1,0 +1,57 @@
+"""My tickets' flow: Plan, Build and Ready run by themselves, each while its switch is on (all off by default), in
+config.json's block "tickets". Plan (`auto_plan`): PR Watch plans each To Do ticket of your active sprints that nobody
+is on and nothing blocks (autoplan.py). Build (`auto_build`): a plan that is ready is built without your Build it, for
+a ticket of up to `build_max_points` points (autobuild.py). Ready (`auto_ready`): a draft PR is marked ready once My
+PRs' private review leaves nothing open and the tests ran (autoready.py). `at_once`, 1 to 4: how many of PR Watch's
+sessions on your tickets may plan or build at once. Each runs inside the working hours only: it is automatic work.
+What the plugin cannot read itself comes from the top (Facts)."""
+from __future__ import annotations
+
+import sys
+from typing import Protocol
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+
+BLOCK = "tickets"                                      # its block of config.json
+DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_ready": False, "build_max_points": 3, "at_once": 1}
+PLAN, BUILD, READY = "auto_plan", "auto_build", "auto_ready"   # its switches
+AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
+
+
+class Facts(Protocol):
+    """What the flow asks the top (bin/ticketflow.py), outside this plugin."""
+
+    def working(self, config: dict) -> bool:
+        """True inside the working hours now (always, while they are off)."""
+        ...
+
+    def waits_for(self, config: dict, pr: dict) -> str:
+        """What your PR ({repo, number}) waits for before Ready, in a card's words ("waits for 2 open findings"); ""
+        once My PRs' private review has read its head and leaves nothing open."""
+        ...
+
+
+def block(config: dict) -> dict:
+    return config.get(BLOCK) if isinstance(config.get(BLOCK), dict) else {}
+
+
+def on(config: dict, switch: str) -> bool:
+    """One of PLAN, BUILD, READY: on only when config.json says so."""
+    return block(config).get(switch) is True
+
+
+def number(value: object) -> float | None:
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def at_once(config: dict) -> int:
+    """Sessions at once, 1 to 4: a value that is no number is the default, one out of range the nearest end."""
+    given = number(block(config).get("at_once"))
+    return min(max(int(given), AT_ONCE[0]), AT_ONCE[1]) if given is not None else DEFAULTS["at_once"]
+
+
+def max_points(config: dict) -> float:
+    """The most points a ticket Build builds by itself may have: a value that is no number, or below 0, is the
+    default."""
+    given = number(block(config).get("build_max_points"))
+    return given if given is not None and given >= 0 else DEFAULTS["build_max_points"]

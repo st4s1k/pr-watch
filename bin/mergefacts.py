@@ -49,10 +49,11 @@ def of(pr, record, calls, team, busy, pushed):
 
 
 def read(config, repo, pr, sessions):
-    """of() for the watcher: each part read from the state folder, as the card reads it."""
+    """of() for the watcher: each part read from the state folder, as the card reads it; and "reviewed", True when
+    its private review read this head and this title and description (My tickets' Ready, bin/ticketflow.py)."""
     name, number, head = repo["name"], pr["number"], pr.get("head") or ""
     record = localreview.record_at(config, repo, number, head, selfreview.read(config, name, number))
     current = selfreview.current(record, head) and not selfreview.edited(record, head)
-    return of(pr, record, needsyou.of(config, name, number, record, head, current),
-              teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
-              rebased(rebase.results(prwatch.HOST, config, name).get(int(number)), head))
+    return dict(of(pr, record, needsyou.of(config, name, number, record, head, current),
+                   teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
+                   rebased(rebase.results(prwatch.HOST, config, name).get(int(number)), head)), reviewed=current)

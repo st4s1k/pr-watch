@@ -13,6 +13,11 @@ FROM_PARENT, ONLY, FIRST = "from the parent's PRs", "the only repo PR Watch watc
     "no clue in the ticket: the first repo PR Watch watches; it checks and asks you"
 
 
+def watched(config: dict, name: str | None) -> dict | None:
+    """The watched repo named `name` ({name, repo: "owner/name", host}), or None when it is no longer watched."""
+    return next((one for one in config.get("repos") or [] if one["name"] == name), None)
+
+
 def repos_of(facts: dict) -> list:
     """The repos one ticket's facts name: its PRs' (yours, a teammate's) and its branches'."""
     found = [facts[kind]["repo"] for kind in ("pr", "teammate") if kind in facts]

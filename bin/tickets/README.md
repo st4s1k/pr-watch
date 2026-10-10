@@ -5,7 +5,8 @@ My tickets: the Jira tickets assigned to you and not done, for the dashboard's M
 when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Start on a
 To Do ticket starts PR Watch's own Claude session on it (`start.py`), and Build it moves the ticket from To Do to In
 Progress (`move.py`): its one write to Jira. A click on the row of a ticket that session holds opens its card
-(`card.py`): you answer its question there (`answer.py`) and stop it (`stop.py`).
+(`card.py`): you answer its question there (`answer.py`) and stop it (`stop.py`). My tickets' flow does Start, Build
+it and the draft PR's Ready by itself, each while its switch is on (`flow.py`; all off by default).
 
 Only with a Jira login: the site in Settings › Jira & references (`jira_site`), the email and the token in
 `~/.config/jira/credentials`. Without one the tab says "Connect Jira to see your tickets." and reads nothing.
@@ -27,16 +28,18 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   messenger (Build it, and your answer on the card); `ended(config, record)` says how its session ended, `""` while it
   runs; `close(config, record, why)` ends it, for the story's next subtask or Stop on the card.
 - From the watcher: `bin/ticketstart.py`'s `register(host)` hooks `follow` to `check` with `on` (`bin/ticketfacts.py`)
-  and `acts`, so a story's next subtask starts without the tab open.
+  and `acts`, so a story's next subtask starts without the tab open, and `facts` (`flow.Facts`, `bin/ticketflow.py`):
+  `working(config)`, inside the working hours now; `waits_for(config, pr)`, what your draft PR waits for before Ready
+  in Merge's words, `""` once My PRs' private review has read its head and leaves nothing open.
 
 ## What it gives
 
 | Name | What it does |
 |---|---|
-| `register` | hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
+| `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
 | `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card) and `POST /api/tickets/stop` (`{"key"}`: Stop on the card); each `{ok, message, answer}` |
-| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now`, `button` and `card` (`card.py`, or null: a click opens Jira) |
-| `follow(host, state_dir, on, acts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`). Never raises |
+| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now`, `button` and `card` (`card.py`, or null: a click opens Jira); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
+| `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then My tickets' flow inside the working hours, Build, Ready, then Plan (`autobuild.py`, `autoready.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
@@ -47,6 +50,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `Claimed` | what `step` and `ask` raise on a ticket you claimed: `pr-watch-ctl.sh` then says "Stop: …" and exits 3 |
 | `Left` | what `before_push` raises on a ticket that left you, with `why`: `pr-watch-ctl.sh` says "Stop: …" and exits 3 |
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
+| `Facts` | what My tickets' flow asks outside the plugin (`flow.Facts`) |
 | `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its six addresses, the steps its own session on a ticket reports, the one before the push |
 
 ## The files it owns
@@ -74,7 +78,9 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   `effort`), `failed` or `ended` (with `error`; `byYou` after Stop on the card). Build it adds `build` (when, kept before the message goes), `moved`
   (the move in words) and, while Claude Code holds the message for your approval, `held` (its notice). `sprint`: the
   active sprint the ticket was in at its start. `waiting`: the story's other subtasks you pressed Start on while
-  this one holds the story; `after`: the subtask this one came after.
+  this one holds the story; `after`: the subtask this one came after. `auto`: `plan` when the flow's Plan started it,
+  not your Start (your Start on a failed one keeps it, so Plan still waits); `byPlan`: the waiting ones Plan put
+  there, which get `auto` when they start. `ready`: when the flow's Ready marked its draft PR ready for review.
 - `<state_dir>/tickets/branches.json`: the branches on origin that name your tickets' keys, written whole: `{read:
   the Jira read's "at" they answer, keys: {KEY: [{repo, branch}]}}`. Read at the first check after each Jira read
   that worked, from every watched repo, 100 names a call, at most 20 calls a repo. A repo that fails keeps the
@@ -132,6 +138,39 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   One that could not start says why, with Start; one whose session ended, with Resume (`sweep()` finds it as the tab
   draws); "You stopped it", with Resume, after Stop. A Resume keeps its repo, and says in the first prompt whether
   Build it was said.
+
+## My tickets' flow
+
+Config.json's block `tickets`, each switch off by default. Each step runs after each check of the watcher, inside the
+working hours only (automatic work), with a Jira login: Build, Ready, then Plan, each on its own (one that breaks goes
+to the Errors panel, and the others still run).
+
+- **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each To Do ticket
+  of your active sprints that nobody is on and that no open "is blocked by" link holds. It goes in the order of the
+  tab's rows: the sprint that ends first first, then Jira's rank. It never plans a future sprint or the backlog.
+- **Sessions at once** (`at_once`, 1 to 4, default 1): Plan starts one only while fewer of PR Watch's sessions on
+  your tickets plan or build. A session counts from its start until its draft PR, also while it asks you or waits
+  for Build it; one stopped before the push does not. Start you press runs at once, and counts. The others wait:
+  "Queued · 1st", "Queued · 2nd", dim, with no Start.
+- What Plan leaves to you: a ticket PR Watch's session worked on before (its folder: it ended, could not start, or
+  you stopped it), yours to Resume; a story's subtask while the story's session ended on another ticket still yours
+  (Resume that one first); a story with subtasks among your tickets (Plan takes the subtasks). A subtask whose story
+  PR Watch's session holds waits for it ("Waits for ABC-11's PR") and takes no session. A Jira read that failed
+  starts nothing: its rows may be old.
+- A session Plan started that could not start holds Plan: the same cause would fail the next ones too. The queued
+  rows say so on hover. Plan tries that ticket again an hour later, or at once when you press Start on it, and goes
+  on once it starts, leaves your open tickets, or someone else is on it.
+- **Build** (`auto_build`, `autobuild.py`): a plan that waits for Build it is built as if you had pressed it, for a
+  ticket of up to `build_max_points` points (default 3). The session is told first, then the one Jira move. A ticket
+  with more points, or with none, waits for your Build it; so does one you claimed. One its session did not get goes
+  to the Errors panel, and the next check tries again.
+- **Ready** (`auto_ready`, `autoready.py`): the draft PR is marked ready for review (`gh pr ready`) once My PRs'
+  private review has read its head and leaves nothing open (Merge's own rules: `automerge.REVIEW`, read by
+  `bin/ticketflow.py`), and every criterion of the plan is done with no "Tests not run here:". Never on a ticket you
+  claimed or whose session you stopped. Marked once. One GitHub refuses goes to the Errors panel, and the next check
+  tries again.
+- The session's first prompt says the Plan switch started it; its message for Build says the switch said yes. Each
+  start, build and mark is one line in actions.log ("Plan by itself", "Build by itself", "Ready by itself").
 
 ## The card
 

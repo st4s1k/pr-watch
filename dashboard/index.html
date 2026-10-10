@@ -1823,7 +1823,7 @@ async function openTerminal(button) {
   let answer;
   try {
     answer = await fetch("/api/terminal/open" + Q, {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({repo, pr: Number(pr), ticket: button.dataset.ticket, dev: now.dev, cols: term.cols, rows: term.rows}), signal: now.abort.signal});
+      body: JSON.stringify({repo, pr: Number(pr), ticket: button.dataset.ticket, mine: !!button.dataset.mine, dev: now.dev, cols: term.cols, rows: term.rows}), signal: now.abort.signal});
   } catch (failure) { if (termNow === now) termSay(`Not connected: ${failure.message}`, true); return; }
   if (!answer.ok) {
     let data = {};
@@ -2667,7 +2667,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   drawNav();
   showSection(cfgSection);
-  ticketSettings.mount($("cfgForm"), LOCAL_PAGE);       // Your instructions, at the top of Tickets (ui/instructions/)
+  ticketSettings.mount($("cfgForm"), LOCAL_PAGE);       // Tickets' Your instructions and Start in my session (ui/ticketsettings/)
   if (cfgSearchText()) searchSettings();
   dimHours();
   $("addRules").onclick = addRules;

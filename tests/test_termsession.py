@@ -1,7 +1,7 @@
 """Which session Open terminal opens (dashboard/termsession.py), the part a ticket's card adds: a request names a PR or
 a ticket, in words for its messages; a ticket whose session PR Watch does not run has nothing to open, and says how to
-start it again; one whose window runs opens it, under its story. A key that is no Jira key is refused. A temporary
-state folder, tmux swapped out; seconds."""
+start it again; one whose window runs opens it, under its story. With "mine", the session Start in my session opened,
+while its window runs. A key that is no Jira key is refused. A temporary state folder, tmux swapped out; seconds."""
 import os
 import shutil
 import sys
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 from core import files  # noqa: E402
 import termsession  # noqa: E402
-from tickets import starts  # noqa: E402
+from tickets import mysession, starts  # noqa: E402
 
 
 class TicketsSession(unittest.TestCase):
@@ -57,6 +57,24 @@ class TicketsSession(unittest.TestCase):
             with self.subTest(kept=kept), self.assertRaises(background.Nothing) as said:
                 termsession.chosen(self.config, {"ticket": "API-7"}, None, None)
             self.assertEqual(str(said.exception), termsession.TICKET_GONE)
+
+    def test_mine_opens_your_session_start_in_my_session_opened_while_it_runs(self):
+        window = "pr-watch+mine-API-7"
+        opened = {"session": "s2", "name": "API-7 · ticket-workflow", "tmux": window}
+        files.write_json(mysession.opened_path(self.state), {"API-7": opened})
+        request = {"ticket": "API-7", "repo": "API-7", "pr": None, "mine": True}
+        with mock.patch.object(background, "alive", lambda name: name == window), \
+                mock.patch.object(background, "attach_command", lambda name: f"attach {name}"):
+            got = termsession.chosen(self.config, request, None, None)
+        self.assertEqual(got[0], {"name": window, "session": "s2", "attach": f"attach {window}"})
+        with mock.patch.object(background, "alive", lambda name: False), self.assertRaises(background.Nothing) as said:
+            termsession.chosen(self.config, request, None, None)
+        self.assertEqual(str(said.exception), termsession.MINE_GONE, "it ended: never reopened, it is yours")
+        files.write_json(mysession.opened_path(self.state), {})
+        files.write_json(starts.path(self.state), {"API-7": {"key": "API-7", "state": "started", "session": "s1",
+                                                              "tmux": "pr-watch+dev-api-API-7"}})
+        with mock.patch.object(background, "alive", lambda name: True), self.assertRaises(background.Nothing):
+            termsession.chosen(self.config, request, None, None)   # PR Watch's own session is never yours
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+/* A My tickets row's ⋯ (ui/ticketmenu/ticketmenu.js): the look of a card's ⋯ and its menu (ui/cardbar/cardbar.css
+   takes .tkmenu too, with margin-left: auto: the row's right end); here only a row with a line and a button, whose
+   button then sits right before it, and the gallery's frame. */
+@layer components {
+  .tstate > .pstate ~ button { margin-left: auto; }   /* as space-between put it, with ⋯ after it */
+  .tstate > .pstate ~ button + .cbmore.tkmenu { margin-left: 0; }
+  .ticketmenu-frame { display: flex; justify-content: flex-end; min-height: 110px; padding: var(--space-s); }
+}

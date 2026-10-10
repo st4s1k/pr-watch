@@ -58,6 +58,9 @@ class FakeActs:
     def close(self, config, record, why):
         self.closed.append((record.get("session"), why))
 
+    def runs(self, record):
+        return False
+
 
 class Setup(unittest.TestCase):
 

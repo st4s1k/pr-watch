@@ -8,7 +8,9 @@ Progress (`move.py`): its one write to Jira. A click on the row of a ticket that
 (`card.py`): you answer its question there (`answer.py`) and stop it (`stop.py`). My tickets' flow does Start, Build
 it and the draft PR's Ready by itself, each while its switch is on (`flow.py`; all off by default). Your instructions,
 Settings › Tickets' list of your own files, skills and texts (`instructions.py`), come on top of its skill at each
-start (`extraprompt.py`: the one module that builds that extra prompt, so Fix can take the same list later).
+start (`extraprompt.py`: the one module that builds that extra prompt, so Fix can take the same list later). Start in
+my session, a row's ⋯ menu item once Settings › Tickets names your skill, opens your own session on the ticket with it
+and claims the ticket, so PR Watch keeps off it (`mysession.py`).
 
 Only with a Jira login: the site in Settings › Jira & references (`jira_site`), the email and the token in
 `~/.config/jira/credentials`. Without one the tab says "Connect Jira to see your tickets." and reads nothing.
@@ -28,7 +30,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - From the dashboard, for a start: `acts` (`start.Acts`, `bin/ticketstart.py`'s `ACTS`): `launch(config, story)`
   starts the story's session in a process of its own; `tell(config, record, text)` sends it a message through the
   messenger (Build it, and your answer on the card); `ended(config, record)` says how its session ended, `""` while it
-  runs; `close(config, record, why)` ends it, for the story's next subtask or Stop on the card.
+  runs; `close(config, record, why)` ends it, for the story's next subtask or Stop on the card; `mine(config, key,
+  repo, name, prompt)` opens your own session on the ticket for Start in my session, in your folder of the repo, and
+  gives `{session, name, tmux, where}`; `runs(record)` says whether that session's window still runs, for the row's
+  menu (`bin/ticketmine.py`).
 - From the watcher: `bin/ticketstart.py`'s `register(host)` hooks `follow` to `check` with `on` (`bin/ticketfacts.py`)
   and `acts`, so a story's next subtask starts without the tab open, and `facts` (`flow.Facts`, `bin/ticketflow.py`):
   `working(config)`, inside the working hours now; `waits_for(config, pr)`, what your draft PR waits for before Ready
@@ -39,8 +44,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | Name | What it does |
 |---|---|
 | `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
-| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card) and `POST /api/tickets/stop` (`{"key"}`: Stop on the card); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`) and `…/remove` (`{id}`), each `{ok, message}` and the list |
-| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now`, `button` and `card` (`card.py`, or null: a click opens Jira); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
+| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
+| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
 | `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then My tickets' flow inside the working hours, Build, Ready, then Plan (`autobuild.py`, `autoready.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
@@ -49,6 +54,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
 | `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
 | `extra(state_dir, repo, folder, skill)` | at a start in `repo`: your instructions for it, every repo's then the repo's own, written to `<folder>/instructions.md` (a file and a text read fresh, a skill as rules); the sentence the first prompt adds, `""` with none. Raises `Gone` for a file, skill or text that is gone: no start (`extraprompt.py`) |
+| `opened(state_dir, key)` | the session Start in my session opened last on the ticket, `{session, name, tmux, where, repo, skill, at}`, or None: Open terminal's (`mysession.py`, `bin/ticketmine.py`) |
 | `checked(key)` | the key, or `ValueError` for one that is no Jira key |
 | `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`). Its branches are the last look's; Start looks again first (`branches.one()`), and Resume leaves out its own session's branch and PR |
 | `Claimed` | what `step` and `ask` raise on a ticket you claimed: `pr-watch-ctl.sh` then says "Stop: …" and exits 3 |
@@ -57,7 +63,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
 | `Facts` | what My tickets' flow asks outside the plugin (`flow.Facts`) |
 | `RULES` | the rules of Settings › Tickets' two numbers, `tickets.build_max_points` and `tickets.at_once` (`flow.RULES`): `bin/setup.py` |
-| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its six addresses, the steps its own session on a ticket reports, the one before the push |
+| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `MINE`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its seven addresses, the steps its own session on a ticket reports, the one before the push |
 
 ## The files it owns
 
@@ -65,6 +71,11 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   value}]}`; a text's words beside it as `<name>.md`. Each change is a `config changed: your instructions: …` line in
   settings.log.
 - `<state_dir>/tickets/<KEY>/instructions.md`: your instructions as the start wrote them; gone at a start with none.
+- `<state_dir>/instructions/mine.json`: Start in my session's skill, `{skill}`, `""` for none. A change is a
+  `config changed: Start in my session: …` line in settings.log.
+- `<state_dir>/tickets/mysessions.json`: the session Start in my session opened last on each ticket, written whole
+  under its lock: `{KEY: {session, name, tmux, where, repo, skill, at}}`. Its claim is in `claims.json`, by "Start in
+  my session".
 - `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, sprints, points, triedAt}`, and
   while the last try failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
   it had; the tab greys them under "Jira did not answer at 14:46". A row: `{key, title, url, status, category, type,

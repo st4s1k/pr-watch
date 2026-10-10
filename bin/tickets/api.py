@@ -10,7 +10,8 @@ the switches; `facts`: flow.Facts); step(), ask() and work() are what PR Watch's
 its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left
 you (left.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket
 (who.py). Your instructions, Settings › Tickets' list of your own rules and skills (instructions.py), have their own
-addresses; extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py)."""
+addresses; extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in
+my session, a row's menu item, opens your own session on the ticket with the skill picked there (mysession.py)."""
 from __future__ import annotations
 
 import sys
@@ -20,8 +21,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
-                     failures, fields, flow, instructions, keys, left, own, pick, read, start, stop, subtasks, view,
-                     who, work as ticketwork)
+                     failures, fields, flow, instructions, keys, left, mysession, own, pick, read, start, stop,
+                     subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -30,11 +31,12 @@ SOURCE = read.SOURCE                                   # its failures' source in
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
+MINE = "/api/tickets/mine"                             # a row's Start in my session
 INSTRUCTIONS = "/api/tickets/instructions"             # Settings › Tickets' list; its changes, each its own address
 CHANGES = {INSTRUCTIONS + "/add": instructions.add, INSTRUCTIONS + "/edit": instructions.edit,
-           INSTRUCTIONS + "/remove": instructions.remove}
-LOCAL = (INSTRUCTIONS + "/",)                          # its changes, never from the phone: a path on the Mac, a text
-                                                       # PR Watch's own session follows (the dashboard's LOCAL_ONLY)
+           INSTRUCTIONS + "/remove": instructions.remove, INSTRUCTIONS + "/mine": mysession.choose}
+LOCAL = (INSTRUCTIONS + "/", MINE)                     # never from the phone: a path on the Mac, a text PR Watch's own
+                                                       # session follows, a session opened on the Mac (LOCAL_ONLY)
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
 Facts = flow.Facts                                     # what My tickets' flow asks the top: working, waits_for
 RULES = flow.RULES                                     # Settings › Tickets' two numbers and their rules
@@ -51,7 +53,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     on(config) -> {key: {kind: what}}, who is on each ticket from the dashboard's side (who.py), asked only with a
     Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep()). While Plan is on, the
     tickets it starts next say "Queued · 1st" (autoplan.queued()). "flow": the stepper's three switches
-    (flow.switches())."""
+    (flow.switches()). Each row's "menu": Start in my session or Open terminal (mysession.menus())."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.fresh(host, config, state_dir) if fresh else read.kept(state_dir)
@@ -62,12 +64,13 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
     mine = {**autoplan.queued(config, state_dir, kept, found), **own.lines(state_dir, found)}
-    return dict(view.view(kept, login, found, host.clock(), mine), flow=flow.switches(config))
+    menus = mysession.menus(state_dir, kept.get("rows") or [], found, acts.runs)
+    return dict(view.view(kept, login, found, host.clock(), mine, menus), flow=flow.switches(config))
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
-    """The handler of a press, Start, Build it, Send or Stop (PRESSES): the request's {"key"} ("text" for Send); its
-    answer {"ok", "message" when not, "answer": the tab's answer after it}."""
+    """The handler of a press, Start, Build it, Send, Stop or Start in my session (PRESSES): the request's {"key"}
+    ("text" for Send); its answer {"ok", "message" when not, "answer": the tab's answer after it}."""
     def handle(request: dict, state_dir: str) -> tuple:
         asked = request or {}
         status, said = PRESSES[which](host, state_dir, on, acts, str(asked.get("key") or ""), asked)
@@ -81,6 +84,7 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
     ANSWER: lambda host, state_dir, on, acts, key, asked: answers.answer(host, state_dir, acts, key,
                                                                         str(asked.get("text") or "")),
     STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key),
+    MINE: lambda host, state_dir, on, acts, key, asked: mysession.start(host, state_dir, on, acts, key),
 }
 
 
@@ -92,10 +96,13 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/build   Build it on {"key"}: its session told, the ticket moved to In Progress
         POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
         POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)
-        GET  /api/tickets/instructions          your instructions, the watched repos and the installed skills
+        POST /api/tickets/mine    Start in my session on {"key"}: your own session on it (mysession.py)
+        GET  /api/tickets/instructions          your instructions, the watched repos, the installed skills and
+                                                Start in my session's skill
         POST /api/tickets/instructions/add      {"kind", "where", "value"}: one more, at the list's end
         POST /api/tickets/instructions/edit     {"id", "where", "value"}: one changed, its kind kept
         POST /api/tickets/instructions/remove   {"id"}: one gone, a text's file with it
+        POST /api/tickets/instructions/mine     {"skill"}: Start in my session's skill, "" for none
     Each change answers {"ok", "message" when not} and the list as GET gives it; it answers only on the Mac (LOCAL)."""
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
@@ -110,8 +117,9 @@ def _repos(host: Host) -> list:
 
 
 def _yours(host: Host, state_dir: str) -> dict:
-    """Settings › Tickets' list (instructions.listed())."""
-    return instructions.listed(state_dir, _repos(host))
+    """Settings › Tickets' list (instructions.listed()), and "mine": Start in my session's skill
+    (mysession.shown())."""
+    return dict(instructions.listed(state_dir, _repos(host)), mine=mysession.shown(state_dir))
 
 
 def _change(host: Host, which: str) -> Callable[[dict, str], tuple]:
@@ -190,6 +198,12 @@ def taken(host: Host, state_dir: str, on: Callable[[dict], dict], key: str) -> d
     each Jira read); Start looks again first (start.start()), and Resume leaves out its own session's branch and PR."""
     found = who.facts(state_dir, on(dict(host.config(), state_dir=state_dir)))
     return view.now_line(who.first(found, key, read.story_of(state_dir, key)), host.clock())
+
+
+def opened(state_dir: str, key: str) -> dict | None:
+    """The session Start in my session opened last on ticket `key` ({"session", "name", "tmux", "where", "repo",
+    "skill", "at"}), or None (mysession.py)."""
+    return mysession.kept(state_dir).get(key)
 
 
 def checked(key: str) -> str:

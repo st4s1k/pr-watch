@@ -369,6 +369,64 @@ class Pages(unittest.TestCase):
         self.assertFalse(os.path.exists(text), "× takes its file with it")
         self.assertEqual(page.errors(), [])
 
+    def test_start_in_my_session_is_the_last_row_of_tickets_and_its_pick_acts_at_once(self):
+        """Item "Your instructions: your own rules and skills on top of PR Watch's skill", part 2 (specs/mytickets.md
+        part 4; mockups/mytickets2's Settings › Tickets, its last row): Start in my session comes after the two
+        numbers, in their look; its box has None, then the installed skills but PR Watch's own. A pick is kept at once
+        (Save never shows) and is a line in settings.log."""
+        skill = os.path.join(self.box.home, ".claude", "skills", "ticket-workflow", "SKILL.md")
+        os.makedirs(os.path.dirname(skill), exist_ok=True)
+        with open(skill, "w") as out:
+            out.write("---\nname: ticket-workflow\n---\n")
+        mine = os.path.join(self.box.state, "instructions", "mine.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(skill), True)   # the next tests: no skill, none picked
+        self.addCleanup(lambda: os.path.exists(mine) and os.remove(mine))
+        page = self.page(self.url + "#settings/tickets",
+                         ready="!!document.querySelector('#mySessionField[data-loaded]')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#sec_tickets > .field')].slice(-3)"
+                                 ".map(f => f.querySelector('.name').textContent)"),
+                         ["Build by itself up to (points)", "Sessions at once", "Start in my session"])
+        choices = page.js("dropdown.choices(document.getElementById('f_mysession')).map(c => c.label)")
+        self.assertEqual(choices[0], "None")
+        self.assertIn("ticket-workflow", choices)
+        self.assertNotIn("pr-implement", choices, "PR Watch's own skill always runs: never yours to pick")
+        page.js("(c => { c.value = 'ticket-workflow'; for (const type of ['input', 'change'])"   # as the list does
+                " c.dispatchEvent(new Event(type, {bubbles: true})); c.dispatchEvent(new CustomEvent('pick',"
+                " {bubbles: true})); })(document.getElementById('f_mysession')); 0")
+        page.wait("(c => !c.disabled && c.textContent === 'ticket-workflow')(document.getElementById('f_mysession'))")
+        with open(mine) as kept:
+            self.assertEqual(json.load(kept), {"skill": "ticket-workflow"})
+        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "it acted at once: nothing for Save")
+        self.assertIn("config changed: Start in my session: ticket-workflow", self.box.state_file("settings.log"))
+        self.assertEqual(page.errors(), [])
+
+    def test_a_ticket_s_menu_opens_your_session_and_its_terminal(self):
+        """Item "Your instructions: …", part 2: on the Mac a row's ⋯ menu has Start in my session; its press posts
+        "mine" for the row, then opens the terminal on your session; Open terminal opens it again. Escape closes the
+        menu, never the page's other things. The gallery's rows, the presses caught."""
+        page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
+        page.js("window.done = []; myTickets.draw(document.querySelector('.tickets-frame'), {answer: {login: true,"
+                " note: '', stale: false, refused: false, count: 1, points: true, flow: {}, later: null, groups: [{"
+                " title: '', note: '', rows: [{key: 'API-9', title: 'T', url: '#', status: 'To Do', tone: 'todo',"
+                " points: '1 pt', priority: 'Low', high: false, hover: '', now: null, button: null,"
+                " menu: [{label: 'Start in my session', act: 'mine'}]}]}]}, local: true,"
+                " onAct: async (key, act) => { done.push([key, act]); return {ok: true}; },"
+                " onTerm: b => done.push(['term', b.dataset.ticket, b.dataset.mine])}); 0")
+        menu = ".tickets-frame .tkrow[data-key='API-9'] .tkmenu"
+        page.click(f"{menu} .cbmorebtn")
+        page.wait(f"!!document.querySelector(\"{menu} .cbmenu button\")")
+        self.assertEqual(page.js(f"document.querySelector(\"{menu} .cbmenu\").textContent.trim()"),
+                         "Start in my session")
+        page.js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); 0")
+        page.wait(f"!document.querySelector(\"{menu} .cbmenu\")")
+        page.click(f"{menu} .cbmorebtn")
+        page.wait(f"!!document.querySelector(\"{menu} .cbmenu button\")")
+        page.click(f"{menu} .cbmenu button")
+        page.wait("done.length === 2")
+        self.assertEqual(page.js("done"), [["API-9", "mine"], ["term", "API-9", "1"]], "the press, then its terminal")
+        self.assertFalse(page.js(f"!!document.querySelector(\"{menu} .cbmenu\")"), "the menu closed")
+        self.assertEqual(page.errors(), [])
+
     def test_a_config_that_does_not_parse_is_said_with_undo_last_save(self):
         """From the error audit: one typo in config.json and the page loaded nothing. It loads with the settings the
         dashboard had, says what is wrong on its red line, and Settings shows that instead of a form of defaults."""

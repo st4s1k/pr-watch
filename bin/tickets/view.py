@@ -6,7 +6,8 @@ Jira's rank (ORDER). Each row: key, title (its hover: the parent and the type), 
 priority, and what happens now: PR Watch's own session on it (own.py: "Plan ready · 4 criteria" and Build it, "Waits
 for ABC-11's PR"; its card, card.py), else
 who is on it (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it";
-"Branch ABC-123-void on origin"), else Start on a To Do ticket."""
+"Branch ABC-123-void on origin"), else Start on a To Do ticket. A row's ⋯ menu: Start in my session, or Open terminal
+on the session it opened (mysession.py)."""
 from __future__ import annotations
 
 import sys
@@ -53,9 +54,9 @@ def now_line(on: tuple | None, now: datetime) -> dict | None:
     return {"kind": kind, **WORDS[kind](what, now, story)}
 
 
-def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None) -> dict:
+def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, menu: list | None = None) -> dict:
     """One row's words; mine: own.lines()' while PR Watch's session is on the ticket, its button the row's and its card
-    (card.py) the one a click on the row opens, else None."""
+    (card.py) the one a click on the row opens, else None; menu: its ⋯ menu's items (mysession.menus())."""
     parent = row.get("parent")
     hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type")) if part)
     said = dict(mine or {}) or now_line(on, now)
@@ -65,7 +66,7 @@ def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None) -
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": TONES.get(row["status"].strip().lower(), ""), "points": points(row.get("points")),
             "priority": row.get("priority") or "", "high": (row.get("priority") or "").strip().lower() in HIGH,
-            "now": said, "button": act, "card": shown}
+            "now": said, "button": act, "card": shown, "menu": menu or []}
 
 
 def ordered(rows: list) -> list:
@@ -126,14 +127,15 @@ def note(read: dict, login: bool, now: datetime) -> str:
     return "Reading Jira…"
 
 
-def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None) -> dict:
+def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None, menus: dict | None = None) -> dict:
     """The tab's answer: {"login", "note", "stale" (the rows are an older read's), "refused", "count", "points" (the
     column shows), "groups", "later"}. read: the kept read of the config's site ({} for none); on: who is on each
-    ticket, who.facts()' {key: {kind: what}}; mine: {key: own.line()} of the tickets PR Watch's sessions are on."""
-    read, mine = (read, mine or {}) if login else ({}, {})
+    ticket, who.facts()' {key: {kind: what}}; mine: {key: own.line()} of the tickets PR Watch's sessions are on;
+    menus: {key: its row's menu} (mysession.menus())."""
+    read, mine, menus = (read, mine or {}, menus or {}) if login else ({}, {}, {})
     rows = read.get("rows") or []
-    lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now, mine.get(one["key"]))
-             for one in rows}
+    lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now, mine.get(one["key"]),
+                              menus.get(one["key"])) for one in rows}
     shown, later = groups(read, lines, now)
     return {"login": login, "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),
             "refused": bool(read.get("refused")), "count": len(rows), "points": bool(read.get("points")),

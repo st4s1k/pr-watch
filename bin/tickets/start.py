@@ -56,6 +56,15 @@ class Acts(Protocol):
         """The record's session ends, `why` its end: the story's next subtask takes its worktree."""
         ...
 
+    def mine(self, config: dict, key: str, repo: str, name: str, prompt: str) -> dict:
+        """Start in my session (mysession.py): your own session on ticket `key`, in your folder of `repo`, named
+        `name`, `prompt` its first prompt: {"session", "name", "tmux", "where"}. Raises with why, in the row's words."""
+        ...
+
+    def runs(self, record: dict) -> bool:
+        """True while the session Start in my session opened (mysession.kept()'s record) still runs."""
+        ...
+
 
 def no(text: str) -> dict:
     return {"ok": False, "message": text}

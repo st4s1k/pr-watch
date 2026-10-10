@@ -55,7 +55,8 @@ hover says what its switch does.
 
 Settings › [Tickets](../configuration/tickets/README.md) holds the points Build takes and how many sessions work at
 once (1 to 4, default 1). Its **Your instructions** add your own rules on top of PR Watch's skill: a file on your Mac,
-an installed skill, or text, for every repo or one repo.
+an installed skill, or text, for every repo or one repo. Its **Start in my session** names your own skill: a ticket's
+**⋯** then opens your own session on it with that skill, and PR Watch keeps off the ticket.
 
 ## Every part
 

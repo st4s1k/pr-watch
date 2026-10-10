@@ -2027,6 +2027,20 @@ shipped is in `CHANGELOG.md`.
   text is what PR Watch's own session follows. The page grows about 12 KB (`dashboard_bytes` raised): Settings draws
   every section into one form, and its search reads them all. Built in two parts; "Start in my session" is the
   second.
+  Start in my session: a skill picked in Settings › Tickets' last row (`<state_dir>/instructions/mine.json`, at once,
+  a settings.log line) gives each row of My tickets a ⋯ menu, on the Mac only, the look of a card's ⋯. Its item opens
+  your own Claude session on the ticket: "Use the <skill> skill: let's work on <KEY>", named "<KEY> · <skill>", in
+  your local folder of the repo PR Watch picks, in a window on PR Watch's tmux server that counts as yours
+  (`pr-watch+mine-<KEY>`: no review's, none Auto-fix started; `bin/ticketmine.py`). It has your settings and
+  permissions: no guard, no permission mode, no model of PR Watch's. You drive it; the terminal opens on the page,
+  and the menu's Open terminal opens it again while its window runs, whatever the session calls itself by then. PR
+  Watch writes nothing in your checkout: your session does, as one you open yourself. A claim comes first (by "Start
+  in my session"), then a second look at PR Watch's sessions, so its own never starts there. The claim stays after
+  your session ends, as every claim, until you let it go (`unclaim-ticket`): a ticket you began stays yours. One the
+  press made goes again when the session does not open or ends within 1.5 s; the row then says how. Not while a
+  session is on the ticket, yours or PR Watch's. Its row in Settings has
+  the look of the two numbers above it, not the mockup's one line: one look per section. The page grows about 4 KB
+  (`dashboard_bytes` raised): the row is drawn with Settings; the ⋯ menu loads with the tab.
   Why: the maintainer, 2026-10-09: "that new flow should accept extensions, like prompts / skills, not sure, I'm
   brainstorming now, pasting a list of rules to follow and stuff, for example I could connect my ticket workflow skill
   to it, or select a MD file on my mac with rules and stuff", then "I'll leave it up to you to improve and brainstorm

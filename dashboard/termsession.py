@@ -2,7 +2,8 @@
 its window while it runs, else its latest session reopened with its memory (background.reopen()); with "dev", the
 session Auto-fix started for the PR's ticket (bin/devstart.py), never reopened: it is yours, as one you open; with
 "ticket", PR Watch's own session on that ticket (My tickets' card, bin/ticketstart.py) while its window runs, never
-reopened: Resume on its row starts a new one from its plan."""
+reopened: Resume on its row starts a new one from its plan; with "ticket" and "mine", the session Start in my session
+opened on it (its row's menu, bin/ticketmine.py), never reopened: it is yours."""
 import os
 import sys
 
@@ -12,11 +13,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
 import devstart  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+import ticketmine  # noqa: E402
 import ticketstart  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 DEV_GONE = "the session Auto-fix started has ended, and it is never reopened"
 TICKET_GONE = "PR Watch's session on it is not running: Resume on its row starts it again from its plan"
+MINE_GONE = "your session on it has ended: Start in my session in its row's menu opens a new one"
 
 
 def label(request):
@@ -35,9 +38,10 @@ def chosen(config, request, head_now, pushes_since):
     terminal's top line) for a request label() took. head_now(repo, number) and pushes_since(repo, number, stamp):
     the server's, for a PR's line. Raises background.Nothing with why when there is nothing to open."""
     if request.get("ticket"):
-        found = ticketstart.window(config, request["ticket"])
+        mine = bool(request.get("mine"))
+        found = (ticketmine if mine else ticketstart).window(config, request["ticket"])
         if not found:
-            raise background.Nothing(TICKET_GONE)
+            raise background.Nothing(MINE_GONE if mine else TICKET_GONE)
         return found, False, found, ""
     repo, number = str(request.get("repo") or ""), int(request.get("pr"))
     session, reopened, record = pick(config, repo, number, bool(request.get("dev")))

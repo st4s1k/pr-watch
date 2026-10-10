@@ -1,0 +1,103 @@
+"""Start in my session's launch (bin/ticketmine.py): your own session on a ticket opens in your folder of the repo, in a
+window of PR Watch's tmux server that is no review's, named with the key, its first prompt the skill's line, and
+nothing of PR Watch's: no guard, no permission mode, no model. No folder of yours, no Claude Code, or one of yours
+still running there: refused with why, nothing started; one that ends at once says how, its window gone. A ticket's
+ACTS go through it. No sandbox: a temporary folder, tmux swapped out; seconds."""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import background  # noqa: E402
+import devhands  # noqa: E402
+from health import sessionlist  # noqa: E402
+import ticketmine  # noqa: E402
+import ticketstart  # noqa: E402
+
+PROMPT = "Use the ticket-workflow skill: let's work on ABC-8"
+NAME = "ABC-8 · ticket-workflow"
+
+
+class Open(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="pr-watch-ticketmine-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.folder = os.path.join(self.tmp, "api")
+        os.makedirs(self.folder)
+        self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [],
+                       "repos": [{"name": "api", "repo": "acme/api", "host": "github.com", "folder": self.folder}]}
+        self.calls, self.running, self.how, self.killed = [], set(), None, []
+        fakes = {"tmux": self.tmux, "tool": lambda name: f"/bin/{name}", "alive": lambda name: name in self.running,
+                 "server_of": lambda name: "pr-watch" if self.calls else None,   # its window, once made
+                 "pane_path": lambda claude: "/bin", "dead": lambda name: self.how, "kill": self.killed.append}
+        for name, fake in fakes.items():
+            patched = mock.patch.object(background, name, fake)
+            patched.start()
+            self.addCleanup(patched.stop)
+        patched = mock.patch.object(ticketmine, "STARTUP", 0)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def tmux(self, *args, server=background.SERVER):
+        self.calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    def open(self):
+        return ticketmine.open_session(self.config, "ABC-8", "api", NAME, PROMPT)
+
+    def test_it_opens_in_your_folder_named_with_the_key_and_nothing_of_pr_watch_s(self):
+        opened = self.open()
+        window = "pr-watch+mine-ABC-8"
+        self.assertEqual({key: opened[key] for key in ("name", "tmux", "where")},
+                         {"name": NAME, "tmux": window, "where": self.folder})
+        self.assertEqual(self.calls, [
+            ("new-session", "-d", "-s", window, "-c", self.folder, "-e", "PATH=/bin", "/bin/claude", PROMPT,
+             "--session-id", opened["session"], "--name", NAME, ";", "set-option", "-w", "-t", f"={window}:",
+             "remain-on-exit", "on"),
+            ("set-option", "-w", "-t", f"={window}:", "remain-on-exit", "off")], "kept only while it starts")
+        for flag in ("--settings", "--permission-mode", "--model", "--allowedTools"):
+            self.assertNotIn(flag, self.calls[0], "your settings and your permissions, as a session you open")
+        self.assertFalse(window.startswith(sessionlist.TMUX_PREFIX), "no review's window: counted as yours")
+        self.assertFalse(window.startswith(devhands.PREFIX), "none Auto-fix started (ui/owner/ reads that name)")
+
+    def test_one_that_ends_at_once_says_how_and_its_window_goes(self):
+        self.how = "exited with status 1"
+        with self.assertRaisesRegex(devhands.Refused, r"^it ended at once \(exited with status 1\)$"):
+            self.open()
+        self.assertEqual(self.killed, ["pr-watch+mine-ABC-8"])
+
+    def test_no_folder_no_claude_or_one_still_running_opens_nothing(self):
+        gone = os.path.join(self.tmp, "gone")
+        self.config["repos"][0]["folder"] = gone
+        with self.assertRaisesRegex(devhands.Refused, f"^your folder of api, {re.escape(gone)}, is gone: set another "):
+            self.open()
+        del self.config["repos"][0]["folder"]
+        with mock.patch("os.path.expanduser", lambda path: self.tmp), \
+                self.assertRaisesRegex(devhands.Refused, "^no folder of yours for api: none at ~/Workspace/api, "):
+            self.open()                                   # a home with no ~/Workspace/api
+        self.config["repos"][0]["folder"] = self.folder
+        with mock.patch.object(background, "tool", lambda name: None), \
+                self.assertRaisesRegex(devhands.Refused, "not installed"):
+            self.open()
+        self.running.add("pr-watch+mine-ABC-8")
+        with self.assertRaisesRegex(devhands.Refused, "runs already"):
+            self.open()
+        self.assertEqual(self.calls, [])
+
+    def test_a_ticket_s_acts_open_it_through_here(self):
+        with mock.patch.object(ticketmine, "open_session", lambda *args: args):
+            self.assertEqual(ticketstart.ACTS.mine(self.config, "ABC-8", "api", NAME, PROMPT),
+                             (self.config, "ABC-8", "api", NAME, PROMPT))
+
+
+if __name__ == "__main__":
+    unittest.main()

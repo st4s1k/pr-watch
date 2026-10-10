@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.149.0 · 2026-10-10
 
 ### Plan, Build and Ready, part 2: My tickets' flow has its switches, and Settings has Tickets
 - **Added** At the top of My tickets, under its line, the flow: Plan, Build and Ready, each a switch, then "then

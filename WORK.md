@@ -33,18 +33,6 @@ Next bug: PR Watch lists only live sessions: one stuck exiting is gone, and a re
 
 ## Waiting for the maintainer
 
-1. **Manual's status drops "· last check …" first when the header is short?** *(S · bug)* With a session watching,
-   "Manual · press Check now · last check yesterday 14:41" puts the header on two rows at every width (found
-   2026-10-09, measured in the test page). Proposed: "· last check …" goes first when room is short, as
-   "· again right after" does since "The header stays one row while a check runs"; the status's tooltip then shows it.
-   Yes or no? (Its header test is skipped until then.)
-
-2. **The Everyone rule's note goes under the rule sooner, so the rule keeps to one or two lines?** *(S · polish)*
-   In Settings in a 760 px window, the Everyone rule squeezes into 3 lines beside its note "Automatic review switch ·
-   Settings › Reviews" (found 2026-10-09). Proposed: below about 600 px of room, the note goes under the rule, at the
-   right, and the rule takes one line. Pictures: mockups/everyone-note/now-vs-under-502.png (today, proposed);
-   under-694.png (a full sheet: no change). Yes or no?
-
 ## Bugs (in order)
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
@@ -75,12 +63,18 @@ item says its size and kind after its title; a new item goes in by the same rule
    Pinned: right after "Plan, Build and Ready: My tickets' flow runs by itself."
 3. **The session's name is its own picker: "API-3937 ▾" replaces Tell another session… and Stop telling.** *(S · behaviour)* The maintainer, 2026-10-10: "can we rename the session dropdown for a better fitting name?", then "y" to the name being the dropdown. Today a card's Session line says who is told, then "Open terminal · Stop telling" and a "Tell another session…" select. Expected: the session's name itself is the dropdown (ui/dropdown/'s moves, as today's select): "Auto-fix: started **API-3937 ▾**'s session · fixing f1, f2", "**API-023-trading ▾** is on it". Its menu: "Switch to:" and the sessions in today's order (the ticket's others first, then the repo's, then the rest, the most recent first; the queued live-session rule applies), then "Stop telling" (or "Tell again" once stopped) last. With nobody told: "**a session ▾**" in the same place ("4 findings wait for a session ▾"). Open terminal stays a link beside it. Every place that says "Tell another session…" or "Stop telling" (the cards, the tour, the docs, DECISIONS' "One dev session per ticket" entry) says it the new way; the queued "A stuck finding has no session picker of its own" points at this name ("switch the session above").
    Confirmed: the maintainer, 2026-10-10: "y" to "the session's name is the dropdown".
-4. **The pulse page goes; main's CI shows on the Repos list instead.** *(M · behaviour)* The maintainer, 2026-10-09: "drop, seems useless, we have recent on the main page, activity log, and stuff except the main build status". Remove the #pulse page and all that only it uses: dashboard/ui/pulse/ (and pulsevisit.js), the header's pulse link and its "‹ Dashboard", the Mac app's window for it (app/PRWatch.swift), pulse.log and its writer (bin/pulse/: record, moves, logfile, visit, pageview, routes, api, reviews), `POST /api/pulse/visit`, `/api/status?pulse=1`, the stream's "pulse" kind, its tour stop, docs/using/pulse/ and every mention in README.md, docs/ and ARCHITECTURE.md, its tests and the fake-gh parts only they use; `dashboard_bytes` goes down by what left. Keep main's own CI: the read (bin/mainci.py, one read per repo per check with its ETag) and "mainCi" on the repo's cards. Show it on the main page: a repo's row in the Repos list (ui/repos/) gets a red line "main red since 14:02 · <the failing check>", the check's name its link, only while main is red; green or running shows nothing (only what is broken shows). DECISIONS: "The pulse page is the dashboard at #pulse" and "What moved goes to pulse.log" are taken out, with one line saying why in "Main's own CI is one read per repo", which now says where it shows. Tests: the Repos row with main red, green and running; `git grep -i pulse` finds nothing outside DECISIONS.md and CHANGELOG.md.
-   Confirmed: the maintainer, 2026-10-09: "why did we create Pulse?", then "drop, seems useless, we have recent on the main page, activity log, and stuff except the main build status".
-5. **The card calls the ticket's criteria what the ticket calls them, and says when it has none.** *(M · behaviour)* Today the private review decides what counts as a criterion: it numbers unnumbered ones itself, calls a "Definition of done" "AC", and with none may build some from the description, so the card shows "AC 3 of 3 met" for criteria the ticket never had. Expected (specs/acs-kinds-accepted.png): "AC" and a number only when the ticket has them; another heading shows as the ticket names it ("Definition of done: 2 of 2 met"); unnumbered ones show bullets; each row in the ticket's own words, verdict on the right, file, line and test muted under it; the fold ends "From API-4590 · Acceptance criteria"; no criteria: "API-4673 has no acceptance criteria · checked against the description", nothing made up.
+4. **A stuck finding has no session picker of its own: the Session line's Tell another session… is the one place to switch.** *(S · behaviour)* Today each finding stuck past 20 min shows "Send to another session" under its red line, so trading #195 showed four dropdowns asking the same thing, beside the Session line's own Tell another session…, which moves the whole ticket. The maintainer, 2026-10-10: "do we need the send to another session dropdown?". Expected: the dropdown under a stuck finding or failing check goes; its red line stays, ends with "switch the session above" ("Stuck 121 min: API-3937 · Auto-fix has not answered · nudged at 23:10 · switch the session above"), and keeps Open its window for a session PR Watch started. The Session line's Tell another session… stays the one picker. The Not-mine case keeps its one select and "Send f1, f5, f6 there" under the first item it refused. The tour, the gallery states and the docs follow; DECISIONS' protocol entry ("Review and dev sessions follow one protocol") says it.
+   Confirmed: the maintainer, 2026-10-10: "do we need the send to another session dropdown?", then "yes" to dropping it for the Session line's picker.
+5. **Manual's status reads like every mode's: the last check's result and its age.** *(S · behaviour)* In Manual the header's status says "Manual · press Check now · last check yesterday 14:41": twice as long as "OK · 52 s ago", it repeats the Manual button and the Check now button beside it, and puts the header on two rows (test_pages' "the header keeps to one line with the manual status", skipped until now). The maintainer, 2026-10-10: "press check now seems redundant, I mean look at this [OK · 52 s ago] this has just OK and a timer". Expected (specs/manual-status-accepted.png, the third header): in Manual the status is the last check's result and age as in every mode ("OK · 14 h ago", "Can't reach GitHub · 3 h ago", "no check yet"), its colour as there; the still hand stays in place of the ring (Manual's mark: nothing counts down), in that colour, green after an OK check; the mode is the interval button's ("Manual"). Take the test's skip off: the header keeps one row. The tour, the panel's status and the docs say the same; DECISIONS' Manual entry (test_decisions' "Manual (interval 0)") changes its words.
+   Confirmed: the maintainer, 2026-10-10: "show it", then "yes" to specs/manual-status-accepted.png, and "but the hand remains right?" (it does: the picture redrawn with it). It answers WORK.md's waiting question "Manual's status drops "· last check …" first when the header is short?": the whole "Manual · press Check now" goes.
+6. **The Everyone rule's note moves under the rule below about 600 px, so the rule keeps to one line.** *(S · polish)* In Settings in a 760 px window, the Everyone rule squeezes into 3 lines beside its note "Automatic review switch · Settings › Reviews" (found 2026-10-09). Expected: below about 600 px of room the note goes under the rule, at the right, and the rule takes one line; wider, nothing changes. Pictures: ~/Workspace/pr-watch-tools/mockups/everyone-note/now-vs-under-502.png (today, proposed) and under-694.png (a full sheet: no change).
+   Confirmed: the maintainer, 2026-10-10: "yes" to the question in Waiting for the maintainer, after opening both pictures.
+7. **The card calls the ticket's criteria what the ticket calls them, and says when it has none.** *(M · behaviour)* Today the private review decides what counts as a criterion: it numbers unnumbered ones itself, calls a "Definition of done" "AC", and with none may build some from the description, so the card shows "AC 3 of 3 met" for criteria the ticket never had. Expected (specs/acs-kinds-accepted.png): "AC" and a number only when the ticket has them; another heading shows as the ticket names it ("Definition of done: 2 of 2 met"); unnumbered ones show bullets; each row in the ticket's own words, verdict on the right, file, line and test muted under it; the fold ends "From API-4590 · Acceptance criteria"; no criteria: "API-4673 has no acceptance criteria · checked against the description", nothing made up.
    Confirmed: the maintainer, 2026-10-10: "then maybe those aren't ACs, to not confuse them with ACs from actual ticket", then "yes" to the picture.
    Spec: specs/acs-kinds.md
-6. **With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes.** *(L · behaviour)* Today Auto-fix and Auto-push need your Claude session open on the PR; when it is closed or does not answer, nothing happens (a PR's session ended overnight on 2026-10-08 and its comment waited for the morning). Expected: your session first, as today; none there, or no answer in 10 minutes, PR Watch starts its own session in its own checkout of the branch: it fixes, tests, folds into the one commit, force-pushes with a lease, posts the push note and replies. It follows PR Watch's own fix skill (pr-fix: where to look, what to check, how to push; every PR Watch part it touches: the findings, teammates' comments and their threads, failing checks, the title and description, the push note, Jira read only, the reference docs set in Settings › Jira & references, the card and its calls), a stripped-down ticket-workflow with nothing of your folders or local skills. It holds, as a call on the card, while your copy has unpushed work on that branch. Merge stays Auto-merge's.
+8. **The pulse page goes; main's CI becomes a dot before each repo, and a notification when main goes red.** *(M · behaviour)* The maintainer, 2026-10-09: "drop, seems useless, we have recent on the main page, activity log, and stuff except the main build status". Remove the #pulse page and all that only it uses: dashboard/ui/pulse/ (and pulsevisit.js), the header's pulse link and its "‹ Dashboard", the Mac app's window for it (app/PRWatch.swift), pulse.log and its writer (bin/pulse/: record, moves, logfile, visit, pageview, routes, api, reviews), `POST /api/pulse/visit`, `/api/status?pulse=1`, the stream's "pulse" kind, its tour stop, docs/using/pulse/ and every mention in README.md, docs/ and ARCHITECTURE.md, its tests and the fake-gh parts only they use; `dashboard_bytes` goes down by what left. Keep main's own CI read (bin/mainci.py, one read per repo per check with its ETag) and "mainCi" on the repo's cards. Show it (specs/main-ci-dot-accepted.png): a dot before each repo's name on the Repos list (ui/repos/): dim green when main's checks passed, red with a halo when one failed, blue while they run, a grey ring when not read yet or main has no checks. Its hover (and a tap on a phone) says what the colour means: "main red since 14:02 · build (ubuntu-latest) failed"; a click on a red dot opens the failing check's page. Two notifications, by the app's Notifications switch: "trading: main went red" (the check, the time) when a repo's main turns red, and "trading: main is green again" (how long it was red) when a red one passes; none for running, grey or a re-run that fails again. DECISIONS: "The pulse page is the dashboard at #pulse" and "What moved goes to pulse.log" are taken out, with one line saying why in "Main's own CI is one read per repo", which now says the dot and the notifications. The tour gets a stop for the dot. Tests: each colour and its words, the click, the two notifications and the cases with none; `git grep -i pulse` finds nothing outside DECISIONS.md and CHANGELOG.md.
+   Confirmed: the maintainer, 2026-10-10: "how about a circle indicator before the repo name, and on hover it displays the status of the color", "show me", then "ok" to specs/main-ci-dot-accepted.png and to notifying only main going red and green again.
+9. **With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes.** *(L · behaviour)* Today Auto-fix and Auto-push need your Claude session open on the PR; when it is closed or does not answer, nothing happens (a PR's session ended overnight on 2026-10-08 and its comment waited for the morning). Expected: your session first, as today; none there, or no answer in 10 minutes, PR Watch starts its own session in its own checkout of the branch: it fixes, tests, folds into the one commit, force-pushes with a lease, posts the push note and replies. It follows PR Watch's own fix skill (pr-fix: where to look, what to check, how to push; every PR Watch part it touches: the findings, teammates' comments and their threads, failing checks, the title and description, the push note, Jira read only, the reference docs set in Settings › Jira & references, the card and its calls), a stripped-down ticket-workflow with nothing of your folders or local skills. It holds, as a call on the card, while your copy has unpushed work on that branch. Merge stays Auto-merge's.
    Confirmed: the maintainer, 2026-10-09: "do we need a dev session when we have those turned on", then "go with your pick" (DECISIONS: "Auto-push needs no dev session"), then "PR watch should use it's own version of ticket-workflow when fixing stuff … like a stripped down version of ticket-workflow", then "make sure to cover all relevant parts that exist in PR Watch, like jira, github description, comments, etc".
    Spec: specs/own-fixer.md
    Built in 4 parts: 1 the pr-fix skill, shipped and installed like pr-review, and the session Auto-fix starts
@@ -95,63 +89,43 @@ item says its size and kind after its title; a new item goes in by the same rule
    Part 2 built 2026-10-09: no answer from your session in 10 min, or your session gone, starts PR Watch's own; it
    takes the ticket (its card line says why, a late claim or answer is told it is taken), and a teammate's comment
    alone starts it too.
-7. **One dropdown of our own replaces every native select and type-ahead list.** *(L · feature)* On 2026-10-09 a rule's
-   author field showed the system's type-ahead list as narrow as the field ("bayv", "Dani", "Nicc"); the maintainer:
-   "how about we create a plugin or component whatever for the dropdown ... this way we have more control and don't
-   rely on macos", then "makes it a feature, and removes the bug fix". Today: 9 native selects (ui/wordpick/ under every
-   word of a rule sentence; index.html's Errors filters and Settings fields; ui/telling, owner, reviewmodels, activity,
-   logsheet, teamcomments, findings) and 2 datalists (index.html's ruleAuthors and memberAuthors). Expected: one
-   component (ui/dropdown/, Preact with htm, on ui/floatmenu/'s placing, keys and outside press) draws each of them:
-   its list as wide as its widest choice (never past the window), opening upward when there is no room below, scrolling
-   past about 10 rows; ↑ ↓ Enter Esc, typing narrows the list; Tab reaches it and a screen reader reads it as a
-   listbox; look A in every theme. The author and group fields type into their box and pick from the same list under
-   it. The word picker keeps its look (the word, a dotted underline); only its menu is ours. Whatever the bug fix "A
-   rule's word pickers open their list as wide as the widest name in it." added for the native list goes. No context
-   menu (there is none today). The menu-bar panel's native-menu rows stay (DECISIONS: the panel is frozen). Built in
-   parts if it is too big for one: 1 the component and Settings → Rules (word pickers, author and group fields); 2 the
-   page's other lists; 3 the time fields and the setup page. Gallery states for each; tour stops where a stop showed a native menu; dashboard_bytes raised. Tests: each
-   former select and datalist opens the component; the list is as wide as its widest choice; the keys pick; typing
-   narrows; no <select> or <datalist> is left in dashboard/ (tests/test_architecture).
-   Confirmed: the maintainer, 2026-10-09: "makes it a feature" to "one dropdown of our own replaces all 11 ... the author
-   and group fields use the same list ... the menu-bar panel's native menu rows stay". Built in 3 parts: part 2 found
-   the time fields (common.js) shared with the setup page, which loads no components yet, so they move together in
-   part 3, with the setup page's GitHub host and team lists; then tests/test_architecture allows no select at all.
-   Part 1 built 2026-10-09: the component (ui/dropdown/) and Settings → Rules (word pickers, author and group fields).
-   Part 2 built 2026-10-09: the page's other lists (the Errors, Logs and Activity filters, Settings' lists and Model
-   per review, a finding's and a teammate's comment's mark, the card's moves, Tell another session).
-8. **The review's lock shows its questions, its broad search and its limits, all in one fold under the heading.** *(L · feature)* On 2026-10-09 the lock's action log was "not neat, not slick, not modern", grew with every review, and showed keystrokes, not thinking. The maintainer: "I want to be able to communicate the AI algorithm and thinking for the author, for transparency, so that they would understand what is happening and why", then on … #92's hand-made version: "something like that". Expected: heading ("🟢 Reviewed 060e7bb · nothing to fix"), the emoji bar, a blank line, the italic time, then one closed fold "What the review checked · 8 questions, 18 files, its limits": Checked on purpose (the review's own questions, each with its source and a one-line answer), Searched broadly (every changed file and line, what it found), Not checked (its limits), and a "How this review works" fold. The pr-review skill writes the questions after the ticket and the diff, answers them as it goes, through a small helper the lock reads. No action log on GitHub.
-   Confirmed: the maintainer, 2026-10-09: "something like that" (specs/lockqa-accepted.png, specs/lockqa-accepted.md).
-   Spec: specs/lockqa.md
-9. **My PRs' opened card says whose move it is, shows where the PR stands, and lists the open items by owner.** *(L · feature)* The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little structure". Today #195's card is about 1,000 px of text: four full findings, each with its own stuck line, a five-line Session part. Expected (specs/mycard-owners-accepted.png): one sentence with the owner's name as its picker and the one action; a stage strip Review → Fix → Push → Merge; one list of open items (findings, teammates' comments, failing checks, conflicts), one row each, grouped by owner with their state; settled items in one named fold; Checks, Merge and Review one line each; a row opens to its full text, thread, status menu and fix; the review writes a short title per finding. Built in 5 parts, one per build, in the spec's order.
-   Confirmed: the maintainer, 2026-10-10: "yeah have a combat", then "now looks better" to the redrawn picture.
-   Spec: specs/mycard-owners.md
-10. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
-    Built in 4 parts, into `bin/myprs/`: 1 the red line, the ticket's criteria, the text pass and Auto-fix; 2 the
-    private review's record (selfreview.py, selfcarry.py); 3 its passes (selfstart.py, selfrecheck.py, passfound.py,
-    localreview.py); 4 the My PRs card (dashboard/mine.py), through the host's card point. What a part needs of the
-    top comes in as an argument, through the host, or moves to core.
-    Part 1 built 2026-10-09: behind.py, criteria.py, textpass.py and autofix.py moved in, with the api, README and
-    tests.
+10. **One dropdown of our own replaces every native select and type-ahead list.** *(L · feature)* On 2026-10-09 a rule's
+    author field showed the system's type-ahead list as narrow as the field ("bayv", "Dani", "Nicc"); the maintainer:
+    "how about we create a plugin or component whatever for the dropdown ... this way we have more control and don't
+    rely on macos", then "makes it a feature, and removes the bug fix". Today: 9 native selects (ui/wordpick/ under every
+    word of a rule sentence; index.html's Errors filters and Settings fields; ui/telling, owner, reviewmodels, activity,
+    logsheet, teamcomments, findings) and 2 datalists (index.html's ruleAuthors and memberAuthors). Expected: one
+    component (ui/dropdown/, Preact with htm, on ui/floatmenu/'s placing, keys and outside press) draws each of them:
+    its list as wide as its widest choice (never past the window), opening upward when there is no room below, scrolling
+    past about 10 rows; ↑ ↓ Enter Esc, typing narrows the list; Tab reaches it and a screen reader reads it as a
+    listbox; look A in every theme. The author and group fields type into their box and pick from the same list under
+    it. The word picker keeps its look (the word, a dotted underline); only its menu is ours. Whatever the bug fix "A
+    rule's word pickers open their list as wide as the widest name in it." added for the native list goes. No context
+    menu (there is none today). The menu-bar panel's native-menu rows stay (DECISIONS: the panel is frozen). Built in
+    parts if it is too big for one: 1 the component and Settings → Rules (word pickers, author and group fields); 2 the
+    page's other lists; 3 the time fields and the setup page. Gallery states for each; tour stops where a stop showed a native menu; dashboard_bytes raised. Tests: each
+    former select and datalist opens the component; the list is as wide as its widest choice; the keys pick; typing
+    narrows; no <select> or <datalist> is left in dashboard/ (tests/test_architecture).
+    Confirmed: the maintainer, 2026-10-09: "makes it a feature" to "one dropdown of our own replaces all 11 ... the author
+    and group fields use the same list ... the menu-bar panel's native menu rows stay". Built in 3 parts: part 2 found
+    the time fields (common.js) shared with the setup page, which loads no components yet, so they move together in
+    part 3, with the setup page's GitHub host and team lists; then tests/test_architecture allows no select at all.
+    Part 1 built 2026-10-09: the component (ui/dropdown/) and Settings → Rules (word pickers, author and group fields).
+    Part 2 built 2026-10-09: the page's other lists (the Errors, Logs and Activity filters, Settings' lists and Model
+    per review, a finding's and a teammate's comment's mark, the card's moves, Tell another session).
+11. **The review's lock shows its questions, its broad search and its limits, all in one fold under the heading.** *(L · feature)* On 2026-10-09 the lock's action log was "not neat, not slick, not modern", grew with every review, and showed keystrokes, not thinking. The maintainer: "I want to be able to communicate the AI algorithm and thinking for the author, for transparency, so that they would understand what is happening and why", then on … #92's hand-made version: "something like that". Expected: heading ("🟢 Reviewed 060e7bb · nothing to fix"), the emoji bar, a blank line, the italic time, then one closed fold "What the review checked · 8 questions, 18 files, its limits": Checked on purpose (the review's own questions, each with its source and a one-line answer), Searched broadly (every changed file and line, what it found), Not checked (its limits), and a "How this review works" fold. The pr-review skill writes the questions after the ticket and the diff, answers them as it goes, through a small helper the lock reads. No action log on GitHub.
+    Confirmed: the maintainer, 2026-10-09: "something like that" (specs/lockqa-accepted.png, specs/lockqa-accepted.md).
+    Spec: specs/lockqa.md
+12. **My PRs' opened card says whose move it is, shows where the PR stands, and lists the open items by owner.** *(L · feature)* The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little structure". Today #195's card is about 1,000 px of text: four full findings, each with its own stuck line, a five-line Session part. Expected (specs/mycard-owners-accepted.png): one sentence with the owner's name as its picker and the one action; a stage strip Review → Fix → Push → Merge; one list of open items (findings, teammates' comments, failing checks, conflicts), one row each, grouped by owner with their state; settled items in one named fold; Checks, Merge and Review one line each; a row opens to its full text, thread, status menu and fix; the review writes a short title per finding. Built in 5 parts, one per build, in the spec's order.
+    Confirmed: the maintainer, 2026-10-10: "yeah have a combat", then "now looks better" to the redrawn picture.
+    Spec: specs/mycard-owners.md
+13. **Move-outs, wave 2: My PRs (parts 2 to 4) and cards, built in parallel.** *(L · feature)* Replaces "Move-out: my PRs into a plugin." (part 1 built 2026-10-09) and "Move-out: cards into a plugin." (their texts: `git show 16641e97:WORK.md`, Queue items 7 and 9; spec ~/Workspace/pr-watch-tools/specs/plugin-architecture.md). How, as wave 1: from origin/main in ../pr-watch-dev, three agents in one message, in the foreground (run_in_background false), each with isolation "worktree": My PRs part 2 (the private review's record), My PRs part 3 (its passes), and cards (the host's card point among it). When all three are back, merge them one by one, each its own commit, resolving what they share (the host's hook points, callers' imports, ARCHITECTURE.md, the README and docs lists, the architecture test's counts). Then one agent builds My PRs part 4 (the My PRs card) on the card point cards gave. Then one reviewer per move-out, in the foreground, all in one message; fix; READY with the last commit. One that fails or conflicts past repair is left out, said in your note, and goes back in the queue as its own item.
+    Confirmed: the maintainer, 2026-10-10: "can't move outs be one queue item with agents working in parallel? within a main runner that resolves conflicts? those are different files", then "yes" to turning the remaining move-outs into wave items.
 
-11. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
-
-12. **Move-out: reviews into a plugin, part 2: the sessions.** *(L · feature)* What wave 1 left at the top
+14. **Move-outs, wave 3: the watcher, then the server's routes, then the pages.** *(L · feature)* Replaces "Move-out: the watcher into a plugin.", "Move-out: the server's routes into a plugin." and "Move-out: the dashboard's pages into a plugin." (their texts: `git show 16641e97:WORK.md`, Queue items 13, 14 and 15; spec ~/Workspace/pr-watch-tools/specs/plugin-architecture.md). These are the host itself, so not in parallel: built in 3 parts, one per build, in this order, each part its own READY; the item keeps its title and says under it which parts are built. A part's reviewer runs in the foreground (run_in_background false).
+    Confirmed: the maintainer, 2026-10-10: "can't move outs be one queue item with agents working in parallel? ...", then "yes" to turning the remaining move-outs into wave items (wave 3: one after another, they are the host).
+    Pinned: right after "Move-outs, wave 2: My PRs (parts 2 to 4) and cards, built in parallel."
+15. **Move-out: reviews into a plugin, part 2: the sessions.** *(L · feature)* What wave 1 left at the top
     (2026-10-10; part 1 is `bin/reviews/`, ARCHITECTURE.md "Wave 1 of the move-outs"). First the tmux and claude
     calls go to core, with a stand-in for tests. Then into `bin/reviews/`: background.py's queue, starts, turn,
     reopen, save_sessions and timer, review-status.py's loop, readsnow.py, startsoon.py, sessionend.py and rogue.py.
@@ -160,36 +134,6 @@ item says its size and kind after its title; a new item goes in by the same rule
     hook point that reviews hooks (from the settings' item). skillsync.py moves with the skill files it shares with
     Install. Same rules as wave 1: no visible change, its own tests on the kit, and the item says how long they take.
     Confirmed: "yes to all" (2026-10-06), the four items wave 1 built; the rest of their text.
-
-13. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
-
-14. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
-
-15. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
 
 
 ## Later (parked, not in the queue)

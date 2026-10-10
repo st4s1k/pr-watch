@@ -67,7 +67,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     on another branch (devsession.elsewhere()); rest: the rest of your running sessions, the most recent first
     (devsession.besides()), the same shape as also, no key when there are none. The card's selects offer also,
     others, then rest (the session's name's menu on every line drawn, also Auto-fix's starting line, which "none" becomes:
-    bin/devstart.py; Send to another session, Give #N to it)."""
+    bin/devstart.py; Give #N to it)."""
     tell, auto = devtell.of(config, repo_name, number), myprs.auto_fix_on(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",
              "ticket": ticket}

@@ -259,10 +259,12 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   settled keeps its answer. A teammate's comment told to it counts too, by its label (`c14701`), and its owner line
   shows under the comment; the clock below runs for findings and checks only. No answer in 10 min: one reminder,
   or, with the PR's Auto-fix on, PR Watch's own session takes the PR (below). In 20 min: the item says *"Stuck 22
-  min: API-12 has not answered · nudged at 15:02"* in red, the card turns red (*"2 findings · stuck 22 min"*), with
-  **Send to another session** (and **Open its window** for a session PR Watch started), and you get one
-  notification, by your notification settings. Each item gets these once; a finding marked
-  or a check turned green owes nothing. The same clock runs for the review: your session's question it has not answered.
+  min: API-12 has not answered · nudged at 15:02 · switch the session below"* in red, the card turns red (*"2
+  findings · stuck 22 min"*), and you get one notification, by your notification settings. Each item gets these
+  once; a finding marked or a check turned green owes nothing. A stuck check's line says *above*. The session's name
+  on the Session line is the one place to switch: pick another session there, and the stuck items go to it at once.
+  **Open its window** shows a session PR Watch started. The same clock runs for the review: your session's question
+  it has not answered.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.

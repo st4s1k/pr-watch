@@ -20,7 +20,21 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    or state/PAUSED exists, and the gate's pause as today; the runner (main) the same. Test: PAUSED-bugs present and
    the log ending in a build line give the bug runner "paused by you"; the same for tools and the main runner.
 
-2. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
+2. **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)*
+   The maintainer, 2026-10-10, on a queue card's row-count dropdown ("all ▴" open on 4, 6, 8, 10, all): "that dropdown
+   is horrendous ... allows click on the closed dropdown, but requires enter for selected option, what kinda hybrid
+   input is that, plus it expands the card, instead of being displayed over as a normal dropdown". The board uses the
+   mod API's own `Select` (`drawing().el`): in QueueList.tsx (the row count) and SessionSettings.tsx (each runner's
+   model and effort); it opens inline, so the card grows, and its options take only the keys. Expected: one dropdown
+   of the board's own (hooks/ui/), built from a Button and a box placed over what lies below (position="absolute", as
+   ui/layers.tsx places the hit layers and buttons): a click on "all ▾" opens the list over the card, nothing moves;
+   a click on an option picks it and closes the list; a click outside or Escape closes it; the arrow keys and Enter
+   still work. Near the pane's bottom it opens upward. Both places use it; no `Select` is left. Tests: open, pick by
+   click, close by Escape and by a click outside, the card's height the same open and closed.
+   Confirmed: 2026-10-10, the maintainer: "yes" to "click opens over the card, nothing moves; click an option picks
+   it; the queue cards and the runners' model and effort pickers".
+
+3. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
    The maintainer, 2026-10-10: "I'd color the queued items with yellow that might not make it into the current claude
    session limits based on estimated build time, do we have such estimates?", then "or just fading them, idk", then
    "yes" to fading with a divider. Today the board has one build time (the middle of the last 10 builds, all sizes) and
@@ -45,7 +59,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    maintainer, 2026-10-10: "make sure the queue knows to finish it when the limit resets": first once the week resets,
    Mon 12 08:00)
 
-3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -56,7 +70,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    other terminal apps" (answer: they keep today's look).
 
 
-4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+5. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own

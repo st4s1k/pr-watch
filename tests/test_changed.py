@@ -74,6 +74,9 @@ class Changed(unittest.TestCase):
         self.assertEqual(changed.tests_of(["tests/kit.py"]), kit + ["test_docs"],
                          "test_docs reads its pointer into ARCHITECTURE.md")
         self.assertIn("test_docs", changed.tests_of(["bin/core/host.py"]), "the same")
+
+    def test_a_features_file_runs_the_tests_that_read_its_folder(self):
+        self.assertTrue(os.path.isfile(os.path.join(REPO, "bin", "updates", "api.py")), "updates is a feature")
         self.assertTrue({"test_update", "test_app"} <= set(changed.tests_of(["bin/updates/swap.py"])),
                         "the updates run bin/update.py by its path: no import names them")
 

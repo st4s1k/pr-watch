@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Everyone rule keeps to one line in a narrow Settings window
+- **Changed** In Settings › Repos & rules, the Everyone rule now keeps to one line in a narrow window. Below about
+  600 px of room, its note "Automatic review switch · Settings › Reviews" moves under the rule, at the right. Before,
+  the rule squeezed into 3 lines beside it in a 760 px window. In a wider window nothing changes.
+- **Added** A test: in a 760 px window, the Everyone rule takes one line and its note sits under it, at the right.
+
 ## v1.151.4 · 2026-10-12
 
 ### A skill in Your instructions only adds checks

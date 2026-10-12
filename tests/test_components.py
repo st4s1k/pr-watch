@@ -159,6 +159,12 @@ class Components(unittest.TestCase):
     # the Everyone rules shown in Settings: its own, and the gallery's drawn above it
     EVERYONE = ("[...document.querySelectorAll('.rulesf [data-fixed=everyone] .rr-src')]"
                 ".filter(note => note.getBoundingClientRect().width > 0).length")
+    # where a built-in row's note sits: [under its sentence, its text (not its box) ending at the row's right edge]
+    NOTE_PLACED = ("(row => { const text = document.createRange(); text.selectNodeContents(row.querySelector('.rr-src'));"
+                   " const note = text.getBoundingClientRect(), box = row.getBoundingClientRect();"
+                   " const end = box.right - parseFloat(getComputedStyle(row).paddingRight);"
+                   " return [note.top >= row.querySelector('.rr-s').getBoundingClientRect().bottom - 1,"
+                   " Math.abs(note.right - end) <= 1]; })")
 
     @staticmethod
     def draw_gallery_rules(page, state):
@@ -205,15 +211,25 @@ class Components(unittest.TestCase):
         it when they do not, at the right edge both times."""
         page = self.page("/gallery?only=rules", "document.querySelectorAll('.gstate').length > 0")
         page.js("document.fonts.ready.then(() => 0)")
-        notes = ("[...document.querySelectorAll('.gstate [data-fixed=everyone] .rr-row')].map(row => {"
-                 " const note = row.querySelector('.rr-src').getBoundingClientRect(), box = row.getBoundingClientRect();"
-                 " const end = box.right - parseFloat(getComputedStyle(row).paddingRight);"
-                 " return [note.top >= row.querySelector('.rr-s').getBoundingClientRect().bottom - 1,"
-                 " Math.abs(note.right - end) <= 1]; })")
+        notes = f"[...document.querySelectorAll('.gstate [data-fixed=everyone] .rr-row')].map({self.NOTE_PLACED})"
         self.assertEqual(page.js(notes), [[False, True]] * 3, "beside the sentence in a full sheet's 694 px, at the right")
         page.js("document.querySelectorAll('.gstate').forEach(figure => figure.style.width = '400px'); 0")
         self.assertEqual([problem for problem in page.js(PROBLEMS) if ": cut: " in problem], [], "nothing cut at 400 px")
         self.assertEqual(page.js(notes), [[True, True]] * 3, "under the sentence, still at the right")
+
+    def test_in_a_760_px_window_the_everyone_rule_keeps_to_one_line_with_its_note_under_it(self):
+        """Found on 2026-10-09: in a 760 px window Settings draws Rules 502 px wide, and the Everyone rule squeezed into
+        3 lines beside its note "Automatic review switch · Settings › Reviews". Below about 600 px of room the note goes
+        under the rule, at the right, and the rule takes one line. In a full sheet it stays beside (the test above)."""
+        page = self.settings_rules(width=760)
+        row = "document.querySelector('.rulesf [data-fixed=everyone] .rr-row')"
+        one_line = ("(row => { const top = el => el.getBoundingClientRect().top;"
+                    " const words = row.querySelectorAll('.rr-verb, .rr-opt');"   # the first word and the last setting
+                    f" return Math.abs(top(words[0]) - top(words[words.length - 1])) <= 1; }})({row})")
+        self.assertEqual(page.js(self.EVERYONE), 1, "Rules is drawn")
+        self.assertTrue(page.js(one_line), "the rule on one line")
+        self.assertEqual(page.js(f"{self.NOTE_PLACED}({row})"), [True, True], "its note under it, at the right")
+        self.assertEqual(page.errors(), [])
 
     def session_facts(self, *states):
         """The Sessions gallery's states, each as its rows' lines of facts, in order."""

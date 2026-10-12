@@ -1,5 +1,5 @@
 // Usage against the gate (usage.py's line and its times, kept a minute or until gate.json changes; gate.json, 0 points
-// when there is none), the runners' pause
+// when there is none; the pace line's start and end), the runners' pause
 // (by you, by the health check, a stale health check saying nothing), the fetch of main at most once a minute, and
 // Python's round.
 import { expect } from 'claude-code/testing'
@@ -27,6 +27,18 @@ test("usage.py's line in numbers, with the gate's points and times; 0 points whe
   expect(await usage(last, filesOf(last))).toMatchObject({ gate_free: true, gate_back: '', gate_opens: '' })
   const nothing = fakeIo({ now: NOW, runs: () => '' })
   expect(await usage(nothing, filesOf(nothing))).toBeNull()
+})
+
+test("with a calibration, the pace line: from the week's start, or a refill of this week, to its reset; the read's time", async () => {
+  const CALIBRATION = TOOLS + '/usage/usage-calibration.json'
+  const week = { [CALIBRATION]: JSON.stringify({ week_reset: '2026-09-28T08:00:00', week_per_pct: 2e6 }) }   // moved on in weeks
+  const io = fakeIo({ now: NOW, runs: usagePy(), files: week })
+  expect((await usage(io, filesOf(io)))?.pace_line).toEqual({ from: '2026-10-05T08:00:00', to: '2026-10-12T08:00:00', now: '2026-10-07T12:00:00' })
+  const refill = fakeIo({ now: NOW, runs: usagePy(), files: { ...week,
+    [STATE + '/usage-refill.json']: JSON.stringify({ at: '2026-10-06T09:30:00', week_reset: '2026-10-12T08:00:04' }) } })
+  expect((await usage(refill, filesOf(refill)))?.pace_line?.from).toBe('2026-10-06T09:30:00')
+  const none = fakeIo({ now: NOW, runs: usagePy() })
+  expect((await usage(none, filesOf(none)))?.pace_line).toBeUndefined()
 })
 
 test("usage.py runs at most once a minute: a younger line is kept, an older one or one older than gate.json read again", async () => {

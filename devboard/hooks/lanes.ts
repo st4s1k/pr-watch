@@ -15,15 +15,17 @@ import { BUILD_STAGES, TOOLS_STAGES, type StageDef } from './stages.ts'
 import { startWith } from './ui/segs.ts'
 import { bugEdge, runnerEdge, toolsEdge, type FlightEdge } from './working.ts'
 
-// A line a card says, keyed under the card's own short key ("why": "bf-why")
-export type Said = { key: string; segs: Seg[] }
+// A line a card says, keyed under the card's own short key ("why": "bf-why"); `end` said after it whole, the segs cut
+// first
+export type Said = { key: string; segs: Seg[]; end?: Seg[] }
 
 // What a lane's card says now: its item in flight; its runner's state, beside its title (`word`, in `tone`); what it
-// says before the item (why it stopped, how to start it); what it says with nothing in flight; what follows the item's
-// kind and cost (the tools': their stage, since when); a stage the watchdog unstuck; where its commit's link goes (PR
-// Watch's lanes: pr-watch on GitHub; the tools have no GitHub)
+// says before the item (why it stopped, how to start it); what it says with nothing in flight; what it says under
+// either (the tools': what went live last); what follows the item's kind and cost (the tools': their stage, since
+// when); a stage the watchdog unstuck; where its commit's link goes (PR Watch's lanes: pr-watch on GitHub; the tools
+// have no GitHub)
 export type LaneState = {
-  flight: Flight | null; word?: string; tone?: Tone; notes?: Said[]; idle?: Said[]; status?: TextSeg[]
+  flight: Flight | null; word?: string; tone?: Tone; notes?: Said[]; idle?: Said[]; foot?: Said[]; status?: TextSeg[]
   unstuck?: string; web?: string | null
 }
 
@@ -95,11 +97,19 @@ export const BUGS_LANE: LaneDef = {
 // What the tools item in flight is doing, in a word
 export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live', done: 'live' }
 
+// The tools' last item gone live today, like the build lane's last release, under its item or its idle line (the
+// maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner"): "Last done <title> · 15:30"
+function lastDone(d: BoardData): Said[] {
+  const last = d.tools?.done?.[0]
+  return last ? [{ key: 'last', segs: [{ t: 'Last done ', d: true }, { t: last.title, b: true }], end: [{ t: ' · ' + last.time, d: true }] }] : []
+}
+
 // The tools': work.md's item (never the branch it is built on), who builds it, its stage since when
 function readTools(d: BoardData): LaneState {
   const f = d.tools?.flight
-  if (!f) return { flight: null, word: 'work.md', idle: [{ key: 'none', segs: [{ t: 'Nothing builds now.', c: 'inactive' }] }] }
-  return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'),
+  const foot = lastDone(d)
+  if (!f) return { flight: null, word: 'work.md', idle: [{ key: 'none', segs: [{ t: 'Nothing builds now.', c: 'inactive' }] }], foot }
+  return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
     status: [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : [])] }
 }
 

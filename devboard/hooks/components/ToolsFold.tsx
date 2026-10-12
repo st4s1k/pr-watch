@@ -4,7 +4,9 @@
 // the edge, the title cut first; "devboard updated to 1.6.0" first, after the board loaded a newer version, until the
 // read after the next); open, their lane (lanes.ts's TOOLS_LANE), as the lanes above: their In flight over their Queue,
 // each as wide as the fold (the maintainer, 2026-10-09: "you can move the queue for dev tools below the in flight dev
-// tools and get rid of the fit option, make it as any other queue").
+// tools and get rid of the fit option, make it as any other queue"), then their Done (ToolsDone.tsx). Folded or open,
+// the head counts what went live today ("2 done today"; the maintainer, 2026-10-12: "I don't see what was delivered by
+// the dev tool runner").
 // All of it in one card ("would be nice to have the spoiler in a card"): a plain Card, not a BoardCard, so it lays no
 // hit layer over the cards inside it; its Stack's lies under them, for its border
 import type { RenderElement } from 'claude-code'
@@ -13,26 +15,30 @@ import { STAGE_WORDS, TOOLS_LANE, type LaneDef } from '../lanes.ts'
 import { LISTS } from '../lists.ts'
 import { Card, inside } from '../ui/Card.tsx'
 import { BoardLine, Stack } from '../ui/layers.tsx'
+import type { ListProps } from './QueueList.tsx'
+import { ToolsDone } from './ToolsDone.tsx'
 
-// `lane` places a lane `width` wide, as the board places its own (Board.tsx)
+// `lane` places a lane `width` wide, as the board places its own (Board.tsx); `done` is their Done's scroll
 type ToolsFoldProps = { data: BoardData; width: number; open: boolean; onFold: () => void; updated?: string
-  lane: (l: LaneDef, width: number) => RenderElement[] }
+  lane: (l: LaneDef, width: number) => RenderElement[]; done: Omit<ListProps, 'width'> }
 
-export function ToolsFold({ data: d, width, open, onFold, updated, lane }: ToolsFoldProps) {
+export function ToolsFold({ data: d, width, open, onFold, updated, lane, done }: ToolsFoldProps) {
   const f = d.tools?.flight
   const waiting = LISTS.tools.items(d).filter((i) => !i.building).length
   const parked = d.tools?.waiting?.length || 0
+  const live = LISTS.done.items(d).length
   const iw = inside(width)
   const head = <BoardLine key="tools-fold" width={iw} buttons={[{ key: 'tools-fold-b', label: open ? 'Hide' : 'Show', onPress: onFold }]}
     segs={[{ t: 'DEV TOOLS', d: true, b: true }, { t: '  ' },
       ...(updated ? [{ t: 'devboard updated to ' + updated, c: 'success' as const }, { t: ' · ', c: 'inactive' as const }] : []),
       ...(f ? [{ t: (STAGE_WORDS[f.stage] || f.stage) + ': ', c: 'inactive' as const }, { t: f.item }] : [{ t: 'nothing builds', c: 'inactive' as const }])]}
-    right={[...(parked ? [{ t: parked + ' parked', c: 'warning' as const }, { t: ' · ', c: 'inactive' as const }] : []), { t: waiting + ' waiting', c: 'inactive' }]} />
+    right={[...(live ? [{ t: live + ' done today', c: 'success' as const }, { t: ' · ', c: 'inactive' as const }] : []),
+      ...(parked ? [{ t: parked + ' parked', c: 'warning' as const }, { t: ' · ', c: 'inactive' as const }] : []), { t: waiting + ' waiting', c: 'inactive' }]} />
   return (
     <Stack key="tools-all" width={width}>
       <Card key="tools-card" width={width}>
         {head}
-        {open ? lane(TOOLS_LANE, iw) : null}
+        {open ? [...lane(TOOLS_LANE, iw), <ToolsDone data={d} width={iw} {...done} />] : null}
       </Card>
     </Stack>
   )

@@ -193,7 +193,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
   const view: BoardView = {
     folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs,
       tools: !!ui.tools },
-    tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
+    tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     models: ui.models || [], updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: () => {}, list: null }

@@ -6,8 +6,10 @@ or has not answered for 10 min (bin/takeover.py: it takes the PR from it), PR Wa
 worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone, never your
 checkout), in a window on PR Watch's tmux server, the open findings in its first prompt, named with the story's label
 ("UPL-018 · Auto-fix": bin/ticketlabels.py), else its key. It follows PR Watch's own fix skill (skills/pr-fix), never
-your own skills: it debates the findings with the review, fixes and pushes per Auto-fix's rules; it becomes the
-ticket's session (bin/health/ counts it as yours: its window's name is no review's). Auto-fix off starts nothing.
+your own skills: it debates the findings with the review, fixes and pushes per Auto-fix's rules, in don't-ask mode
+with a list fixed at its start (bin/fixtools.py: the repo's build and test commands, git add, commit --amend, the push
+with a lease); it becomes the ticket's session (bin/health/ counts it as yours: its window's name is no review's).
+Auto-fix off starts nothing.
 
 The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal; one that took the PR from
 yours, "PR Watch's own session fixes this: no session of yours answered in 10 min". A start that cannot be made
@@ -66,7 +68,9 @@ INTRO = ("pr-watch started this session for {label}: Auto-fix is on for {repo} #
          "here (Open terminal on the PR's My PRs card). From now on you are {label}'s dev session: pr-watch tells you "
          "about every PR of it, and a message about another PR of it names a worktree made for that PR: work on it "
          "there. Fix, answer and push with the {skill} skill, pr-watch's own rules: never the person's own skills or "
-         "workflow, which are tied to their folders. pr-watch's folder, $PRW in that skill: {prw}")
+         "workflow, which are tied to their folders. This session runs in don't-ask mode, its list fixed at its start: "
+         "what is not on it is refused, and nothing waits for the person (the skill's \"Your commands\"). "
+         "pr-watch's folder, $PRW in that skill: {prw}")
 
 
 def path(config):
@@ -290,9 +294,10 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, labels
         raise devhands.Refused("")
     told = {"session": session, "name": name, "cwd": where, "repo": repo_name}   # before it starts: the hook at its
     devtell.remember(config, repo_name, number, told, now, f"its first prompt: {', '.join(ids)}", "prompt", ids=ids)
+    limits = devhands.pr_limits(config, where, branch, session)
     try:                                                                         # first prompt then adds nothing
-        hands.launch(config, repo, window_name(repo_name, number), where, session, name, text,
-                     devhands.pr_limits(config, where, branch, session), devhands.pr_flags(config))
+        hands.launch(config, repo, window_name(repo_name, number), where, session, name, text, limits,
+                     rules=devhands.pr_rules(config, where, limits))
     except Exception:
         untell(config, repo_name, number, session, ids)
         raise

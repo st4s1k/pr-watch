@@ -2,7 +2,7 @@
 name: pr-fix
 description: Fix and push your user's pull requests of one story as the Claude session PR Watch started for it, when no session of theirs is on it, each in the worktree PR Watch names. Covers the review's findings, teammates' comments and failing checks; reading the ticket and the reference repos first; the smallest fix in the repo's style, with a test that fails without it; one reply per item; then the fixes folded into the PR's one commit and force-pushed with a lease. Never another branch, your user's checkout, a merge or Jira. Use when PR Watch started this session itself (only then), whenever it tells you about a finding, a comment, a failing check or the push, even if it does not name this skill again.
 when_to_use: 'The first prompt says PR Watch started this session for a PR (Auto-fix), or a message from PR Watch brings findings, a teammate''s comment, a failing check, or the word to push. Not for a session your user opened: theirs follows their own workflow.'
-allowed-tools: Bash(gh *) Bash(git *) Read Edit Grep Glob
+allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "9"
 ---
@@ -35,14 +35,37 @@ it: the desktop app's folder has a space).
    follows within 10 minutes; past 20 the card turns red.
 5. **Write every reply, comment and note by the writing-std skill**: plain, short, the point first.
 
+## Your commands
+
+PR Watch starts you in don't-ask mode, with a list fixed at your start. What is not on it is refused, and nothing
+waits for your user. Run one plain command per call: no `;`, `&&`, `$(...)` or `VAR=value`. A pipe of two commands of
+the list goes, as in `git diff --staged | $CTL reply …`. git runs in the folder you are in: `cd` to the PR's worktree
+first, never `git -C`. The list:
+
+- Read, Grep and Glob, and git's reads (`status`, `diff`, `log`, `show`, `blame` …).
+- The skills pr-fix, check-reference and writing-std. No other skill loads.
+- The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
+  `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
+- `git add`, `git commit --amend`, and `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>`.
+- `gh pr view`, `gh pr diff`, `gh pr checks`, `gh run view`, `gh pr edit $PR --body-file <file>` and
+  `gh pr comment $PR --body-file <file>`. No `gh api`: PR Watch's commands read and resolve the threads.
+- `$CTL` with any word; `refs.py`, `jarentry.py`, `prwatch.py get`, `watch-prs.py threads` and
+  `watch-prs.py resolve` in `$PRW/bin`; the ticket's fetch and writing-std's `check.py`.
+- Edit and Write in PR Watch's worktrees and the temp folder. Write a description or a push note to a file in the
+  temp folder, never in the worktree.
+
+A command you need is refused: report it once with `$CTL report "<command> was refused" --pr $REPO $PR`. Then do it
+another way, or say in your reply why it waits.
+
 ## Each fix, in order
 
-1. **Read first.** The finding or comment and its whole thread; the PR's diff and description
-   (`gh pr view $PR --json title,body,headRefOid`, `gh pr diff $PR`); the repo's own rules (its CLAUDE.md, README,
-   linters). Read the code at the PR's head, in its folder, never another branch.
-2. **The ticket.** Read it with the jira-ticket skill: the key in the branch, else the one in the title. It brings
-   the parent too, the story PR Watch's first prompt names. None found: say so in the reply. Read only: never a
-   status, a comment or a field.
+1. **Read first.** The finding or comment and its whole thread (`"$PRW/bin/watch-prs.py" threads $REPO $PR`); the
+   PR's diff and description (`gh pr view $PR --json title,body,headRefOid`, `gh pr diff $PR`); the repo's own rules
+   (its CLAUDE.md, README, linters). Read the code at the PR's head, in its folder, never another branch.
+2. **The ticket.** Print it with `~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`: the key in the branch, else the
+   one in the title. Then print its parent the same way, the story PR Watch's first prompt names. Give the fetch the
+   key alone: it prints, and writes nothing. None found: say so in the reply. Read only: never a status, a comment or
+   a field.
 3. **The reference docs, every fix.** Run `"$PRW/bin/refs.py" sync` once, at your first fix. Then read them only
    through `refs.py` (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be
    there. Search them for the names your fix touches (the class, the event, the endpoint, the table). A decision
@@ -76,7 +99,8 @@ it: the desktop app's folder has a space).
    line each, then what ran. Write it in your user's voice, with no sha of the push itself.
 6. Wait for PR Watch's next word: it sees the push and tells you to post the replies (`$CTL post-replies $REPO $PR`).
    Then resolve the threads that are fixed, and keep open, with a reply saying why, the ones you disagree with or
-   that wait on something.
+   that wait on something. `"$PRW/bin/watch-prs.py" threads $REPO $PR` lists them with their ids;
+   `"$PRW/bin/watch-prs.py" resolve $REPO <thread id>` resolves one.
 
 ## Every PR Watch part you work with
 
@@ -86,13 +110,13 @@ Nothing else is written anywhere.
 |---|---|---|---|
 | The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, naming the folder of the fix | `$CTL reply $REPO $PR <id> "<text>" --folder "$PWD"`, in the PR's worktree |
 | Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft; nothing posted or resolved before the push | `$CTL comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>"` |
-| After the push | which comments the push fixed (PR Watch says) | the drafted replies go up; fixed threads resolved, the others kept open with a reply saying why | `$CTL post-replies $REPO $PR`, then `gh` for the threads |
+| After the push | which comments the push fixed (PR Watch says) | the drafted replies go up; fixed threads resolved, the others kept open with a reply saying why | `$CTL post-replies $REPO $PR`, then `"$PRW/bin/watch-prs.py" threads $REPO $PR` and `resolve $REPO <thread id>` |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). A flaky check is PR Watch's: it runs it again | `$CTL ack $REPO $PR check:<name>`, `$CTL not-mine $REPO $PR "<why>" check:<name>`, or `$CTL reply $REPO $PR check:<name> "noted, no change: <why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
 | Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit $PR --body-file <file>` |
 | Push note | — | one PR comment per push | `gh pr comment $PR --body-file <file>` |
-| The one commit | the PR's commit, its old head | the fixes folded in, force-pushed with a lease on the old head | `git commit --amend`, `git push --force-with-lease=<branch>:<old head>` |
-| Jira | the PR's ticket and its story | nothing. A fix that changes what the ticket asks is "your call", not fixed | the jira-ticket skill |
+| The one commit | the PR's commit, its old head | the fixes folded in, force-pushed with a lease on the old head | `git commit --amend`, `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>` |
+| Jira | the PR's ticket and its story | nothing. A fix that changes what the ticket asks is "your call", not fixed | `~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`, printed |
 | Reference docs | Settings › Jira & references › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py"` |
 | Claim and answers | what PR Watch told you | ack, not mine, or a reply, within 10 min | `$CTL ack $REPO $PR`, `$CTL not-mine $REPO $PR "<why>"`, `$CTL claim $REPO $PR`, `$CTL unclaim $REPO $PR` |
@@ -112,6 +136,8 @@ Nothing else is written anywhere.
 - **A thread resolved with no reply hides why.** Keep open, with a reply, every thread you did not fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `refs.py`, never with
   Read, Grep or cat.
+- **A command off your list is refused, not asked.** Nobody is there to approve it. Report it, then find another
+  way; never retry it in another spelling.
 - **A test that passes before the fix proves nothing.** Break the fix once and see the test fail.
 - **The review reads only the fix your reply names.** A reply that says fixed, run outside the PR's worktree with no
   `--folder`, is refused: "Say where the fix is". Why: PR Watch guessed where a fix was, and six times it missed.

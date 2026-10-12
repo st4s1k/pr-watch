@@ -11,14 +11,16 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     bin/selfstart.py):
                     self-end records them, the head whole
     <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "where" ("description" or
-                    "title": a finding about the PR's description or title, no file or line), "problem", "fix",
+                    "title": a finding about the PR's description or title, no file or line), "title" (its point in
+                    at most 8 words: bin/myprs/findingtitle.py), "problem", "fix",
                     "earlier" (the id of the earlier finding it is, when one is still there), "severity", "ac"}],
                     "fixed": [ids of the earlier findings this head fixed], "acs": [the ticket's criteria: {"ac", "says",
                     "verdict", "file", "line", "test"}]}; `watch-prs.py self-end` reads it into <pr>.json, removes it
     <pr>.json       the record the My PRs page shows: {"repo", "pr", "head" (the head reviewed), "text" (the hash of
                     the title and description it read; none in a record from before: unchanged), "reviewedAt",
-                    "summary", "findings": [{"id", "file", "line", "where", "problem", "fix", "link" (the line on
-                    GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "severity":
+                    "summary", "findings": [{"id", "file", "line", "where", "title", "problem", "fix", "link" (the
+                    line on GitHub at that head; the PR for one about its description), "since": "new"|"earlier",
+                    "severity":
                     "critical"|"minor", "ac" (the criterion it is about: bin/myprs/), "fallback" and "stays" (a
                     smaller fix beside the full one, and what it leaves open: bin/settle/bestfix.py), "mark":
                     ""|"done"|"not relevant"|"fixed locally"|"left as is", "why" (a line under it), "markBy": "you"
@@ -27,7 +29,8 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     session's branch), "baseHead" (the base branch's commit the code was read against; a carry-over's,
                     the one it moved onto: a rebase of yours is compared from there, bin/selfcarry.py), "noTicket"
                     (true: no ticket named, the card says so), "fixed": [the earlier
-                    findings this head fixed: id, file, line, where, problem, link (at the last head that named it)],
+                    findings this head fixed: id, file, line, where, title, problem, link (at the last head that
+                    named it)],
                     "previousHead", "fullHead" and "recheck" (bin/selfrecheck.py), "pushSeen" (the newest head the
                     watcher put in line for a pass: once per head), "textSeen" (the newest title and description hash
                     it put in line for a pass, at the same head; kept by a pass of that head that read an older one),
@@ -107,7 +110,8 @@ FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summa
 when one is still there)}], "fixed": [the ids of the earlier findings this head fixed]}. A finding about the PR's \
 description or title has "where": "description" (or "title") in place of "file" and "line", and its "fix" is the text \
 to put there. A test run on another head is of the "same patch" only when git range-diff of that head and this one \
-marks every commit "=": never say so else.""" + settle.FIX_RULE + myprs.CRITERIA_FILE_PART   # a pass, threadread.py
+marks every commit "=": never say so else.""" + settle.FIX_RULE + myprs.TITLE_FILE_PART \
+    + myprs.CRITERIA_FILE_PART                         # a pass, threadread.py
 KINDS = {                                              # what a pass reads: the whole PR, what changed, or only its text
     "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
                      "stop.",
@@ -247,13 +251,14 @@ def merge(repo, number, old, draft, now, text_only=False):
                          "problem": text(item.get("problem"), 2000), "fix": text(item.get("fix"), 4000),
                          **settle.fix_fields(item), "since": since, "mark": "" if mark == LOCALLY else mark, **kept_too,
                          **myprs.criteria_fields(item, before if since == "earlier" else None),
+                         **myprs.title_fields(item, before if since == "earlier" else None),
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
     fixed_ids = draft.get("fixed") if isinstance(draft.get("fixed"), list) else []
     gone = [item for key, item in earlier.items() if key not in kept]
     on_purpose = [item for item in gone if item.get("mark") in ON_PURPOSE and item.get("id") not in fixed_ids]
     findings += [dict(item, since="earlier") for item in on_purpose]   # still settled, mark and all
-    fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
-              if key not in ("link", "where") or item.get(key)}
+    fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "title", "problem", "link")
+              if key not in ("link", "where", "title") or item.get(key)}
              for item in gone if item not in on_purpose]
     acs, criteria_from = myprs.criteria_record(old, draft, text, lambda row: located(repo, head, row), text_only,
                                                selfrecheck.full(draft))   # and the ticket's heading, or none

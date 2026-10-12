@@ -2907,21 +2907,23 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"{shown}('one owner, stuck'))"), [["mogroup red", "s:API-12", "API-12 · told 23:10 · no answer", False,
             "2 others on this ticket get nothing", [
                 ["momk crit", "f1", "criticalAC 3 is not met: an empty limit is still refused.", "Limits.java:25", None],
-                ["momk crit", "f2", "criticalAC 5 is partly met: the log line lacks its code.", "OrderHandler.java:57", None],
-                ["momk minor", "f3", "minornewThe description says nothing of AC 5.", "description", None],
-                ["momk minor", "f4", "minornew“The refusal names the limit” holds only sometimes.", "description", "stuck 22 min"]]]],
-            "#195: one owner, stuck, plain (the sentence holds its menu); its first sentence for a title; a row's own clock")
+                ["momk crit", "f2", "criticalAC 5 partly met: the log lacks its code", "OrderHandler.java:57", None],
+                ["momk minor", "f3", "minornewThe description says nothing of AC 5", "description", None],
+                ["momk minor", "f4", "minornew“The refusal names the limit” holds only sometimes", "description", "stuck 22 min"]]]],
+            "#195: one owner, stuck, plain (the sentence holds its menu); the review's own titles, f1 its first sentence"
+            " (part 4); a row's own clock")
         self.assertEqual(page.js(f"{state}('one owner, stuck').querySelector('.mogroup > .mofold .mogfacts').textContent"),
                          "API-7-api and API-9-api are on this ticket too: they are told nothing about this PR.")
         self.assertEqual(page.js(f"(f => [f.querySelector('.mpbody > .mofold > summary').textContent, f.querySelector('.mpbody > .mofold').open,"
                                  f" [...f.querySelectorAll('.mpbody > .mofold .moitem.settled .moclock')].map(e => e.textContent)])({state}('one owner, stuck'))"),
                          ["2 settled: f5 fixed, f6 not relevant", False, ["fixed", "not relevant"]], "one line names each settled one")
         self.assertEqual(page.js(f"{shown}('three owners'))"), [
-            ["mogroup amber", "you", "You", False, None, [["momk check", "check", "build (ubuntu-latest) failed", "required", None]]],
+            ["mogroup amber", "you", "You", False, None, [["momk check", "check", "build (ubuntu-latest) failed: TierUsageIT", "required", None]]],
             ["mogroup blue", "s:API-7", "API-7 · on it 3 min · claimed #194 at 23:10 · told 23:10", True, None, [
-                ["momk major", "f2", "majorAssignments that start tomorrow are not counted.", "TierUsage.java:41", None],
+                ["momk major", "f2", "majorAssignments that start tomorrow are not counted", "TierUsage.java:41", None],
                 ["momk comment", "c14701", "lena: “Why not reuse the existing window query?”", "UsageQuery.java:88", None]]]],
-            "#194: you first, then the session on it, its name the menu as the sentence names nobody")
+            "#194: you first, then the session on it, its name the menu as the sentence names nobody; f2's own title, the"
+            " check's failing test (part 4)")
         self.assertEqual(page.js(f"{shown}('a conflict, a check, nobody told'))"), [["mogroup amber", "you", "You", False, None, [
             ["momk major", "f1", "majorThe timeout is not passed on.", "Client.java:12", None],
             ["momk check-soft", "check", "lint failed", "not required", None],
@@ -2961,6 +2963,33 @@ class Components(unittest.TestCase):
         self.assertTrue(page.js(f"(r => r.querySelector('.mowhere').getBoundingClientRect().top >= r.querySelector('.motext')"
                                 f".getBoundingClientRect().bottom - 0.5)({state}('one owner, stuck').querySelector('.morow'))"),
                         "a phone: where goes under the title")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_row_s_title_is_the_review_s_else_its_first_sentence_wrapped_never_cut(self):
+        """Item: "My PRs' opened card says whose move it is", part 4. A finding's row shows the title pr-review wrote; one
+        with none (an older one) its problem's first sentence, on up to two lines, never cut with "…". A comment: its
+        first line. A check: its name and the failing test its pass named, else its name alone."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        long = "An empty limit is refused, though the ticket says it means no cap. Set it in the form."
+        titles = page.js(f"""mineItems.open({{repo: 'api', number: 9, current: true, review: {{findings: [
+            {{id: 'f1', severity: 'critical', problem: 'AC 3 is not met. More.', title: 'AC 3 not met: empty cap still refused'}},
+            {{id: 'f2', severity: 'minor', problem: {json.dumps(long)}}}]}},
+            ci: {{state: 'red', failing: [{{name: 'build', required: true, found: {{verdict: 'v', details: 'd', failingTest: 'TierUsageIT'}}}},
+              {{name: 'lint', required: false}}]}}}}).map(i => i.title)""")
+        first = long.split(". ")[0] + "."
+        self.assertEqual(titles, ["AC 3 not met: empty cap still refused", first, "build failed: TierUsageIT", "lint failed"],
+                         "its own title; else its first sentence; a check's failing test when its pass named one")
+        frame = page.js("""(d => { d.style.width = '760px'; document.body.append(d);
+            parts.mineopen.draw(d, {repo: 'api', number: 9, current: true, thread: null, review: {findings: [{id: 'f2', severity: 'minor',
+              problem: %s, file: 'src/Limits.java', line: 25}]}});
+            const r = d.querySelector('.morow'), t = r.querySelector('.motitle'), s = getComputedStyle(t), top = e => e.getBoundingClientRect().top;
+            return [t.textContent, t.textContent.includes('…'), s.textOverflow, s.whiteSpace, t.scrollWidth <= t.clientWidth + 0.5,
+                    Math.round(t.getBoundingClientRect().height / parseFloat(s.lineHeight)),
+                    t.getBoundingClientRect().left - r.querySelector('.mosev').getBoundingClientRect().right > 0,
+                    ['.moref', '.mowhere', '.moopen'].map(c => Math.abs(top(r.querySelector(c)) - top(t)) < 2)]; })(document.createElement('div'))"""
+                        % json.dumps(long))
+        self.assertEqual(frame, [first, False, "clip", "normal", True, 2, True, [True, True, True]],
+                         "the whole first sentence on two lines, nothing cut, wrapping under itself; the rest on its first line")
         self.assertEqual(page.errors(), [])
 
     def test_checks_and_review_say_it_in_one_line_and_a_conflict_is_an_open_item(self):

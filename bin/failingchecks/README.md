@@ -32,7 +32,7 @@ the last one. One not required gets no pass (`required`).
 
 `<state_dir>/failing-checks/<repo>.json` (and its `.lock`): `{"_look": {"at"}, "<PR>": {"head", "author", "mine",
 "failing": [{name, required, url, at}], "queued": [names], "tried": {name: at}, "reading": {head, names, failed},
-"found": {name: {verdict, details, head, at, failed}}, "posted": {where: "note" | "comment", id, block}}}`. The
+"found": {name: {verdict, details, failingTest, head, at, failed}}, "posted": {where: "note" | "comment", id, block}}}`. The
 watcher's look writes what it reads (head, failing, queued, tried: the failure each pass was queued for),
 checks-start the reading, checks-end what was found, the publishing where the section is. A
 PR's record goes when it is merged or closed.

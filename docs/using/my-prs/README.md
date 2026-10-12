@@ -82,6 +82,9 @@ row, its name after its switch; every phone keeps the row.
   checks and a conflict with main, one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a
   check, a hollow red ◆ the conflict), its name (`f1`, `c14701`, `check`, `main`), the severity in a small word, its
   title, where (*"Limits.java:25"*, *"description"*) and a caret.
+- The title: a finding's own, which the review writes in up to 8 words (*"AC 3 not met: empty cap still
+  refused"*); an older finding's first sentence; a comment's first line; a check's name and the test that failed
+  (*"build failed: TierUsageIT"*). A long one takes a second line, never cut with "…".
 - The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
   told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
   calls, a failing check nobody has, the conflict). Red groups come first, then amber, then blue. A row whose time

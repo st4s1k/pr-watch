@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' rows show a short title for each finding
+- **Changed** Each row in the Open part of My PRs now shows a short title. The private review writes one for each
+  finding, in up to 8 words, such as "AC 3 not met: empty cap still refused".
+- **Changed** A finding from an older review shows its first sentence. A long title takes a second line and is never
+  cut with "…". The mark, name, place and caret stay on its first line.
+- **Changed** A failing check's row names the test that failed, as "build failed: TierUsageIT". The check's reading
+  now names that test first, in its "What failed" line.
+
 ## v1.166.0 · 2026-10-12
 
 ### My PRs' opened rows show the item in full, its replies and its fix

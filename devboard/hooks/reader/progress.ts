@@ -129,7 +129,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
     data.log = log.filter((l) => stamp(l)).slice(-30).reverse().map((l) => when(stamp(l)!, io.now) + ' ' + l.slice(17, 240))
   }
-  ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)   // /progress too: one that came back
+  ;[data.errors, data.errors_counts] = await errors(io, f.errors, log, f.bugsInbox)   // /progress too: one that came back
   data.tools = await tools(io, f, log, table)               // the tools' own queue (work.md), its item in flight, its runner
   data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
   if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm

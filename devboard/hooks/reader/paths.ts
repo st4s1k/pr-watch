@@ -27,6 +27,7 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     stopTools: state + '/STOP-tools',
     answers: io.tools + '/sessions',                // each session's answer and logs
     inbox: io.tools + '/inbox',
+    bugsInbox: io.tools + '/inbox/bugs',            // the bug runner's inbox, its files applied in done/
     workMd: io.tools + '/work.md',                  // the tools' own queue
     usagePy: io.tools + '/usage/usage.py',
     ws,

@@ -6,9 +6,10 @@ main's recent runs of the same workflow, every attempt of each (the same failure
 whose newest attempt is queued may have failed before) and the run's artifacts (a scan's findings may be only in its
 report). A check that is not an Actions job (a commit status from another CI) has only its page. On the session's
 asking (READS): a workflow's last runs on every branch (`checks-runs`: does it fail on other PRs too, does it ever
-pass), a run's summary (`checks-summary`: its jobs, failed steps and annotations) and a run's failed log
+pass), a run's summary (`checks-summary`: its jobs, failed steps and annotations), a run's failed log
 (`checks-log`: short, or with --whole the whole log in a file of the session's own folder; a run with no failed log,
-its whole log: a timing test's number is read on main's green runs too).
+its whole log: a timing test's number is read on main's green runs too) and an artifact's files (`checks-artifact`:
+in the session's own folder, a Trivy report's findings listed).
 Nothing is written on GitHub."""
 import os
 import re
@@ -17,6 +18,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
+import scanreport  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 
 JOB = re.compile(r"/actions/runs/(\d+)(?:/job/(\d+))?")   # a check run's Details: the run, its job
@@ -243,17 +245,22 @@ def check_text(repo, check, branch, mine=False):
 
 
 def download(repo, run, name, into):
-    """An artifact of the run, downloaded into `into`; its files (path and size)."""
+    """An artifact of the run, downloaded into `into`; its files' paths."""
     os.makedirs(into, exist_ok=True)
     prwatch.gh_text(repo["host"], "run", "download", str(run), "-R", repo["repo"], "-n", name, "-D", into, timeout=300)
-    return [f"{os.path.join(folder, file)} ({os.path.getsize(os.path.join(folder, file))} bytes)"
-            for folder, _, names in os.walk(into) for file in sorted(names)]
+    return [os.path.join(folder, file) for folder, _, names in os.walk(into) for file in sorted(names)]
+
+
+def artifact_read(repo, args, own):
+    """checks-artifact <run> <name>: the artifact in the session's own folder; each file's path and size, a Trivy
+    report's findings too (scanreport.py)."""
+    files = download(repo, int(args[0]), args[1], os.path.join(own, "artifacts", args[1]))
+    return "\n".join(said for path in files for said in scanreport.described(path)) or "the artifact has no files"
 
 
 READS = {   # the session's reads after checks-start, by command: what each prints from its arguments after <session>
     "checks-log": log_read,
     "checks-runs": lambda repo, args, own: workflow_runs(repo, args[0]),
     "checks-summary": lambda repo, args, own: summary(repo, int(args[0])),
-    "checks-artifact": lambda repo, args, own: "\n".join(download(repo, int(args[0]), args[1], os.path.join(
-        own, "artifacts", args[1]))) or "the artifact has no files",
+    "checks-artifact": artifact_read,
 }

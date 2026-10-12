@@ -1415,6 +1415,17 @@ shipped is in `CHANGELOG.md`.
   on GitHub, so they wait for the maintainer. The three parts, their gallery states and the tour's words grow the
   page by 28 KB: tests/architecture.json's dashboard_bytes raised to 1050839.
   Why: the same picture.
+  Then (2026-10-12, part 3) an opened row has one shape for a finding and a teammate's comment: what is wrong in
+  full (a comment's first comment), its owner line, the newest 3 replies (older behind "2 earlier replies"), then
+  one row: where in full (the file's path and line, a link to GitHub; its row has the name alone) and Send to my
+  session at the left, the status menu and Copy as prompt at the right, wrapping together (`findingsUi.side()`, one
+  for both). The fix, or the suggested words, comes last behind its own fold; a finding with no fix has none. The
+  severity and "new" leave the opened part: the row says them. A row opens on a click or on Enter on its caret, a
+  button with aria-expanded. On a phone each stage of the strip says one word, its state ("done",
+  "stuck", "running", "yours", "ahead"); "under way" became "running" for a screen reader too. The picture has no
+  opened row, so it follows the spec's words. A teammate's comment gets no Send to my session: the server sends
+  only findings. The page grows by 1 KB: dashboard_bytes raised to 1052162.
+  Why: the same picture; specs/mycard-owners.md, part 3.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in

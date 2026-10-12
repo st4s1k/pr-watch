@@ -163,7 +163,7 @@ const TOUR = (() => {
         example: opened},
       {at: ["waits", "branch", "open", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
         text: "Each part starts with its name: Waits, Branch, Open, Checks, Merge and Review.", example: opened},
-      {at: partOf("open"), title: "Open.", text: "Each open item, under who has it. Click a row to see all of it.", example: opened},
+      {at: partOf("open"), title: "Open.", text: "Each open item, by owner. A row opens to its replies, menu and fix.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "How its checks on GitHub went. A failed one is also an open item.", example: opened},
       {at: partOf("review"), title: "Review.", text: "How the criteria went. The fold has the summary and what the review did.",
         example: opened},

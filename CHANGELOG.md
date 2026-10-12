@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' opened rows show the item in full, its replies and its fix
+- **Changed** A row in the Open part of My PRs now opens to the whole item. You see what is wrong in full, who is on
+  it and the newest 3 replies. Older replies sit behind "2 earlier replies".
+- **Changed** Under that, one row holds the actions. Where it is and **Send to my session** are on the left, its
+  mark and **Copy as prompt** on the right.
+- **Changed** The fix comes last, behind **The fix**, or **The suggested words** for the PR's description. A
+  finding with no fix has no fold.
+- **Changed** A teammate's comment opens the same way. Its first comment shows in full, then the newest 3 replies.
+- **Changed** Where shows the file's whole path and line, and it links to the line on GitHub.
+- **Added** You can open a row from the keyboard. Press Tab to reach its arrow, then press Enter.
+- **Changed** On a phone, each stage of Review, Fix, Push and Merge shows one word, such as "done" or "stuck".
+
 ## v1.165.7 · 2026-10-12
 
 ### Ocean Breeze shows a white focus ring on every control in its blue header

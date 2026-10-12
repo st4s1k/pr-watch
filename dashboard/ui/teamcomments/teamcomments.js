@@ -1,21 +1,22 @@
 // ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
 // (bin/teamcomments/: the check reads a PR of yours when it moved, one with something open every 10 min.) Each is a
-// row of the card's Open part (ui/mineopen/, threads()), opened to one(); the gallery shows them as the group "From
-// reviewers" (html()). Per thread you did not open, its path:line (the thread on
-// GitHub; a comment in the PR's conversation or a review's own text: "in the conversation", "in a review", its
-// comment on GitHub; GitHub cannot resolve one, so Done or Not relevant closes it here, and Post replies in the
-// conversation), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), then one
-// row: the status menu, which marks it here only, and Copy as prompt. Your reply last: "answered, waits for <login>"; resolved on GitHub:
-// "resolved"; either muted and not counted, its draft and Post gone (replied: your reply is on GitHub). The card's
-// word counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
-// requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
-// (bin/teamcomments/said.py, `pr-watch-ctl.sh comment`) shows under it as a finding's settle line: "fixed, staged"
-// (green; "fixed, pushed 4a1b2c3 · replied" once Auto-push's push carried it and its reply is up), "your call" (amber:
-// the card needs your call), "not changed", each with why; the reply it drafted shows under that with Post (for a
-// fix, once it is pushed) until a reply of yours is on GitHub; Post posts it there in your name, once (Auto-push on:
-// your session posts a fix's). Your session's ack: an owner line under it, "API-12 is on it" (ui/owner/, by label).
-// The page's esc, api, toast, threadUi, findingsUi and ownerUi; Copy as prompt is the page's (data-copy);
-// threadUi.bind() opens the older comments' folds as a finding's; when, the prompt's icon and a view are props.
+// row of the card's Open part (ui/mineopen/, threads()), opened to one() as a finding is (specs/mycard-owners.md, part
+// 3); the gallery shows them as the group "From reviewers" (html()). Per thread: its first comment in full ("lena ·
+// 14:05 · …"), "outdated" when GitHub says so, its owner, the newest 3 replies (older folded), then one row: where
+// (path:line, the thread on GitHub; a comment in the PR's conversation or a review's own text: "in the
+// conversation", "in a review", its comment on GitHub; GitHub cannot resolve one, so Done or Not relevant closes it
+// here, and Post replies in the conversation), the status menu, which marks it here only, and Copy as prompt. Your
+// reply last: "answered, waits for <login>"; resolved on GitHub: "resolved"; either muted and not counted, its draft
+// and Post gone (replied: your reply is on GitHub). The card's word counts the open ones with the private review's
+// ("2 findings"); a change request outranks it: amber "Changes requested by <login>" until that reviewer approves or
+// dismisses. Your session's word on a comment (bin/teamcomments/said.py, `pr-watch-ctl.sh comment`) shows under it
+// as a finding's settle line: "fixed, staged" (green; "fixed, pushed 4a1b2c3 · replied" once Auto-push's push
+// carried it and its reply is up), "your call" (amber: the card needs your call), "not changed", each with why; the
+// reply it drafted shows under that with Post (for a fix, once it is pushed) until a reply of yours is on GitHub;
+// Post posts it there in your name, once (Auto-push on: your session posts a fix's). Your session's ack: an owner
+// line under it, "API-12 is on it" (ui/owner/, by label). The page's esc, api, toast, threadUi, findingsUi and
+// ownerUi; Copy as prompt is the page's (data-copy); threadUi.bind() opens the older replies' folds as a finding's;
+// when, the prompt's icon and a view are props.
 const teamUi = (() => {
   const MARKS = [["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -50,15 +51,21 @@ const teamUi = (() => {
       ? findingsUi.word([...mine, ...left]) : `${s.word} · ${left.length} from reviewers`});   // a debate's word stays
   }
 
-  // a thread's comments as a finding's replies (threadUi): the last 3, older folded
-  const comments = (pr, t, when) => threadUi.thread({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at,
-    parts: [{kind: "text", text: c.text}]}))}}, t.id, when, keyOf(pr));
-  function one(pr, t, when, icon = "", view) {         // a comment: where and from whom, its comments, owner, menu, draft
-    const key = keyOf(pr);
+  // a thread's comments as a finding's replies (threadUi): its first is the item's full text, then the newest 3
+  const shownOf = t => ({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at, parts: [{kind: "text", text: c.text}]}))}});
+  function state(pr, t) {                               // "outdated", "answered, waits for <login>", your session's word
+    const words = `${t.outdated ? '<span class="tout">outdated</span>' : ""}${t.resolved ? '<span class="tanswered">resolved</span>'
+      : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}`;
+    return words ? `<div class="ftext">${words}</div>` : "";
+  }
+  function one(pr, t, when, icon = "", view) {         // a comment: in full, its state, owner, replies, row, draft
+    const key = keyOf(pr), shown = shownOf(t);
     return `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}">
-      <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="${t.kind ? "This comment on GitHub" : "This thread on GitHub"}">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
-        t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>${comments(pr, t, when)}${ownerUi.html(pr, t.label, view)}
-      <div class="fside">${dropdown.box(dropdown.pairs(MARKS), t.mark || "", `data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub"`, "mark")}<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`;
+      ${threadUi.first(shown, t.id, when, key)}${state(pr, t)}${ownerUi.html(pr, t.label, view)}${threadUi.thread(shown, t.id, when, key, 1)}
+      ${findingsUi.side(`<a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="${t.kind ? "This comment on GitHub"
+        : "This thread on GitHub"}">${esc(placeOf(t))}</a>`, "", dropdown.box(dropdown.pairs(MARKS), t.mark || "", `data-teammark="${esc(key)}" data-thread="${
+        esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub"`, "mark"), `<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${
+        esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button>`)}${draft(pr, t, when)}</div>`;
   }
   function html(pr, when, icon = "", view) {            // the group "From reviewers": every comment, for the gallery
     return threads(pr).length ? `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${

@@ -6,14 +6,14 @@
 // fact centred under its dot. Done: a green dot, a solid green line after it. Now: red with a soft halo when stuck,
 // blue while someone else is on it (a session, the review, Auto-push, a teammate's approval), amber when it is
 // yours. Ahead: a hollow ring, a dashed line, its name muted. Facts: "17:23 · 4 found", "0 of 4 · stuck", "after
-// the fixes", "an approval" (GitHub does not say how many). No switch in it: the switches are the flow's. Each stage
-// is a table, the first row that holds speaks: [holds(pr, …), state, its fact(pr, …)]. Built from what the status
-// already has: the review (pr.review, pr.background, pr.queued), the open items (ui/findings/, ui/teamcomments/) and
-// who has them (their owners, ui/owner/, and the session told, as the sentence says it), your calls (ui/needsyou/),
-// the staged fixes (pr.fixPush), the checks (pr.ci), the approval, the branch and Merge's line (pr.merge,
-// bin/automerge/). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
+// the fixes", "an approval" (GitHub does not say how many); on a phone one word, its state ("stuck"). No switch in
+// it: the switches are the flow's. Each stage is a table, the first row that holds speaks: [holds(pr, …), state, its
+// fact(pr, …)]. Built from what the status already has: the review (pr.review, pr.background, pr.queued), the open
+// items (ui/findings/, ui/teamcomments/) and who has them (their owners, ui/owner/, and the session told, as the
+// sentence says it), your calls (ui/needsyou/), the staged fixes (pr.fixPush), the checks (pr.ci), the approval, the
+// branch and Merge's line (pr.merge, bin/automerge/). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
 const mineStrip = (() => {
-  const SAID = {done: "done", stuck: "stuck", run: "under way", you: "yours", wait: "ahead"};   // a state, for a screen reader
+  const SAID = {done: "done", stuck: "stuck", run: "running", you: "yours", wait: "ahead"};   // a state in one word: a screen reader's, a phone's fact
   const first = (rows, ...args) => (row => [row[1], row[2](...args)])(rows.find(([holds]) => holds(...args)));
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
 
@@ -81,7 +81,7 @@ const mineStrip = (() => {
   }
   const html = (pr, view) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st =>
     `<div class="mstage ${st.state}" role="listitem" aria-label="${esc(`${st.name}: ${SAID[st.state]}, ${st.fact}`)}"><span class="mdot" aria-hidden="true"></span><b>${
-      st.name}</b><span class="mfact">${esc(st.fact)}</span></div>`).join("")}</div>`;
+      st.name}</b><span class="mfact">${esc(st.fact)}</span><span class="mword" aria-hidden="true">${SAID[st.state]}</span></div>`).join("")}</div>`;
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};

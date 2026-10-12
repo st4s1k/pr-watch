@@ -1,36 +1,32 @@
-/* A My PRs card's findings (ui/findings/findings.js) in its Open part (ui/mineparts/; mockups/cardparts, extra.css:
-   .k-fa, .k-sev, .k-fs, .k-fold): each finding on its own lines, 12 px from the next, nothing boxed, no line between:
-   its severity (critical red, major amber, the rest muted) and where, muted, then what is wrong, its owner, its fold.
-   A teammate's comment (ui/teamcomments/) is split the same way. Where its debate stands; one row in its fold: who
-   was told on the left, its mark and Copy as prompt on the right. The fold's caret: ui/caret/; its colour: ui/minerow/. Flat
-   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* A My PRs card's findings (ui/findings/findings.js), each opened from its row of the Open part (ui/mineopen/;
+   specs/mycard-owners.md, part 3), nothing boxed, no line between: what is wrong in full and where its debate stands,
+   its owner, its replies, then one row: where and Send to my session on the left, its mark and Copy as prompt on the
+   right; its fix last, behind its fold. A teammate's comment (ui/teamcomments/) is split the same way. The fold's
+   caret: ui/caret/; its colour: ui/minerow/. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before
+   Safari 16.5 */
 @layer components {
   .card .csug .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the conflict pass's heading */
   .freview .fhead { line-height: 1.45; color: var(--muted); margin: 0; }   /* the review's summary, the Review part's first line */
   .finding { min-width: 0; scroll-margin-top: 12px; }   /* in normal flow: Show less brings its top back */
   .finding + .finding { margin-top: 12px; }
   .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
-  .finding .fwhere { overflow-wrap: anywhere; }
-  .finding .fsev { font-weight: 600; color: var(--muted); }
-  .finding .fsev.s-critical { color: var(--red); }
-  .finding .fsev.s-major { color: var(--amber); }
-  .finding .fdot { color: var(--muted); }
   .finding .ftext { line-height: 1.45; overflow-wrap: anywhere; }
-  .finding .fline, .ffix .fline { font-size: 12px; color: var(--muted); margin-right: 6px; text-decoration: none; }
-  .finding .fwhere .fline { font-size: inherit; margin-right: 0; }
+  .finding .fline, .ffix .fline { font-size: 12px; color: var(--muted); text-decoration: none; }
+  .ffix .fline { margin-right: 6px; }
   .finding .fline:hover, .ffix a.fline:hover { color: var(--blue); }
-  .finding .fnew { font-size: 11px; font-weight: 700; color: var(--blue); margin-right: 6px; text-transform: lowercase; }
   .finding .ownerline { margin-top: 3px; font-size: inherit; }
+  .finding .fside > .fline { min-width: 0; overflow-wrap: anywhere; }   /* where, first in its row: a long path wraps */
   .finding .ffold { margin-top: 6px; }
+  .finding .ffold > summary { font-size: 13px; }       /* as the replies' fold and the settled line */
   .finding .ffold[open] > summary { margin-bottom: 4px; }
   .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--well); font-size: 12px; line-height: 1.45;
     color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }   /* lines wrap: nothing cut, no scrollbar */
-  .finding.marked .ftext, .finding.marked pre { opacity: .55; }
+  .finding.marked .ftext, .finding.marked .ffold pre { opacity: .55; }
   .finding.marked .ftext .fproblem { text-decoration: line-through; }
   .finding .fwhy { display: block; color: var(--muted); }
   .finding .fside { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 9px; font-size: 12px;
     color: var(--muted); }
-  .finding .fside .ddbox { margin-left: auto; }   /* its mark (ui/dropdown/) */
+  .finding .fside .fend { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }   /* its mark (ui/dropdown/) and Copy, at the right, wrapping as one */
   .finding .fsettle { display: block; margin-top: 3px; color: var(--muted); }   /* its state, as the owner's line */
   .finding .fpos { display: block; color: var(--muted); font-size: 12.5px; }
   .finding .fsettle.fs-call { color: var(--amber); font-weight: 600; }

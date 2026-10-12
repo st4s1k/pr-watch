@@ -61,7 +61,25 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    before "** *(S · bug)*" lists it with its whole title, size and kind; the board's count and the runner's
    queuefile.read agree on the same text.
 
-5. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+5. **The usage gate lets a build start only if there is room under the pause line for it, counting the builds still running.** *(S · bug)*
+   The maintainer, 2026-10-13: "how about hysteresis, in devboard and pr watch?", then "yes" to room for the next
+   one rather than a fixed band. Today usage/usage.py gate() waits only while the week used is over the pace line
+   plus gate.json's points (over = used > calendar + points), and each runner asks it alone before its item
+   (runner/ts/waitsworld.mjs gate: usage.py --gate): the moment use drops to the line all three runners start, their
+   builds (about 0.1 to 0.3 % of the week each) push use back over it, and the gate flips between waiting and open
+   all day. Expected: --gate takes the build's expected cost in % of the week (--cost, the board's own figure for
+   that item: reader/expected.ts, its size and kind, or its parts' cost) and counts the expected cost still left of
+   the builds running in the other lanes (their cost less what they spent, as forecast.ts need() does); a build
+   starts only when used + left of the running ones + its cost <= the line + points, else it waits and its back time
+   is when the line reaches that sum. The week's last 12 h stay free; a cost not known counts as its size's usual.
+   The board's waiting lane says "waits for room · about 02:10". The same rule drives forecast.ts's pause line (item
+   1 of this queue): one function for both, so the board and the runners never differ. Tests: three runners at the
+   line each with a 0.2 % build: one starts, the others wait with a back time; a build that fits under the line
+   starts; the last 12 h start everything; a missing cost uses its size's usual.
+   Confirmed: the maintainer, 2026-10-13: "yes" (room for the next build, counting the running ones, not a fixed
+   band).
+
+6. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
    The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
@@ -71,7 +89,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
-6. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+7. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)

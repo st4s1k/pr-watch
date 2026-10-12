@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.153.1 · 2026-10-12
 
 ### The review reads a fix your session sent as a diff
 - **Fixed** Your session may fix a PR in a copy that PR Watch does not know. The review now reads the diff it sent

@@ -174,6 +174,7 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
     '',
     '5-hour window   44 % · resets 01:49',
     '─'.repeat(35),
+    '',
     'Week            44 % · 16 % ahead',
     WEEK_BAR,
     '',
@@ -186,15 +187,16 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
   expect(runs(must(b, 'u-week'))).toEqual([['Week            ', 'inactive'], ['44 %', undefined], [' · ', 'inactive'], ['16 % ahead', 'warning']])
   expect(runs(must(b, 'u-win'))).toEqual([['5-hour window   ', 'inactive'], ['44 %', undefined], [' · ', 'inactive'], ['resets 01:49', 'inactive']])
   expect(find(must(b, 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 25, on: true })   // lifted over its line
-  expect(lines({ ...DRAWN, pace: '3 % behind' }, 117)[4]).toBe('Week            44 % · 3 % behind')
-  expect(lines({ ...DRAWN, pace: 'on pace' }, 117)[4]).toBe('Week            44 % · on pace')
-  expect(lines({ ...DRAWN, estimated: true }, 117).slice(2, 5)).toEqual(['5-hour window   ≈ 44 %', '─'.repeat(35),
+  expect(lines({ ...DRAWN, pace: '3 % behind' }, 117)[5]).toBe('Week            44 % · 3 % behind')
+  expect(lines({ ...DRAWN, pace: 'on pace' }, 117)[5]).toBe('Week            44 % · on pace')
+  expect(lines({ ...DRAWN, estimated: true }, 117).slice(2, 6)).toEqual(['5-hour window   ≈ 44 %', '─'.repeat(35),
+    '',
     'Week            ≈ 44 % · 16 % ahead'])                                           // the window's reset no longer fits
 })
 
 test('the card with the gate off: "builds never pause" after the box, no pause mark, no "no pause" line', () => {
   const off = { ...DRAWN, gate_on: false }
-  expect(lines(off, 117).slice(5)).toEqual([WEEK_BAR.replace('┇', '─'), '', '┃ calendar 28 % · resets Mon 07:59', '', '┇ gate ' + BOX + '· never pause'])
+  expect(lines(off, 117).slice(6)).toEqual([WEEK_BAR.replace('┇', '─'), '', '┃ calendar 28 % · resets Mon 07:59', '', '┇ gate ' + BOX + '· never pause'])
   expect(lines(off, 140).at(-1)).toBe('┇ gate ' + BOX + '· builds never pause')
   expect(lines(off, 110).at(-1)).toBe('┇ ' + BOX + '· never pause')                // narrowest: "gate " gives first
   expect(find(must(board({ ...SHIPPING, usage: off }, 117), 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 25, on: false })
@@ -202,9 +204,10 @@ test('the card with the gate off: "builds never pause" after the box, no pause m
 })
 
 test('a narrow card drops each line\'s last parts and never wraps; the box stays', () => {
-  expect(lines(DRAWN, 110)).toEqual(['USAGE', '', '5-hour window   44 %', '─'.repeat(33), 'Week            44 % · 16 % ahead',
+  expect(lines(DRAWN, 110)).toEqual(['USAGE', '', '5-hour window   44 %', '─'.repeat(33), '', 'Week            44 % · 16 % ahead',
     expect.any(String), '', '┃ calendar 28 %', '', '┇ pause 53 % · ' + BOX, 'no pause from Sun 19:59'])
-  expect(lines({ ...DRAWN, estimated: true }, 110).slice(2, 5)).toEqual(['5-hour window ≈ 44 %', '─'.repeat(33),
+  expect(lines({ ...DRAWN, estimated: true }, 110).slice(2, 6)).toEqual(['5-hour window ≈ 44 %', '─'.repeat(33),
+    '',
     'Week          ≈ 44 % · 16 % ahead'])                                             // the names' column gives before the pace
   const b = board({ ...SHIPPING, usage: DRAWN }, 110)
   for (const line of inFlow(must(b, 'usage'))) fits(line, 33)

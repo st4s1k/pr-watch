@@ -533,7 +533,9 @@ shipped is in `CHANGELOG.md`.
   in the ticket's words, and ends the fold "From ABC-4590 · Acceptance criteria". None in either: "ABC-4673 has no
   acceptance criteria · checked against the description". A recheck reads no ticket, so it keeps the heading and
   the "none"; only a pass that read the ticket sets them. The page grows by 2.2 KB for it (the rows, the source line,
-  the line of none): dashboard_bytes raised by that alone.
+  the line of none): dashboard_bytes raised by that alone. A criterion the ticket names by a word ("WARN log") keeps
+  its words whole: every row shares one label column, as wide as the widest label up to about 9em, 16px for numbers.
+  The page grows by 1.4 KB for it (the shared column, its gallery states): dashboard_bytes raised by that alone.
   Why: the maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket
   would be caught in the first review run" (a criterion's gap on a PR of theirs came on the 4th pass); and
   (2026-10-03) "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but

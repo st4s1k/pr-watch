@@ -1,7 +1,7 @@
 // ---------- My PRs: the ticket's criteria, in the Review part's fold (the record's "acs") ----------
 // Named as the ticket names them, its numbers only if it has them, where they came from; or that it has none
 // (specs/acs-kinds-accepted.png). A review from before ("acs_from" unknown): "AC" and its numbers. My PRs' Review part
-// says words() on its line and shows html() in its fold. The page's esc.
+// says words() on its line and shows html() in its fold; the gallery shows its folds (part "criteria"). The page's esc.
 const criteriaUi = (() => {
   const OTHERS = ["partly", "missed", "out of scope"];  // counted after "met", in this order
   const AC = /^\W*(?:acceptance\s*criteri|a\.?c\.?s?(?![a-z]))/i;   // "Acceptance criteria", "ACs": the fold says "AC"
@@ -43,5 +43,14 @@ const criteriaUi = (() => {
     return rows.length ? esc(summary(rows, r.acs_from)).replace(/^(AC |[^:]+: )(\d+)/, "$1<b>$2</b>") : "";
   }
 
-  return {summary, html, words};
+  const criterion = (ac, says, verdict, more) => Object.assign({ac, says, verdict}, more);
+  const card = acs => ({review: {acs_key: "ABC-4590", acs_from: "Acceptance criteria", acs_numbered: true, acs}});
+  const NUMBERS = [criterion("1", "Retries three times.", "met", {file: "src/a.py", line: 4, test: "shouldRetryThreeTimes"}),
+    criterion("2", "Never pays twice.", "partly", {file: "src/a.py", line: 9}), criterion("3", "Archived tiers leave the list.", "missed")];
+  return Object.assign(part("criteria", {frame: "panel", draw: (el, {pr}) => { el.innerHTML = html(pr); }, states: {
+    "numbers only": {pr: card(NUMBERS)},
+    "named by a word": {pr: card(NUMBERS.slice(0, 2).concat(criterion("Metric", "Counts each rejected control.", "partly"),
+      criterion("WARN log", "Logs a WARN line for each skipped row.", "partly")))},
+    "a name past 9em": {pr: card(NUMBERS.slice(0, 1).concat(criterion("Observability requirements", "Traces each payment.", "met")))},
+  }}), {summary, html, words});
 })();

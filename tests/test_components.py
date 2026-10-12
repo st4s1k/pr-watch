@@ -2014,6 +2014,38 @@ class Components(unittest.TestCase):
         self.assertIn('class="aclist"', page.js(f"findingsUi.review({json.dumps(only)})"), "nothing found, the table stays")
         self.assertEqual(page.js(f"(p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(only)})"), "", "nothing found: no Open part")
 
+    def test_a_criterion_named_by_a_word_keeps_its_word_whole_and_the_texts_line_up(self):
+        """Bug: "A criterion named by a word on a My PRs card breaks letter by letter: "M / et / ric"". The label
+        column was 16px, made for "1" or "•", and the row breaks anywhere. Now one column for every row (subgrid), as
+        wide as the widest label: each label on one line, every row's text at the same x; numbers only keep 16px; a
+        label past about 9em wraps between its words, never inside one."""
+        page = self.page("/gallery?only=criteria", "document.querySelectorAll('.gstate .acrow').length > 0")
+        drawn = page.js("""(() => {
+          const lines = label => { const text = label.firstChild, range = document.createRange(), out = []; let top = null;
+            for (let i = 0; i < text.length; i++) { range.setStart(text, i); range.setEnd(text, i + 1);
+              const rect = range.getClientRects()[0]; if (!rect) continue;
+              if (Math.round(rect.top) !== top) { out.push(""); top = Math.round(rect.top); } out[out.length - 1] += text.data[i]; }
+            return out.map(line => line.trim()); };
+          return Object.fromEntries([...document.querySelectorAll(".gstate")].map(figure => [figure.dataset.state, {
+            lines: [...figure.querySelectorAll(".acrow .acn")].map(lines),
+            column: getComputedStyle(figure.querySelector(".acrows")).gridTemplateColumns.split(" ")[0],
+            lefts: [...new Set([...figure.querySelectorAll(".acrow .acsays")].map(says => Math.round(says.getBoundingClientRect().left)))],
+            em: parseFloat(getComputedStyle(figure.querySelector(".acn")).fontSize),
+            unflush: [...figure.querySelectorAll(".acrow")].filter(row => Math.abs(row.querySelector(".acv").getBoundingClientRect().right
+              - row.getBoundingClientRect().right) > 1).map(row => row.querySelector(".acv").textContent)}])); })()""")
+        numbers, words, long = drawn["numbers only"], drawn["named by a word"], drawn["a name past 9em"]
+        self.assertEqual(numbers["lines"], [["1"], ["2"], ["3"]])
+        self.assertEqual(numbers["column"], "16px", "numbers only: the fold looks as before")
+        self.assertEqual(len(numbers["lefts"]), 1)
+        self.assertEqual(words["lines"], [["1"], ["2"], ["Metric"], ["WARN log"]], "each label on one line, no word broken")
+        self.assertEqual(len(words["lefts"]), 1, "every row's text starts at the same x")
+        self.assertGreater(float(words["column"][:-2]), 16, "the column is as wide as its widest label")
+        self.assertEqual(long["lines"], [["1"], ["Observability", "requirements"]], "past 9em: between its words")
+        self.assertLessEqual(float(long["column"][:-2]), 9 * long["em"] + 1)
+        self.assertEqual(len(long["lefts"]), 1)
+        self.assertEqual([state["unflush"] for state in drawn.values()], [[], [], []], "every verdict flush right, as before")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_criteria_are_named_as_the_ticket_names_them_and_none_is_said(self):
         """Item: "The card calls the ticket's criteria what the ticket calls them, and says when it has none"
         (specs/acs-kinds-accepted.png): numbered ones keep the ticket's numbers, unnumbered ones show bullets, another

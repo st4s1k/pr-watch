@@ -100,7 +100,7 @@ test("the errors loop's lines are neither runner's", async () => {
   expect(await stopped(fakeIo(), items)).toBeNull()                          // "stopping" in a record is no stop
 })
 
-test('the bug runner waits, builds, stops or is off', async () => {
+test('the bug runner waits, builds, stops, is off or waits at the ship lock', async () => {
   const io = fakeIo({ files: { [WORK_MD]: WORK } })
   const { items, bugs } = split(LOG)
   const tree = new Set(['9001', '9002'])
@@ -109,6 +109,11 @@ test('the bug runner waits, builds, stops or is off', async () => {
   expect(await state([FEATURE_LOOP, LOOP, BUILD], [...bugs, ANOTHER])).toBe('building')
   expect(await state([FEATURE_LOOP], [...bugs, '2026-10-06 01:50 stopping: the build session did not finish'])).toBe('stopped')
   expect(await state([FEATURE_LOOP], [])).toBe('off')
+  const lock = '2026-10-06 01:52   waits for the runner\'s queue change, then pushes the queue change'
+  const idle = fakeIo({ files: { [WORK_MD]: WORK, [STATE + '/.bugs-idle']: '' } })   // left from its last look
+  expect((await bugRunner(idle, bugs, [FEATURE_LOOP, LOOP], tree, [], items)).runner.state).toBe('waiting')
+  const atLock = await bugRunner(idle, [...bugs, lock], [FEATURE_LOOP, LOOP], tree, [], items)
+  expect([atLock.runner.state, atLock.runner.waits?.holder]).toEqual(['running', "the runner's queue change"])   // not "waiting for a bug"
   const b = await bugRunner(io, [...bugs, ANOTHER], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
   expect(b.building?.item).toBe('Another bug.')
   const q = await queue(io, filesOf(io, { work: WORK_MD }), null, b.building!.item)

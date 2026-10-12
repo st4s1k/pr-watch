@@ -9,6 +9,7 @@ import { releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
 import type { PauseLane } from './reader/watchlanes.ts'
 import type { Fold } from './state.ts'
+import { buildWait, lockSaid, NOTHING } from './runnerwait.ts'
 import { pad, type Seg, type TextSeg } from './text.ts'
 import { BUILD_STAGES, TOOLS_STAGES, type StageDef } from './stages.ts'
 import { startWith } from './ui/segs.ts'
@@ -38,13 +39,11 @@ export type LaneDef = {
   queue: { list: QueueKey; title: string; empty: string }
 }
 
-const NOTHING: Said = { key: 'none', segs: [{ t: 'Nothing builds or ships now.', c: 'inactive' }] }
-
 export const BUILD_LANE: LaneDef = {
   title: 'In flight', keys: { card: 'flight', short: 'f', stage: '', journey: 'journey' }, stages: BUILD_STAGES, noun: 'build',
   read: (d) => {
     const last = (d.releases || [])[0]
-    const idle = [NOTHING, ...(last ? [{ key: 'last', segs: [{ t: 'Last release ', d: true }, { t: last.tag, b: true, href: releaseLink(d.web, last.tag) },
+    const idle = [...buildWait(d), ...(last ? [{ key: 'last', segs: [{ t: 'Last release ', d: true }, { t: last.tag, b: true, href: releaseLink(d.web, last.tag) },
       { t: ' · ' + last.when, d: true }] }] : [])]
     return { flight: d.flight || null, idle, unstuck: d.runner.unstuck, web: d.web }
   },
@@ -63,7 +62,8 @@ export const bugState = (state: string) => {
   return { word, tone }
 }
 
-// The bug runner's: its state beside its title; stopped, why, on what and how to start it again
+// The bug runner's: its state beside its title; stopped, why, on what and how to start it again; with nothing in
+// flight, what it waits for at the ship lock (runnerwait.ts)
 function readBugs(d: BoardData): LaneState | null {
   const b = d.bugs
   if (!b) return null
@@ -80,8 +80,8 @@ function readBugs(d: BoardData): LaneState | null {
     ...(r.state === 'paused' && r.paused ? [{ key: 'pause', segs: [{ t: 'Looks again ' + r.paused.next_look + '.', c: 'inactive' as const }] }] : []),
   ]
   const quiet = stopped || r.state === 'off' || (r.state === 'paused' && !!r.paused)   // its notes say it all
-  const idle = r.state === 'waiting' ? [{ key: 'wait', segs: [{ t: 'No bug queued. It looks at main every 5 min.', d: true }] }]
-    : quiet ? [] : [NOTHING]
+  const idle = quiet ? [] : r.waits ? lockSaid(r.waits)
+    : r.state === 'waiting' ? [{ key: 'wait', segs: [{ t: 'No bug queued. It looks at main every 5 min.', d: true }] }] : [NOTHING]
   return { flight: b.flight || null, word: word + (stopped && s.time ? ' at ' + s.time : ''), tone, notes, idle, unstuck: r.unstuck,
     web: d.web }
 }

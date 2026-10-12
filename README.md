@@ -55,7 +55,10 @@ Layout:
   card counts it ("this build ≈ 2.1 %, usual ≈ 0.8 %"; M units while the week is not calibrated;
   `hooks/reader/owncost.ts`, `hooks/weekshare.ts`); its edge pulses green while the
   runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
-  restarts, red only when it stopped; the bug runner's and the tools' In flight the same, one card for every lane
+  restarts, red only when it stopped; with nothing in flight, what its runner waits for: the ship lock ("Waits for the
+  bug runner's release v1.154.3." "Since 13:25. Then it pushes the queue change."), stopped and why, paused by you or
+  by the health check, the usage gate (`hooks/runnerwait.ts`), "Nothing builds or ships now." only when it has
+  nothing to do; the bug runner's and the tools' In flight the same, one card for every lane
   (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
   of them, its stages as cards where wide, as lines where narrow); an item built in parts names
   the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
@@ -230,7 +233,8 @@ inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools ru
 claude's pid in `<answer>.pid`; nothing on the maintainer's screen, `screen.ts`: every session's prompt ends with the
 rule, no window, no app, no `open`, no osascript, never /tmp, and `runner/screenguard.py`, a PreToolUse hook given
 with `--settings`, refuses a Bash or Monitor command that names NSWindow or NSApplication, or runs open or osascript); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
-`park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go; `parsefile.mjs`: one
+`park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go, and who holds it and
+what for, `<lock>/for`: "the bug runner: release v1.154.3"; one that waits says so once in queue.log; `parsefile.mjs`: one
 parse, 60 s at most); the tests job
 (`testsloop.ts`, `checkout.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees
 the runner's folders; `gitlock.mjs`: an index.lock's age and whether a git holds it, by lsof); the errors loop

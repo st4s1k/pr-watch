@@ -4,6 +4,7 @@
 // (../pr-watch-ship, never ../pr-watch-test, where the tests job runs). No network, VPN off or GitHub down: the push
 // waits for it (1, 2, 4, 8, then every 10 min). Pure: the runner's world comes in as a PushWorld, the real one in
 // shipworld.mjs.
+import type { Doing } from './hold.ts'
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
 import { releaseCut, type ReleaseWorld } from './release.ts'
@@ -15,7 +16,8 @@ export type PushWorld = RebaseWorld & ReleaseWorld & {
   shipTree(): void                                  // that folder there and clean
   push(sha: string): boolean                        // git push origin <sha>:main
   shipped(sha: string): void                        // the last sha this runner put on main (state/.shipped)
-  hold(): void                                      // the ship lock held (hold.ts); its sessions start while stopping now
+  hold(step: Doing): void                           // the ship lock held for that step (hold.ts); its sessions start
+                                                    // while stopping now
   letGo(): void
 }
 
@@ -61,7 +63,7 @@ export async function pushOnly(w: PushWorld, sha: string): Promise<boolean> {
 // A queue change, the one commit <sha> on <from>, pushed to main alone under the ship lock, replayed over main when it
 // moved: not released, and not this runner's last shipped item. The sha on main, '' when it could not
 export async function pushQueueChange(w: PushWorld, sha: string, from: string): Promise<string> {
-  w.hold()
+  w.hold({ what: 'queue change', then: 'pushes the queue change' })
   try {
     const pushed = await toMain(w, sha, from)
     if (pushed) w.say(`  pushed the queue change to main: ${short(pushed)}`)   // not an item's push for the board
@@ -73,7 +75,7 @@ export async function pushQueueChange(w: PushWorld, sha: string, from: string): 
 
 // Under the ship lock: <sha> pushed, then main released; false when the push could not
 export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean> {
-  w.hold()
+  w.hold({ what: `push and release of ${short(sha)}`, then: `pushes ${short(sha)} and releases` })
   try {
     const pushed = await pushOnly(w, sha)
     if (pushed) releaseCut(w)
@@ -86,7 +88,7 @@ export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean
 // Under the ship lock: main's head released, once more (a release that failed, its cause fixed by the watchdog's
 // doctor); said in queue.log either way
 export function releaseAgain(w: PushWorld) {
-  w.hold()
+  w.hold({ what: 'release again', then: 'releases main again' })
   try {
     releaseCut(w)
   } finally {

@@ -55,7 +55,7 @@ export function park(w: ParkWorld, sha: string, why: string, title: string): boo
     return false
   }
   if (built) w.markParked(item.slug, sha)
-  w.hold()
+  w.hold({ what: `park of ${short(sha)}`, then: `pushes the park of ${short(sha)}` })
   const pushed = w.commitParked(item.name)
   w.letGo()
   if (!pushed) {

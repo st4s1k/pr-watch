@@ -6,7 +6,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pushAndRelease, pushOnly, pushQueueChange, pushWait } from '../push.ts'
+import { pushAndRelease, pushOnly, pushQueueChange, pushWait, releaseAgain } from '../push.ts'
 import { SHIP, shipKit } from './shipkit.mjs'
 
 test('main did not move: pushed, its sha the last shipped, then released, all under the ship lock', async () => {
@@ -14,6 +14,14 @@ test('main did not move: pushed, its sha the last shipped, then released, all un
   assert.equal(await pushAndRelease(w, 'item'), true)
   assert.deepEqual(w.steps, ['hold', 'fetch', 'push item', 'shipped item', 'fetch', 'cut v1.3.0 at main0', 'let go'])
   assert.deepEqual(w.said, ['  pushed item to main', '  released v1.3.0'])
+  assert.deepEqual(w.holds, [{ what: 'push and release of item', then: 'pushes item and releases' }])   // in the lock
+})
+
+test('a release cut again holds the ship lock for that, in its words', () => {
+  const w = shipKit()
+  releaseAgain(w)
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'cut v1.3.0 at main0', 'let go'])
+  assert.deepEqual(w.holds, [{ what: 'release again', then: 'releases main again' }])
 })
 
 test('main moved: replayed over it in ../pr-watch-ship, and that sha pushed', async () => {
@@ -71,6 +79,7 @@ test('a queue change on main: pushed alone under the ship lock, said, not releas
   assert.equal(await pushQueueChange(w, 'queue12345', 'item'), 'queue12345')
   assert.deepEqual(w.steps, ['hold', 'fetch', 'push queue12345', 'let go'])
   assert.deepEqual(w.said, ['  pushed the queue change to main: queue12'])
+  assert.deepEqual(w.holds, [{ what: 'queue change', then: 'pushes the queue change' }])
 })
 
 test('a queue change on an item main does not have as such: only the change replayed over main, that sha pushed', async () => {

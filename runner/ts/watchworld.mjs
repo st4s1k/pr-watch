@@ -48,7 +48,8 @@ export function watchWorld(given) {
     lines: () => splitLines(readText(f.log)),
     seconds: () => Math.floor(Date.now() / 1000),
     nap: loop.nap,
-    session: sessionIn({ ...f, tag: 'watchdog: ' }, f.repo),   // the doctor's lines are the watchdog's, no lane's
+    // the doctor's lines are the watchdog's, no lane's; a lock its push holds says "a doctor"
+    session: sessionIn({ ...f, tag: 'watchdog: ', who: 'a doctor' }, f.repo),
     table: () => psLines(out(PS[0], PS.slice(1))),
     panes: (name) => out('tmux', ['list-panes', '-t', name, '-F', '#{pane_pid}']).split(/\s+/).filter(Boolean),
     held: () => waits.paused() || !!waits.red(),

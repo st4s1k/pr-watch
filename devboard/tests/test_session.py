@@ -17,7 +17,7 @@ import unittest
 
 from test_toolsrunner import Home, after_charter, write
 
-# The fake claude: its call (argv, cwd, the pid files that name it, what runs beside it under the same parent) in
+# The fake claude: its call (argv, cwd, the pid files that name it, what runs beside it under the same parent, its WHO) in
 # $CALLS; Claude Code's stream on stdout: the session id $SID (none when empty), the result $ANSWER (none when
 # empty); $ERR on stderr; with $KILL_NODE, node killed
 CLAUDE = r"""#!/usr/bin/python3
@@ -27,7 +27,8 @@ named = [n for n in os.listdir(sessions) if n.endswith(".pid") and open(os.path.
 table = subprocess.run(["ps", "-ax", "-o", "ppid=,command="], capture_output=True, text=True).stdout.splitlines()
 beside = [l.split(None, 1)[1] for l in table if l.split(None, 1)[0] == str(os.getppid())]
 with open(os.environ["CALLS"], "a") as f:
-    f.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "pidfiles": named, "beside": beside}) + "\n")
+    f.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "pidfiles": named, "beside": beside,
+                        "who": os.environ.get("WHO", "")}) + "\n")
 sid = os.environ.get("SID", "s1")
 print(json.dumps({"type": "system", "subtype": "init", **({"session_id": sid} if sid else {})}))
 if os.environ.get("ANSWER"):
@@ -102,6 +103,13 @@ class Session(Home):
         self.ok(self.part("hold", lock, "4242"))
         with open(os.path.join(lock, "pid")) as f:
             self.assertEqual(f.read(), "4242\n")
+        with open(os.path.join(lock, "for")) as f:                  # who holds it and what for
+            self.assertEqual(f.read(), "the runner: step by hand\n")
+
+    def test_a_session_gives_its_runner_to_the_commands_it_runs_who_name_it_in_a_lock(self):
+        self.session("build", LANE="bugs")
+        self.session("doctor", WHO="a doctor")                      # the watchdog's doctor (watchworld.mjs)
+        self.assertEqual([c["who"] for c in self.calls()], ["the bug runner", "a doctor"])
 
     def test_a_nap_ends_at_once_on_its_file(self):
         write(os.path.join(self.s, "STOP"), "")

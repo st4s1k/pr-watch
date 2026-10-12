@@ -334,33 +334,47 @@ class Components(unittest.TestCase):
                                 {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True, "allOn": True,
                                  "ci": unread}],
                          "no Auto-rebase per repo: the switch next to My PRs is for every repo; main not read yet: a grey ring")
+        self.assertEqual(page.js("repoList.slice([{name: 'a', host: 'github.example.com', repo: 'acme/a', mainCi: {state: 'green',"
+                                 " commit: 'abc'}}], null, String)[0].ci.url"),
+                         "https://github.example.com/acme/a/commit/abc/checks", "the dot's link: the row's own repo and host")
         self.assertEqual(page.js("repoList.slice([{name: 'a'}, {name: 'b'}], 'b', String).map(r => r.name)"), ["b"])
         self.assertEqual(page.js("repoList.slice([{name: 'a'}], null, String, false).map(r => r.allOn)"), [False],
                          "Automatic review off for all repos: each row knows, to grey its switch")
 
-    def test_main_s_ci_is_a_dot_before_each_repo_with_its_words_and_a_red_one_opens_its_check(self):
+    def test_main_s_ci_is_a_dot_before_each_repo_with_its_words_and_a_click_opens_its_check_or_checks(self):
         """specs/main-ci-dot-accepted.png: dim green when main's checks passed, red with a halo when one failed, blue
         while they run, a grey ring when not read yet or main has no checks (ui/cidot/). The hover says what the
-        colour means; a click on a red dot opens the failing check's page, on another dot nothing."""
+        colour means; a click on a red dot opens the failing check's page, on a green or blue one the checks page of
+        the commit main was read on (its full sha, the repo's own host), on a grey one nothing."""
         page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate .cidot').length > 0")
         page.js("window.opened = []; window.open = (...asked) => { opened.push(asked); }; 0")
-        self.assertTrue(page.js("matchMedia('(hover: hover)').matches"), "a mouse: a click opens a red dot's check")
+        self.assertTrue(page.js("matchMedia('(hover: hover)').matches"), "a mouse: a click opens a dot's page")
         when = "iso => 'at ' + iso.slice(11, 16)"
+        repo = "{host: 'github.example.com', repo: 'acme/api'}"
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        checks = f"https://github.example.com/acme/api/commit/{sha}/checks"
         page_url = "https://github.com/acme/api/actions/runs/7"
-        red = (f"{{state: 'red', redSince: '2026-10-12T14:02:00Z', failing: [{{name: 'build (ubuntu-latest)', url: '{page_url}',"
-               " at: '2026-10-12T14:02:00Z'}, {name: 'lint', url: 'x'}], readAt: '2026-10-12T14:30:00Z'}")
+        red = (f"{{state: 'red', commit: '{sha}', redSince: '2026-10-12T14:02:00Z', failing: [{{name: 'build (ubuntu-latest)',"
+               f" url: '{page_url}', at: '2026-10-12T14:02:00Z'}}, {{name: 'lint', url: 'x'}}], readAt: '2026-10-12T14:30:00Z'}}")
         words = {
-            "green": ("{state: 'green'}", {"tone": "green", "head": "main green", "line": "its checks passed", "url": ""}),
+            "green": (f"{{state: 'green', commit: '{sha}'}}",
+                      {"tone": "green", "head": "main green", "line": "its checks passed · click the dot for its checks", "url": checks}),
             "red": (red, {"tone": "red", "head": "main red since at 14:02",
                           "line": "build (ubuntu-latest) failed · click the dot for its page",
                           "url": page_url}),
-            "running": ("{state: 'running', running: 2}", {"tone": "run", "head": "main running", "line": "its checks still run", "url": ""}),
-            "no checks": ("{state: 'none'}", {"tone": "grey", "head": "no checks on main", "line": "its newest commit has none", "url": ""}),
+            "running": (f"{{state: 'running', running: 2, commit: '{sha}'}}",
+                        {"tone": "run", "head": "main running", "line": "its checks still run · click the dot for its checks",
+                         "url": checks}),
+            "green, read before the full sha was kept": ("{state: 'green', sha: '0123456'}",
+                                                         {"tone": "green", "head": "main green", "line": "its checks passed", "url": ""}),
+            "no checks": (f"{{state: 'none', commit: '{sha}'}}",
+                          {"tone": "grey", "head": "no checks on main", "line": "its newest commit has none", "url": ""}),
             "never read": ("null", {"tone": "grey", "head": "main not read yet", "line": "the next check reads it", "url": ""}),
-            "a state it does not know": ("{state: 'queued'}", {"tone": "grey", "head": "main not read yet",
-                                                              "line": "the next check reads it", "url": ""}),
-            "a read that failed": ("{state: 'green', error: 'HTTP 502', readAt: '2026-10-12T14:30:00Z'}",
-                                   {"tone": "green", "head": "main green", "line": "its checks passed · as of at 14:30", "url": ""}),
+            "a state it does not know": (f"{{state: 'queued', commit: '{sha}'}}", {"tone": "grey", "head": "main not read yet",
+                                                                                  "line": "the next check reads it", "url": ""}),
+            "a read that failed": (f"{{state: 'green', commit: '{sha}', error: 'HTTP 502', readAt: '2026-10-12T14:30:00Z'}}",
+                                   {"tone": "green", "head": "main green",
+                                    "line": "its checks passed · click the dot for its checks · as of at 14:30", "url": checks}),
             "never read, its read failed": ("{state: 'unknown', error: 'HTTP 502', readAt: null}",
                                             {"tone": "grey", "head": "main not read yet",
                                              "line": "the next check reads it · its read failed", "url": ""}),
@@ -368,7 +382,9 @@ class Components(unittest.TestCase):
         }
         for name, (ci, said) in words.items():
             with self.subTest(name):
-                self.assertEqual(page.js(f"ciDot.of({ci}, {when})"), said)
+                self.assertEqual(page.js(f"ciDot.of({ci}, {when}, {repo})"), said)
+        self.assertEqual(page.js(f"ciDot.of({{state: 'running', commit: '{sha}'}}, {when}, {{host: 'github.com', repo: 'acme/web'}}).url"),
+                         f"https://github.com/acme/web/commit/{sha}/checks", "each repo's own host and name")
         state = ".gstate[data-state=\"main's CI\"]"
         self.assertEqual(page.js(f"[...document.querySelectorAll({json.dumps(state + ' .repo-line')})].map(r =>"
                                  " [r.firstElementChild.className, r.querySelector('.name').textContent])"),
@@ -379,17 +395,23 @@ class Components(unittest.TestCase):
         page.hover(state + " .cidot.red")
         self.assertEqual(page.js(tip), ["citip red", "main red since 14:02", "build (ubuntu-latest) failed · click the dot for its page"])
         page.hover(state + " .cidot.green")
-        self.assertEqual(page.js(tip)[1], "main green", "only the dot under the mouse says its words")
-        page.click(state + " .cidot.green")
-        self.assertEqual(page.js("opened"), [], "a dot that is not red opens nothing")
+        self.assertEqual(page.js(tip), ["citip green", "main green", "its checks passed · click the dot for its checks"],
+                         "only the dot under the mouse says its words")
+        page.click(state + " .cidot.grey")
+        self.assertEqual(page.js("opened"), [], "a grey dot opens nothing")
         page.click(state + " .cidot.red")
-        self.assertEqual(page.js("opened"), [["https://github.com/acme/api/actions/runs/1", "_blank", "noopener"]])
+        page.click(state + " .cidot.green")
+        page.click(state + " .cidot.run")
+        main_checks = ["https://github.com/acme/api/commit/" + "c" * 40 + "/checks", "_blank", "noopener"]
+        self.assertEqual(page.js("opened"), [["https://github.com/acme/api/actions/runs/1", "_blank", "noopener"], main_checks,
+                                             main_checks], "red: the failing check; green and blue: main's commit's checks")
         self.assertEqual(page.errors(), [])
 
-    def test_on_a_phone_a_tap_shows_the_dot_s_words_and_a_second_tap_on_a_red_one_opens_its_check(self):
+    def test_on_a_phone_a_tap_shows_the_dot_s_words_and_a_second_tap_opens_its_page(self):
         """A phone has no hover (ui/cidot/): a tap shows a dot's words, a second tap on a red dot opens the failing
-        check's page, a tap on another dot shows only its own words, a tap elsewhere hides them. Real taps: a phone
-        sends mouseenter and focus before the click, which must not count as the first tap."""
+        check's page, on a green or blue one main's commit's checks, on a grey one nothing; a tap on another dot shows
+        only its own words, a tap elsewhere hides them. Real taps: a phone sends mouseenter and focus before the
+        click, which must not count as the first tap."""
         page = browser.Browser(self.box, width=390, height=900)
         self.addCleanup(page.close)
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
@@ -410,10 +432,16 @@ class Components(unittest.TestCase):
         page.wait("opened.length === 1")
         self.assertEqual(page.js("opened"), [["https://github.com/acme/api/actions/runs/1", "_blank", "noopener"]])
         page.tap(state + " .cidot.green")
-        page.wait(f"{words}.join() === 'main green: its checks passed'")
-        page.tap(state + " .count")
+        page.wait(f"{words}.join() === 'main green: its checks passed · tap the dot again for its checks'")
+        self.assertEqual(len(page.js("opened")), 1, "the first tap only shows the words")
+        page.tap(state + " .cidot.green")
+        page.wait("opened.length === 2")
+        self.assertEqual(page.js("opened")[1], ["https://github.com/acme/api/commit/" + "c" * 40 + "/checks", "_blank", "noopener"])
+        page.tap(state + " .cidot.grey")
+        page.wait(f"{words}.join() === 'no checks on main: its newest commit has none'")
+        page.tap(state + " .cidot.grey")
         page.wait(f"{words}.length === 0")
-        self.assertEqual(len(page.js("opened")), 1, "a dot that is not red opens nothing")
+        self.assertEqual(len(page.js("opened")), 2, "a grey dot's second tap hides its words and opens nothing")
         self.assertEqual(page.errors(), [])
 
     def test_a_row_s_mark_and_reviewing_now_s_bar(self):

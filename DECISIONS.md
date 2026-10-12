@@ -2655,12 +2655,15 @@ shipped is in `CHANGELOG.md`.
   and its page; "red since" kept across checks until main is green. On the Repos list a dot before each name shows it
   (specs/main-ci-dot-accepted.png, ui/cidot/): dim green passed, red with a halo failed, blue running, a grey ring not
   read yet or no checks. Its hover (a tap on a phone) says what it means; a click on a red dot opens the failing
-  check. Two notifications, by the Notifications switch (bin/mainred/): "trading: main went red" (the check, the time)
+  check, on a green or blue one the checks page of the commit main was read on (mainci keeps its full sha). Two
+  notifications, by the Notifications switch (bin/mainred/): "trading: main went red" (the check, the time)
   and "trading: main is green again" (how long it was red). Only a settled state counts: none for running, grey, a
   read that failed, main's first sight or a run again that fails again.
   Why: the maintainer chose main's CI (2026-10-08: "B, I want main's CI"), then dropped the second-screen page that
   showed it and kept only main's build state (2026-10-09: "drop, seems useless, we have recent on the main page,
   activity log, and stuff except the main build status"). That page, its log of what moved and its visits went with it.
+  A green or blue dot opens its commit's checks: the maintainer, 2026-10-12, on a blue dot: "I wanna be able to click
+  on it and see the checks running".
 - **One dropdown of our own, never the system's list.** Every choice list on the page is `ui/dropdown/`: a Preact
   list in one box over the page, on `ui/floatmenu/`'s placing, keys and outside press. It is as wide as its widest
   choice, never past the window. It opens upward when there is no room below, and scrolls past about 10 rows. ↑ ↓

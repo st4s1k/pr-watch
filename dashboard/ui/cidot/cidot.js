@@ -1,33 +1,39 @@
 // ---------- the dot before a repo's name on the Repos list: main's own CI (bin/mainci.py, the cards' mainCi) ----------
 // The accepted look: specs/main-ci-dot-accepted.png (mockups/repos-cidot2). Dim green: main's checks passed; red with a
 // halo: one failed; blue: they run; a grey ring: not read yet, or main has none. With a mouse, its hover or keyboard
-// focus shows what the colour means under the row, and a click on a red dot opens the failing check's page. A phone has
-// no hover: a tap shows the words, a second tap on a red dot opens its page, a tap elsewhere hides them. A read that
-// failed keeps the last colour, and its words say when it was last read ("as of 14:30").
+// focus shows what the colour means under the row. A click on a red dot opens the failing check's page; on a green or
+// blue one, the checks page of the commit main was read on. A phone has no hover: a tap shows the words, a second tap
+// on a red, green or blue dot opens its page, a tap elsewhere hides them. A read that failed keeps the last colour,
+// and its words say when it was last read ("as of 14:30").
 const ciDot = (() => {
   const {html, render, useState, useRef, useEffect} = htmPreact;
   const HOVER = matchMedia("(hover: hover)").matches;
-  const HINT = HOVER ? "click the dot for its page" : "tap the dot again for its page";
+  const hint = what => (HOVER ? "click the dot" : "tap the dot again") + " for its " + what;
 
-  const failed = c => {                                // the first failing check, and the way to its page
-    const first = (c.failing || [])[0] || {};
-    return `${first.name || "a check"} failed${first.url ? " · " + HINT : ""}`;
-  };
-  const WORDS = {                                      // mainci's states: the dot's tone, its words' head and line
-    green: () => ["green", "main green", "its checks passed"],
-    red: (c, when) => ["red", "main red" + (c.redSince ? " since " + when(c.redSince) : ""), failed(c)],
-    running: () => ["run", "main running", "its checks still run"],
-    none: () => ["grey", "no checks on main", "its newest commit has none"],
-    unknown: () => ["grey", "main not read yet", "the next check reads it"],
+  const first = c => (c.failing || [])[0] || {};       // the first failing check: {name, url (its page)}
+  // mainci's states: the dot's tone, its words' head and line, and what a click opens (url, "" for nothing; what: its
+  // hint's word). checks: the checks page of main's commit (checksOf())
+  const WORDS = {
+    green: (c, when, checks) => ["green", "main green", "its checks passed", checks, "checks"],
+    red: (c, when) => ["red", "main red" + (c.redSince ? " since " + when(c.redSince) : ""),
+      (first(c).name || "a check") + " failed", first(c).url || "", "page"],
+    running: (c, when, checks) => ["run", "main running", "its checks still run", checks, "checks"],
+    none: () => ["grey", "no checks on main", "its newest commit has none", ""],
+    unknown: () => ["grey", "main not read yet", "the next check reads it", ""],
   };
 
-  // a dot's words from a repo's mainCi (null: not read yet): {tone, head, line, url}; url only on red, the failing
-  // check's page. when(iso) says a time as the page does
-  function of(ci, when) {
+  // the checks page on GitHub of the commit main's CI was read on (mainci's commit: its full sha), on the repo's host
+  const checksOf = (c, {host, repo}) => (c.commit && host && repo
+    ? `https://${host}/${repo}/commit/${c.commit}/checks` : "");
+
+  // a dot's words from a repo's mainCi (null: not read yet): {tone, head, line, url}; url: what a click opens, the
+  // failing check's page on red, main's commit's checks on green and blue, none on grey. when(iso) says a time as the
+  // page does; cards: the repo's cards, {host, repo (owner/name)}
+  function of(ci, when, cards) {
     const c = ci || {}, state = WORDS[c.state] ? c.state : "unknown";
-    const [tone, head, line] = WORDS[state](c, when);
+    const [tone, head, words, url, what] = WORDS[state](c, when, checksOf(c, cards));
     const stale = !c.error ? "" : c.readAt ? " · as of " + when(c.readAt) : " · its read failed";
-    return {tone, head, line: line + stale, url: (state === "red" && ((c.failing || [])[0] || {}).url) || ""};
+    return {tone, head, line: words + (url ? " · " + hint(what) : "") + stale, url};
   }
 
   function Dot({said, open = false}) {                 // said: of()'s words; open: its words shown (the gallery)
@@ -54,7 +60,8 @@ const ciDot = (() => {
   const draw = (el, {rows}) => render(rows.map(row => html`<div class="repo-line" key=${row.name}><${Dot} said=${row.said}
     open=${row.open}/><span class="count">${row.name}</span></div>`), el);
   const at = iso => iso.slice(11, 16);                 // the gallery's clock: the stamp's own time
-  const sampleOf = (state, more) => of(Object.assign({state}, more), at);
+  const sampleOf = (state, more) => of(Object.assign({state, commit: "c".repeat(40)}, more), at,
+    {host: "github.com", repo: "acme/api"});
   // the gallery's dots, the Repos list's gallery rows too
   const sample = {green: sampleOf("green"), running: sampleOf("running"), none: sampleOf("none"), unknown: sampleOf(null),
     red: sampleOf("red", {redSince: "2026-10-12T14:02:00Z",
@@ -63,6 +70,10 @@ const ciDot = (() => {
     "each colour": {rows: [{name: "passed", said: sample.green}, {name: "failed", said: sample.red},
       {name: "running", said: sample.running}, {name: "no checks", said: sample.none}, {name: "not read yet", said: sample.unknown}]},
     "red, its words": {rows: [{name: "failed", said: sample.red, open: true}, {name: "running", said: sample.running},
+      {name: "no checks", said: sample.none}]},
+    "green, its words": {rows: [{name: "passed", said: sample.green, open: true}, {name: "failed", said: sample.red},
+      {name: "no checks", said: sample.none}]},
+    "running, its words": {rows: [{name: "running", said: sample.running, open: true}, {name: "passed", said: sample.green},
       {name: "no checks", said: sample.none}]},
     "its read failed": {rows: [{name: "failed", open: true, said: sampleOf("red", {error: "HTTP 502", readAt: "2026-10-12T14:30:00Z",
       failing: [{name: "build"}]})}, {name: "passed", said: sample.green}, {name: "running", said: sample.running}]},

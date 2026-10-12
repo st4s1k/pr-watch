@@ -12,7 +12,7 @@ from myprs import api  # noqa: E402
 import typecheck  # noqa: E402
 
 GIVES = ["auto_fix_enabled", "auto_fix_on", "auto_fix_switch", "auto_fixes", "base_tips", "behind_main",
-         "check_criteria", "compare_wanted", "compared", "criteria_fields", "criteria_lines", "criteria_table",
+         "check_criteria", "compare_wanted", "compared", "criteria_fields", "criteria_lines", "criteria_record",
          "drop_auto_fixes", "fetch_starts", "is_text", "keep_compare", "kept_code", "lacks", "last_id",
          "mark_critical", "put_auto_fix", "text_instead", "text_lines", "text_refusal"]
 

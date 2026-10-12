@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The card names the ticket's criteria as the ticket does, and says when it has none
+
+- **Changed** The criteria fold on a My PRs card now uses the ticket's own heading. You see "AC 2 of 3 met" for
+  acceptance criteria and "Definition of done: 2 of 2 met" for another heading.
+- **Changed** Each row shows the ticket's own words, with its verdict on the right. Numbers show only when the
+  ticket has them, so each row of an unnumbered list has a bullet.
+- **Changed** Under each row you see the file and line, then the test or "no test". A missed criterion with no code
+  says "Not in the change".
+- **Added** The fold ends with where the criteria came from, for example "From ABC-12 · Acceptance criteria".
+- **Added** A ticket with no criteria says so: "ABC-12 has no acceptance criteria · checked against the
+  description". The review no longer makes up criteria from the description.
+- **Changed** A recheck keeps the heading the first review found, because only a review that reads the ticket may
+  change it. If the ticket can't be read, the next review tries again.
+- **Changed** The `pr-review` skill asks its private review for the same: the ticket's words, its heading, its key
+  and whether it numbers them.
+
 ## v1.152.2 · 2026-10-12
 
 ### A review or a message from your session starts even when its text is long

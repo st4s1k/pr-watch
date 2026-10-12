@@ -19,7 +19,9 @@ import background  # noqa: E402
 import prwatch  # noqa: E402
 import selfcarry  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
+import threadsays  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 HEAD, NEXT = "1990000aaaa", "2000000bbbb"
@@ -42,9 +44,13 @@ class Prompt(unittest.TestCase):
 
     def test_the_first_pass_is_asked_for_the_table_and_each_findings_severity(self):
         said = selfreview.prompt({"state_dir": "/s"}, API, 5, "s1", "pr-watch-api-5", 30, 30, "/h")
-        for words in ('"severity": "critical" or "minor"', '"acs": its acceptance criteria, one row each',
+        for words in ('"severity": "critical" or "minor"', '"acs": its criteria (under any heading), one row each',
                       '"verdict": "met", "partly", "missed" or "out of scope"', '"test" (the test that shows it)',
-                      "Critical first: go through the ticket's acceptance criteria one by one before any detail",
+                      "Critical first: go through the ticket's criteria one by one before any detail",
+                      "under any heading (Acceptance criteria, Definition of done, Requirements, Given/When/Then), "
+                      "never made up from the description", '"says" (the ticket\'s own words, not a summary)',
+                      '"acs_from" (their heading as the ticket writes it', '"acs_numbered" (true only when the ticket '
+                      'numbers them)', 'neither lists criteria: "acs": [] and "acs_from": ""',
                       'each one partly met or missed is a finding with its "ac", critical',
                       "wrong logic or flow, data loss, races, security",
                       "a metric's name, type or labels that differ from what the ticket asks for",
@@ -69,8 +75,9 @@ class Prompt(unittest.TestCase):
                          "another ticket now: its own table, from its own text")
         for fetch in (True, False):
             self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), record, fetch), [
-                'acceptance criteria, at 1990000 (ac, verdict, what it asks): write again in "acs" only the rows the '
-                "change touches; the others stay as they are",
+                'criteria, at 1990000 (ac, verdict, what it asks): write again in "acs" only the rows the change '
+                'touches; the others stay as they are, and so do "acs_from", "acs_key" and "acs_numbered": leave them '
+                "out",
                 "  AC 1 met Retries three times", "  AC 2 partly Drops a message older than max_age",
                 "  AC 3 missed Logs each retry as retry=<n>", "  AC 4 out of scope The admin page"])
 
@@ -164,6 +171,66 @@ class Record(unittest.TestCase):
                                 "2026-10-06T11:00:00Z", text_only=True)
         self.assertEqual(text["acs"], record["acs"])
         self.assertEqual([item["id"] for item in text["findings"]], ["f1", "f2"], "the code's, kept as they are")
+
+    def test_the_record_names_the_criteria_as_the_ticket_does(self):
+        """Item: "The card calls the ticket's criteria what the ticket calls them, and says when it has none": the
+        heading as the ticket writes it, the ticket they are in (its parent's here), and no numbers of its own."""
+        record = selfreview.merge(API, 5, None, draft(ticket="ABC-7", acs_from="Definition of done", acs_key="ABC-1",
+                                                      acs_numbered=False), "now")
+        self.assertEqual({key: record.get(key) for key in ("acs_from", "acs_key", "acs_numbered", "noCriteria")},
+                         {"acs_from": "Definition of done", "acs_key": "ABC-1", "acs_numbered": False, "noCriteria": None})
+        self.assertEqual(len(record["acs"]), 4)
+        before = selfreview.merge(API, 5, None, draft(ticket="ABC-7"), "now")
+        self.assertNotIn("acs_from", before, "a pass that names no heading: the card shows it as a review from before")
+
+    def test_a_ticket_with_no_criteria_is_recorded_as_none_and_self_end_accepts_it(self):
+        state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, state, True)
+        config = {"state_dir": state, "reference_repos": [], "repos": [API]}
+        os.makedirs(selfreview.folder(config, "api"))
+        prwatch.write_json(selfreview.start_path(config, "api", 5), {"head": HEAD, "ticket": "ABC-9"})
+        prwatch.write_json(selfreview.draft_path(config, "api", 5),
+                           {"head": HEAD, "summary": "No problem found.", "findings": [], "acs": [], "acs_from": ""})
+        with mock.patch.object(threadsays, "reviewed"):      # the record alone: nothing goes to your session here
+            code, said = selfreview.end(config, API, 5)
+        self.assertEqual(code, 0, said)
+        record = selfreview.read(config, "api", 5)
+        self.assertEqual({key: record.get(key) for key in ("ticket", "acs", "acs_from", "acs_key", "noCriteria")},
+                         {"ticket": "ABC-9", "acs": None, "acs_from": "", "acs_key": "ABC-9", "noCriteria": True})
+        with self.assertRaises(ValueError) as refused:
+            selfreview.merge(API, 5, None, draft(ticket="ABC-9", acs_from=""), "now")
+        self.assertEqual(str(refused.exception), '"acs" written for a ticket with no criteria: write their heading in '
+                                                 '"acs_from", or leave "acs" empty')
+
+    def test_a_recheck_keeps_where_the_criteria_came_from_unless_the_ticket_changed(self):
+        named = dict(ticket="ABC-7", acs_from="Acceptance criteria", acs_key="ABC-7", acs_numbered=True)
+        record = selfreview.merge(API, 5, None, draft(**named), "2026-10-06T10:00:00Z")
+        recheck = {"head": NEXT, "ticket": "ABC-7", "findings": [{"file": "src/retry.py", "line": 30, "earlier": "f2",
+                                                                  "problem": "No log line for a retry."}],
+                   "fixed": ["f1"], "acs": [{"ac": "2", "says": "Drops a message older than max_age", "verdict": "met"}]}
+        again = selfreview.merge(API, 5, record, recheck, "2026-10-06T11:00:00Z")
+        self.assertEqual({key: again.get(key) for key in named}, named)
+        other = selfreview.merge(API, 5, record, {"head": NEXT, "ticket": "ABC-8", "findings": []}, "now")
+        self.assertFalse({"acs_from", "acs_key", "acs_numbered"} & set(other), "another ticket: none of them kept")
+        none = selfreview.merge(API, 5, None, {"head": HEAD, "ticket": "ABC-7", "findings": [], "acs": [],
+                                               "acs_from": ""}, "now")
+        kept = selfreview.merge(API, 5, none, {"head": NEXT, "ticket": "ABC-7", "findings": []}, "now")
+        self.assertEqual((kept.get("noCriteria"), kept.get("acs_from"), kept.get("acs")), (True, "", None))
+        for heading in ("Definition of done", ""):
+            guessed = selfreview.merge(API, 5, record, dict(recheck, acs_from=heading), "now")
+            self.assertEqual(({key: guessed.get(key) for key in named}, len(guessed["acs"])), (named, 4),
+                             "a recheck reads no ticket: it never renames them, nor wipes the table")
+        full = {"head": NEXT, "ticket": "ABC-7", "findings": [], "acs": [], "acs_from": "", selfrecheck.KEY: "full"}
+        gone = selfreview.merge(API, 5, record, full, "now")
+        self.assertEqual((gone.get("noCriteria"), gone.get("acs")), (True, None),
+                         "a full review read the ticket: no criteria now, the earlier rows go, nothing refused")
+        rows = [{"ac": "1", "says": "Exports a CSV", "verdict": "met"}]
+        with self.assertRaises(ValueError):
+            selfreview.merge(API, 5, none, dict(full, acs=rows, acs_from=None), "now")   # rows with no heading
+        found = selfreview.merge(API, 5, none, {"head": NEXT, "ticket": "ABC-7", "findings": [], "acs": rows,
+                                                "acs_from": "Requirements"}, "now")
+        self.assertEqual((found.get("noCriteria"), found["acs_from"], len(found["acs"])), (None, "Requirements", 1),
+                         "rows written with their heading over none: the ticket has them now")
 
     def test_a_row_that_is_not_one_is_refused(self):
         for row in ({"says": "no number", "verdict": "met"}, {"ac": "1", "verdict": "done"}, "AC 1 met"):

@@ -139,8 +139,12 @@ row, its name after its switch; every phone keeps the row.
 - Each: what is wrong, where (a link to the line on GitHub), a small fix in its fold. A long fix folds; **Show all**
   opens it.
 - The critical ones come first, each with the word **critical**.
-- Under them, folded, the ticket's criteria: *"AC 6 of 7 met · 1 partly"* opens the table, each criterion with its
-  verdict, what the ticket asks, where the code meets it and its test.
+- Under them, folded, the ticket's criteria, named as the ticket names them: *"AC 6 of 7 met · 1 partly"*, or
+  *"Definition of done: 2 of 2 met"* for another heading. Each row is in the ticket's own words, with its verdict
+  on the right, and where the code meets it and its test under it. The ticket's numbers show only when it has
+  them, else a bullet. The fold ends with where they came from: *"From ABC-12 · Acceptance criteria"*.
+- A ticket with no criteria, nor its parent: *"ABC-12 has no acceptance criteria · checked against the
+  description"*. The review never makes some up.
 - One about the PR's own text says *"description"* (or *"title"*) where a file would be, its fold the suggested text.
   Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
   in place of a file and line.

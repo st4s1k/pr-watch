@@ -92,14 +92,22 @@ user is leaving themselves comments".
   look at.
 - **Method:** §3 and §4 as in a normal pass, critical first. The ticket: with no table yet, self-start's `ticket's
   text:` line gives the jira-ticket skill's fetch (`jira-fetch.sh <KEY>`, one argument: it prints the XML; nothing is
-  written to `tickets_dir` or anywhere else), then the same for its parent; a fetch that fails: say so in the summary
-  and review against the description. Go through its acceptance criteria one by one, before any detail, and write
-  §8's "Ticket vs PR" table into the findings file as `acs`: each criterion met, partly, missed or out of scope, with
-  where in the code it is met and the test that shows it. On a recheck self-start prints the earlier table: write
-  again only the rows of the criteria the change touches. Self-start's `ticket: none` line: the PR names no ticket,
-  so there is none to read: review it against its description. Then the whole files; find, disprove, check it is
-  not a decision already taken. Skip §1 (the gates are for others' PRs), §2, §5 to §8 (of §8 only its table, in
-  the findings file): no posting, no verdict, no record in `tickets_dir`.
+  written to `tickets_dir` or anywhere else), then the same for its parent; a fetch that fails: say so in the summary,
+  leave out `acs` and `acs_from` (the next pass reads it again), and review against the description. Go through its
+  criteria one by one, before any detail, and write §8's "Ticket vs PR" table into the findings file as `acs`: each
+  criterion met, partly, missed or out of scope, with where in the code it is met and the test that shows it. The
+  criteria are only what the ticket (or, with none, its parent) lists as such, under any heading (Acceptance
+  criteria, Definition of done, Requirements, Given/When/Then), never made up from the description. Each row's
+  `says` is the ticket's own words, not a summary; its `ac` is the ticket's number, or with none its place in the
+  ticket's order. `acs_from` is their heading as the ticket writes it, `acs_key` the ticket they are in, and
+  `acs_numbered` true only when the ticket numbers them. Neither lists any: `"acs": []` and `"acs_from": ""`; the
+  card then says the ticket has none. On a recheck self-start prints the earlier table: write again only the rows of
+  the criteria the change touches, and leave out `acs_from`, `acs_key` and `acs_numbered`. Self-start's `ticket:
+  none` line: the PR names no ticket, so there is none to read: review it against its description. Then the whole
+  files; find, disprove, check it is not a decision already taken. Skip §1 (the gates are for others' PRs), §2, §5
+  to §8 (of §8 only its table, in the findings file): no posting, no verdict, no record in `tickets_dir`.
+  Why: the maintainer, 2026-10-10, on criteria a review had numbered or made up itself: "then maybe those aren't
+  ACs, to not confuse them with ACs from actual ticket".
 - **Severity:** each finding is `critical` or `minor`. Critical: a criterion partly met or missed (the finding names
   it as `ac`, a finding about the code; self-end refuses a table with such a criterion and none), wrong logic or flow, data
   loss, races, security, and a log line's format or a metric's name, type and labels that differ from what the
@@ -122,8 +130,9 @@ user is leaving themselves comments".
                "fix": "<a small snippet>", "earlier": "<id of the earlier finding, when it is still there>",
                "severity": "critical", "ac": "<the criterion it is about, when it is about one>"}],
  "fixed": ["<ids of the earlier findings this head fixed>"],
- "acs": [{"ac": "3", "says": "<what it asks, short>", "verdict": "met", "file": "src/app.py", "line": 40,
-          "test": "<the test that shows it>"}]}
+ "acs": [{"ac": "3", "says": "<the ticket's own words>", "verdict": "met", "file": "src/app.py", "line": 40,
+          "test": "<the test that shows it>"}],
+ "acs_from": "<their heading as the ticket writes it>", "acs_key": "<the ticket they are in>", "acs_numbered": true}
 ```
 
   Each finding as a comment would say it (§5): one problem, plain short words, the fix as a small snippet, the

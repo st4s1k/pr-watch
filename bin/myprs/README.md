@@ -37,7 +37,7 @@ api when their callers (the private review's record and passes) move in.
 | `keep_compare`, `compared`, `compare_wanted` | a compare the last check kept with the card; the one to keep now; whether the card needs one | `bin/cardread.py` |
 | `behind_main(pr, branch, main, …)` | the card's red line, or None | `bin/cardread.py` |
 | `CRITERIA_RULE`, `CRITERIA_FILE_PART` | the prompt's rule and its findings-file part | `bin/selfreview.py`, `bin/selfrecheck.py` |
-| `criteria_table`, `criteria_fields`, `mark_critical`, `check_criteria` | the record's table of criteria, a finding's severity and criterion, each gap a critical finding | `bin/selfreview.py` |
+| `criteria_record`, `criteria_fields`, `mark_critical`, `check_criteria` | the record's table of criteria and where they came from (the ticket's heading, its key, its numbers, or none), a finding's severity and criterion, each gap a critical finding | `bin/selfreview.py` |
 | `criteria_lines`, `fetch_starts` | self-start's lines about the ticket, the fetch command's allowed starts | `bin/selfstart.py`, `bin/selfreview.py` |
 | `TEXT_ONLY`, `TEXT_KIND`, `ONLY_TEXT` | the text pass's key, its prompt's parts, self-end's refusal of a finding with a file | `bin/background.py`, `bin/selfreview.py`, … |
 | `text_refusal`, `text_instead(queue, …)`, `text_lines`, `is_text`, `kept_code` | why self-start refuses a text pass, the review put in line instead, its lines, the findings it keeps | `bin/selfstart.py`, `bin/selfreview.py` |

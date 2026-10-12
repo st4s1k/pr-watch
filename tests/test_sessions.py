@@ -242,7 +242,7 @@ class PassCommands(unittest.TestCase):
         self.assertFalse(alive(kept["pid"]), "the loop is stopped")
         self.assertFalse(os.path.exists(self.status))
         lock_path = f"repos/acme/api/pulls/215/reviews/{kept['marker']}"
-        running = lambda m: m["path"] == lock_path and "reviewed:" not in m["fields"].get("body", "")   # the loop's
+        running = lambda m: m["path"] == lock_path and "**Reviewed**" not in m["fields"].get("body", "")   # the loop's
         self.assertEqual([(m["method"], m["path"]) for m in self.posted() if not running(m)],
                          [("POST", "repos/acme/api/pulls/215/reviews"), ("PUT", lock_path),
                           ("PUT", lock_path + "/dismissals"), ("POST", "repos/acme/api/pulls/215/reviews"),
@@ -251,7 +251,7 @@ class PassCommands(unittest.TestCase):
         [final] = [m for m in self.posted() if m["path"] == lock_path and not running(m)]
         [dismissal] = [m for m in self.posted() if m["path"] == lock_path + "/dismissals"]
         [approval] = [m for m in self.posted() if m["fields"].get("event") == "APPROVE"]
-        self.assertTrue(final["fields"]["body"].startswith("### 🟢 reviewed:"), final)
+        self.assertTrue(final["fields"]["body"].startswith("**Reviewed** 2150000 · nothing to fix · "), final)
         self.assertEqual(dismissal["fields"]["message"], "Lock off: this review no longer holds the merge.")
         self.assertEqual((approval["fields"].get("body"), approval["fields"]["commit_id"]), (None, HEAD))
         self.assertFalse([m for m in self.posted() if m["path"] == "graphql"], "the finished lock stays shown")
@@ -262,9 +262,12 @@ class PassCommands(unittest.TestCase):
                      "released api PR 215"):
             self.assertIn(said, ended.stdout)
         finished = json.loads(self.box.state_file("background/pr-watch-api-215/status.steps.json"))["finished"]
-        self.assertEqual((finished["title"], [step["name"] for step in finished["steps"]]),   # the card's, folded
-                         (final["fields"]["body"].split("reviewed: ", 1)[1].split(" · ", 1)[0],
-                          ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"]), "the card says what the lock says")
+        self.assertEqual([step["name"] for step in finished["steps"]],   # the card's, folded
+                         ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"])
+        gone = sum(step["state"] == "skipped" for step in finished["steps"])
+        said = {0: "", 1: " · 1 step skipped"}.get(gone, f" · {gone} steps skipped")
+        self.assertIn(f"nothing to fix{said} · finished ", final["fields"]["body"].split("\n", 1)[0],
+                      "the card says what the lock says")
 
     def lock_bodies(self, marker):
         return [m["fields"]["body"] for m in self.posted()
@@ -273,7 +276,7 @@ class PassCommands(unittest.TestCase):
     def test_a_pr_that_names_no_ticket_never_shows_reading_the_ticket(self):
         """The maintainer, on a PR with no ticket key anywhere: the lock said "step 2 of 6, Ticket · reading the
         ticket", and the finished one "4 steps done, 2 skipped". Its Ticket step is skipped, with why, from the first
-        status on, and the finished table says why each step was skipped."""
+        status on, grey in the stepper, and the finished line counts the skipped steps."""
         none = "no ticket named in the branch, title or description"
         self.box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 215).update(
             headRefName="readme-typo", body="Fixes a typo. UTF-8 only, SHA-256 sums unchanged."))
@@ -285,16 +288,16 @@ class PassCommands(unittest.TestCase):
             self.assertEqual(json.load(source), {"2": {"short": "no ticket", "why": none}})
         first = self.box.wait_for(lambda: self.lock_bodies(kept["marker"]))
         self.assertTrue(first, "the loop pushed the lock")
-        self.assertIn("reviewing: step 3 of 6, Code\n\n\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C\u2B1C reading the code",
-                      first[0], "the bar counts the skipped step as done")
-        self.assertIn(f"| 2. Ticket | Reads the story and its acceptance criteria | $\\color{{gray}}{{\\textsf{{skipped: "
-                      f"{none}}}}}$ |", first[0])
+        line = first[0].split("\n", 1)[0]
+        self.assertTrue(line.startswith("**Reviewing** · step 3 of 6 · reading the code · "), line)
+        self.assertTrue(line.endswith(" · Ticket skipped: no ticket"), "the line says why")
+        self.assertIn("\\color{#8c959f}{\\textsf{Ticket}}", first[0], "a skipped step is grey, as one to come")
         self.assertNotIn("reading the ticket", first[0])
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
-        [final] = [body for body in self.lock_bodies(kept["marker"]) if "reviewed:" in body]
-        self.assertIn("| 2. Ticket | Reads the story and its acceptance criteria | $\\color{gray}{\\textsf{skipped: "
-                      "no ticket}}$ |", final)
+        [final] = [body for body in self.lock_bodies(kept["marker"]) if "**Reviewed**" in body]
+        self.assertIn(" skipped · finished ", final.split("\n", 1)[0])
+        self.assertIn("\\color{#8c959f}{\\textsf{Ticket}}", final)
         self.assertNotIn("{skipped}", final, "never a bare skipped")
 
     def test_a_ticket_key_only_in_the_branch_counts(self):
@@ -344,7 +347,8 @@ class PassCommands(unittest.TestCase):
 
         self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 1, timeout=10), "the lock at the loop's start")
         self.assertEqual(shown(), {"step": 2, "actions": 0})
-        self.assertIn("working, 0 actions so far", pushes()[0])
+        self.assertTrue(pushes()[0].startswith("**Reviewing** · step 2 of 6 · reading the ticket · "), pushes()[0])
+        self.assertIn("\\color{#0969da}{\\textsf{Ticket}}", pushes()[0], "the step it is on, blue")
         act(3)
         self.assertTrue(self.box.wait_for(lambda: shown() == {"step": 2, "actions": 3}, timeout=3, step=0.05),
                         f"the card's count within one look: {shown()}")
@@ -366,7 +370,7 @@ class PassCommands(unittest.TestCase):
             os.replace(self.status + ".new", self.status)
         say("3 reading the code, 2 of 9 files")
         self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 3, timeout=5), "a new step pushes at once")
-        self.assertIn("reviewing: step 3 of 6", pushes()[2])
+        self.assertIn("**Reviewing** · step 3 of 6", pushes()[2])
         self.assertEqual(shown(), {"step": 3, "actions": 0})
         say("3 reading the code, 5 of 9 files")
         time.sleep(0.5)
@@ -840,7 +844,7 @@ class ReviewLevels(unittest.TestCase):
         """What the pass changed on GitHub, without the status loop's refreshes of its lock (they come when they
         come: on a busy Mac the first may land at any moment)."""
         return [m for m in self.posted() if not (m["method"] == "PUT" and re.fullmatch(r".*/reviews/\d+", m["path"])
-                                                 and "reviewed:" not in m["fields"].get("body", ""))]
+                                                 and "**Reviewed**" not in m["fields"].get("body", ""))]
 
     def rules(self, **top):
         self.box.edit_config(lambda c: c.update(groups={"dotnet": ["Lena", "mia"]}, **top, rules=[
@@ -899,7 +903,7 @@ class ReviewLevels(unittest.TestCase):
         self.assertEqual((lock["path"], lock["fields"]["event"], lock["fields"]["body"], lock["fields"]["commit_id"]),
                          ("repos/acme/api/pulls/215/reviews", "REQUEST_CHANGES", "reviewing: starting.", HEAD))
         [refresh] = [m for m in self.posted() if m["method"] == "PUT" and m["path"] == lock_path][:1]
-        self.assertIn("reviewing: step 3 of 6", refresh["fields"]["body"])
+        self.assertIn("**Reviewing** · step 3 of 6", refresh["fields"]["body"])
         before = len(self.posted())
         for verdict in ("approve", "request"):
             refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", verdict)
@@ -1110,6 +1114,10 @@ class ApprovalAfterUpdate(unittest.TestCase):
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         [verdict] = [m for m in self.posted() if m["fields"].get("event") == "COMMENT"]
         self.assertEqual(verdict["fields"]["body"], "Reviewed: 1 comment, nothing blocking from me.")
+        finished = [m["fields"]["body"] for m in self.posted()
+                    if m["method"] == "PUT" and m["fields"].get("body", "").startswith("**Reviewed**")]
+        self.assertRegex(finished[0] if finished else "", r"^\*\*Reviewed\*\* 2150000 · 1 comment · (\d steps? "
+                         r"skipped · )?finished ", "the finished lock counts the open comments")
         [note] = [m for m in self.posted() if m["path"] == "repos/acme/api/issues/215/comments"]
         self.assertNotIn("Approval after", note["input"]["body"])
         self.box.edit_config(lambda c: c.update(auto_approve=True))

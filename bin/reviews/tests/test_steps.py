@@ -37,7 +37,65 @@ class CardSteps(unittest.TestCase):
         self.assertEqual(steps.done_words(5), "1 step done, 5 skipped")
         self.assertEqual(steps.final_skips({3: 5}, {3: 2}, SKIPS), {2: "no ticket", 4: "not entered",
                                                                  5: "nothing posted", 6: "not entered"},
-                         "the lock's finished table keeps its few words")
+                         "the finished steps keep their few words")
+
+
+GREEN, BLUE, AMBER, GREY = "#2da44e", "#0969da", "#bf8700", "#8c959f"
+MOCKUP_STEP_3 = (                                      # mockups/lockstepper/lock-a4.md, the accepted look, as it is
+    "**Reviewing** · step 3 of 6 · reading the code, 9 of 19 files · 4 min\n\n"
+    "$`\\begin{array}{llllll}\\color{#2da44e}{\\rule{72px}{6px}} & \\color{#2da44e}{\\rule{72px}{6px}} & "
+    "\\color{#0969da}{\\rule{72px}{6px}} & \\color{#8c959f}{\\rule{72px}{6px}} & \\color{#8c959f}{\\rule{72px}{6px}} & "
+    "\\color{#8c959f}{\\rule{72px}{6px}} \\cr \\color{#2da44e}{\\textsf{Lock}} & \\color{#2da44e}{\\textsf{Ticket}} & "
+    "\\color{#0969da}{\\textsf{Code}} & \\color{#8c959f}{\\textsf{Find}} & \\color{#8c959f}{\\textsf{Comments}} & "
+    "\\color{#8c959f}{\\textsf{Verdict}}\\end{array}`$")
+
+
+def cells(body: str, colour: str) -> int:
+    """How many bars of the stepper are in this colour."""
+    return body.count(f"\\color{{{colour}}}{{\\rule{{72px}}{{6px}}}}")
+
+
+class LockLine(unittest.TestCase):
+    """The lock on GitHub opens with one line of words and a stepper of the six steps (the maintainer, 2026-10-12:
+    "can we do something beautiful there as well?"); the steps table goes."""
+
+    def test_step_3_is_the_accepted_mockup_word_for_word(self):
+        body = steps.headline(3, "reading the code, 9 of 19 files", "", {}, 4)
+        self.assertEqual(body, MOCKUP_STEP_3)
+        self.assertEqual((cells(body, GREEN), cells(body, BLUE), cells(body, GREY)), (2, 1, 3))
+        for never in (">", "###", "\\\\", "$$", "| Step |"):
+            self.assertNotIn(never, body, "plain words, never a quote or a heading; \\cr, never \\\\; inline math")
+
+    def test_waiting_for_someone_makes_the_step_amber(self):
+        body = steps.headline(4, "finding problems", "your answer on the card", {}, 7)
+        self.assertTrue(body.startswith("**Reviewing** · step 4 of 6 · finding problems · 7 min  \n"
+                                        "⏳ **Waiting for:** your answer on the card\n\n$`"), body)
+        self.assertEqual((cells(body, GREEN), cells(body, AMBER), cells(body, BLUE), cells(body, GREY)), (3, 1, 0, 2))
+        self.assertIn("\\color{#bf8700}{\\textsf{Find}}", body)
+
+    def test_a_skipped_step_is_grey_and_the_line_says_why(self):
+        body = steps.headline(5, "posting comments", "", SKIPS, 9)
+        line, stepper = body.split("\n\n")
+        self.assertEqual(line, "**Reviewing** · step 5 of 6 · posting comments · 9 min · Ticket skipped: no ticket")
+        self.assertEqual((cells(body, GREEN), cells(body, BLUE), cells(body, GREY)), (3, 1, 2))
+        self.assertIn("\\color{#8c959f}{\\textsf{Ticket}}", stepper, "grey, as a step to come (mockup A6b)")
+
+    def test_the_time_is_left_out_when_not_known_and_no_stepper_before_a_step(self):
+        self.assertEqual(steps.headline(3, "reading", "", {}).split("\n")[0], "**Reviewing** · step 3 of 6 · reading")
+        self.assertEqual(steps.headline(3, "reading", "", {}, 0).split("\n")[0],
+                         "**Reviewing** · step 3 of 6 · reading · under 1 min")
+        self.assertEqual(steps.headline(None, "starting", "", {}, 1), "**Reviewing** · starting · 1 min")
+
+    def test_the_finished_line_has_the_commit_and_the_comments(self):
+        body = steps.finished_head("4600d2e" + "0" * 33, 1, {}, "09:06 UTC (12:06 GMT+3)")
+        line, stepper = body.split("\n\n")
+        self.assertEqual(line, "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)")
+        self.assertEqual(cells(stepper, GREEN), 6)
+        skipped = steps.finished_head("4600d2e", 0, {2: "no ticket"}, "09:06 UTC").split("\n\n")
+        self.assertEqual(skipped[0], "**Reviewed** 4600d2e · nothing to fix · 1 step skipped · finished 09:06 UTC")
+        self.assertEqual((cells(skipped[1], GREEN), cells(skipped[1], GREY)), (5, 1))
+        self.assertEqual(steps.finished_head(None, None, {4: "x", 5: "y"}, "09:06 UTC").split("\n")[0],
+                         "**Reviewed** · 2 steps skipped · finished 09:06 UTC", "what is not known is left out")
 
 
 class StatusFile(unittest.TestCase):

@@ -180,7 +180,7 @@ row, its name after its switch; every phone keeps the row.
 - Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
   GitHub: *"resolved"* within 10 minutes, muted, not counted.
 - The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks
-  it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"reviewing:
+  it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"Reviewing ·
   …"*) is no change request.
 - **Copy all as prompt** takes the open ones too, each with its place and its link.
 - With the PR's own **Auto-fix** on, each new comment goes to the PR's ticket's session (below), once: who, where,

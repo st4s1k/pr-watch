@@ -13,7 +13,7 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import commands, files  # noqa: E402
+from core import clock, commands, files  # noqa: E402
 from core.log import one_line  # noqa: E402
 from reviews import records, steps  # noqa: E402
 
@@ -52,14 +52,21 @@ def remove(*paths: str) -> None:
 
 
 def pass_record(status: str) -> Dict[str, Any]:
-    """What the pass's start kept of it ({session, repo, pr, marker, ...}: begin()), or {} (a loop a session
-    started)."""
+    """What the pass's start kept of it ({session, repo, pr, head, marker, started, ...}: begin()) and its end's open
+    comments ("comments": finish()), or {} (a loop a session started)."""
     try:
         with open(status + ".pass.json") as source:
             record = json.load(source)
         return record if isinstance(record, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def minutes_in(status: str) -> Optional[int]:
+    """Whole minutes since the pass began (its record's "started"), for the lock's line of words; None for a loop a
+    session started itself, or a pass an older version began."""
+    seconds = clock.since(pass_record(status).get("started"), clock.clock())
+    return None if seconds is None else max(0, int(seconds // 60))
 
 
 def running(pid: int, group: bool) -> bool:
@@ -103,7 +110,8 @@ def begin(config: Dict[str, Any], repo: Mapping[str, Any], number: int, session:
           skips: Mapping[str, Mapping[str, str]], record: Mapping[str, Any]) -> Tuple[str, str]:
     """A pass's first status and its loop, an older pass's on the PR gone first (its loop, status and sidecars): the
     first step it does not skip (`skips`: {step name: {"short", "why"}}), the loop detached, and <status>.pass.json
-    (`record` with the marker, the loop's pid and the session's folder). Returns (status file, the loop's line)."""
+    (`record` with the marker, the loop's pid, the session's folder and when it began). Returns (status file, the
+    loop's line)."""
     status = status_path(config, repo["name"], number)
     stop_loops(status)                                   # an older pass's loop on this file, if one was left
     remove(status, *(status + suffix for suffix in SIDECARS))
@@ -118,13 +126,18 @@ def begin(config: Dict[str, Any], repo: Mapping[str, Any], number: int, session:
                                                                      "session in ~/.claude/projects"), loop.pid
     except OSError as failure:
         said, pid = f"not started: {one_line(failure)}", None
-    files.write_json(status + ".pass.json", dict(record, marker=marker, pid=pid, sessionDir=folder))
+    files.write_json(status + ".pass.json", dict(record, marker=marker, pid=pid, sessionDir=folder,
+                                                 started=clock.clock().strftime(clock.STAMP)))
     return status, said
 
 
-def finish(repo: Mapping[str, Any], number: int, marker: str, status: str, folder: Optional[str]) -> str:
+def finish(repo: Mapping[str, Any], number: int, marker: str, status: str, folder: Optional[str],
+           comments: Optional[int] = None) -> str:
     """review-status.py --final: the finished lock pushed and the card's finished steps saved (with NO_LOCK, the steps
-    only). Returns its last line; raises RuntimeError with what failed."""
+    only). `comments`: the review's open comments on the PR, kept in the pass's record for the finished lock's line
+    (None: not known, left out). Returns its last line; raises RuntimeError with what failed."""
+    if comments is not None:
+        files.write_json(status + ".pass.json", dict(pass_record(status), comments=comments))
     final = subprocess.run([sys.executable, SCRIPT, "--final"] + status_args(repo, number, marker, status, folder),
                            capture_output=True, text=True, timeout=180)
     said = (final.stdout.strip() or final.stderr.strip()).splitlines()

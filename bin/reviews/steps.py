@@ -4,15 +4,17 @@ A pass's status file says the step it is on: line 1 "<step number> <what is happ
 waits for. <status>.skipped.json names the steps the pass skips from its start, each with why, in a few words and in
 full: {"2": {"short": "no ticket", "why": "no ticket named in the branch, title or description"}} (begin(), by
 start-pass: bin/ticketkey.py; a private review skips Lock, Comments and Verdict: PRIVATE). review-status.py makes the
-lock of them (lockbody.py), passcard.py the reviewing card (card_steps(), finished_card())."""
+lock of them (lockbody.py: its line of words and its stepper, headline() and finished_head()), passcard.py the
+reviewing card (card_steps(), finished_card())."""
 from __future__ import annotations
 
 import json
 import sys
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Collection, Dict, List, Mapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
+from reviews.stepper import stepper  # noqa: E402
 
 Skips = Dict[int, Dict[str, str]]                      # {step: {"short", "why"}}: the steps a pass skips from its start
 
@@ -27,9 +29,6 @@ REVIEW_STEPS = [
 SKIPPED = ".skipped.json"
 NOT_ENTERED = "not entered"                            # why a step the pass never entered is skipped, by default
 SKIP_WORDS = {"Ticket": "no ticket read", "Comments": "nothing posted"}   # ... and for these steps
-DONE, WORKING, WAITING = "\U0001F7E2", "\U0001F7E1", "\u26AA"          # green, yellow, white circles
-BAR_DONE, BAR_WORKING, BAR_WAITING = "\U0001F7E9", "\U0001F7E8", "\u2B1C"  # green, yellow, white squares
-HEAD = ["| | Step | What it does | State |", "|---|---|---|---|"]
 PRIVATE = {name: {"short": "private", "why": why} for name, why in (       # nothing of a private review goes to GitHub
     ("Lock", "a private review: no lock on GitHub"), ("Comments", "a private review: its findings show on My PRs"),
     ("Verdict", "a private review: no verdict on GitHub"))}
@@ -95,46 +94,27 @@ def plural(count: int, word: str) -> str:
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
-def step_state(number: int, steps: Mapping[int, List[Any]], current: Optional[int]) -> str:
-    """The words of a step's state: "done, 11 actions", "working, 6 actions so far"."""
-    count = len(steps.get(number, []))
-    if number == current:
-        return f"working, {plural(count, 'action')} so far"
-    return f"done, {plural(count, 'action')}"
+def minutes_words(minutes: int) -> str:
+    """"4 min", "under 1 min": how long the pass has run, on the lock's line of words."""
+    return f"{minutes} min" if minutes >= 1 else "under 1 min"
 
 
-def skipped_row(number: int, why: str) -> str:
-    name, what = REVIEW_STEPS[number - 1]
-    return f"| {WAITING} | {number}. {name} | {what} | {coloured(f'skipped: {why}', 'gray')} |"
-
-
-def steps_table(current: int, steps: Mapping[int, List[Any]], skips: Skips) -> str:
-    """The six steps while a pass runs; `steps`: the actions per step of the session log so far ({} without one);
-    `skips`: skipped(), each grey with why in full from the first status on."""
-    lines = list(HEAD)
-    for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
-        if number in skips:
-            lines.append(skipped_row(number, skips[number]["why"]))
-        elif number < current:
-            state = step_state(number, steps, current) if number in steps else "done"
-            lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
-        elif number == current:
-            state = step_state(number, steps, current) if number in steps else "working"
-            lines.append(f"| {WORKING} | **{number}. {name}** | **{what}** | {coloured(state, 'orange')} |")
-        else:
-            lines.append(f"| {WAITING} | {number}. {name} | {what} | {coloured('waiting', 'gray')} |")
-    return "\n".join(lines)
-
-
-def headline(current: Optional[int], detail: str, waiting: str, skips: Skips) -> str:
-    """The lock's first lines: the step, a bar where a skipped step counts as done, what happens, what it waits for."""
-    wait_line = f"\n\n⏳ **Waiting for:** {waiting}" if waiting else ""
+def headline(current: Optional[int], detail: str, waiting: str, skips: Skips, minutes: Optional[int] = None) -> str:
+    """The lock's first line in plain words, never a heading or a quote (GitHub greys a quote's text): "**Reviewing** ·
+    step 3 of 6 · reading the code · 4 min", each skipped step with why in a few words ("· Ticket skipped: no
+    ticket"), what it waits for under it; then the stepper, the step it is on blue, amber while it waits for someone,
+    a skipped one grey as one to come. `minutes`: since the pass began, None when not known (left out). No stepper
+    before the status names a step."""
+    words = ["**Reviewing**"] + ([f"step {current} of {len(REVIEW_STEPS)}"] if current else []) \
+        + ([detail] if detail else []) + ([minutes_words(minutes)] if minutes is not None else []) \
+        + [f"{REVIEW_STEPS[number - 1][0]} skipped: {why['short']}" for number, why in sorted(skips.items())]
+    line = " · ".join(words) + (f"  \n⏳ **Waiting for:** {waiting}" if waiting else "")
     if current is None:
-        return f"### {WORKING} reviewing: {detail}{wait_line}"
-    name = REVIEW_STEPS[current - 1][0]
-    bar = "".join(BAR_WORKING if number == current else BAR_DONE if number < current or number in skips
-                  else BAR_WAITING for number in range(1, len(REVIEW_STEPS) + 1))
-    return f"### {WORKING} reviewing: step {current} of {len(REVIEW_STEPS)}, {name}\n\n{bar} {detail}{wait_line}"
+        return line
+    now = "waits" if waiting else "now"
+    states = [(name, "skipped" if number in skips else now if number == current else "done" if number < current
+               else "next") for number, (name, _) in enumerate(REVIEW_STEPS, start=1)]
+    return f"{line}\n\n{stepper(states)}"
 
 
 def final_skips(steps: Mapping[int, Any], began: Mapping[int, int], skips: Skips,
@@ -149,22 +129,23 @@ def final_skips(steps: Mapping[int, Any], began: Mapping[int, int], skips: Skips
 
 
 def done_words(skipped: int) -> str:
-    """"all 6 steps done", "4 steps done, 2 skipped": the finished lock's and the finished card's one line."""
+    """"all 6 steps done", "4 steps done, 2 skipped": the finished card's one line."""
     done = len(REVIEW_STEPS) - skipped
     return f"all {done} steps done" if not skipped else f"{plural(done, 'step')} done, {skipped} skipped"
 
 
-def final_table(steps: Mapping[int, List[Any]], began: Mapping[int, int], skips: Skips) -> Tuple[str, int]:
-    """The finished steps table and how many steps it skipped. A step is done (with its count when known), or skipped
-    with why, never a bare "skipped" (final_skips())."""
-    lines, gone = list(HEAD), final_skips(steps, began, skips)
-    for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
-        if number in gone:
-            lines.append(skipped_row(number, gone[number]))
-        else:
-            state = step_state(number, steps, None) if number in steps else "done"
-            lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
-    return "\n".join(lines), len(gone)
+def finished_head(head: Optional[str], comments: Optional[int], gone: Collection[int], finished: str) -> str:
+    """The finished lock's first line and its stepper: "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06
+    GMT+3)", "nothing to fix" with no open comment, "· 1 step skipped" before "finished" when one was (`gone`:
+    final_skips()). The head or the comments are left out when not known. `finished`: the time in words."""
+    words = ["**Reviewed**" + (f" {head[:7]}" if head else "")]
+    if comments is not None:
+        words.append(plural(comments, "comment") if comments else "nothing to fix")
+    if gone:
+        words.append(f"{plural(len(gone), 'step')} skipped")
+    words.append(f"finished {finished}")
+    states = [(name, "skipped" if number in gone else "done") for number, (name, _) in enumerate(REVIEW_STEPS, start=1)]
+    return " · ".join(words) + f"\n\n{stepper(states)}"
 
 
 def card_step(number: int, state: str, counts: Mapping[int, int], why: Optional[str] = None) -> Dict[str, Any]:
@@ -176,8 +157,8 @@ def card_step(number: int, state: str, counts: Mapping[int, int], why: Optional[
 
 
 def card_steps(current: Optional[int], counts: Mapping[int, int], skips: Skips) -> List[Dict[str, Any]]:
-    """The six steps while a pass runs, as the lock's table says them: "done", "working" (the current one), "waiting",
-    or "skipped" with why in full (`skips`: skipped()); `counts`: {step: actions} the lock shows."""
+    """The six steps while a pass runs, as the lock's stepper shows them: "done", "working" (the current one),
+    "waiting", or "skipped" with why in full (`skips`: skipped()); `counts`: {step: actions} the lock shows."""
     return [card_step(number, "skipped" if number in skips else "working" if number == current
                       else "done" if current and number < current else "waiting", counts,
                       skips[number]["why"] if number in skips else None)

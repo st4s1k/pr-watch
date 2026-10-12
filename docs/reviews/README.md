@@ -404,8 +404,8 @@ While a session runs, it follows the watcher live with a background monitor on `
 - `bin/watch-prs.py start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
   and prints what the pass needs, its ticket among them: a Jira key in the branch, title or description (the Jira
   team's own key first). A PR that names none never shows "reading the ticket": its Ticket step is skipped from the
-  first status on, grey on the lock with why ("no ticket named in the branch, title or description"), counted as done
-  in the bar, **no ticket** on the card, and the review reads the PR against its description.
+  first status on: grey in the lock's stepper, as a step to come, with why on its line ("· Ticket skipped: no
+  ticket"), **no ticket** on the card, and the review reads the PR against its description.
 - `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
   `[--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 4, and nothing is done.
@@ -430,13 +430,20 @@ While a session runs, it follows the watcher live with a background monitor on `
 - A claim expires after 2 hours. `bin/watch-prs.py release <repo> <pr> <session>` drops it on a stop before the lock
   (only its holder can). `claim`, `mark` and `release` stay as single steps.
 
+**The lock on GitHub** opens with one line of plain words, never a heading or a quote (GitHub greys a quote's text),
+and a stepper of the six steps under it: a bar per step and its name, green done, blue now, amber while it waits for
+someone, grey to come or skipped. It is one line of inline math, which GitHub Enterprise draws (it strips SVG).
+
+- While it runs: "**Reviewing** · step 3 of 6 · reading the code, 9 of 19 files · 4 min", a skipped step adding
+  "· Ticket skipped: no ticket", what it waits for under it, and "Updated 09:02 UTC" at the end.
+
 **The finished lock** stays on the PR, dismissed so it holds nothing.
 
-- One line ("reviewed: all 6 steps done · Finished 18:59 UTC"), with the steps and **What the review did** folded
-  under it: per step what it read, searched, checked and posted ("done, 14 actions"), each row with why ("read the
-  PR's check states | to know if CI is green on this head"). A table with no why in it (an older pass, a step of only
-  pr-watch's bookkeeping) has no Why column. A step it skipped says why: "skipped: no ticket", "skipped: nothing
-  posted" (no comment to post), "skipped: not entered".
+- One line, "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)": the commit it reviewed, its open
+  comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then **What the
+  review did** folded: per step what it read, searched, checked and posted ("done, 14 actions"), each row with why
+  ("read the PR's check states | to know if CI is green on this head"). A table with no why in it (an older pass, a
+  step of only pr-watch's bookkeeping) has no Why column.
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.
 

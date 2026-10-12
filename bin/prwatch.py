@@ -1082,9 +1082,9 @@ def fold_nodes(repo, number, notes=None):
 
 
 def fold_locks(repo, number):
-    """`me`'s dismissed review locks and guard holds on one PR still shown in full (an older pass's finished table, a
-    lock a stopped pass left, a hold a pass released), folded away (fold_nodes; the latest finished table stays). Nothing while gh posts as someone else. Returns (the ids folded, why
-    nothing was tried or None); raises when GitHub fails."""
+    """`me`'s dismissed review locks and guard holds on one PR still shown in full (an older pass's finished status, a
+    lock a stopped pass left, a hold a pass released), folded away (fold_nodes; the latest finished status stays).
+    Nothing while gh is another login. Returns (the ids folded, why nothing was tried or None); raises on errors."""
     problem = login_problem(repo["host"], repo["me"], "folded away")
     if problem:
         return [], problem

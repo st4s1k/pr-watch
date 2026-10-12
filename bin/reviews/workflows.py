@@ -14,7 +14,9 @@ from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Set, 
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews.actions import count_tool_calls  # noqa: E402
-from reviews.steps import DONE, WORKING, coloured, plural  # noqa: E402
+from reviews.steps import coloured, plural  # noqa: E402
+
+DONE, WORKING = "\U0001F7E2", "\U0001F7E1"             # green, yellow circles: a phase done, one running
 
 PHASE_NAMES = {"Find": "Looking for problems", "Verify": "Checking each finding", "Critic": "Looking for gaps"}
 Agent = Dict[str, Any]                                 # {label, phase, file (its log), done}

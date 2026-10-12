@@ -1,7 +1,8 @@
-"""The body of a review's "reviewing" lock (review-status.py pushes it): while the pass runs, the step, a bar, the six
-steps' table, the folded "What the review did" and the workflows' tables (running_body()); once it ended, one line with
-the rest folded (final_body()), and the card's finished steps (finished_steps()). Within GitHub's size limit: fewer
-rows per step when it would be over. Its times say UTC first, the time every reader of the PR shares."""
+"""The body of a review's "reviewing" lock (review-status.py pushes it): while the pass runs, one line of words and
+the stepper of the six steps, the folded "What the review did" and the workflows' tables (running_body()); once it
+ended, one line and the stepper with the rest folded (final_body()), and the card's finished steps (finished_steps()).
+Within GitHub's size limit: fewer rows per step when it would be over. Its times say UTC first, the time every reader
+of the PR shares."""
 from __future__ import annotations
 
 import sys
@@ -10,7 +11,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import actions, steps as passsteps, stepsfile  # noqa: E402
-from reviews.steps import DONE, REVIEW_STEPS, plural  # noqa: E402
+from reviews.steps import REVIEW_STEPS  # noqa: E402
 
 BODY_LIMIT = 60000                                     # GitHub refuses a review body over 65536 characters
 Steps = Mapping[int, List[Any]]                        # {step: [(kind, what it did, why)]}: actions.per_step()
@@ -40,13 +41,13 @@ def utc_time(moment: Optional[datetime] = None) -> str:
 
 
 def running_body(current: Optional[int], detail: str, waiting: str, skips: passsteps.Skips, steps: Steps,
-                 workflows: str) -> str:
-    """The lock while the pass runs: the headline, the six steps with their counts and the folded "What the review
-    did" (`steps`, the session log's actions so far), the workflows' tables (workflows.py), and when it was updated."""
+                 workflows: str, minutes: Optional[int] = None) -> str:
+    """The lock while the pass runs: the line of words and the stepper (`minutes`: since the pass began, None when not
+    known), the folded "What the review did" (`steps`, the session log's actions so far), the workflows' tables
+    (workflows.py), and when it was updated."""
     def build(limit: int) -> str:
-        body = passsteps.headline(current, detail, waiting, skips)
+        body = passsteps.headline(current, detail, waiting, skips, minutes)
         if current is not None:
-            body += "\n\n" + passsteps.steps_table(current, steps, skips)
             done = actions.actions_fold(steps, current, limit)
             body += f"\n\n{done}" if done else ""
         if workflows:
@@ -71,14 +72,17 @@ def final_steps(status: str, transcript: Optional[str]) -> Tuple[Dict[int, List[
     return (actions.per_step(log.listed, began, log.refused) if transcript and saved else {}), began
 
 
-def final_body(status: str, moment: datetime, steps: Steps, began: Mapping[int, int]) -> str:
-    """One line, the rest folded: the steps table, and under it the folded "What the review did"."""
-    table, skipped = passsteps.final_table(steps, began, passsteps.skipped(status))
-    total = sum(len(done) for done in steps.values())
-    summary = f"<b>Steps and what the review did</b> ({plural(total, 'action')})" if total else "<b>Steps</b>"
-    head = f"### {DONE} reviewed: {passsteps.done_words(skipped)} · Finished {utc_time(moment)}\n\n"
-    return within_limit(lambda limit: head + actions.fold(summary, table + (
-        f"\n\n{actions.actions_fold(steps, None, limit)}" if total else "")))
+def final_body(status: str, moment: datetime, steps: Steps, began: Mapping[int, int], head: Optional[str] = None,
+               comments: Optional[int] = None) -> str:
+    """One line and the stepper (`head`: the commit reviewed; `comments`: the review's open comments; each left out
+    when not known), then the folded "What the review did"."""
+    gone = passsteps.final_skips(steps, began, passsteps.skipped(status))
+    top = passsteps.finished_head(head, comments, gone, utc_time(moment))
+
+    def build(limit: int) -> str:
+        done = actions.actions_fold(steps, None, limit)
+        return f"{top}\n\n{done}" if done else top
+    return within_limit(build)
 
 
 def finished_steps(status: str, steps: Steps, began: Mapping[int, int]) -> Dict[str, Any]:

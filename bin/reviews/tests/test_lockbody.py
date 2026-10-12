@@ -30,18 +30,20 @@ class Case(unittest.TestCase):
 
 class Body(Case):
 
-    def test_the_running_lock_has_its_step_its_bar_the_steps_and_what_it_did(self):
+    def test_the_running_lock_has_its_line_its_stepper_and_what_it_did(self):
         steps = {1: [(BOOK, "claim", BOOK_WHY)], 3: [("read", "read `a.py`", "to see it")] * 2}
-        body = api.running_body(3, "reading the code, 1 of 2 files", "", NO_TICKET, steps, "")
-        self.assertTrue(body.startswith("### \U0001F7E1 reviewing: step 3 of 6, Code\n\n"
-                                        "\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C\u2B1C reading the code, 1 of 2 files"),
-                        body)
-        self.assertIn("| \U0001F7E1 | **3. Code** | **Reads every changed file at the PR head** | "
-                      "$\\color{orange}{\\textsf{working, 2 actions so far}}$ |", body)
+        body = api.running_body(3, "reading the code, 1 of 2 files", "", NO_TICKET, steps, "", 4)
+        self.assertTrue(body.startswith("**Reviewing** · step 3 of 6 · reading the code, 1 of 2 files · 4 min · "
+                                        "Ticket skipped: no ticket\n\n$`\\begin{array}{llllll}"), body)
+        self.assertEqual(body.count("\\color{#8c959f}{\\rule{72px}{6px}}"), 4, "Ticket skipped and three to come")
+        self.assertNotIn("| Step |", body, "the steps table goes: the stepper says it")
         self.assertIn("<b>What the review did</b> (3 actions)", body)
-        self.assertIn("\n\nUpdated ", body)
+        self.assertIn("$\\color{orange}{\\textsf{working, 2 actions so far}}$", body, "the counts stay, in the fold")
+        self.assertRegex(body, r"\n\nUpdated \d\d:\d\d UTC", "the time the dashboard reads back")
         waiting = api.running_body(None, "starting", "the ticket", {}, {}, "**a workflow**")
-        self.assertTrue(waiting.startswith("### \U0001F7E1 reviewing: starting\n\n\u23F3 **Waiting for:** the ticket"))
+        self.assertTrue(waiting.startswith("**Reviewing** · starting  \n\u23F3 **Waiting for:** the ticket\n\n#### "),
+                        waiting)
+        self.assertNotIn("$`", waiting, "no stepper before the status names a step")
         self.assertIn("#### Current step, in detail\n\n**a workflow**", waiting)
 
     def test_a_body_over_github_s_limit_shows_fewer_rows_per_step(self):
@@ -78,9 +80,17 @@ class Finished(Case):
         self.assertEqual(began, {3: 1, 6: 3}, "the step it is on now, even if the loop missed it")
         self.assertEqual(steps, {1: [(BOOK, "claim", BOOK_WHY)], 3: [("check", "read the diff", "to see what changed"),
                                                                     ("check", "read the CI checks", "")], 6: []})
-        body = api.final_body(self.status, datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc), steps, began)
-        self.assertTrue(body.startswith("### \U0001F7E2 reviewed: 4 steps done, 2 skipped · Finished 08:57 UTC"), body)
-        self.assertIn("<summary><b>Steps and what the review did</b> (3 actions)</summary>", body)
+        moment = datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc)
+        body = api.final_body(self.status, moment, steps, began, "4600d2e" + "0" * 33, 1)
+        self.assertTrue(body.startswith("**Reviewed** 4600d2e · 1 comment · 2 steps skipped · finished 08:57 UTC"),
+                        body)
+        self.assertIn("\\color{#8c959f}{\\textsf{Find}} & \\color{#8c959f}{\\textsf{Comments}}", body,
+                      "never entered: grey in the stepper")
+        self.assertIn("<summary><b>What the review did</b> (3 actions)</summary>", body)
+        self.assertNotIn("| Step |", body, "no steps table")
+        self.assertTrue(api.final_body(self.status, moment, {}, began).startswith("**Reviewed** · 2 steps skipped · "
+                                                                                   "finished 08:57 UTC"))
+        self.assertNotIn("<details>", api.final_body(self.status, moment, {}, began), "no actions: no fold")
         card = api.finished_steps(self.status, steps, began)
         self.assertEqual((card["title"], [step["state"] for step in card["steps"]]),
                          ("4 steps done, 2 skipped", ["done", "done", "done", "skipped", "skipped", "done"]),

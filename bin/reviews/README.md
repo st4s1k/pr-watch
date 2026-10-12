@@ -12,6 +12,7 @@ from the top in parts (the item "Move-out: reviews into a plugin"). Here now, on
 - `stepsfile.py`: `<status>.steps.json`, the loop's file beside the status: where each step began in the session's
   log, what the running lock shows, the finished steps.
 - `lockbody.py`: the body of the "reviewing" lock while the pass runs and once it ended, within GitHub's size limit.
+- `stepper.py`: the stepper the lock opens with under its line of words: one coloured bar and name per step, as math.
 - `workflows.py`: the lock's tables of the workflows attached to a pass.
 - `passcard.py`: what the reviewing card reads of a pass's files, never GitHub.
 - `actions.py`: what the review did, in plain words, per step, from the session's own log.
@@ -52,9 +53,9 @@ It hooks no point yet: the top calls its api. Each name is typed.
 |---|---|---|
 | `home`, `load`, `session_name` | the state folder `<state_dir>/background/<parts>`; a JSON file read as the kind it should be; a PR's tmux name | `bin/background.py` (keeps them as its own names for its many callers) |
 | `reopened_name`, `REOPENED`, `latest`, `session_at`, `held_copies` | a reopened session's tmux name and its end; a PR's latest pass (`past.json`); the session in a window; the folders reopened sessions hold | `bin/background.py`, `bin/sessionend.py`, `bin/threadreview.py`, `bin/readsnow.py`, `dashboard/server.py`, … |
-| `REVIEW_STEPS`, `PRIVATE_SKIPS` | the six steps; the steps a private review skips | `bin/review-status.py`, `bin/selfstart.py` |
+| `REVIEW_STEPS`, `PRIVATE_SKIPS` | the six steps; the steps a private review skips | `bin/review-status.py`, `bin/selfstart.py`, `bin/cardread.py` |
 | `begin_status`, `read_status`, `skipped_steps` | a pass's first status; (step, detail, waiting) of its status file; the steps it skips | `bin/review-status.py`, `tests/test_decisions.py` |
-| `status_path`, `status_line`, `session_folder`, `pass_record` | a pass's status file; start-pass's line of it; a session's log folder; what its start kept | `bin/watch-prs.py`, `bin/selfstart.py`, `bin/selfreview.py`, `bin/review-status.py` |
+| `status_path`, `status_line`, `session_folder`, `pass_record`, `pass_minutes` | a pass's status file; start-pass's line of it; a session's log folder; what its start kept; how long it has run | `bin/watch-prs.py`, `bin/selfstart.py`, `bin/selfreview.py`, `bin/review-status.py` |
 | `begin_pass`, `finish_pass`, `keep_steps`, `end_private` | a pass's status and loop begun; `--final` run; the card's finished steps kept; a private review's end | `bin/watch-prs.py`, `bin/selfstart.py` |
 | `stop_pass`, `drop_status`, `stop_status_loops`, `NO_LOCK` | a stopped pass's loop and status gone; an ended pass's status and skips gone; the loops of a status file stopped; a loop with no lock | `bin/background.py`, `bin/watch-prs.py`, `bin/selfstart.py` |
 | `SessionLog`, `actions_per_step` | a session's tool calls, read as the log grows; each call in its step | `bin/review-status.py` |
@@ -76,9 +77,10 @@ It hooks no point yet: the top calls its api. Each name is typed.
 
 In `<state_dir>/background/` (`home()`), per pass `pr-watch-<repo>-<PR>/`: `status` (line 1 "<step> <what is
 happening>", line 2 what it waits for), `status.skipped.json` (the steps it skips, with why), `status.steps.json` (the
-loop's step starts, what the lock shows, the finished steps), `status.pass.json` (what its start kept: marker, the
-loop's pid, the session's folder), `status.log` (the loop's output), and the session's `status.workflows`,
-`status.agents.json`, `status.interval`. `<state_dir>/sessions.log`: one JSON line per start, end, move and "found".
+loop's step starts, what the lock shows, the finished steps), `status.pass.json` (what its start kept: marker, head,
+the loop's pid, the session's folder, when it began; and its end's open comments), `status.log` (the loop's output),
+and the session's `status.workflows`, `status.agents.json`, `status.interval`. `<state_dir>/sessions.log`: one JSON
+line per start, end, move and "found".
 
 It reads, and the top still writes: `background/queue.json` (it drops entries when a switch goes off, under its lock),
 `background/sessions.json`, `reopened.json` and `past.json` (the session records), `settings.log` (since when a switch

@@ -9,12 +9,17 @@ import re
 GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-f]{7}\. "
                        r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. "
                        r"|Checks have not run on [0-9a-f]{7} against \S+@[0-9a-f]{7} yet\. )")
-# A review lock of the pr-review skill, by its exact format: the claim "reviewing: starting.", the heading
-# review-status.py writes while the pass runs ("### 🟡 reviewing: step 4 of 6, Find"), or the one of the finished
-# table it pushes at the end ("### 🟢 reviewed: all 6 steps done"). A finding that only uses the word ("While
-# reviewing the footer I found ...") is not one.
-LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+review(?:ing|ed):)")
-FINISHED_HEAD = re.compile(r"###[ \t]+[^\w\s]+[ \t]+reviewed:")
+# A review lock of the pr-review skill, by its exact format: the claim "reviewing: starting.", the line of words
+# review-status.py writes while the pass runs ("**Reviewing** · step 4 of 6 · …", its body ending "Updated 10:00
+# UTC."), or the one it pushes at the end ("**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC"); an older
+# version's heading ("### 🟡 reviewing: step 4 of 6, Find", "### 🟢 reviewed: all 6 steps done"), still on older
+# PRs. A finding that only uses the words ("While reviewing the footer I found ...", "**Reviewed** · LGTM",
+# "**Reviewing** · more tomorrow") is not one.
+FINISHED_HEAD = re.compile(r"(?:###[ \t]+[^\w\s]+[ \t]+reviewed:"
+                           r"|\*\*Reviewed\*\*(?: [0-9a-f]{7,40})? · (?:[^\n]* · )?finished \d{1,2}:\d\d UTC)")
+LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+reviewing:"
+                       r"|\*\*Reviewing\*\*(?: · step \d+ of \d+\b|[^\n]*\n[\s\S]*\nUpdated \d{1,2}:\d\d UTC)|"
+                       + FINISHED_HEAD.pattern + ")")
 
 
 def is_guard_ask(review):
@@ -24,8 +29,9 @@ def is_guard_ask(review):
 
 
 def is_finished_lock(review):
-    """True for a lock whose pass finished (review-status.py --final): its body starts "### 🟢 reviewed:". The
-    latest one stays shown on the PR as the record of what the review did; a stopped pass's lock never says it."""
+    """True for a lock whose pass finished (review-status.py --final): its body starts "**Reviewed** <sha> · " (an
+    older version's: "### 🟢 reviewed:"). The latest one stays shown on the PR as the record of what the review did; a
+    stopped pass's lock never says it."""
     body = review.get("body") if isinstance(review, dict) else review
     return bool(FINISHED_HEAD.match((body or "").lstrip()))
 

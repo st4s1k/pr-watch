@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The pictures in tests/looks/ show no real names
+- **Fixed** Nothing changes for you, only pictures kept in the repo. 24 pictures in `tests/looks/` showed real ticket
+  keys, repo names or a teammate's login.
+- **Fixed** Their mockup half is drawn again with neutral names, by `side-by-side.py --redraw`. In 11 of them the built
+  half was shot from real data, so those words are blurred.
+
 ## v1.167.6 · 2026-10-13
 
 ### My tickets colours each status by its kind and each priority by Jira's arrow

@@ -94,17 +94,35 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules["auto_review.models.full.effort"]["rule"], "default, low, medium, high, xhigh or max")
 
     def test_each_default_choice_says_what_it_is_and_the_rules_stay(self):
-        named = api.model_rules(listed, {"model": "Opus 5.5", "effort": "high"})
+        named = api.model_rules(listed, {"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh",
+                                                                         "sonnet": "high"}})
         plain = api.model_rules(listed)
         self.assertEqual(named["auto_review.models.full.model"]["choices"],
                          [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]])
-        self.assertEqual(named["auto_review.models.conflict.effort"]["choices"][0], ["default", "Default (high)"])
+        self.assertEqual(named["auto_review.models.conflict.effort"]["choices"][0], ["default", "Default (Extra high)"],
+                         "Claude Code's own model's effort, in its list's words")
         self.assertEqual(plain["auto_review.models.full.effort"]["choices"][0], ["default", "Default (Claude Code's)"])
-        self.assertEqual(api.model_rules(listed, {"model": "", "effort": "high"})["auto_review.models.full.model"]
-                         ["choices"][-1], ["default", "Default (Claude Code's)"], "none known: Claude Code's")
+        self.assertEqual(api.model_rules(listed, {"model": "", "effort": {"default": "high"}})
+                         ["auto_review.models.full.model"]["choices"][-1], ["default", "Default (Claude Code's)"],
+                         "none known: Claude Code's")
         self.assertEqual({key: (rule["rule"], rule.get("label"), rule["match"]) for key, rule in named.items()},
                          {key: (rule["rule"], rule.get("label"), rule["match"]) for key, rule in plain.items()},
                          "only the words change: Save's rules and the rows' labels stay")
+
+    def test_the_effort_s_default_says_the_effort_of_the_model_the_row_is_on(self):
+        rules = api.model_rules(listed, {"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh",
+                                                                         "sonnet": "high", "fable": "low"}})
+        by_model = rules["auto_review.models.mine_recheck.effort"]["byModel"]
+        defaults = {model: choices[0][1] for model, choices in by_model.items()}
+        self.assertEqual(defaults, {"opus": "Default (Extra high)", "sonnet": "Default (High)",
+                                    "default": "Default (Extra high)"}, "a model no row can pick is left out")
+        values = [value for value, _ in rules["auto_review.models.full.effort"]["choices"]]
+        self.assertEqual([value for value, _ in by_model["sonnet"]], values, "only the Default's words change")
+        odd = api.model_rules(listed, {"effort": {"opus": "extreme"}})["auto_review.models.full.effort"]["byModel"]
+        self.assertEqual({model: choices[0][1] for model, choices in odd.items()},
+                         {"opus": "Default (extreme)", "sonnet": "Default (Claude Code's)",
+                          "default": "Default (Claude Code's)"}, "a level of another kind as it is; none known")
+        self.assertNotIn("byModel", rules["auto_review.models.full.model"])
 
     def test_save_keeps_each_kind_filled_in_and_checks_each_value(self):
         checked = []

@@ -17,8 +17,12 @@ const configUndo = (() => {
       || (box && box.querySelector(".name") ? box.querySelector(".name").textContent : key.replace(/^(rules|groups)\./, "").split(".").join(" · "));
     return {section: (sections.find(([s]) => s === id) || [, "Settings"])[1], label, kind: field ? field[2] : "", rule: at};
   }
-  function shown(value, kind, key, {timeText, rules}) {   // one value as Settings shows it, never raw JSON
-    const choice = ((rules[key] || {}).choices || []).find(([v]) => v === value);   // a dropdown's value: its words
+  function choices(key, {rules, form}) {                // a dropdown's: as its list in the form says them now (an effort's Default follows its row's model), else its rule's
+    const el = form && form.querySelector(`[data-dd][data-key="${CSS.escape(key)}"]`);
+    return el ? dropdown.choices(el).map(c => [c.value, c.label]) : (rules[key] || {}).choices || [];
+  }
+  function shown(value, kind, key, page) {              // one value as Settings shows it, never raw JSON
+    const {timeText} = page, choice = choices(key, page).find(([v]) => v === value);   // a dropdown's value: its words
     if (value === null || value === undefined || value === "") return "default";
     if (choice) return choice[1];
     if (typeof value === "boolean") return value ? "on" : "off";

@@ -1,6 +1,6 @@
-"""Claude Code's own model and effort, the ones a session runs with when PR Watch passes no --model or --effort, in
-words for Settings' "Default" choices of Model per review: "Default (Opus 5.5)", "Default (high)"
-(bin/reviews/models.py own_name(); "Default (Claude Code's)" when PR Watch cannot tell). Read only, never written:
+"""Claude Code's own model and effort, the ones a session runs with when PR Watch passes no --model or --effort, for
+Settings' "Default" choices of Model per review: "Default (Opus 5.5)", "Default (Extra high)"
+(bin/reviews/models.py rules(); "Default (Claude Code's)" when PR Watch cannot tell). Read only, never written:
 Claude Code keeps them.
 
 Each as Claude Code picks it: its env variable first (settings.json's "env", then this process's), then settings.json.
@@ -8,7 +8,12 @@ The model: ANTHROPIC_MODEL, else `model`, else the one a background session of P
 bin/reviews/history.py; the "model" of its transcript's answers, bin/health/ transcript()), the latest of TOLD_BY's
 first kind that has one, trying LATEST of each: a session on Claude Code's own model ran on the default itself; one on
 Opus, PR Watch's choice for every kind but the trial, runs the Opus this Claude Code has; one on Sonnet, the trial's,
-says nothing of it. The effort: CLAUDE_CODE_EFFORT_LEVEL, else `effortLevel`. Only text counts.
+says nothing of it. The effort, for each model a row of Settings can pick: CLAUDE_CODE_EFFORT_LEVEL, else that model's
+own `modelSettings.<its id>.effortLevel` (Claude Code keeps an effort per model, and it wins for that model), else
+`effortLevel`. The id of Claude Code's own model is the one above, for an alias ("opus", as /model writes it) the one
+a session on it ran as (as_id()); of Opus and Sonnet, the one the latest session PR Watch started on it ran with, else
+Claude Code's own model's when it is of that family (a new install: no session yet). An id with a date or a context's
+size ("[1m]") matches its plain key too. Only text counts.
 
 GET /api/config reads them (dashboard/settingsread.py), so a change in Claude Code's settings shows at the next open
 of Settings.
@@ -39,23 +44,61 @@ def settings():
     return found if isinstance(found, dict) else {}
 
 
-def chosen(kept, variable, key):
-    """What Claude Code's settings (`kept`) choose: the env `variable`, else settings.json's `key`; "" for none."""
+def chosen(kept, variable, key, entry=None):
+    """What Claude Code's settings (`kept`) choose: the env `variable`, else a model's own `key` (`entry`, its
+    modelSettings: of()), else settings.json's `key`; "" for none."""
     block = kept.get("env") if isinstance(kept.get("env"), dict) else {}
-    for value in (block.get(variable), os.environ.get(variable), kept.get(key)):
+    for value in (block.get(variable), os.environ.get(variable), (entry or {}).get(key), kept.get(key)):
         if isinstance(value, str) and value.strip():
             return value.strip()
     return ""
 
 
+def of(kept, model):
+    """A model's own settings in Claude Code's (`kept`): `modelSettings.<its id>`, else its plain id's (plain());
+    {} for none, or for a modelSettings or an entry that is not an object."""
+    each = kept.get("modelSettings") if isinstance(kept.get("modelSettings"), dict) else {}
+    for key in (model, plain(model)):
+        if key and isinstance(each.get(key), dict):
+            return each[key]
+    return {}
+
+
+def bare(model):
+    """A model as text, the context's size ("[1m]") left out."""
+    return re.sub(r"\[\w+\]$", "", str(model or "").strip())
+
+
+def parts(model):
+    """A model's (family, major, minor) from its id (bare()); None for another shape."""
+    found = MODEL_ID.fullmatch(bare(model))
+    return found.groups() if found else None
+
+
+def family(model):
+    """A model's family: "claude-opus-5-5" → "opus", "opus[1m]" → "opus"; "" for none."""
+    found = parts(model)
+    return found[0] if found else bare(model).lower()
+
+
+def plain(model):
+    """A model's id without its date, its context's size or Bedrock's parts: "claude-opus-5-5"; "" for another
+    shape."""
+    found = parts(model)
+    if not found:
+        return ""
+    family, major, minor = found
+    return f"claude-{family}-{major}" + (f"-{minor}" if minor else "")
+
+
 def name(model):
     """A model in words: "claude-opus-5-5" → "Opus 5.5", "opus" → "Opus"; the context's size ("[1m]") left out; one
     of another shape as it is; "" for none."""
-    text = re.sub(r"\[\w+\]$", "", str(model or "").strip())
-    found = MODEL_ID.fullmatch(text)
+    found = parts(model)
     if not found:
+        text = bare(model)
         return text.capitalize() if text.isalpha() else text
-    family, major, minor = found.groups()
+    family, major, minor = found
     return f"{family.title()} {major}" + (f".{minor}" if minor else "")
 
 
@@ -82,22 +125,46 @@ def ran_with(session):
     return ""
 
 
-def model(config, picked):
-    """The model a session runs with when given no --model: the one Claude Code's settings pick (`picked`), else a
-    background session's (TOLD_BY); "" when neither tells."""
-    if picked and picked != reviews.OWN_MODEL:
-        return picked
-    starts = [line for line in reviews.history_lines(config) if line.get("event") == "start" and line.get("session")]
-    for told in TOLD_BY:
-        for line in [line for line in reversed(starts) if line.get("model") == told][:LATEST]:   # the latest first
-            found = ran_with(line["session"])
-            if found:
-                return found
+def ran_on(starts, told):
+    """The model the latest session PR Watch started on `told` ran with (LATEST tried, the latest first); "" when
+    none tells. starts: sessions.log's start lines."""
+    for line in [line for line in reversed(starts) if line.get("model") == told][:LATEST]:
+        found = ran_with(line["session"])
+        if found:
+            return found
     return ""
 
 
+def model(picked, ran):
+    """The model a session runs with when given no --model: the one Claude Code's settings pick (`picked`), else a
+    background session's (TOLD_BY; ran: {what PR Watch started a session on: the model it ran with}); "" when neither
+    tells."""
+    if picked and picked != reviews.OWN_MODEL:
+        return picked
+    return next((ran[told] for told in TOLD_BY if ran[told]), "")
+
+
+def as_id(picked, ran):
+    """Claude Code's own model (model()) as an id: `picked` when it is one, else (an alias) the id the latest session
+    PR Watch started on that alias, or on Claude Code's own model, ran as (ran: model()'s); the alias when none
+    tells."""
+    if parts(picked):
+        return picked
+    told = (ran.get(family(picked)), ran[reviews.OWN_MODEL])
+    return next((found for found in told if found and family(found) == family(picked)), picked)
+
+
 def own(config):
-    """{"model": "Opus 5.5", "effort": "high"}: what Claude Code's own is, each "" when PR Watch cannot tell."""
+    """{"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh", "sonnet": "high"}}: Claude Code's own
+    model in words, and the effort each model a row of Settings can pick runs at (reviews.OWN_MODEL: Claude Code's own
+    model); each "" when PR Watch cannot tell."""
     kept = settings()
-    return {"model": name(model(config, chosen(kept, "ANTHROPIC_MODEL", "model"))),
-            "effort": chosen(kept, "CLAUDE_CODE_EFFORT_LEVEL", "effortLevel")}
+    starts = [line for line in reviews.history_lines(config) if line.get("event") == "start" and line.get("session")]
+    ran = {told: ran_on(starts, told) for told in dict.fromkeys((*TOLD_BY, *reviews.NAMED_MODELS))}
+    default = model(chosen(kept, "ANTHROPIC_MODEL", "model"), ran)
+    known = as_id(default, ran)
+    ids = {reviews.OWN_MODEL: known, **{named: ran[named] or (known if family(known) == named else "")
+                                        for named in reviews.NAMED_MODELS}}
+    return {"model": name(default),
+            "effort": {row: chosen(kept, "CLAUDE_CODE_EFFORT_LEVEL", "effortLevel", of(kept, found))
+                       for row, found in ids.items()}}

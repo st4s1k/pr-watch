@@ -1,6 +1,7 @@
-"""Claude Code's own model and effort in words (bin/claudedefaults.py), for Settings' "Default (Opus 5.5)" and
-"Default (high)" (bin/reviews/models.py rules()): the env, else settings.json, else (the model) a background
-session's transcript, else none; a model's id in words. No sandbox: a temporary Claude Code folder (CLAUDE_CONFIG_DIR) and
+"""Claude Code's own model in words and the effort each model runs at (bin/claudedefaults.py), for Settings'
+"Default (Opus 5.5)" and "Default (Extra high)" (bin/reviews/models.py rules()): the env, else (the effort) the
+model's own modelSettings entry, else settings.json, else (the model) a background session's transcript, else none; a
+model's id in words. No sandbox: a temporary Claude Code folder (CLAUDE_CONFIG_DIR) and
 state folder, sessions.log written here."""
 import json
 import os
@@ -90,15 +91,17 @@ class Model(Case):
 
     def test_only_text_counts_in_settings_json(self):
         self.session("s1", "default", "claude-opus-5-5")
-        self.settings(model=["opus"], effortLevel=True, env={"CLAUDE_CODE_EFFORT_LEVEL": 3})
-        self.assertEqual(self.own(), {"model": "Opus 5.5", "effort": ""})
+        self.settings(model=["opus"], effortLevel=True, env={"CLAUDE_CODE_EFFORT_LEVEL": 3},
+                      modelSettings={"claude-opus-5-5": {"effortLevel": ["xhigh"]}})
+        self.assertEqual(self.own(), {"model": "Opus 5.5", "effort": {"default": "", "opus": "", "sonnet": ""}})
 
     def test_neither_known_says_none(self):
         self.session("s1", "sonnet", "claude-sonnet-5-5")
         self.assertEqual(self.own()["model"], "")
         with open(os.path.join(self.claude, "settings.json"), "w") as out:
             out.write("{not json")
-        self.assertEqual(self.own(), {"model": "", "effort": ""}, "a settings.json that does not read: none")
+        self.assertEqual(self.own(), {"model": "", "effort": {"default": "", "opus": "", "sonnet": ""}},
+                         "a settings.json that does not read: none")
 
     def test_a_model_s_id_in_words(self):
         self.assertEqual([claudedefaults.name(model) for model in (
@@ -108,15 +111,82 @@ class Model(Case):
 
 
 class Effort(Case):
+    PER_MODEL = {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-opus-5": {"effortLevel": "xhigh"},
+                 "claude-fable-5-1": {"effortLevel": "high"}}   # the maintainer's, 2026-10-13
+
+    def effort(self):
+        return self.own()["effort"]["default"]
+
     def test_the_env_then_effort_level_then_none(self):
         self.settings(effortLevel="high")
-        self.assertEqual(self.own()["effort"], "high")
+        self.assertEqual(self.effort(), "high")
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_EFFORT_LEVEL": "medium"}):
-            self.assertEqual(self.own()["effort"], "medium", "the env wins, as in Claude Code")
+            self.assertEqual(self.effort(), "medium", "the env wins, as in Claude Code")
         self.settings(effortLevel="high", env={"CLAUDE_CODE_EFFORT_LEVEL": "max"})
-        self.assertEqual(self.own()["effort"], "max", "settings.json's env too")
+        self.assertEqual(self.effort(), "max", "settings.json's env too")
         self.settings()
-        self.assertEqual(self.own()["effort"], "")
+        self.assertEqual(self.effort(), "")
+
+    def test_a_model_s_own_entry_wins_over_the_top_key_for_that_model_only(self):
+        self.session("s1", "default", "claude-opus-5-5")
+        self.session("s2", "sonnet", "claude-sonnet-5-5")
+        self.settings(effortLevel="high", modelSettings=self.PER_MODEL)
+        self.assertEqual(self.own(), {"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh",
+                                                                      "sonnet": "high"}},
+                         "Claude Code's own model and Opus: their entry; Sonnet has none: the top key")
+
+    def test_the_env_still_wins_over_a_model_s_entry(self):
+        self.session("s1", "default", "claude-opus-5-5")
+        self.settings(effortLevel="high", modelSettings=self.PER_MODEL)
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_EFFORT_LEVEL": "low"}):
+            self.assertEqual(self.effort(), "low")
+        self.settings(effortLevel="high", modelSettings=self.PER_MODEL, env={"CLAUDE_CODE_EFFORT_LEVEL": "medium"})
+        self.assertEqual(self.effort(), "medium", "settings.json's env too")
+
+    def test_an_id_with_a_date_or_a_context_size_matches_its_plain_key(self):
+        self.settings(effortLevel="high", model="claude-opus-5-5[1m]", modelSettings=self.PER_MODEL)
+        self.assertEqual(self.effort(), "xhigh", "settings.json's model, its context's size left out")
+        self.settings(effortLevel="high", modelSettings={"claude-opus-5-5-20261001": {"effortLevel": "max"},
+                                                         "claude-opus-5-5": {"effortLevel": "xhigh"}})
+        self.session("s1", "opus", "claude-opus-5-5-20261001")
+        self.assertEqual(self.own()["effort"]["opus"], "max", "its own key first")
+        self.settings(effortLevel="high", modelSettings=self.PER_MODEL)
+        self.assertEqual(self.own()["effort"]["opus"], "xhigh", "then its plain key")
+        self.session("s2", "opus", "us.anthropic.claude-opus-5-5-v1:0")
+        self.assertEqual(self.own()["effort"]["opus"], "xhigh", "Bedrock's id too")
+
+    def test_an_alias_as_claude_code_s_model_is_the_id_a_session_on_it_ran_as(self):
+        self.settings(effortLevel="high", model="opus", modelSettings=self.PER_MODEL)
+        self.assertEqual(self.effort(), "high", "no session tells which Opus yet")
+        self.session("s0", "default", "claude-opus-5-5")
+        self.assertEqual(self.effort(), "xhigh", "one on Claude Code's own model ran on that very alias")
+        self.session("s1", "opus", "claude-opus-5-5")
+        self.assertEqual(self.own()["effort"], {"default": "xhigh", "opus": "xhigh", "sonnet": "high"})
+        self.session("s2", "sonnet", "claude-sonnet-5-5")
+        self.settings(effortLevel="high", modelSettings={"claude-sonnet-5-5": {"effortLevel": "low"}},
+                      env={"ANTHROPIC_MODEL": "sonnet[1m]"})
+        self.assertEqual(self.own(), {"model": "Sonnet", "effort": {"default": "low", "opus": "high", "sonnet": "low"}},
+                         "the env's alias too, its context's size left out")
+
+    def test_a_model_with_no_id_known_takes_the_top_key(self):
+        self.settings(effortLevel="high", modelSettings=self.PER_MODEL)
+        self.assertEqual(self.own()["effort"], {"default": "high", "opus": "high", "sonnet": "high"},
+                         "no session yet tells what any model is")
+
+    def test_with_no_session_on_it_opus_is_claude_code_s_own_model_when_that_is_an_opus(self):
+        self.settings(effortLevel="high", model="claude-opus-5-5[1m]", modelSettings=self.PER_MODEL)
+        self.assertEqual(self.own()["effort"], {"default": "xhigh", "opus": "xhigh", "sonnet": "high"},
+                         "a new install: Sonnet is no Opus")
+        self.session("s1", "opus", "claude-fable-5-1")
+        self.settings(effortLevel="medium", model="claude-opus-5-5", modelSettings=self.PER_MODEL)
+        self.assertEqual(self.own()["effort"]["opus"], "high", "a session on it says better")
+
+    def test_an_unreadable_model_settings_falls_back_to_the_top_key(self):
+        self.session("s1", "default", "claude-opus-5-5")
+        for odd in (["claude-opus-5-5"], "xhigh", {"claude-opus-5-5": "xhigh"},
+                    {"claude-opus-5-5": {"effortLevel": 5}}, {"claude-opus-5-5": {"effortLevel": " "}}):
+            self.settings(effortLevel="high", modelSettings=odd)
+            self.assertEqual(self.effort(), "high", odd)
 
 
 

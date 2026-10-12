@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed two failing tests of the page's switches
+- **Fixed** Nothing changes for you, only tests. `test_automatic_review_sits_on_the_repos_heading_…` and
+  `test_the_bell_turns_notifications_off_and_on_at_once` failed since v1.108.0.
+- **Fixed** Their test class named two helpers `ANSWER`, so Python kept only the second one, for Check now. The
+  switches' helper is now `SWITCH_ANSWER`.
+- **Fixed** The Repos heading test now reads the heading's word without the repo count beside it. It also expects
+  the `wordsfirst` look of the switch, as each repo's switch has had since v1.122.16.
+- **Added** A new test, `test_testnames`, fails when a test class gives two things the same name.
+
 ## v1.163.2 · 2026-10-12
 
 ### Fixed a failing test of the Logs sheet on a hidden page

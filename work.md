@@ -23,7 +23,18 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: the go-on time from fixed costs, usage and calendar; the week line only past 100 %; no week line when all
    fits; the window's line unchanged.
    Confirmed: the maintainer, 2026-10-12: "yes" (to: the line says when builds go on, a week line only at 100 %).
-2. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+2. **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S · feature)*
+   The maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner". Two items went live that hour
+   (8a170fe, fe251d2), but the Dev tools card (devboard/hooks/components/ToolsFold.tsx) shows only what builds, what
+   parked and what waits; PR Watch's lanes have "Last release v1.154.2 · 13:25" and the released list. Expected: under
+   the tools' In flight, "Last done <its title> · 14:05", like the build lane's "Last release"; the tools list gets a
+   Done view, as the queue's lists get theirs (lists.ts), with today's done items newest first, each with its time and
+   its commit. Read from tools main's own "work.md: <title> done (<sha>)" commits (their time is when it went live), so
+   a hand-merged item counts too.
+   Tests: the line from fixed commits; the Done view's order and its times; nothing done today gives no line and an
+   empty view that says so.
+   Confirmed: the maintainer, 2026-10-12: "yes" (to: a "Last done" line, a Done view of today's items).
+3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -40,7 +51,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
-3. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+4. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
    way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
    the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
@@ -59,17 +70,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
-4. **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S · feature)*
-   The maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner". Two items went live that hour
-   (8a170fe, fe251d2), but the Dev tools card (devboard/hooks/components/ToolsFold.tsx) shows only what builds, what
-   parked and what waits; PR Watch's lanes have "Last release v1.154.2 · 13:25" and the released list. Expected: under
-   the tools' In flight, "Last done <its title> · 14:05", like the build lane's "Last release"; the tools list gets a
-   Done view, as the queue's lists get theirs (lists.ts), with today's done items newest first, each with its time and
-   its commit. Read from tools main's own "work.md: <title> done (<sha>)" commits (their time is when it went live), so
-   a hand-merged item counts too.
-   Tests: the line from fixed commits; the Done view's order and its times; nothing done today gives no line and an
-   empty view that says so.
-   Confirmed: the maintainer, 2026-10-12: "yes" (to: a "Last done" line, a Done view of today's items).
 
 
 ## Waiting for the maintainer

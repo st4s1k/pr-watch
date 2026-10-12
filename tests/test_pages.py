@@ -4747,8 +4747,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.box.read("config.json"), saved)
 
         mark = page.js("api.get('/api/config/undo').then(p => p.mark)")
-        page.js("window.posted = []; api.post = async (path, body) => { posted.push([path, body]);"
-                " return {ok: true, message: 'previous config restored'}; }; 0")
+        page.js("window.posted = []; window.realPost = api.post; api.post = async (path, body) => {"
+                " if (path === '/api/rules/check') return realPost(path, body);"   # Settings' own check of its rules, 250 ms after it draws
+                " posted.push([path, body]); return {ok: true, message: 'previous config restored'}; }; 0")
         page.click("#cfgUndo")
         self.dialog(page, "Undo the last save?")
         page.click("#dlgB1")                              # Undo these changes: exactly what the preview showed

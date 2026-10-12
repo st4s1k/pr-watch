@@ -1182,12 +1182,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, on a pass that trial-merged a PR and showed both sides: "at least it assesses conflicts", then
   "how about running it but only if there are conflicts, it may comment suggestions and solutions".
 - **A failing check gets a short pass that investigates it and suggests a fix; finding it is code.** The cards' read
-  already has each PR's failing checks (others' PRs and yours, required or not); one failing at a PR's head queues one
-  short session per (head, check), after the full reviews in its queue, decided as an event and counted toward the
-  daily limit. Code reads what the session needs (`bin/checkread.py`: the job's attempts on the commit, its failed
-  log's error lines and end, main's last runs of the same workflow, the artifacts); the session reads the failing
-  test and the code it runs and writes per check a verdict (the PR, flaky or infra) and what failed, why and a
-  suggested fix. Others' PRs: one fold per check whose summary is its line (`&nbsp;❌&nbsp;&nbsp;<b>test</b>
+  already has each PR's failing checks (others' PRs and yours, required or not); one GitHub requires failing at a PR's
+  head queues one short session per (head, check), after the full reviews in its queue, decided as an event and
+  counted toward the daily limit. Code reads what the session needs (`bin/checkread.py`: the job's attempts on the
+  commit, its failed log's error lines and end, main's last runs of the same workflow, the artifacts); the session
+  reads the failing test and the code it runs and writes per check a verdict (the PR, flaky or infra) and what failed,
+  why and a suggested fix. Others' PRs: one fold per check whose summary is its line (`&nbsp;❌&nbsp;&nbsp;<b>test</b>
   (required) — the verdict`, a `<br>` right after it, none at its end) in a "Failing checks" section of the triage
   note, edited in place; with no note yet, a comment of its own that the next note takes in; a check that turns green
   leaves the section, and the section goes with the last one. Your PRs: under the check's line on the card, with
@@ -1227,6 +1227,11 @@ shipped is in `CHANGELOG.md`.
   not failing is refused, the failing ones listed. The page grows by 1121 bytes for it: tests/architecture.json's
   dashboard_bytes raised. Why: on trading #198 (2026-10-12) the session acked the labeler check, found it needed no
   change, and could not say so: reply refused "check:labeler", and the card kept it "on it" until the check passed.
+  **Only a check GitHub requires gets a pass, and no pass ever suggests splitting the PR.** One not required (a PR size
+  labeler) keeps its event line ("no failing-check pass (not required)") and its amber mark on the card, but gets no
+  pass and no fold in the Failing checks section; checks-start names only the required ones. Why: on trading #198
+  (2026-10-12) the pass twice suggested splitting the PR to turn the size labeler green; the maintainer: "yes" to no
+  pass for a check GitHub does not require, never a split.
 - **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
   whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
   request (GitHub's updated time does not count a resolve), one GraphQL read of its review threads and its last

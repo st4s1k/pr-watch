@@ -19,7 +19,6 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import scanreport  # noqa: E402
-from failingchecks import api as failingchecks  # noqa: E402
 
 JOB = re.compile(r"/actions/runs/(\d+)(?:/job/(\d+))?")   # a check run's Details: the run, its job
 GREEN = ("success", "neutral", "skipped")
@@ -221,8 +220,7 @@ def artifacts(repo, run):
 def check_text(repo, check, branch, mine=False):
     """What checks-start prints about one failing check (mine: of your PR, whose red check is yours to fix)."""
     name, url = check["name"], check.get("url")
-    said = [f"=== {name} ({'required' if check.get('required') else failingchecks.NOT_REQUIRED})"
-            + (f" · {url}" if url else "")]
+    said = [f"=== {name} (required)" + (f" · {url}" if url else "")]   # only a required one gets a pass
     run, job = ids(url)
     if not run:
         return said + ["Not a GitHub Actions job: only its page (the link) says more.", ""]

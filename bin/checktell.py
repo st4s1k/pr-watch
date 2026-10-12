@@ -35,13 +35,14 @@ FLAKY = re.compile(r"\bflaky\b", re.I)                 # the verdict's word (bin
 NOT = re.compile(r"\b(?:not|never)\b", re.I)           # "not flaky", "never flaky"
 FIRST = re.compile(r"[:;,.—–]| - ")                   # the verdict's first part: "flaky: …", "the PR, not flaky: …"
 RUN = re.compile(r"/actions/runs/(\d+)")               # a check's Details link of a GitHub Actions run
-TELL = ("{name} failed{required} at {head}. The failing-check pass read it: {verdict}\n\n{details}\n\n{whose} Say "
-        "first whether you take it, one command: {ack} {item}, or {not_mine} \"<why>\" {item}.")
+TELL = ("{name} failed{required} at {head}.{read}\n\n{whose} Say first whether you take it, one command: {ack} {item}, "
+        "or {not_mine} \"<why>\" {item}.")
+READ = " The failing-check pass read it: {verdict}\n\n{details}"   # none for a check no pass read (one not required)
 WHOSE = {   # by whether GitHub requires the check; required: the ticket-workflow skill's rule (2026-10-08)
     True: "A red required check is yours to fix, whoever broke it: in this checkout (run the repo's tests and stage "
           "it, git add), or in its own small PR to rebase this one on. Never only re-run and wait.",
-    False: "Not required: it does not block the merge. If the PR caused it, fix it in this checkout, run the repo's "
-           "tests and stage it (git add).",
+    False: "Not required: it does not block the merge, and the PR is never split over it. If the PR's code broke it, "
+           "fix it in this checkout, run the repo's tests and stage it (git add).",
 }
 
 
@@ -75,9 +76,9 @@ def rerun(repo, run):
 
 def message(repo_name, number, name, check, one, head):
     import devtell                                        # here: devtell reaches the session list, this needs only words
+    read = READ.format(verdict=one["verdict"], details=one.get("details") or "") if one.get("verdict") else ""
     return TELL.format(name=name, required=" (required)" if check.get("required") else "", head=head,
-                       whose=WHOSE[bool(check.get("required"))],
-                       verdict=one.get("verdict") or "", details=one.get("details") or "",
+                       whose=WHOSE[bool(check.get("required"))], read=read,
                        ack=devtell.ctl("ack", repo_name, number), not_mine=devtell.ctl("not-mine", repo_name, number),
                        item=thread.check_id(name))
 

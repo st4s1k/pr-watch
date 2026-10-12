@@ -339,7 +339,9 @@ on, one short pass in its queue (PR reviews, or My PRs for yours), after the ful
 
 The cards' read already knows each PR's failing checks (others' PRs and yours, required or not). A check failing at
 a PR's head is one event (*"test failed"*) and, with Investigate failing checks on, one short pass in its queue,
-after the full reviews there, once per (head, check) (`bin/checkpass.py`):
+after the full reviews there, once per (head, check) (`bin/checkpass.py`). Only a check GitHub requires gets a pass.
+One it does not require, such as a PR size labeler, blocks no merge: its event says *"no failing-check pass (not
+required)"*, and it gets no fold on GitHub.
 
 - `watch-prs.py checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
   check, read in code (`bin/checkread.py`): its attempts on this commit and the workflow's other runs there (red, then
@@ -360,13 +362,12 @@ after the full reviews there, once per (head, check) (`bin/checkpass.py`):
 - It writes per check a verdict (the PR, slower since a commit, flaky or infra, and what to do) and what failed, why
   and a suggested fix. A timing test (a measured number against a limit) gets its number read in main's earlier
   runs' logs; when it climbs run after run, the verdict is *"slower since 4055370 (850 → 5090 ms)"*, never flaky or
-  re-run. It never suggests moving a failing test out of the required job.
+  re-run. It never suggests moving a failing test out of the required job, and never suggests splitting the PR.
   `checks-end` puts them on GitHub as one fold per check, `❌ test (required) — the verdict` its line and the rest
   inside, in a "Failing checks" section of the PR's triage note, edited in place (an edit notifies nobody); with no
   triage note yet, one comment of its own, which the next triage note takes in. It prints the section as posted, so
-  the session checks its words without reading the PR. A check that is not required says it does not block the
-  merge. Your own PR: under the check's line on its My PRs card, with Copy as prompt; nothing
-  on GitHub.
+  the session checks its words without reading the PR. Your own PR: under the check's line on its My PRs card, with
+  Copy as prompt; nothing on GitHub.
 - Your own PR's red required check is yours to fix, whoever broke it (the ticket-workflow skill's rule). Its verdict
   names the fix: in this PR, or in its own small PR to rebase this one on. A test already red on main or a flaky
   test still gets a fix; flaky only when the same commit went red, then green. `checks-end` refuses a verdict that

@@ -6625,6 +6625,14 @@ class Pages(unittest.TestCase):
                                 "(document.querySelector('#owner a'))")
         self.assertEqual(link, "Background reviews not starting")
         self.assertTrue(title.startswith("Claude Code is not logged in (claude auth login) (since "), title)
+        with open(os.path.join(box.state, "background", "failing.json"), "w") as out:   # one PR's own start fails
+            json.dump({"api#220": {"why": "tmux: command too long", "since": at(0)}}, out)
+        page.js("load()")
+        text, title = page.wait("(o => !o.querySelector('a') && o.textContent.startsWith('Review ') "
+                                "&& [o.textContent, o.title])(document.getElementById('owner'))")
+        self.assertEqual(text, "Review can't start: api #220", "which PR waits, no link to the setup")
+        self.assertTrue(title.startswith("api #220: tmux: command too long (since "), title)
+        self.assertTrue(title.endswith("This PR waits and is tried again at each check; the others start"), title)
         self.assertEqual(page.errors(), [])
 
         box.stop(proc)                                    # a Mac without tmux: the header sends you to the setup
@@ -6984,6 +6992,13 @@ class Pages(unittest.TestCase):
         page.js("load()")
         self.assertEqual(page.wait(f"{line} === 'Review starting…' && {line}"), "Review starting…")
         self.assertEqual(page.js("document.querySelectorAll('#pr-api-215 .bgline.queued svg.spin').length"), 1)
+        box.put_state("background/failing.json", {"api#215": {"why": "tmux: command too long", "since": now}})
+        page.js("load()")                                 # its own start fails: why, never "starting" all night
+        self.assertEqual(page.wait(f"{line}.includes('too long') && {line}"),
+                         "Review queued · can't start yet: tmux: command too long")
+        box.put_state("background/failing.json", {})
+        page.js("load()")
+        self.assertEqual(page.wait(f"{line} === 'Review starting…' && {line}"), "Review starting…")
         for theme in ("light", "dark"):                   # the line and the refusal, readable on the card
             page.js(f"applyTheme('{theme}')")
             under = page.js("(e => { e.style.color = 'var(--panel)'; document.body.append(e); const c ="

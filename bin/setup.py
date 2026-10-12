@@ -48,7 +48,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import background, busyfront  # noqa: E402,E401
+import background, busyfront, startfail  # noqa: E402,E401
 import automerge.api as automerge, netpause.api as netpause, tickets.api as tickets  # noqa: E402,E401
 from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
@@ -607,8 +607,8 @@ def manual_line(config, now, since):
 def background_lines(config):
     """While automatic review with background sessions is on (auto_review.background): can a review session start?
     tmux, Claude Code and the pr-review skill there (background.active), and no start that fails for every PR (not
-    logged in, tmux: failing.json). No line while they are off. Nothing reported: bin/background.py reports these
-    itself, at each check."""
+    logged in, tmux: failing.json); amber while a PR's own start holds it back (the others start), naming it and why.
+    No line while they are off. Nothing reported: bin/background.py reports these itself, at each check."""
     settings = config["auto_review"]
     if not (prwatch.anyone_on(config) and settings.get("background", True)):
         return []
@@ -617,15 +617,14 @@ def background_lines(config):
     if not found["active"]:
         return [health_line("background", name, "amber", f"none can start: {found['why']}",
                             background.MISSING.get(found["why"]))]
-    if found["failing"]:
-        why = found["failing"].get("why") or ""
-        since = f" since {prwatch.when(found['failing']['since'])}" if found["failing"].get("since") else ""
-        return [health_line("background", name, "red", f"none started{since}: {why}",
-                            background.start_hint(config, None, why, True))]
+    failed = startfail.health_row(config, found)         # none starts (red), or a PR's own start holds it (amber)
+    if failed and failed[0] == "red":
+        return [health_line("background", name, *failed)]
     running = [key.replace("#", " #") for key in found["running"]]   # a paused pass apart
     now = f"reviewing {', '.join(running)}" if running else "none running"
     waiting = f" · {len(found['queue'])} waiting" if found["queue"] else ""
-    return [health_line("background", name, "green", f"tmux and Claude Code ready · {now}{waiting}")]
+    level, said, fix = failed or ("green", "tmux and Claude Code ready", None)
+    return [health_line("background", name, level, f"{said} · {now}{waiting}", fix)]
 
 
 def age_of(stamp, now):

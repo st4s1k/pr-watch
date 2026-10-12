@@ -42,13 +42,14 @@ Key `suggest_conflicts`, default `true`; rules may set it per repo or author.
 
 ### Investigate failing checks
 
-A PR whose check fails (required or not) gets a short pass that reads the failed job's log, its attempts on the same
-commit and main's last runs of the same workflow, and says per check what failed, why (the PR, a flaky test, or
-infra: the runner, the network, a service) and a suggested fix, with a snippet when the fix is in the code; the
-author decides. Others' PRs: a "Failing checks" section in the PR's triage note, one fold per check, or one comment
-of its own while the PR has none; a check that turns green leaves it, and it goes when none is left. Your own PRs:
-under the check on their My PRs card, nothing on GitHub. Once per failing check and head, counted toward the daily
-limit; it waits after the full reviews of its queue. A Not reviewed PR gets nothing.
+A PR whose required check fails gets a short pass that reads the failed job's log, its attempts on the same commit
+and main's last runs of the same workflow, and says per check what failed, why (the PR, a flaky test, or infra: the
+runner, the network, a service) and a suggested fix, with a snippet when the fix is in the code; the author decides.
+A check GitHub does not require gets no pass, and a pass never suggests splitting the PR. Others' PRs: a "Failing
+checks" section in the PR's triage note, one fold per check, or one comment of its own while the PR has none; a check
+that turns green leaves it, and it goes when none is left. Your own PRs: under the check on their My PRs card,
+nothing on GitHub. Once per failing check and head, counted toward the daily limit; it waits after the full reviews
+of its queue. A Not reviewed PR gets nothing.
 
 Key `investigate_checks`, default `true`; rules may set it per repo or author.
 

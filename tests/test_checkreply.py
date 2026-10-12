@@ -44,6 +44,19 @@ class CheckWord(protocol_tests.Setup):
 
     # ---------- the message ----------
 
+    def test_a_check_github_does_not_require_is_never_split_over_and_no_pass_s_reading_is_made_up(self):
+        """Item: "A check GitHub does not require gets no failing-check pass, and no pass ever suggests splitting a
+        PR". Given to a session on the card, the labeler goes with no pass's reading: its message says only that it
+        failed, and never to split the PR."""
+        text = checktell.message("api", 199, "labeler", {"name": "labeler", "required": False}, {}, "abc1234")
+        self.assertTrue(text.startswith("labeler failed at abc1234.\n\nNot required: it does not block the merge, "
+                                        "and the PR is never split over it."), text)
+        self.assertNotIn("The failing-check pass read it", text)
+        read = checktell.message("api", 199, "test", {"name": "test", "required": True},
+                                 {"verdict": "the PR.", "details": "- x"}, "abc1234")
+        self.assertTrue(read.startswith("test failed (required) at abc1234. The failing-check pass read it: the PR."
+                                        "\n\n- x\n\nA red required check is yours to fix"), read)
+
     def test_a_message_of_one_failing_check_ends_with_its_own_answer_and_no_finding_line(self):
         text = devtell.carried("api", 199, BRANCH, self.tell_check(), True)
         self.assertNotIn(EACH_FINDING, text)

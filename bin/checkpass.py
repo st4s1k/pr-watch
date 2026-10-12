@@ -3,10 +3,12 @@ with an investigation result and fix suggestion"). Finding it is code: the cards
 checks (bin/cardread.py, "ci"), others' PRs and yours, required or not.
 
 The check (look(), after each repo's cards' read): a check failing at a PR's head that no pass was queued for at that
-head is one event line ("test failed") and, once per (head, check), a failing-check pass in line (your PR: once per
-failure, a new attempt or run that fails again on the same head is another; bin/background.py,
-the queue and workers of its kind, after the full reviews there: bin/shortpass.py). Decided as an event: automatic
-review, the working hours, its repo's Auto review, the size limit and the daily limit (counted). The setting
+head is one event line ("test failed") and, once per (head, check) of a check GitHub requires, a failing-check pass in
+line (your PR: once per failure, a new attempt or run that fails again on the same head is another; bin/background.py,
+the queue and workers of its kind, after the full reviews there: bin/shortpass.py). One GitHub does not require blocks
+no merge: its event line only, no pass and no fold (the maintainer: "CI red should ignore PR size labeler, its non
+blocking"), and no pass ever suggests splitting the PR. Decided as an event: automatic review, the working hours, its
+repo's Auto review, the size limit and the daily limit (counted). The setting
 investigate_checks (global, per repo, per author: prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not
 reviewed: no event either). Another's draft is not looked at. Its first look at a repo only notes what fails.
 The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, the PR's base, head and checks by
@@ -87,8 +89,12 @@ def look(config, repo, cards, background_on, posts=True, forget=True, queue=None
         if not mine and prwatch.pr_settings(config, repo, pr.get("author"))["review_level"] == "none":
             continue                                   # Not reviewed: nothing at all
         line = f"PR {number} ({pr.get('lines')} lines): {failed_text(fresh)}"
-        decision = shortevent.decide(config, repo, pr, SETTING, NOUN, background_on, queue,
-                                     {"head": head, "names": [check["name"] for check in failing]})
+        names = [check["name"] for check in failingchecks.required(failing)]
+        if set(fresh) & set(names):
+            decision = shortevent.decide(config, repo, pr, SETTING, NOUN, background_on, queue,
+                                         {"head": head, "names": names})
+        else:                                          # only checks GitHub does not require: no pass
+            decision = f"no {NOUN} (not required)"
         if log:
             log(f"{name} {line} · review: {decision}")
         said.append(f"{name} PR {number}: {failed_text(fresh)}: {decision}")
@@ -177,10 +183,10 @@ def still_due(config, repo, entry):
 
 
 def unread(kept):
-    """The failing checks at the record's head that no pass read at that head; your PR's also one that failed anew
-    since its pass read it."""
+    """The required failing checks at the record's head that no pass read at that head; your PR's also one that failed
+    anew since its pass read it."""
     found = kept.get("found") or {}
-    return [check for check in kept.get("failing") or []
+    return [check for check in failingchecks.required(kept.get("failing"))
             if (found.get(check["name"]) or {}).get("head") != kept.get("head")
             or kept.get("mine") and failingchecks.anew(check.get("at"), (found.get(check["name"]) or {}).get("failed"))]
 
@@ -212,8 +218,8 @@ the runner, the network or a service failed. Never suggest moving a failing test
 3. Write {file} with the Write tool: for each check checks-start names a line "## <check name>", then one line \
 "Verdict: {verdict}", then three or four bullets: "- What failed: \
 ..." (the test, the assertion, the first error line), "- Why ...", "- Suggestion: ..." with a small code snippet when \
-the fix is in the code (the author decides). A check that is not required does not block the merge: say so. Plain \
-words; no other text.
+the fix is in the code (the author decides). Never suggest splitting the PR, whatever the check fails on. Plain words; \
+no other text.
 4. Run {watch} checks-end {repo} {pr} {session} ({where}).
 To stop early: {watch} checks-end {repo} {pr} {session} --none.
 The pass has {limit} minutes. When it is done, say so in one line and wait; this window closes {stay} minutes after."""
@@ -318,8 +324,8 @@ def end(config, repo, number, own, private, none=False):
     found, problem = failingchecks.read_findings(own, reading["names"])
     if problem:
         return 1, problem
-    dodged = private and failingchecks.dodges(found, [check["name"] for check in kept.get("failing") or []
-                                                      if check.get("required") and check.get("name") in found])
+    red = [check["name"] for check in failingchecks.required(kept.get("failing")) if check.get("name") in found]
+    dodged = private and failingchecks.dodges(found, red)
     if dodged:
         return 1, (f"the verdict of {dodged} says only re-run or not this PR: a red required check of your "
                    "person's PR is theirs to fix, whoever broke it. Name its fix in the verdict (in this PR, or in "

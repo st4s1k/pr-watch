@@ -379,3 +379,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   session's own repo: `/ticketboard API-4766` in acme-architecture renames it `API-4766-architecture`. The reader's
   `repo` is the session's own repo's part; a typed `/ticket-workflow KEY` and an old bare name follow it too. Still no
   merge notice and no planning step there. Checked in tmux in acme-architecture.
+- **0.33.0 A ticket with no subtasks is its own one subtask** (the maintainer, on API-4766's board: "what is this
+  planning"). API-4766 is a task with no subtasks, PR #198 open, and the board said planning 1 of 6. It read
+  branches and PRs only through subtasks, so a ticket with none had no rows, nothing "started", and its ACs said
+  "its subtask is not in this story". Now, with no subtask table in WORK.md and no subtasks in the export, the ticket
+  is its own one subtask: its `feature/KEY` branch and PRs, in this repo and in any repo beside it with the key, make
+  its rows; Acceptance rows `In` the ticket's key follow its PR; planning is over once its branch exists, the WORK.md
+  step too (a hand-written WORK.md has no Todo). The story card says "no subtasks" (and "1 subtask", no longer "1
+  subtasks"). Read on the real API-4766: planning done, #198 (trading) and #8 (architecture) in review, AC 1–4 tested
+  in #198. ticket-workflow's table gains the row.

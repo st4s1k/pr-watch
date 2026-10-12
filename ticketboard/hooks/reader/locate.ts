@@ -71,7 +71,9 @@ export async function locate(facts: Facts, cwd: string, key: string, ticketsRoot
   const storyKey = work?.key || [...xmls.values()].find((x) => x.subtasks.length)?.key ||
     (u && u.type.toLowerCase().startsWith('sub') ? u.parent : used)
   const sx: Partial<Xml> = xmls.get(storyKey) || {}
-  const rows = work?.table.length ? work.table : (sx.subtasks || []).map((k) => ({ subtask: k, title: xmls.get(k)?.summary || '' }))
+  const table = work?.table.length ? work.table : (sx.subtasks || []).map((k) => ({ subtask: k, title: xmls.get(k)?.summary || '' }))
+  // A ticket with no subtasks (a task, a bug) is its own one subtask: its branch, PRs and ACs are that row's
+  const rows = table.length ? table : [{ subtask: storyKey, title: '' }]
   const order = work?.order || []
   const listed = rows.map((r) => r['subtask'] || '')
   const subsKeys = [...order.filter((k) => listed.includes(k)), ...listed.filter((k) => !order.includes(k))]

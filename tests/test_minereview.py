@@ -55,10 +55,14 @@ class Dropped(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.config = {"state_dir": self.tmp, "repos": [{"name": "api"}]}
+        self.config = self.saved()
         self.queue = os.path.join(self.tmp, "background", "queue.json")
         os.makedirs(os.path.dirname(self.queue))
         prwatch.write_json(self.queue, [MINE, ASKED, CONFLICT, OTHERS])
+
+    def saved(self, **raw):
+        """The config as prwatch.save_config hands it to the drop: expanded, as it reads after the save."""
+        return prwatch.expand(dict({"state_dir": self.tmp, "repos": [{"repo": "o/api"}]}, **raw))
 
     def left(self):
         with open(self.queue) as source:
@@ -72,11 +76,14 @@ class Dropped(unittest.TestCase):
         self.assertIn("api PR 199: background review dropped from the queue: Auto review is off for My PRs", said)
         self.assertEqual(said.count("dropped from the queue"), 1)
 
-    def test_a_repo_s_auto_review_off_keeps_review_now_and_automatic_review_off_takes_all(self):
-        reviews.drop_switched_off(self.config, {"repos.api.auto_review"}, autotakes.rows(self.config))
+    def test_a_repo_s_auto_review_off_and_automatic_review_off_both_keep_review_now(self):
+        config = self.saved(repos=[{"repo": "o/api", "auto_review": False}])
+        reviews.drop_switched_off(config, {"repos.api.auto_review"}, autotakes.rows(config))
         self.assertEqual(self.left(), [198])
-        reviews.drop_switched_off(self.config, {"auto_review.enabled"}, autotakes.rows(self.config))
-        self.assertEqual(self.left(), [])
+        prwatch.write_json(self.queue, [MINE, ASKED, CONFLICT, OTHERS])
+        config = self.saved(auto_review={"enabled": False})
+        reviews.drop_switched_off(config, {"auto_review.enabled"}, autotakes.rows(config))
+        self.assertEqual(self.left(), [198], "since 2026-10-08 the switch off is Only when you ask: Review now runs")
 
     def test_a_switch_turned_on_takes_nothing(self):
         reviews.drop_switched_off(self.config, set(), autotakes.rows(self.config))

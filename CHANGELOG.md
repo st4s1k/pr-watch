@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.160.4 · 2026-10-12
 
 ### With no dev session, PR Watch's own session fixes and pushes, part 3: it runs only a list of commands fixed at its start
 - **Changed** The session Auto-fix starts on a PR never stops on a permission prompt now. It runs in don't-ask

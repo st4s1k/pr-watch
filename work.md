@@ -10,7 +10,36 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+1. **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
+   The maintainer, 2026-10-12, on the In flight and Bugs in flight cards in Ghostty: "the thick line has it's issues,
+   lack of spacing around" and "what is the now gap?". journeyShape() in devboard/hooks/journey.ts gives the "now"
+   tick a cell of its own (role 'now', drawn '┃'); in Ghostty's block bar that cell is a thin line with empty space on
+   both sides, so the bar looks broken right after the fill. Lane.tsx (components/) puts the "now" words line right
+   on the bar and the stage rows right under it. Expected: no cell of its own for now: the fill simply ends there and
+   the "now" word above marks that column (a held one: the word over the stage's start); one blank line between the
+   card's facts line ("S · polish · …") and the "now" line (or the bar, when nothing runs), and one under the bar,
+   before Build, Check, Push and Release; the same on every lane's card (build, bugs, tools) and in every terminal.
+   Tests: a running stage's shape has no 'now' cell and the fill ends at the column the word marks; the card's lines
+   have the blank line above and under the bar.
+   Confirmed: the maintainer, 2026-10-12: "yes" (to: the bar unbroken, the word marks now, a blank line around it).
+
+2. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
+   The maintainer, 2026-10-12, on the In flight card reading "Nothing builds or ships now. Last release v1.154.2 ·
+   13:25": "would be nice to know why". At 13:25 the build runner restarted, queued an item and waited for the ship
+   lock to push that queue change (runner/ts/push.ts pushQueueChange → hold()), while the bug runner held the lock to
+   release v1.154.3 (release.sh's screenshots, 3 min and more). queue.log said nothing for the wait, and BUILD_LANE in
+   devboard/hooks/lanes.ts shows "Nothing builds or ships now." whenever its own flight is empty. Expected: the lock
+   keeps who holds it and for what beside its pid ("bug runner: release v1.154.3"; a doctor's, a queue change);
+   hold() says once in queue.log what it waits for ("waits for the bug runner's release v1.154.3, then pushes the
+   queue change") and nothing more until it gets the lock. The build lane's card shows the runner's latest wait in
+   place of "Nothing builds or ships now.": that lock wait, paused by you, the usage gate (with when it looks again,
+   as the bug lane's card does), the health check red, or stopped and why. "Nothing builds or ships now." stays only
+   when the runner has nothing to do. The bug lane's card shows its lock waits the same way.
+   Tests: hold() says the holder and its step once, not again while it waits; the card's line for each wait; no wait
+   gives today's line.
+   Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
+
+3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -26,35 +55,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: an error matching a released item on a later version is "back" and its queued item names the fix and its
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
-
-2. **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
-   The maintainer, 2026-10-12, on the In flight and Bugs in flight cards in Ghostty: "the thick line has it's issues,
-   lack of spacing around" and "what is the now gap?". journeyShape() in devboard/hooks/journey.ts gives the "now"
-   tick a cell of its own (role 'now', drawn '┃'); in Ghostty's block bar that cell is a thin line with empty space on
-   both sides, so the bar looks broken right after the fill. Lane.tsx (components/) puts the "now" words line right
-   on the bar and the stage rows right under it. Expected: no cell of its own for now: the fill simply ends there and
-   the "now" word above marks that column (a held one: the word over the stage's start); one blank line between the
-   card's facts line ("S · polish · …") and the "now" line (or the bar, when nothing runs), and one under the bar,
-   before Build, Check, Push and Release; the same on every lane's card (build, bugs, tools) and in every terminal.
-   Tests: a running stage's shape has no 'now' cell and the fill ends at the column the word marks; the card's lines
-   have the blank line above and under the bar.
-   Confirmed: the maintainer, 2026-10-12: "yes" (to: the bar unbroken, the word marks now, a blank line around it).
-
-3. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
-   The maintainer, 2026-10-12, on the In flight card reading "Nothing builds or ships now. Last release v1.154.2 ·
-   13:25": "would be nice to know why". At 13:25 the build runner restarted, queued an item and waited for the ship
-   lock to push that queue change (runner/ts/push.ts pushQueueChange → hold()), while the bug runner held the lock to
-   release v1.154.3 (release.sh's screenshots, 3 min and more). queue.log said nothing for the wait, and BUILD_LANE in
-   devboard/hooks/lanes.ts shows "Nothing builds or ships now." whenever its own flight is empty. Expected: the lock
-   keeps who holds it and for what beside its pid ("bug runner: release v1.154.3"; a doctor's, a queue change);
-   hold() says once in queue.log what it waits for ("waits for the bug runner's release v1.154.3, then pushes the
-   queue change") and nothing more until it gets the lock. The build lane's card shows the runner's latest wait in
-   place of "Nothing builds or ships now.": that lock wait, paused by you, the usage gate (with when it looks again,
-   as the bug lane's card does), the health check red, or stopped and why. "Nothing builds or ships now." stays only
-   when the runner has nothing to do. The bug lane's card shows its lock waits the same way.
-   Tests: hold() says the holder and its step once, not again while it waits; the card's line for each wait; no wait
-   gives today's line.
-   Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
 
 4. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this

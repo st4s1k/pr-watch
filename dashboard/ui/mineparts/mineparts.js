@@ -1,20 +1,21 @@
 // ---------- My PRs: an opened card's parts, each under its name ----------
 // The maintainer (2026-10-09, on an opened card): "it is unclear where what starts, a bit of a jumble", then "your
-// pick" to C2 + › (specs/mycard-parts-accepted.png; mockups/cardparts, extra.css: .k-g2, .k-gl2). Under the card's
+// pick" to C2 + › (specs/mycard-parts-accepted.png; mockups/cardparts, extra.css: .k-g2, .k-gl2); then (2026-10-10)
+// "now looks better" to specs/mycard-owners-accepted.png: Checks, Merge and Review one line each. Under the card's
 // sentence (ui/minemove/) and where it stands (ui/minestrip/), one part after another, its name in a muted left
 // column on its part's first line, split by space, no lines. A part with nothing to say is left out:
 //   Waits    who its story waits for outside GitHub, what for, the link, and Clear (ui/waitmark/);
-//   Branch   behind its base or in conflict (ui/rebase/), more than one commit (ui/onecommit/), what a rebase did;
-//   Open N   the review's findings (ui/findings/) and the teammates' comments (ui/teamcomments/), N the open ones;
-//   Checks   the failing ones (ui/ci/), the required ones that run (ui/cirunning/), else how many passed;
+//   Branch   behind its base (ui/rebase/), more than one commit (ui/onecommit/), what a rebase did; a conflict is open;
+//   Open N   every open item by owner, the settled ones folded (ui/mineopen/), N the open ones;
+//   Checks   one line: "✓ all 10 passed", "✕ 1 failed · 9 of 10 passed" (ui/ci/), the required ones that run (ui/cirunning/);
 //   Merge    what Merge waits for, while it is on (ui/mergeline/);
-//   Review   why Review now did not start, the summary, the criteria, the fixed ones, then one line: "✓ Reviewed in
-//            6 min" with the review's facts and What it did (ui/cardsteps/), or the steps while it runs and its facts
-//            under them.
-// The page's esc, when, ICON, pushNext and reviewMineSaid.
+//   Review   why Review now did not start; then one line, the criteria's words and a fold with words, "The review:
+//            summary, criteria, what it did": the summary, the criteria, the fixed ones and "✓ Reviewed in 6 min" with
+//            the review's facts and What it did (ui/cardsteps/); or the steps while it runs and its facts under them.
+// The page's esc, when, pushNext and reviewMineSaid.
 const mineParts = (() => {
   const short = h => esc(String(h || "").slice(0, 7));
-  const running = pr => !!pr.background && pr.background.phase === "reviewing";
+  const running = mineItems.running;
   const keyOf = pr => `${pr.repo}#${pr.number}`;
 
   function reviewFacts(pr, s) {                         // {byline, hint}: the review's facts (HTML), what starts the next one
@@ -52,19 +53,27 @@ const mineParts = (() => {
     return all.length ? `<div class="rvline">${all.join(" · ")}</div>` : "";
   }
 
-  function review(pr, s) {                              // why Review now did not start, the review's own, its last line
+  const opened = new Set();                             // the review folds you opened: "api#199"
+  function fold(pr, s) {                                // one line: the criteria's words, then the review's fold with words
+    const r = pr.review || {}, line = reviewLine(pr, s), fixed = !!r.previousHead && (r.fixed || []).length > 0;
+    const inner = (pr.review ? findingsUi.review(pr) : "") + line;
+    if (!inner) return "";
+    const words = [r.summary && "summary", ((r.acs || []).length || r.noCriteria) && "criteria", fixed && "what it fixed",
+      line && "what it did"].filter(Boolean), ac = criteriaUi.words(pr);
+    return `<details class="mrfold" data-mrfold="${esc(keyOf(pr))}"${opened.has(keyOf(pr)) ? " open" : ""}><summary>${ac ? `<span class="mrac">${ac}</span>` : ""}`
+      + `<span class="mrmore">${caretUi.html(false)}The review${words.length ? `: ${words.join(", ")}` : ""}</span></summary>${inner}</details>`;
+  }
+  function review(pr, s) {                              // why Review now did not start; the steps while it runs, else its fold
     const said = reviewMineSaid[keyOf(pr)], run = running(pr);
     return (said ? `<div class="bgline refused"><span class="meta">${esc(said)}</span></div>` : "")
-      + (pr.review && !run ? findingsUi.review(pr) : "") + (run ? cardSteps.running(keyOf(pr), pr.background.progress) : "") + reviewLine(pr, s);
+      + (run ? cardSteps.running(keyOf(pr), pr.background.progress) + reviewLine(pr, s) : fold(pr, s));
   }
 
-  const listed = pr => !!pr.review && !running(pr);     // a review's findings show while none runs
   const PARTS = [                                       // [kind, its name, its body (HTML, "" for none)], in the card's order
     ["waits", () => "Waits", pr => waitMark.part(pr)],
-    ["branch", () => "Branch", pr => rebaseUi.line(pr) + oneCommit.line(pr) + rebaseUi.done(pr)],
-    ["open", pr => `Open ${(listed(pr) ? findingsUi.left(pr) : 0) + teamUi.open(pr).length}`,
-      pr => (listed(pr) ? findingsUi.open(pr) : "") + teamUi.html(pr, when, ICON.robot)],
-    ["checks", () => "Checks", pr => ciUi.lines(pr, when, ICON.robot) + ciRunning.lines(pr, when) || ciUi.passed(pr)],
+    ["branch", () => "Branch", pr => (mineItems.inConflict(pr) ? "" : rebaseUi.line(pr)) + oneCommit.line(pr) + rebaseUi.done(pr)],
+    ["open", pr => `Open ${mineItems.open(pr).length}`, pr => mineGroups.html(pr)],
+    ["checks", () => "Checks", pr => ciUi.summary(pr) + ciRunning.lines(pr, when)],
     ["merge", () => "Merge", pr => mergeLine.html(pr.merge)],
     ["review", () => "Review", review],
   ];
@@ -75,5 +84,9 @@ const mineParts = (() => {
       + `<div class="mpname">${esc(name(pr))}</div><div class="mpbody">${body}</div></div>`).join("")}</div>` : "";
   }
 
-  return {html};
+  function bind(root) {                                 // a status read draws it again: the review's fold stays as you left it
+    root.querySelectorAll("details[data-mrfold]").forEach(d => d.ontoggle = () => d.open ? opened.add(d.dataset.mrfold) : opened.delete(d.dataset.mrfold));
+  }
+
+  return {html, bind};
 })();

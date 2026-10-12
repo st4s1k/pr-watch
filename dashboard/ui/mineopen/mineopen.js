@@ -1,0 +1,115 @@
+// ---------- My PRs: the Open part, every open item in one list, grouped by who owns it ----------
+// The maintainer, 2026-10-10, on #195's card: "need to improve the visual on my pr cards, hard to read, a lot of
+// text, little structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival,
+// extra.css: .rv-group, .rv-item, .rv-more). The findings, the teammates' comments, the failing checks and a conflict
+// (ui/mineitems/), one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a check, a hollow
+// red ◆ the conflict), its ref (f1, c14701, check, main), the severity word small and muted, "new", its title, where,
+// its own clock when it differs from its group's, and the caret that opens it. Grouped by owner (ui/mineowners/),
+// each group under its name and state with a coloured left edge: "API-12 · told 23:10 · no answer" (red), "API-7 ⌄ ·
+// on it 3 min" (blue), "You" (amber). The session told is a menu there (ui/telling/) unless the card's sentence
+// already is (mineMove.picks(): one menu a card); its group also says how it got the PR and, behind a fold with
+// words, the others on the ticket. A row opens under itself to the whole item as it was (BODIES: ui/findings/,
+// ui/teamcomments/, ui/ci/, ui/rebase/), kept as you left it; one that waits for your call starts open, as does one
+// whose owner line holds Start a new one. Its name mineGroups: the page's mineOpen() says whether a card is open. Settled items
+// fold into one line that names each: "2 settled: f5 fixed, f6 not relevant". mount() draws the session's menu
+// after the cards are drawn, bind() the rows and folds. The page's esc, ICON, mineState and htmPreact; a view gives
+// {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
+const mineGroups = (() => {
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
+  const opened = new Map();                             // "api#195 f1" → open: your click, kept through a redraw
+  const folds = new Set();                              // the folds you opened: "also api#195", "settled api#195"
+  const BODIES = {                                      // what a row opens to, by its kind: the whole item
+    finding: (pr, i) => findingsUi.one(pr, i.item),
+    comment: (pr, i, v) => teamUi.one(pr, i.item, v.when, ICON.robot, v),
+    check: (pr, i, v) => ciUi.one(pr, i.item, v.when, ICON.robot),
+    conflict: pr => rebaseUi.line(pr),
+  };
+
+  // your call, and Start a new one (ui/owner/: nobody claimed it), have no other place on the card: open at first
+  const startsOpen = i => i.call || !!i.owner && i.owner.acts === "nobody";
+  function row(pr, i, bodies, v) {                      // its line, then what it opens to
+    const id = `${keyOf(pr)} ${i.id}`, open = opened.has(id) ? opened.get(id) : startsOpen(i), body = bodies[i.kind];
+    const end = i.clock ? `<span class="moclock ${i.clock.tone}">${esc(i.clock.text)}</span>` : i.word ? `<span class="moclock">${esc(i.word)}</span>` : "";
+    return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow"><span class="momk ${i.mark}" aria-hidden="true"></span>`
+      + `<span class="moref">${esc(i.ref)}</span><span class="motext">${i.severity ? `<span class="mosev">${esc(i.severity)}</span>` : ""}${
+        i.fresh ? '<span class="monew">new</span>' : ""}${esc(i.title)}</span><span class="mowhere">${esc(i.where)}</span>${end}`
+      + `<button type="button" class="moopen" aria-expanded="${open}" aria-label="${esc(`${i.ref} ${i.title}`)}">${caretUi.html(open)}</button></div>`
+      + `<div class="mobody"${open ? "" : " hidden"}>${body ? body(pr, i, v) : ""}</div></div>`;
+  }
+  const fold = (what, words, inner) => `<details class="mofold" data-mofold="${esc(what)}"${folds.has(what) ? " open" : ""}><summary>${
+    esc(words)}</summary>${inner}</details>`;
+  function group(pr, g, bodies, v) {                    // its name and state, the others on the ticket, its rows
+    const key = keyOf(pr), facts = g.facts.length ? ` <span class="mogfacts">· ${esc(g.facts.join(" · "))}</span>` : "";
+    return `<div class="mogroup ${g.tone}" data-group="${esc(g.key)}"><div class="mogh"><b class="mmwho ${g.tone}"${g.told
+      ? ` data-open-pick="${esc(key)}"` : ""}>${esc(g.who)}</b>${facts}</div>${g.also ? fold(`also ${key}`, g.also.summary,
+      `<div class="mogfacts">${esc(g.also.text)}</div>`) : ""}${g.items.map(i => row(pr, i, bodies, v)).join("")}</div>`;
+  }
+  function settled(pr, list, bodies, v) {               // one line that names each, its rows inside
+    return list.length ? fold(`settled ${keyOf(pr)}`, `${list.length} settled: ${list.map(i => `${i.ref} ${i.word}`).join(", ")}`,
+      list.map(i => row(pr, i, bodies, v)).join("")) : "";
+  }
+
+  function html(pr, {view = ownerUi.view(), bodies = BODIES} = {}) {   // the Open part's body; "" with nothing open or settled
+    const groups = mineOwners.groups(pr, view), done = mineItems.settled(pr);
+    return groups.length || done.length ? groups.map(g => group(pr, g, bodies, view)).join("") + settled(pr, done, bodies, view) : "";
+  }
+
+  function toggle(item) {                               // a row opens or folds; opened, a long fix is measured (foldUi)
+    const body = item.querySelector(":scope > .mobody"), button = item.querySelector(":scope > .morow > .moopen"), open = body.hidden;
+    body.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    button.firstElementChild.classList.toggle("on", open);
+    opened.set(item.dataset.moitem, open);
+    if (open) foldUi.bind(body);
+  }
+  function bind(root) {                                 // a click on a row, not on a link or a control of its own, opens it
+    root.querySelectorAll(".moitem").forEach(item => item.querySelector(":scope > .morow").onclick = e => {
+      if (!e.target.closest("a, button:not(.moopen), [data-dd]")) toggle(item);
+    });
+    root.querySelectorAll("details[data-mofold]").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.mofold) : folds.delete(d.dataset.mofold));
+  }
+  function mount(root, prs, view = ownerUi.view(), stateOf = mineState) {   // the session's menu in its group, unless the sentence has it
+    root.querySelectorAll("[data-open-pick]").forEach(el => {
+      const pr = prs.find(p => keyOf(p) === el.dataset.openPick), t = pr && (pr.thread || {}).tell;
+      if (!t || mineMove.picks(pr, stateOf(pr), view)) return;
+      const words = el.textContent;
+      el.textContent = "";
+      htmPreact.render(tellingUi.picker(t, view.local, (what, one) => tellingUi.tell(pr, what, one))(words, tellingUi.hover(t)), el);
+    });
+  }
+
+  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
+  const view = {when: () => "23:10", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
+  const f = (id, severity, problem, file, line, more = {}) => Object.assign({id, severity, problem, file, line}, more);
+  const tell = more => Object.assign({state: "telling", number: 195, ticket: "ABC-123", name: "API-12-api", session: "s1",
+    told: {at: ago(49), what: "f1, f2, f3, f4", status: "delivered"}, claimed: {by: "session", at: ago(52)}, also: [],
+    others: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
+  const stuck = since => ({kind: "stuck", who: "API-12", since: ago(since)});
+  const one = {repo: "api", number: 195, current: true, ci: {state: "green", passed: 10, failing: []}, review: {previousHead: "4b7baf4",
+    findings: [f("f1", "critical", "AC 3 is not met: an empty limit is still refused. More words.", "src/Limits.java", 25),
+      f("f2", "critical", "AC 5 is partly met: the log line lacks its code.", "src/OrderHandler.java", 57),
+      f("f3", "minor", "The description says nothing of AC 5.", null, null, {where: "description", since: "new"}),
+      f("f4", "minor", "“The refusal names the limit” holds only sometimes.", null, null, {where: "description", since: "new"}),
+      f("f5", "major", "The retry never stops.", "src/Retry.java", 9, {mark: "fixed"}),
+      f("f6", "minor", "A name is unclear.", "src/Name.java", 3, {mark: "not relevant"})]},
+    thread: {tell: tell({state: "started", also: [{session: "s3", name: "API-7-api"}, {session: "s4", name: "API-9-api"}]}),
+      owners: {f1: stuck(49), f2: stuck(49), f3: stuck(49), f4: stuck(22)}}};
+  const three = {repo: "api", number: 194, current: true, ci: {state: "red", passed: 9, failing: [{name: "build (ubuntu-latest)", required: true}]},
+    review: {findings: [f("f1", "major", "Assignments that end today are dropped.", "src/TierUsage.java", 30, {mark: "fixed"}),
+      f("f2", "major", "Assignments that start tomorrow are not counted.", "src/TierUsage.java", 41)]},
+    fromReviewers: {threads: [{id: "PRRT_1", label: "c14701", path: "src/UsageQuery.java", line: 88, by: "lena", url: "#",
+      comments: [{by: "lena", text: "Why not reuse the existing window query?", at: ago(30)}]}], changesRequested: []},
+    thread: {tell: tell({number: 194, name: "API-7-api", told: {at: ago(3), status: "delivered"}}),
+      owners: {f2: {kind: "on it", who: "API-7", since: ago(3)}, c14701: {kind: "on it", who: "API-7", since: ago(3)}}}};
+  const conflict = {repo: "api", number: 12, current: true, behindMain: {branch: "main", conflicts: true, main: "abc1234"},
+    conflict: {files: ["src/Orders.java", "src/Limits.java"]}, ci: {state: "red", passed: 4, failing: [{name: "lint", required: false}]},
+    review: {findings: [f("f1", "major", "The timeout is not passed on.", "src/Client.java", 12)]}, thread: null};
+  function draw(el, pr) {                               // in an opened card's Open part
+    el.innerHTML = `<div class="band mine"><div class="card minecard open"><div class="mparts"><div class="mpart" data-part="open">`
+      + `<div class="mpname">Open ${mineItems.open(pr).length}</div><div class="mpbody">${html(pr, {view, bodies: {}})}</div></div></div></div></div>`;
+    bind(el); mount(el, [pr], view, () => ({kind: "findings"}));
+  }
+  return Object.assign(part("mineopen", {draw, frame: "panel mineopen-frame", states: {
+    "one owner, stuck": one, "three owners": three, "a conflict, a check, nobody told": conflict,
+  }}), {html, bind, mount});
+})();

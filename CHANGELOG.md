@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' opened card lists the open items by who has them
+- **Changed** An opened card on My PRs now lists every open item in its Open part, one row each. That is the
+  review's findings, your teammates' comments, the failing checks and a conflict with main.
+- **Changed** Each row shows a mark, a name such as `f1`, the severity, a short title and where it is. A click on
+  the row opens the whole item under it.
+- **Changed** The rows are grouped by who has them: a session by its name, You, The review or Nobody yet. Red
+  groups come first, then amber, then blue.
+- **Changed** A row whose time differs from its group's says its own, such as "stuck 22 min".
+- **Changed** How the session got the PR, and when it was told, now head its group. The other sessions on the
+  ticket sit behind a fold there.
+- **Changed** Settled items fold into one line that names each: "2 settled: f5 fixed, f6 not relevant".
+- **Changed** Checks now say it in one line, such as "✕ 1 failed · 9 of 10 passed".
+- **Changed** Review now says the criteria in one line. The summary, the criteria and the review's steps open from
+  "The review: summary, criteria, what it did".
+- **Changed** On a phone, where an item is goes under its title.
+
 ## v1.165.5 · 2026-10-12
 
 ### Fixed a failing test of a finding sent to your session

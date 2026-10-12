@@ -57,32 +57,40 @@ row, its name after its switch; every phone keeps the row.
 - The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
   min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
   is a menu: pick another session there, or **Stop telling**. With nobody's move, it says the state: *"Approved,
-  nothing open."* Under it, small: how the session got the PR and when it was told; behind a fold, the other
-  sessions on the ticket, which get nothing; then what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
+  nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"after the fixes"*, *"an approval"*). Green is done; the stage now has
   a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead.
 - The parts, each only when it has something to say:
   - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
-  - **Branch**: behind main or in conflict, in red, with **Copy as prompt**; more than one commit; what a rebase did.
-  - **Open 2**: each open finding, and your teammates' open comments under **From reviewers**.
-  - **Checks**: the failing checks and the required ones that run, or *"all 9 checks passed"*.
+  - **Branch**: behind main, in red, with **Copy as prompt**; more than one commit; what a rebase did.
+  - **Open 2**: every open item, one row each, grouped by who has it (below).
+  - **Checks**: one line, *"✓ all 10 passed"* or *"✕ 1 failed · 9 of 10 passed"*, and the required ones that run.
   - **Merge**: what Merge waits for, while Merge is on.
-  - **Review**: the review's summary, the ticket's criteria (**› AC 3 of 3 met**), what the last push fixed, then
-    one line: **✓ Reviewed in 6 min · 6 steps** with the review's facts after it (*"at 4f1c2a0 · Opus · questions
-    until 14:41"*) and **What it did** at its right, which opens the review's steps and actions in a panel. What
-    starts the next review sits above that line.
+  - **Review**: one line, the criteria (*"AC 4 of 6 met · 1 partly · 1 missed"*), then the fold **The review:
+    summary, criteria, what it did**. Inside: the review's summary, each criterion, what the last push fixed, what
+    starts the next review, then **✓ Reviewed in 6 min · 6 steps** with the review's facts after it (*"at 4f1c2a0 ·
+    Opus · questions until 14:41"*) and **What it did** at its right, which opens the review's steps and actions in
+    a panel. While a review runs, its steps show here instead.
   - On a phone each name is a heading above its part.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
   first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
   session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
   buttons: a click on its row opens it.
-- Each finding starts with its severity (*critical* in red, *major* in amber, *minor* muted) and where
-  (*"critical · RetryTest.py :48"*, its path on hover, or *"description"*). Under it, what is wrong, then who is on
-  it. Then a blue **›** says
-  what it opens: *"The finding, its fix and 2 replies"*. Inside, the fix, then one row: who was told and when at
-  the left, muted; its mark and **Copy as prompt** at the right; then the thread. It stays open or folded as you
-  left it; one that waits for your call opens by itself.
+- **The open items.** The review's findings, your teammates' comments, the failing
+  checks and a conflict with main, one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a
+  check, a hollow red ◆ the conflict), its name (`f1`, `c14701`, `check`, `main`), the severity in a small word, its
+  title, where (*"Limits.java:25"*, *"description"*) and a caret.
+- The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
+  told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
+  calls, a failing check nobody has, the conflict). Red groups come first, then amber, then blue. A row whose time
+  differs from its group's says its own at its end (*"stuck 22 min"*).
+- The session told heads its group with how it got the PR and when it was told; behind a fold, the other sessions
+  on the ticket, which get nothing. Its name there is the session's menu when the sentence does not hold it.
+- A click on a row, or its caret, opens it under itself: the finding as it was, its severity and where, what is
+  wrong, who is on it, the fold with its fix, its mark and **Copy as prompt**, and the thread. It stays open or
+  folded as you left it; one that waits for your call opens by itself.
+- Settled items fold into one line that names each: **› 2 settled: f5 fixed, f6 not relevant**.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 - A PR of yours keeps one commit. With more, an amber line in **Branch** says so: *"2 commits: fold them into

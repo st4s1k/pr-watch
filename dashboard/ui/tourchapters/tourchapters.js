@@ -64,7 +64,7 @@ const TOUR = (() => {
   function mineSample() {                               // its Auto-fix and its sentence drawn here: the page draws only a PR of the status
     const pr = minePr(), card = fromHtml(mineCard(pr)), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
-    mineMove.mount(card, [pr]);
+    mineMove.mount(card, [pr]); mineGroups.mount(card, [pr]); mineGroups.bind(card);
     return card;
   }
   const mineBand = "#prs .band.mine", openCard = `${mineBand} > .minecard.open:not(.minecard.open ~ .minecard.open)`;   // the first opened: one card
@@ -163,11 +163,9 @@ const TOUR = (() => {
         example: opened},
       {at: ["waits", "branch", "open", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
         text: "Each part starts with its name: Waits, Branch, Open, Checks, Merge and Review.", example: opened},
-      {at: partOf("open"), title: "Open.", text: "Each open problem, where it is, and who is on it.", example: opened},
-      {at: partOf("checks"), title: "Checks.", text: "Its checks on GitHub. A check's name opens its page there.", example: opened},
-      {at: partOf("review"), title: "Review.", text: "The review's summary and criteria, then one line on how it went.",
-        example: opened},
-      {at: `${partOf("review")} .csdone`, title: "What it did.", text: "It opens the review's steps on the left, each step's actions on the right.",
+      {at: partOf("open"), title: "Open.", text: "Each open item, under who has it. Click a row to see all of it.", example: opened},
+      {at: partOf("checks"), title: "Checks.", text: "How its checks on GitHub went. A failed one is also an open item.", example: opened},
+      {at: partOf("review"), title: "Review.", text: "How the criteria went. The fold has the summary and what the review did.",
         example: opened},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session, else PR Watch's own, fixes this PR. Off by default.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only

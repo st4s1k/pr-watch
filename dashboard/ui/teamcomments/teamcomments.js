@@ -1,6 +1,7 @@
 // ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
-// (bin/teamcomments/: the check reads a PR of yours when it moved, one with something open every 10 min.) Under the
-// private review's findings, the group "From reviewers": per thread you did not open, its path:line (the thread on
+// (bin/teamcomments/: the check reads a PR of yours when it moved, one with something open every 10 min.) Each is a
+// row of the card's Open part (ui/mineopen/, threads()), opened to one(); the gallery shows them as the group "From
+// reviewers" (html()). Per thread you did not open, its path:line (the thread on
 // GitHub; a comment in the PR's conversation or a review's own text: "in the conversation", "in a review", its
 // comment on GitHub; GitHub cannot resolve one, so Done or Not relevant closes it here, and Post replies in the
 // conversation), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), then one
@@ -52,13 +53,16 @@ const teamUi = (() => {
   // a thread's comments as a finding's replies (threadUi): the last 3, older folded
   const comments = (pr, t, when) => threadUi.thread({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at,
     parts: [{kind: "text", text: c.text}]}))}}, t.id, when, keyOf(pr));
-  function html(pr, when, icon = "", view) {            // the group, under the private review's findings
-    if (!threads(pr).length) return "";
+  function one(pr, t, when, icon = "", view) {         // a comment: where and from whom, its comments, owner, menu, draft
     const key = keyOf(pr);
-    return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}">
+    return `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}">
       <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="${t.kind ? "This comment on GitHub" : "This thread on GitHub"}">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
         t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>${comments(pr, t, when)}${ownerUi.html(pr, t.label, view)}
-      <div class="fside">${dropdown.box(dropdown.pairs(MARKS), t.mark || "", `data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub"`, "mark")}<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`).join("")}</div>`;
+      <div class="fside">${dropdown.box(dropdown.pairs(MARKS), t.mark || "", `data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub"`, "mark")}<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`;
+  }
+  function html(pr, when, icon = "", view) {            // the group "From reviewers": every comment, for the gallery
+    return threads(pr).length ? `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${
+      threads(pr).map(t => one(pr, t, when, icon, view)).join("")}</div>` : "";
   }
 
   function prompted(pr) {                               // each thread as the page's Copy as prompt takes a finding (promptOf)
@@ -111,5 +115,5 @@ const teamUi = (() => {
     "your call": {list: [thread({said: {state: "your call", why: "it asks for a new table: the ticket does not say", reply: "", at: at("15", "10")}})]},
     "not changed, reply posted": {list: [thread({answered: true, said: {state: "not changed", why: "the retry already wraps it",
       reply: "The retry wraps this call already, so it stays.", at: at("15", "10"), posted: at("15", "20")}})]},
-  }}), {open, over, html, prompted, bind});
+  }}), {threads, open, over, one, prompted, bind});
 })();

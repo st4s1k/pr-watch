@@ -8,8 +8,7 @@ const pageShell = (() => {
   const power = () => html`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg>`;
 
   // the header, one row (look A, mockups/redesign-rows): the title, the status (ring or hand, the state, "next in …";
-  // shut down: a red dot and what is stopped), Check now and the interval, then at the right the Pulse link (a new
-  // window: ui/pulse/) and its buttons, Power last
+  // shut down: a red dot and what is stopped), Check now and the interval, then at the right its buttons, Power last
   const header = title => html`<header>
     <div class="titlebox"><h1 id="title">${title}</h1><span class="owner" id="owner"></span></div>
     <div class="chip grey" id="chip" title="">
@@ -20,8 +19,6 @@ const pageShell = (() => {
     </div>
     ${controls()}
     <div class="hright">
-      <a class="pulselink" id="pulseLink" href=${api.url("/") + "#pulse"} target="_blank"
-        title="The pulse page, live, for a second screen: what moved today, each repo's main and who waits longest">Pulse</a>
       <span id="needsYou"></span>
       <button class="updbtn" id="updBtn"></button>
       <button class="version" id="versionBtn"></button>

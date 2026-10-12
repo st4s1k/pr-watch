@@ -19,7 +19,7 @@ VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks a
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # each may use the ones before it
          "ui/tipplace/tipplace.js", "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js", "ui/bell/bell.js",
          "ui/thememenu/thememenu.js", "ui/themetiles/themetiles.js",
-         "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
+         "ui/cidot/cidot.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
          "ui/owner/owner.js", "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/cirunning/cirunning.js", "ui/merged/merged.js", "ui/mergedlist/mergedlist.js", "ui/rebase/rebase.js",
          "ui/mineswitches/mineswitches.js", "ui/mineflow/mineflow.js", "ui/mergeline/mergeline.js", "ui/onecommit/onecommit.js",
          "ui/whatsnew/whatsnew.js", "ui/duration/duration.js",
@@ -38,10 +38,9 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js",
-         "ui/instructions/instructions.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js",
-         "ui/pulse/pulse.js", "ui/pulse/pulsevisit.js")
+         "ui/instructions/instructions.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js")
 UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
-          "ui/themetiles/themetiles.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
+          "ui/themetiles/themetiles.css", "ui/cidot/cidot.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/shutdown/shutdown.css", "ui/fold/fold.css",
@@ -55,7 +54,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/instructions/instructions.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
-          "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/pulse/pulse.css", "ui/tourpick/tourpick.css")
+          "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
                        "ui/ticketmenu/ticketmenu.css", "ui/ticketcard/ticketcard.js",   # first, then a row's card
                        "ui/ticketmenu/ticketmenu.js", "ui/mytickets/mytickets.js")}   # and its ⋯ menu, the tab

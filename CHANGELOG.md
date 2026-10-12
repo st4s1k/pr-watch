@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A dot shows main's CI before each repo, and the pulse page is gone
+- **Added** A dot before each repo on the Repos list shows main's own checks. Dim green: they passed. Red with a
+  halo: one failed. Blue: they still run. A grey ring: not read yet, or main has no checks.
+- **Added** The dot's hover says what it means, such as "main red since 14:02 · build (ubuntu-latest) failed". A
+  click on a red dot opens the failing check. On a phone, a tap shows the words.
+- **Added** A notification says "trading: main went red", with the check and the time. Another says "trading: main
+  is green again", with how long it was red. Both follow the Notifications switch. None comes while checks run.
+- **Changed** The pulse page is gone, with the Pulse link in the header and its tour stop. Recent and the logs show
+  the rest of what it showed. PR Watch no longer writes `pulse.log`, and each check asks GitHub for less.
+
 ## v1.153.1 · 2026-10-12
 
 ### The review reads a fix your session sent as a diff

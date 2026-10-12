@@ -23,5 +23,22 @@ In the side column, under the Review queue.
   your own PRs. [More](../my-prs/README.md#auto-rebase).
 - On a repo's tab only that repo shows.
 
+## Main's CI
+
+The dot before each repo's name is main's own checks, on its newest commit:
+
+- **Dim green**: they passed.
+- **Red, with a halo**: one failed. Its hover says since when and which: *"main red since 14:02 · build
+  (ubuntu-latest) failed"*. A click opens the failing check's page.
+- **Blue**: they still run.
+- **A grey ring**: not read yet, or main has no checks.
+
+On a phone, a tap shows what the dot means, and a second tap on a red one opens its check. When a read of GitHub
+fails, the dot keeps its last colour and its words say when it was last read.
+
+Two notifications follow main, by the Notifications switch. *"trading: main went red"* says the check and the time.
+*"trading: main is green again"* says how long it was red. None come while checks run, for a grey dot, or when a run
+again fails again.
+
 Add, remove or rename repos, and add a whole team's repos at once with a team preset: ⚙ Settings →
 [Repos & rules](../../configuration/repos-and-rules/README.md).

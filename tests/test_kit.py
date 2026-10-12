@@ -157,10 +157,8 @@ class TheAppsHost(unittest.TestCase):
         self.assertEqual(sorted(prwatch.HOST.routes()), [
             ("GET", "/api/errors"), ("POST", "/api/errors/acknowledge"), ("POST", "/api/merged/branch"),
             ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"), ("POST", "/api/merged/remove"),
-            ("POST", "/api/pulse/visit"), ("POST", "/api/rules/check"), ("POST", "/api/teamcomments/mark"),
-            ("POST", "/api/teamcomments/post")],
-            "each feature's addresses: the errors feature's, Merged's, the pulse page's visit, the rules' check and "
-            "team comments'")
+            ("POST", "/api/rules/check"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post")],
+            "each feature's addresses: the errors feature's, Merged's, the rules' check and team comments'")
         self.assertEqual(prwatch.HOST.settings(), {
             "errors": {"still_failing_minutes": 30}, "auto_merge": {"on": False, "method": "squash"},
             "tickets": {"auto_plan": False, "auto_build": False, "auto_ready": False, "build_max_points": 3,

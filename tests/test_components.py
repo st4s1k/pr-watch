@@ -103,8 +103,7 @@ class Components(unittest.TestCase):
 
     def test_the_gallery_shows_every_state_of_every_component_in_every_theme(self):
         """The spec: a test renders the gallery in every theme and fails on a console error, a cut text or a
-        contrast below the limit. A component is not done without its states there. Only the gallery's own sections: the
-        Pulse component draws two of its own."""
+        contrast below the limit. A component is not done without its states there. Only the gallery's own sections."""
         page = self.page("/gallery", "document.querySelectorAll('.gstate').length > 0")
         shown = page.js("Object.fromEntries([...document.querySelectorAll('#gallery > section')]"
                         ".map(s => [s.dataset.part, [...s.querySelectorAll('.gstate')].map(f => f.dataset.state)]))")
@@ -329,12 +328,93 @@ class Components(unittest.TestCase):
         rows = page.js("repoList.slice([{name: 'a', url: 'u', prs: [{}, {}], asOf: '2026-10-03T12:00:00Z'},"
                        " {name: 'b', error: 'HTTP 502', stale: true, asOf: '2026-10-03T12:00:00Z', autoReview: false}],"
                        " null, iso => 'at ' + iso.slice(11, 16))")
-        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False, "allOn": True},
-                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True, "allOn": True}],
-                         "no Auto-rebase per repo: the switch next to My PRs is for every repo")
+        unread = {"tone": "grey", "head": "main not read yet", "line": "the next check reads it", "url": ""}
+        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False, "allOn": True,
+                                 "ci": unread},
+                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True, "allOn": True,
+                                 "ci": unread}],
+                         "no Auto-rebase per repo: the switch next to My PRs is for every repo; main not read yet: a grey ring")
         self.assertEqual(page.js("repoList.slice([{name: 'a'}, {name: 'b'}], 'b', String).map(r => r.name)"), ["b"])
         self.assertEqual(page.js("repoList.slice([{name: 'a'}], null, String, false).map(r => r.allOn)"), [False],
                          "Automatic review off for all repos: each row knows, to grey its switch")
+
+    def test_main_s_ci_is_a_dot_before_each_repo_with_its_words_and_a_red_one_opens_its_check(self):
+        """specs/main-ci-dot-accepted.png: dim green when main's checks passed, red with a halo when one failed, blue
+        while they run, a grey ring when not read yet or main has no checks (ui/cidot/). The hover says what the
+        colour means; a click on a red dot opens the failing check's page, on another dot nothing."""
+        page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate .cidot').length > 0")
+        page.js("window.opened = []; window.open = (...asked) => { opened.push(asked); }; 0")
+        self.assertTrue(page.js("matchMedia('(hover: hover)').matches"), "a mouse: a click opens a red dot's check")
+        when = "iso => 'at ' + iso.slice(11, 16)"
+        page_url = "https://github.com/acme/api/actions/runs/7"
+        red = (f"{{state: 'red', redSince: '2026-10-12T14:02:00Z', failing: [{{name: 'build (ubuntu-latest)', url: '{page_url}',"
+               " at: '2026-10-12T14:02:00Z'}, {name: 'lint', url: 'x'}], readAt: '2026-10-12T14:30:00Z'}")
+        words = {
+            "green": ("{state: 'green'}", {"tone": "green", "head": "main green", "line": "its checks passed", "url": ""}),
+            "red": (red, {"tone": "red", "head": "main red since at 14:02",
+                          "line": "build (ubuntu-latest) failed · click the dot for its page",
+                          "url": page_url}),
+            "running": ("{state: 'running', running: 2}", {"tone": "run", "head": "main running", "line": "its checks still run", "url": ""}),
+            "no checks": ("{state: 'none'}", {"tone": "grey", "head": "no checks on main", "line": "its newest commit has none", "url": ""}),
+            "never read": ("null", {"tone": "grey", "head": "main not read yet", "line": "the next check reads it", "url": ""}),
+            "a state it does not know": ("{state: 'queued'}", {"tone": "grey", "head": "main not read yet",
+                                                              "line": "the next check reads it", "url": ""}),
+            "a read that failed": ("{state: 'green', error: 'HTTP 502', readAt: '2026-10-12T14:30:00Z'}",
+                                   {"tone": "green", "head": "main green", "line": "its checks passed · as of at 14:30", "url": ""}),
+            "never read, its read failed": ("{state: 'unknown', error: 'HTTP 502', readAt: null}",
+                                            {"tone": "grey", "head": "main not read yet",
+                                             "line": "the next check reads it · its read failed", "url": ""}),
+            "red with no check named": ("{state: 'red', failing: []}", {"tone": "red", "head": "main red", "line": "a check failed", "url": ""}),
+        }
+        for name, (ci, said) in words.items():
+            with self.subTest(name):
+                self.assertEqual(page.js(f"ciDot.of({ci}, {when})"), said)
+        state = ".gstate[data-state=\"main's CI\"]"
+        self.assertEqual(page.js(f"[...document.querySelectorAll({json.dumps(state + ' .repo-line')})].map(r =>"
+                                 " [r.firstElementChild.className, r.querySelector('.name').textContent])"),
+                         [["cidot green", "orders"], ["cidot red", "trading"], ["cidot run", "billing"], ["cidot grey", "platform"],
+                          ["cidot grey", "payments"]], "the dot first in each row, before the name")
+        tip = f"(t => t && [t.className, t.querySelector('b').textContent, t.querySelector('span').textContent])(document.querySelector({json.dumps(state + ' .citip')}))"
+        self.assertIsNone(page.js(tip), "no words until the hover")
+        page.hover(state + " .cidot.red")
+        self.assertEqual(page.js(tip), ["citip red", "main red since 14:02", "build (ubuntu-latest) failed · click the dot for its page"])
+        page.hover(state + " .cidot.green")
+        self.assertEqual(page.js(tip)[1], "main green", "only the dot under the mouse says its words")
+        page.click(state + " .cidot.green")
+        self.assertEqual(page.js("opened"), [], "a dot that is not red opens nothing")
+        page.click(state + " .cidot.red")
+        self.assertEqual(page.js("opened"), [["https://github.com/acme/api/actions/runs/1", "_blank", "noopener"]])
+        self.assertEqual(page.errors(), [])
+
+    def test_on_a_phone_a_tap_shows_the_dot_s_words_and_a_second_tap_on_a_red_one_opens_its_check(self):
+        """A phone has no hover (ui/cidot/): a tap shows a dot's words, a second tap on a red dot opens the failing
+        check's page, a tap on another dot shows only its own words, a tap elsewhere hides them. Real taps: a phone
+        sends mouseenter and focus before the click, which must not count as the first tap."""
+        page = browser.Browser(self.box, width=390, height=900)
+        self.addCleanup(page.close)
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.call("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 1})
+        page.open(f"{self.base}/gallery?only=cidot&t={self.token}")
+        page.wait("document.querySelectorAll('.gstate .cidot').length > 0")
+        self.assertTrue(page.js("matchMedia('(hover: none)').matches"))
+        page.js("window.opened = []; window.open = (...asked) => { opened.push(asked); }; 0")
+        state = '.gstate[data-state="each colour"]'
+
+        words = (f"[...document.querySelectorAll({json.dumps(state + ' .citip')})].map(t =>"
+                 " t.querySelector('b').textContent + ': ' + t.querySelector('span').textContent)")
+        page.tap(state + " .cidot.red")
+        page.wait(f"{words}.length === 1")
+        self.assertEqual(page.js(words), ["main red since 14:02: build (ubuntu-latest) failed · tap the dot again for its page"])
+        self.assertEqual(page.js("opened"), [], "the first tap only shows the words")
+        page.tap(state + " .cidot.red")
+        page.wait("opened.length === 1")
+        self.assertEqual(page.js("opened"), [["https://github.com/acme/api/actions/runs/1", "_blank", "noopener"]])
+        page.tap(state + " .cidot.green")
+        page.wait(f"{words}.join() === 'main green: its checks passed'")
+        page.tap(state + " .count")
+        page.wait(f"{words}.length === 0")
+        self.assertEqual(len(page.js("opened")), 1, "a dot that is not red opens nothing")
+        self.assertEqual(page.errors(), [])
 
     def test_a_row_s_mark_and_reviewing_now_s_bar(self):
         """Look A (mockups/redesign-rows): a row's mark by whose move it is (ui/prrow/), from a table: amber for you,

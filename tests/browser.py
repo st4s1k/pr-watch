@@ -264,6 +264,15 @@ class Browser:
                        f"(e.getBoundingClientRect())))(document.querySelector({json.dumps(selector)}))")
         self.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
 
+    def tap(self, selector):
+        """A real tap of a finger on the middle of what `selector` names, scrolled into view first: touch emulation on
+        (Emulation.setTouchEmulationEnabled) turns it into the phone's events and its click."""
+        self.wait(f"!!document.querySelector({json.dumps(selector)})")
+        x, y = self.js(f"(e => (e.scrollIntoView({{block: 'center'}}), (r => [r.left + r.width / 2, r.top + r.height / 2])"
+                       f"(e.getBoundingClientRect())))(document.querySelector({json.dumps(selector)}))")
+        for kind, points in (("touchStart", [{"x": x, "y": y}]), ("touchEnd", [])):
+            self.call("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
     def click(self, selector):
         """A click where a person can click: a hidden element (Settings' Save before a change) fails the test."""
         self.wait(f"!!document.querySelector({json.dumps(selector)})")

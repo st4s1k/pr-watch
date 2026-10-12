@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ocean Breeze shows a white focus ring on every control in its blue header
+- **Fixed** In Ocean Breeze, some focus rings were as blue as the header, so you could not see them. These were Check now, the check picker, the bell, Needs you and the owner line's link. They are now white, as on the other buttons.
+- **Fixed** `test_pages.Pages.test_ocean_stays_light_on_a_dark_mac_with_a_blue_header` failed since `v1.151.2`. The Pulse link it caught went with the Pulse page. It now checks each new ring, and reads a PR row's white from its list, as rows have no fill of their own.
+
 ## v1.165.6 · 2026-10-12
 
 ### My PRs' opened card lists the open items by who has them

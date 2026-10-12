@@ -6151,10 +6151,15 @@ class Pages(unittest.TestCase):
                 " state.update = Object.assign({}, state.update, {version: 'v1.4.2', release: 'v1.4.2',"
                 " localShort: 'abc1234', localDate: new Date().toISOString(), newVersion: 'v1.5.0', behind: 3,"
                 " autoUpdate: true}); plain(); }; renderVersion(); })()")
+        page.js("(() => { const plain = needsYouUi.draw; needsYouUi.draw = (el, props) => plain(el, Object.assign({},"   # Needs you shows
+                " props, {prs: [{repo: 'api', number: 199, calls: [{key: 'call:f2'}]}]})); renderHeader(); })()")
         texts, rings = self.band_is_readable(page)
         self.assertLessEqual({"title", "owner"}, texts)   # the version is a pill and a dot (checked on its own below)
-        self.assertLessEqual({"everyBtn", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "gearBtn"}, rings)
-        self.assertEqual(page.js(style.format("'.card:not(.me)'")), ["rgb(255, 255, 255)", "rgb(11, 37, 64)"])
+        self.assertLessEqual({"runBtn", "everyBtn", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "bellBtn", "gearBtn",
+                              "Needs you · 1"}, rings)
+        card = "document.querySelector('.card:not(.me)')"   # a row on its band (look A): the band's white, navy text
+        self.assertEqual(page.js(f"[{self.SURFACE}({card}), getComputedStyle({card}).color]"),
+                         ["rgb(255, 255, 255)", "rgb(11, 37, 64)"])
         page.click("#themeBtn")                           # the menu inside the band stays a white panel, navy text
         self.assertEqual(page.js(style.format("'#themeMenu'"))[0], "rgb(255, 255, 255)")
         self.assertEqual(page.js(style.format("'#themeMenu b'"))[1], "rgb(11, 37, 64)")
@@ -6168,13 +6173,18 @@ class Pages(unittest.TestCase):
             page.js(f"applyTheme('{theme}')")
             with self.subTest(theme=theme):
                 self.assertEqual(page.js("getComputedStyle(document.querySelector('header')).borderImageSource"), "none")
+        owner = self.page(f"{self.url}&theme=ocean")      # the owner line as a link: its ring on the band, white too
+        owner.dark(True)
+        owner.js("(() => { const plain = bgLine.line; bgLine.line = (bg, v) => plain(Object.assign({}, bg, {active: true,"
+                 " failing: {why: 'not logged in', since: new Date().toISOString()}}), v); renderHeader(); })()")
+        self.assertIn("Background reviews not starting", self.band_is_readable(owner)[1])
         setup = self.page(f"{self.base}/setup?t={self.token}&theme=ocean",
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         self.assertIn("linear-gradient", setup.js("getComputedStyle(document.querySelector('header')).borderImageSource"))
         self.band_reaches_the_window_edges(setup)
         self.assertEqual(setup.js("getComputedStyle(document.querySelector('header h1')).color"), "rgb(255, 255, 255)")
         self.assertEqual(self.band_is_readable(setup), ({"H1"}, {"cancel"}))
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors() + owner.errors() + setup.errors(), [])
 
     def whites(self, page):
         """What is brighter than Steampunk's text (#e6ecef, its lightest colour) on the page: the text colour or

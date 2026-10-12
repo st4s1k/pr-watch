@@ -9,6 +9,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import reviewbody  # noqa: E402
 from rebase import rangediff, words  # noqa: E402
 
 RESULT = {"base": "main", "main": "1a2b3c4d5e", "after": "#72 merged", "newHead": "9f8e7d6c5b", "head": "1234567890",
@@ -83,6 +84,17 @@ class Comment(unittest.TestCase):
                 self.assertNotIn("\n\n", text, "no line set apart for a footer")
                 self.assertTrue(text.startswith("Rebased on main 1a2b3c4"))
         self.assertEqual(words.body(dict(RESULT, check=None), "").count("\n"), 1, "no check ran: no line")
+
+    def test_each_comment_reads_as_pr_watchs_own_and_answers_no_teammate(self):
+        """Item: "A teammate's comment in your PR's conversation … shows under From reviewers": a comment of yours
+        after it answers it, but not this one (core/reviewbody.py is_own(), bin/teamcomments/conversation.py)."""
+        moved = dict(RESULT, after=None, parent={"kind": "moved", "number": 73, "base": "main", "on": "20b8045aaa"})
+        merged = dict(RESULT, after=None, parent={"kind": "merged", "number": 152})
+        for result in (RESULT, dict(RESULT, after=None), moved, dict(moved, parent=dict(moved["parent"], on=None)),
+                       merged):
+            with self.subTest(body=words.body(result, "")):
+                self.assertTrue(reviewbody.is_own(words.body(result, "mvn -q verify")))
+        self.assertFalse(reviewbody.is_own("Rebased on main as you asked: the save is in the transaction now."))
 
     def test_changed_patches_name_their_files(self):
         self.assertEqual(words.changes(dict(RESULT, patches=False, changedFiles=["src/a.py", "b.py"])),

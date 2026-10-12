@@ -1465,6 +1465,41 @@ class Components(unittest.TestCase):
         self.assertIsNone(page.js(f"setMine({json.dumps(dict(team, commits=None))}), {line}"), "not read yet: no line")
         self.assertEqual(page.errors(), [])
 
+    def test_a_comment_in_the_conversation_says_where_it_is_counts_and_your_reply_answers_it(self):
+        """Item: "A teammate's comment in your PR's conversation, and a review's own text, show under From reviewers
+        like a line comment": "in the conversation" or "in a review" where a line comment has path:line, its link
+        opening the comment on GitHub; counted with the others; your reply after it: "answered, waits for lena"."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        pull = "https://github.com/acme/api/pull/1"
+        said = lambda n, by, mine=False: {"id": n, "by": by, "at": "2026-10-07T14:05:00Z", "text": f"Comment {n}.",  # noqa: E731
+                                          "url": f"{pull}#issuecomment-{n}", "mine": mine}
+        base = {"path": None, "line": None, "outdated": False, "by": "lena", "mark": None, "resolved": False,
+                "answered": False}
+        talk = dict(base, id="IC_7", label="c7", kind="conversation", url=f"{pull}#issuecomment-7",
+                    comments=[said(7, "lena")])
+        reviewed = dict(base, id="PRR_8", label="c8", kind="review", url=f"{pull}#pullrequestreview-8", by="sam",
+                        comments=[said(8, "sam")])
+        answered = dict(talk, id="IC_9", label="c9", url=f"{pull}#issuecomment-9", answered=True,
+                        comments=[said(9, "lena"), said(10, "me", True)])
+        page.js("""window.setMine = more => { const one = state.myPrs[0];
+            state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, commits: 1,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; 0""")
+        team = {"fromReviewers": {"threads": [talk, reviewed, answered], "changesRequested": []}}
+        rows = ("[...document.querySelectorAll('.minecard .findings.fromreviewers .finding')].map(f =>"
+                " [f.querySelector('.fline').textContent, f.querySelector('.fline').getAttribute('href'),"
+                " f.querySelector('.fline').title, (f.querySelector('.tanswered') || {}).textContent || null])")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {rows}"), [
+            ["in the conversation", f"{pull}#issuecomment-7", "This comment on GitHub", None],
+            ["in a review", f"{pull}#pullrequestreview-8", "This comment on GitHub", None],
+            ["in the conversation", f"{pull}#issuecomment-9", "This comment on GitHub", "answered, waits for lena"]])
+        self.assertEqual(page.js("mineState(state.myPrs[0]).word"), "2 findings", "the answered one is not counted")
+        self.assertTrue(page.js("teamUi.prompted(state.myPrs[0])[0].problem").startswith(
+            f"A teammate's comment in the conversation, from lena on GitHub ({pull}#issuecomment-7):"))
+        self.assertEqual(page.errors(), [])
+
     def test_a_pr_of_yours_is_a_row_and_each_finding_one_line_with_its_fold(self):
         """Item: "One look across the app", part 3 (mockups/redesign-rows; the opened row: mockups/card-structure; the
         maintainer, 2026-10-08, on a card: "invisible spoilers, a lot of information, no structure"). A PR of yours is

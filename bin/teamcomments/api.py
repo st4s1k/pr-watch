@@ -1,10 +1,10 @@
-"""The teammates' comments feature: a teammate's open review thread on a PR of yours shows on its My PRs card as a
-finding, "from <login>", and a change request turns the card amber (README.md beside it: what it takes, what it
-gives, the files it owns). register(host) plugs it in; the dashboard calls card() for each card, the carry take() for
-what your session is told with the PR's Auto-fix on (bin/teamcarry.py), Auto-fix's own session pending() and retell()
-(bin/takeover.py), your session's command say() (bin/commentreport.py), Auto-push and the calls flow() and calls()
-(bin/pushready.py, bin/needsyou.py), the push seen pushed(), replies() and unanswered() (bin/pushseen.py), and your
-session's post-replies reply() (bin/postreplies.py)."""
+"""The teammates' comments feature: a teammate's open review thread on a PR of yours, a comment of theirs in its
+conversation and a review's own text, shows on its My PRs card as a finding, "from <login>", and a change request
+turns the card amber (README.md beside it: what it takes, what it gives, the files it owns). register(host) plugs it
+in; the dashboard calls card() for each card, the carry take() for what your session is told with the PR's Auto-fix
+on (bin/teamcarry.py), Auto-fix's own session pending() and retell() (bin/takeover.py), your session's command say()
+(bin/commentreport.py), Auto-push and the calls flow() and calls() (bin/pushready.py, bin/needsyou.py), the push seen
+pushed(), replies() and unanswered() (bin/pushseen.py), and your session's post-replies reply() (bin/postreplies.py)."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -13,6 +13,7 @@ from teamcomments import cards, fresh, marks, post, read, routes, said, settled,
 FOLDER, MARK, MARKS, POST = read.FOLDER, routes.MARK, marks.MARKS, routes.POST
 STATES, FIXED, CALL, UNCHANGED = said.STATES, said.FIXED, said.CALL, said.UNCHANGED   # your session's word
 label, place, named = read.label, read.place, read.named   # a thread's short name, its place, the thread a name names
+where_is = read.where_is                               # its place after a name: "at src/db.py:42", "in a review"
 labels = read.labels                                   # (a PR's record as read) -> its labels, as commands list them
 unresolved = read.unresolved                           # GitHub has the thread open
 newest = read.newest                                   # its newest teammate's comment: what a word has seen
@@ -32,7 +33,7 @@ unasked, asked = settled.unasked, said.asked           # the fixes the review wa
 def after_check(host, config, state_dir, at):
     """The check's turn: your PRs that moved read again, the marks, words and told comments of what is gone dropped, a
     post that timed out settled by the read. Never raises."""
-    read.refresh(host, config, state_dir, at)
+    read.refresh(host, config, state_dir, at, said.unsure(state_dir))   # a post that may have landed: read now
     try:
         now = read.read(state_dir)
         marks.prune(state_dir, now)

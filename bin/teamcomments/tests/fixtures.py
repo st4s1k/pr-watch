@@ -16,6 +16,7 @@ REPOS = [{"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}]
 READ = ("api", "graphql")
 FRESH = READ + ("-f", "query=" + fresh.QUERY)          # one thread read again just before a post
 WRITE = READ + ("-f", "query=" + post.REPLY)           # a post
+TALK = ("api", "-X", "POST", "repos/acme/api/issues/12/comments")   # a post in the PR's conversation
 
 
 def said(number, by, text):
@@ -28,9 +29,27 @@ def thread(id_, *comments, resolved=False, outdated=False, path="src/db.py", lin
             "originalLine": line, "comments": {"nodes": list(comments)}}
 
 
-def pr(*threads, reviews=()):
+def talk(number, by, text, at="2026-10-07T14:05:00Z", kind="User"):
+    """A comment in the PR's conversation (GitHub's issue comment), as the read gives it."""
+    return {"id": f"IC_{number}", "databaseId": number, "createdAt": at, "body": text,
+            "url": f"https://github.com/acme/api/pull/12#issuecomment-{number}",
+            "author": {"login": by, "__typename": kind}}
+
+
+def review(number, by, state, text, at="2026-10-07T14:06:00Z"):
+    """A review with its own text, as the read gives it."""
+    return {"id": f"PRR_{number}", "databaseId": number, "state": state, "body": text, "submittedAt": at,
+            "createdAt": at, "url": f"https://github.com/acme/api/pull/12#pullrequestreview-{number}",
+            "author": {"login": by, "__typename": "User"}}
+
+
+def pr(*threads, reviews=(), comments=()):
+    """GitHub's answer to the read of PR #12: its review threads, its reviews ((login, state) or review()) and the
+    comments in its conversation (talk())."""
     return {"data": {"repository": {"pullRequest": {
-        "reviews": {"nodes": [{"state": state, "author": {"login": by}} for by, state in reviews]},
+        "reviews": {"nodes": [one if isinstance(one, dict) else {"state": one[1], "author": {"login": one[0]}}
+                              for one in reviews]},
+        "comments": {"nodes": list(comments)},
         "reviewThreads": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": list(threads)}}}}}
 
 
@@ -38,6 +57,14 @@ def on_github(kit, *threads):
     """GitHub's answer to the read of one thread just before a post (fresh.py), for each of these threads."""
     for one in threads:
         kit.github.answers[FRESH + ("-f", f"thread={one['id']}")] = {"data": {"node": one}}
+
+
+def no_line_on_github(kit, said_now, *conversation):
+    """GitHub's answer to the read of one comment in the conversation (talk()) or one review (review()) just before a
+    post (fresh.py), with the PR's conversation now."""
+    kind = "PullRequestReview" if "state" in said_now else "IssueComment"
+    node = dict(said_now, __typename=kind, **{fresh.ON[kind]: {"comments": {"nodes": list(conversation)}}})
+    kit.github.answers[FRESH + ("-f", f"thread={said_now['id']}")] = {"data": {"node": node}}
 
 
 class Fixture:

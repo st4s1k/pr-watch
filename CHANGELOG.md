@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.152.1 · 2026-10-12
 
 ### Session lists show only live sessions, and two of one name show their folder
 - **Fixed** A closed terminal tab's session no longer shows on a card as "on this ticket too", or in the session menu.

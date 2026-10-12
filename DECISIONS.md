@@ -545,13 +545,16 @@ shipped is in `CHANGELOG.md`.
   longer true), and raises a new finding outside the changed lines only for a real defect (wrong behaviour, data
   loss, a race, security); one marked Done or Not relevant is never raised again. The card says "recheck since
   3b57126". The first review stays a full one, and a full review comes back with Review now (Go first only moves a
-  pass ahead), by itself when 40 % or more of the PR's lines changed since its last full review (GitHub's compare,
-  measured when the head only added commits; a rebase is not measured), and with a merge commit since the last
-  review (it can hold any edit and range-diff skips it, as for others' PRs).
+  pass ahead), by itself when 40 % or more of the PR's lines changed since its last full review (GitHub's compare
+  when the head only added commits; after a rebase or a rewrite, the changed lines that differ between the PR's diff
+  then and now), and with a merge commit since the last review (it can hold any edit and range-diff skips it, as for
+  others' PRs). The range-diff of a rewrite pairs each commit with its old self (`--creation-factor=100`).
   Why: the maintainer: "how come in github it is easy to reach the nothing outstanding stage from the pr watch, but
   for my prs after I fix something it always finds something else to fix" (one PR went 2 → 3 → 2 → 0 → 2 new → 0 →
   2 new); and "I wonder if recheck rule is too limiting, hiding issues": the recheck reads the code around the change
-  too, and a real defect is raised wherever it is.
+  too, and a real defect is raised wherever it is. Then (2026-10-12, a bug): a rewrite was not measured, so trading
+  PR 198's one commit went from +353 -299 to +41 -1200 and stayed a recheck, and git's default range-diff paired
+  nothing, so the pass saw no patch diff.
 - **Each finding's thread is pr-watch's: your session answers with one command, the review the same way, and the card
   shows it under the finding.** Channels retired (2026-10-06). The Claude session on the PR's branch answers a
   finding with `pr-watch-ctl.sh reply <repo> <pr> <id>[,<id>…]|all "<text>"` (bin/threadreply.py), named in every

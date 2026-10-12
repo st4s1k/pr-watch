@@ -25,6 +25,7 @@ clone_holding = clone.holding                          # pr-watch's clone with t
 # a rebase compared: git range-diff on a PR's patches, a merge commit in a range, where a line moved, and whether a
 # push of yours only rebased a PR (its private review moves then: bin/selfcarry.py)
 range_diff, holds_merges, line_map = rangediff.compare, rangediff.merges, linemap.line_map
+RANGE_PAIRED = rangediff.PAIRED                        # range-diff's flag: a rewritten commit paired with its old self
 same_patches = samepatches.same_patches
 # the conflict check: its look at the watcher's check, a PR's record, your card's part; the pass's two steps, its file
 look_conflicts, conflict_of, conflict_card = conflicts.look, conflictrecord.of, conflictrecord.card

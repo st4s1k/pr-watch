@@ -101,7 +101,8 @@ Layout:
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
-  ends at the card's bottom and what lies below takes its own clicks: hooks/ui/scrolled.ts); a click in Queue, Bugs,
+  ends at the card's bottom and what lies below takes its own clicks: hooks/ui/scrolled.ts; a scroll alone keeps the
+  board as last laid out and only cuts a new window from it: hooks/laid.ts); a click in Queue, Bugs,
   the dev tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
@@ -133,7 +134,8 @@ Layout:
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
   given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
-  `hooks/dropdownio.ts` what opens and shuts a dropdown, `hooks/components/` one TSX component per part of the board,
+  `hooks/dropdownio.ts` what opens and shuts a dropdown, `hooks/laid.ts` the board as last laid out, kept while only
+  the scroll changes, `hooks/components/` one TSX component per part of the board,
   `hooks/ui/` the pieces they share (Line, Card, the hit layers, the dropdown), `hooks/model.ts` the read as a type, `hooks/statefiles.ts` the runner's state files as it writes them
   (shared with the runner's TypeScript, `runner/ts/`); `hooks/reader/` the read itself, a file per part (the runners'
   lines, their processes and builds, the item in flight, the lists, releases, usage, sessions and their cost, the

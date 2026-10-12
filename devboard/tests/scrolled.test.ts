@@ -2,10 +2,10 @@
 // block's bottom and what lies below takes its own clicks (scrolled.ts); unscrolled, nothing changes.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { asNode, inFlow, place, type Node } from '../hooks/layout.ts'
+import { asNode, height, inFlow, place, type Node } from '../hooks/layout.ts'
 import { layerTop, scrolled } from '../hooks/ui/scrolled.ts'
 import { RUNNING } from './fixtures.ts'
-import { board, must, opened, pane, stubs } from './kit.tsx'
+import { board, findAll, must, opened, scrollTo, stubs } from './kit.tsx'
 
 const layer = (key: string): Node => ({ type: 'Box', props: { key: 'hl-' + key, position: 'absolute', top: 0 } })
 const lines = (key: string, n: number) => Array.from({ length: n }, (_, i): Node => ({ type: 'Text', props: { key: key + i }, children: ['x'] }))
@@ -45,13 +45,26 @@ test('on the board: a card scrolled partly away, its layers from its first row i
 test('the pane draws them for its own scroll, the room above the board counted', async ($, on) => {
   stubs(on, [RUNNING])
   const ui = await opened($, 140)
-  const scroll = (offset: number) => ui.redraw({ ...pane(140).props, scroll: { offset, bodyRows: 30 } } as never)
   const top = async (key: string) => (await ui.find({ key: 'hl-' + key }))?.props.top
   expect([await top('bg-root'), await top('flight')]).toEqual([0, 0])
   const drawnBoard = inFlow(must(asNode(await ui.drawn()), 'pad'))[0]!
   const offset = 1 + place(drawnBoard, 136, 'w-flight')!.top + 2               // the line above the board, 2 of In flight
-  await scroll(offset)
+  await scrollTo(ui, offset)
   expect([await top('bg-root'), await top('bg-board'), await top('flight')]).toEqual([offset, offset - 1, 2])
-  await scroll(0)
+  await scrollTo(ui, 0)
   expect([await top('bg-root'), await top('flight')]).toEqual([0, 0])
+})
+
+test('at every offset, back and forth, each layer starts where it does on the board laid out afresh', async ($, on) => {
+  stubs(on, [RUNNING])
+  const ui = await opened($, 140)
+  const layers = (n: Node) => findAll(n, 'Box').filter((b) => String(b.props?.key).startsWith('hl-')).map((b) => [b.props?.key, b.props?.top])
+  const drawnBoard = inFlow(must(asNode(await ui.drawn()), 'pad'))[0]!
+  const rows = height(drawnBoard) + 2
+  for (const offset of [...Array.from({ length: 40 }, (_, i) => i), 33, 2, 39, 0]) {
+    await scrollTo(ui, offset)
+    const pad = must(asNode(await ui.drawn()), 'pad')
+    expect([offset, layers(inFlow(pad)[0]!)]).toEqual([offset, layers(scrolled(drawnBoard, offset - 1))])
+    expect([offset, topOf(asNode(await ui.drawn()), 'bg-root')]).toEqual([offset, layerTop(offset, 0, rows)])
+  }
 })

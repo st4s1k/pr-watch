@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of which config the app's copy reads
+- **Fixed** Nothing changes for you, only a test. `test_the_config_is_the_one_the_started_copy_reads` failed since
+  `v1.146.5`. It linked a pretend app to this code, so Python loaded the code from the real folder. The test then
+  read the wrong config. It now copies the code into the pretend app.
+
 ## v1.161.5 · 2026-10-12
 
 ### A ticket's card shows its coloured words darker in the light themes

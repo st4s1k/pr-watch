@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.152.0 · 2026-10-12
 
 ### The Everyone rule keeps to one line in a narrow Settings window
 - **Changed** In Settings › Repos & rules, the Everyone rule now keeps to one line in a narrow window. Below about

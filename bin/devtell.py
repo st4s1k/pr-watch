@@ -13,7 +13,8 @@ a press, until you pick it again), owed: a line owed to it ("stop"), findings: t
 refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go
 (bin/answers.py, bin/claims.py): nothing more goes to them}}. A message sent that its session's log did not take
 within DELIVERY s is "not delivered" (settle()). Every message says how to claim the PR and how to answer: ack,
-not-mine or a reply. The card's telling line and its presses: bin/tellcard.py.
+not-mine or a reply; and how to mark the story as waiting for someone outside GitHub: wait and unwait
+(bin/waitmark.py). The card's telling line and its presses: bin/tellcard.py.
 """
 import json
 import os
@@ -49,7 +50,9 @@ PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking i
             "PR: PR Watch asks the person where it goes and tells you nothing more about it) or a reply. No answer: "
             "one reminder at 10 minutes, and at 20 the card turns red. With the PR's Auto-fix on, PR Watch's own "
             "session takes the PR from a session of the person's at 10 minutes instead. {claim} makes this PR yours, "
-            "so PR Watch tells you and only you; {unclaim} lets it go.")
+            "so PR Watch tells you and only you; {unclaim} lets it go. When the work waits for an answer from someone "
+            "outside GitHub (on Slack, in Jira), {wait} \"<who>\" \"<what>\" [--link <url>] marks every PR of the "
+            "story: Merge holds them until {unwait}.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
@@ -172,7 +175,8 @@ def answer(repo_name, number):
 
 def protocol(repo_name, number):
     return PROTOCOL.format(ack=ctl("ack", repo_name, number), not_mine=ctl("not-mine", repo_name, number),
-                           claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number))
+                           claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number),
+                           wait=ctl("wait", repo_name, number), unwait=ctl("unwait", repo_name, number))
 
 
 def opening(sentence, intro):

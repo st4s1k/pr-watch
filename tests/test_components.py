@@ -603,6 +603,7 @@ class Components(unittest.TestCase):
         page.js("""window.setMine = () => { const one = state.myPrs[0];
             state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
               startsByItself: false, conflict: null, rebase: null, follows: null, autoFix: {on: false},
+              wait: {ticket: 'api#' + one.number, mark: null},   // its story known: Waits for someone… in ⋯
               past: {session: 's-1', head: 'abc1234', at: '2026-10-07T10:00:00Z', ended: 'session ended: nothing to answer'},
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py',
                 line: 1, problem: 'The retry never stops.', fix: 'for attempt in range(3):'}]}})];
@@ -625,7 +626,8 @@ class Components(unittest.TestCase):
                                  f" [...b.querySelectorAll('.cbmenu button')].map(e => [e.textContent, e.getAttribute('role')]),"
                                  f" b.querySelector('.cbmenu').hidden, b.querySelector('[data-cardmenu]').title])({bar})"),
                          [True, ["Review now", "Copy all as prompt"], "cbmore",
-                          [["Reopen terminal", "menuitem"], ["Export", "menuitem"]], True, "More: Reopen terminal, Export"],
+                          [["Reopen terminal", "menuitem"], ["Export", "menuitem"], ["Waits for someone…", "menuitem"]], True,
+                          "More: Reopen terminal, Export, Waits for someone…"],
                          "Auto-fix left; Review now, Copy all as prompt, then ⋯ right, its menu folded")
         more, menu = f"{bar}.querySelector('[data-cardmenu]')", f"{bar}.querySelector('.cbmenu')"
         tall = page.js(f"{card}.getBoundingClientRect().height")
@@ -652,6 +654,8 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"[{menu}.hidden, {focused}]"), [False, "Reopen terminal"], "↓ on ⋯ opens it on its first item")
         key("document.activeElement", "ArrowDown")
         self.assertEqual(page.js(focused), "Export", "the arrows move in it")
+        key("document.activeElement", "ArrowDown")
+        self.assertEqual(page.js(focused), "Waits for someone…")
         key("document.activeElement", "ArrowDown")
         self.assertEqual(page.js(focused), "Reopen terminal", "and go round")
         key("document.activeElement", "Escape")
@@ -1582,6 +1586,62 @@ class Components(unittest.TestCase):
                                     "https://github.com/acme/api/actions/runs/4", "checks"]], 0, False, "mergeline ml-waits",
                                   f"waits for test (running since {at})"],
                          "one line in the Checks part, the required one only, its name its Details on GitHub; Merge's line names it")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_story_that_waits_for_someone_is_amber_on_its_card_and_clear_or_the_form_change_it(self):
+        """Item: "A story can wait for someone: your session or the card sets "Waits for Lena: …", every PR of the
+        story turns amber, and Merge holds." The card's "wait" (bin/waitmark.py) with a mark: the row amber "Waits for
+        Lena", what for and its link's name under it; opened, its sentence first, the Waits part first with Clear (on
+        the phone too), Merge's line held in amber; the panel's word. No mark: the card as before, and its ⋯ menu's
+        Waits for someone… (the Mac only) opens a small form whose Set waits for who and what, then sets it."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; window.posted = []; api.post = async (path, body) => (posted.push([path, body]),"
+                " {ok: true, message: 'done'}); 0")
+        repo, number, head = page.js("[state.myPrs[0].repo, state.myPrs[0].number, state.myPrs[0].head]")
+        mark = {"who": "Lena", "what": "which markets count as void?", "link": "https://acme.slack.com/archives/C1/p1",
+                "linkName": "Slack", "by": "API-12", "at": "2026-10-12T14:02:00Z", "ticket": "API-3937"}
+        base = {"current": True, "calls": [], "thread": None, "reviewDecision": "APPROVED", "draft": False, "behindMain": None,
+                "queued": None, "background": None, "conflict": None, "startsByItself": False, "rebase": None,
+                "fromReviewers": None, "ci": {"state": "green", "passed": 9, "failing": [], "runningChecks": []},
+                "review": {"head": head, "reviewedAt": "2026-10-12T13:00:00Z", "findings": []}}
+        pr = lambda more: f"Object.assign({{}}, state.myPrs[0], {json.dumps(base)}, {json.dumps(more)})"  # noqa: E731
+        held = {"wait": {"ticket": "API-3937", "mark": mark}, "merge": {"kind": "held", "text": "held: waits for Lena"}}
+        page.js(f"state.myPrs = [{pr(held)}]; tab = MINE_TAB; renderPrs(); 0")
+        row = page.js("(c => [c.classList.contains('s-amber'), c.querySelector('.why').textContent, c.querySelector('.mwhen').textContent,"
+                      " c.querySelector('.mwhen a').href])(document.querySelector('.minecard'))")
+        self.assertEqual(row, [True, "Waits for Lena", "which markets count as void? · Slack ↗", mark["link"]])
+        self.assertEqual(page.js("(pr => (s => [s.kind, s.panel, mineSay.sentence(pr, s)])(mineState(pr)))(state.myPrs[0])"),
+                         ["waiting", "waits for Lena", "Waits for Lena: which markets count as void? Checks green."])
+        page.js("document.querySelector('.minecard > .top').click(); 0")
+        opened = page.js("(c => [c.querySelector('.msay').textContent, c.querySelector('.mpart').dataset.part,"
+                         " c.querySelector('.mpart[data-part=waits] .mpname').textContent, c.querySelector('.wmline b').textContent,"
+                         " c.querySelector('.mergeline').className, c.querySelector('.mergeline').textContent])(document.querySelector('.minecard.open'))")
+        self.assertEqual(opened, ["Waits for Lena: which markets count as void? Checks green.", "waits", "Waits", "Lena",
+                                  "mergeline ml-held", "held: waits for Lena"], "its sentence first, the Waits part first")
+        self.assertEqual(page.js("waitMark.item(state.myPrs[0], false)"), "", "the form: the Mac only")
+        page.js("document.querySelector('[data-waitclear]').click(); 0")
+        page.wait("posted.length === 1")
+        self.assertEqual(page.js("posted[0]"), ["/api/waits/clear", {"ticket": "API-3937", "repo": repo, "pr": number}])
+
+        page.js(f"state.myPrs = [{pr({'wait': {'ticket': 'API-3937', 'mark': None}, 'merge': None})}]; renderPrs(); 0")
+        self.assertEqual(page.js("(pr => mineState(pr).kind)(state.myPrs[0])"), "clean", "no mark: the card as before")
+        page.js("document.querySelector('.minecard > .top').click(); 0")   # a new state word: folded by the rule again
+        self.assertEqual(page.js("[!!document.querySelector('.minecard.open'), !!document.querySelector('.minecard .mpart[data-part=waits]')]"),
+                         [True, False], "opened, no Waits part")
+        self.assertEqual(page.js("waitMark.item(Object.assign({}, state.myPrs[0], {wait: {ticket: null, mark: null}}), true)"), "",
+                         "no form while Jira is asked for the story")
+        page.js("document.querySelector('.minecard.open .cbmorebtn').click(); document.querySelector('[data-waitset]').click(); 0")
+        page.wait("$('dialog').classList.contains('open') && !!document.getElementById('wmForm')")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, document.querySelector('#dlgFoot button.primary').disabled,"
+                                 " document.activeElement.name]"), ["Waits for someone", True, "who"], "Set waits for who and what")
+        page.js("(f => { f.elements.who.value = 'Lena'; f.elements.what.value = 'which markets count as void?';"
+                " f.dispatchEvent(new Event('input')); })(document.getElementById('wmForm')); 0")
+        self.assertFalse(page.js("document.querySelector('#dlgFoot button.primary').disabled"))
+        page.js("document.querySelector('#dlgFoot button.primary').click(); 0")
+        page.wait("posted.length === 2")
+        self.assertEqual(page.js("posted[1]"), ["/api/waits/set", {"ticket": "API-3937", "repo": repo, "pr": number,
+                                                                    "who": "Lena", "what": "which markets count as void?", "link": ""}])
         self.assertEqual(page.errors(), [])
 
     def test_an_opened_card_is_in_named_parts_on_its_own_surface_with_a_caret(self):

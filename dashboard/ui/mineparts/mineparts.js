@@ -3,6 +3,7 @@
 // pick" to C2 + › (specs/mycard-parts-accepted.png; mockups/cardparts, extra.css: .k-g2, .k-gl2). Under the card's
 // sentence (ui/minesay/), one part after another, its name in a muted left column on its part's first line, split by
 // space, no lines. A part with nothing to say is left out:
+//   Waits    who its story waits for outside GitHub, what for, the link, and Clear (ui/waitmark/);
 //   Branch   behind its base or in conflict (ui/rebase/), more than one commit (ui/onecommit/), what a rebase did;
 //   Open N   the review's findings (ui/findings/) and the teammates' comments (ui/teamcomments/), N the open ones;
 //   Session  who is on it (ui/telling/), what was sent and pushed (ui/autofix/), how a session claims it;
@@ -61,6 +62,7 @@ const mineParts = (() => {
 
   const listed = pr => !!pr.review && !running(pr);     // a review's findings show while none runs
   const PARTS = [                                       // [kind, its name, its body (HTML, "" for none)], in the card's order
+    ["waits", () => "Waits", pr => waitMark.part(pr)],
     ["branch", () => "Branch", pr => rebaseUi.line(pr) + oneCommit.line(pr) + rebaseUi.done(pr)],
     ["open", pr => `Open ${(listed(pr) ? findingsUi.left(pr) : 0) + teamUi.open(pr).length}`,
       pr => (listed(pr) ? findingsUi.open(pr) : "") + teamUi.html(pr, when, ICON.robot)],

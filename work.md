@@ -10,22 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
-   The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
-   week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
-   session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
-   sessions (builds, fix and rebase sessions, their agents; usage/buildcost.py's way: each session's transcript and
-   its agents', never queue.log's "M units since"), in % of the week as the Usage card counts it (usage.py's
-   calibration, ≈ when estimated): "● runner: running · ≈ 31 %   ● bug runner: building · ≈ 9 %   ● tools runner:
-   building · ≈ 4 %"; then "others ≈ 6 %" (doctors, errors triage, the tests job's sessions), so the four add up to
-   what the runners used of the week's total. Each In flight card says its build's own cost so far in the same %
-   ("this build ≈ 2.1 %, usual ≈ 0.8 %") instead of M units. Which lane a session belongs to comes from its own
-   record (sessions/<stamp>-build.txt.how or the queue.log line naming its answer file); read with the board's 5 s
-   read, the sums kept per session so a read costs no more as the week grows. Tests: the shares from fixed
-   transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
-   Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
-
-2. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+1. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -42,7 +27,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
-3. **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
+2. **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
    The maintainer, 2026-10-12, on the In flight and Bugs in flight cards in Ghostty: "the thick line has it's issues,
    lack of spacing around" and "what is the now gap?". journeyShape() in devboard/hooks/journey.ts gives the "now"
    tick a cell of its own (role 'now', drawn '┃'); in Ghostty's block bar that cell is a thin line with empty space on
@@ -55,7 +40,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    have the blank line above and under the bar.
    Confirmed: the maintainer, 2026-10-12: "yes" (to: the bar unbroken, the word marks now, a blank line around it).
 
-4. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
+3. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
    The maintainer, 2026-10-12, on the In flight card reading "Nothing builds or ships now. Last release v1.154.2 ·
    13:25": "would be nice to know why". At 13:25 the build runner restarted, queued an item and waited for the ship
    lock to push that queue change (runner/ts/push.ts pushQueueChange → hold()), while the bug runner held the lock to
@@ -71,7 +56,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    gives today's line.
    Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
 
-5. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+4. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
    way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
    the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
@@ -697,3 +682,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   comes from the new usage.py --series, read only while the board is open in Ghostty. IntelliJ's terminal, Terminal.app
   and the desktop app keep today's bars and the one-row week. The board reloads by itself; the chart's line needs no
   runner restart.
+- **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+  8a170fe: The dev board's runners line now shows each runner's own use of the week after its state, then the rest: "●
+  runner: running · ≈ 31 % ● bug runner: building · ≈ 9 % ● tools runner: building · ≈ 4 % others ≈ 6 %". A runner
+  counts its own build, fix and rebase sessions and their agents. The doctors, the errors triage and the groom count as
+  others. The board reads each session's own logs from the week's start and keeps the sums per session, so a read stays
+  cheap all week. The first counts show about a minute after the board loads. Each In flight card, the tools one too,
+  now says its build's own cost in % of the week: "this build ≈ 2.1 %, usual ≈ 0.8 %", amber at twice the usual. The "≈"
+  shows while the Usage card is an estimate; with no calibration the cards show M units as before. Where one line is too
+  short, the runners line goes on more lines. The board reloads by itself; nothing waits for a restart.

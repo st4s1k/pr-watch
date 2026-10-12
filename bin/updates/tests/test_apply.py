@@ -1,9 +1,10 @@
 """Update's safe path (apply.py): one update at a time, a look first, nothing but a fast-forward to the newest
-release, the jobs it would change asked about first, the page told while it installs, and the top told once the code
-was swapped (its dashboard restarts on it). On the test kit with a test's top (fixtures.Top); the look and the
+release, the jobs it would change asked about first, the page told only while it swaps, and the top told once the
+code was swapped (its dashboard restarts on it). On the test kit with a test's top (fixtures.Top); the look and the
 install given, the update's lock a real one in the kit's folder. A real fast-forward and the desktop app's install:
 tests/test_update.py, tests/test_app.py. Seconds."""
 import os
+import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -56,13 +57,17 @@ class Case(unittest.TestCase):
 
 class Apply(Case):
 
-    def test_it_fast_forwards_tells_the_page_while_it_installs_and_tells_the_top_after(self):
+    def test_it_fast_forwards_clears_the_swaps_mark_after_and_tells_the_top(self):
         seen = []
         forward = self.installed()
-        forward.side_effect = lambda *args: seen.append(state.read_state(self.kit, self.config).get("installing")) \
-            or SWAPPED
+
+        def swapped(*args):
+            seen.append(state.read_state(self.kit, self.config).get("installing"))
+            state.mark_installing(self.kit, self.config, "v1.1.0", app=False)   # the swap's own mark
+            return SWAPPED
+        forward.side_effect = swapped
         self.assertEqual(self.apply(), SWAPPED)
-        self.assertEqual(seen[0]["version"], "v1.1.0", "the page says which release installs")
+        self.assertEqual(seen, [None], "no cover before the install reaches its swap")
         saved = state.read_state(self.kit, self.config)
         self.assertNotIn("installing", saved, "done: no mark left")
         self.assertEqual((saved["betas"], saved["fullReleases"]), (["v1.2.0"], ["v1.1.0"]), "a checkout's marks kept")
@@ -106,6 +111,60 @@ class Apply(Case):
             self.assertEqual(self.apply(jobs="wait"), {"ok": False, "waits": True, "message": "line"})
         self.assertEqual(held.call_args[0][4], "wait")
         self.assertEqual((forward.call_count, self.top.parts("after_update")), (0, []))
+        self.assertNotIn("installing", state.read_state(self.kit, self.config), "held: the page is never covered")
+
+    def test_a_mark_an_update_that_stopped_half_way_left_goes_before_the_look(self):
+        state.mark_installing(self.kit, self.config, "v1.0.9", app=True)
+        seen = []
+        self.installed()
+        with mock.patch.object(look, "fetch", side_effect=lambda config: seen.append(
+                state.read_state(self.kit, self.config).get("installing")) or {}):
+            self.apply()
+        self.assertEqual(seen, [None], "no old cover while this update looks and downloads")
+
+    def test_an_install_that_fails_leaves_no_mark(self):
+        def broke(*args):
+            state.mark_installing(self.kit, self.config, "v1.1.0", app=False)
+            raise OSError("disk full")
+        self.installed().side_effect = broke
+        with self.assertRaises(OSError):
+            self.apply()
+        self.assertNotIn("installing", state.read_state(self.kit, self.config))
+
+
+class FastForward(Case):
+    """A checkout's install (apply.fast_forward): the page's mark goes up right before the merge, never while a check
+    still runs. Git, the kept skill edits and the re-apply given."""
+
+    def setUp(self):
+        super().setUp()
+        self.merged = []
+        for patch in (mock.patch.object(apply.checkout, "changed_files", return_value=[]),
+                      mock.patch.object(apply.checkout, "git", side_effect=self.git),
+                      mock.patch.object(apply.editedskills, "keep_skill_edits", return_value=[]),
+                      mock.patch.object(swap, "reapplied", return_value=(subprocess.CompletedProcess([], 0), [])),
+                      mock.patch.object(swap, "settle", return_value=True)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def git(self, *args):
+        if args[0] == "merge":
+            self.merged.append(state.read_state(self.kit, self.config).get("installing"))
+        return ""
+
+    def forward(self):
+        return apply.fast_forward(self.kit, self.top, self.config, dict(INFO), "updated")
+
+    def test_the_mark_goes_up_right_before_the_merge(self):
+        self.assertTrue(self.forward()["updated"])
+        self.assertEqual(len(self.merged), 1)
+        self.assertEqual((self.merged[0]["version"], self.merged[0]["app"]), ("v1.1.0", False))
+
+    def test_a_check_that_still_runs_writes_no_mark(self):
+        with mock.patch.object(runlocks, "SWAP_WAIT", 0), runlocks.held(self.config["state_dir"], runlocks.CHECK):
+            self.assertEqual(self.forward(), swap.CHECK_RUNS)
+        self.assertEqual(self.merged, [])
+        self.assertNotIn("installing", state.read_state(self.kit, self.config))
 
 
 class Finished(unittest.TestCase):

@@ -53,6 +53,20 @@ def due(host: Host, config: dict) -> bool:
     return age(last) >= every
 
 
+def mark_installing(host: Host, config: dict, release: str, app: bool) -> None:
+    """The mark of an update that installs, {version, app, at}: the page covers itself with "Updating to vX" while it
+    is there. Written right before the swap, once nothing can hold the release any more: a download, its checks or a
+    wait for running jobs never cover the page."""
+    remember(host, config, installing={"version": release, "app": bool(app), "at": clock.now()})
+
+
+def unmark_installing(host: Host, config: dict) -> None:
+    """The update ended, swapped or not: the mark goes."""
+    saved = read_state(host, config)
+    if "installing" in saved:
+        write_state(config, {key: value for key, value in saved.items() if key != "installing"})
+
+
 def installing_now(config: dict) -> bool:
     """True while an update runs (apply holds .update.lock): its "installing" mark is true only then, not one an
     update left that stopped half-way."""

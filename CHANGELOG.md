@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An update covers the page only right before its swap
+- **Fixed** The page is no longer hidden behind "Updating to …" while an update downloads, checks the download or
+  waits for running reviews. The cover now shows only right before the app is swapped, and goes once the update ends.
+  Before, an automatic update that then waited for reviews covered the page, and nothing restarted.
+- **Fixed** A cover left by an update that stopped half-way no longer shows during the next update's download.
+
 ## v1.155.1 · 2026-10-12
 
 ### PR Watch's first message to your session says why the PR is yours

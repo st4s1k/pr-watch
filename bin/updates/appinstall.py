@@ -129,6 +129,7 @@ def install_app(host: Host, top: Top, config: dict, info: dict, how: str, jobs: 
         with runlocks.held(config["state_dir"], runlocks.CHECK, runlocks.SWAP_WAIT) as between_checks:
             if not between_checks:
                 return dict(swap.CHECK_RUNS)
+            state.mark_installing(host, config, release, app=True)    # the swap starts: the page covers itself
             shutil.rmtree(old, ignore_errors=True)
             os.rename(app, old)
             try:

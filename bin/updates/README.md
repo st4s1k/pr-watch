@@ -82,7 +82,8 @@ that needs the top's parts takes `Top` second.
 
 - `<state_dir>/update.json`: the last look (the version, the newest release, the releases or a checkout's marks,
   `checkedAt`, `error`), the automatic update's `autoTried`, `autoRetry`, `autoResult`, `autoWait`, `notified`, what
-  the app's download changes (`touches`) and the mark of an update that installs (`installing`).
+  the app's download changes (`touches`) and the mark of an update that swaps the code now (`installing`: written
+  right before the swap, never while it downloads, checks or waits for running jobs; the page's "Updating to vX").
 - `<state_dir>/.release-etag`: the release list's ETag at the last quick look.
 - `<state_dir>/.update.lock` (an update installs), `.fetch.lock` (one fetch at a time), `.jobwait.lock` (one next try
   at a time); `.pr-watchd.lock` is the watcher's, held while the code swaps.

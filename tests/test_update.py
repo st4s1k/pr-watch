@@ -21,6 +21,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import prwatch  # noqa: E402
 import repocopies  # noqa: E402
+from core import runlocks  # noqa: E402
 from sandbox import GIT, Sandbox, alive  # noqa: E402
 from test_server import Client  # noqa: E402
 
@@ -851,8 +852,9 @@ class BetweenChecks(Copies):
         update = subprocess.Popen(self.update, cwd=self.installed, env=dict(self.box.env, PR_WATCH_APPLY_DRY="1"),
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(update.kill)
-        self.assertTrue(self.box.wait_for(lambda: self.saved().get("installing")), "the update installs")
+        self.assertTrue(self.box.wait_for(lambda: runlocks.taken(self.box.state, runlocks.UPDATE)), "the update runs")
         self.assertIsNone(self.box.within(lambda: self.head() != self.v1, 1), "nothing swapped while the check runs")
+        self.assertNotIn("installing", self.saved(), "no cover on the page before the swap")
         check.close()                                      # the check ends
         out, err = update.communicate(timeout=180)
         self.assertEqual(json.loads(out)["to"], "v1.1.0", err)

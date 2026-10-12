@@ -10,6 +10,34 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+1. **The queue's "builds pause here · go on ≈" line ignores the time the builds before it take.** *(S · bug)* The
+   maintainer, 2026-10-13 00:50, a board screenshot: the Queue said "builds pause here · go on ≈ Tue 01:00" over
+   item 3, while Usage said "At the last 3 h's pace, builds pause at about 03:00" ("why times don't match", "both
+   say builds pause here"). devboard/hooks/forecast.ts cuts() adds the items' costs in the runners' turns and
+   compares each start with the room under the pause line now (limits(): (gate.pause - week) × unit); goOn() then
+   says when the line climbs to that use. The line climbs while the items before it build: items 1 and 2 were L
+   builds (one in 3 parts) and end well after 01:00, so item 3 would start with the line already above it and wait
+   for nothing. Expected: each turn has an expected start (now plus the expected durations of the items before it in
+   its own runner, as the board's ~min estimates give them; the item being built its time left); a turn is under the
+   pause line only when the use before it is above the line at its start (the calendar at that time plus the
+   points); goOn() counts from that start, so "go on ≈" is never before the item could start, and with nothing
+   waiting no line shows. The window's and the week's lines stay as they are. Tests
+   (devboard/tests/forecast.test.ts): the screenshot's case (two L items that end past the time the line reaches
+   their cost) gives no pause line over item 3; an item whose cost stays above the line at its start gets the line
+   with a go-on time after that start; the old cases still pass.
+   Confirmed: the maintainer, 2026-10-13: "ok" (to: each item's expected start, the line only where use is still
+   above it then, its time when that item really starts).
+
+2. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)* The
+   maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
+   association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
+   the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
+   cut, its rule and its words, in the theme's warning colour (TextSeg c: 'warning', the same as Usage's ┇ mark):
+   forecast.ts marks it (Cut gains gate: true, from Limit.gate). The window's line ("window resets …") and the
+   week's ("the week runs out here") stay dim; the items under the pause line keep their fade. Tests
+   (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
+   Confirmed: the maintainer, 2026-10-13 (the request itself).
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

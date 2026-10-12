@@ -86,9 +86,10 @@ Layout:
   bottom it opens upward: `hooks/ui/Dropdown.tsx`, `hooks/dropdown.ts`, `hooks/dropdownio.ts`); ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
   $.state, `hooks/listsio.ts`; each queue, the tools' too, dims the items the 5-hour window will not reach under a
   line "── window resets 03:50 · ≈ 6 % left ──" and fades those the week will not reach under "── the week runs out
-  here · resets Mon 08:00 ──", with the gate on also "── builds pause here · go on ≈ Tue 09:00 ──" (when the
-  calendar lifts the pause point over the items above it; "no pause from Sun 20:00" when that comes first, the
-  pace line from `hooks/reader/weekstart.ts`, the time from `hooks/gate.ts`); each item expected to
+  here · resets Mon 08:00 ──", with the gate on also "── builds pause here · go on ≈ Tue 09:00 ──" (over the first
+  item whose use before it (what starts before it, in any runner) is still above the pause point when it starts,
+  after its runner's items before it built in their usual time, `hooks/reader/buildtime.ts`; when the calendar
+  lifts the pause point over it; "no pause from Sun 20:00" when that comes first, the pace line from `hooks/reader/weekstart.ts`, the time from `hooks/gate.ts`); each item expected to
   cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
   stopped, off or paused by you takes none; Resume gives it its turns again):
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the

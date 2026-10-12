@@ -2,6 +2,7 @@
 // such estimates?"): the middle own cost of the last 10 builds of its size and kind, else of its size, else of all
 // (buildcosts.ts), in M units and in ≈ % of the 5-hour window; the item being built also what it spent so far. For the
 // fade under each queue (../forecast.ts). Pure, no $.
+import type { QueueKey } from '../lists.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { Built } from './buildcosts.ts'
 import { median, round } from './clock.ts'
@@ -21,24 +22,31 @@ export function expected(builds: Built[], size: string, kind: string): number | 
 // The tools runner's build session that runs now, if one does
 export const toolsBuildOf = (d: BoardData) => d.sessions?.runner.find((s) => s.lane === 'tools' && s.label === 'build')
 
+// A queue's items and its runner's build session now (what it spent, how long it ran); over: its build is over, the
+// tools' item in its check (it spent all of its cost and ran all of its time)
+type Lane = { lane: QueueKey; items?: QueueItem[]; build?: { cost?: number | null; minutes: number } | null; over?: boolean }
+
+// The three queues, each with its runner's build in flight: for what the items cost and how long they take
+export function queuesOf(d: BoardData): Lane[] {
+  const toolsBuild = toolsBuildOf(d)
+  return [
+    { lane: 'queue', items: d.queue?.next, build: d.building },
+    { lane: 'bugs', items: d.bugs?.queue?.next, build: d.bugs?.building },
+    { lane: 'tools', items: d.tools?.queue?.next, build: toolsBuild, over: !toolsBuild && d.tools?.flight?.stage === 'check' },
+  ]
+}
+
 // Each item of the three queues with its expected cost (and ≈ % of the window, when it is calibrated); the item being
 // built with what its session spent so far (the tools' one in its check: all of it)
 export function price(d: BoardData, builds: Built[]) {
-  const toolsBuild = toolsBuildOf(d)
-  const checked = !toolsBuild && d.tools?.flight?.stage === 'check'
-  const lanes: [QueueItem[] | undefined, (cost: number) => number][] = [
-    [d.queue?.next, () => d.building?.cost || 0],
-    [d.bugs?.queue?.next, () => d.bugs?.building?.cost || 0],
-    [d.tools?.queue?.next, (cost) => (checked ? cost : toolsBuild?.cost || 0)],
-  ]
   const unit = d.usage?.window_unit
-  for (const [items, spent] of lanes) {
+  for (const { items, build, over } of queuesOf(d)) {
     for (const i of items || []) {
       const cost = expected(builds, i.size, i.kind)
       if (cost === null) continue
       i.cost = cost
       if (unit) i.window_pct = round(cost / unit, 1)
-      if (i.building) i.spent = spent(cost)
+      if (i.building) i.spent = over ? cost : build?.cost || 0
     }
   }
 }

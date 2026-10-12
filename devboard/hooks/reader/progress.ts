@@ -9,6 +9,7 @@ import { webOf } from '../links.ts'
 import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
 import { costsOf } from './cost.ts'
 import { builds } from './buildcosts.ts'
+import { timed } from './buildtime.ts'
 import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
 import { defaults } from './defaultmodel.ts'
 import { doctors, down } from './doctors.ts'
@@ -18,7 +19,7 @@ import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
 import { ownCosts } from './owncost.ts'
 import { exists, logLines, out, type Io } from './io.ts'
-import { failing, lanes, notApplied, paused, stopped } from './lanes.ts'
+import { failing, lanes, notApplied, paused, stopped, tagged, TOOLS } from './lanes.ts'
 import { lockWait } from './lockwait.ts'
 import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
@@ -28,7 +29,7 @@ import { releases, subjectsOf } from './releases.ts'
 import { sessions } from './sessions.ts'
 import { shares } from './shares.ts'
 import { readSettings } from './sessionsettings.ts'
-import { buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
+import { bugBuildMinutes, buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
 import { quiet, stop } from './stop.ts'
 import { notes, SLEEP_FILE } from './sleep.ts'
 import { costs, stuck } from './stuck.ts'
@@ -169,6 +170,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     data.stuck = stuck(data)
     const built = await builds(io, f)
     price(data, built)                                     // what each queued item is expected to cost, for the fade
+    const usual = { queue: buildMinutes(items), bugs: bugBuildMinutes(bugLines, items), tools: buildMinutes(tagged(log, TOOLS)) }
+    timed(data, usual)                                     // and how long each takes to build, for the pause line
     const own = await shares(io, f)                        // each runner's use of the week, by its own sessions
     data.shares = own.shares
     ownCosts(data, own.answered, built)                    // each In flight card's build alone

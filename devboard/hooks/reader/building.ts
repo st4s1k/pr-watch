@@ -9,7 +9,7 @@ import { paused, startItem, stopped } from './lanes.ts'
 import { lockWait } from './lockwait.ts'
 import { filesOf } from './paths.ts'
 import { inFolder, labels, procs, shipRun, underJob, type Found, type Proc } from './procs.ts'
-import { buildMinutes, builtWaiting, latestTag, shipping, sizeKind } from './shipping.ts'
+import { bugBuildMinutes, builtWaiting, latestTag, shipping, sizeKind } from './shipping.ts'
 import { after, title } from './text.ts'
 import { block } from './testsjob.ts'
 import { noteOf, tailOf } from './transcript.ts'
@@ -103,7 +103,7 @@ export async function bugRunner(io: Io, lines: string[], table: Proc[], tree: Se
   const alive = procs(table, /run-queue\.sh loop/).some((p) => tree.has(p.pid))
   const b = await building(io, lines, table, own, tree, true)
   if (b) {
-    b.expected = buildMinutes(lines) || buildMinutes(items)
+    b.expected = bugBuildMinutes(lines, items)
     ;[b.size, b.kind] = await sizeKind(io, b.item, '', 'pr-watch-bugs')
   }
   const rel = releasing(table, tree, true)

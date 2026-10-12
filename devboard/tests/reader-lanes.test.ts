@@ -11,7 +11,7 @@ import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
 import { read } from '../hooks/reader/progress.ts'
 import { queue } from '../hooks/reader/queue.ts'
-import { buildMinutes, shipping } from '../hooks/reader/shipping.ts'
+import { bugBuildMinutes, buildMinutes, shipping } from '../hooks/reader/shipping.ts'
 import { costs, stuck } from '../hooks/reader/stuck.ts'
 import { parse } from '../hooks/reader/testsjob.ts'
 import { text } from '../hooks/reader/words.ts'
@@ -57,12 +57,16 @@ test("the bug runner's lines are its own, with the tag taken off", async () => {
   expect((await shipping(io, bugs, '', null))?.commit).toBe('1234567')
   expect(buildMinutes(items)).toBe(30)
   expect(buildMinutes(bugs)).toBe(15)
+  expect(bugBuildMinutes(bugs, items)).toBe(15)                               // the bug runner's own builds
+  expect(bugBuildMinutes([], items)).toBe(30)                                 // none yet: the feature runner's
 })
 
 test("the tools runner's lines are neither runner's", () => {
   const log = [...LOG, '2026-10-06 01:40 [tools] start: A tools item.', '2026-10-06 01:41 [tools] stopping: no worktree']
   expect(split(log)).toEqual(split(LOG))
   expect(tagged(log, TOOLS)).toEqual(['2026-10-06 01:40 start: A tools item.', '2026-10-06 01:41 stopping: no worktree'])
+  const built = [...log, '2026-10-06 02:05 [tools]   build session: READY abc1234 A tools item. · 2.1 M units since x']
+  expect(buildMinutes(tagged(built, TOOLS))).toBe(25)                       // the tools runner's usual build, from its own lines
 })
 
 test("a planned restart is each runner's own mark", async () => {
@@ -142,6 +146,12 @@ test('one whole read of another log and WORK.md: the bug runner builds, its item
   expect(data.bugs?.queue?.next.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])
   expect(data.queue?.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
   expect([data.building, data.ship?.commit, data.bugs?.ship?.commit]).toEqual([null, 'fedcba9', '1234567'])
+})
+
+test("one whole read: each queued item with its runner's usual build, the bug being built with how long it ran", async () => {
+  const data = await wholeRead()                                             // the bug runner's build: 15 min, 2 min in
+  expect(data.bugs?.queue?.next.map((i) => [i.minutes, i.ran])).toEqual([[15, 2], [15, undefined]])
+  expect(data.queue?.next.map((i) => [i.minutes, i.ran])).toEqual([[30, undefined]])   // the feature runner's: 30 min
 })
 
 test('a doctor whose prompt names run-queue.sh push keeps no stopped runner running; a push by hand does', async () => {

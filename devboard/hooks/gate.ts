@@ -38,14 +38,23 @@ export function calendarOf(u: Pick<Usage, 'calendar' | 'pace_line'>): number | n
   return l ? (l.now - l.from) / (l.to - l.from) * 100 : u.calendar
 }
 
-// When builds go on for one that starts with <used> % of the week used: when the pause point (the pace line plus the
-// points) climbs to it, to the nearest 10 minutes, not before the read; null from the week's last 12 h on (no pause
-// then) or with no pace line read
-export function goOn(u: Pick<Usage, 'gate_points' | 'pace_line'>, used: number): Date | null {
+// Where builds pause <minutes> after the read, in % of the week: the pace line then plus the points; null from the
+// week's last 12 h on (no pause then). With no pace line read, the calendar now plus the points, as it stays
+export function pauseAt(u: Pick<Usage, 'calendar' | 'gate_points' | 'pace_line'>, minutes: number): number | null {
+  const l = line(u)
+  if (!l) return u.calendar != null ? u.calendar + u.gate_points : null
+  const at = l.now + minutes * 60000
+  return at < l.to - FREE_MS ? (at - l.from) / (l.to - l.from) * 100 + u.gate_points : null
+}
+
+// When builds go on for one that starts <start> minutes after the read with <used> % of the week used: when the pause
+// point (the pace line plus the points) climbs to it, to the nearest 10 minutes, not before that start; null from the
+// week's last 12 h on (no pause then) or with no pace line read
+export function goOn(u: Pick<Usage, 'gate_points' | 'pace_line'>, used: number, start = 0): Date | null {
   const l = line(u)
   if (!l) return null
   const at = l.from + (l.to - l.from) * (used - u.gate_points) / 100
-  const step = Math.max(Math.round(at / STEP_MS), Math.ceil(l.now / STEP_MS)) * STEP_MS
+  const step = Math.max(Math.round(at / STEP_MS), Math.ceil((l.now + start * 60000) / STEP_MS)) * STEP_MS
   return step < l.to - FREE_MS ? new Date(step) : null
 }
 

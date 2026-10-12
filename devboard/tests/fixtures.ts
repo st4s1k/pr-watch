@@ -13,13 +13,13 @@ const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stag
 ]
 
 export const BUILDING_FLIGHT: Flight = {
-  item: "The tests never show a notification on the Mac's screen", commit: '', units: 1.03, replies: null, release_eta: '12:10',
+  item: "The tests never show a notification on the Mac's screen", commit: '', units: 1.03, usual: 3.2, release_eta: '12:10',
   size: 'S', kind: 'bug', next: null,
   stages: stages({ state: 'running', value: '15', unit: 'of ~30 min', fraction: 0.5, detail: 'ready ~11:00' }, WAITS('seconds after the build')),
 }
 // Built, its scripts parse, pushed, and its release being cut, while the next item builds
 export const SHIPPING_FLIGHT: Flight = {
-  ...BUILDING_FLIGHT, commit: '83201e2', units: 8.6, replies: 356, release_eta: '11:20',
+  ...BUILDING_FLIGHT, commit: '83201e2', units: 8.6, release_eta: '11:20',
   stages: stages({ state: 'done', value: '43', unit: 'min', detail: '10:32 – 11:15 · ready', weight: 43 },
     { state: 'done', value: '11:15', unit: '', detail: 'scripts parse', weight: 1 },
     { state: 'done', value: '11:16', unit: '', detail: 'to main', weight: 1 },
@@ -41,7 +41,7 @@ export const JOB_OFF: TestsJob = { ...JOB, state: 'off' }
 // The bug runner (progress.py's bugs): waiting for a bug; building one with the one before it being released; stopped
 export const BUGS_IDLE: Bugs = {
   runner: { running: true, state: 'waiting', last: '01:00 no bugs queued: waiting for one', stopped: null, paused: null, stopping: false },
-  queue: { next: [], count: 0 }, flight: null, usual_build: 1.5,
+  queue: { next: [], count: 0 }, flight: null,
 }
 // The bug runner's list as progress.py gives it: the bug it builds first (Bug number 1 ships meanwhile)
 export const BUG_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, title: 'Bug number ' + (i + 2), size: 'S', kind: 'bug', building: i === 0 }))
@@ -49,7 +49,7 @@ export const BUGS_BUILDING: Bugs = {
   ...BUGS_IDLE,
   runner: { ...BUGS_IDLE.runner, state: 'building', last: '01:20 start: Bug number 2' },
   queue: { next: BUG_ITEMS, count: 6 },
-  flight: { item: 'Bug number 1', commit: 'abcdef1', units: 1.1, replies: 40, release_eta: '01:24', size: 'S', kind: 'bug',
+  flight: { item: 'Bug number 1', commit: 'abcdef1', units: 1.1, release_eta: '01:24', size: 'S', kind: 'bug',
     stages: stages({ state: 'done', value: '15', unit: 'min', detail: '01:05 – 01:20 · ready', weight: 15 },
       { state: 'done', value: '01:20', unit: '', detail: 'scripts parse', weight: 1 },
       { state: 'done', value: '01:21', unit: '', detail: 'to main', weight: 1 },
@@ -95,7 +95,6 @@ export const RUNNING: BoardData = {
     { tag: 'v1.72.3', when: '00:36', titles: ['The Review now card test passes every time'], cost: 3.2 },
     { tag: 'v1.72.2', when: 'yesterday 23:59', titles: ['A late read no longer puts back older cards'], cost: 2.88 },
   ],
-  usual_build: 3.2,
   stuck: [],
   flight: BUILDING_FLIGHT,
   tests_job: JOB,
@@ -196,6 +195,12 @@ export const OWN_PAUSES: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, tools: 
 export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD, flight: null }, lane_pauses: { queue: '20:30', tools: '21:05' } }
 
 // Every state the board draws, for the checks that run over all of them
+// Each runner's own use of the week (reader/shares.ts), 2 M units in 1 % of an estimated week: 31 %, 9 %, 4 %, others 6 %;
+// each In flight card's build alone: 8.6 M of a usual 3.2 M (4.3 % of 1.6 %), a bug 1.2 M, a tools item 0.8 M of 0.6 M
+export const WITH_SHARES: BoardData = { ...OWN_PAUSES, lane_pauses: {}, usage: { ...SHIPPING.usage!, week_unit: 2, estimated: true },
+  shares: { runner: 62, bugs: 18, tools: 8, others: 12 }, bugs: { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, units: 1.2 } },
+  tools: { ...TOOLS_RUNNER, flight: { ...TOOLS_RUNNER.flight!, units: 0.8, usual: 0.6 } } }
+
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null }, IN_PARTS,
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
@@ -203,7 +208,7 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...STOPPED, tools: TOOLS_STOPPED }, OWN_PAUSES, TOOLS_PAUSED_IDLE,
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
-  FILLED]
+  FILLED, WITH_SHARES]
 
 // PR Watch's error records the runner's triage took (progress.py's errors), newest first: one being looked at, a
 // bug it queued being built, a network drop, a bug fixed

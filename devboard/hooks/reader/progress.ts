@@ -16,6 +16,7 @@ import { errors } from './errors.ts'
 import { price } from './expected.ts'
 import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
+import { ownCosts } from './owncost.ts'
 import { exists, logLines, out, type Io } from './io.ts'
 import { failing, lanes, notApplied, paused, stopped } from './lanes.ts'
 import { after } from './text.ts'
@@ -24,6 +25,7 @@ import { procs, ps, shipRun, treeOf } from './procs.ts'
 import { queue } from './queue.ts'
 import { releases, subjectsOf } from './releases.ts'
 import { sessions } from './sessions.ts'
+import { shares } from './shares.ts'
 import { readSettings } from './sessionsettings.ts'
 import { buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
 import { quiet, stop } from './stop.ts'
@@ -156,17 +158,19 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.runner.unstuck = unstuck(log, 'the runner', io.now)  // for an hour after the watchdog unstuck a stage
   bugs.runner.unstuck = unstuck(log, 'the bug runner', io.now)
   if (opts.json) {
-    const paid = await costs(io, items, f.repo)             // what builds cost: the usual one, and what each release shipped
+    const paid = await costs(io, items, f.repo)             // what each release shipped cost
     const paidBugs = await costs(io, bugLines, f.repo)      // each runner's own: a fix session follows its own lane's check
-    data.usual_build = paid.usual
-    bugs.usual_build = paidBugs.usual || paid.usual
     const bySubject = { ...paid.by_subject, ...paidBugs.by_subject }
     for (const r of data.releases || []) {
       const each = (await subjects(r.tag)).map((s) => bySubject[s])
       r.cost = each.some((c) => c) ? round(each.reduce<number>((a, c) => a + (c || 0), 0), 2) : null
     }
     data.stuck = stuck(data)
-    price(data, await builds(io, f))                       // what each queued item is expected to cost, for the fade
+    const built = await builds(io, f)
+    price(data, built)                                     // what each queued item is expected to cost, for the fade
+    const own = await shares(io, f)                        // each runner's use of the week, by its own sessions
+    data.shares = own.shares
+    ownCosts(data, own.answered, built)                    // each In flight card's build alone
     await save()
   }
   if (!opts.peek) await io.write(f.at('.progress-seen'), isoMinutes(io.now))

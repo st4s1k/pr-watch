@@ -37,8 +37,7 @@ test('cost: the build so far against the usual build, amber at twice it; each re
   expect(meta(RUNNING).find(([t]) => /usual/.test(String(t)))).toEqual(['1.03 M of a usual 3.2 M', 'inactive'])
   const dear = { ...RUNNING, flight: { ...BUILDING_FLIGHT, units: 7.1 } }
   expect(meta(dear).find(([t]) => /usual/.test(String(t)))).toEqual(['7.10 M of a usual 3.2 M', 'warning'])
-  const done = { ...SHIPPING, usual_build: 3.2 }
-  expect(meta(done).filter(([t]) => /usual/.test(String(t))).map(([, c]) => c)).toEqual(['warning'])     // 8.60 M is more than twice
+  expect(meta(SHIPPING).filter(([t]) => /usual/.test(String(t))).map(([, c]) => c)).toEqual(['warning'])     // 8.60 M is more than twice
   expect(runs(must(board(RUNNING, 140), 'r0')).at(-1)).toEqual(['3.20 M units', 'inactive'])
 })
 

@@ -35,7 +35,7 @@ test('/devboard reads the runners\' state in this session, no Python, and draws 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...pane(140), surface } as never)
     for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE', 'WAITING ON THE SIDE', 'SESSIONS', 'QUEUE', 'RELEASED', '● ',
-      "The tests never show a notification on the Mac's screen", ' 83201e2 ', '8.60 M units · 356 replies', 'release ~11:20', ' Build',
+      "The tests never show a notification on the Mac's screen", ' 83201e2 ', '8.60 M units', 'release ~11:20', ' Build',
       '43', ' Check', 'scripts parse', ' of ~4 min', 'v1.72.4', ' Next build: ', ' v1.72.3', '  running', ' of ~38 min',
       'ends ~11:43 · ~1094 tests', '20 %', '20 % behind', 'pause 45 % · gate ', 'resets Mon 08:00']) await has(ui, t)
     await has(ui, /^S · behaviour/)

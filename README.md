@@ -51,7 +51,9 @@ Layout:
   banner, Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
   doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
-  the stages Build, Check, Push, Release, the build's cost against the usual one; its edge pulses green while the
+  the stages Build, Check, Push, Release, its build's own cost against the usual one, in % of the week as the Usage
+  card counts it ("this build ≈ 2.1 %, usual ≈ 0.8 %"; M units while the week is not calibrated;
+  `hooks/reader/owncost.ts`, `hooks/weekshare.ts`); its edge pulses green while the
   runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
   restarts, red only when it stopped; the bug runner's and the tools' In flight the same, one card for every lane
   (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
@@ -88,7 +90,7 @@ Layout:
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
   restart; the board reloads by itself), the last two held while they wait; and work.md's queue, that item first,
-  with the same dropdown, 4 at first; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  with the same dropdown, 4 at first; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it

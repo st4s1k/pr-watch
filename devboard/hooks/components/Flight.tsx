@@ -1,6 +1,6 @@
 // The parts of a lane's In flight card (Lane.tsx) for its item: its kind, commit, cost and release time; its journey;
 // each stage, as a card or a line; and what comes after it. And each card's own Pause, with its runner paused by you
-import type { BoardData, Flight, NextBuild, Stage } from '../model.ts'
+import type { BoardData, Flight, NextBuild, Stage, Usage } from '../model.ts'
 import { journeyShape, type Weighed } from '../journey.ts'
 import { commitLink } from '../links.ts'
 import type { PauseLane } from '../reader/watchlanes.ts'
@@ -9,6 +9,7 @@ import { Card, inside } from '../ui/Card.tsx'
 import { Line, type Press } from '../ui/Line.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { chip, kindSeg, spinner, units } from '../ui/segs.ts'
+import { weekShare } from '../weekshare.ts'
 
 const MARK: Record<Stage['state'], (name: string, lane?: string) => Seg[]> = {
   done: (name) => [{ t: '✓', c: 'success', b: true }, { t: ' ' + name, c: 'success', b: true }],
@@ -49,22 +50,30 @@ export function StageLine({ stage: x, width, lane = '' }: { stage: Stage; width:
     { t: ' '.repeat(Math.max(2, 26 - segsWidth(name) - nameGap - segsWidth(v))) }, { t: x.detail, ...detailTone(x) }]} />
 }
 
-// What the item cost: a build so far against the usual build (amber at twice it or more), a done build's total
-function cost(f: Flight, usual?: number | null): TextSeg[] {
+// What its build cost on its own, in % of the week as the Usage card counts it: "this build ≈ 2.1 %, usual ≈ 0.8 %"
+// (the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners"), amber at twice the usual or
+// more; in M units while the week is not calibrated: so far against the usual build, a done build's total
+function cost(f: Flight, usage?: Usage | null): TextSeg[] {
   if (f.units == null) return []
-  const building = f.stages[0] && f.stages[0].state === 'running'
+  const usual = f.usual
   const big = usual && f.units >= 2 * usual ? { c: 'warning' as const } : { c: 'inactive' as const }
+  const pct = weekShare(f.units, usage, 1)
+  if (pct) {
+    const was = usual ? weekShare(usual, usage, 1) : null
+    return [{ t: 'this build ' + pct + (was ? ', usual ' + was : ''), ...big }, { t: '   ' }]
+  }
+  const building = f.stages[0] && f.stages[0].state === 'running'
   if (building) return [{ t: f.units.toFixed(2) + ' M' + (usual ? ' of a usual ' + usual.toFixed(1) + ' M' : ' units so far'), ...big }, { t: '   ' }]
-  return [{ t: units(f.units) + (f.replies ? ' · ' + f.replies + ' replies' : ''), ...big },
+  return [{ t: units(f.units), ...big },
     ...(usual && f.units >= 2 * usual ? [{ t: ' (usual ' + usual.toFixed(1) + ' M)', c: 'warning' as const }] : []), { t: '   ' }]
 }
 
 // The item's size and kind, its commit on a grey chip (once pushed, its page on GitHub on ⌘Click, `web` being the
 // repo's: before the push GitHub has no such page), its cost, when it releases
-export const meta = (f: Flight, usual?: number | null, web?: string | null): TextSeg[] => [
+export const meta = (f: Flight, usage?: Usage | null, web?: string | null): TextSeg[] => [
   ...(f.size && f.kind ? [kindSeg(f.size, f.kind), { t: '   ' }] : []),
   ...(f.commit ? [{ t: ' ' + f.commit + ' ', bg: 'subtle' as const, href: commitLink(web, f.pushed || '') }, { t: '   ' }] : []),
-  ...cost(f, usual),
+  ...cost(f, usage),
   ...(f.release_eta ? [{ t: 'release ~' + f.release_eta, c: 'inactive' as const }] : []),
 ]
 

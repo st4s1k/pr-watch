@@ -1,7 +1,9 @@
 // The runner's state: amber when you stopped everything (Stop), red when it stopped, amber when it is paused (by you,
 // or by the health check: no network), stops after this item or the gate holds it; else one line of the runners' (the
-// runner, the bug runner, the tools runner) and the watchdog's states
-import type { BoardData, Tone } from '../model.ts'
+// runner, the bug runner, the tools runner) and the watchdog's states. Each runner's own use of the week follows its
+// state, then the other sessions' (the maintainer, 2026-10-10: "I want token consumption percentages on all 3
+// runners"); where one line cannot hold them all, they go on more lines, each runner whole
+import type { BoardData, Shares, Tone } from '../model.ts'
 import { heldByYou, type PauseLane } from '../reader/watchlanes.ts'
 import { pad, segsWidth, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
@@ -10,6 +12,8 @@ import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { chip, startWith } from '../ui/segs.ts'
 import { toolsState } from '../toolsrunner.ts'
 import { bugState } from '../lanes.ts'
+import { weekShare } from '../weekshare.ts'
+import { drawing } from '../ui/context.ts'
 
 type BannerProps = { data: BoardData; width: number }
 
@@ -33,21 +37,50 @@ function runner(d: BoardData): RowState {
   return byYou(d, 'queue', s, !r.running)
 }
 
-// One runner in the row: its dot and its name and state
-const dot = (name: string, s: RowState): TextSeg[] =>
-  [{ t: '●', c: s.tone || 'success' }, { t: ' ' + name + ': ' + s.word, c: 'inactive' }, { t: '   ' }]
+// A runner's own use of the week, in % (weekshare.ts): "" until it is read
+const share = (d: BoardData, lane: keyof Shares, before: string) => {
+  const said = d.shares ? weekShare(d.shares[lane], d.usage) : null
+  return said ? before + said : ''
+}
 
-// The runner, the bug runner, the tools runner and the watchdog, each a dot and a word
-function states(d: BoardData): TextSeg[] {
-  const w = d.watchdog
+// One runner in the row: its dot, its name and state, its share of the week
+const dot = (name: string, s: RowState, used = ''): TextSeg[] =>
+  [{ t: '●', c: s.tone || 'success' }, { t: ' ' + name + ': ' + s.word + used, c: 'inactive' }]
+
+// The runner, the bug runner and the tools runner, each a dot and a word; the other sessions' share; the watchdog
+function parts(d: BoardData): TextSeg[][] {
   const b = d.bugs?.runner
   const tr = d.tools?.runner
-  return [...dot('runner', runner(d)),
-    ...(b ? dot('bug runner', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state))) : []),
-    ...(tr ? dot('tools runner', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state))) : []),
-    { t: '●', c: w.running ? 'success' : 'warning' },
-    { t: ' watchdog ' + (w.running ? 'on' : 'off') + ' · doctors ' + w.doctors + ' of ' + w.doctors_max + ' in 12 h', c: 'inactive' }]
+  const w = d.watchdog
+  const others = share(d, 'others', 'others ')
+  return [dot('runner', runner(d), share(d, 'runner', ' · ')),
+    ...(b ? [dot('bug runner', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state)), share(d, 'bugs', ' · '))] : []),
+    ...(tr ? [dot('tools runner', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state)), share(d, 'tools', ' · '))] : []),
+    ...(others ? [[{ t: others, c: 'inactive' as const }]] : []),
+    [{ t: '●', c: w.running ? 'success' : 'warning' },
+      { t: ' watchdog ' + (w.running ? 'on' : 'off') + ' · doctors ' + w.doctors + ' of ' + w.doctors_max + ' in 12 h', c: 'inactive' }]]
 }
+
+const GAP: TextSeg = { t: '   ' }
+
+// The parts on lines of `w`: with the shares shown, as many lines as hold each part whole; else one line, cut where
+// it is too long
+function states(d: BoardData, w: number): TextSeg[][] {
+  const all = parts(d)
+  if (!share(d, 'runner', ' ')) return [all.flatMap((p, i) => (i ? [GAP, ...p] : p))]
+  const lines: TextSeg[][] = []
+  for (const p of all) {
+    const last = lines[lines.length - 1]
+    if (last && segsWidth(last) + segsWidth([GAP, ...p]) <= w) last.push(GAP, ...p)
+    else lines.push([...p])
+  }
+  return lines
+}
+
+// The states' lines, keyed <key>, <key>-2, …
+const lineKey = (key: string, i: number) => key + (i ? '-' + (i + 1) : '')
+const sideLines = (d: BoardData, iw: number, key: string) =>
+  states(d, iw).map((segs, i) => <Line key={lineKey(key, i)} width={iw} segs={segs} />)
 
 function Stopped({ data: d, width }: BannerProps) {
   const iw = inside(width)
@@ -60,7 +93,7 @@ function Stopped({ data: d, width }: BannerProps) {
       {s.why ? say('b-why', 'why', [{ t: s.why, b: true }]) : null}
       {s.item ? say('b-on', 'on', [{ t: s.item }]) : null}
       {s.said ? say('b-said', 'said', [{ t: s.said }]) : null}
-      <Line key="b-side" width={iw} segs={states(d)} />
+      {sideLines(d, iw, 'b-side')}
       {d.watchdog.last ? <Line key="b-wd" width={iw} segs={[{ t: d.watchdog.last, c: 'inactive' }]} /> : null}
     </BoardCard>
   )
@@ -82,7 +115,7 @@ function ByYou({ data: d, width }: BannerProps) {
       ] : [
         <Line key="b1" width={iw} segs={[chip('■', 'warning'), { t: ' ' }, { t: 'Stopping ' + how + ' (pressed at ' + s.since + ').', c: 'warning', b: true },
           ...(s.waits ? [{ t: ' Waits for ', c: 'inactive' as const }, { t: s.waits }, { t: '.', c: 'inactive' as const }] : [])]} />,
-        <Line key="b-side" width={iw} segs={states(d)} />,
+        ...sideLines(d, iw, 'b-side'),
       ]}
     </BoardCard>
   )
@@ -101,7 +134,7 @@ function Paused({ data: d, width }: BannerProps) {
           : [{ t: ' Goes on when the health check is green.', c: 'inactive' as const }])]} />
       {p.waiting_for?.length ? <Line key="b-waits" width={iw} segs={[{ t: 'Not answering: ' + p.waiting_for.join(', ') + '.' }]} /> : null}
       <Line key="b2" width={iw} segs={[{ t: 'Tests and git steps go on; a cut-off session goes on where it stopped.', c: 'inactive' }]} />
-      <Line key="b-side" width={iw} segs={states(d)} />
+      {sideLines(d, iw, 'b-side')}
     </BoardCard>
   )
 }
@@ -124,15 +157,21 @@ export function Banner({ data: d, width }: BannerProps) {
   if (d.stop) return <ByYou data={d} width={width} />
   if (!d.runner.running) return <Stopped data={d} width={width} />
   if (d.pause) return <Paused data={d} width={width} />
-  const side = states(d)
   const amber = held(d)
-  if (!amber) return <BoardLine key="states" width={width} segs={side} />
+  if (!amber) {
+    const side = states(d, width)
+    if (side.length === 1) return <BoardLine key="states" width={width} segs={side[0]!} />
+    const { Box } = drawing().el
+    return <Box key="states-lines" flexDirection="column">
+      {side.map((segs, i) => <BoardLine key={lineKey('states', i)} width={width} segs={segs} />)}</Box>
+  }
   const iw = inside(width)
-  const one = segsWidth(amber) + segsWidth(side) + 2 <= iw
+  const side = states(d, iw)
+  const one = side.length === 1 && segsWidth(amber) + segsWidth(side[0]!) + 2 <= iw
   return (
     <BoardCard key="banner" width={width} edge="warning">
-      {one ? <Line key="b1" width={iw} segs={amber} right={side} />
-        : [<Line key="b1" width={iw} segs={amber} />, <Line key="b-side" width={iw} segs={side} />]}
+      {one ? <Line key="b1" width={iw} segs={amber} right={side[0]!} />
+        : [<Line key="b1" width={iw} segs={amber} />, ...sideLines(d, iw, 'b-side')]}
     </BoardCard>
   )
 }

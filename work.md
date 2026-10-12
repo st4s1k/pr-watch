@@ -20,15 +20,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    or state/PAUSED exists, and the gate's pause as today; the runner (main) the same. Test: PAUSED-bugs present and
    the log ending in a build line give the bug runner "paused by you"; the same for tools and the main runner.
 
-2. **The dev board's short Usage line says "1 % behind", not "on pace · 1 % behind".** *(S · bug)*
-   The maintainer, 2026-10-12, on the narrow board's calm Usage line "USAGE ╸┃──── 1 % on pace · 1 % behind ·
-   calendar 2 %": "why does it look like this". UsageLine in devboard/hooks/components/Usage.tsx takes paceWords(),
-   which gives "on pace · N % behind"; the full card's weekPace() already says "N % behind" alone. Expected: the short
-   line uses the card's words: "N % ahead", "on pace" or "N % behind". Test: week 1 %, calendar 2 % gives "1 % behind"
-   on the short line, as on the card.
-   Confirmed: the maintainer, 2026-10-12: "yes queue it".
-
-3. **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)*
+2. **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)*
    The maintainer, 2026-10-10, on a queue card's row-count dropdown ("all ▴" open on 4, 6, 8, 10, all): "that dropdown
    is horrendous ... allows click on the closed dropdown, but requires enter for selected option, what kinda hybrid
    input is that, plus it expands the card, instead of being displayed over as a normal dropdown". The board uses the
@@ -47,7 +39,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: 2026-10-10, the maintainer: "yes" to "click opens over the card, nothing moves; click an option picks
    it; the queue cards and the runners' model and effort pickers".
 
-4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -58,7 +50,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    other terminal apps" (answer: they keep today's look).
 
 
-5. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own

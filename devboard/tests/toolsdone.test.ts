@@ -29,7 +29,7 @@ test('their Done, under their Queue: today\'s items newest first, each its time,
       .toEqual([['tools-fold', cols - 4], ['tools-flight', cols - 4], ['tools', cols - 4], ['done', cols - 4]])
   }
   const card = must(board(BUILDING, 140, { tools: true }), 'done')
-  expect(texts(must(card, 'dn-h')).join('')).toBe('DONE  3 today')
+  expect(texts(must(card, 'done-h')).join('')).toBe('DONE  3 today')
   expect(said(must(card, 'dn0'))).toMatch(/^15:30  The queues' pause line says when builds go on +fabd493$/)
   expect([1, 2].map((k) => said(must(card, 'dn' + k)).slice(0, 7))).toEqual(['14:48  ', '13:57  '])
   expect(said(must(board(BUILDING, 95, { tools: true }), 'dn1'))).toMatch(/…  +5f87349$/)      // a long title cut, the commit kept
@@ -46,7 +46,7 @@ test('nothing done today: no Last done line, no count, and a Done that says so',
 })
 
 test('more than 4: they scroll with their ▲ ▼, and with the keys once a click selects them', async ($, on) => {
-  const head = must(board(MANY, 140, { tools: true }), 'dn-h')
+  const head = must(board(MANY, 140, { tools: true }), 'done-h')
   expect(said(head)).toMatch(/^DONE  6 today · 1–4 of 6/)
   stubs(on, [MANY])
   const ui = await opened($, 140)

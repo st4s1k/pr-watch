@@ -1,38 +1,25 @@
-// A lane's queue (lanes.ts: Queue, Bugs, the tools' Queue) as a list card: its counts in its title ("1 building · 29
-// waiting"), then how many items it shows, a dropdown ("4 ▾": 4, 6, 8, 10, all; lists.ts; its list opens over the
-// card: ui/Dropdown.tsx), its ▲ ▼ only when items are hidden
-// (agreed, 2026-10-09: "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]"). It shows that many from `top`, no
-// blank rows; once a click selects it, the wheel and the keys move it by them, and so do its ▲ ▼. The item its runner
-// builds now is its first row: a spinner, its title in the running blue with a light along it, "building"; the rest
-// are numbered from 1. An item built in parts ends with them, grey: "5 parts · 1 shipped" (the maintainer, 2026-10-08:
-// "how am I supposed to know 1 queue item is 5 builds?"). An item's title opens its spec on ⌘Click, when it has one.
+// A lane's queue (lanes.ts: Queue, Bugs, the tools' Queue) on the one list card (ui/List.tsx): its counts in its title
+// ("1 building · 29 waiting"), its items as rows. The item its runner builds now is its first row: a spinner, its
+// title in the running blue with a light along it, "building"; the rest are numbered from 1. An item built in parts
+// ends with them, grey: "5 parts · 1 shipped" (the maintainer, 2026-10-08: "how am I supposed to know 1 queue item is 5
+// builds?"). An item's title opens its spec on ⌘Click, when it has one.
 // Each queue draws a dim line over the first item the 5-hour window will not reach, the items under it dim, and one
 // over the first the week will not reach, the items under it fainter (forecast.ts; never amber: amber is waiting or
 // blocked); each line is a row of the list, so it scrolls with them
 import { faintAt, type Cut } from '../forecast.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
-import { asNode, natural } from '../layout.ts'
 import { fileLink } from '../links.ts'
-import { CHOICES, LISTS, page, queueCuts, rowsFor, type ListKey, type QueueKey } from '../lists.ts'
-import { buttonsWidth, cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
-import { drawing } from '../ui/context.ts'
-import { Eyebrow, inside } from '../ui/Card.tsx'
-import { Dropdown } from '../ui/Dropdown.tsx'
-import { Line, type Press } from '../ui/Line.tsx'
-import { HitLayer, ListCard } from '../ui/layers.tsx'
+import { LISTS, queueCuts, type QueueKey } from '../lists.ts'
+import { cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
+import { inside } from '../ui/Card.tsx'
+import { Line } from '../ui/Line.tsx'
+import { List, type ListProps, type PickProps } from '../ui/List.tsx'
 import { kindSeg, spinner } from '../ui/segs.ts'
 
-export type ListProps = { width: number; top: number; selected: boolean; onScroll: (dir: -1 | 1) => void }
-// A queue card's dropdown: the pick, and what a new one does
-export type PickProps = { pick: string; onPick: (pick: string) => void }
 type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; items: QueueItem[]; empty: string; lines?: Cut[] }
 // A row of the list: an item (its place in the queue) or a line
 type Entry = { item: QueueItem; at: number } | { line: string }
-
-// The ▲ ▼ of a list that holds more than it shows
-export const scrollButtons = (list: ListKey, onScroll: ListProps['onScroll']) =>
-  [{ key: LISTS[list].up, label: '▲', onPress: () => onScroll(-1) }, { key: LISTS[list].down, label: '▼', onPress: () => onScroll(1) }]
 
 // "1 building · 29 waiting", "29 waiting", "1 building"; none: nothing (the empty line says so)
 export function counts(items: QueueItem[]) {
@@ -72,40 +59,15 @@ function cutLine(list: string, words: string, k: number, iw: number) {
   return <Line key={list + k} width={iw} segs={[{ t: cut(text + '─'.repeat(Math.max(0, iw - textWidth(text))), iw), d: true }]} />
 }
 
-// Its title line: the words (a hit layer over them: a click selects the list), the dropdown, two spaces, the ▲ ▼
-function head(list: QueueKey, title: string, extra: string, iw: number, pick: PickProps, buttons: Press[]) {
-  const { Box, Button } = drawing().el
-  const select = <Dropdown key={'rows-' + list} options={CHOICES.map((value) => ({ value }))} value={pick.pick} onPick={pick.onPick} />
-  const words = iw - natural(asNode(select)) - 1 - (buttons.length ? 1 + buttonsWidth(buttons.map((b) => b.label)) : 0)
-  return (
-    <Box key={list + '-head'} flexDirection="row" columnGap={1}>
-      <Box key={list + '-words'} flexDirection="column" width={words}>
-        <Eyebrow key={list + '-h'} width={words} title={title} extra={extra} />
-        <HitLayer key={list + '-title'} />
-      </Box>
-      {select}
-      {buttons.length ? <Box key={list + '-gap'} width={0} /> : null}
-      {buttons.map((b) => <Button key={b.key} label={b.label} onPress={b.onPress} />)}
-    </Box>
-  )
-}
-
-function QueueList({ list, title, items, empty, lines = [], width, top, selected, onScroll, pick, onPick }: QueueListProps) {
-  const iw = inside(width)
+function QueueList({ list, title, items, lines = [], ...card }: QueueListProps) {
+  const iw = inside(card.width)
   const entries: Entry[] = items.map((item, at) => ({ item, at }))
   for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c.words })   // the later first: places stay right
-  const { shown, scrolls } = page(entries, top, rowsFor(pick, entries.length))
   let n = 0
   const numbers = items.map((i) => (i.building ? 0 : ++n))           // the item being built is not numbered
   const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : i.size + ' · ' + i.kind)))   // all: no jump as it scrolls
-  return (
-    <ListCard key={list} width={width} selected={selected}
-      head={head(list, title, counts(items), iw, { pick, onPick }, scrolls ? scrollButtons(list, onScroll) : [])}>
-      {shown.length ? shown.map((e, k) => 'line' in e ? cutLine(list, e.line, k, iw)
-        : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at)))
-        : <Line key={list + '0'} width={iw} segs={[{ t: empty, d: true }]} />}
-    </ListCard>
-  )
+  return <List list={list} title={title} items={entries} words={() => [counts(items)]} {...card}
+    row={(e, _, k) => 'line' in e ? cutLine(list, e.line, k, iw) : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at))} />
 }
 
 // A lane's queue: its list, its title, what it says when empty

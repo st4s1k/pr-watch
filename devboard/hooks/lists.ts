@@ -1,12 +1,13 @@
-// The lists that scroll (Queue, Bugs, Tools, Released, the tools' Done): their items, how many show at once, their ▲ ▼
-// buttons. Pure, no $.
+// The lists that scroll (Queue, Bugs, Tools, Released, the tools' Done), each drawn by the one list card (ui/List.tsx):
+// their items, how many show at once, their ▲ ▼ buttons, their dropdown's picks. Pure, no $.
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
 export type ListKey = 'queue' | 'bugs' | 'tools' | 'released' | 'done'
 export type QueueKey = Exclude<ListKey, 'released' | 'done'>
-type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string }
+// `lines`: an item's lines on the card, when more than one (Released: its tag, then its titles)
+type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string; lines?: number }
 
 export const QUEUE_ROWS = 4                       // a queue shows this many items unless picked otherwise; the rest scroll into them
 export const clampTop = (top: number, n: number, rows = QUEUE_ROWS) => Math.max(0, Math.min(top, n - rows))
@@ -24,41 +25,44 @@ export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List
   queue: { items: (d) => d?.queue?.next || [], rows: QUEUE_ROWS, up: 'q-up', down: 'q-down' },
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
   tools: { items: (d) => d?.tools?.queue?.next || [], rows: QUEUE_ROWS, up: 't-up', down: 't-down' },
-  released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down' },   // the least: wide, it fills its room (fit.ts)
+  released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down', lines: 2 },   // the least: wide, it fills its room (fit.ts)
   done: { items: (d) => d?.tools?.done || [], rows: QUEUE_ROWS, up: 'dn-up', down: 'dn-down' },   // the tools' items gone live today
 }
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
 // The list a hit layer is of: its rows' layer is keyed by the list, the words of its title line by the list and
-// "-title" (QueueList.tsx), the one under its card by the list and "-edge" (ui/layers.tsx); null for any other layer
+// "-title" (ui/List.tsx), the one under its card by the list and "-edge" (ui/layers.tsx); null for any other layer
 export function listOf(layer: string): ListKey | null {
   const key = layer.replace(/-(title|edge)$/, '')
   return isList(key) ? key : null
 }
 
-// How many items each queue card shows, picked from the dropdown in its title line (the maintainer, 2026-10-09: "also
+// How many items each list card shows, picked from the dropdown in its title line (the maintainer, 2026-10-09: "also
 // want a dropdown selection of how many items per queue I see for regular build and bug build, but the tool build
 // queue should occupy dev tools height + the same selector"): 4, 6, 8, 10 or all, the tools' queue too (no "fit" since
-// it sits under its In flight: "get rid of the fit option, make it as any other queue"). Kept across reloads
-// (listsio.ts); a kept pick no longer offered goes back to 4
-export type Picks = Record<QueueKey, string>
+// it sits under its In flight: "get rid of the fit option, make it as any other queue"). Released and the tools' Done
+// the same (the maintainer, 2026-10-12: "yes", to one list parent for all five lists); Released's first pick is its
+// own, FILL: as many as fill its room (fit.ts), until one is picked. Kept across reloads (listsio.ts); a kept pick no
+// longer offered goes back to the first
+export type Picks = Record<ListKey, string>
 export const ALL = 'all'
-export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', tools: '4' }
-export const QUEUES = Object.keys(FIRST_PICKS) as QueueKey[]
+export const FILL = ''
+export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', tools: '4', released: FILL, done: '4' }
+export const QUEUES: QueueKey[] = ['queue', 'bugs', 'tools']
 export const CHOICES = ['4', '6', '8', '10', ALL]
 
-// The rows a pick shows of `n` items
-export function rowsFor(pick: string, n: number) {
+// The rows a pick shows of `n` items; a pick that is none of the choices (Released's FILL) shows `fill`
+export function rowsFor(pick: string, n: number, fill = QUEUE_ROWS) {
   if (pick === ALL) return n
-  const rows = Number.parseInt(pick, 10)
-  return rows > 0 ? rows : QUEUE_ROWS
+  const rows = CHOICES.includes(pick) ? Number.parseInt(pick, 10) : 0
+  return rows > 0 ? rows : fill
 }
 
-// The picks kept, each one a queue card has among its choices; the first picks for the rest
+// The picks kept, each one a list card has among its choices; the first picks for the rest
 export function picksOf(kept: unknown): Picks {
   const k = (kept && typeof kept === 'object' ? kept : {}) as Record<string, unknown>
-  const one = (list: QueueKey) => (typeof k[list] === 'string' && CHOICES.includes(k[list] as string) ? k[list] as string : FIRST_PICKS[list])
-  return Object.fromEntries(QUEUES.map((list) => [list, one(list)])) as Picks
+  const one = (list: ListKey) => (typeof k[list] === 'string' && CHOICES.includes(k[list] as string) ? k[list] as string : FIRST_PICKS[list])
+  return Object.fromEntries((Object.keys(LISTS) as ListKey[]).map((list) => [list, one(list)])) as Picks
 }
 
 // The rows a list showed as the board last drew it (fit.ts); a list not drawn shows its LISTS rows

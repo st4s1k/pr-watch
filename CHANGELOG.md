@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A running review's step line has a light sweeping across it
+- **Added** A running review's large step line now has a soft light moving across its words. A pale blue band
+  crosses them from left to right every 2.6 s.
+- **Added** You see it on Reviewing now's card and under a row of My PRs whose review runs.
+- **Added** When the card is drawn again, the light goes on from where it was. It never jumps back to the start.
+- **Changed** A slow, paused or stuck review's line stays still, like its bar. With reduce motion it stays still too.
+- **Changed** On macOS 13.0, whose Safari cannot mix colours, the line stays still instead of losing its words.
+
 ## v1.158.0 · 2026-10-12
 
 ### Your session can say its word on a failing check

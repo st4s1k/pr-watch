@@ -78,7 +78,7 @@ class Loading(unittest.TestCase):
         self.assertEqual(api.config_broken(self.kit), "config.json is not a JSON object")
 
     def test_a_check_reads_the_switches_again_and_keeps_the_rest(self):
-        self.write({"me": "octo", "repos": [{"repo": "acme/api"}, {"repo": "acme/web"}]})
+        self.write({"me": "octo", "review_level": "full", "repos": [{"repo": "acme/api"}, {"repo": "acme/web"}]})
         config = api.load(self.kit)
         self.write({"me": "other", "review_level": "comments", "rules": [{"author": "mia", "review_level": "none"}],
                     "repos": [{"repo": "acme/api", "auto_review": False}]})

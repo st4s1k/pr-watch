@@ -73,9 +73,10 @@ reviewed" and sets nothing more; Only when you ask reads "… are reviewed only 
 names a repo or an author.
 
 **The switches are the defaults: the lowest line of their kind**, with a lock: they cannot be removed or dragged.
-Each repo's Auto review is the last line of Each repo: on, "In platform, PRs get Full review"; off, "In trading, PRs
-are reviewed only when you ask". The Automatic review switch and the settings in Reviews are one line, the very last
-of Everyone: "PRs get Full review · approval manual · …"; picking Only when you ask there turns the switch off.
+Each repo's Auto review is the last line of Each repo: on, "In platform, PRs get Comments only"; off, "In trading,
+PRs are reviewed only when you ask". The Automatic review switch and the settings in Reviews are one line, the very
+last of Everyone: by default "PRs get Comments only · …"; picking Only when you ask there turns the switch off.
+Picking Full review there lets reviews approve every PR no rule above answers.
 Changing one here flips its switch, and the other way round: it is one setting. Every rule you write wins over them:
 with platform's Auto review off, "In platform, PRs by anyone get Full review" still reviews its PRs by themselves;
 with it on, "In platform, PRs by anyone are Not reviewed" stops them. A locked line that never decides says so in

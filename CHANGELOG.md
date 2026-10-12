@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of Go first on My PRs
+- **Fixed** Nothing changes for you, only a test. `test_go_first_sends_a_card_in_line_to_the_front` failed since `v1.113.0`.
+  That release moved a card's buttons onto the opened card, and the test looked on the folded row. It now opens the
+  card first.
+
 ## v1.165.2 · 2026-10-12
 
 ### A header on two rows stays so while a check runs

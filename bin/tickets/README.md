@@ -57,6 +57,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `opened(state_dir, key)` | the session Start in my session opened last on the ticket, `{session, name, tmux, where, repo, skill, at}`, or None: Open terminal's (`mysession.py`, `bin/ticketmine.py`) |
 | `checked(key)` | the key, or `ValueError` for one that is no Jira key |
 | `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`). Its branches are the last look's; Start looks again first (`branches.one()`), and Resume leaves out its own session's branch and PR |
+| `working_in(state_dir, repo)` | the stories whose session starts or runs in that repo now, in worktrees of PR Watch's clone of it: no tidy-up of the clone meanwhile (`starts.py`; `bin/clonetidy.py`) |
 | `Claimed` | what `step` and `ask` raise on a ticket you claimed: `pr-watch-ctl.sh` then says "Stop: …" and exits 3 |
 | `Left` | what `before_push` raises on a ticket that left you, with `why`: `pr-watch-ctl.sh` says "Stop: …" and exits 3 |
 | `Gone` | what `extra` raises, its words the row's: "your rules file is gone: ~/Notes/coding-rules.md" |

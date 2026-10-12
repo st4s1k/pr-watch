@@ -5,15 +5,18 @@ run() answers (code, output, error) and never raises; must() raises in git's wor
 for an https origin, gh as its login; AUTH holds the clone's at hand (use()), for a push and for the file contents a
 partial clone fetches as it reads them. unattended() never waits for a person (no terminal, no password prompt) and is
 stopped with what it started after its time; ask_origin() talks to origin that way, once more with gh's login for an
-https origin; fetch_head() fetches a PR's head, a fork's too. No stand-in: a test runs git in a folder of its own."""
+https origin; fetch_head() fetches a PR's head, a fork's too. own_clone() makes PR Watch's clone of a repo
+(clone_folder()), with git's own tidy-up off there (auto_gc_off()); tidy() runs it when PR Watch says
+(bin/clonetidy.py). No stand-in: a test runs git in a folder of its own."""
 from __future__ import annotations
 
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
-from typing import Dict, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.log import one_line  # noqa: E402
@@ -26,6 +29,12 @@ FETCH_TIMEOUT = int(os.environ.get("PR_WATCH_FETCH_TIMEOUT") or 60)   # s a call
 # remote.origin.fetch, which may name one), a tag, a submodule or FETCH_HEAD (the person may merge theirs)
 FETCH = ("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--refmap=", "--no-write-fetch-head", "origin")
 GH_HELPER = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
+# git's own tidy-up (gc), off in PR Watch's clones: no fetch starts it, neither one of PR Watch's nor one a read starts
+# for a file's contents (auto_gc_off())
+AUTO_GC_OFF = {"gc.auto": "0", "maintenance.auto": "false"}
+# tidy(): git's own limit of loose objects (its limit of 50 packs stays), in the foreground: over before what comes next
+TIDY = ("-c", "gc.auto=6700", "-c", "gc.autoDetach=false", "gc", "--auto", "--quiet")
+TIDY_TIMEOUT = 600                                     # s: a big clone's first tidy-up may take minutes
 
 
 def run(where: str, *args: str, env: Optional[Mapping[str, str]] = None, timeout: float = 300) -> Tuple[int, str, str]:
@@ -138,3 +147,40 @@ def fetch(where: str, what: str, env: Optional[Mapping[str, str]] = None) -> boo
 def fetch_head(where: str, number: int, env: Optional[Mapping[str, str]] = None) -> bool:
     """PR `number`'s head (a fork's too) fetched into pr_ref(): True when fetched."""
     return fetch(where, f"+refs/pull/{int(number)}/head:{pr_ref(number)}", env)
+
+
+def clone_folder(state_dir: str, repo_name: str) -> str:
+    """PR Watch's own clone of a repo: <state_dir>/checkouts/<name>, never your folder."""
+    return os.path.join(state_dir, "checkouts", repo_name)
+
+
+def own_clone(gh_text: Callable[..., str], repo: Mapping[str, Any], where: str) -> None:
+    """PR Watch's own clone of `repo` in `where` (clone_folder()): made the first time (gh repo clone through
+    `gh_text`), without file contents until they are read; git's own tidy-up off in it, also in one made before
+    (auto_gc_off())."""
+    if not os.path.exists(os.path.join(where, ".git")):
+        shutil.rmtree(where, ignore_errors=True)       # a clone that broke off halfway
+        os.makedirs(os.path.dirname(where), exist_ok=True)
+        gh_text(repo["host"], "repo", "clone", repo["repo"], where, "--", "--filter=blob:none", "--quiet",
+                timeout=600)
+    auto_gc_off(where)
+
+
+def auto_gc_off(where: str) -> None:
+    """git's own tidy-up off in the clone (AUTO_GC_OFF, in its .git/config: its worktrees share it), written only where
+    it differs. Why: the clone fetches each old file's contents as a search reads it (git log -S, git log -p, git
+    blame), and any fetch may start git's tidy-up, which packs the clone again and writes a new commit-graph under that
+    search. A pass's git log -S stopped so on 2026-10-12: "fatal: You are attempting to fetch …, which is in the commit
+    graph file but not in the object database" (its clone had 33 packs, near git's limit of 50)."""
+    found = run(where, "config", "--local", "--get-regexp", r"^(gc\.auto|maintenance\.auto)$")[1]
+    have = dict(line.split(" ", 1) for line in found.splitlines() if " " in line)
+    for key, value in AUTO_GC_OFF.items():
+        if have.get(key) != value:
+            run(where, "config", "--local", key, value)
+
+
+def tidy(where: str) -> None:
+    """git's tidy-up in the clone now, in the foreground, when it is over git's own limits (gc --auto: 50 packs, 6700
+    loose objects); nothing when not. Raises RuntimeError in git's words, or after TIDY_TIMEOUT, stopped then with
+    the repack it started."""
+    unattended(where, *TIDY, timeout=TIDY_TIMEOUT)

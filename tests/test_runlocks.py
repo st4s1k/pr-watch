@@ -45,6 +45,16 @@ class Held(unittest.TestCase):
         self.assertFalse(runlocks.taken(self.state, runlocks.CHECK), "let go at the block's end")
         self.assertFalse(runlocks.taken(os.path.join(self.state, "none"), runlocks.CHECK), "no state folder")
 
+    def test_ours_says_this_process_holds_it_until_its_block_ends(self):
+        self.assertFalse(runlocks.ours(runlocks.CHECK))
+        with runlocks.held(self.state, runlocks.CHECK):
+            self.assertTrue(runlocks.ours(runlocks.CHECK), "the check runs here")
+            self.assertFalse(runlocks.ours(runlocks.UPDATE))
+            with runlocks.held(self.state, runlocks.CHECK) as second:
+                self.assertFalse(second)
+            self.assertTrue(runlocks.ours(runlocks.CHECK), "a second try that failed lets go of nothing")
+        self.assertFalse(runlocks.ours(runlocks.CHECK), "let go at the block's end")
+
     def test_a_wait_takes_the_lock_once_the_check_ends(self):
         end = self.check_runs()
         threading.Timer(0.5, end.set).start()              # the check ends half a second later

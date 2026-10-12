@@ -154,6 +154,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
+import clonetidy  # noqa: E402
+from core import git  # noqa: E402
 from filelock import locked  # noqa: E402
 import firstprompt  # noqa: E402
 import fullreview  # noqa: E402
@@ -549,24 +551,21 @@ def start_decision(config, repo, entry, now):
 
 def clone_of(config, repo):
     """pr-watch's own clone of a repo with no folder of yours (repos[].folder): <state_dir>/checkouts/<name>."""
-    return os.path.join(config["state_dir"], "checkouts", repo["name"])
+    return git.clone_folder(config["state_dir"], repo["name"])
 
 
 def checkout(config, repo):
     """The folder a session for this repo runs in, fetched: its repos[].folder, else <state_dir>/checkouts/<name>, a
-    clone pr-watch keeps (gh repo clone the first time, without file contents until they are read). The fetch moves
-    only origin's branches, so the pass diffs against today's main; it never touches the files or your branches."""
+    clone pr-watch keeps (core/git.py's own_clone(): without file contents until they are read, git's own tidy-up
+    off). The fetch moves only origin's branches, so the pass diffs against today's main; it never touches the files
+    or your branches."""
     if repo.get("folder"):
         if not os.path.isdir(repo["folder"]):
             raise RuntimeError(f"folder {repo['folder']} not found")
         where = repo["folder"]
     else:
         where = clone_of(config, repo)
-        if not os.path.exists(os.path.join(where, ".git")):
-            shutil.rmtree(where, ignore_errors=True)      # a clone that broke off halfway
-            os.makedirs(os.path.dirname(where), exist_ok=True)
-            prwatch.gh_text(repo["host"], "repo", "clone", repo["repo"], where, "--", "--filter=blob:none", "--quiet",
-                            timeout=600)
+        git.own_clone(prwatch.gh_text, repo, where)
         trust(config, where)
         exclude_claude(where)
     refs.ask_origin(where, refs.fetchable(where), "fetch", "--quiet", "origin")
@@ -1037,6 +1036,7 @@ def start_next(config, needs, now, skip=()):
             continue
         repo = now_repo
         sweep_copies(config, load(path, {}))             # starts take turns (start.lock): none is made meanwhile
+        clonetidy.when_idle(config, repo["name"], where, load(path, {}))   # git's tidy-up, nothing in the clone
         preparing.mark(config, repo["name"], entry, preparing.START)
         session = str(uuid.uuid4())                       # its folder is named after it
         copy = own_copy(config, repo, entry, where, session)

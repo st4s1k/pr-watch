@@ -31,6 +31,12 @@ def kept(state_dir: str) -> dict:
     return files.read_json(path(state_dir))
 
 
+def working_in(state_dir: str, repo: str) -> list:
+    """The stories whose session starts or runs in that repo now (RUNNING): in worktrees of PR Watch's clone of it."""
+    return sorted(story for story, record in kept(state_dir).items()
+                  if isinstance(record, dict) and record.get("repo") == repo and record.get("state") in RUNNING)
+
+
 def holds(record: dict, said: dict) -> bool:
     """True while the story's record keeps its other subtasks waiting: its session starts or runs, or its ticket's
     draft PR is open (said: work.record() of its ticket, at step "pr" and not stopped)."""

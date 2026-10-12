@@ -13,8 +13,9 @@ from rebase import auto, clone, conflictrecord, conflicts, conflictsteps, linema
 from rebase import rangediff, samepatches, stack  # noqa: E402
 from rebase.results import results  # noqa: E402,F401   (what it last did to each PR, by number)
 
-# Auto-rebase: its switch, one repo's turn at the watcher's check, the PRs a private review runs on now
-on, run_repo, busy = auto.on, auto.run_repo, auto.busy
+# Auto-rebase: its switch, one repo's turn at the watcher's check, the PRs a private review runs on now; the turn of
+# the rebases on this Mac (held, or None while one runs: a clone's tidy-up, bin/clonetidy.py, waits for none)
+on, run_repo, busy, turn = auto.on, auto.run_repo, auto.busy, auto.turn
 # Rebase now: its state for the page, a press (ask: what it would do), the run of a press (bin/rebasenow.py)
 now_state, press, run_now = now.state, now.press, now.run
 # what a card shows of a PR's last result; the push of the PR it is built on that may have left it behind

@@ -4,8 +4,9 @@
 #       the app of a release: <out>/PR Watch.app (out: dist/ by default) with this copy's runtime files (bin,
 #       dashboard, launchd, skills, ...) in Contents/Resources/pr-watch, its version in the VERSION file there and the
 #       repo it takes updates from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
-#       Applications link: drag one onto the other) and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the
-#       SHA-256. The version is this copy's by default (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon.
+#       Applications link: drag one onto the other), checked to open (hdiutil verify; a broken one stops the build)
+#       and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the SHA-256. The version is this copy's by default
+#       (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon.
 #   bin/build-app.sh --link <path>.app
 #       the app of this git checkout (install.sh puts it on the Desktop, bin/reapply.py rebuilds it): it runs the
 #       checkout's own files with its config ($PR_WATCH_CONFIG, or config.json here). This Mac's CPU only, no DMG;
@@ -149,6 +150,9 @@ if [ -n "$IDENTITY" ]; then
     say "signed, not notarized (no PR_WATCH_NOTARY_* credentials)"
   fi
 fi
+# 7. The DMG as it ships opens: a broken one gets no .sha256, so no release carries it (v1.152.2's would not attach)
+hdiutil verify "$DMG_FILE" > /dev/null ||       # its reason goes to stderr, the build log
+  { rm -f "$DMG_FILE"; fail "the DMG is broken (hdiutil verify, the lines above): no app could open it"; }
 (cd "$OUT" && shasum -a 256 "$(basename "$DMG_FILE")") > "$DMG_FILE.sha256"
 say "dmg: $DMG_FILE"
 cut -d ' ' -f 1 "$DMG_FILE.sha256"

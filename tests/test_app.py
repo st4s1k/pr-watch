@@ -822,6 +822,21 @@ class Built(unittest.TestCase, App):
                          ("updates", "error", "https://github.com/acme/pr-watch/releases/tag/v1.1.0"))
         self.assertIn("do not install that DMG by hand", record["fixHint"])
 
+    def test_a_dmg_that_will_not_open_is_the_releases_fault_not_the_disks(self):
+        """Its SHA-256 matches, so the download is whole, but hdiutil cannot attach it (failing here as v1.152.2's
+        did): the Errors panel says the release's file is broken, never to check the disk space."""
+        self.listing()
+        applied = self.py("update.py", "apply", env={"FAKE_HDIUTIL_FAIL": "attach: corrupt image"})
+        self.assertEqual(applied.returncode, 1)
+        why = "the DMG of v1.1.0 will not open (hdiutil: attach failed - corrupt image); nothing was changed"
+        self.assertIn(why, json.loads(applied.stdout)["message"])
+        self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+        record = self.errors()["Update to v1.1.0 not installed: " + why]
+        self.assertEqual((record["severity"], record["detail"]),
+                         ("error", "check: hdiutil: attach failed - corrupt image"))
+        self.assertIn("do not install that DMG by hand", record["fixHint"])
+        self.assertNotIn("disk space", record["fixHint"])
+
     def test_an_app_whose_signature_is_broken_changes_nothing(self):
         self.listing(dmg=self.broken)
         applied = self.py("update.py", "apply")

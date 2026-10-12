@@ -178,7 +178,8 @@ before releases (`## <date> · <title>`) stay as they are.
 3. It checks that the upstream branch did not move meanwhile.
 4. It turns the heading into `## v1.2.0 · <date>` and commits it with the pictures that changed (the ones with the
    header every time: it shows the new version) as "Release v1.2.0", and tags that commit `v1.2.0`.
-5. It builds the desktop app from it, and pushes both.
+5. It builds the desktop app from it, and pushes both. The build checks the DMG opens (`hdiutil verify`); a broken
+   one stops it.
 6. It creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and
    its `.sha256` are attached (`gh release upload`), then publishes it.
 

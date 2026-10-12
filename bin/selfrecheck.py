@@ -4,9 +4,10 @@ code those lines call and that calls them, checks each earlier finding (fixed, s
 raises a new finding outside the changed lines only for a real defect; one marked done or not relevant is never raised
 again. The first review of a PR stays a full one, and three ways lead back to one: Review now on the card (a
 press's queue entry: kind()), and by itself when SHARE % or more of the PR's lines changed since its last full review
-(decide(): GitHub's compare, measured when the head only added commits since; a rebase since is read by range-diff,
-not measured) or a merge commit came since the last review. The record keeps "fullHead" (the head of the last full
-review) and "recheck" (true after a recheck: the card says "recheck since <previousHead>"): fields().
+(decide(): GitHub's compare when the head only added commits since; after a rebase or a rewrite, the lines that
+differ between the PR's diff then and now: bin/interdiff.py) or a merge commit came since the last review. The record
+keeps "fullHead" (the head of the last full review) and "recheck" (true after a recheck: the card says "recheck since
+<previousHead>"): fields().
 
 Why: the maintainer, "how come in github it is easy to reach the nothing outstanding stage from the pr watch, but for
 my prs after I fix something it always finds something else to fix": each push got a fresh full review, which found
@@ -15,8 +16,9 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import fullreview  # noqa: E402
-import prwatch  # noqa: E402
+import interdiff  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+from rebase.api import RANGE_PAIRED  # noqa: E402
 
 KEY = "pass"                                           # self-start's file: "full" or "recheck"; self-end reads it
 FLAG = "--recheck"                                     # self-start's: the prompt's own command says the kind
@@ -54,11 +56,9 @@ def compare(repo, base, head):
     """(status, lines, merges) of GitHub's compare of base...head: "ahead" when head only added commits to base (or
     none), else GitHub's word ("diverged", "behind"); lines: the changed lines of its files; merges: its merge commits.
     (None, 0, 0) when gh failed."""
-    try:
-        said = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/compare/{base}...{head}", "--jq",
-                          "{status: .status, changes: [.files[]?.changes], parents: [.commits[]?.parents]}",
-                          timeout=60) or {}
-    except RuntimeError:
+    said = interdiff.compared(repo, base, head,
+                              "{status: .status, changes: [.files[]?.changes], parents: [.commits[]?.parents]}")
+    if not isinstance(said, dict):
         return None, 0, 0
     status = str(said.get("status") or "") or None
     return (("ahead" if status == "identical" else status), sum(int(n or 0) for n in said.get("changes") or []),
@@ -70,8 +70,10 @@ def decide(repo, pr, old, rebase=None):
     was never reviewed here, when pr-watch's rebase could not be compared (rebase: selfstart.after_rebase()'s (line,
     ranged)), when a merge commit came since the last review (Update branch: it can hold any edit, and range-diff
     skips it, as for others' PRs: watch-prs.py after_update()), or when SHARE % or more of its lines changed since its
-    last full review. A recheck's range: git diff when the head only added commits since the last review, else git
-    range-diff; none after pr-watch's rebase (its own line says what to read)."""
+    last full review (a rebase or a rewrite since: the lines that differ between its diff then and now). A recheck's
+    range: git diff when the head only added commits since the last review, else git range-diff that pairs each
+    commit with its old self, however much its patch changed; none after pr-watch's rebase (its own line says what to
+    read)."""
     since, head, base = str(old.get("head") or ""), str(pr["headRefOid"]), pr.get("baseRefName") or "main"
     if not since:
         return "full", ["pass: a full review: the first private review of this PR"]
@@ -84,22 +86,29 @@ def decide(repo, pr, old, rebase=None):
         return "full", [f"pass: a full review: a merge commit since {since[:7]} (Update branch, or a merge of "
                         f"{base}) can hold any edit, and git range-diff skips it: review the "
                         "whole PR as a first review"]
-    share = changed * 100 // total if total else 0
-    if measured == "ahead" and total and share >= SHARE:
-        return "full", [f"pass: a full review: {changed} of the PR's {total} lines ({share} %) changed since its last "
-                        f"full review at {full_at[:7]} ({SHARE} % or more): review the whole PR as a first review"]
-    said = (f"{share} % of the PR's lines changed since its last full review at {full_at[:7]}" if measured == "ahead"
-            else f"rebased or rewritten since its last full review at {full_at[:7]}: not measured" if measured
-            else "GitHub's compare did not answer: not measured")
+    rewritten, at = measured not in (None, "ahead"), f"since its last full review at {full_at[:7]}"
+    if rewritten:                                     # its compare holds what the base gained too: the PR's diffs
+        changed = interdiff.measure(repo, base, full_at, head)
+    share = changed * 100 // total if total and changed else 0
+    if measured and changed is not None and total and share >= SHARE:
+        why = (f"rebased or rewritten {at}: {changed} changed lines differ from its diff then, {share} % of the PR's "
+               f"{total}" if rewritten else f"{changed} of the PR's {total} lines ({share} %) changed {at}")
+        return "full", [f"pass: a full review: {why} ({SHARE} % or more): review the whole PR as a first review"]
+    said = (f"{share} % of the PR's lines changed {at}" if measured == "ahead"
+            else "GitHub's compare did not answer: not measured" if not measured
+            else f"rebased or rewritten {at}: {share} % of the PR's lines differ from its diff then"
+            if changed is not None
+            else f"rebased or rewritten {at}: GitHub's compare of its diffs did not answer: not measured")
     lines = [f"pass: a recheck since {since[:7]} ({said})"]
     if rebase:
         return "recheck", lines
     if status == "ahead":
         return "recheck", lines + [f"range: git diff {since}..{head} (what changed since the last review; git log "
                                    f"{since}..{head} lists its commits; a bad revision: git fetch origin first)"]
-    return "recheck", lines + [f"range: git range-diff origin/{base} {since} {head} (the "
-                               "PR's commits at the last review against its commits now: rebased or rewritten since; "
-                               "a bad revision: git fetch origin first)"]
+    return "recheck", lines + [f"range: git range-diff {RANGE_PAIRED} origin/{base} {since} {head} (the "
+                               "PR's commits at the last review against its commits now, each paired with its old "
+                               "self however much its patch changed: rebased or rewritten since; a bad revision: git "
+                               "fetch origin first)"]
 
 
 def full(begun):

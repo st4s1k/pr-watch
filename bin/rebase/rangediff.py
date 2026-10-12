@@ -9,14 +9,15 @@ from typing import Callable, List, Optional, Tuple
 Git = Callable[..., Tuple[int, str, str]]              # (code, output, error) of one git command: git(where, *args)
 ROW = re.compile(r"^ {0,3}(\d+|-):\s+\S+\s+([=!<>])\s")  # "1:  acb08b9 ! 1:  0e95312 subject": one commit's pair
 SECTION = re.compile(r"^ ## (.+) ##$")                    # a patch's file inside a pair: " ## app.txt ##"
+PAIRED = "--creation-factor=100"                       # each commit paired with its old self, however much it changed
 
 
 def compare(git: Git, where: str, old_base: str, old_head: str, new_base: str,
             new_head: str) -> Tuple[Optional[bool], List[str]]:
     """(same, files) of a rebase from old_base..old_head to new_base..new_head, `git` being (code, out, err) of one
-    git command in `where`. A rebase keeps its commits: each one is paired with its old self (--creation-factor=100),
-    however much its patch moved."""
-    code, out, _ = git(where, "range-diff", "--no-color", "--creation-factor=100", f"{old_base}..{old_head}",
+    git command in `where`. A rebase keeps its commits: each one is paired with its old self (PAIRED), however much
+    its patch moved."""
+    code, out, _ = git(where, "range-diff", "--no-color", PAIRED, f"{old_base}..{old_head}",
                        f"{new_base}..{new_head}")
     if code:
         return None, []

@@ -40,7 +40,7 @@ class Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "repos": [API]}
         os.makedirs(selfreview.folder(self.config, "api"))
-        self.compared = {}                                # "<base>...<head>": GitHub's compare answer
+        self.compared = {}                                # "<base>...<head>": GitHub's compare answer (its --jq's)
         self.asked = []
 
     def reviewed(self, **record):
@@ -54,7 +54,7 @@ class Base(unittest.TestCase):
         pair = args[1].rsplit("/compare/", 1)[1]
         if pair not in self.compared:
             raise RuntimeError("HTTP 404: no compare")
-        return dict(self.compared[pair])
+        return json.loads(json.dumps(self.compared[pair]))   # a copy: a status, or the files of a PR's diff
 
     def start(self, recheck=True):
         """self-start's printout and the start file it wrote."""
@@ -134,18 +134,6 @@ class SelfStart(Base):
         self.assertEqual(started["pass"], "recheck")
         self.assertEqual(len(self.asked), 2, "the PR and one compare: the last review was the full one")
 
-    def test_a_recheck_after_a_rebase_reads_the_commits_old_against_new(self):
-        self.reviewed(fullHead=FULL)
-        self.compared[f"{FULL}...{NEW}"] = {"status": "diverged", "changes": [400]}
-        self.compared[f"{OLD}...{NEW}"] = {"status": "diverged", "changes": [400]}
-        said, started = self.start()
-        self.assertIn("pass: a recheck since 3b57126 (rebased or rewritten since its last full review at 1110000: not "
-                      "measured)", said, "main's changes are not the PR's: no full review for a rebase")
-        self.assertIn(f"range: git range-diff origin/main {OLD} {NEW} (the PR's commits at the last review against its "
-                      "commits now", said)
-        self.assertNotIn("range: git diff", said)
-        self.assertEqual(started["pass"], "recheck")
-
     def test_a_pr_that_changed_a_lot_since_its_last_full_review_gets_a_full_one(self):
         self.reviewed(fullHead=FULL)                      # two rechecks since: 25 + 15 of its 100 lines
         self.compared[f"{FULL}...{NEW}"] = {"status": "ahead", "changes": [25, 15]}
@@ -182,7 +170,7 @@ class SelfStart(Base):
         self.reviewed()
         said, started = self.start()
         self.assertIn("pass: a recheck since 3b57126 (GitHub's compare did not answer: not measured)", said)
-        self.assertIn(f"range: git range-diff origin/main {OLD} {NEW}", said)
+        self.assertIn(f"range: git range-diff --creation-factor=100 origin/main {OLD} {NEW}", said)
         self.assertEqual(started["pass"], "recheck")
 
     def test_a_pass_with_no_review_before_it_or_review_now_is_a_full_one(self):

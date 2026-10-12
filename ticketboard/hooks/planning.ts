@@ -20,7 +20,7 @@ export function registerPlanning(on: On) {
   on('skill.prompt', async ($, e, next) => {
     const step = SKILL_STEP[e.skill.replace(/^.*:/, '')]
     const d = board.data
-    if (step && d && d.ok && !d.planning.done && !(board.planned[d.story.key] || []).includes(step)) {
+    if (step && d && d.ok && !board.away && !d.planning.done && !(board.planned[d.story.key] || []).includes(step)) {
       const all = { ...kept(await $.store.get(STORE_KEY).catch(() => null)), ...board.planned }   // another session's too
       board.planned = { ...all, [d.story.key]: [...(all[d.story.key] || []), step] }
       await $.store.set(STORE_KEY, board.planned).catch(() => {})                                  // else kept until a reload

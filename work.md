@@ -42,6 +42,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
+3. **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
+   The maintainer, 2026-10-12, on the In flight and Bugs in flight cards in Ghostty: "the thick line has it's issues,
+   lack of spacing around" and "what is the now gap?". journeyShape() in devboard/hooks/journey.ts gives the "now"
+   tick a cell of its own (role 'now', drawn '┃'); in Ghostty's block bar that cell is a thin line with empty space on
+   both sides, so the bar looks broken right after the fill. Lane.tsx (components/) puts the "now" words line right
+   on the bar and the stage rows right under it. Expected: no cell of its own for now: the fill simply ends there and
+   the "now" word above marks that column (a held one: the word over the stage's start); one blank line between the
+   card's facts line ("S · polish · …") and the "now" line (or the bar, when nothing runs), and one under the bar,
+   before Build, Check, Push and Release; the same on every lane's card (build, bugs, tools) and in every terminal.
+   Tests: a running stage's shape has no 'now' cell and the fill ends at the column the word marks; the card's lines
+   have the blank line above and under the bar.
+   Confirmed: the maintainer, 2026-10-12: "yes" (to: the bar unbroken, the word marks now, a blank line around it).
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

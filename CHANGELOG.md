@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of Review now on My PRs
+- **Fixed** Nothing changes for you, only a test.
+  `test_my_prs_shows_each_finding_on_its_line_copies_them_as_prompts_and_keeps_the_marks` failed on v1.150.0.
+  It looked for Review now on a folded card. Since v1.113.0 only an opened card shows its buttons, on its last line.
+  The test now opens the card first, as a click on its row does.
+- **Fixed** The same test wanted ` · ` before the words for an edited title or description. Those words now start
+  the review's line, since the PR's size moved to its row.
+
 ## v1.164.4 · 2026-10-12
 
 ### Fixed the time fields' lists in Settings

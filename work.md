@@ -59,6 +59,25 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
+4. **Every list on the board is drawn by one list parent: the same title line, rows dropdown, ▲ ▼ and border.** *(M · polish)*
+   The maintainer, 2026-10-12, on the Dev tools card's Queue ("all ▾", no ▲ ▼) over its new Done ("[ ▲ ] [ ▼ ]", no
+   dropdown): "why different style lists", "should inherit same parent". Today three components draw lists, each its
+   own way: QueueList (devboard/hooks/components/QueueList.tsx: ListCard, a head with the title's hit layer, counts,
+   the rows dropdown of lists.ts's CHOICES and ▲ ▼ only when rows are hidden) for Queue, Bugs and the tools' Queue;
+   Released.tsx and ToolsDone.tsx (37e634f copied Released) on BoardCard and Eyebrow, with a fixed number of rows and
+   no dropdown. Expected: one list component (ui/List.tsx or QueueList made general) owns the card, the title line
+   (title, its counts or extra words, the rows dropdown, ▲ ▼ only when rows are hidden, the click that selects it),
+   the paging and the empty line; each list gives only its items, its row drawing and its words: queue items with their
+   number, title and kind; Released with its version, time, cost and titles (two lines an item); Done with its time,
+   title and commit. Released and Done get the rows dropdown (their pick kept like the queues'); Released's first pick
+   is its own: as many as fill the side column (fit.ts), until one is picked. ListKey's lists all go through it; no
+   list draws its own head.
+   Tests: each of the five lists has the same head parts (dropdown, ▲ ▼ only when hidden, selected border); a pick on
+   Released and on Done is kept and shows that many; Released fills the side column before a pick; each list's rows as
+   today.
+   Confirmed: the maintainer, 2026-10-12: "yes" (to: one list parent for all five lists, Released and Done get the
+   dropdown, Released fills its column until a pick).
+
 
 
 

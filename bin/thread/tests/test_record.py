@@ -157,10 +157,11 @@ class Record(unittest.TestCase):
         self.say(thread.REVIEW, ["f1"], "f1 matters", 2)
         self.assertEqual(sorted(thread.unanswered(self.entry())), ["f1"], "only your session's answer counts")
 
-    def test_the_folders_your_session_sits_in_newest_first_and_why_nobody_answers(self):
-        for folder in ("/a", "/b", "/a"):
-            thread.seen_in(self.state, "api", 199, folder)
-        self.assertEqual(self.entry()["folders"], ["/a", "/b"])
+    def test_a_reply_keeps_the_folder_of_its_fix_and_why_nobody_answers(self):
+        thread.say(self.state, "api", 199, thread.YOU, thread.REVIEW, ["f1"], "fixed locally", self.now,
+                   folder="/work/api-199")
+        thread.say(self.state, "api", 199, thread.YOU, thread.REVIEW, ["f1"], "why?", self.now)
+        self.assertEqual([message.get("folder") for message in self.entry()["log"]], ["/work/api-199", None])
         thread.nobody(self.state, "api", 199, "tmux is not installed")
         self.assertEqual(self.entry()["nobody"], "tmux is not installed")
         thread.nobody(self.state, "api", 199, "")

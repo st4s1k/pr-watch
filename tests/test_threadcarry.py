@@ -188,8 +188,8 @@ class Carry(unittest.TestCase):
         self.assertEqual((told["session"], told["what"], told["status"]), ("id-API-12", "f1, f2", "sent"))
         self.assertEqual(thread.unanswered(thread.of(self.config["state_dir"], "api", 199)),
                          {"f1": "2026-10-06T09:00:00Z", "f2": "2026-10-06T09:00:00Z"}, "each waits for its answer")
-        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["folders"], ["/work/api"],
-                         "where the review may read your fixes")
+        self.assertNotIn("folders", thread.of(self.config["state_dir"], "api", 199),
+                         "the review reads only the fix a reply names: no folder kept to guess from")
         self.run_once(T0 + timedelta(minutes=1))
         self.assertEqual(len(self.sent), 1, "nothing new: nothing sent")
         self.assertFalse(os.path.exists(os.path.join(self.config["state_dir"], "channels")), "no channel file")

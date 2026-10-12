@@ -1,11 +1,17 @@
-/* Thread: the replies under a finding (ui/thread/thread.js). Flat selectors: the app's lowest macOS (13.0) has no CSS
-   nesting before Safari 16.5 */
+/* Thread: the replies under a finding, and your session's word under a failing check (ui/thread/thread.js). Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .finding .thread { margin-top: 4px; font-size: var(--text-s); color: var(--muted); overflow-wrap: anywhere; }
-  .finding .thread .tline { margin-top: 2px; line-height: 1.45; --fold-lines: 6; }   /* a reply past 6 lines folds (ui/fold/) */
-  .finding .thread .ttext, .finding .thread li { white-space: pre-wrap; }   /* its lines as written */
-  .finding .thread .ttext:not(:first-child) { display: block; margin-top: 4px; }   /* the first goes on after "who · time ·" */
-  .finding .thread ul, .finding .thread ol { margin: 2px 0 0; padding-left: 18px; }
-  .finding .thread pre { color: var(--text); }
-  .finding .thread .twait { margin-top: 2px; color: var(--amber); }
+  :is(.finding, .card) .thread {
+    margin-top: 4px; font-size: var(--text-s); color: var(--muted); overflow-wrap: anywhere;
+  }
+  :is(.finding, .card) .thread .tline {   /* a reply past 6 lines folds (ui/fold/) */
+    margin-top: 2px; line-height: 1.45; --fold-lines: 6;
+  }
+  :is(.finding, .card) .thread .ttext, :is(.finding, .card) .thread li { white-space: pre-wrap; }   /* as written */
+  :is(.finding, .card) .thread .ttext:not(:first-child) {   /* the first goes on after "who · time ·" */
+    display: block; margin-top: 4px;
+  }
+  :is(.finding, .card) .thread ul, :is(.finding, .card) .thread ol { margin: 2px 0 0; padding-left: 18px; }
+  :is(.finding, .card) .thread pre { color: var(--text); }
+  :is(.finding, .card) .thread .twait { margin-top: 2px; color: var(--amber); }
 }

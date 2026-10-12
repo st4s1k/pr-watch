@@ -11,8 +11,9 @@ writes it at its end, and what an older version kept reads on.
                      "endedByYou": when you ended a window of the review that owed your session an answer}}
 
 A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" when the reply command took one. from: YOU
-(the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW;
-ids: the findings it is about (or teammates' comments, c<id>); kind: REPLY (said with the reply command: shown under
+(the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU, REVIEW, or
+PR_WATCH (your session's word on a failing check: kept for the card, given to nobody); ids: the findings it is about
+(or teammates' comments, c<id>, or failing checks, check:<name>); kind: REPLY (said with the reply command: shown under
 each finding it names), RESULT (a private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the
 person, or the person's pick: bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on:
 bin/teamcarry.py), CHECK (a failing check of your PR) or NUDGE (an item that waits for an answer: bin/answerclock.py);
@@ -137,14 +138,15 @@ def about(entry, message):
 
 
 def waiting(entry):
-    """{finding id: since when}: the findings whose last reply is your session's and asks something, so it waits for
-    the review's answer."""
+    """{finding id: since when}: the findings whose last reply is your session's to the review and asks something, so
+    it waits for the review's answer. Your session's word on a failing check goes to no review: it waits for nothing."""
     last = {}
     for message in entry.get("log") or []:
         if message.get("kind") == REPLY:
             for one in about(entry, message):
                 last[one] = message
-    return {one: message["at"] for one, message in last.items() if message.get("from") == YOU and asks(message["text"])}
+    return {one: message["at"] for one, message in last.items()
+            if message.get("from") == YOU and message.get("to") == REVIEW and asks(message["text"])}
 
 
 def questions(entry, ids, upto=None):
@@ -214,11 +216,23 @@ def reviewed(state_dir, repo_name, number, findings, at):
         for one in new:
             for kept in ("told", "answers"):
                 (entry.get(kept) or {}).pop(one, None)
-        again = {one: at for one in new & set(threads(entry))}
-        if again:
-            entry.setdefault("raised", {}).update(again)
+        raised_in(entry, new, at)
     if new:
         change(state_dir, repo_name, number, raise_again)
+
+
+def anew(state_dir, repo_name, number, ids, at):
+    """These items came again at `at` (a check that fails anew: bin/checktell.py): what was said about them before was
+    about the earlier failure (about()), and the card shows none of it under the new one."""
+    change(state_dir, repo_name, number, lambda entry: raised_in(entry, ids, stamp(at)))
+
+
+def raised_in(entry, ids, at):
+    """Of these ids, those with replies about them are raised again at `at` (a stamp): those replies were about the
+    earlier item of the id."""
+    again = {one: at for one in set(ids) & set(threads(entry))}
+    if again:
+        entry.setdefault("raised", {}).update(again)
 
 
 def told(state_dir, repo_name, number, ids, at):

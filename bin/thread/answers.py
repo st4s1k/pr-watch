@@ -36,3 +36,8 @@ def owed(entry):
 
 def check_id(name):
     return f"{CHECK}{name}"
+
+
+def is_check(one):
+    """True for a failing check's item id, "check:<name>"."""
+    return str(one).startswith(CHECK)

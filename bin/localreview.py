@@ -225,12 +225,13 @@ def work(config, repo_name, number, review):
 
 
 def sent(config, repo_name, number, review):
-    """Your session's newest reply on the PR that came with a diff (`reply … --diff`) since the review came to its head
-    (its "reviewedAt", or a carry's "at" since: a diff pushed is in that head), None for none: the work read when no
-    folder holds it."""
+    """Your session's newest reply to the review that came with a diff (`reply … --diff`) since the review came to its
+    head (its "reviewedAt", or a carry's "at" since: a diff pushed is in that head), None for none: the work read when
+    no folder holds it. A word on a failing check goes to no review: never this."""
     since = max(str(review.get("reviewedAt") or ""), str((review.get("carried") or {}).get("at") or ""))
     replies = [message for message in thread.of(config["state_dir"], repo_name, number).get("log") or []
                if message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
+               and message.get("to") == thread.REVIEW
                and str(message.get("diff") or "").strip() and str(message.get("at") or "") >= since]
     return replies[-1] if replies else None
 

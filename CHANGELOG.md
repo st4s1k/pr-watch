@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your session can say its word on a failing check
+- **Fixed** Your session can now answer a failing check with `pr-watch-ctl.sh reply <repo> <pr> check:<name> "<text>"`.
+  Before, the command refused a check, so it could not say "noted, no change".
+- **Changed** A message about failing checks alone no longer says "Answer each finding". It ends with the check's own
+  answer, then the usual `ack` and `not-mine` words.
+- **Added** The word shows under the check on its **My PRs** card. It goes to no review, so it waits for nobody, and
+  the check's owner line stays as it was.
+- **Fixed** A new failure of the same check starts with no words under it. A check that does not fail now is refused,
+  and the command lists the ones that do.
+
 ## v1.157.0 · 2026-10-12
 
 ### A story can wait for someone: its PRs turn amber and Merge holds them

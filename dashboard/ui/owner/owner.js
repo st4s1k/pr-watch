@@ -27,6 +27,7 @@ const ownerUi = (() => {
   };
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const CHECK = "check:";                               // a check's item id: "check:<name>" (bin/thread/)
+  const checkId = c => CHECK + c.name;                  // also the check's word under it (ui/ci/)
   const tellOf = pr => (pr.thread || {}).tell || {};
   const candidates = t => {                             // the sessions an item may go to: the ticket's others, the repo's, the rest
     const seen = new Set([t.session]);
@@ -76,7 +77,7 @@ const ownerUi = (() => {
     const again = c.at && c.at > r.at;                   // it ended after the re-run: it failed again
     return `<div class="ownerline${again ? " red" : ""}">Judged flaky · PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
   }
-  const check = (pr, c, view) => (c.rerun ? rerun(c, view || PAGE()) : "") + html(pr, CHECK + c.name, view);
+  const check = (pr, c, view) => (c.rerun ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);
   const STUCK = ["stuck", "review stuck"];
   const stuckIds = pr => (Object.values((pr.thread || {}).owners || {}).find(o => o.acts === "stuck") || {}).ids || [];   // a switch sends them
   function over(pr, s, view) {                          // s: the card's state; an item stuck: red, "2 findings · stuck 22 min"
@@ -124,5 +125,5 @@ const ownerUi = (() => {
       name: null, others: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, bind, over, candidates, stuckIds});
+  }}), {html, check, checkId, bind, over, candidates, stuckIds});
 })();

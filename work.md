@@ -55,6 +55,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
    Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
 
+4. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+   The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
+   app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
+   Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
+   or other: "already" matches an item still queued, but an error whose fix has already shipped reads as new or as
+   "known", so nobody sees a fix that did not hold (since 2026-10-08: 24 bug, 37 already, 11 known, 2 other).
+   Expected: a sixth outcome, "back": the error matches an item already released (WORK.md's Done or CHANGELOG.md's
+   release notes, by title and cause), and it happened on a version that has that fix (the error's version in the
+   record, else the time after actions.log's "auto-updated … -> vX" that installed it). The triage then queues a bug
+   item titled for the error that opens with "Came back after <fix's title> (vX.Y.Z)" and names the earlier fix's
+   commit, so the builder starts from why it did not hold. errorstore.py keeps the kind; the board's Errors card shows
+   the line in red with "came back after vX.Y.Z"; its heading counts them ("1 came back this week") and /progress says
+   it in one line. An error before the fix's version stays "already" or "known" as today.
+   Tests: an error matching a released item on a later version is "back" and its queued item names the fix and its
+   version; the same error on an older version is not; the card's line and the heading's count.
+   Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
 ## Waiting for the maintainer
 

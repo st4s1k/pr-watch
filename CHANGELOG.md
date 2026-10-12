@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of Undo last save
+- **Fixed** Nothing changes for you, only a test. `test_undo_last_save_lists_only_what_it_changes` failed since
+  `v1.116.0`. Settings checks its rules 250 ms after it opens, and the test counted that check as part of the undo.
+  It now lets that check through and counts only what the undo sends.
+
 ## v1.165.3 · 2026-10-12
 
 ### Fixed a failing test of Go first on My PRs

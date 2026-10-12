@@ -26,7 +26,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: My PRs' opened card says whose move it is, shows where the PR stands, and lists the open items by owner, part 2: one list of open items, grouped by owner
-Next bug: test_pages.Pages.test_undo_last_save_lists_only_what_it_changes fails on v1.151.2.
+Next bug: test_pages.Pages.test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted fails on v1.151.2.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -51,11 +51,9 @@ Next bug: test_pages.Pages.test_undo_last_save_lists_only_what_it_changes fails 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_pages.Pages.test_undo_last_save_lists_only_what_it_changes fails on v1.151.2.** *(S · bug)* Found by the tests job, the full suite on release v1.151.2 (2026-10-10 07:39), and it fails alone too. First error: AssertionError: Lists differ: [['/api/rules/check', {'config': {'title': 'Test [2004 char…. Alone: `tests/run.sh test_pages.Pages.test_undo_last_save_lists_only_what_it_changes`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+1. **test_pages.Pages.test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted fails on v1.151.2.** *(S · bug)* Found by the tests job, the full suite on release v1.151.2 (2026-10-10 07:39), and it fails alone too. First error: AssertionError: never true: /^Sent to your sessio…. Alone: `tests/run.sh test_pages.Pages.test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
-2. **test_pages.Pages.test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted fails on v1.151.2.** *(S · bug)* Found by the tests job, the full suite on release v1.151.2 (2026-10-10 07:39), and it fails alone too. First error: AssertionError: never true: /^Sent to your sessio…. Alone: `tests/run.sh test_pages.Pages.test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-3. **test_pages.Pages.test_ocean_stays_light_on_a_dark_mac_with_a_blue_header fails on v1.151.2.** *(S · bug)* Found by the tests job, the full suite on release v1.151.2 (2026-10-10 07:39), and it fails alone too. First error: AssertionError: 1.223705227792079 not greater than or equal to 4.5 : rgb(3, 105,…. Alone: `tests/run.sh test_pages.Pages.test_ocean_stays_light_on_a_dark_mac_with_a_blue_header`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+2. **test_pages.Pages.test_ocean_stays_light_on_a_dark_mac_with_a_blue_header fails on v1.151.2.** *(S · bug)* Found by the tests job, the full suite on release v1.151.2 (2026-10-10 07:39), and it fails alone too. First error: AssertionError: 1.223705227792079 not greater than or equal to 4.5 : rgb(3, 105,…. Alone: `tests/run.sh test_pages.Pages.test_ocean_stays_light_on_a_dark_mac_with_a_blue_header`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 
 ## Queue (in order)

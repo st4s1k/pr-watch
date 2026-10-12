@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review keeps the approval you gave before it
+- **Fixed** A review no longer takes away your approval. Its "reviewing" lock came after your approval at the same
+  commit. So taking the lock off left the PR asking for a review again. Now `end-pass` posts your approval again,
+  before the triage note.
+- **Fixed** This holds for Comments only, for `--verdict none`, and while the branch must be updated first. A review
+  whose findings stand (`--verdict request`) puts nothing back. An approval of an older commit stays gone.
+- **Changed** When the approval cannot go back, the Errors panel says so. It asks you to approve again, or to look on
+  the PR when the PR or its reviews could not be read.
+
 ## v1.160.2 · 2026-10-12
 
 ### The review reads only the fix your session's reply names

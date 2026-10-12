@@ -388,3 +388,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   step too (a hand-written WORK.md has no Todo). The story card says "no subtasks" (and "1 subtask", no longer "1
   subtasks"). Read on the real API-4766: planning done, #198 (trading) and #8 (architecture) in review, AC 1–4 tested
   in #198. ticket-workflow's table gains the row.
+- **0.34.0 A subtask closed in Jira is done** (brought by the API-4655-billing session: "a Closed bug that was
+  fixed under other tickets' PRs shows as 0/6, not as done"). API-4655, a bug, was fixed by billing #88 (API-4542)
+  and #90 (API-3855); no branch or PR carries its key, QA closed it. The board read a subtask's steps only from its
+  branch and PRs, never from Jira. Now a subtask whose own export says Closed, Done, Resolved, Won't do or Cancelled
+  (words.ts's CLOSED, as the Stories view and the Jira card use) and that has no PR of its own open is done: every step,
+  "closed in Jira", in the merged group, never active; its ACs follow (met, "not a test" for a QA proof). An open PR
+  still says where it stands. The board does not follow the other tickets' PRs: Jira says the ticket is closed, which
+  is what counts, and their keys are the other tickets'. The export's status is as fresh as its last jira-ticket sync.
+  Read on the real API-4655: 6/6, AC 1 met. WORK.md needs no other shape; ticket-workflow's table gains the row.

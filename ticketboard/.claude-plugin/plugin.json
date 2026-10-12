@@ -1,6 +1,6 @@
 {
   "name": "ticketboard",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "description": "Adds /ticketboard and a tool the ticket-workflow skill calls: a pane with one Jira story's progress (subtasks, steps 7-11, ACs, next, waits) from WORK.md, git and gh, and one status line. In a service repo with a tickets folder; in any other repo, /ticketboard KEY shows a story from its own repo.",
   "author": { "name": "Alex Kim" }
 }

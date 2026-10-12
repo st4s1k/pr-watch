@@ -35,8 +35,12 @@ and never start anything with run_in_background.
    ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
    A new skill in `skills/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
    current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:
-   neutral, paths from the config). A skill you change: run the update-skill skill on it before the commit. The
-   maintainer, 2026-10-09: "will the builder use create-skill?"
+   neutral, paths from the config). The maintainer, 2026-10-09: "will the builder use create-skill?"
+   A skill you change: run update-skill's own check on it before and after your change,
+   `~/.claude/skills/update-skill/scripts/audit-skill.sh ../pr-watch-dev/skills/<name>`, and fix each check that
+   fails after your change but passed before (one that failed before stays). Do not start update-skill itself: only
+   the maintainer can (the Skill tool refuses it in a build), and its knowledge refresh and version stamp wait for
+   them.
    A look item names a mockup or an accepted picture (mockups/<name>, specs/<name>-accepted.png). Copy that mockup's
    CSS values as they are, from its extra.css (or its .html or .js). An accepted picture's CSS is in the mockups/
    folder it was shot from. Leave out a mockup's `cursor: pointer`: a plain control has the arrow, as in a Mac app,

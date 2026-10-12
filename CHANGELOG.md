@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.155.3 · 2026-10-12
 
 ### A DMG that will not open is never released, and the app no longer blames the disk for one
 - **Fixed** A release can no longer carry a DMG that will not open. `bin/build-app.sh` now checks the DMG with

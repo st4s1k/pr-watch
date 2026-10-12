@@ -2544,34 +2544,18 @@ shipped is in `CHANGELOG.md`.
   "newest first". It replaces "new lines followed" (newest at the bottom) in "The logs are one sheet of the dashboard".
   Why: the maintainer (2026-10-07): "in logs view everything should be newest on top", then "queue it, consistency and
   predictibility".
-- **What moved goes to pulse.log, a log of its own; events.log stays as it is.** At each check the pulse writes each
-  move since the last check once: a PR new, pushed, reviewed, approved, merged or closed, its checks red or green
-  again, yours too. One JSON line each, kept 14 days (bin/pulse/). No line there can start a review: several parts
-  read events.log.
-  Why: events.log misses merges, approvals with no text, closed PRs, checks going green and your own PRs, so the
-  pulse page the maintainer chose (2026-10-08: "B, I want main's CI") cannot be built from it.
-- **Main's own CI is one read per repo at each check, kept with the repo's cards.** The cards' read asks for the check
-  runs on the default branch's newest commit (bin/mainci.py), with the ETag of the last answer: an unchanged main costs
-  no rate. The cards keep it as "mainCi": green, red, running; the failing check and its page; "red since" kept across
-  checks until main is green. The pulse writes "main went red" and "main green again" to pulse.log.
-  Why: the maintainer chose the pulse page with main's CI (2026-10-08: "B, I want main's CI"), whose mockup said
-  "one more GitHub read per repo per check".
-- **The pulse page is the dashboard at #pulse: live, view only, for a second screen.** Panel B of mockups/pulse. On
-  top, what moved since your last visit to the dashboard on this Mac, each word listing its moves; before the day's
-  first visit, since the working hours' start (midnight while they are off). Left, Today's moves, newest first.
-  Right, a line per repo with main's CI ("main red since 14:02 · 4 open · 1 red": a red PR takes the oldest wait's
-  place; your PRs count), then the 3 PRs with no move for the longest that wait on someone (your turn, ready, the
-  author's turn). No buttons: a click on a line opens its card in the dashboard's own window, named the same each
-  time. Its top line starts with "‹ Dashboard", a plain blue link, the way back in a browser and in the Mac app's
-  window, where ⌘1 leaves it too (the maintainer, 2026-10-09: "keep it like that, but add a button"). A visit is the
-  dashboard opening or showing again on the Mac itself (`POST /api/pulse/visit`, Mac only);
-  never the panel, the pulse page, the phone, or the window the pulse page opens (`pr-watch-dashboard`). In the Mac
-  app both open in its one window, as its own pages do. The server writes every word (bin/pulse/pageview.py), only
-  for the read that asks (`/api/status?pulse=1`); pulse.log and a visit are the stream's "pulse" kind, which only
-  the pulse page reads. No read for 90 s says "not live". Narrow, the parts stack in one column. Its component and
-  styles load with every page: about 16 KB more (`dashboard_bytes` raised), as no page part loads apart yet.
-  Why: the maintainer picked panel B for a second screen (2026-10-08: "B, I want main's CI"), after round 3 of the
-  layouts investigation.
+- **Main's own CI is one read per repo at each check: a dot before each repo, and a notification when main goes red.**
+  The cards' read asks for the check runs on the default branch's newest commit (bin/mainci.py), with the ETag of the
+  last answer: an unchanged main costs no rate. The cards keep it as "mainCi": green, red, running; the failing check
+  and its page; "red since" kept across checks until main is green. On the Repos list a dot before each name shows it
+  (specs/main-ci-dot-accepted.png, ui/cidot/): dim green passed, red with a halo failed, blue running, a grey ring not
+  read yet or no checks. Its hover (a tap on a phone) says what it means; a click on a red dot opens the failing
+  check. Two notifications, by the Notifications switch (bin/mainred/): "trading: main went red" (the check, the time)
+  and "trading: main is green again" (how long it was red). Only a settled state counts: none for running, grey, a
+  read that failed, main's first sight or a run again that fails again.
+  Why: the maintainer chose main's CI (2026-10-08: "B, I want main's CI"), then dropped the second-screen page that
+  showed it and kept only main's build state (2026-10-09: "drop, seems useless, we have recent on the main page,
+  activity log, and stuff except the main build status"). That page, its log of what moved and its visits went with it.
 - **One dropdown of our own, never the system's list.** Every choice list on the page is `ui/dropdown/`: a Preact
   list in one box over the page, on `ui/floatmenu/`'s placing, keys and outside press. It is as wide as its widest
   choice, never past the window. It opens upward when there is no room below, and scrolls past about 10 rows. ↑ ↓

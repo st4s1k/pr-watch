@@ -4776,7 +4776,7 @@ class Pages(unittest.TestCase):
                  '[data-tab=":mine"]', "#needsYou .needsyou", "#logsBtn", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
                  "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#pager", "#prs .band.me > .card", "#prs .band.me > h2",
                  "#prs .band.ready > h2", "#prs .band.reviewing > h2", "#prs .band.author > h2", "#prs .band.quiet:not(.skipped) > h2",
-                 "#prs .band.skipped > h2", "#prs .band.me .cardbar.inround", "#prs .band.ready .cardbar.inround", "#pulseLink", "#updBtn",
+                 "#prs .band.skipped > h2", "#prs .band.me .cardbar.inround", "#prs .band.ready .cardbar.inround", "#repoList .cidot", "#updBtn",
                  "#rebaseSw", "#prs .mineflow", "#prs .tkflow"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flatMap(c => c.stops).flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
@@ -4966,10 +4966,10 @@ class Pages(unittest.TestCase):
                   " ['me', 'ready', 'reviewing', 'author', 'done', 'skipped'].forEach((turn, i) => r.prs.push(Object.assign({}, p, {number: 9000 + i, turn}))); }"
                   " state.background = Object.assign({}, state.background, {running: ['api#214']});")   # and a review in line
 
-    MAIN_STOPS = ["The title.", "The status.", "Check now.", "How often it checks.", "Pulse page.", "Update.", "What's new.", "Support.",
+    MAIN_STOPS = ["The title.", "The status.", "Check now.", "How often it checks.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
                   "My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
-                  "Author's turn.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.", "Recent."]
+                  "Author's turn.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.", "Main's CI.", "Recent."]
     BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Author's turn", "Quiet", "Not reviewed"]
 
     def walk_main(self, page):
@@ -7636,9 +7636,9 @@ class Pages(unittest.TestCase):
         return height, rows
 
     # the header's parts in page order: the title box, the status, Check now and the interval; then the right-hand
-    # group (hright) and its parts: the Pulse link, the buttons, the thin line and Power last
+    # group (hright) and its parts: the buttons, the thin line and Power last
     FIRST = ["titlebox", "chip", "controls"]
-    RIGHT = ["pulseLink", "updBtn", "versionBtn", "coffeeBtn", "themepick", "bellBox", "gearBtn", "sep powsep", "powerBtn"]
+    RIGHT = ["updBtn", "versionBtn", "coffeeBtn", "themepick", "bellBox", "gearBtn", "sep powsep", "powerBtn"]
 
     @staticmethod
     def room(page, classes=None):
@@ -7668,7 +7668,7 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(abs(power[0] + power[2] - (header[0] + header[1])), 1, "Power last, at the right edge")
         margins = page.js("Object.fromEntries([...document.querySelectorAll('header .hright > *')].map(e =>"
                           " [e.id || e.className, (s => [s.marginLeft, s.marginRight].map(parseFloat))(getComputedStyle(e))]))")
-        # from Update: Needs you, empty, takes a gap of its own after the Pulse link
+        # from Update: Needs you, empty, before it takes a gap of its own
         buttons = self.RIGHT[self.RIGHT.index("updBtn"):self.RIGHT.index("sep powsep")]
         gap = page.js("parseFloat(getComputedStyle(document.querySelector('header .hright')).columnGap)")
         gaps = [rows[1][b][0] - rows[1][a][0] - rows[1][a][2] - margins[a][1] - margins[b][0]
@@ -7688,7 +7688,7 @@ class Pages(unittest.TestCase):
         watched("nobody")
         show_update(None)
         page.js("$('chipNext').textContent = ''")
-        self.header_at(page, 1240)                        # the page's widest: the Pulse link (v1.125) took 1100's room
+        self.header_at(page, 1240)                        # the page's widest
         room, base = self.room(page), page.js("$('chipText').getBoundingClientRect().width")   # with the words
         self.assertGreater(room, 80, "a wide window has room")
         self.assertEqual(page.js(self.WORDS)[0][0], True)
@@ -7786,7 +7786,7 @@ class Pages(unittest.TestCase):
     def test_the_header_keeps_to_one_line_with_an_update_waiting(self):
         page, show_update, watched = self.header_page()
         # a sky theme; with the widest owner line and version one line from 1040 px up, 1100 with an update waiting
-        # (the Pulse link joined it in v1.125; the maintainer's own, narrower header fits at 1000)
+        # (the maintainer's own, narrower header fits at 1000)
         page.js("applyTheme('cosmic')")
         for owner in self.OWNERS:                         # the owner line makes the title box wider, or taller
             watched(owner)
@@ -7853,7 +7853,7 @@ class Pages(unittest.TestCase):
                   "offline": ("Can't reach GitHub · VPN?", "", "")}
     MANUAL_CHIP = {"manual": ("OK · 14 h ago", "", " manual")}
     # the narrowest window where a status and an update offer fit one line, when not 1100 px: "Can't reach GitHub ·
-    # VPN?" with the Update button needs 1160 (measured 2026-10-09: the Pulse link took 1100's room in v1.125)
+    # VPN?" with the Update button needs 1160 (measured 2026-10-09, with one more link in the header then)
     ONE_LINE_FROM = {("offline", "v1.11.0"): 1160}
 
     def one_line_with(self, chips):

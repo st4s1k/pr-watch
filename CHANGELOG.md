@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### "Background reviews not starting" opens Errors when Setup cannot fix the cause
+- **Fixed** A click on "Background reviews not starting" in the header opens the Errors panel when Setup cannot fix
+  the cause. Its Health row says what failed and what to do.
+- **Fixed** Setup opens only when Claude Code is not logged in, the one cause Setup's Check fixes. Before, every cause
+  opened Setup, also tmux's "command too long", which Setup has nothing for.
+- **Changed** The link's hover ends with where the click takes you: Setup or Errors.
+
 ## v1.154.2 · 2026-10-12
 
 ### The lock on GitHub opens with one line of words and a row of six steps

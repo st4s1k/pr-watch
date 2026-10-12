@@ -1956,7 +1956,7 @@ def progress(config, name):
 
 def listing(config):
     """{"active", "asks" (a Review now runs: Only when you ask), "why", "failing": {why, since} while no PR can start
-    (not logged in, tmux) else None, "held": {"web#77": {why, since}}, each PR whose own start fails, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt (None while it owes: owes True, sessionend.pass_closing()),
+    (not logged in, tmux; setupFixes: True when the setup fixes it: startfail.none_starts()) else None, "held": {"web#77": {why, since}}, each PR whose own start fails, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt (None while it owes: owes True, sessionend.pass_closing()),
     asking (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), reviewed
     (an ended pass's steps: only then), begun (a running private review's self-start: only then)}}, "queue":
     {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only then), asked (Review
@@ -2027,7 +2027,7 @@ def listing(config):
             **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}),
             **({"folderBusy": folder} if folder and not quiet else {}), **preparing.of(config, key))
     on, why = active(config)
-    failing = failed.get("") if on else None
+    failing = startfail.none_starts(failed) if on else None
     holds = {key: found for key, found in failed.items() if startfail.one_pr(key)} if on else {}   # its own start
     runs = {queue: [key for key in running if queue_of(sessions[key]) == queue] for queue in prwatch.AT_ONCE_QUEUES}
     return {"active": on, "asks": active(config, asked=True)[0], "why": why, "failing": failing, "held": holds,

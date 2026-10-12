@@ -218,8 +218,8 @@ the page: GET / without the token answers with a redirect to the address with it
 it was turned on in, the listener stops; back there it starts again.
 
 /api/status also carries "background" ({"active", "why", "failing", "held", "wanted", "running", "runs", "atOnce",
-"atOnceMost", "raiseQuiet"}: whether the watcher starts the review sessions itself, {why, since} while no PR can start
-(not logged in), {"web#77": {why, since}} for each PR its own start holds, the passes that run ["web#77"] (and per
+"atOnceMost", "raiseQuiet"}: whether the watcher starts the review sessions itself, {why, since, setupFixes} while none
+starts (not logged in), {"web#77": {why, since}} for each PR its own start holds, the passes that run ["web#77"] (and per
 queue), how many of each queue run at once and at most, and until when a higher number saves without the question;
 each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, owes, asking, attach}
 (asking: since when a pass with no claim may wait for an answer; progress: what its status file says, which the

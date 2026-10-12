@@ -97,11 +97,24 @@ def start_hint(config, repo, why, key):
         return f"Check that gh can read {repo['repo']} and that git fetch origin works in {where}. {waits}"
     waits = ("This PR waits and is tried again at each check; the others start." if key
              else "The PRs wait and are tried again at each check.")
-    if "not logged in" in why:
+    if setup_fixes(why):
         return f"Log Claude Code in: claude auth login in a terminal (⚙ Settings → Re-run setup → Check). {waits}"
     if why.startswith("tmux"):
         return f"Check that tmux starts a session: tmux new-session in a terminal says why. {waits}"
     return waits
+
+
+def setup_fixes(why):
+    """True for a cause Re-run setup's Check fixes: Claude Code not logged in. Setup has nothing for any other (tmux:
+    command too long on 2026-10-10), so the header's link opens the Errors panel then."""
+    return "not logged in" in (why or "")
+
+
+def none_starts(failing):
+    """failing.json's start that fails for every PR (key ""), for the page: {why, since, setupFixes (setup_fixes())};
+    None while there is none."""
+    found = failing.get("")
+    return dict(found, setupFixes=setup_fixes(found.get("why"))) if found else None
 
 
 def started_again(config, failing, key):

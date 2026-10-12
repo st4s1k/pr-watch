@@ -409,10 +409,11 @@ class CardsFirst(unittest.TestCase):
     def test_the_config_is_the_one_the_started_copy_reads(self):
         box = Sandbox()
         self.addCleanup(box.close)
-        resources = os.path.join(box.home, "Applications", "PR Watch.app", "Contents", "Resources")
-        os.makedirs(resources)
-        app = os.path.join(resources, "pr-watch")
-        os.symlink(REPO, app)                             # this code as an app's copy (prwatch.app_of: by its path)
+        app = os.path.join(box.home, "Applications", "PR Watch.app", "Contents", "Resources", "pr-watch")
+        # This code as an app's copy (core/installed.py app_of: by its path). A copy, not a symlink: python3 imports a
+        # script's modules from its real folder, so through a link core/installed.py was the checkout's.
+        shutil.copytree(os.path.join(REPO, "bin"), os.path.join(app, "bin"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
         own = {"PR_WATCH_CONFIG": ""}                     # as the app starts it: the copy's default
         support = os.path.join(box.home, "Library", "Application Support", "PR Watch", "config.json")
         self.assertEqual((box.config_of(), box.config_of(own), box.config_of(own, app)),

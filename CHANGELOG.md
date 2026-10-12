@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.161.5 · 2026-10-12
 
 ### A ticket's card shows its coloured words darker in the light themes
 - **Fixed** On My tickets, an opened ticket card shows whose move it is and its steps in darker colours in the

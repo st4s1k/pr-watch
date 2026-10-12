@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A header on two rows stays so while a check runs
+
+- **Fixed** On a narrow window, the header's buttons no longer jump up to the first row while a check runs. Since
+  `v1.132.12` the check's shorter status let them move up, then back down when it ended. The room those words leave
+  now stays after the status. `test_a_check_drops_its_status_tail_before_any_button_moves` passes again.
+
 ## v1.165.1 · 2026-10-12
 
 ### Fixed a long author name in a rule on a narrow window

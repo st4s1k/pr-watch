@@ -10,25 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queue's "builds pause here · go on ≈" line ignores the time the builds before it take.** *(S · bug)*
-   The maintainer, 2026-10-13 00:50, a board screenshot: the Queue said "builds pause here · go on ≈ Tue 01:00" over
-   item 3, while Usage said "At the last 3 h's pace, builds pause at about 03:00" ("why times don't match", "both
-   say builds pause here"). devboard/hooks/forecast.ts cuts() adds the items' costs in the runners' turns and
-   compares each start with the room under the pause line now (limits(): (gate.pause - week) × unit); goOn() then
-   says when the line climbs to that use. The line climbs while the items before it build: items 1 and 2 were L
-   builds (one in 3 parts) and end well after 01:00, so item 3 would start with the line already above it and wait
-   for nothing. Expected: each turn has an expected start (now plus the expected durations of the items before it in
-   its own runner, as the board's ~min estimates give them; the item being built its time left); a turn is under the
-   pause line only when the use before it is above the line at its start (the calendar at that time plus the
-   points); goOn() counts from that start, so "go on ≈" is never before the item could start, and with nothing
-   waiting no line shows. The window's and the week's lines stay as they are. Tests
-   (devboard/tests/forecast.test.ts): the screenshot's case (two L items that end past the time the line reaches
-   their cost) gives no pause line over item 3; an item whose cost stays above the line at its start gets the line
-   with a go-on time after that start; the old cases still pass.
-   Confirmed: the maintainer, 2026-10-13: "ok" (to: each item's expected start, the line only where use is still
-   above it then, its time when that item really starts).
-
-2. **The Errors card says "bug queued: <title>" for ever when that item was dropped and queued again under a new title.** *(S · bug)*
+1. **The Errors card says "bug queued: <title>" for ever when that item was dropped and queued again under a new title.** *(S · bug)*
    The maintainer, 2026-10-13: "says bugs queued but I can't find them in the bug queue", a screenshot of two errors
    (trading #196's): "→ bug queued: The review reads your session's fix in a worktree …" and "→ bug queued: A long
    message from your session still reaches the …". Both items were dropped and queued again rewritten (queue.log
@@ -44,7 +26,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a drop and its same-named item follow to the new title's release; a drop alone gives "dropped", done; an
    item never dropped is followed as now.
 
-3. **Usage's "builds pause at about 03:00" can be 30 min off either way: the week's % it starts from is a whole number.** *(S · bug)*
+2. **Usage's "builds pause at about 03:00" can be 30 min off either way: the week's % it starts from is a whole number.** *(S · bug)*
    The maintainer, 2026-10-13: "can the extrapolated pause line time be more accurate?", then "queue the pause-
    time". At 00:51 Anthropic's live week was 37 % (usage-live.json: "week": 37.0); the last 3 h's pace 32.5 → 37 %,
    1.5 % an hour, against the pause line's 0.6; the gap 2.0 points, so they meet in about 2.2 h: 03:00. The true
@@ -60,7 +42,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "queue the pause-time" (to: tenths from the replies since the live % last
    went up, the time to the nearest 10 min).
 
-4. **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S · bug)*
+3. **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S · bug)*
    The maintainer, 2026-10-13: "can't see what's written when lines are long", a screenshot of the Notifications
    card: the costly note (toasts.ts: who + the item cut at 60 + " has cost N M, twice a usual build (U M)") is cut
    again at the line's end by ui/Line.tsx (one line, cut with …), so "has cost …" is lost. Expected: in the opened
@@ -69,7 +51,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    longer cuts the item's title at 60 (the wrap shows it all). Tests (devboard/tests): a 200-character note at 80
    columns opens on 3 lines whose words add up to the whole text, the × on line one; the folded card is one line.
 
-5. **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
+4. **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
    Found 2026-10-13: three items queued in work.md with their title wrapped at 116 columns were missing from the Dev
    tools fold's Queue (the maintainer: "I see 3 queues on the devboard and none of them mention what you say"),
    while runner/queuefile.py read all five. devboard/hooks/reader/queue.ts LISTED (/^\d+\. \*\*(.+?)\*\* \*\((\w+) ·
@@ -79,7 +61,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    before "** *(S · bug)*" lists it with its whole title, size and kind; the board's count and the runner's
    queuefile.read agree on the same text.
 
-6. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+5. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
    The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
@@ -89,7 +71,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
-7. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+6. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -810,3 +792,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   sees "names made neutral" over the mockup half of new look pictures. Waits: the pictures already in PR Watch's
   tests/looks/ are redrawn in a PR Watch commit, asked of its pr-watch-dev session. Live at the next build after the
   merge.
+- **The queue's "builds pause here · go on ≈" line ignores the time the builds before it take.** *(S · bug)* a1e226d:
+  Each queued item now has an expected start: its runner's usual build time (the In flight card's "of ~N min") for each
+  item before it in that runner, the item being built its time left. An item is under the pause line only when what
+  starts before it, in any runner, is still above the line at that start, and its "go on ≈" time is never before that
+  start. An item that starts in the week's last 12 h gets no pause line. So the screenshot's case, two L builds that end
+  after the line has climbed past them, shows no pause line over item 3. The window's and the week's lines stay as they
+  were. Live on the board as it reloads by itself (plugin 1.25.1).

@@ -32,7 +32,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/caret/caret.js", "ui/fol
          "ui/ruledrag/ruledrag.js", "ui/rulegrid/rulegrid.js", "ui/rulegroups/rulegroups.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
          "ui/queuestart/queuestart.js", "ui/queuerow/queuerow.js",
          "ui/sessionline/sessionline.js", "ui/cardbar/cardbar.js", "ui/approve/approve.js",
-         "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/reviewrail/stepsweep.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/waitmark/waitmark.js", "ui/mineparts/mineparts.js",
+         "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/reviewrail/stepsweep.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/minemove/minemove.js", "ui/minestrip/minestrip.js", "ui/waitmark/waitmark.js", "ui/mineparts/mineparts.js",
          "ui/recency/recency.js", "ui/needsyou/needsyou.js",
          "ui/cardfocus/cardfocus.js", "ui/nextround/nextround.js", "ui/bandfold/bandfold.js", "ui/tickettab/tickettab.js",
          "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/toursettings/toursettings.js", "ui/tourmenubar/tourmenubar.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpanel/tourpanel.js", "ui/tourtile/tourtile.js", "ui/tourplace/tourplace.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
@@ -46,7 +46,7 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/shutdown/shutdown.css", "ui/fold/fold.css",
           "ui/thread/thread.css",
-          "ui/telling/telling.css", "ui/owner/owner.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/dropdown/dropdown.css", "ui/timefield/timefield.css", "ui/wordpick/wordpick.css",
+          "ui/owner/owner.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/dropdown/dropdown.css", "ui/timefield/timefield.css", "ui/wordpick/wordpick.css",
           "ui/rules/rules.css", "ui/rulegrid/rulegrid.css", "ui/rulegroups/rulegroups.css", "ui/criteria/criteria.css",
           "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/didpanel/didpanel.css", "ui/sessionline/sessionline.css",
           "ui/prrow/prrow.css", "ui/bandfold/bandfold.css", "ui/reviewrail/reviewrail.css", "ui/pager/pager.css", "ui/logrow/logrow.css",
@@ -55,7 +55,7 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/instructions/instructions.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
-          "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
+          "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/minestrip/minestrip.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
                        "ui/ticketmenu/ticketmenu.css", "ui/ticketcard/ticketcard.js",   # first, then a row's card
                        "ui/ticketmenu/ticketmenu.js", "ui/mytickets/mytickets.js")}   # and its ⋯ menu, the tab

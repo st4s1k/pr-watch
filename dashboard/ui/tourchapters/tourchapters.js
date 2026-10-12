@@ -61,9 +61,10 @@ const TOUR = (() => {
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
     past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: [],
       startedAt: ago(3960), endedAt: ago(3600), head: "abc1234"}}});
-  function mineSample() {                               // its Auto-fix drawn here: the page draws only a PR of the status
-    const card = fromHtml(mineCard(minePr())), fix = card.querySelector(".fixslot");
+  function mineSample() {                               // its Auto-fix and its sentence drawn here: the page draws only a PR of the status
+    const pr = minePr(), card = fromHtml(mineCard(pr)), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
+    mineMove.mount(card, [pr]);
     return card;
   }
   const mineBand = "#prs .band.mine", openCard = `${mineBand} > .minecard.open:not(.minecard.open ~ .minecard.open)`;   // the first opened: one card
@@ -154,10 +155,14 @@ const TOUR = (() => {
       {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those with open findings."},
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
-      {at: [`${openCard} > .top`, `${openCard} > .msay`], or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
+      {at: `${openCard} > .top`, or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
         text: "Its state and what it waits for. Click the row to open or fold it.", example: mine("you have no open PR right now.")},
-      {at: ["waits", "branch", "open", "session", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
-        text: "Each part starts with its name: Waits, Branch, Open, Session, Checks, Merge and Review.", example: opened},
+      {at: `${openCard} > .mmove`, title: "Whose move.", text: "Who acts next, and the one thing to do. The name switches the session.",
+        example: opened},
+      {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Review, Fix, Push, Merge: green is done, a halo is now, hollow is ahead.",
+        example: opened},
+      {at: ["waits", "branch", "open", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
+        text: "Each part starts with its name: Waits, Branch, Open, Checks, Merge and Review.", example: opened},
       {at: partOf("open"), title: "Open.", text: "Each open problem, where it is, and who is on it.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "Its checks on GitHub. A check's name opens its page there.", example: opened},
       {at: partOf("review"), title: "Review.", text: "The review's summary and criteria, then one line on how it went.",

@@ -1,12 +1,13 @@
 // ---------- My PRs: what a PR of yours waits for, and on whom, in words ----------
 // The maintainer (2026-10-08, on #90's card): "invisible spoilers, a lot of information, no structure": the card
 // never said what it waits for or on whom. waits() is the closed row's line under its state words ("waits for
-// API-12"), "" where the state's own fact stays; sentence() is the opened row's first line, one muted sentence under
-// the row (mockups/card-structure: .mk-sub): what it waits for and on whom, then its checks ("Checks green."). Built
-// from what the status already has: the state (the page's mineState), the session told (pr.thread.tell), what waits
-// for your call (ui/needsyou/), the teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the
-// required ones that run: ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as
-// its items' owner lines say it. The page's esc; when is a prop.
+// API-12"), "" where the state's own fact stays; sentence() is the state's words, then its checks ("Checks
+// green."): the opened card's sentence (ui/minemove/) when nobody's move comes before them. Built from what the
+// status already has: the state (the page's mineState), the session told (pr.thread.tell), what waits for your call
+// (ui/needsyou/), the teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the required ones that
+// run: ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as its items' owner
+// lines say it (short()); open() counts the open items: the review's findings and the teammates' comments;
+// count() says a number with its noun ("2 findings").
 const mineSay = (() => {
   const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const verb = (n, one, many) => n === 1 ? one : many;
@@ -70,6 +71,5 @@ const mineSay = (() => {
     return needsYouUi.count(pr) ? "waits for you" : WAITS[s.kind](pr, when);
   }
 
-  const html = (pr, s) => (text => text ? `<div class="msay">${esc(text)}</div>` : "")(sentence(pr, s));
-  return {sentence, waits, html};
+  return {sentence, waits, open, short, count};
 })();

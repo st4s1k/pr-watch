@@ -1,0 +1,101 @@
+// ---------- My PRs: where a PR of yours stands, Review → Fix → Push → Merge ----------
+// The maintainer, 2026-10-10, on the stage strip of a first proposal: "doesn't look polished", then "now looks better"
+// to the redrawn one (specs/mycard-owners-accepted.png; mockups/mycard-rival, extra.css: .rv-strip, .rv-stage).
+// Under an opened card's sentence (ui/minemove/), four equal columns on a faint surface, the way of My PRs' flow
+// (ui/mineflow/): a dot each on one line, the line between two from dot edge to dot edge, the stage's name and one
+// fact centred under its dot. Done: a green dot, a solid green line after it. Now: red with a soft halo when stuck,
+// blue while someone else is on it (a session, the review, Auto-push, a teammate's approval), amber when it is
+// yours. Ahead: a hollow ring, a dashed line, its name muted. Facts: "17:23 · 4 found", "0 of 4 · stuck", "after
+// the fixes", "an approval" (GitHub does not say how many). No switch in it: the switches are the flow's. Each stage
+// is a table, the first row that holds speaks: [holds(pr, …), state, its fact(pr, …)]. Built from what the status
+// already has: the review (pr.review, pr.background, pr.queued), the open items (ui/findings/, ui/teamcomments/) and
+// who has them (their owners, ui/owner/, and the session told, as the sentence says it), your calls (ui/needsyou/),
+// the staged fixes (pr.fixPush), the checks (pr.ci), the approval, the branch and Merge's line (pr.merge,
+// bin/automerge/). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
+const mineStrip = (() => {
+  const SAID = {done: "done", stuck: "stuck", run: "under way", you: "yours", wait: "ahead"};   // a state, for a screen reader
+  const first = (rows, ...args) => (row => [row[1], row[2](...args)])(rows.find(([holds]) => holds(...args)));
+  const running = pr => !!pr.background && pr.background.phase === "reviewing";
+
+  const REVIEW = [
+    [pr => running(pr) && queueRow.held(pr.background), "wait", () => "paused"],
+    [running, "run", (pr, v) => pr.background.asking ? "may ask you" : `since ${v.when(pr.background.startedAt)}`],
+    [pr => pr.review && pr.current, "done", (pr, v) => `${v.when(pr.review.reviewedAt)} · ${
+      (pr.review.findings || []).length ? `${pr.review.findings.length} found` : "nothing found"}`],
+    [pr => pr.queued, "wait", () => "queued"],
+    [pr => pr.review, "wait", () => "new push"],
+    [pr => pr.startsByItself, "wait", () => "starts by itself"],
+    [() => true, "wait", () => "not yet"],
+  ];
+
+  const kind = (o, k) => o.find(one => one.kind === k);  // o: the owners of the open items, the checks left out
+  const named = pr => (t => t.name ? `with ${mineSay.short(t.name, pr.repo)}` : "Auto-fix")((pr.thread || {}).tell || {});
+  const FIX = [                                         // with something open: who has it, as the sentence says it
+    [(pr, o) => o.some(one => ownerUi.STUCK.includes(one.kind)), "stuck", () => "stuck"],
+    [pr => needsYouUi.count(pr), "you", () => "your call"],
+    [(pr, o) => kind(o, "on it"), "run", (pr, o, v) => `on it ${v.span(v.seconds(kind(o, "on it").since))}`],
+    [(pr, o) => kind(o, "sent"), "run", (pr, o, v) => `told ${v.when(kind(o, "sent").at)}`],
+    [(pr, o, v) => mineMove.sessionTone(pr, v) === "blue", "run", named],
+    [() => true, "you", () => "yours"],
+  ];
+  function fix(pr, v) {                                 // the review's findings and the teammates' comments
+    const all = pr.review.findings || [], left = findingsUi.left(pr), team = teamUi.open(pr).length, settled = all.length - left;
+    if (!left && !team) return ["done", all.length ? `${settled} settled` : "nothing to fix"];
+    const owners = Object.entries((pr.thread || {}).owners || {}).filter(([id]) => !ownerUi.isCheck(id)).map(([, o]) => o);
+    const [state, fact] = first(FIX, pr, owners, v);
+    return [state, `${settled} of ${all.length + team} · ${fact}`];
+  }
+
+  const PUSH = [                                        // the fixes made here and not pushed yet
+    [pr => !(pr.review.findings || []).some(f => f.mark === "fixed locally"), "done", () => "nothing to push"],
+    [pr => ((pr.fixPush || {}).line || {}).needs, "you", () => "held"],
+    [pr => pr.autoFix && pr.autoFix.on && (pr.fixPush || {}).on, "run", () => "Auto-push"],
+    [() => true, "you", () => "yours to push"],
+  ];
+
+  const ci = pr => (pr.ci || {}).state;
+  const WAITS = [                                       // [holds(pr), its words, yours]: what Merge waits for, in order
+    [pr => pr.behindMain && pr.behindMain.conflicts, "the conflict", true],
+    [pr => ci(pr) === "red", "the check", true],
+    [pr => ci(pr) === "running", "the checks", false],
+    [pr => pr.draft, "a draft", true],
+    [pr => pr.reviewDecision === "CHANGES_REQUESTED", "changes asked", false],
+    [pr => !["APPROVED", "CHANGES_REQUESTED"].includes(pr.reviewDecision), "an approval", false],
+  ];
+  const MERGE = {ready: ["run", "merges next"], held: ["you", "held"], refused: ["you", "refused"],   // Merge on, nothing
+    base: ["you", "another base"], merged: ["done", "merged"]};   // else waits: its line's kind (ui/mergeline/)
+  function merge(pr, now) {                             // now: every stage before it is done
+    const waits = WAITS.filter(([holds]) => holds(pr)), fact = waits.map(w => w[1]).join(", ");
+    if (!now) return ["wait", fact || "approved"];
+    if (waits.length) return [waits.some(w => w[2]) ? "you" : "run", fact];
+    if (!pr.merge) return ["you", "yours to merge"];
+    return MERGE[pr.merge.kind] || ["run", pr.merge.text.replace(/^waits(: | for )/, "")];
+  }
+
+  function stages(pr, view = ownerUi.view()) {          // [{name, state, fact}], Review to Merge
+    const reviewed = first(REVIEW, pr, view), done = s => s[0] === "done";
+    const fixed = done(reviewed) ? fix(pr, view) : ["wait", "after the review"];
+    const pushed = done(fixed) ? first(PUSH, pr) : ["wait", "after the fixes"];
+    return [["Review", reviewed], ["Fix", fixed], ["Push", pushed], ["Merge", merge(pr, done(pushed))]]
+      .map(([name, [state, fact]]) => ({name, state, fact}));
+  }
+  const html = (pr, view) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st =>
+    `<div class="mstage ${st.state}" role="listitem" aria-label="${esc(`${st.name}: ${SAID[st.state]}, ${st.fact}`)}"><span class="mdot" aria-hidden="true"></span><b>${
+      st.name}</b><span class="mfact">${esc(st.fact)}</span></div>`).join("")}</div>`;
+
+  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
+  const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
+  const found = (n, marks = []) => ({reviewedAt: ago(60), findings: Array.from({length: n}, (_, i) => ({id: `f${i + 1}`, mark: marks[i] || ""}))});
+  const pr = more => ({pr: Object.assign({repo: "api", number: 195, current: true, review: found(4), calls: [], ci: {state: "green"},
+    thread: null, reviewDecision: null}, more), view});
+  const owners = (kind, ids) => ({owners: Object.fromEntries(ids.map(id => [id, {kind, since: ago(3), at: ago(3)}]))});
+  return Object.assign(part("minestrip", {draw: (el, {pr, view}) => { el.innerHTML = html(pr, view); }, frame: "panel minestrip-frame", states: {
+    "one owner, stuck": pr({thread: owners("stuck", ["f1", "f2", "f3", "f4"])}),
+    "a session on it, a check failed": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
+      ci: {state: "red", failing: [{name: "build", required: true}]}}),
+    "a review running": pr({review: null, current: false, background: {phase: "reviewing", startedAt: ago(4)}}),
+    "fixes staged, Auto-push on": pr({review: found(2, ["fixed locally", "not relevant"]), autoFix: {on: true}, fixPush: {on: true}}),
+    "clean and approved, Merge on": pr({review: found(0), reviewDecision: "APPROVED", merge: {kind: "ready", text: "merges when green"}}),
+    "conflicts": pr({review: found(0), behindMain: {branch: "main", conflicts: true}}),
+  }}), {stages, html});
+})();

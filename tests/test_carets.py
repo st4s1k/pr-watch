@@ -146,7 +146,7 @@ class Carets(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_the_session_picker_draws_the_dropdowns_chevron(self):
-        page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
         self.assertTrue(page.js("document.querySelectorAll('.gstate button.tpick').length > 0"), "the gallery shows the picker")
         drawn = ("(b => (a => JSON.stringify([a.content, a.width, a.height, a.borderRightWidth, a.borderBottomWidth, a.borderTopWidth,"
                  " a.transform]))(getComputedStyle(b, '::after')))")

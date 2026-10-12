@@ -3,15 +3,15 @@
 // "Waits for a session"; amber when the session said not mine or waits for your approval at a prompt in its window
 // (bin/promptwait.py), red when stuck (no answer in 20 min: bin/answerclock.py). The first item of a kind that asks
 // something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
-// (a session PR Watch started), and its line ends "switch the session below" (a check's: "above") while another
-// session runs; not mine: a box of the sessions and "Send f1, f5 there"; nobody: a box, "Give #199 to it" and "Start
+// (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
+// ui/minemove/) while another session runs; not mine: a box of the sessions and "Send f1, f5 there"; nobody: a box, "Give #199 to it" and "Start
 // a new one" (only while nobody is on it); boxes are ui/dropdown/'s. A check judged flaky also says PR Watch's re-run
-// (bin/checktell.py). candidates() is also the telling row's name menu (ui/telling/), the one place to switch the
+// (bin/checktell.py). candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there sends the items stuck (stuckIds()) to the session picked at once. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (over()).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
 // the Mac: {when, seconds, span, local}, the page's own (when, secondsSince, span, LOCAL_PAGE) unless given; the
-// page's esc, act and openTerminal.
+// page's esc, act and openTerminal. view() is that view, for the card's other parts (ui/minemove/, ui/minestrip/).
 const ownerUi = (() => {
   const PAGE = () => ({when, seconds: secondsSince, span, local: LOCAL_PAGE});   // read when drawn: the gallery has none
   const minutes = (v, at) => Math.max(0, Math.round(v.seconds(at) / 60));
@@ -28,6 +28,7 @@ const ownerUi = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const CHECK = "check:";                               // a check's item id: "check:<name>" (bin/thread/)
   const checkId = c => CHECK + c.name;                  // also the check's word under it (ui/ci/)
+  const isCheck = id => id.startsWith(CHECK);
   const tellOf = pr => (pr.thread || {}).tell || {};
   const candidates = t => {                             // the sessions an item may go to: the ticket's others, the repo's, the rest
     const seen = new Set([t.session]);
@@ -56,20 +57,20 @@ const ownerUi = (() => {
     },
   };
 
-  // the end of a first item's line, on the Mac: where its move is. The Session line sits under the findings, over the checks
-  const WHERE = {stuck: (pr, id) => candidates(tellOf(pr)).length ? `switch the session ${id.startsWith(CHECK) ? "above" : "below"}` : ""};
+  // the end of a first item's line, on the Mac: where its move is. The session's name is in the card's sentence, over every part
+  const WHERE = {stuck: pr => candidates(tellOf(pr)).length ? "switch the session above" : ""};
 
-  function line(pr, id, o, v) {                         // an owner's line, and its moves on the Mac
+  function line(pr, o, v) {                             // an owner's line, and its moves on the Mac
     const [words, tone] = (WORDS[o.kind] || (() => ["", ""]))(o, v);
     if (!words) return "";
-    const asks = v.local && o.acts, where = asks && WHERE[o.acts] ? WHERE[o.acts](pr, id) : "";
+    const asks = v.local && o.acts, where = asks && WHERE[o.acts] ? WHERE[o.acts](pr) : "";
     const moves = asks && ACTS[o.acts] ? ACTS[o.acts](pr, o) : "";
     return `<div class="ownerline${tone ? " " + tone : ""}">${esc(where ? `${words} · ${where}` : words)}</div>${
       moves ? `<div class="owneracts">${moves}</div>` : ""}`;
   }
   const html = (pr, id, view) => {                      // under a finding (its id) or a check ("check:<name>")
     const o = ((pr.thread || {}).owners || {})[id];
-    return o ? line(pr, id, o, view || PAGE()) : "";
+    return o ? line(pr, o, view || PAGE()) : "";
   };
   function rerun(c, v) {                                // a check judged flaky: PR Watch's re-run of it
     const r = c.rerun;
@@ -125,5 +126,5 @@ const ownerUi = (() => {
       name: null, others: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, bind, over, candidates, stuckIds});
+  }}), {html, check, checkId, isCheck, bind, over, candidates, stuckIds, started, minutes, STUCK, view: PAGE});
 })();

@@ -1393,6 +1393,16 @@ shipped is in `CHANGELOG.md`.
   muted › and of the folds' blue ›. The title is plain words: a click anywhere on the row, the title too, opens or
   folds the card. The PR's link is its number, "#97 ↗". The Session part's name shows the dropdowns' drawn ⌄, no
   ▾. Why: the maintainer, 2026-10-12, "carret lgtm" to column A of mockups/carets.
+  Then (2026-10-12, part 1 of 5 of specs/mycard-owners-accepted.png) one sentence under the row says whose move it
+  is (`ui/minemove/`): the owner's name is its menu, the one action comes after it ("API-12 ⌄ has not answered 4
+  findings for 49 min. Open terminal"). Under it, where the PR stands: Review, Fix, Push, Merge (`ui/minestrip/`).
+  Both take the place of the muted sentence and the Session part. The Session part's facts (how the session got the
+  PR, when it was told) sit small under the sentence until part 2 moves them into the owner groups. Stop telling and
+  Tell again stay in the name's menu. A stage that is yours is amber, beside the picture's red and blue. Merge says
+  "an approval", not "1 approval": GitHub does not say how many. The two parts, their gallery states and tour stops
+  grow the page by 16 KB: tests/architecture.json's dashboard_bytes raised to 1022982.
+  Why: the maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
+  structure", then "now looks better" to the picture.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in

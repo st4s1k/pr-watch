@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' opened card says whose move it is and where the PR stands
+- **Added** An opened card on My PRs now starts with one sentence that says whose move it is. The session's name
+  is its menu, and the one action follows it, such as "Open terminal".
+- **Added** Under the sentence, a strip shows where the PR stands: Review, Fix, Push and Merge. Each stage has a
+  dot and one fact, such as "0 of 4 · stuck" in red.
+- **Changed** The sentence and the strip take the place of the card's Session part. How the session got the PR,
+  and when it was told, show small under the sentence.
+- **Changed** The other sessions on the ticket now sit behind a fold under the sentence: "2 others on this ticket
+  get nothing".
+- **Changed** A stuck item's red line now ends with "switch the session above", because the session's name is in
+  the sentence.
+
 ## v1.164.7 · 2026-10-12
 
 ### Fixed a failing test of the session name's menu

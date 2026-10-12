@@ -1,21 +1,31 @@
-// The lists that scroll (Queue, Bugs, Tools, Released): their items, how many show at once, their ▲ ▼ buttons. Pure, no
-// $.
+// The lists that scroll (Queue, Bugs, Tools, Released, the tools' Done): their items, how many show at once, their ▲ ▼
+// buttons. Pure, no $.
 import { cuts, type Cuts } from './forecast.ts'
-import type { BoardData, QueueItem, Release } from './model.ts'
+import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
-export type ListKey = 'queue' | 'bugs' | 'tools' | 'released'
-export type QueueKey = Exclude<ListKey, 'released'>
+export type ListKey = 'queue' | 'bugs' | 'tools' | 'released' | 'done'
+export type QueueKey = Exclude<ListKey, 'released' | 'done'>
 type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string }
 
 export const QUEUE_ROWS = 4                       // a queue shows this many items unless picked otherwise; the rest scroll into them
 export const clampTop = (top: number, n: number, rows = QUEUE_ROWS) => Math.max(0, Math.min(top, n - rows))
 
-export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List<QueueItem>; released: List<Release> } = {
+// What a list shows of `all`: `rows` from `top`, kept within its ends; whether it holds more, and then where it is
+// ("1–4 of 6")
+export function page<T>(all: T[], top: number, rows: number) {
+  const from = clampTop(top, all.length, rows)
+  const shown = all.slice(from, from + rows)
+  const scrolls = all.length > rows
+  return { from, shown, scrolls, range: scrolls ? (from + 1) + '–' + (from + shown.length) + ' of ' + all.length : '' }
+}
+
+export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List<QueueItem>; released: List<Release>; done: List<ToolsDone> } = {
   queue: { items: (d) => d?.queue?.next || [], rows: QUEUE_ROWS, up: 'q-up', down: 'q-down' },
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
   tools: { items: (d) => d?.tools?.queue?.next || [], rows: QUEUE_ROWS, up: 't-up', down: 't-down' },
   released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down' },   // the least: wide, it fills its room (fit.ts)
+  done: { items: (d) => d?.tools?.done || [], rows: QUEUE_ROWS, up: 'dn-up', down: 'dn-down' },   // the tools' items gone live today
 }
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
@@ -68,5 +78,5 @@ export type Lengths = Record<ListKey, { n: number; rows: number }>
 export function lengths(d: BoardData | null, drawn: Rows = {}): Lengths {
   const lines = queueCuts(d)
   return Object.fromEntries((Object.keys(LISTS) as ListKey[]).map((k) => [k,
-    { n: LISTS[k].items(d).length + (k === 'released' ? 0 : lines[k].length), rows: drawn[k] ?? LISTS[k].rows }])) as Lengths
+    { n: LISTS[k].items(d).length + (k in lines ? lines[k as QueueKey].length : 0), rows: drawn[k] ?? LISTS[k].rows }])) as Lengths
 }

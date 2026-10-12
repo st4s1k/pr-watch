@@ -104,7 +104,7 @@ test('the wheel over a list moves it a row a step, slowly; at its ends it stays 
   const box = place(laid, 80, 'queue')!
   const pad = { x: 2, y: 1 }
   const over = { row: box.top + 3 + pad.y, column: box.left + 5 + pad.x }
-  const lists = { queue: { n: 10, rows: 4 }, bugs: { n: 6, rows: 4 }, tools: { n: 2, rows: 4 }, released: { n: 2, rows: 3 } }
+  const lists = { queue: { n: 10, rows: 4 }, bugs: { n: 6, rows: 4 }, tools: { n: 2, rows: 4 }, released: { n: 2, rows: 3 }, done: { n: 0, rows: 4 } }
   const base = { board: laid, cols: 80, offset: 0, pad, lists, now: 1000, last: 0 }
   const at = (tops: object, by: number, now = 1000, last = 0, selected: 'queue' | 'bugs' | null = 'queue') =>
     wheel({ ...base, pointer: over, tops, by, now, last, selected })

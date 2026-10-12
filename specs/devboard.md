@@ -179,8 +179,9 @@ could choose which runners to leave going overnight"). One block each:
     purge ... those that have been processed"): the records the runner's errors loop triaged (run-queue.sh errors,
     state/errors.json), folded to one line ("3 handled today · 1 in progress"); open, newest first, "HH:MM  severity
     message" and under it "→ <what the triage decided> · <where it is>" (for a bug: queued, building, shipping, fixed
-    in vX.Y.Z, parked; else done). × on each finished one (`errorwatch.py --clear <id>`), Clear done
-    (`--clear-done`).
+    in vX.Y.Z, parked, dropped; else done). A bug dropped and queued again under a new title (2026-10-13) is followed
+    under that title and says it: "→ bug queued: <new title> · fixed in v1.152.2". × on each finished one
+    (`errorwatch.py --clear <id>`), Clear done (`--clear-done`).
 
 11. **Dev tools** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an in flight at the
     bottom", then "I want to see the inflight and the queue of the tools features I asked for, also hide all the tool

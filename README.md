@@ -6,7 +6,7 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
-  rebase-resolve, changelog-merge, live, health, errorwatch, errorstore and cameback), `ship.py` (build sessions run it by its
+  rebase-resolve, changelog-merge, live, health, errorwatch, errorstore, requeued and cameback), `ship.py` (build sessions run it by its
   path, so it is executable in git, as is every script with a #! line: `test_bypath.py`; it refuses release notes
   with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
   and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
@@ -286,7 +286,10 @@ them in one line under Running now, "Errors  1 came back this week, after v1.156
 After READY the records are acknowledged in PR Watch (`errorwatch.py --settle`, through `errors-ack`; one with no
 outcome comes again); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
 board's Errors card shows each record, what the triage decided and, for a bug, where it is (queued, building,
-shipping, fixed in vX.Y.Z or parked, from the bug runner's lines).
+shipping, fixed in vX.Y.Z, parked or dropped, from the bug runner's lines). A bug dropped and queued again under a new
+title in the same change (its removal and its item in inbox/bugs/done: the same name, or written in the same moment)
+is followed under the new title, "→ bug queued: <new title> · fixed in v1.152.2"; dropped with no new item, it says
+"dropped" and is done (`runner/requeued.py`, the board's `reader/requeued.ts`).
 Session settings (2026-10-06, the maintainer: "it's the model and effort for the spawned sessions for build test and
 so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
 and the tools runner their own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it

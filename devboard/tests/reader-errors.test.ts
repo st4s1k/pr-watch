@@ -3,7 +3,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { errors } from '../hooks/reader/errors.ts'
-import { fakeIo, STATE } from './world.ts'
+import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const STORE = STATE + '/errors.json'
 const NOW = new Date(2026, 9, 6, 21, 0)
@@ -17,8 +17,10 @@ const entry = (id: string, more: Record<string, unknown> = {}) => ({ id, severit
 const outcome = (kind: string, text: string, at = TAKEN) =>
   ({ kind, text, title: ['bug', 'already', 'back'].includes(kind) ? text : null, at })
 
-const read = (entries: object[], log: string[] = [], now = NOW) =>
-  errors(fakeIo({ files: { [STORE]: JSON.stringify(entries) }, now }), STORE, log)
+const INBOX = TOOLS + '/inbox/bugs'
+const DONE = INBOX + '/done'
+const read = (entries: object[], log: string[] = [], now = NOW, done: Record<string, string> = {}, mtimes: Record<string, number> = {}) =>
+  errors(fakeIo({ files: { [STORE]: JSON.stringify(entries), ...done }, mtimes, now }), STORE, log, INBOX)
 
 // A UTC time as this Mac's HH:MM
 const local = (utc: string) => new Date(utc).toTimeString().slice(0, 5)
@@ -81,4 +83,67 @@ test('one that came back is followed like a bug, and counted when it came back i
   expect(rows.map((r) => [r.id, r.status, r.done])).toEqual([['a', 'building', false], ['b', 'building', false], ['c', 'queued', false]])
   expect(rows[0]!.outcome).toMatchObject({ kind: 'back', fixedIn: 'v1.156.3', fix: 'Reviews run git log.' })
   expect(counts.came_back).toBe(1)                                              // b came back 8 days ago: not this week
+})
+
+// A bug dropped and queued again under a new title (2026-10-13: trading #196's two errors said "bug queued" for ever)
+const OLD = 'A long message from your session still reaches the review.'
+const NEW = 'A review or a message from your session starts even when its text is long.'
+const ship = (title: string) => [`2026-10-06 21:40 [bugs] start: ${title}`,
+  `2026-10-06 21:50 [bugs]   build session: READY abcdef1234 ${title} · 1.00 M units since x (40 replies)`,
+  '2026-10-06 21:55 [bugs]   released v1.152.2']
+const dropped = (...queued: string[]) => `2026-10-06 21:29 [bugs] WORK.md: queued dropped ${OLD.slice(0, -1)}; ${queued.join('; ')}`
+const follows = async (log: string[], done: Record<string, string> = {}, mtimes: Record<string, number> = {}) => {
+  const [rows] = await read([entry('a', { outcome: outcome('bug', OLD) })], log, NOW, done, mtimes)
+  return [rows[0]!.status, rows[0]!.done, rows[0]!.queuedAs]
+}
+
+test('a drop and its same-named item: the record follows the new title to its release', async () => {
+  const done = { [DONE + '/remove-tmux-long.txt']: OLD.slice(0, -1) + '\n', [DONE + '/02-tmux-long.item']: `**${NEW}** *(S · bug)* Why.\n`,
+    [DONE + '/03-other.item']: '**Another bug.** *(S · bug)* x\n' }
+  expect(await follows([dropped(NEW, 'Another bug.')], done)).toEqual(['queued', false, NEW.slice(0, -1)])
+  expect(await follows([dropped(NEW, 'Another bug.'), ...ship(NEW)], done)).toEqual(['fixed in v1.152.2', true, NEW.slice(0, -1)])
+  expect(await follows([dropped(NEW), ...ship(OLD)], done)).toEqual(['queued', false, NEW.slice(0, -1)])   // the old title no more
+})
+
+test('a drop and an item of another name written in the same moment, as inbox-apply.py pairs them', async () => {
+  const at = new Date(2026, 9, 6, 21, 27).getTime()
+  const done = { [DONE + '/remove-worktree-read.txt']: OLD.slice(0, -1), [DONE + '/08-fix-sent.item']: `**${NEW}** *(M · bug)* x`,
+    [DONE + '/01-later.item']: '**Another bug.** *(S · bug)* x' }
+  const mtimes = { [DONE + '/remove-worktree-read.txt']: at, [DONE + '/08-fix-sent.item']: at, [DONE + '/01-later.item']: at + 3600_000 }
+  expect(await follows([dropped('Another bug.', NEW), ...ship(NEW)], done, mtimes)).toEqual(['fixed in v1.152.2', true, NEW.slice(0, -1)])
+  expect(await follows([dropped('Another bug.'), ...ship('Another bug.')], done, mtimes)).toEqual(['dropped', true, undefined])   // not in that change
+})
+
+test('a drop alone is dropped and done; one never dropped, or dropped before it was taken, is followed as before', async () => {
+  expect(await follows([dropped('Another bug.')])).toEqual(['dropped', true, undefined])
+  expect(await follows([dropped('Another bug.'), `2026-10-06 21:40 [bugs] start: ${OLD}`])).toEqual(['building', false, undefined])
+  expect(await follows(['2026-10-06 21:29 [bugs] WORK.md: queued dropped Something else; Another bug.', `2026-10-06 21:40 [bugs] start: ${OLD}`]))
+    .toEqual(['building', false, undefined])
+  expect(await follows([dropped('x').replace('21:29', '20:29')])).toEqual(['queued', false, undefined])
+  expect(await follows([dropped(OLD)], { [DONE + '/remove-a.txt']: OLD.slice(0, -1), [DONE + '/01-a.item']: `**${OLD}**` }))
+    .toEqual(['queued', false, undefined])                                                   // queued again as it was
+})
+
+test('a removal named like the item it drops: that old item is no new one; a short title start is enough', async () => {
+  const done = { [DONE + '/remove-tell.txt']: OLD.slice(0, -1), [DONE + '/30-tell.item']: `**${OLD}** *(S · bug)* x` }
+  expect(await follows([dropped('Another bug.')], done)).toEqual(['dropped', true, undefined])
+  const again = { ...done, [DONE + '/02-tell-again.item']: `**${NEW}** *(S · bug)* x` }
+  expect(await follows([dropped(NEW)], again)).toEqual(['queued', false, NEW.slice(0, -1)])
+  const short = `2026-10-06 21:29 [bugs] WORK.md: queued dropped A long message; ${NEW}`
+  expect(await follows([short], { ...again, [DONE + '/remove-tell.txt']: 'A long message' })).toEqual(['queued', false, NEW.slice(0, -1)])
+})
+
+test("the groom's removal comes with no item; a change not yet moved to done/ is read in the inbox", async () => {
+  expect(await follows([dropped(NEW)], { [DONE + '/remove-groom-a-long.txt']: OLD.slice(0, -1), [DONE + '/02-x.item']: `**${NEW}**` }))
+    .toEqual(['dropped', true, undefined])
+  expect(await follows([dropped(NEW)], { [INBOX + '/remove-tmux-long.txt']: OLD.slice(0, -1), [INBOX + '/02-tmux-long.item']: `**${NEW}**` }))
+    .toEqual(['queued', false, NEW.slice(0, -1)])
+})
+
+test('dropped twice: the record follows the last title', async () => {
+  const LAST = 'Long messages reach the review whole.'
+  const done = { [DONE + '/remove-a.txt']: OLD.slice(0, -1), [DONE + '/01-a.item']: `**${NEW}**`,
+    [DONE + '/remove-b.txt']: NEW, [DONE + '/01-b.item']: `**${LAST}**` }
+  const again = `2026-10-06 21:35 [bugs] WORK.md: queued dropped ${NEW}; ${LAST}`
+  expect(await follows([dropped(NEW), again, ...ship(LAST)], done)).toEqual(['fixed in v1.152.2', true, LAST.slice(0, -1)])
 })

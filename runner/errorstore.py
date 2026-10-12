@@ -2,7 +2,8 @@
 each bug it queued got, read from the bug runner's lines in queue.log (the maintainer, 2026-10-06: "I wanna see errors
 acked in devboard and the status of their processing, and I want to be able to purge ... those that have been
 processed"). errorwatch.py writes it, under its lock; the dev board reads it (devboard/hooks/reader/errors.ts, the
-same follow() and status() in TypeScript: a change here goes there too).
+same follow() and status() in TypeScript: a change here goes there too). An item dropped and queued again under a new
+title is followed under that title (runner/requeued.py: the bug runner's inbox).
 
 Each entry: the record as taken (id, severity, source, message, detail, link, failingSince, and the PR Watch version
 it happened on: runner/cameback.py), when (taken), when it was given back (untaken: the triage did not finish), and
@@ -19,6 +20,7 @@ import paths
 STORE = paths.ERRORS
 KINDS = ("bug", "already", "back", "network", "known", "other")   # the triage's; "gone": PR Watch closed it first
 QUEUED = ("bug", "back")                                   # the kinds that queued an item, followed in queue.log
+CHANGE = "WORK.md: queued "                                # the bug runner's queue change: "dropped <title start>; <title>; …"
 KEEP = 200                                                 # entries kept, the newest
 
 
@@ -103,10 +105,17 @@ def key(title):
     return (title or "").strip().rstrip(".").strip()
 
 
-def follow(entries, log):
-    """{title: status} for each item a triage queued (a bug, or one that came back), in one pass over queue.log:
-    queued, building, shipping, pushed (in the next release), fixed in vX.Y.Z or parked; only the bug runner's lines
-    after the record was taken count."""
+def matches(name, t):
+    """A title start or the whole title."""
+    return bool(name) and (name.startswith(t) or t.startswith(name))
+
+
+def follow(entries, log, requeued=()):
+    """({title: status}, {dropped title: the title it was queued again as}) for each item a triage queued (a bug, or
+    one that came back), in one pass over queue.log: queued, building, shipping, pushed (in the next release), fixed in
+    vX.Y.Z, parked or dropped; one dropped and queued again in the same change under a new title is followed under
+    that title from then on (<requeued>: runner/requeued.py); only the bug runner's lines after the record was taken
+    count."""
     want = {}
     for e in entries:
         o = e.get("outcome") or {}
@@ -116,10 +125,34 @@ def follow(entries, log):
             continue
         if o.get("kind") in QUEUED and o.get("title"):
             want[key(o["title"])] = min(taken, want.get(key(o["title"]), taken))
-    state = {t: "queued" for t in want}
+    state, moved = {t: "queued" for t in want}, {}
     if not want:
-        return state
+        return state, moved
     cur, shipping, unreleased = None, set(), set()
+
+    def drop(text, at):
+        """A queue change that dropped a followed title: the item queued with it in that change (its removal's file in
+        the bug runner's inbox, its title among what the change queued) is followed from then on; with none, it is
+        dropped."""
+        parts = text[len(CHANGE):].split("; ")
+        names = [key(p[8:]) for p in parts if p.startswith("dropped ")]
+        queued = "; ".join(p for p in parts if not p.startswith("dropped "))
+        for t in list(want):
+            if at < want[t] or t in moved or state[t].startswith("fixed") or not any(matches(n, t) for n in names):
+                continue
+            again = next((n for r in requeued if matches(key(r["start"]), t) and "dropped " + r["start"] in text
+                          for n in r["titles"] if n in queued), None)
+            if again is not None and key(again) == t:      # queued again under the same title
+                continue
+            shipping.discard(t)
+            unreleased.discard(t)
+            if again is None:
+                state[t] = "dropped"
+                continue
+            moved[t] = again
+            state.setdefault(key(again), "queued")
+            want[key(again)] = min(at, want.get(key(again), at))
+
     for l in log:
         at = stamp(l)
         if at is None:
@@ -151,6 +184,8 @@ def follow(entries, log):
                 state[t] = "pushed"
             unreleased |= shipping
             shipping = set()
+        elif text.startswith(CHANGE):
+            drop(text, at)
         else:
             parked = re.match(r'\s+parked "(.+?)":', text)
             name = key(parked.group(1)) if parked else ""
@@ -158,32 +193,40 @@ def follow(entries, log):
                 if name and (name.startswith(t) or t.startswith(name)) and at >= want[t]:
                     state[t] = "parked"
                     shipping.discard(t)
-    return state
+    return state, moved
 
 
 def status(e, followed):
-    """(where it is, finished): what the board says after the outcome, and whether × may clear it."""
+    """(where it is, finished, the title its item is queued under now when it was dropped and queued again under a new
+    one, else ""): what the board says after the outcome, and whether × may clear it."""
     o = e.get("outcome")
     if not o:
-        return ("again in the next batch" if e.get("untaken") else "being looked at"), False
+        return ("again in the next batch" if e.get("untaken") else "being looked at"), False, ""
     if o["kind"] not in QUEUED:
-        return "done", True
-    s = followed.get(key(o.get("title")), "queued")
-    return s, s.startswith("fixed") or s == "parked"
+        return "done", True, ""
+    state, moved = followed
+    t, title, seen = key(o.get("title")), "", set()
+    while t in moved and t not in seen:                    # dropped twice: the last title; a loop ends where it began
+        seen.add(t)
+        title = moved[t]
+        t = key(title)
+    s = state.get(t, "queued")
+    return s, s.startswith("fixed") or s in ("parked", "dropped"), title
 
 
-def listing(entries, log):
-    """Every entry with its status and whether it is finished, newest first: errorwatch.py --list and the board."""
-    followed = follow(entries, log)
+def listing(entries, log, requeued=()):
+    """Every entry with its status, whether it is finished and the title it is queued under now (queuedAs, only when
+    dropped and queued again), newest first: errorwatch.py --list and the board."""
+    followed = follow(entries, log, requeued)
     rows = []
     for e in entries:
-        s, done = status(e, followed)
-        rows.append({**e, "status": s, "done": done})
+        s, done, now = status(e, followed)
+        rows.append({**e, "status": s, "done": done, **({"queuedAs": now} if now else {})})
     return sorted(rows, key=lambda r: (r.get("taken") or "", r.get("failingSince") or ""), reverse=True)
 
 
-def clear(entries, log, i=None):
+def clear(entries, log, i=None, requeued=()):
     """The finished entries out of the store (record <i>'s only, with <i>); how many."""
-    drop = {(r["id"], r.get("taken")) for r in listing(entries, log) if r["done"] and i in (None, r["id"])}
+    drop = {(r["id"], r.get("taken")) for r in listing(entries, log, requeued) if r["done"] and i in (None, r["id"])}
     entries[:] = [e for e in entries if (e["id"], e.get("taken")) not in drop]
     return len(drop)

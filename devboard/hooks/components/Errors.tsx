@@ -18,14 +18,14 @@ type ErrorsProps = {
 
 const SEVERITY: Record<string, Tone> = { critical: 'error', error: 'error', warning: 'warning' }
 
-// What the triage decided, in words
+// What the triage decided, in words; an item dropped and queued again, by the title it has now
 function decided(e: ErrorRow) {
   const o = e.outcome
   if (!o) return ''
   switch (o.kind) {
-    case 'bug': return 'bug queued: ' + o.text
+    case 'bug': return 'bug queued: ' + (e.queuedAs || o.text)
     case 'already': return 'already queued: ' + o.text
-    case 'back': return 'came back after ' + (o.fixedIn || 'its fix') + ': ' + o.text
+    case 'back': return 'came back after ' + (o.fixedIn || 'its fix') + ': ' + (e.queuedAs || o.text)
     case 'network': return 'network drop, nothing queued'
     case 'known': return 'known, nothing queued' + (o.text ? ': ' + o.text : '')
     case 'gone': return 'closed in PR Watch before the triage'

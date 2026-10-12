@@ -38,6 +38,7 @@ import cameback  # noqa: E402
 import errorstore  # noqa: E402
 import paths  # noqa: E402
 import queuefile  # noqa: E402
+import requeued  # noqa: E402
 
 CTL = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh"
 STATE = paths.state(".errors-told.json")
@@ -230,10 +231,10 @@ def main(argv, now=None):
         elif cmd == "--untake":
             untake(args, now)
         elif cmd == "--list":
-            print(json.dumps(errorstore.listing(errorstore.load(), log_lines())))
+            print(json.dumps(errorstore.listing(errorstore.load(), log_lines(), requeued.requeues())))
         elif cmd == "--clear-done" or (cmd == "--clear" and args):
             kept = errorstore.load()
-            n = errorstore.clear(kept, log_lines(), args[0] if cmd == "--clear" else None)
+            n = errorstore.clear(kept, log_lines(), args[0] if cmd == "--clear" else None, requeued.requeues())
             errorstore.save(kept)
             print(n)
         else:

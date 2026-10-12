@@ -9569,9 +9569,10 @@ class Pages(unittest.TestCase):
         page.js("state.background = Object.assign(state.background || {}, {running: ['api#215']}); render(); 0")
         page.click("#powerBtn")
         page.wait("$('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[$('dlgTitle').textContent, $('dlgSub').textContent,"
+        running = "[...document.querySelectorAll('#dlgBody .offrows dt')].find(t => t.textContent === 'Running').nextElementSibling.textContent"
+        self.assertEqual(page.js(f"[$('dlgTitle').textContent, {running},"
                                  " [...$('dlgFoot').children].map(b => [b.textContent, getComputedStyle(b).color === getComputedStyle($('panelQuit')).color])]"),
-                         ["Shut down PR Watch?", "api #215 is being reviewed.",
+                         ["Shut down PR Watch?", "api #215",
                           [["Shut down, let it finish", True], ["Shut down and stop it", True], ["Cancelesc", False]]], "red rows, no radio buttons")
         self.assertEqual(page.js("document.activeElement.textContent"), "Cancelesc", "no primary: ↵ cancels, never shuts down")
         page.click("#dlgB2")

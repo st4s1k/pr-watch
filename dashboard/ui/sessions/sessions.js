@@ -53,7 +53,7 @@ const sessionSheet = (() => {
   const draw = (el, props) => render(html`<${Sessions} ...${props}/>`, el);
 
   // ---- the sheet: its frame, open and close, its reads ----
-  let deps = null, shownPage = 1, timer = 0, back = null, last = "";
+  let deps = null, shownPage = 1, stopReads = () => {}, back = null, last = "";
   const $ = id => document.getElementById(id);
   const shown = () => !!$("sessionsPanel") && $("sessionsPanel").classList.contains("open");
   const layer = () => shown() ? $("sessionsPanel") : null;
@@ -86,11 +86,11 @@ const sessionSheet = (() => {
     if (!shown()) back = deps.remember();
     $("sessionsPanel").classList.add("open"); deps.syncLayers(); $("sesTitle").focus();
     last = ""; load();
-    clearInterval(timer); timer = setInterval(load, EVERY);
+    stopReads(); stopReads = whileShown(load, EVERY);
   }
   function close() {
     if (!shown()) return false;
-    clearInterval(timer); timer = 0;
+    stopReads();
     $("sessionsPanel").classList.remove("open"); deps.syncLayers();
     if (location.hash === "#sessions") history.replaceState(null, "", location.pathname + location.search);
     deps.giveBack(back); back = null;

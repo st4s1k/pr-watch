@@ -3575,7 +3575,7 @@ $("updBtn").onclick = showUpdate;
 // desktop app's "Update to v1.2.0…"), at load or later
 function openFromHash() {
   const want = location.hash; history.replaceState(null, "", location.pathname + location.search);
-  const wait = setInterval(() => { if (state && state.update) { clearInterval(wait); want === "#update" ? showUpdate() : showWhatsNew(); } }, 200);
+  const stop = whileShown(() => { if (state && state.update) { stop(); want === "#update" ? showUpdate() : showWhatsNew(); } }, 200);
 }
 if (location.hash === "#update" || location.hash === "#whatsnew") openFromHash();
 $("versionBtn").onclick = () => showWhatsNew();
@@ -3586,7 +3586,7 @@ $("checkUpd").onclick = checkForUpdates;
 // in its menu (ui/tourpick/: #tour, Settings' Take the tour); a chapter's last card goes on to the next. The menu-bar
 // panel walks only its own chapter (ui/tourplace/: also once at its first open). A step whose
 // element is not shown (no update) is skipped; one with nothing of its own shows an example.
-let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;
+let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, stopPlacing = null, tourMissed = 0;
 function tourShown() { return !$("tour").hidden; }
 function tourHash(hash) { return hash === "#tour" || TOUR.some(c => hash === "#tour/" + c.id); }   // the menu; a chapter
 function litOnPage(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }
@@ -3650,7 +3650,7 @@ function startTour(chapter) {                           // a chapter's id (ui/to
     tourReturn = remember();
     $("tour").hidden = false; syncLayers();
     addEventListener("resize", placeTour); addEventListener("scroll", placeTour, true);
-    tourTimer = setInterval(placeTour, 400);            // the cards are drawn again every few seconds: follow them
+    stopPlacing = whileShown(placeTour, 400);           // the cards are drawn again every few seconds: follow them
   }
   const part = TOUR.findIndex(c => c.id === chapter);
   if (part < 0) openChapterMenu(); else tourBegin(part);
@@ -3726,7 +3726,7 @@ function tourBack() {
 }
 function endTour() {
   if (!tourShown()) return;
-  $("tour").hidden = true; clearInterval(tourTimer); tourTimer = null;
+  $("tour").hidden = true; stopPlacing();
   tourPick.close(); tourExample(); tourPanel.show(null); tourSettings(null); tourTab.show(null); tourTile.show(null);
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;

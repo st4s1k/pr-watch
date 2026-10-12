@@ -83,6 +83,26 @@ class Page(unittest.TestCase):
                 " window.hide = false; document.dispatchEvent(new Event('visibilitychange'))")
         page.wait("sources.some(s => s.readyState === 1) && intervals.size >= 2 && reads === 1")
 
+    def test_the_sessions_sheet_and_the_tour_run_their_timers_only_while_the_page_shows(self):
+        """The Sessions sheet reads every 5 s and the tour follows the cards every 0.4 s: both wait while the window
+        is hidden, and what closed meanwhile does not start again when it shows."""
+        page = self.page(HIDDEN)
+        page.wait("intervals.size >= 2")
+        shown = page.js("intervals.size")                 # the page's own: the ages, the safety read, the logs
+        hide = "window.hide = %s; document.dispatchEvent(new Event('visibilitychange')); intervals.size"
+        page.js("sessionSheet.open()")
+        self.assertEqual(page.js("intervals.size"), shown + 1, "the sheet's reads")
+        self.assertEqual(page.js(hide % "true"), 0)
+        self.assertEqual(page.js(hide % "false"), shown + 1)
+        page.js("window.hide = true; document.dispatchEvent(new Event('visibilitychange')); sessionSheet.close()")
+        self.assertEqual(page.js(hide % "false"), shown, "closed while hidden: its reads stay stopped")
+        page.js("startTour()")
+        self.assertEqual(page.js("[tourShown(), intervals.size]"), [True, shown + 1], "the tour follows the cards")
+        self.assertEqual(page.js(hide % "true"), 0)
+        self.assertEqual(page.js(hide % "false"), shown + 1)
+        page.js("endTour()")
+        self.assertEqual(page.js("intervals.size"), shown)
+
     def test_the_logs_sheet_follows_only_while_the_page_shows(self):
         page = self.page(HIDDEN, url=f"{self.base}/?t={self.token}#logs/events",
                          ready="typeof logSheet === 'object' && logSheet.shown() && /3 lines/.test($('eventsFoot').textContent)")
@@ -173,6 +193,20 @@ class Served(unittest.TestCase):
                 served = pages.page(name, {}, "PR Watch")
                 self.assertEqual([line.strip() for line in served.splitlines() if re.search(r"cursor\s*:\s*pointer", line)],
                                  [])
+
+    def test_no_page_calls_setinterval_but_through_whileshown(self):
+        """A hidden page runs nothing: no page, part or plugin part calls setInterval but native.js' whileShown (the
+        pulse page's repaint every 15 s ran on while the window was hidden, until the page went in v1.154.0)."""
+        dashboard, found = os.path.join(REPO, "dashboard"), []
+        for folder, subfolders, files in os.walk(dashboard):
+            subfolders[:] = [name for name in subfolders if name != "vendor"]   # xterm.js keeps its own
+            for name in files:
+                path = os.path.join(folder, name)
+                if name.endswith((".js", ".html")) and path != os.path.join(dashboard, "native.js"):
+                    with open(path, encoding="utf-8") as source:
+                        found += [f"{os.path.relpath(path, REPO)}:{number}: {line.strip()}"
+                                  for number, line in enumerate(source, 1) if re.search(r"\bsetInterval\(", line)]
+        self.assertEqual(found, [])
 
 
 class Kept(unittest.TestCase):

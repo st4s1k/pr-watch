@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a hidden page that runs nothing
+- **Fixed** The Sessions sheet and the tour now pause their timers while the window is hidden, as the rest of the page does.
+- **Fixed** `test_native.Page.test_a_hidden_page_runs_nothing_and_reads_once_when_it_shows_again` failed from v1.125.0.
+  The pulse page came then, and it redrew every 15 s, also while hidden. That page went in v1.154.0.
+- **Added** A test fails when page code calls `setInterval` itself. Every repeating timer now goes through `whileShown`
+  in `dashboard/native.js`, which waits while the page is hidden.
+
 ## v1.162.0 · 2026-10-12
 
 ### One caret for every fold, and a click anywhere on a PR's row opens or folds its card

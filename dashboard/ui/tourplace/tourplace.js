@@ -6,7 +6,7 @@
 // itself, at its first open with its tiles shown; the first setup's way in (#tour/main) makes the next open walk it
 // again. An address starts the tour (fromHash): #tour the menu of chapters (the app's menu), #tour/<id> a chapter.
 // The page's PANEL, tourHas, tourReady, tourShown, startTour, tourFromSettings, topLayer, asleep, litOnPage, state,
-// panelErrOpen and panelErrors; native.js' handlers and appHandler.
+// panelErrOpen and panelErrors; native.js' handlers, appHandler, whileShown.
 const tourPlace = (() => {
   const SEEN = "prwatch.panelTour";                     // the app's panel walked its chapter by itself
   const walks = chapter => (chapter.where === "panel") === PANEL;
@@ -22,11 +22,11 @@ const tourPlace = (() => {
   const seen = () => { try { return !!localStorage.getItem(SEEN); } catch (e) { return true; } };   // no storage: never by itself
   const keep = () => { try { localStorage.setItem(SEEN, "1"); return true; } catch (e) { return false; } };
   function forget() { try { localStorage.removeItem(SEEN); } catch (e) { /* storage off: nothing kept */ } }
-  let waiting = 0;                                      // the first open's wait for the tiles: one at a time
-  const stopWaiting = () => { clearInterval(waiting); waiting = 0; };
+  let waiting = null;                                   // the first open's wait for the tiles: one at a time
+  const stopWaiting = () => { waiting(); waiting = null; };
   function firstOpen() {                                // the app's panel shows: its chapter once, as soon as its tiles do
     if (waiting || !handlers().panel || seen()) return;
-    waiting = setInterval(() => {
+    waiting = whileShown(() => {
       if (asleep()) { stopWaiting(); return; }          // closed before: at its next open
       if (tourShown()) { stopWaiting(); keep(); return; }   // walked already: the window's menu sent it here
       if (!tourReady() || !litOnPage(document.querySelector("#panelBody .ptile")) || topLayer()) return;   // a question: after it
@@ -43,9 +43,9 @@ const tourPlace = (() => {
       tourFromSettings(chapter); return;
     }
     let ticks = 0;                                      // once the PRs are drawn: a read of GitHub can take a while
-    const wait = setInterval(() => {
-      if (++ticks > 900) clearInterval(wait);           // 3 min: start with what is there, or not at all without a server
-      if (state && (tourReady() || ticks > 900)) { clearInterval(wait); startTour(chapter); }
+    const stop = whileShown(() => {
+      if (++ticks > 900) stop();                        // 3 min: start with what is there, or not at all without a server
+      if (state && (tourReady() || ticks > 900)) { stop(); startTour(chapter); }
     }, 200);
   }
 

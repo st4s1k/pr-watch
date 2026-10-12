@@ -6,10 +6,11 @@ function handlers() { return window.webkit && window.webkit.messageHandlers || {
 function appHandler() { return handlers().app; }       // the app's window
 function inApp() { return !!(handlers().app || handlers().panel); }   // the app's window or its panel
 
-const shownTimers = [];                                // {fn, ms, id}: each runs only while the page shows
+const shownTimers = new Set();                         // {fn, ms, id}: each runs only while the page shows
 function whileShown(fn, ms) {                          // setInterval that stops while the page is hidden
   const timer = {fn, ms, id: document.hidden ? 0 : setInterval(fn, ms)};
-  shownTimers.push(timer);
+  shownTimers.add(timer);
+  return () => { clearInterval(timer.id); shownTimers.delete(timer); };
 }
 document.addEventListener("visibilitychange", () => shownTimers.forEach(timer => {
   clearInterval(timer.id);

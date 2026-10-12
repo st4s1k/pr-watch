@@ -61,7 +61,7 @@ const switchHelp = (() => {
   document.addEventListener("keydown", e => {
     const c = circleOf(e);
     if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pin(c); }
-    else if (at && (e.key === "Escape" || !at.isConnected)) hide();   // gone: the page drew its part again
+    else if (at && (e.key === "Escape" || !at.isConnected)) { if (e.key === "Escape") e.preventDefault(); hide(); }   // gone: the page drew its part again; Esc only hides the tip
   });
   window.addEventListener("scroll", () => { if (at) hide(); }, true);
 

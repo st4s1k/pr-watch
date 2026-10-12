@@ -11,7 +11,7 @@
   .cs-working .csmark, .cs-working .csname, .cs-working .csstate { color: var(--blue); }
   .csteps .csfold { grid-column: 1 / -1; margin-top: 6px; }
   .csfold { margin: 0 0 8px; font-size: 13px; }
-  .csfold > summary { color: var(--muted); font-weight: 600; }
+  .csfold > summary { color: var(--blue); font-weight: 500; }   /* a fold in a card: blue words after the caret (ui/caret/) */
   .csnotes { margin: 0 0 4px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }   /* My PRs: what starts the next review */
   .csdone { display: flex; gap: 8px; align-items: baseline; padding: 4px 0 6px; font-size: 13px; color: var(--muted); }
   .csdone .csok { color: var(--green); }

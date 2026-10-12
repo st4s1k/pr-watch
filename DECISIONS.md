@@ -708,6 +708,8 @@ shipped is in `CHANGELOG.md`.
   Why the PR is its own: a session of the maintainer's on a story, its checkout on another subtask's branch with work
   in it, was told a PR of that story by its number and branch alone, and said "not mine"; the maintainer
   (2026-10-12) asked it "isn't it <the story's label>?", then "yes queue it" to these two lines.
+  Then (2026-10-12) the session's name shows the dropdowns' drawn ⌄ after it, never a ▾: every menu has the
+  same one (mockups/carets, column A).
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
   process of the session id (bin/messenger.py), never to a name ListAgents may not show; PR Watch never writes to
@@ -744,6 +746,8 @@ shipped is in `CHANGELOG.md`.
   named two findings fixed an hour before, never the comment, and the card looked stuck; "yes, queue the ack fix".
   Why one place to switch: trading #195 showed four Send to another session menus beside the Session line's own; the
   maintainer (2026-10-10): "do we need the send to another session dropdown?", then "yes" to dropping it.
+  Then (2026-10-12) the session's name shows the dropdowns' drawn ⌄ after it, never a ▾: every menu has the
+  same one (mockups/carets, column A).
 - **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
   gone to you) or a teammate's comment that waits for a session, and no session on its ticket for 10 min (the rule
   above; its own not seen gone; a session may claim it first, and "Start a new one" on the card ends the wait:
@@ -1385,6 +1389,10 @@ shipped is in `CHANGELOG.md`.
   unclear where what starts, a bit of a jumble", and "your pick" to C2 + ›. The parts' component and its tour stop
   grow the page by 8 KB: tests/architecture.json's dashboard_bytes raised to 942440 (the base was already 3 KB over
   930888).
+  Then (2026-10-12) the one caret of every fold (`ui/caret/`), 14 px in an 18 px column, takes the place of the
+  muted › and of the folds' blue ›. The title is plain words: a click anywhere on the row, the title too, opens or
+  folds the card. The PR's link is its number, "#97 ↗". The Session part's name shows the dropdowns' drawn ⌄, no
+  ▾. Why: the maintainer, 2026-10-12, "carret lgtm" to column A of mockups/carets.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in
@@ -2062,6 +2070,10 @@ shipped is in `CHANGELOG.md`.
   about 11 KB (ui/bandfold/, the line): dashboard_bytes raised.
   Why: the layouts investigation (2026-10-03), "Unanimous" 3; the maintainer (2026-10-08) picked it, then "yes" to
   the mockup's panel 3 (layouts-picked).
+  Then (2026-10-12) the caret before the band's name is the one caret of every fold, grey (`ui/caret/`). A line has
+  that caret before its title; a click anywhere on it opens its card, but on its one link, the PR's number, "#97 ↗".
+  A click anywhere on an opened card's row, its title too, makes it a line again, and Escape folds the card opened
+  last (`ui/foldlast/`).
 - **A tooltip sits at the end of the page, so no pane cuts it.** The "?" after a switch and the rule grid's cells show
   one tooltip each, placed by `ui/tipplace/`: centred under its element, above where the window has no room, kept
   inside the window. Leaving, a scroll or Escape hides it. Keyboard focus shows the grid's a frame later, after the
@@ -2076,6 +2088,22 @@ shipped is in `CHANGELOG.md`.
   in `ui/rowhover/`; the page grows about 2 KB (`dashboard_bytes` raised).
   Why: the maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit", then "go with your
   pick" (look B, mockups/rowhover) and "yes, one-line rows too".
+  Then (2026-10-12) a long band's one-line rows have the caret too, and it turns the text's colour under the mouse,
+  as on My PRs.
+- **One caret for every fold; a PR's row that opens a card is one button, and its link is "#97 ↗".** Every fold
+  has the same caret before its words: a chevron 14 px in an 18 px column, › folded, turned down open. It is grey
+  before a band's name and a PR row's title, the text's colour while the row is under the mouse. Before a fold's
+  words it takes their colour, blue in a card. A `<details>` draws it before its summary on every page, never the
+  browser's marker (`ui/caret/`, the first of the components' styles). Every menu has the dropdowns' one drawn ⌄ after its value,
+  the session picker too. A long band's line, its opened card and My PRs' row open or fold on a click anywhere, the
+  title too. Each has one button behind its words, with `aria-expanded`, for the keys and a screen reader; no link
+  sits inside a button (`prRow.button()`). The title is plain words on every PR card; the
+  PR's link is its number with ↗ after the repo ("api #97 ↗"). Escape folds the card opened last while the focus is
+  not in a field (`ui/foldlast/`). The pager's ‹ ›, Next › and the Settings sidebar's › stay. The page grows about
+  7 KB (the caret, Escape's fold and their notes): `dashboard_bytes` raised to 1004664; the base was 1 KB over already.
+  Why: the maintainer, 2026-10-12, on an opened card in Author's turn: "it is unclear how to collapse the card back
+  to one line after I've expanded it, cause before the title was unclickable, now it opens a PR", then "analyze all
+  carrets and their consistency", and "carret lgtm" to column A of mockups/carets.
 - **My tickets: your Jira tickets, one line each, grouped by where the work is.** A tab after My PRs
   (`#my-tickets`), never in the menu-bar panel, across both columns of the page: a ticket's line needs the room. Jira's
   `assignee = currentUser() AND statusCategory != Done`, through `/rest/api/3/search/jql` with `nextPageToken`, every

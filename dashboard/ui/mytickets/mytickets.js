@@ -26,8 +26,7 @@
 // stuff, not much, enough to fit in a line". Look: specs/mytickets-design.png (mockups/mytickets2).
 const myTickets = (() => {
   const {html, render, useState} = htmPreact;
-  const caret = () => html`<span class="mcar" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-    stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>`;
+  const caret = open => html`<span class=${caretUi.cls(open)} aria-hidden="true"></span>`;   // every fold's (ui/caret/)
   const unfolded = new Set();                           // the ids of the folds you opened: closed at first
   const flipped = new Set();                            // the stories you opened or folded: each the other way round
   const shows = r => !!r.open !== flipped.has(r.key);   // a story's subtasks show under it
@@ -70,7 +69,7 @@ const myTickets = (() => {
       ...(r.subtasks && shows(r) ? r.subtasks.flatMap(s => row(s, t, true)) : [])];
   };
   const fold = (r, t) => r.subtasks && html`<button class="tcar" aria-expanded=${shows(r) ? "true" : "false"}
-    aria-label=${`${shows(r) ? "Fold" : "Show"} the subtasks of ${r.key}`} onClick=${() => t.flipStory(r.key)}>${caret()}</button>`;
+    aria-label=${`${shows(r) ? "Fold" : "Show"} the subtasks of ${r.key}`} onClick=${() => t.flipStory(r.key)}>${caret(shows(r))}</button>`;
   const cls = (r, open, sub) => "tkrow" + (open ? " open" : "") + (sub ? " sub" : "") + (r.theirs ? " theirs" : "");
   const rowLine = (r, t, open, click, keys, sub) => html`<div class=${cls(r, open, sub)} key=${r.key} data-key=${r.key}
     onClick=${click} tabIndex=${keys ? 0 : undefined} onKeyDown=${keys || undefined}>
@@ -84,7 +83,7 @@ const myTickets = (() => {
   </div>`;
   const titled = g => html`${g.title} <span>· ${g.note}</span>`;
   const groupFold = (g, open, flip) => html`<button class="tgroup fold" key=${g.id} aria-expanded=${open ? "true" : "false"}
-    onClick=${flip}>${caret()}${titled(g)}</button>`;
+    onClick=${flip}>${caret(open)}${titled(g)}</button>`;
   // [a heading (none for the list of a read with no sprint field) or a fold, then its rows while open], each keyed, so
   // a group that comes or goes above keeps the rows and cards below as they are
   const group = (g, t) => {

@@ -11,7 +11,7 @@ import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, runlocks  # noqa: E402
+from core import runlocks  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.installed import APP, REPO_DIR  # noqa: E402
 from core.log import one_line  # noqa: E402
@@ -31,6 +31,8 @@ def apply(host: Host, top: Top, config: dict, how: str = "updated", jobs: str = 
     with runlocks.held(config["state_dir"], runlocks.UPDATE) as mine:
         if not mine:
             return {"ok": False, "retry": True, "busy": True, "message": "an update is already running"}
+        if not dry:                    # a mark an update that stopped half-way left: no cover before this one's swap
+            state.unmark_installing(host, config)
         try:
             info = look.local_state(host, config, look.fetch(config))
         except Exception as failure:
@@ -65,14 +67,11 @@ def apply(host: Host, top: Top, config: dict, how: str = "updated", jobs: str = 
         answer = hold.hold(host, top, config, info, jobs)   # the app's files: compared once downloaded, if not yet
         if answer:
             return answer
-        installing = {"version": release, "app": bool(APP), "at": clock.now()}
-        state.remember(host, config, installing=installing)                  # the page says so
-        try:
+        try:                                     # the page's cover goes up only at the swap (state.mark_installing)
             result = appinstall.install_app(host, top, config, info, how, jobs) if APP \
                 else fast_forward(host, top, config, info, how)
         finally:
-            state.write_state(config, {key: value for key, value in state.read_state(host, config).items()
-                                       if key != "installing"})
+            state.unmark_installing(host, config)
         return top.after_update(config["state_dir"], result, look.running)   # swapped: the dashboard restarts
 
 
@@ -83,6 +82,7 @@ def fast_forward(host: Host, top: Top, config: dict, info: dict, how: str) -> di
     with runlocks.held(config["state_dir"], runlocks.CHECK, runlocks.SWAP_WAIT) as between_checks:
         if not between_checks:                     # never under a running check: it would import the new code
             return dict(swap.CHECK_RUNS)
+        state.mark_installing(host, config, release, app=False)           # the swap starts: the page says so
         try:
             edited = sorted(set(checkout.changed_files("skills")) & set(
                 checkout.git("diff", "--name-only", old, new, "--", "skills").splitlines()))

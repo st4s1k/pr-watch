@@ -10,26 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)*
-   The maintainer, 2026-10-10, on a queue card's row-count dropdown ("all ▴" open on 4, 6, 8, 10, all): "that dropdown
-   is horrendous ... allows click on the closed dropdown, but requires enter for selected option, what kinda hybrid
-   input is that, plus it expands the card, instead of being displayed over as a normal dropdown". The board uses the
-   mod API's own `Select` (`drawing().el`): in QueueList.tsx (the row count) and SessionSettings.tsx (each runner's
-   model and effort); it opens inline, so the card grows, and its options take only the keys. Expected: one dropdown
-   of the board's own (hooks/ui/), built from a Button and a box placed over what lies below (position="absolute", as
-   ui/layers.tsx places the hit layers and buttons): a click on "all ▾" opens the list over the card, nothing moves;
-   a click on an option picks it and closes the list; a click outside or Escape closes it; the arrow keys and Enter
-   still work. Near the pane's bottom it opens upward. An absolute box covers only the cells its text draws
-   (create-mod, "Do not use the API's Select"): pad each option to the list's full width, with a background, so no
-   line below shows through. Both places use it; no `Select` is left in the board. Once it is live, put a copy in
-   create-mod's template (~/.claude/skills/create-mod/assets/template/hooks/ui/) and name its file in that skill's
-   Select gotcha in place of "once it ships" (the maintainer, 2026-10-10: "replace all dropdowns, update create-mod
-   to know this as a general solution"). Tests: open, pick by click, close by Escape and by a click outside, the
-   card's height the same open and closed; check by real clicks in tmux (create-mod, "See the real terminal").
-   Confirmed: 2026-10-10, the maintainer: "yes" to "click opens over the card, nothing moves; click an option picks
-   it; the queue cards and the runners' model and effort pickers".
-
-2. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+1. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -40,7 +21,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    other terminal apps" (answer: they keep today's look).
 
 
-3. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+2. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -55,7 +36,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
    Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
 
-4. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -665,3 +646,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   the tools' Queue faded sooner than they will. On 2026-10-12 the bug runner, paused since 2026-10-10, did that. A
   paused runner's list gets no line, and Resume gives it its turns again. A pause because the network is down keeps its
   turns. The board reloads by itself.
+- **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)* b552de8: Every dropdown
+  on the dev board is the board's own now, not Claude Code's Select: the queue cards' "4 ▾" and each runner's model and
+  effort. A click opens the list over the card and nothing moves; a click on an option picks it and shuts the list; a
+  click elsewhere, another button or Escape shuts it with nothing picked. Up and down move between the options and Enter
+  picks. Near the bottom of the pane the list opens upward. Live once the board reloads by itself (devboard 1.19.0).
+  What waits: a check with real clicks in a terminal, since a build session may not start tmux; then, once live, a copy
+  of the dropdown goes into create-mod's template, and that skill's Select note names it.

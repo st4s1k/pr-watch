@@ -104,7 +104,21 @@ could choose which runners to leave going overnight"). One block each:
    title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
    first; no blank rows; ▲ ▼ only when items are hidden, and they, the wheel and the keys move by the rows shown. The
    title line lies over no hit layer (one over its words only), so the dropdown opens where it is, as the settings
-   lines' do. The pick is kept across reloads ($.state, `hooks/listsio.ts`). Waiting on the side, under the two top
+   lines' do. The pick is kept across reloads ($.state, `hooks/listsio.ts`). Each queue (Queue, Bugs, the tools'
+   Queue) fades what the limits will not reach (2026-10-10; the maintainer: "I'd color the queued items with yellow
+   that might not make it into the current claude session limits", "or just fading them", then "yes" to a divider):
+   each item is expected to cost the middle own cost of the last 10 builds of its size and kind, else of its size,
+   else of all (each build session and its agents, usage/buildcost.py's way; its size and kind from WORK.md or
+   work.md as it was built), once for each part left of an item built in parts; the item being built what it still
+   needs (its cost less what it spent, at least a quarter of it). The runners take their items in turn, the costs
+   added up in that order; a runner stopped or off takes none, and its list gets no line. Where the sum
+   passes what is left of the 5-hour window, a dim line "── window resets 03:50 · ≈ 6 % left ──", the items under
+   it dim; where it passes what is left of the week, "── the week runs out here · resets Mon 08:00 ──", the items
+   under it dim grey. With the gate on, the week's line is where builds pause: "── builds pause here for the week's
+   pace · no pause from Sun 20:00 ──", over the first item that would start past the pause (the gate looks before a
+   build starts; one started under it runs to its end, and a build in flight goes on). No line when everything fits; never amber (amber is waiting or blocked). The
+   lines are rows of the list and scroll with it; a narrow card drops a line's last parts. Each item's ≈ % of the
+   window is in the read (`window_pct`) for a surface with hovers; the board has none. Waiting on the side, under the two top
    columns: the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
    item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is

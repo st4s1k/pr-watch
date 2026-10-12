@@ -59,7 +59,9 @@ def review(id_, state, body, login="octo", minutes_ago=10):
 
 HOLD = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again."
 FINISHED = ("### \U0001F7E2 reviewed: all 6 steps done\n\n\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E9\n\n"
-            "| | Step | What it does | State |\n|---|---|---|---|\n\nFinished 10:40 UTC.")   # review-status.py --final
+            "| | Step | What it does | State |\n|---|---|---|---|\n\nFinished 10:40 UTC.")   # an older --final's
+STEPPER = "$`\\begin{array}{llllll}\\color{#2da44e}{\\rule{72px}{6px}} & … \\end{array}`$"   # under the words
+FINISHED_NOW = f"**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)\n\n{STEPPER}"   # --final's now
 LOOKALIKE = "Checks ran against the old schema only. Please add a migration test."   # a person's finding
 
 
@@ -91,6 +93,25 @@ class ReviewFacts(unittest.TestCase):
         self.assertEqual(lock["detail"], "looking for problems")
         self.assertEqual(lock["waiting"], "the verify checks")
         self.assertTrue(lock["url"].endswith("#pullrequestreview-5"))
+
+    def test_the_lock_s_line_of_words_is_parsed_and_never_counts_as_changes_requested(self):
+        """The lock opens with one line of words and the stepper under it (2026-10-12): read back as before."""
+        body = ("**Reviewing** · step 4 of 6 · looking for problems · 7 min · Ticket skipped: no ticket  \n"
+                f"⏳ **Waiting for:** the verify checks\n\n{STEPPER}\n\nUpdated 10:00 UTC.")
+        facts = cardread.review_facts(ME, 214, [review(5, "CHANGES_REQUESTED", body)], "https://x/pull/214")
+        self.assertEqual((facts["liveLock"], facts["changesRequested"]), (True, False))
+        lock = facts["lock"]
+        self.assertEqual((lock["step"], lock["of"], lock["name"], lock["detail"], lock["waiting"], lock["updated"]),
+                         (4, 6, "Find", "looking for problems", "the verify checks", "10:00"))
+        for line, detail in (("**Reviewing** · step 3 of 6 · reading the code · under 1 min", "reading the code"),
+                             ("**Reviewing** · step 3 of 6 · a · b · 12 min", "a · b"),
+                             ("**Reviewing** · step 3 of 6 · reading the code", "reading the code"),
+                             ("**Reviewing** · step 3 of 6 · 4 min", ""),
+                             ("**Reviewing** · step 2 of 6 · reading · Lock skipped: x · Ticket skipped: y",
+                              "reading")):
+            parsed = cardread.parse_lock(f"{line}\n\n{STEPPER}")
+            self.assertEqual((parsed["step"], parsed["detail"]), (int(line.split("step ")[1][0]), detail), line)
+        self.assertEqual(cardread.parse_lock("**Reviewing** · starting · 2 min")["detail"], "starting")
 
     def test_own_finding_under_a_hold_stays_on_the_card(self):
         """Item: a guard hold posted on top of my own finding hid it, before and after Unblock (holds the old guard
@@ -124,15 +145,27 @@ class ReviewFacts(unittest.TestCase):
             self.assertFalse(prwatch.is_lock(body), body)
         status = ("### \U0001F7E1 reviewing: step 4 of 6, Find\n\n\U0001F7E9\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C "
                   "looking\n\nUpdated 10:00 UTC.")
-        for body in ("reviewing: starting.", status, "### \U0001F7E1 reviewing: reading the ticket", "\n reviewing: x"):
+        for body in ("reviewing: starting.", status, "### \U0001F7E1 reviewing: reading the ticket", "\n reviewing: x",
+                     "**Reviewing** · step 3 of 6 · reading the code · 4 min",
+                     f"**Reviewing** · starting\n\n{STEPPER}\n\nUpdated 10:00 UTC.",
+                     "**Reviewing**  \n⏳ **Waiting for:** the ticket\n\nUpdated 10:00 UTC (13:00 GMT+3)."):
             self.assertTrue(prwatch.is_lock(body), body)
             self.assertTrue(prwatch.is_lock({"body": body}), body)
+        for body in ("**Reviewing** this now, comments soon", "**Reviewed** the docs: fine", "**Reviewed**: looks good",
+                     "**Reviewed** · LGTM, one nit below", "**Reviewed** abcdef1 · fine",
+                     "**Reviewing** · will finish tomorrow", "**Reviewed** · LGTM\n\nfinished 09:06 UTC"):
+            self.assertFalse(prwatch.is_lock(body), body)
+            self.assertFalse(prwatch.is_finished_lock(body), body)
 
     def test_the_finished_lock_is_a_lock_too_never_a_finding(self):
-        """The table review-status.py --final pushes at the end of a pass: scaffolding, which the end of every pass
+        """The line review-status.py --final pushes at the end of a pass: scaffolding, which the end of every pass
         folds away (a background session's own fold step was refused once, and it stayed on the PR in full)."""
-        for body in (FINISHED, FINISHED.replace("all 6 steps done", "4 steps done, 2 skipped")):
+        for body in (FINISHED, FINISHED.replace("all 6 steps done", "4 steps done, 2 skipped"), FINISHED_NOW,
+                     FINISHED_NOW.replace("1 comment", "nothing to fix · 1 step skipped"),
+                     FINISHED_NOW.replace("**Reviewed** 4600d2e", "**Reviewed**")):
             self.assertTrue(prwatch.is_lock(body), body)
+            self.assertTrue(prwatch.is_finished_lock(body), body)
+        self.assertEqual(cardread.parse_lock(FINISHED_NOW)["detail"], "4600d2e · 1 comment", "its time left out")
         for body in ("reviewed: looks fine to me", "### Reviewed files", "I reviewed: the footer breaks. Please fix."):
             self.assertFalse(prwatch.is_lock(body), body)
         finished = review(5, "CHANGES_REQUESTED", FINISHED)             # pushed, not dismissed yet
@@ -163,7 +196,7 @@ class ReviewFacts(unittest.TestCase):
 
     def test_final_is_an_argument_and_final_1_still_works(self):
         """A background session refuses `FINAL=1 review-status.py ...` (a VAR=value in front is not one plain
-        command), so the finished table is `review-status.py --final ...`; older callers keep FINAL=1."""
+        command), so the finished status is `review-status.py --final ...`; older callers keep FINAL=1."""
         folder = temp_folder(self)
         status = os.path.join(folder, "status")
         with open(status, "w") as out:
@@ -174,13 +207,13 @@ class ReviewFacts(unittest.TestCase):
         def body(*args, **env):
             found = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), *args],
                                    env=dict(os.environ, DRY_RUN="1", **env), capture_output=True, text=True)
-            return re.sub(r"Finished .*", "", found.stdout)               # the minute it ran
+            return re.sub(r"finished .*", "", found.stdout)               # the minute it ran
         given = body("--final", "github.com/acme/api", "7", "1", status)
-        self.assertTrue(given.startswith("### \U0001F7E2 reviewed: all 6 steps done"), given)
+        self.assertTrue(given.startswith("**Reviewed** · "), given)
         self.assertEqual(given, body("github.com/acme/api", "7", "1", status, FINAL="1"))
         self.assertEqual(given, body("github.com/acme/api", "7", "1", status, "--final"))
         self.assertTrue(prwatch.is_lock(given))
-        self.assertTrue(body("github.com/acme/api", "7", "1", status).startswith("### \U0001F7E1 reviewing: step 6 of 6"))
+        self.assertTrue(body("github.com/acme/api", "7", "1", status).startswith("**Reviewing** · step 6 of 6"))
 
     def test_step_counts_of_another_pass_are_not_used(self):
         """Seen on a PR: "working, -41 steps". A new pass on the same PR reused the pass folder, and read the step
@@ -196,8 +229,9 @@ class ReviewFacts(unittest.TestCase):
             body = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "github.com/acme/api",
                                    "7", "1", status, session], env=dict(os.environ, DRY_RUN="1"),
                                   capture_output=True, text=True).stdout
-            self.assertIn("working, 0 actions so far", body, saved)
+            self.assertIn("\\color{#0969da}{\\textsf{Find}}", body, saved)
             self.assertNotIn(", -", body)
+            self.assertNotIn("-41", body)
 
     def test_the_status_says_utc_and_the_macs_time(self):
         """"Updated 08:57 UTC (11:57 GMT+3)": UTC, which the dashboard reads back, then the Mac's own clock."""
@@ -321,10 +355,13 @@ class WhatTheReviewDid(unittest.TestCase):
         session, status = self.pass_log(*self.calls())
         body = status_body(status, session, final=True)
         first, rest = body.split("\n", 1)
-        self.assertRegex(first, r"^### \U0001F7E2 reviewed: all 6 steps done · Finished \d\d:\d\d UTC")
-        self.assertTrue(rest.startswith("\n<details><summary><b>Steps and what the review did</b> (19 actions)</summary>"
-                                        "\n<dl><dd>\n<br>\n\n| | Step |"), rest[:200])
-        self.assertIn("<details><summary><b>What the review did</b> (19 actions)</summary>\n<dl><dd>\n<br>", body)
+        self.assertRegex(first, r"^\*\*Reviewed\*\* · finished \d\d:\d\d UTC")
+        stepper, folded = rest.split("\n\n", 2)[1:]
+        self.assertTrue(stepper.startswith("$`\\begin{array}{llllll}"), stepper)
+        self.assertEqual(stepper.count("\\color{#2da44e}{\\rule{72px}{6px}}"), 6, "every step done: all green")
+        self.assertTrue(folded.startswith("<details><summary><b>What the review did</b> (19 actions)</summary>\n"
+                                          "<dl><dd>\n<br>"), folded[:200])
+        self.assertNotIn("| Step |", body, "no steps table: the stepper says it")
         self.assertNotIn("<details open>", body, "a finished pass has nothing open")
         self.assertNotIn(">", body.replace("<details>", "").replace("</details>", "").replace("<summary>", "").replace(
             "</summary>", "").replace("<dl><dd>", "").replace("</dd></dl>", "").replace("<br>", "").replace("<b>", "")
@@ -336,7 +373,6 @@ class WhatTheReviewDid(unittest.TestCase):
             count = int(re.search(re.escape(title) + r"</b> · \$\\color\{green\}\{\\textsf\{done, (\d+) actions?",
                                   body).group(1))
             self.assertEqual(sum(n for _, _, n in rows), count, f"{title}: the × column adds up to its count")
-            self.assertIn(f"| {title} |", body)
         self.assertEqual(tables["1. Lock"], [("read PR 7 gate fields", None, 1),
                                              ("pr-watch bookkeeping (setup, claim, lock)", None, 3)])
         self.assertEqual(tables["2. Ticket"], [("read the ticket ABC-12", TICKET_WHY, 1),
@@ -353,9 +389,9 @@ class WhatTheReviewDid(unittest.TestCase):
             self.assertNotIn(private, body, "never this Mac's paths or user name, never a finding's text")
         self.assertTrue(prwatch.is_lock(body) and prwatch.is_finished_lock(body))
         parsed = cardread.parse_lock(body)
-        self.assertEqual((parsed["step"], parsed["detail"]), (None, "all 6 steps done"))
+        self.assertEqual((parsed["step"], parsed["detail"]), (None, ""), "the line's time is no detail")
 
-    def test_the_running_body_keeps_the_table_open_and_the_actions_folded_but_the_running_step(self):
+    def test_the_running_body_keeps_the_stepper_open_and_the_actions_folded_but_the_running_step(self):
         """The maintainer: "keep the main spoiler closed, but the inner current step unfolded"."""
         calls, starts = self.calls()
         session, status = self.pass_log(calls[:14], {k: v for k, v in starts.items() if k <= 5})
@@ -363,9 +399,10 @@ class WhatTheReviewDid(unittest.TestCase):
             out.write("5 posting comments\n")
         body = status_body(status, session)
         head, fold_part = body.split("<details><summary><b>What the review did</b> (14 actions)</summary>")
-        self.assertIn("| 🟡 | **5. Comments** |", head, "the steps table stays open")
-        self.assertIn("$\\color{green}{\\textsf{done, 5 actions}}$", head)
-        self.assertIn("$\\color{orange}{\\textsf{working, 1 action so far}}$", head)
+        self.assertTrue(head.startswith("**Reviewing** · step 5 of 6 · posting comments\n\n$`"), head)
+        self.assertIn("\\color{#0969da}{\\textsf{Comments}}", head, "the stepper stays open, the step it is on blue")
+        self.assertNotIn("| Step |", head, "no steps table")
+        self.assertIn("$\\color{green}{\\textsf{done, 5 actions}}$", fold_part)
         self.assertEqual(re.findall(r"<details( open)?><summary><b>\d\. (\w+)", fold_part),
                          [("", "Lock"), ("", "Ticket"), ("", "Code"), ("", "Find"), (" open", "Comments")])
         self.assertIn("<b>5. Comments</b> · $\\color{orange}{\\textsf{working, 1 action so far}}$", fold_part)
@@ -416,11 +453,11 @@ class WhatTheReviewDid(unittest.TestCase):
             self.assertEqual(background.listing(dict(config, repos=[], auto_review={}))["running"], ["api#7"],
                              "a status file it cannot read never hides the pass")
 
-    def test_a_skipped_step_says_why_from_the_first_status_to_the_finished_table(self):
+    def test_a_skipped_step_says_why_from_the_first_status_and_the_finished_line_counts_it(self):
         """A PR that names no ticket: its Ticket step is skipped from the start (start-pass, bin/ticketkey.py), grey
-        with why on the running lock, counted as done in the bar, "no ticket" on the card; the finished table says why
-        each step was skipped, never a bare "skipped" (the maintainer: the lock said "reading the ticket" for a PR
-        with no ticket, the finished one only "4 steps done, 2 skipped")."""
+        in the stepper with why on the running lock's line, "no ticket" on the card; the finished line counts the
+        skipped steps, grey in its stepper (the maintainer: the lock said "reading the ticket" for a PR with no ticket;
+        2026-10-12, mockup A6b: a skipped step looks like one to come, the words say why)."""
         import background
         from reviews import api as reviews
         import ticketkey
@@ -436,25 +473,23 @@ class WhatTheReviewDid(unittest.TestCase):
         none = "no ticket named in the branch, title or description"
         self.assertEqual(reviews.skipped_steps(status), {2: {"short": "no ticket", "why": none}})
         body = status_body(status, session)
-        self.assertIn("### \U0001F7E1 reviewing: step 3 of 6, Code\n\n\U0001F7E9\U0001F7E9\U0001F7E8\u2B1C\u2B1C\u2B1C "
-                      "reading the code", body)
-        self.assertIn(f"| \u26AA | 2. Ticket | Reads the story and its acceptance criteria | "
-                      f"$\\color{{gray}}{{\\textsf{{skipped: {none}}}}}$ |", body)
+        self.assertTrue(body.startswith("**Reviewing** · step 3 of 6 · reading the code · Ticket skipped: no "
+                                        "ticket\n"), body[:200])
+        self.assertIn("\\color{#8c959f}{\\rule{72px}{6px}} & \\color{#0969da}{\\rule{72px}{6px}}", body,
+                      "Ticket grey as one to come, Code blue")
         card = background.progress({"state_dir": state}, name)
         self.assertEqual((card["step"], card["name"], card["detail"]), (3, "Code", "no ticket · reading the code"))
         with open(status, "w") as out:
             out.write("2 reading the description\n")                  # the session wrote 2 all the same
         self.assertEqual(reviews.read_status(status)[0], 3, "a skipped step is never the one it is on")
-        self.assertIn("reviewing: step 3 of 6, Code", status_body(status, session))
+        self.assertIn("**Reviewing** · step 3 of 6", status_body(status, session))
         with open(status, "w") as out:
             out.write("6 posting the verdict\n")
         final = status_body(status, session, final=True)
-        self.assertTrue(final.startswith("### \U0001F7E2 reviewed: 4 steps done, 2 skipped · Finished"), final)
-        self.assertIn("| 2. Ticket | Reads the story and its acceptance criteria | "
-                      "$\\color{gray}{\\textsf{skipped: no ticket}}$ |", final)
-        self.assertIn("| 5. Comments | Posts one comment per problem, on its line, with a fix | "
-                      "$\\color{gray}{\\textsf{skipped: nothing posted}}$ |", final)
-        self.assertNotIn("{skipped}", final, "never a bare skipped")
+        self.assertTrue(final.startswith("**Reviewed** · 2 steps skipped · finished "), final)
+        self.assertIn("\\color{#8c959f}{\\textsf{Ticket}}", final)
+        self.assertIn("\\color{#8c959f}{\\textsf{Comments}}", final)
+        self.assertEqual(final.count("\\color{#2da44e}{\\rule{72px}{6px}}"), 4)
         self.assertIn("$\\color{green}{\\textsf{done, 4 actions}}$", final, "the lock step, before the loop began")
 
     def test_the_reviewing_card_lists_the_six_steps_with_the_counts_and_rows_the_lock_shows(self):
@@ -655,8 +690,8 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertNotIn("ran a command", body)
 
     def test_a_step_of_only_commands_nothing_describes_shows_as_an_empty_step(self):
-        """Its rows gone, a step reads as one with no calls at all: no table, "done, 0 actions". Beside bookkeeping,
-        only the bookkeeping row is left, with no Why column."""
+        """Its rows gone, a step reads as one with no calls at all: no table, done in the stepper. Beside
+        bookkeeping, only the bookkeeping row is left, with no Why column."""
         start = ("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"})
         bare = [("Bash", {"command": "ls src"}), ("Bash", {"command": "wc -l a b"})]
         status_file = ("Bash", {"command": "rm /x/status"})
@@ -669,7 +704,7 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertEqual(tables["4. Find"], [("read the handler", "to see the codes", 1)])
         session, status = self.pass_log([start, status_file, handler], {2: 1, 3: 2, 4: 2})
         empty = status_body(status, session, final=True)
-        self.assertIn("done, 0 actions", empty)
+        self.assertNotIn("3. Code", self.tables(empty))
         self.assertEqual(body.split("\n", 1)[1], empty.split("\n", 1)[1], "as a step the review never called in")
 
     def test_without_saved_step_starts_no_counts_are_made_up(self):
@@ -679,9 +714,9 @@ class WhatTheReviewDid(unittest.TestCase):
         session, status = self.pass_log(calls, {})
         os.remove(status + ".steps.json")
         body = status_body(status, session, final=True)
-        self.assertTrue(body.startswith("### \U0001F7E2 reviewed: all 6 steps done · Finished"), body)
+        self.assertTrue(body.startswith("**Reviewed** · finished "), body)
         self.assertNotIn("action", body)
-        self.assertEqual(body.count("$\\color{green}{\\textsf{done}}$"), 6)
+        self.assertEqual(body.count("\\color{#2da44e}{\\rule{72px}{6px}}"), 6, "every step done, with no count")
 
     def test_a_long_pass_stays_within_githubs_size_limit(self):
         calls = [("Read", {"file_path": f"/nowhere/{n}"}) for n in range(3)]

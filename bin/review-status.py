@@ -13,8 +13,8 @@ Usage (run in the background, keep the task id):
 
 <status-file>           line 1: "<step number> <what is happening>", e.g. "3 reading the code, 9 of 19
                         files". Line 2, optional: what the pass is waiting for, shown as "Waiting for:". Rewrite it
-                        at every change; rm it to stop. The number picks the row of REVIEW_STEPS marked working;
-                        rows before it are done, rows after it waiting.
+                        at every change; rm it to stop. The number picks the step of REVIEW_STEPS the stepper marks
+                        now; steps before it are done, steps after it to come.
 <status-file>.interval  optional: seconds between heartbeats, overrides the computed value.
 <status-file>.skipped.json  optional: the steps the pass skips from its start, with why (bin/reviews/steps.py).
 <status-file>.agents.json  optional: {"<agent label>": ["short name", "what it does"]}, written by the
@@ -31,7 +31,7 @@ Usage (run in the background, keep the task id):
 <status-file>.workflows optional: one workflow run id (wf_…) per line, attached to this review. Other
                         workflows of the session are never shown.
 The loop stops by itself when the PR closes or merges, or its lock is dismissed, so it can never write over the
-finished table. A read of the PR's state that gets no answer (a network blip) is tried again at the next heartbeat,
+finished status. A read of the PR's state that gets no answer (a network blip) is tried again at the next heartbeat,
 never an end; three in a row go to errors.log. A session gone quiet ends the loop too: when its log (its helpers' logs,
 the status file) has not moved for auto_review.session_minutes (twice that in a background session, whose timer
 stops it first; a Mac asleep counts as one minute), the loop takes the lock off as Stop does (dismissed, the claim
@@ -49,11 +49,11 @@ the rows of "What the review did" into <status-file>.steps.json ("shown") as soo
 card follows them (bin/reviews/passcard.py; the lock's body: bin/reviews/lockbody.py).
 Stops by itself when the PR is CLOSED or MERGED. DRY_RUN=1 prints the body once and exits.
 
---final pushes the finished body once, every step done, one line with the rest folded, prints the time it
-finished and exits. Run it after stopping the loop and right before the lock is dismissed:
-the lock is taken off in the last step, so the loop itself can never show that step done. The step
-counts come from <status-file>.steps.json, which the loop keeps; the card's finished steps go there too
-("finished", not with DRY_RUN=1). FINAL=1 does the same (older callers).
+--final pushes the finished body once, every step done, one line and the stepper with the rest folded, prints the
+time it finished and exits. The line names the commit reviewed and the open comments, from <status-file>.pass.json.
+Run it after stopping the loop and right before the lock is dismissed: the lock is taken off in the last step, so the
+loop itself can never show that step done. The step counts come from <status-file>.steps.json, which the loop keeps;
+the card's finished steps go there too ("finished", not with DRY_RUN=1). FINAL=1 does the same (older callers).
 """
 import glob
 import os
@@ -103,7 +103,7 @@ def heartbeat(running):
 
 
 def lock_dismissed():
-    """True once the marker review is dismissed: the pass is over, never write over its final table."""
+    """True once the marker review is dismissed: the pass is over, never write over its finished status."""
     state = prwatch.outside(["gh", "api", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "--jq", ".state"],
                             timeout=60).stdout.strip()
     return state == "DISMISSED"
@@ -117,7 +117,7 @@ LONGEST_LOOK = 60                                       # a look later than this
 
 def pr_state():
     """"OPEN", "CLOSED" or "MERGED"; "" when gh gave no answer (the network, a timeout): that is not an end. Seen: one
-    Wi-Fi blip ended the loop, the lock stayed at its last "Updated", and the finished table said "skipped"."""
+    Wi-Fi blip ended the loop, the lock stayed at its last "Updated", and the finished status said "skipped"."""
     return prwatch.outside(["gh", "pr", "view", pr, "-R", repo, "--json", "state", "-q", ".state"],
                            timeout=60).stdout.strip()
 
@@ -187,7 +187,10 @@ def give_up(minutes):
 if final:
     moment = datetime.now(timezone.utc)
     steps, began = reviews.final_steps(status, transcript)
-    body = reviews.final_body(status, moment, steps, began)
+    record = reviews.pass_record(status)
+    comments = record.get("comments")
+    body = reviews.final_body(status, moment, steps, began, record.get("head"),
+                              comments if isinstance(comments, int) else None)
     if not dry_run:                                     # the card's finished steps, also with no lock to update
         reviews.save_starts(status, transcript, began, finished=reviews.finished_steps(status, steps, began))
     if dry_run:
@@ -239,7 +242,8 @@ while os.path.exists(status):
     moved = (current, detail, waiting, milestone) != last_key
     if now >= retry_at and (since is None or (last_key and current != last_key[0]) or (moved and since >= MILESTONE_PUSH)
                             or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
-        body = reviews.running_body(current, detail, waiting, skips, steps, workflows)
+        body = reviews.running_body(current, detail, waiting, skips, steps, workflows,
+                                    reviews.pass_minutes(status))
         if current is not None:
             reviews.save_starts(status, transcript, calls_at_start, shown)   # the card's "changed at" moves too
         wait = heartbeat(running)

@@ -1708,6 +1708,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "for transparency, for the author to understand what is being checked"; "steps" meant two
   things; the old dismissal repeated the finish time. The why: "it would be nice to see why the agent is performing
   these actions, not just that it is doing them"; a suspicion stays out until it is a verified comment.
+  Then (2026-10-12) the lock opens with one line of plain words, never a heading or a quote, and a stepper of the six
+  steps under it: a bar and a name per step, green done, blue now, amber while it waits for someone, grey to come or
+  skipped (the line says why). The steps table goes; the counts stay in the fold. Running: "**Reviewing** · step 3
+  of 6 · reading the code · 4 min"; finished: "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the
+  maintainer: "can we do something beautiful there as well?", then "yes, A2 works, queue it" and "a6b". GitHub
+  Enterprise strips SVG and images, but draws inline math. Mockups: `mockups/lockstepper` in the maintainer's tools.
 - **A review's commands say why, and pr-watch's own sessions are held to it.** The session's prompt asks for
   "<what it does> — to <why>" on every Bash call, and a hook passed with the session (`--settings`, never your own
   settings) refuses one without it; pr-watch's own steps, posts and helper agents need none, since the table never

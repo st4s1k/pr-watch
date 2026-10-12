@@ -166,6 +166,7 @@ import shortcommands  # noqa: E402
 from core import git  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
+from reviewthreads import my_threads, open_comments, thread_marks  # noqa: E402
 import triagenote  # noqa: E402
 import sidebyside  # noqa: E402
 
@@ -185,40 +186,6 @@ def save(path, state):
     with open(path + ".tmp", "w") as out:
         json.dump(state, out, indent=1, sort_keys=True)
     os.replace(path + ".tmp", path)
-
-
-THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
-      nodes { id isResolved resolvedBy { login } path comments(first: 1) { nodes { author { login } } } } } } } }"""
-
-
-def my_threads(repo, number):
-    """The review threads the reviewer started on a PR, page by page: [{"id", "path", "resolved", "by"}];
-    "by" is who resolved it (None while open)."""
-    owner, name = repo["repo"].split("/")
-    found, after = [], None
-    for _ in range(30):
-        page = prwatch.gh(repo["host"], "api", "graphql", "-f", f"query={THREADS}", "-f", f"owner={owner}",
-                          "-f", f"name={name}", "-F", f"number={number}",
-                          *(["-f", f"after={after}"] if after else []))
-        threads = page["data"]["repository"]["pullRequest"]["reviewThreads"]
-        for thread in threads["nodes"]:
-            first = (thread["comments"]["nodes"] or [{}])[0]
-            if (first.get("author") or {}).get("login") == repo["me"]:
-                by = (thread.get("resolvedBy") or {}).get("login") or "someone"   # "someone": a deleted account
-                found.append({"id": thread["id"], "path": thread["path"], "resolved": thread["isResolved"],
-                              "by": by if thread["isResolved"] else None})
-        if not threads["pageInfo"]["hasNextPage"]:
-            break
-        after = threads["pageInfo"]["endCursor"]
-    return found
-
-
-def thread_marks(threads):
-    """What a mark keeps of the reviewer's threads: how many are open, and which are resolved."""
-    return {"open": sum(1 for thread in threads if not thread["resolved"]),
-            "resolved": sorted(thread["id"] for thread in threads if thread["resolved"])}
 
 
 def resolved_since(repo, number, seen, reviews, baselines):
@@ -1030,7 +997,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             print(passes.keep_steps(repo, number, status, session_dir))
         try:
             if marker:
-                print(passes.finish_pass(repo, number, marker, status, session_dir))
+                print(passes.finish_pass(repo, number, marker, status, session_dir, open_comments(repo, number)))
         except Exception as failure:
             failed(f"final status not pushed: {prwatch.one_line(failure)}", "status", STATUS_HINT, "warning")
         passes.drop_status(status)

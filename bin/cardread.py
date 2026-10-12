@@ -26,6 +26,7 @@ import minechecks  # noqa: E402
 import minecommits  # noqa: E402
 import prwatch  # noqa: E402
 from core import clock  # noqa: E402
+from reviews import api as passes  # noqa: E402  (the review passes: the six steps the lock names)
 
 FILE = "dashboard-cards.json"
 LIST_FIELDS = ("number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName,"
@@ -41,7 +42,14 @@ PR_CHECKS = """    pr{n}: pullRequest(number: {n}) {{ commits(last: 1) {{ totalC
                                                         # its commits' count (bin/minecommits.py)
 CHECKS_AT_ONCE = 10                                    # PRs per CHECKS query, not one each; GitHub stops one at ~10 s
 REVIEWS_LINE = "# reviews "                            # a look's line with a PR's reviews (bin/watch-prs.py)
-LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
+STEP_NAMES = "|".join(name for name, _ in passes.REVIEW_STEPS)
+MINUTES = r" · (?:\d+ min|under 1 min)"                 # how long the pass has run, on the lock's line of words
+SKIPS = rf"(?: · (?:{STEP_NAMES}) skipped: .*)?"        # "· Ticket skipped: no ticket", each step it skips
+LOCK_LINE = re.compile(rf"^\*\*Reviewing\*\* · step (\d+) of (\d+)(?: · (.*?))??(?:{MINUTES})?{SKIPS}[ \t]*$",
+                       re.M)                            # "**Reviewing** · step 3 of 6 · reading the code · 4 min"
+LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")   # an older version's heading, still on older PRs
+LOCK_WORDS = re.compile(r"^(?:[#\s\U0001F7E1\U0001F7E2]*review(?:ing|ed):?|\*\*Review(?:ing|ed)\*\*(?: ·)?)\s*")
+LOCK_END = re.compile(rf"(?: · [Ff]inished .*|(?:{MINUTES})?{SKIPS})$")   # a first line's time and skips: no detail
 LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
 LOCK_WAITING = re.compile(r"\*\*Waiting for:\*\*\s*(.+)")
 BAR = re.compile("^[\U0001F7E9\U0001F7E8⬜️\\s]+")
@@ -155,23 +163,29 @@ def ci_of(contexts):
 
 
 def parse_lock(body):
-    """What a "reviewing" lock body says: {step, of, name, detail, waiting, updated (HH:MM UTC or None)}. Old bodies
-    ("done, 9 steps", a bar and "Finished …" under the table) and new ones ("actions", one line, the rest folded) alike."""
+    """What a "reviewing" lock body says: {step, of, name, detail, waiting, updated (HH:MM UTC or None)}. Its line of
+    words ("**Reviewing** · step 3 of 6 · reading the code · 4 min", the stepper under it), and an older version's
+    heading ("### 🟡 reviewing: step 3 of 6, Code", a bar and the detail under it, "Finished …") alike."""
     body = body or ""
-    found = LOCK_STEP.search(body)
+    found = LOCK_LINE.search(body)
+    old = None if found else LOCK_STEP.search(body)
     lines = [line.strip() for line in body.splitlines() if line.strip()]
     detail = ""
     if found:
+        detail = (found.group(3) or "").strip()
+    elif old:
         after = [line for line in lines[1:] if not line.startswith("|") and not line.startswith("#")]
         if after and BAR.match(after[0]):
             detail = BAR.sub("", after[0]).strip()
-    elif lines:
-        detail = re.sub(r"^[#\s\U0001F7E1\U0001F7E2]*review(?:ing|ed):?\s*", "", lines[0]).strip().rstrip(".")
-        detail = detail.split(" · Finished ")[0]          # the finished lock's one line: "all 6 steps done · Finished …"
+    elif lines:                                         # no step: "reviewing: starting.", a finished lock's line
+        detail = LOCK_WORDS.sub("", LOCK_END.sub("", lines[0])).strip().rstrip(".")
+    step = found or old
+    number = int(step.group(1)) if step else None
+    names = [name for name, _ in passes.REVIEW_STEPS]
+    name = old.group(3) if old else names[number - 1] if number and number <= len(names) else None
     waiting = LOCK_WAITING.search(body)
     updated = LOCK_UPDATED.search(body)
-    return {"step": int(found.group(1)) if found else None, "of": int(found.group(2)) if found else 6,
-            "name": found.group(3) if found else None, "detail": detail[:120],
+    return {"step": number, "of": int(step.group(2)) if step else 6, "name": name, "detail": detail[:120],
             "waiting": waiting.group(1).strip()[:120] if waiting else None,
             "updated": f"{int(updated.group(1)):02d}:{updated.group(2)}" if updated else None}
 

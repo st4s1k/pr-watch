@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of health's list of functions
+
+- **Fixed** Nothing changes for you, only a test. `test_it_gives_few_functions_each_typed` failed since v1.146.2.
+  That release added `once` to health on purpose, but not to the test's list. The list now has it.
+
 ## v1.161.2 · 2026-10-12
 
 ### A Claude session in a watched repo starts in a few seconds

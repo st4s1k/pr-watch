@@ -3205,6 +3205,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"[{shown}('f_check_interval'), {shown}('f_update_check_interval')]"),
                          [["Other", "1.5", "min"], ["Other", "2", "h"]], "no preset: Other; each in the unit that makes it whole")
         self.assertEqual(page.js("document.querySelectorAll('#cfgForm .timefield [role=radio], #cfgForm .timefield .presets').length"), 0, "no pill row")
+        look = ("(id => (s => [s.backgroundColor, s.color, s.borderTopColor, s.borderTopWidth, s.borderTopLeftRadius, s.fontSize])"
+                "(getComputedStyle(document.getElementById(id))))")
+        self.assertEqual(page.js(f"[{look}('f_check_interval_p'), {look}('f_check_interval_u')]"),
+                         [page.js(f"{look}('f_check_interval_n')")] * 2, "its lists look like its number: no system white")
         self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "opened as saved: no change")
         presets = "(id => dropdown.choices(document.getElementById(id)).map(c => c.label + '=' + c.value))"
         self.assertEqual(page.js(f"{presets}('f_update_check_interval_p')"),

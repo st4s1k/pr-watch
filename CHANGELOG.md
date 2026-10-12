@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the time fields' lists in Settings
+- **Fixed** Nothing changes for you, only a test. From v1.150.0 a time field's two lists in Settings had lost their
+  edge, fill and colours, and in Steampunk their text was white. v1.164.2 made them PR Watch's own list, which looks
+  like the number. A test now checks that both lists look like their number.
+
 ## v1.164.3 · 2026-10-12
 
 ### Fixed a failing test of the panel's questions

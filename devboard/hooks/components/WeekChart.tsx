@@ -1,14 +1,16 @@
 // The Usage card's week under its Week line. Where the terminal draws pictures (terminal.ts: Ghostty) and the week's
-// hours were read: a chart 6 rows by the card's width (weekchart.ts), the days' names under it in the board's font.
-// Elsewhere the one-row bar, never an empty picture box (specs/board-ghostty.md)
-import type { Usage } from '../model.ts'
+// hours were read: a chart 6 rows by the card's width (weekchart.ts), the days' names under it in the board's font;
+// or, picked from the line's "Week ▾", the day that holds now (DayChart.tsx). Elsewhere the one-row bar, never an
+// empty picture box (specs/board-ghostty.md)
+import { CHART_ROWS } from '../chart.ts'
+import { dayOf, type Chart } from '../dayview.ts'
+import type { Usage, WeekSeries } from '../model.ts'
 import { pad } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Line } from '../ui/Line.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { weekPicture } from '../weekchart.ts'
-
-export const CHART_ROWS = 6
+import { dayRows } from './DayChart.tsx'
 
 // "Mon     Tue     Wed …": each day's name where its day starts; its first letter where a day has under 4 columns
 export function dayRow(days: string[], width: number) {
@@ -19,9 +21,19 @@ export function dayRow(days: string[], width: number) {
   }).join('')
 }
 
-export function weekRows(u: Usage, width: number) {
-  const { el, terminal, pictures, palette } = drawing()
-  if (!terminal || !pictures || !u.series) return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />]
+// The terminal draws pictures and the week's hours were read
+const charted = (u: Usage): u is Usage & { series: WeekSeries } => !!(drawing().terminal && drawing().pictures && u.series)
+
+// The chart the card draws: none where it draws no picture (the one-row bar, and no dropdown); the day when picked and
+// the hours say when the week started, else the week
+export const shownChart = (u: Usage, pick: Chart): Chart | null =>
+  (!charted(u) ? null : pick === 'day' && dayOf(u.series, u) ? 'day' : 'week')
+
+export function weekRows(u: Usage, width: number, pick: Chart = 'week') {
+  const { el, palette } = drawing()
+  if (!charted(u)) return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />]
+  const day = pick === 'day' ? dayOf(u.series, u) : null
+  if (day) return dayRows(u, day, width)
   return [
     <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS)} columns={width} rows={CHART_ROWS}
       alt={'The week: ' + u.week + ' % used'} />,

@@ -1,5 +1,6 @@
 // The pane's state, in module variables: a reload (each save under --plugin-dir) resets them and session.start sets
 // them again. Pure, no $: register.tsx and input.ts change it, then ask for a redraw.
+import type { Chart } from './dayview.ts'
 import type { BoardData, SuiteLog } from './model.ts'
 import { partOf } from './dropdown.ts'
 import type { Moving } from './ui/context.ts'
@@ -46,7 +47,8 @@ export const look = {
 }
 
 // What the person did with it: folds open, each list's first row, the list a click selected, the dropdown open, how
-// many items each queue card shows (kept across reloads: listsio.ts), where the pane scrolls
+// many items each queue card shows and the Usage card's chart (both kept across reloads: listsio.ts), where the pane
+// scrolls
 export const view = {
   folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false, tools: false } as Record<Fold, boolean>,
   tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0 } as Record<ListKey, number>,
@@ -54,6 +56,7 @@ export const view = {
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
   open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then
   picks: { ...FIRST_PICKS } as Picks,
+  chart: 'week' as Chart,             // the Usage card's: the week or the day
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
   laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands
   laidCols: 0,
@@ -125,6 +128,11 @@ export function closes(id: string, byPerson: boolean) {
 // A queue card's dropdown picked how many items it shows
 export function pickRows(list: QueueKey, pick: string) {
   view.picks = { ...view.picks, [list]: pick }
+}
+
+// The Usage card's dropdown picked its chart
+export function pickChart(pick: Chart) {
+  view.chart = pick
 }
 
 // Each list's length and window, as last drawn

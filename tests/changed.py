@@ -5,7 +5,8 @@ the changelog); ALL when a source file maps to none, so nothing is skipped by mi
 folder (bin/errors/model.py), or absolute.
 
     a feature's file, bin/<f>/...    its own tests (bin/<f>/tests/), those of each feature that imports its api,
-                                     tests/test_<f>.py when there is one, and each test module that imports it
+                                     tests/test_<f>.py when there is one, each test module that imports it, and
+                                     PARTS for it
     a core file, bin/core/...        the kit's tests, every feature's, each test module that imports core, and
                                      PARTS for it
     tests/kit.py                     the kit's tests and every feature's, and PARTS for it
@@ -105,7 +106,7 @@ def covering(path, names, graph, modules, repo=REPO):
     if in_bin and parts[1] in names:
         users = [other for other, used in sorted(graph.items()) if parts[1] in used]
         return [test for name in [parts[1]] + users for test in feature_tests(name, repo)] \
-            + old_tests(parts[1], repo) + importers(parts[1], modules)
+            + old_tests(parts[1], repo) + importers(parts[1], modules) + found
     if parts[0] == "tests" and len(parts) == 2 and stem.startswith("test_") and path.endswith(".py"):
         return [stem]
     if parts[0] == "tests" and len(parts) == 2 and path.endswith(".py"):

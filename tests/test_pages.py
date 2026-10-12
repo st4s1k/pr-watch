@@ -5087,8 +5087,8 @@ class Pages(unittest.TestCase):
                 " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
 
     MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.",
-                  "Checks.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Checks.", "Review.",
+                  "Who has it.", "Settled.", "Checks.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Who has it.", "Settled.", "Checks.", "Review.",
                   "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
@@ -5098,7 +5098,8 @@ class Pages(unittest.TestCase):
           past: {session: 's-1', at: '2026-10-07T10:00:00Z', reviewed: {title: '1 step done', did: [],
             steps: [{name: 'Code', what: 'Reads every changed file at the PR head', state: 'done', actions: 3}]}},
           review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py',
-            line: 1, problem: 'The retry never stops.', fix: 'for attempt in range(3):'}]}})]; render(); })(); 0"""
+            line: 1, problem: 'The retry never stops.', fix: 'for attempt in range(3):'}, {id: 'f2', file: 'b.py', line: 2,
+            problem: 'A name is unclear.', mark: 'fixed'}]}})]; render(); })(); 0"""
 
     def walk_mine(self, page):
         """Each shown stop of chapter 2: where it lights, what it lights, and the example it shows, if any."""
@@ -5115,7 +5116,8 @@ class Pages(unittest.TestCase):
     def test_the_my_prs_chapter_walks_a_pr_of_yours_from_top_to_bottom(self):
         """Item: "The tour's My PRs chapter walks a PR of yours from top to bottom." The maintainer: "doesn't cover the
         whole app". Chapter 2 opens the My PRs tab and walks it in reading order: the tab and its count, Auto-rebase,
-        the flow, one row (its state sentence and its ›), the names of its parts, then Open, Checks and Review (mockups/cardparts),
+        the flow, one row (its state sentence and its ›), the names of its parts, then Open (who has each item, the settled
+        line: part 5 of "My PRs' opened card says whose move it is"), Checks and Review (mockups/cardparts),
         its Auto-fix, Review now, then your merged PRs. With no PR of yours an Example row with findings stands in. The tab you were on comes
         back after Done, Skip or Escape, and while another chapter shows."""
         page = self.page()
@@ -5158,6 +5160,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(parts["Its parts."], ["mpname"] * 3, "the names of the parts it has: Open, Checks, Review")
         self.assertEqual([parts[t] for t in ("Open.", "Checks.", "Review.")], [["mpart open"], ["mpart checks"], ["mpart review"]],
                          "then its parts, each by its name (ui/mineparts/)")
+        self.assertEqual([parts[t] for t in ("Who has it.", "Settled.")], [["mogh"], [""]],
+                         "inside Open: its first owner's head, then the settled line (a summary, no class; ui/mineopen/)")
         self.assertEqual(page.js("TOUR.find(c => c.id === 'mine').stops.find(s => s.title === 'A PR of yours.').text"),
                          "Its state and what it waits for. Click the row to open or fold it.", "the stop says the row folds")
         self.assertEqual(parts["Auto-fix."], ["fixslot"])
@@ -5175,6 +5179,11 @@ class Pages(unittest.TestCase):
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"], fix=False):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
+        page.js("state.myPrs[0].review.findings = state.myPrs[0].review.findings.filter(f => !f.mark); render(); 0")
+        stops = self.walk_mine(page)                      # nothing settled: no Settled. stop, never the example beside it
+        page.js("endTour(); 0")
+        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in ("Auto-fix.", "Settled.")])
+        self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "one card, never the example beside it")
 
         page.js("state.myPrs = []; render(); 0")          # none of yours: an Example row with findings in its place
         stops = self.walk_mine(page)
@@ -5185,8 +5194,8 @@ class Pages(unittest.TestCase):
             with self.subTest(stop=now["title"], none=True):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
         page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR of yours.'); showTourStep(); 0")
-        self.assertEqual(page.js("(c => [c.inert, c.querySelector('.extag').textContent, c.querySelectorAll('.finding').length,"
-                                 " c.querySelectorAll('.ownerline').length, !!c.querySelector('.mmove .mmsay'), !!c.querySelector('.csdone'),"
+        self.assertEqual(page.js("(c => [c.inert, c.querySelector('.extag').textContent, c.querySelectorAll('.mogroup .finding').length,"
+                                 " c.querySelectorAll('.mogroup .ownerline').length, !!c.querySelector('.mmove .mmsay'), !!c.querySelector('.csdone'),"
                                  " !!c.querySelector('.fixslot .switch'), !!c.querySelector('.revnow'),"
                                  " getComputedStyle(document.querySelector('#prs .band.mine > .clear')).display])"
                                  "(document.querySelector('#prs .band.mine > .minecard.open.tourex'))"),

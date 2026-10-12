@@ -3,7 +3,7 @@
 Your own open PRs in the watched repos, each with a private review: find what to fix before a colleague does.
 Nothing of it goes to GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![My PRs: your own PR with two findings, each with Copy as prompt, Send to my session and its mark, the thread under one](my-prs.png)
+![My PRs: your own PR opened: whose move it is, where it stands, its two findings by owner, one opened to its thread](my-prs.png)
 
 The **My PRs** tab, after the repo tabs. Its count is the PRs with findings still open.
 

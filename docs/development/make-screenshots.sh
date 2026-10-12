@@ -411,7 +411,10 @@ try:
                 dict(said, **{"from": "review", "to": "you", "who": "review", "text": "yes: the client retries too"})]}},
                       file)
         fresh(f"{url}&theme={THEME}#my-prs")
-        shot("my-prs", 1240, None, "document.querySelectorAll('.minecard .finding').length === 2", header=False,
+        opens = ("(b => { if (b && b.getAttribute('aria-expanded') !== 'true') b.click();"   # f2's row, opened to its thread
+                 " return !!b && b.getAttribute('aria-expanded') === 'true'; })"
+                 "(document.querySelector('.minecard .moitem[data-moitem=\"api#199 f2\"] > .morow > .moopen'))")
+        shot("my-prs", 1240, None, "document.querySelectorAll('.minecard .finding').length === 2 && " + opens, header=False,
              clip=part("#prs"))
 
         # background reviews on, three PRs queued (one by Review now, your own in private): the cards' buttons, the queue

@@ -46,7 +46,7 @@ const TOUR = (() => {
     lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: STEPS.map(reviewStep)}}));
 
   // My PRs: one of yours, opened, as a private review left it: its sentence, a required check that runs, two findings
-  // with who is on each, its steps (a private review skips three: bin/reviews/steps.py PRIVATE), its Auto-fix and
+  // with who is on each and one settled, its steps (a private review skips three: bin/reviews/steps.py PRIVATE), its Auto-fix and
   // Review now; after your PRs
   const PRIVATE = {Lock: "a private review: no lock on GitHub", Comments: "a private review: its findings show on My PRs",
     Verdict: "a private review: no verdict on GitHub"};
@@ -55,7 +55,8 @@ const TOUR = (() => {
     passed: 8, runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs: ui/cirunning/
     review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
-      {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."}]},
+      {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."},
+      {id: "f3", severity: "minor", file: "src/payments/names.py", line: 3, problem: "A name is unclear.", mark: "fixed"}]},
     wait: {ticket: "PAY-12", mark: null},              // its ⋯ menu's Waits for someone… (ui/waitmark/)
     thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
@@ -163,7 +164,11 @@ const TOUR = (() => {
         example: opened},
       {at: ["waits", "branch", "open", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
         text: "Each part starts with its name: Waits, Branch, Open, Checks, Merge and Review.", example: opened},
-      {at: partOf("open"), title: "Open.", text: "Each open item, by owner. A row opens to its replies, menu and fix.", example: opened},
+      {at: partOf("open"), title: "Open.", text: "Each open item, one row. A row opens to its replies, menu and fix.", example: opened},
+      {at: `${partOf("open")} > .mpbody > .mogroup:first-child > .mogh`, title: "Who has it.",   // ui/mineopen/
+        text: "One group per owner: a session, the review or you. Red means stuck.", example: opened},
+      {at: `${partOf("open")} > .mpbody > .mofold > summary`, title: "Settled.",
+        text: "Items fixed or set aside, in one line. Click it to see them.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "How its checks on GitHub went. A failed one is also an open item.", example: opened},
       {at: partOf("review"), title: "Review.", text: "How the criteria went. The fold has the summary and what the review did.",
         example: opened},

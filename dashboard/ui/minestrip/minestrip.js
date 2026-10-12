@@ -20,8 +20,8 @@ const mineStrip = (() => {
   const REVIEW = [
     [pr => running(pr) && queueRow.held(pr.background), "wait", () => "paused"],
     [running, "run", (pr, v) => pr.background.asking ? "may ask you" : `since ${v.when(pr.background.startedAt)}`],
-    [pr => pr.review && pr.current, "done", (pr, v) => `${v.when(pr.review.reviewedAt)} · ${
-      (pr.review.findings || []).length ? `${pr.review.findings.length} found` : "nothing found"}`],
+    [pr => pr.review && pr.current, "done", (pr, v) => [v.when(pr.review.reviewedAt),   // no time: the count alone, no stray "·"
+      (pr.review.findings || []).length ? `${pr.review.findings.length} found` : "nothing found"].filter(Boolean).join(" · ")],
     [pr => pr.queued, "wait", () => "queued"],
     [pr => pr.review, "wait", () => "new push"],
     [pr => pr.startsByItself, "wait", () => "starts by itself"],
@@ -91,11 +91,11 @@ const mineStrip = (() => {
   const owners = (kind, ids) => ({owners: Object.fromEntries(ids.map(id => [id, {kind, since: ago(3), at: ago(3)}]))});
   return Object.assign(part("minestrip", {draw: (el, {pr, view}) => { el.innerHTML = html(pr, view); }, frame: "panel minestrip-frame", states: {
     "one owner, stuck": pr({thread: owners("stuck", ["f1", "f2", "f3", "f4"])}),
-    "a session on it, a check failed": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
+    "three owners": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
       ci: {state: "red", failing: [{name: "build", required: true}]}}),
     "a review running": pr({review: null, current: false, background: {phase: "reviewing", startedAt: ago(4)}}),
-    "fixes staged, Auto-push on": pr({review: found(2, ["fixed locally", "not relevant"]), autoFix: {on: true}, fixPush: {on: true}}),
-    "clean and approved, Merge on": pr({review: found(0), reviewDecision: "APPROVED", merge: {kind: "ready", text: "merges when green"}}),
+    "clean and approved": pr({review: found(2, ["fixed", "not relevant"]), reviewDecision: "APPROVED", merge: {kind: "ready", text: "merges when green"}}),
     "conflicts": pr({review: found(0), behindMain: {branch: "main", conflicts: true}}),
+    "fixes staged, Auto-push on": pr({review: found(2, ["fixed locally", "not relevant"]), autoFix: {on: true}, fixPush: {on: true}}),
   }}), {stages, html});
 })();

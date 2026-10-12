@@ -108,6 +108,13 @@ const mineGroups = (() => {
       comments: [{by: "lena", text: "Why not reuse the existing window query?", at: ago(30)}]}], changesRequested: []},
     thread: {tell: tell({number: 194, name: "API-7-api", told: {at: ago(3), status: "delivered"}}),
       owners: {f2: {kind: "on it", who: "API-7", since: ago(3)}, c14701: {kind: "on it", who: "API-7", since: ago(3)}}}};
+  const running = {repo: "api", number: 196, current: false, background: {phase: "reviewing", startedAt: ago(4)},   // its findings wait for it
+    review: {findings: [f("f1", "major", "The retry never stops.", "src/Retry.java", 9)]}, thread: null,
+    fromReviewers: {threads: [{id: "PRRT_2", label: "c14702", path: "src/Retry.java", line: 9, by: "lena", url: "#",
+      comments: [{by: "lena", text: "Should this back off between tries?", at: ago(12)}]}], changesRequested: []}};
+  const clean = {repo: "api", number: 197, current: true, reviewDecision: "APPROVED", ci: {state: "green", passed: 10, failing: []}, thread: null,
+    review: {findings: [f("f1", "major", "The retry never stops.", "src/Retry.java", 9, {mark: "fixed"}),
+      f("f2", "minor", "A name is unclear.", "src/Name.java", 3, {mark: "not relevant"})]}};
   const conflict = {repo: "api", number: 12, current: true, behindMain: {branch: "main", conflicts: true, main: "abc1234"},
     conflict: {files: ["src/Orders.java", "src/Limits.java"]}, ci: {state: "red", passed: 4, failing: [{name: "lint", required: false}]},
     review: {findings: [f("f1", "major", "The timeout is not passed on.", "src/Client.java", 12)]}, thread: null};
@@ -117,6 +124,6 @@ const mineGroups = (() => {
     bind(el); mount(el, [pr], view, () => ({kind: "findings"}));
   }
   return Object.assign(part("mineopen", {draw, frame: "panel mineopen-frame", states: {
-    "one owner, stuck": one, "three owners": three, "a conflict, a check, nobody told": conflict,
+    "one owner, stuck": one, "three owners": three, "a review running": running, "clean and approved": clean, "conflicts": conflict,
   }}), {html, bind, mount});
 })();

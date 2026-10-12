@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.160.0 · 2026-10-12
 
 ### A click on a green or blue main dot opens its checks
 - **Added** On the Repos list, a click on a green or blue dot opens the checks of main's newest commit on GitHub.

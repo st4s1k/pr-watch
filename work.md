@@ -10,14 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The build prompt asks for update-skill, which a build cannot start.** *(S · bug)* runner/prompt.md, step 3: "A
-   skill you change: run the update-skill skill on it before the commit". The skill is marked
-   disable-model-invocation: the Skill tool refuses it in a build session ("reserved for explicit user invocation"),
-   so every build that changes a skill skips the step. Found 2026-10-12 by the build of "My PRs' opened card ...,
-   part 4" (it changed skills/pr-review). Expected: step 3 names only what a build can run on a changed skill (for
-   example the skill's own check, if one exists), or says plainly that update-skill runs later, by the maintainer.
-
-2. **Side-by-side pictures put the mockup's real names into PR Watch's tracked files.** *(S · bug)* ship.py
+1. **Side-by-side pictures put the mockup's real names into PR Watch's tracked files.** *(S · bug)* ship.py
    requires tests/looks/<item>.png made by pictures/side-by-side.py, whose right half is the mockup as drawn. The
    accepted My PRs pictures (specs/mycard-owners-accepted.png) hold real first names and ticket prefixes, so parts 1
    to 4 of "My PRs' opened card ..." committed them to tests/looks/. PR Watch's rule: no personal or company strings
@@ -705,3 +698,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   reloads like the queues'. Before a pick, Released still fills the side column, and its dropdown says how many rows
   that is ("16 ▾"); after a pick it shows that many. Released has no way back to filling once picked, as the item asked.
   Live at the board's next reload, which happens by itself; nothing waits for the runners' restart.
+- **The build prompt asks for update-skill, which a build cannot start.** *(S · bug)* 63accc4: A PR Watch build that
+  changes a skill now runs update-skill's check script on it by its path, before and after its change, and fixes each
+  check that fails only after the change. It no longer tries to start update-skill itself, which the Skill tool refuses
+  in a build; that skill's knowledge refresh and version stamp stay with the maintainer. A new test makes sure no runner
+  text names a skill that only the maintainer can start. Live at the runners' restart.

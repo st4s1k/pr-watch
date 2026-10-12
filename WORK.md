@@ -26,7 +26,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: A PR's one-line row starts with its number, "#97 ↗", in a column of its own; the repo's name follows the title, whole.
-Next bug: tests/looks/ pictures show real ticket keys, a repo's name and a teammate's name in their mockup half.
+Next bug: none: the Bugs list is empty.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -53,8 +53,6 @@ Next bug: tests/looks/ pictures show real ticket keys, a repo's name and a teamm
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **tests/looks/ pictures show real ticket keys, a repo's name and a teammate's name in their mockup half.** *(S · bug)* Found by the tools runner, 2026-10-13: side-by-side.py put the accepted mockup into tests/looks/ as drawn, and ~/Workspace/pr-watch-tools/specs/mycard-owners-accepted.png holds real ticket keys, repo names and a teammate's name, so tests/looks/mycard-owners-part1.png to part5.png hold them. The rule: no personal or company strings in tracked files; tests/run.sh's check skips *.png. The tools fix (9ea462f, on tools main) gives side-by-side.py --redraw. Expected, one commit: each such picture (at least mycard-owners-part1 to part5; look at every other picture in tests/looks/ too) drawn again with `~/Workspace/pr-watch-tools/pictures/side-by-side.py tests/looks/<name>.png <its accepted spec> --redraw <N> --out tests/looks/<name>.png`: N is the number in the picture's left name line "Built · built.png · N px wide" (--built-name <file> when that line names another file); --mockup-clip X,Y,W,H when the old mockup half was a crop (CSS px of the accepted picture); --mockup-page ~/Workspace/pr-watch-tools/mockups/<folder>/<folder>.html for a mockup with no page beside it. The built half stays; the mockup half says "names made neutral". Look at each new picture: no ticket key of the team's prefixes, no real repo's or person's name. Git history keeps the old ones.
 
 ## Queue (in order)
 

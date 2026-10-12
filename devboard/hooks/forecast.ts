@@ -4,9 +4,9 @@
 // part left; the one being built what it still needs: its cost less what it spent, and once past it a quarter of it
 // more. The runners take their items in turn (the first of each queue, then the second of each, ...), the costs added
 // up in that order against what is left of the window and of the week, in M units by usage.py's calibration; a
-// runner stopped or off takes none (lists.ts). With the gate on, the week's line is where builds pause (the calendar
-// plus its points), not the week's end: the gate looks before a build starts, so a build started under it runs to its
-// end. Pure, no $.
+// runner stopped, off or paused by you takes none (lists.ts). With the gate on, the week's line is where builds pause
+// (the calendar plus its points), not the week's end: the gate looks before a build starts, so a build started under
+// it runs to its end. Pure, no $.
 import { gateOf } from './gate.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'

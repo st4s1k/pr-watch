@@ -114,7 +114,9 @@ could choose which runners to leave going overnight"). One block each:
    else of all (each build session and its agents, usage/buildcost.py's way; its size and kind from WORK.md or
    work.md as it was built), once for each part left of an item built in parts; the item being built what it still
    needs (its cost less what it spent, at least a quarter of it). The runners take their items in turn, the costs
-   added up in that order; a runner stopped or off takes none, and its list gets no line. Where the sum
+   added up in that order; a runner stopped, off or paused by you (state/PAUSED, state/PAUSED-<lane>) takes none, and
+   its list gets no line; Resume gives it its turns again (the maintainer, 2026-10-12: "if I turn on two runners,
+   there should be more faded in one runner"). Where the sum
    passes what is left of the 5-hour window, a dim line "── window resets 03:50 · ≈ 6 % left ──", the items under
    it dim; where it passes what is left of the week, "── the week runs out here · resets Mon 08:00 ──", the items
    under it dim grey. With the gate on, the week's line is where builds pause: "── builds pause here for the week's

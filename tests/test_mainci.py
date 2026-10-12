@@ -63,9 +63,20 @@ class MainCi(unittest.TestCase):
 
     def test_green_is_one_read_of_the_check_runs_on_main_s_newest_commit(self):
         self.runs = [run("build"), run("lint", "skipped")]
-        self.assertEqual(self.read(), {"state": "green", "sha": "ccccccc", "failing": [], "running": 0,
+        self.assertEqual(self.read(), {"state": "green", "sha": "ccccccc", "commit": "c" * 40, "failing": [], "running": 0,
                                        "redSince": None, "readAt": NOW, "error": None})
         self.assertEqual(self.asked, [("github.com", "api", RUNS, "--jq", mainci.RUNS)])
+
+    def test_it_keeps_the_full_sha_of_the_commit_it_read_for_the_dot_s_link_to_its_checks(self):
+        self.runs = [run("build", status="in_progress", sha="0123456789abcdef0123456789abcdef01234567")]
+        ci = self.read()
+        self.assertEqual((ci["state"], ci["sha"], ci["commit"]), ("running", "0123456", "0123456789abcdef0123456789abcdef01234567"))
+        self.runs = []
+        self.assertEqual((self.read(ci)["sha"], self.read(ci)["commit"]), (None, None), "no check runs: no commit read")
+        self.failure = "HTTP 502: Bad Gateway"
+        self.assertEqual(self.read(ci, LATER)["commit"], "0123456789abcdef0123456789abcdef01234567",
+                         "a read that fails keeps the last commit")
+        self.assertIsNone(self.read(None, LATER)["commit"], "never read well: none")
 
     def test_red_names_the_failing_check_and_its_page(self):
         self.runs = [run("lint"), run("test", "failure", at="2026-10-08T14:04:00Z"), run("build", "timed_out")]

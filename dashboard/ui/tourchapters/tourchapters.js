@@ -144,7 +144,7 @@ const TOUR = (() => {
             background: {phase: "reviewing", startedAt: ago(180)}}), running: true})}},
       {at: "#autoSw", title: "Automatic review.", text: "When on, Claude reviews new PRs and new pushes. Each repo has its own switch."},
       {at: "#repoList", title: "Repos.", text: "Each repo you watch and its open PRs. A team preset adds a team's repos."},
-      {at: "#repoList .cidot", title: "Main's CI.", text: "Green passed, red failed, blue still runs. Click a red dot for its check."},
+      {at: "#repoList .cidot", title: "Main's CI.", text: "Green passed, red failed, blue still runs. Click a dot for its checks."},
       {at: ["#pager", "#timeline"], title: "Recent.", text: "What happened lately on your PRs, newest first. ‹ and › turn its pages.",
         example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
           draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: ago(300),

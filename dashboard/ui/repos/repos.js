@@ -1,5 +1,5 @@
 // ---------- Repos: the side column's list of the watched repos, each with its own Auto review switch, and their count ----------
-// Before each name, main's own CI as a dot (ui/cidot/): what it means on hover, a click on a red one opens its check.
+// Before each name, main's own CI as a dot (ui/cidot/): what it means on hover, a click opens its check or checks.
 // With Automatic review off for all repos (the switch on the Repos heading) each repo's switch is greyed and disabled,
 // keeping its own position; on again, they are as they were. Settings → Repos & rules greys its switches the same way.
 const repoList = (() => {
@@ -27,7 +27,7 @@ const repoList = (() => {
   const slice = (all, only, when, allOn = true) => [...all].filter(r => !only || r.name === only)
     .sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0))
     .map(r => ({name: r.name, url: r.url || "", error: r.error || "", open: (r.prs || []).length,
-      asOf: r.stale && r.asOf ? when(r.asOf) : "", autoReview: r.autoReview !== false, allOn, ci: ciDot.of(r.mainCi, when)}));
+      asOf: r.stale && r.asOf ? when(r.asOf) : "", autoReview: r.autoReview !== false, allOn, ci: ciDot.of(r.mainCi, when, r)}));
 
   const draw = (el, {list, onSwitch = () => {}}) => render(html`<${Repos} list=${list} onSwitch=${onSwitch}/>`, el);
 

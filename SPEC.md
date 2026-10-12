@@ -93,7 +93,8 @@ and Jira cache in the temp folder).
   above is in a service repo, one whose name has a folder under the tickets folder. In any other repo (the
   architecture repo, say) `/ticketboard KEY` shows the story, read from the repo beside it that the story folder's
   first folder names (`tickets/acme-orders/…`); with no key it says to give one (0.32.0). There the board only
-  shows: no tool, no Stories view, no start question, no /rename, no merge notice, no planning step marked.
+  shows, and names the session after its own repo (`API-4766-architecture`, 0.32.1): no tool, no Stories view, no
+  start question, no merge notice, no planning step marked.
 - Plugin folder `ticketboard/` (`ticketboard/tests/fixture/` holds a story folder as a fixture, made-up names).
 - Built with the `create-mod` skill, in its TypeScript shape (0.16.0); how to work on it is in CLAUDE.md.
 

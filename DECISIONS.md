@@ -373,3 +373,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   its own name), no merge notice and no planning step marked (both are for the session doing the work). Checked in
   tmux in acme-architecture: no key, API-4429 (orders), a wrong key, API-4766 (trading). ticket-workflow's table
   gains the row for the story folder's first folder.
+- **0.32.1 Outside a service repo the pick names the session after its own repo** (the maintainer: "why didn't it
+  rename", then "yes, name it after its own repo"). 0.32.0 left the name alone, so as not to give the session the
+  service's suffix, the name of the session doing the work. Now the rule is the one a service repo has, with this
+  session's own repo: `/ticketboard API-4766` in acme-architecture renames it `API-4766-architecture`. The reader's
+  `repo` is the session's own repo's part; a typed `/ticket-workflow KEY` and an old bare name follow it too. Still no
+  merge notice and no planning step there. Checked in tmux in acme-architecture.

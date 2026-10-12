@@ -14,8 +14,8 @@ tabs), with repeated names told apart; one rule with pr-watch-dev, which fixes P
 board the same way; 0.31.1, one dim line says how many closed terminals the card hid.
 
 Done 2026-10-12: 0.32.0, `/ticketboard KEY` outside a service repo (the maintainer hit "Unknown command" in
-acme-architecture) shows the story from its own repo, and only shows it. Checked in tmux there. Nothing in
-progress: pick from Open.
+acme-architecture) shows the story from its own repo, and only shows it. 0.32.1, it names the session after its
+own repo (`API-4766-architecture`). Both checked in tmux there. Nothing in progress: pick from Open.
 
 ## Open
 

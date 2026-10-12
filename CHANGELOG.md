@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the panel's questions
+- **Fixed** Nothing changes for you, only a test. `test_the_panel_s_questions_are_menu_rows_under_line_one` still
+  looked for the running review in the muted line under Shut down's question. Since v1.108.0 that question shows
+  rows instead, and the review is named in its Running row. The test now reads `api #215` there.
+
 ## v1.164.2 · 2026-10-12
 
 ### The time fields and the setup page open PR Watch's own list

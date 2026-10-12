@@ -25,8 +25,8 @@ def problems(raw):
 
 
 def own(config):
-    """Claude Code's own model and effort in words (bin/claudedefaults.py); {} when its files cannot be read: Settings
-    still opens, its Default choices then say "Claude Code's"."""
+    """Claude Code's own model in words and the effort each model runs at (bin/claudedefaults.py); {} when its files
+    cannot be read: Settings still opens, its Default choices then say "Claude Code's"."""
     try:
         return claudedefaults.own(config)
     except Exception:

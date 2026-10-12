@@ -174,8 +174,9 @@ your first private review (and Review now's full one), your private recheck, the
 pass, the failing-check pass, the session that answers yours (the review's session, reopened for a question your session asks), and PR Watch's own session on a ticket you start on My tickets ("Implementing a ticket"). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
 or Low to Max. Each Default says what it is, as Claude Code picks it: "Default (Opus 5.5)" (the env `ANTHROPIC_MODEL`,
 else `model` in Claude Code's settings.json, else the model a background session of PR Watch ran on), "Default
-(high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel`), "Default (Claude Code's)" when PR Watch cannot
-tell; read as Settings opens. Opus or a higher effort finds more in large or tricky code; Sonnet or a lower effort
+(Extra high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else the row's model's own `modelSettings.<its id>.effortLevel`,
+else `effortLevel`; it changes with the row's model), "Default (Claude Code's)" when PR Watch cannot tell; read as
+Settings opens. Opus or a higher effort finds more in large or tricky code; Sonnet or a lower effort
 uses less of your plan.
 
 - Defaults: Opus everywhere, Claude Code's effort; **your private recheck on Sonnet**, a trial: a miss there is cheap

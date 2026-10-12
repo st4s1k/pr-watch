@@ -129,8 +129,8 @@ review, recheck, your first private review, your private recheck, description-on
 answering your session).
 
 - Passed to `claude` as `--model` and `--effort`; Default passes none: what Claude Code uses when you open it, named
-  in the list ("Default (Opus 5.5)", "Default (high)"). Opus everywhere by default; your private recheck on Sonnet, as
-  a trial.
+  in the list ("Default (Opus 5.5)", "Default (Extra high)": the effort the row's model gets, as Claude Code keeps
+  one per model). Opus everywhere by default; your private recheck on Sonnet, as a trial.
 - The kind is decided as the session starts; a reopened session keeps its pass's kind; one reopened to answer
   your session is that kind. Its model shows on its card and in Sessions.
 - Sonnet or a lower effort uses less of your plan; Opus or a higher effort finds more in large or tricky PRs.

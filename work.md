@@ -115,6 +115,21 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
 
+8. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+   The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
+   tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
+   02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
+   start to wait), each queue's when its item under the line can start again (the line has climbed to the use after
+   the items above it), later in the Queue because more build cost runs before its item. Today
+   devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here
+   from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting
+   point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the
+   pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting
+   point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests):
+   a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
+   go-on time alone; the from time equals the Day view's for the same usage.
+   Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

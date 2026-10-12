@@ -29,7 +29,7 @@ What plain text can't show:
 - Toasts: once per session for a stop (either runner), a failed test, a new release, a tests job run that failed or
   a new Stuck row, read every 30 s.
 
-The bars are one row of ━ as the pane draws them since 0.6.6, the marks (┃ calendar and now, ┇ pause, ┊ off) on
+The bars are one row of ━ as the pane draws them since 0.6.6, the marks (┃ calendar, ┇ pause, ┊ off) on
 it in the same row. 0.6.4 drew two rows of half blocks (▄ over ▀, bars=two here); in the maintainer's terminal a
 seam showed between the rows: "I think the lines are too thick, look like double lines".
 

@@ -57,14 +57,14 @@ test('their In flight names the work.md item, its size and kind and its stage, n
   expect(blocks(wide).map((c) => [keyOf(c), c.props?.width])).toEqual(['Build', 'Check', 'Merge', 'Live'].map((x) => ['st-tools-' + x, 32]))
 })
 
-test('a stage that waits for the maintainer is held: its mark, its words, the tick at its start; nothing moves', () => {
+test('a stage that waits for the maintainer is held: its mark, its words, now at its start; nothing moves', () => {
   const { tree, moving } = drawBoard({ ...RUNNING, tools: TOOLS_HELD }, 95, { tools: true })
   const card = must(tree, 'tools-flight')
   expect(said(must(card, 'st-tools-Build'))).toBe('✓ Build   40 min          built')
   expect(said(must(card, 'st-tools-Merge'))).toBe('‖ Merge   –               waits for the layout switch')
   expect(said(must(card, 'tf-meta'))).toBe('M · feature   waits to merge since 01:02 · 3 min')
   const shape = journeyShape(TOOLS_HELD.flight!.stages, 100)
-  expect(shape[nowAt(shape)!]?.stage).toBe(2)
+  expect([shape[nowAt(shape)!]?.stage, shape[nowAt(shape)!]?.role, shape[nowAt(shape)! - 1]?.role]).toEqual([2, 'track', 'gap'])
   expect(moving.filter((m) => /tools/.test(m.key))).toEqual([])
   expect(texts(must(tree, 'tools')).slice(0, 3).join('|')).toBe('QUEUE|  6 waiting| 1  ')
 })

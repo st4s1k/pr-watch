@@ -2,11 +2,12 @@
 import type { Stage } from './model.ts'
 import { mix, type Cell, type Palette } from './palette.ts'
 
-export type JourneyCell = { role: 'gap' | 'done' | 'failed' | 'fill' | 'now' | 'track'; stage?: number; i?: number; len?: number }
+export type JourneyCell = { role: 'gap' | 'done' | 'failed' | 'fill' | 'track'; stage?: number; i?: number; len?: number; now?: true }
 export type Weighed = Pick<Stage, 'state' | 'fraction' | 'weight'>
 
-// One segment per stage, one space between; done full, the running one filled to its fraction with a "now" tick
-// after the fill, waiting ones a track; a held one (it waits for the maintainer) a track with the tick at its start
+// One segment per stage, one space between; done full, the running one filled to its fraction, waiting ones a track; a
+// held one (it waits for the maintainer) a track. Now is the fill's last cell (a held one's: its first), marked, not
+// drawn: a cell of its own cut a gap in the bar (the maintainer, 2026-10-12: "what is the now gap?")
 export function journeyShape(stages: Weighed[], columns: number): JourneyCell[] {
   const n = stages.length
   const room = Math.max(n * 2, columns - (n - 1))
@@ -26,18 +27,18 @@ export function journeyShape(stages: Weighed[], columns: number): JourneyCell[] 
     for (let i = 0; i < len; i++) {
       if (x.state === 'done') cells.push({ role: 'done', stage: s, i, len })
       else if (x.state === 'failed') cells.push({ role: 'failed', stage: s })
-      else if (x.state === 'running' && i < filled) cells.push({ role: 'fill', stage: s, i, len: filled })
-      else if (x.state === 'running' && i === filled) cells.push({ role: 'now', stage: s })
-      else if (x.state === 'held' && i === 0) cells.push({ role: 'now', stage: s })
-      else cells.push({ role: 'track', stage: s })
+      else if (x.state === 'running' && i < filled) cells.push({ role: 'fill', stage: s, i, len: filled, ...nowIf(i === filled - 1) })
+      else cells.push({ role: 'track', stage: s, ...nowIf(x.state === 'held' && i === 0) })
     }
   })
   return cells
 }
 
-// Where the "now" tick is, in columns from the bar's left edge; null when nothing runs
+const nowIf = (yes: boolean) => (yes ? { now: true as const } : {})
+
+// Where now is, in columns from the bar's left edge (the "now" word goes over it); null when nothing runs
 export const nowAt = (shape: JourneyCell[]) => {
-  const i = shape.findIndex((c) => c.role === 'now')
+  const i = shape.findIndex((c) => c.now)
   return i < 0 ? null : i
 }
 
@@ -56,7 +57,6 @@ export function journeyCells(shape: JourneyCell[], p: Palette, frame = 0): Cell[
       case 'done': return ['━', mix(p.successLo, p.success, along(c)), 'body']
       case 'failed': return ['━', p.error, 'body']
       case 'fill': return ['━', mix(mix(p.blueLo, p.blue, along(c)), p.shine, shineAt(c.i || 0, c.len || 0, frame)), 'body']
-      case 'now': return ['┃', p.tick, 'mark']
       default: return ['━', p.track, 'body']
     }
   })

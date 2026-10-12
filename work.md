@@ -75,6 +75,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
+5. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
+   The maintainer, 2026-10-12, on the Queue card's line "builds pause here for the week's pace · no pause from Sun
+   19:59" under item 9 of 10: "really 10 items for the whole week?". limits() in devboard/hooks/forecast.ts counts the
+   week's room as the pause point now less what is used (28 % − 10 % = 18 %, shared by the three queues in turn), but
+   the pause point is the calendar plus the gate's points: it climbs about 14 % a day, to 100 % by the week's end, so
+   about 90 % is left and an item under the line waits hours, not a week. Expected: the pause line's words say when
+   builds go on, from the hours the calendar needs to lift the pause point over what the items above it cost
+   ("builds pause here · go on ≈ Tue 09:00"; "· no pause from Sun 19:59" kept when that comes first). A second week
+   line, "the week runs out here · resets Mon 07:59", only over the first item that 100 % of the week does not reach;
+   none when the whole queue fits. The window's line stays as it is; the faint items under each line stay as today.
+   Tests: the go-on time from fixed costs, usage and calendar; the week line only past 100 %; no week line when all
+   fits; the window's line unchanged.
+   Confirmed: the maintainer, 2026-10-12: "yes" (to: the line says when builds go on, a week line only at 100 %).
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

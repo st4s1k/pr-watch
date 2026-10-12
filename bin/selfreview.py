@@ -31,7 +31,7 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "previousHead", "fullHead" and "recheck" (bin/selfrecheck.py), "pushSeen" (the newest head the
                     watcher put in line for a pass: once per head), "textSeen" (the newest title and description hash
                     it put in line for a pass, at the same head; kept by a pass of that head that read an older one),
-                    "ticket" (the key it read) and "acs" (the table of its criteria, each row with its "link"),
+                    "ticket" (the key it read), "acs" (its criteria, each row with its "link") and their source (bin/myprs/),
                     "carried" ({"from", "main", "base", "at"}: a rebase moved the PR with its patches unchanged,
                     pr-watch's Auto-rebase or yours, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
@@ -255,13 +255,13 @@ def merge(repo, number, old, draft, now, text_only=False):
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
               if key not in ("link", "where") or item.get(key)}
              for item in gone if item not in on_purpose]
-    acs = myprs.criteria_table(old, draft, text, lambda row: located(repo, head, row), text_only,
-                               selfrecheck.full(draft))
+    acs, criteria_from = myprs.criteria_record(old, draft, text, lambda row: located(repo, head, row), text_only,
+                                               selfrecheck.full(draft))   # and the ticket's heading, or none
     myprs.mark_critical(acs, as_is + findings)
     myprs.check_criteria(acs, as_is + findings)        # each criterion's gap a finding about its code
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
             "summary": text(old.get("summary") if text_only else draft.get("summary"), 300),   # the code's, then
-            "findings": as_is + findings, "fixed": fixed, **({"acs": acs} if acs else {}),
+            "findings": as_is + findings, "fixed": fixed, **({"acs": acs} if acs else {}), **criteria_from,
             **({key: old[key] for key in ("local", "carried", "baseHead") if old.get(key)} if text_only   # the code's
                else {"baseHead": text(draft["baseHead"], 64)} if draft.get("baseHead") else {}),
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"), **selfrecheck.fields(old, draft, head),
@@ -305,7 +305,7 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
         try:
             record = dict(merge(repo, number, old,                # the head self-start read, whole
                                 dict(found, head=head, **{key: begun.get(key) for key in (
-                                    "text", "branch", "title", "baseHead", "noTicket", "ticket", selfrecheck.KEY)})
+                                    "text", "branch", "title", "baseHead", "noTicket", "ticket", "over", selfrecheck.KEY)})
                                 if isinstance(found, dict) else found,
                                 prwatch.clock().strftime(prwatch.STAMP), text_only), **(more or {}))
         except ValueError as failure:

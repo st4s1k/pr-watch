@@ -127,8 +127,8 @@ class Table(unittest.TestCase):
         again = myprs.criteria_lines(("ABC-7", "branch"), record, again=True)
         self.assertEqual(len(again), 1)
         self.assertIn("ticket's text: ~/.claude/skills/jira-ticket/jira-fetch.sh ABC-7 prints it", again[0])
-        self.assertTrue(myprs.criteria_lines(("ABC-7", "branch"), record)[0].startswith("acceptance criteria, at "
-                                                                                             "1990000"), "a recheck")
+        self.assertTrue(myprs.criteria_lines(("ABC-7", "branch"), record)[0].startswith("criteria, at 1990000"),
+                        "a recheck")
         self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), record, fetch=False, again=True), [],
                          "the title and description alone: nothing fetched")
 

@@ -1722,10 +1722,63 @@ class Components(unittest.TestCase):
                         " [...d.querySelectorAll('.aclist .acrow')].map(e => e.textContent)]; })()")
         self.assertEqual(drawn, [["max_age is never compared.", "Names a field oddly."], ["finding-api-199-f2"],
                                  "AC 1 of 2 met · 1 partly", False,
-                                 ["AC 1metRetries three timessrc/a.py:4 · test test_three_tries", "AC 2partlyDrops old messages"]])
+                                 ["1Retries three timessrc/a.py:4test_three_triesmet", "2Drops old messagesno testpartly"]])
         only = dict(pr, review={"head": "1990000", "findings": [], "acs": pr["review"]["acs"]})
         self.assertIn('class="aclist"', page.js(f"findingsUi.review({json.dumps(only)})"), "nothing found, the table stays")
         self.assertEqual(page.js(f"findingsUi.open({json.dumps(only)})"), "", "nothing found: no Open part")
+
+    def test_a_cards_criteria_are_named_as_the_ticket_names_them_and_none_is_said(self):
+        """Item: "The card calls the ticket's criteria what the ticket calls them, and says when it has none"
+        (specs/acs-kinds-accepted.png): numbered ones keep the ticket's numbers, unnumbered ones show bullets, another
+        heading is the fold's name, the fold ends with where they came from, and a ticket with none says so with no
+        fold. A review from before ("acs_from" unknown): "AC" and its numbers, no source line."""
+        page = self.dashboard()
+        link = "https://github.com/acme/api/blob/1990000/src/a.py#L4"
+        rows = [{"ac": "1", "says": "Retries three times.", "verdict": "met", "file": "src/a.py", "line": 4, "link": link,
+                 "test": "shouldRetryThreeTimes"},
+                {"ac": "2", "says": "Never pays twice.", "verdict": "partly", "file": "src/a.py", "line": 9, "link": link},
+                {"ac": "3", "says": "Archived tiers leave the list.", "verdict": "missed"}]
+        source = {"ticket": "ABC-4590", "acs_key": "ABC-4590", "acs_from": "Acceptance criteria"}
+        kinds = {"numbered": dict(source, acs_numbered=True, acs=rows),
+                 "bullets": dict(source, acs_numbered=False, acs=rows),
+                 "named": dict(source, acs_key="ABC-4620", acs_from="Definition of done", acs_numbered=False, acs=rows[:1]),
+                 "none": {"ticket": "ABC-4673", "acs_key": "ABC-4673", "acs_from": "", "noCriteria": True},
+                 "before": {"ticket": "ABC-4590", "acs": rows[:2]},
+                 "bare": dict(source, acs_numbered=True, acs=[{"ac": "1", "says": "Pages by date.", "verdict": "met"},
+                                                              {"ac": "2", "says": "The admin page.", "verdict": "out of scope"}])}
+        drawn = page.js("(kinds => Object.fromEntries(Object.entries(kinds).map(([kind, review]) => {"
+                        " const d = document.createElement('div');"
+                        " d.innerHTML = findingsUi.review({repo: 'api', number: 199, review: Object.assign({head: '1990000',"
+                        " findings: [], summary: 'No problem found.'}, review)});"
+                        " const all = q => [...d.querySelectorAll(q)].map(e => e.textContent);"
+                        " return [kind, {summary: all('.aclist > summary'), numbers: all('.acrow .acn'),"
+                        " verdicts: all('.acrow .acv'), under: all('.acrow .acwhere'), red: all('.ac-partly .acn, .ac-missed .acn'),"
+                        " links: [...d.querySelectorAll('.acwhere a')].map(a => a.getAttribute('href')),"
+                        " source: all('.aclist .acsrc'), none: all('.acnone'), bold: all('.acsrc b, .acnone b')}];"
+                        f" }})))({json.dumps(kinds)})")
+        self.assertEqual(drawn["numbered"]["summary"], ["AC 1 of 3 met · 1 partly · 1 missed"])
+        self.assertEqual(drawn["numbered"]["numbers"], ["1", "2", "3"], "the ticket's own numbers")
+        self.assertEqual(drawn["numbered"]["verdicts"], ["met", "partly", "missed"])
+        self.assertEqual(drawn["numbered"]["under"], ["src/a.py:4shouldRetryThreeTimes", "src/a.py:9no test",
+                                                      "Not in the change"])
+        self.assertEqual(drawn["numbered"]["red"], ["2", "3"])
+        self.assertEqual(drawn["numbered"]["links"], [link, link])
+        self.assertEqual((drawn["numbered"]["source"], drawn["numbered"]["bold"]),
+                         (["From ABC-4590 · Acceptance criteria"], ["Acceptance criteria"]))
+        self.assertEqual(drawn["bullets"]["numbers"], ["•", "•", "•"], "no numbers in the ticket: none made up")
+        self.assertEqual(drawn["bullets"]["summary"], ["AC 1 of 3 met · 1 partly · 1 missed"])
+        self.assertEqual(drawn["named"]["summary"], ["Definition of done: 1 of 1 met"])
+        self.assertEqual(drawn["named"]["source"], ["From ABC-4620 · Definition of done"])
+        self.assertEqual((drawn["none"]["summary"], drawn["none"]["none"], drawn["none"]["bold"]),
+                         ([], ["ABC-4673 has no acceptance criteria · checked against the description"], ["ABC-4673"]))
+        self.assertEqual((drawn["before"]["summary"], drawn["before"]["numbers"], drawn["before"]["source"]),
+                         (["AC 1 of 2 met · 1 partly"], ["1", "2"], []))
+        self.assertEqual(drawn["bare"]["under"], ["no test"], "no place and no test: said; out of scope: nothing")
+        for name in ("Acceptance Criteria", "acceptance criteria:", "ACs", "AC", "A.C."):
+            self.assertEqual(page.js(f"criteriaUi.summary([{{verdict: 'met'}}], {json.dumps(name)})"), "AC 1 of 1 met", name)
+        self.assertEqual(page.js("criteriaUi.summary([{verdict: 'met'}], 'Requirements')"), "Requirements: 1 of 1 met")
+        self.assertEqual(page.js("criteriaUi.summary([{verdict: 'met'}], 'ACME rules')"), "ACME rules: 1 of 1 met")
+        self.assertEqual(page.errors(), [])
 
     def test_a_reviewing_card_lists_its_steps_and_what_the_review_did_and_folds_them_when_it_ends(self):
         """Item: "A reviewing card shows the review's steps and what it did, live, as the GitHub status does"

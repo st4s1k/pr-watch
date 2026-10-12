@@ -527,10 +527,18 @@ shipped is in `CHANGELOG.md`.
   ticket's (character for character). Minor: a description that misstates the code, the tests or the merge risk. Style,
   formatting, naming and wording are not findings at all. A recheck writes again only the criteria its change
   touches. No ticket named: the card says "no ticket".
+  The criteria are only what the ticket (or, with none, its parent) lists as such, under any heading, never made up
+  from the description. The card names them as the ticket does ("AC 2 of 3 met" for acceptance criteria, "Definition
+  of done: 2 of 2 met" for another heading), shows the ticket's numbers only when it has them (else bullets), each row
+  in the ticket's words, and ends the fold "From ABC-4590 · Acceptance criteria". None in either: "ABC-4673 has no
+  acceptance criteria · checked against the description". A recheck reads no ticket, so it keeps the heading and
+  the "none"; only a pass that read the ticket sets them. The page grows by 2.2 KB for it (the rows, the source line,
+  the line of none): dashboard_bytes raised by that alone.
   Why: the maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket
   would be caught in the first review run" (a criterion's gap on a PR of theirs came on the 4th pass); and
   (2026-10-03) "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but
-  other namings/wordings, not as critical".
+  other namings/wordings, not as critical"; and (2026-10-10), on criteria the review had numbered or made up itself:
+  "then maybe those aren't ACs, to not confuse them with ACs from actual ticket".
 - **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** Self-start
   prints the head reviewed and the range since it (`git diff`, or `git range-diff` after a rebase); the pass reads the
   changed lines and the code they call and that calls them, checks each earlier finding (fixed, still there, no

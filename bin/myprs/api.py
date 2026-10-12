@@ -18,7 +18,7 @@ base_tips, lacks, compared, behind_main = behind.tips, behind.lacks, behind.comp
 keep_compare, compare_wanted = behind.known, behind.wanted
 # the ticket's criteria in a private review: the prompt's parts, the record's table and severities, self-start's lines
 CRITERIA_RULE, CRITERIA_FILE_PART = criteria.RULE, criteria.FILE_PART
-criteria_table, criteria_fields, criteria_lines = criteria.table, criteria.finding_fields, criteria.start_lines
+criteria_record, criteria_fields, criteria_lines = criteria.recorded, criteria.finding_fields, criteria.start_lines
 mark_critical, check_criteria, fetch_starts = criteria.mark_critical, criteria.check, criteria.fetch_starts
 # the short pass on the title and description alone: its key and prompt, why self-start refuses it, its lines
 TEXT_ONLY, TEXT_KIND, ONLY_TEXT = textpass.KEY, textpass.KIND, textpass.ONLY_TEXT

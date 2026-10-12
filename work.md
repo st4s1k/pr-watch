@@ -10,17 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The board's runner row says "paused by you" while you paused that runner.** *(S · bug)*
-   The maintainer, 2026-10-10, on the banner row "runner: running · bug runner: running · tools runner: building",
-   with the bug and tools runners paused (state/PAUSED-bugs since 01:43, PAUSED-tools since 02:46): "maybe here should
-   be displayed as paused". paused() in devboard/hooks/reader/lanes.ts means only a pause by the usage gate (the
-   log's last line), so the row (states() in devboard/hooks/components/Banner.tsx, through bugRunner() and the tools
-   reader) never reads the Pause you press (state/PAUSED, PAUSED-<lane>), though the In flight cards say "Paused by
-   you since …". Expected: each runner in the row says "paused by you" with an amber dot while its PAUSED-<lane> file
-   or state/PAUSED exists, and the gate's pause as today; the runner (main) the same. Test: PAUSED-bugs present and
-   the log ending in a build line give the bug runner "paused by you"; the same for tools and the main runner.
-
-2. **A runner you paused takes no turn in the queues' fading.** *(S · bug)*
+1. **A runner you paused takes no turn in the queues' fading.** *(S · bug)*
    The maintainer, 2026-10-12: "does usage fading consider other runners? for example if I turn on two runners, there
    should be more faded in one runner". It does: the runners take turns on one window and one week (forecast.ts). But
    queueCuts() in devboard/hooks/lists.ts counts a runner as taking turns while its tmux session lives (`running`, the
@@ -31,7 +21,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Test: PAUSED-bugs present gives the Queue the same lines as with the bug runner off; without it, the turns as today.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
-3. **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)*
+2. **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)*
    The maintainer, 2026-10-10, on a queue card's row-count dropdown ("all ▴" open on 4, 6, 8, 10, all): "that dropdown
    is horrendous ... allows click on the closed dropdown, but requires enter for selected option, what kinda hybrid
    input is that, plus it expands the card, instead of being displayed over as a normal dropdown". The board uses the
@@ -50,7 +40,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: 2026-10-10, the maintainer: "yes" to "click opens over the card, nothing moves; click an option picks
    it; the queue cards and the runners' model and effort pickers".
 
-4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -61,7 +51,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    other terminal apps" (answer: they keep today's look).
 
 
-5. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -655,3 +645,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   the window is in the read, but the board has no hover to show it. The builds' costs are read once each and kept in
   state/.build-costs.json, so the lines show a minute or two after the first read. Board 1.18.0: the board reloads by
   itself; the runners restart after the merge, since the reader changed.
+- **The board's runner row says "paused by you" while you paused that runner.** *(S · bug)* c841e09: The row under the
+  board's top line now says "paused by you" with an amber dot for each runner you paused: all three when you press the
+  top line's Pause, or just one when you press Pause on its own In flight card. Before, it said "running" or "building"
+  while the runner was paused. A runner that stopped or is not running still says so. The usage gate's pause and the
+  no-network pause read as they did before. The board reloads by itself.

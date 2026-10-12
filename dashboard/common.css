@@ -23,8 +23,13 @@
 :root[data-theme="ocean"] header h1, :root[data-theme="ocean"] header .owner, :root[data-theme="ocean"] header .version,
 :root[data-theme="ocean"] header .version .auto { color: #ffffff; }
 :root[data-theme="ocean"] header .version:hover { text-decoration: underline; }   /* stays white: underlined */
+/* every focus ring on the band is white: the buttons in the row, the control bar's two, the bell, Needs you and the
+   owner line's link */
 :root[data-theme="ocean"] header > button:focus-visible, :root[data-theme="ocean"] header .hright > button:focus-visible,
-:root[data-theme="ocean"] header .themebtn:focus-visible { outline-color: #ffffff; }
+:root[data-theme="ocean"] header .themebtn:focus-visible, :root[data-theme="ocean"] header .controls > button:focus-visible,
+:root[data-theme="ocean"] header .every > button:focus-visible, :root[data-theme="ocean"] header .bellbox > button:focus-visible,
+:root[data-theme="ocean"] header .needsyou:focus-visible, :root[data-theme="ocean"] header .owner a:focus-visible {
+  outline-color: #ffffff; }
 /* Ocean's filled buttons darken under the mouse: the usual 1.08 takes white on their blue under 4.5 */
 :root[data-theme="ocean"] button.primary:hover { filter: brightness(.94); }
 /* Cosmic's sky: a night-blue gradient with a hint of violet and three layers of faint stars (CSS only, fixed, no motion) */

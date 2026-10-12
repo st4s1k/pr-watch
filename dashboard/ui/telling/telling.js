@@ -4,7 +4,8 @@
 // the ticket's first, then the repo's, then the rest, and Stop telling or Tell again last; its latest request in the
 // name's hover. A switch sends the items stuck (ownerUi.stuckIds()) to the session picked at once. The card's sentence
 // (ui/minemove/) puts the name in its words; this module gives the menu (picker()), the words about the session (how
-// it got the PR, what came of its last message, the others on the ticket) and the request a pick sends (tell()).
+// it got the PR, what came of its last message, the others on the ticket: facts(), also()) and the request a pick
+// sends (tell()). Those words show in the session's owner group (ui/mineopen/), else under the sentence.
 // Claimed when the session ran pr-watch-ctl.sh claim or you gave it on a card, and on it while its last message
 // reached it; "picked by PR Watch" when PR Watch only proposes it. Others on the ticket get nothing (the maintainer, on
 // round buttons that changed who got the findings with one click: "this is error prone"). The page's act and esc;
@@ -30,6 +31,15 @@ const tellingUi = (() => {
   const names = list => list.length < 2 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
   const others = t => (t.also || []).length && !["ended", "none"].includes(t.state)   // "API-7 is on this ticket too"
     ? `${names(t.also.map(one => one.name))} ${t.also.length === 1 ? "is" : "are"} on ${t.ticket ? "this ticket" : "this PR"} too` : "";
+  function also(t) {                                    // the others' fold: {summary, text}, or null with none
+    const said = others(t), n = said ? t.also.length : 0;
+    return said ? {summary: `${n} other${n === 1 ? "" : "s"} on ${t.ticket ? "this ticket" : "this PR"} ${n === 1 ? "gets" : "get"} nothing`,
+      text: `${said}: ${n === 1 ? "it is" : "they are"} told nothing about this PR.`} : null;
+  }
+  function facts(t, view, timed) {                      // how it got the PR, when it was told (unless said), why it did not get it
+    return [["telling", "not mine", "no messaging"].includes(t.state) && t.name && how(t, view.when),
+      !timed && t.told && !untold(t) && t.told.status !== "held" && `told ${view.when(t.told.at)}`, why(t)].filter(Boolean);
+  }
 
   // a name as its menu (title: its hover); the phone: the words alone
   function picker(t, local, onTell) {
@@ -61,5 +71,5 @@ const tellingUi = (() => {
   const tell = (pr, what, one) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name,
     ids: what === "switch" ? ownerUi.stuckIds(pr) : []});   // a switch: the items stuck go to it at once
 
-  return {picker, note, tell, untold, onIt, how, status, why, hover, about, others};
+  return {picker, note, tell, untold, onIt, status, hover, about, also, facts};
 })();

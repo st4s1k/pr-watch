@@ -1,0 +1,49 @@
+// ---------- My PRs: the items of an opened card, one shape for every kind ----------
+// The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
+// structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Open part
+// lists (ui/mineopen/), whoever owns it (ui/mineowners/), each in one shape whatever its kind: {kind, id (its owner's
+// key in pr.thread.owners), ref (what its row calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
+// check, check-soft, conflict), severity, title, fresh (new since the last review), where, call (it waits for your
+// call), word (a settled one: what settled it), item (the finding, thread or check itself)}. KINDS lists them in the
+// card's order: the review's findings (critical first, ui/findings/) while no review runs, the teammates' comments
+// (ui/teamcomments/), the failing checks (ui/ci/, required first), a conflict with the base branch (pr.behindMain,
+// ui/rebase/). open() gives the open ones, settled() the rest; running() and inConflict() say why one is left out.
+const mineItems = (() => {
+  const running = pr => !!pr.background && pr.background.phase === "reviewing";
+  const listed = pr => !!pr.review && !running(pr);     // a review's findings show while none runs
+  const inConflict = pr => !!pr.behindMain && !!pr.behindMain.conflicts;   // an open item: it leaves the Branch part
+  const base = path => String(path || "").slice(String(path || "").lastIndexOf("/") + 1);
+  const at = (file, line) => file ? `${base(file)}${line ? ":" + line : ""}` : "";
+  const firstLine = text => String(text || "").trim().split("\n")[0].trim();
+  const firstSentence = text => (text.match(/^.*?[.!?](?=\s|$)/) || [text])[0];   // no lookbehind: Safari 16.4 and later only
+  const titleOf = f => f.title || firstSentence(firstLine(f.problem));   // its own (pr-review writes one), else its first sentence
+  const MARK = {critical: "crit", major: "major"};      // a severity's mark; the rest a hollow ring
+
+  const finding = (pr, f) => ({kind: "finding", id: String(f.id), ref: String(f.id), mark: MARK[f.severity] || "minor",
+    severity: f.severity || "", title: titleOf(f), fresh: !!pr.review.previousHead && f.since === "new",
+    where: f.where || at(f.file, f.line) || "the PR", call: !f.mark && findingsUi.isCall(pr, f), word: f.mark || "", item: f});
+  const NO_LINE = {conversation: "conversation", review: "a review"};   // a comment on no line: where it is
+  const comment = t => ({kind: "comment", id: t.label || t.id, ref: t.label || "comment", mark: "comment", severity: "",
+    title: `${t.by}: “${firstLine((t.comments[0] || {}).text)}”`, fresh: false, where: NO_LINE[t.kind] || at(t.path, t.line) || "the PR",
+    call: !t.mark && !t.answered && (t.said || {}).state === "your call",
+    word: t.mark || (t.answered ? t.resolved ? "resolved" : "answered" : ""), item: t});   // open as teamUi.open() counts it
+  const check = c => ({kind: "check", id: ownerUi.checkId(c), ref: "check", mark: c.required ? "check" : "check-soft",
+    severity: "", title: `${c.name} failed`, fresh: false, where: c.required ? "required" : "not required", call: false, word: "", item: c});
+  function conflict(pr) {                               // in conflict with its base: one item, yours
+    const m = pr.behindMain, files = rebaseUi.conflictFiles(pr), branch = m.branch || "main";
+    return {kind: "conflict", id: "conflict", ref: branch, mark: "conflict", severity: "", title: `Conflicts with ${branch}`,
+      fresh: false, where: files.length === 1 ? base(files[0]) : files.length ? `${files.length} files` : "", call: false, word: "", item: m};
+  }
+
+  const KINDS = [                                       // each kind's items, open and settled, in the card's order
+    pr => listed(pr) ? findingsUi.ordered(pr.review.findings || []).map(f => finding(pr, f)) : [],
+    pr => teamUi.threads(pr).map(comment),
+    pr => ciUi.failing(pr).map(check),
+    pr => inConflict(pr) ? [conflict(pr)] : [],
+  ];
+  const all = pr => KINDS.flatMap(kind => kind(pr));
+  const open = pr => all(pr).filter(i => !i.word);
+  const settled = pr => all(pr).filter(i => i.word);
+
+  return {open, settled, running, inConflict};
+})();

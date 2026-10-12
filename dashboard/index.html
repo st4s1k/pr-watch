@@ -1239,12 +1239,12 @@ function renderMine() {
     if (pr) { mineFold[key] = {kind: foldKind(mineState(pr)), open}; renderPrs(); }
     return !!pr;
   });
-  mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); criteriaUi.bind(document); bindButtons(document); cardBar.bind(document);
+  mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); bindButtons(document); cardBar.bind(document);
   document.querySelectorAll("button[data-mark]").forEach(box => box.onchange = () => markFinding(box));
-  threadUi.bind(document); mineMove.mount(document, state.myPrs || []); ownerUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
+  threadUi.bind(document); mineMove.mount(document, state.myPrs || []); mineGroups.mount(document, state.myPrs || []); ownerUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
-  foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers
+  foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers; Open's rows; Review's fold
   lightCard();
 }
 function mineCard(pr, s = mineState(pr)) {             // the row; opened: whose move (ui/minemove/), where it stands (ui/minestrip/), its parts (ui/mineparts/), the buttons last

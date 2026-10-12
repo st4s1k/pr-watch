@@ -1,7 +1,8 @@
 // ---------- CI on My PRs: a card's failing checks (bin/minechecks.py; others' cards: the page's check pills) ----------
-// One line per failing check in the card's Checks part, "test failed · required · 19:42", the name opening the
-// check's Details on GitHub: red when GitHub requires it, amber when not; a required one that runs: ui/cirunning/;
-// every one green: "all 9 checks passed", green (passed()).
+// The card's Checks part says it in one line (summary()): "✕ 1 failed · 9 of 10 passed", red when GitHub requires
+// it, amber when not; every one green: "✓ all 9 passed", green; a required one that runs: ui/cirunning/. Each
+// failing check is a row of the Open part (ui/mineopen/), opened to one(): "test failed · required · 19:42", the
+// name opening the check's Details on GitHub.
 // The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a
 // calm green or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
@@ -18,17 +19,19 @@ const ciUi = (() => {
   const name = c => c.url                               // the check's name, its Details on GitHub when it has some
     ? `<a class="nm" href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">${esc(c.name)}</a>`
     : `<span class="nm">${esc(c.name)}</span>`;
-  function lines(pr, when, icon = "") {                 // the card's lines, required first (bin/cardread.py's order)
-    return failing(pr).map(c => `<div class="cifail ${c.required ? "red" : "amber"}">${name(c)} failed${c.required ? " · required" : ""}${
-      c.at ? ` · ${esc(when(c.at))}` : ""}</div>${ownerUi.check(pr, c)}${word(pr, c, when)}${
-      found(pr, c, when, icon)}`).join("");
+  function one(pr, c, when, icon = "") {                // a failing check: its line, its owner, your session's word, the pass's reading
+    return `<div class="cifail ${c.required ? "red" : "amber"}">${name(c)} failed${c.required ? " · required" : ""}${
+      c.at ? ` · ${esc(when(c.at))}` : ""}</div>${ownerUi.check(pr, c)}${word(pr, c, when)}${found(pr, c, when, icon)}`;
   }
+  const lines = (pr, when, icon = "") => failing(pr).map(c => one(pr, c, when, icon)).join("");   // required first (bin/cardread.py's order)
   function word(pr, c, when) {                          // your session's word on it, as a finding's thread
     return threadUi.thread(pr.thread, ownerUi.checkId(c), when, keyOf(pr));
   }
-  function passed(pr) {                                 // every check green: how many, in green; else ""
-    const ci = pr.ci || {}, n = ci.passed || 0;
-    return ci.state === "green" && n ? `<div class="cipass">${n === 1 ? "1 check passed" : `all ${n} checks passed`}</div>` : "";
+  function summary(pr) {                                // the Checks part's line: "✓ all 10 passed", "✕ 1 failed · 9 of 10 passed"; else ""
+    const ci = pr.ci || {}, n = ci.passed || 0, bad = failing(pr).length, all = n + bad + (ci.running || 0);   // those that run count too
+    if (bad) return `<div class="cisum"><span class="cibad ${ci.state === "red" ? "red" : "amber"}">✕ ${bad} failed</span>${
+      n ? `<span class="cirest"> · ${n} of ${all} passed</span>` : ""}</div>`;
+    return ci.state === "green" && n ? `<div class="cipass">✓ ${n === 1 ? "1 passed" : `all ${n} passed`}</div>` : "";
   }
   function found(pr, c, when, icon) {                   // the pass's reading of this check, under its line
     const f = c.found;
@@ -81,5 +84,5 @@ const ciUi = (() => {
     "a required check a pass read": of(check("test", true, {found: reading})),
     "your session's word on one": said(of(check("labeler", false)), "labeler",
       "noted, no change: not required, it only labels the size"),
-  }}), {lines, passed, name, over, first, prompt, bind, buttons});
+  }}), {failing, one, summary, name, over, first, prompt, bind, buttons});
 })();

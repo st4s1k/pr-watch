@@ -1,0 +1,76 @@
+// ---------- My PRs: the open items of a card, grouped by who owns them ----------
+// The maintainer, 2026-10-10, on #195's card: "hard to read, a lot of text, little structure", then "now looks
+// better" to specs/mycard-owners-accepted.png. Each open item (ui/mineitems/) goes to its owner's group, the first of
+// GROUPS that holds: your call goes to You; a session's answer (bin/owners.py: stuck, approval, not mine, on it,
+// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to Nobody yet; a
+// finding or a comment with no answer yet to the session told (pr.thread.tell) while it takes them; the rest (a
+// failing check nobody has, the conflict) to You. A group's tone and head words come from its most urgent owner
+// (KINDS, in that order): "told 23:10 · no answer" (red), "on it 3 min" (blue); with none, what the session told
+// was last sent. The session told heads its group with what the card's Session part said (how it got the PR, why
+// its message did not reach it; the others on the ticket: tellingUi.also()). A row whose clock differs from its
+// head's says its own ("stuck 22 min"). Groups come red first, then amber (You first), then blue. A view gives
+// {when, seconds, span}, the page's own unless given (ownerUi.view()).
+const mineOwners = (() => {
+  const minutes = (o, v) => `${ownerUi.minutes(v, o.since)} min`;
+  const onIt = (o, v) => `on it ${v.span(v.seconds(o.since))}`;
+  const KINDS = {                                       // an owner's kind: its tone, its group's words, a row's own clock
+    stuck: {tone: "red", head: (o, v) => `told ${v.when(o.since)} · no answer`, clock: (o, v) => `stuck ${minutes(o, v)}`},
+    "review stuck": {tone: "red", head: (o, v) => `asked ${v.when(o.since)} · no answer`, clock: (o, v) => `stuck ${minutes(o, v)}`},
+    approval: {tone: "amber", head: () => "waits for your approval in its window", clock: () => "waits for your approval"},
+    "not mine": {tone: "amber", head: (o, v) => `says not mine, ${v.when(o.at)}`, clock: () => "says not mine"},
+    waits: {tone: "amber", head: () => "waits for a session", clock: () => ""},
+    "on it": {tone: "blue", head: onIt, clock: onIt},
+    sent: {tone: "blue", head: (o, v) => `told ${v.when(o.at)}`, clock: (o, v) => `told ${v.when(o.at)}`},
+  };
+  const URGENT = Object.keys(KINDS);
+  const RANK = {red: 0, amber: 1, blue: 2};
+  const TAKES = ["telling", "started", "no messaging"];  // the session told takes the open items in these states
+  const SESSION = ["stuck", "approval", "not mine", "on it", "sent"];   // a session's answers: in its group, by its name
+
+  const YOU = () => ({key: "you", who: "You", tone: "amber"});
+  const session = (who, c) => ({key: `s:${who}`, who, told: who === c.name});
+  const GROUPS = [                                      // [holds(item, owner, c), its group(item, owner, c)]: the first that holds
+    [i => i.call, YOU],
+    [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(o.who, c)],
+    [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
+    [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "Nobody yet"})],
+    [(i, o, c) => !o && c.takes && ["finding", "comment"].includes(i.kind), (i, o, c) => session(c.name, c)],
+    [() => true, YOU],
+  ];
+
+  function toldWords(t, v) {                            // the session told, with no answer on any item yet
+    return tellingUi.untold(t) ? tellingUi.status(t) : t.told ? `told ${v.when(t.told.at)}`
+      : t.state === "no messaging" ? `at its next prompt on ${t.branch}` : "gets them next";
+  }
+  function head(g, t, v) {                              // its tone, its words, the session's facts, its row clock
+    const lead = g.items.map(i => i.owner).filter(o => o && KINDS[o.kind]).sort((a, b) => URGENT.indexOf(a.kind) - URGENT.indexOf(b.kind))[0];
+    const words = lead ? KINDS[lead.kind].head(lead, v) : g.told ? toldWords(t, v) : "";
+    const tone = lead ? KINDS[lead.kind].tone : g.tone || (tellingUi.untold(t) ? "amber" : "blue");
+    const facts = [words, ...g.told ? tellingUi.facts(t, v, /\btold\b/.test(words)) : []].filter(Boolean);
+    return {tone, facts, also: g.told ? tellingUi.also(t) : null, clock: lead ? KINDS[lead.kind].clock(lead, v) : ""};
+  }
+  function clocked(i, lead, v) {                        // a row's own clock when it differs from its group's
+    const kind = i.owner && KINDS[i.owner.kind], text = kind ? kind.clock(i.owner, v) : "";
+    return text && text !== lead ? {text, tone: kind.tone} : null;
+  }
+
+  function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
+    const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
+    const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", takes: !!t && !!t.name && TAKES.includes(t.state)};
+    const found = new Map();
+    for (const i of mineItems.open(pr)) {
+      const o = owners[i.id] || null, g = GROUPS.find(([holds]) => holds(i, o, c))[1](i, o, c);
+      if (!found.has(g.key)) found.set(g.key, Object.assign(g, {items: []}));
+      found.get(g.key).items.push(Object.assign({}, i, {owner: o}));
+    }
+    const shown = [...found.values()].map(g => {
+      const h = head(g, t, view);
+      return Object.assign(g, h, {items: g.items.map(i => Object.assign(i, {clock: clocked(i, h.clock, view)}))});
+    });
+    const rank = g => [RANK[g.tone] ?? 3, g.key === "you" ? 0 : 1];
+    return shown.sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1]);
+  }
+  const told = (pr, view) => groups(pr, view).some(g => g.told);   // the session told has a group: its facts are there
+
+  return {groups, told};
+})();

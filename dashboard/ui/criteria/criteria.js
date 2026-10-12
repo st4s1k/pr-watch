@@ -1,8 +1,8 @@
-// ---------- My PRs: the ticket's criteria, folded under a private review's findings (the record's "acs") ----------
+// ---------- My PRs: the ticket's criteria, in the Review part's fold (the record's "acs") ----------
 // Named as the ticket names them, its numbers only if it has them, where they came from; or that it has none
-// (specs/acs-kinds-accepted.png). A review from before ("acs_from" unknown): "AC" and its numbers. The page's esc.
+// (specs/acs-kinds-accepted.png). A review from before ("acs_from" unknown): "AC" and its numbers. My PRs' Review part
+// says words() on its line and shows html() in its fold. The page's esc.
 const criteriaUi = (() => {
-  const shown = new Set();                              // "api#199 <head>": its table opened
   const OTHERS = ["partly", "missed", "out of scope"];  // counted after "met", in this order
   const AC = /^\W*(?:acceptance\s*criteri|a\.?c\.?s?(?![a-z]))/i;   // "Acceptance criteria", "ACs": the fold says "AC"
 
@@ -32,18 +32,16 @@ const criteriaUi = (() => {
     ? `<div class="acsrc">From ${ticket(r) ? `${esc(ticket(r))} · ` : ""}<b>${esc(r.acs_from)}</b></div>` : "";
   const none = r => `<div class="acnone"><b>${esc(ticket(r))}</b> has no acceptance criteria · checked against the description</div>`;
 
-  function html(pr) {                                   // the fold, the line of none, or "" (no ticket, a review from before it)
-    const r = pr.review || {}, rows = r.acs || [], key = `${pr.repo}#${pr.number} ${r.head}`;
+  const numbered = r => r.acs_numbered === true || !("acs_from" in r);
+  function html(pr) {                                   // each criterion, the line of none, or "" (no ticket, a review from before it)
+    const r = pr.review || {}, rows = r.acs || [];
     if (!rows.length) return r.noCriteria ? none(r) : "";
-    const numbered = r.acs_numbered === true || !("acs_from" in r);
-    return `<details class="aclist" data-acs="${esc(key)}"${shown.has(key) ? " open" : ""}><summary>${esc(summary(rows, r.acs_from))}</summary>`
-      + `<div class="acrows">${rows.map(row => rowHtml(row, numbered)).join("")}</div>${source(r)}</details>`;
+    return `<div class="aclist"><div class="acrows">${rows.map(row => rowHtml(row, numbered(r))).join("")}</div>${source(r)}</div>`;
+  }
+  function words(pr) {                                  // its summary as HTML, the met count bold: "AC <b>4</b> of 6 met · 1 partly"; or ""
+    const r = pr.review || {}, rows = r.acs || [];
+    return rows.length ? esc(summary(rows, r.acs_from)).replace(/^(AC |[^:]+: )(\d+)/, "$1<b>$2</b>") : "";
   }
 
-  function bind(root) {                                 // a status read draws it again: it stays as you left it
-    root.querySelectorAll("details[data-acs]").forEach(d => d.ontoggle = () =>
-      d.open ? shown.add(d.dataset.acs) : shown.delete(d.dataset.acs));
-  }
-
-  return {summary, html, bind};
+  return {summary, html, words};
 })();

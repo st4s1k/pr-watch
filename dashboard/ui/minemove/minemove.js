@@ -5,8 +5,10 @@
 // one action right after it: "API-12 ⌄ has not answered 4 findings for 49 min. Open terminal" (Stop telling and
 // Tell again stay in the name's menu, as decided for the session's name); "Your move: the check test failed. ·
 // API-12 is on the other 2"; with nobody's move, the state's words (ui/minesay/). It takes the place of the state
-// sentence and the Session part: under it, muted, what that part also said (how the session got
-// the PR, when it was told, why its message did not reach it), and the others on the ticket behind a fold with words.
+// sentence and the Session part. What that part also said (how the session got the PR, when it was told, why its
+// message did not reach it, the others on the ticket behind a fold with words) heads the session's owner group in
+// the Open part (ui/mineopen/), else sits muted under the sentence. picks(): the sentence carries the session's
+// menu, so its group's name is plain.
 // MOVES are tried in order and the first that holds speaks; a session's own state speaks through SESSION. Built from
 // what the status already has: the session told (pr.thread.tell), each item's owner (pr.thread.owners, ui/owner/),
 // your calls (ui/needsyou/), the checks (ui/ci/). The card leaves an empty .mmove, then the push of the fixes
@@ -86,27 +88,23 @@ const mineMove = (() => {
     return found ? found[1](c) : {words: [mineSay.sentence(pr, s)]};   // nobody's move: the state's words
   }
 
-  function notes(t, view, timed) {                      // under a sentence that names the session: how, when, why
-    return [["telling", "not mine", "no messaging"].includes(t.state) && t.name && tellingUi.how(t, view.when),
-      !timed && t.told && !tellingUi.untold(t) && t.told.status !== "held" && `told ${view.when(t.told.at)}`, tellingUi.why(t)].filter(Boolean);
-  }
   const opened = new Set();                             // the folds of the others you opened: a redraw keeps them open
+  const picks = (pr, s, view = ownerUi.view()) =>       // the sentence carries the session's menu: its group's name is plain
+    !!(pr.thread || {}).tell && move(pr, s, view).words.some(w => typeof w !== "string");
 
   function Move({pr, s, view = ownerUi.view(), onTell = () => {}, onTerm = () => {}}) {
     const said = move(pr, s, view), t = (pr.thread || {}).tell || null, act = view.local && said.act;
     const pick = t ? tellingUi.picker(t, view.local, onTell) : words => words;
     const part = w => typeof w === "string" ? w
       : html`<b class=${"mmwho" + (said.tone ? " " + said.tone : "")}>${pick(w.pick, t ? tellingUi.hover(t) : "")}</b>`;
-    const named = !!t && said.words.some(w => typeof w !== "string");
-    const facts = named ? notes(t, view, said.timed) : [], also = named ? tellingUi.others(t) : "", key = keyOf(pr);
-    const n = also ? t.also.length : 0, where = t && t.ticket ? "this ticket" : "this PR";
+    const under = !!t && said.words.some(w => typeof w !== "string") && !mineOwners.told(pr, view);   // else in its group
+    const facts = under ? tellingUi.facts(t, view, said.timed) : [], also = under && tellingUi.also(t), key = keyOf(pr);
     return html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}${said.words.map(part)}${act && html` <button
       type="button" class="linkbtn mmact" title=${act.title} onClick=${onTerm}>${
       act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside}</span>`}</p>${
       facts.length > 0 && html`<div class="mmfacts">${facts.join(" · ")}</div>`}${
       also && html`<details class="mmalso" open=${opened.has(key)} onToggle=${e => e.currentTarget.open ? opened.add(key) : opened.delete(key)}><summary>${
-        `${count(n, "other")} on ${where} ${n === 1 ? "gets" : "get"} nothing`}</summary><div class="mmfacts">${also}: ${
-        n === 1 ? "it is" : "they are"} told nothing about this PR.</div></details>`}`;
+        also.summary}</summary><div class="mmfacts">${also.text}</div></details>`}`;
   }
 
   const draw = (el, props) => render(html`<${Move} ...${props}/>`, el);
@@ -142,5 +140,5 @@ const mineMove = (() => {
     "others on the ticket": card({tell: tell({also: [{session: "s3", name: "API-7-api"}, {session: "s4", name: "API-7-web"}]})}),
     "Auto-fix started it": card({tell: tell({state: "started", name: "ABC-123 · Auto-fix", ids: ["f1", "f2"], claimed: null})}),
     "nothing waits": card(null, {review: {findings: []}, reviewDecision: "APPROVED"}, {kind: "clean"}),
-  }}), {sessionTone, slot, mount, draw});
+  }}), {sessionTone, picks, slot, mount, draw});
 })();

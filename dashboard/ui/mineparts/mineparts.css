@@ -9,12 +9,20 @@
   .mpbody { min-width: 0; font-size: 14px; }
   .mpart > .mpbody > * { margin-top: 0; margin-bottom: 0; }   /* each part's own lines start on its name's line */
   .mpart > .mpbody > * + * { margin-top: 6px; }
-  .mpbody > .fromreviewers:first-child > .ffile:first-child { margin-top: 0; }   /* teammates' comments alone */
   .mpbody .mergeline { font-size: inherit; }            /* Merge's words, muted (ui/mergeline/) */
   .mpbody .onecommit { font-size: inherit; }
-  .mpbody > .csdone { font-size: inherit; }             /* the review's line: "✓ Reviewed in 6 min" and its facts */
   .rvline { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
-  .rvline b, .mpbody > .csdone .csrest b { color: var(--text); font-weight: 600; }   /* "Review now reviews …" */
+  .rvline b, .mpbody .csdone .csrest b { color: var(--text); font-weight: 600; }   /* "Review now reviews …" */
+  /* the Review part's line: the criteria's words, then the review's fold (mockups/mycard-rival: .rv-ac, .rv-more.inline) */
+  .mrfold > summary { width: fit-content; }
+  .mrfold > summary::before { display: none; }          /* its caret before its words, after the criteria's */
+  .mrfold .mrac { color: var(--text); font-weight: 400; font-size: 14px; }
+  .mrfold .mrac b { color: var(--title); font-weight: 700; }
+  .mrfold .mrmore { display: inline-flex; align-items: center; color: var(--blue); font-weight: 600; font-size: 13px; }
+  .mrfold .mrac + .mrmore { margin-left: 10px; }
+  .mrfold[open] > summary .fcaret::before { transform: rotate(90deg); }
+  .mrfold > * + * { margin-top: 6px; }
+  .mrfold > .csdone { font-size: inherit; }             /* the review's line: "✓ Reviewed in 6 min" and its facts */
 
   @media (max-width: 560px) {                           /* a phone: each name a heading above its part */
     .mpart { grid-template-columns: minmax(0, 1fr); gap: 4px; }

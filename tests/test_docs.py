@@ -84,6 +84,7 @@ def settings():
 
 USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs",
          "menu-bar-panel", "phone", "themes", "updates", "tour"]   # the dashboard's parts, in the overview's order
+TASKS = ["how-do-i"]                        # pages of docs/using/ that are no part: tasks across them, no picture
 HEADER = {"everyBtn": "every 1m", "updBtn": "Update", "versionBtn": "The version", "coffeeBtn": "Buy me a coffee",
           "themeBtn": "The theme button", "bellBtn": "The bell", "gearBtn": "⚙ Settings", "powerBtn": "Power",
           "runBtn": "Check now"}                       # each control of the header and the control bar: its words
@@ -119,15 +120,61 @@ def default_of(defaults, key):
     return value
 
 
+def words(text):
+    """The words a reader sees: a picture and a link's address are not read, a link's text is."""
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+    return re.findall(r"[\w'’…-]+", re.sub(r"\]\([^)]*\)", "]", text))
+
+
+HOW_DO_I = "docs/using/how-do-i/README.md"
+QUESTIONS = {      # the README's old "To / Do this" table, a heading of the page each
+    "Checking": ["Check right now", "Check more or less often", "Check slower at night",
+                 "Stop the PR checks for a while", "Turn the watcher off", "Know when main breaks"],
+    "Reviews": ["Review one PR now", "See what reviews next", "Run more reviews at once", "Choose what reviews next",
+                "Watch a review that runs", "Ask a finished review about what it found", "Conflicts with main",
+                "Failing checks"],
+    "Your PRs": ["Check your own PR against its ticket", "Have PR Watch build a ticket of yours",
+                 "Get the findings into your session", "Ask the review about its findings",
+                 "Hold the reviews of your own PRs", "See when your PR's checks fail or still run",
+                 "See your teammates' comments on your PRs", "See what merged today", "Merge your PRs by themselves",
+                 "Keep your PRs on main"],
+    "Settings": ["Set how PRs are reviewed per repo or author", "Pick the model per kind of review", "Change a setting",
+                 "Use the keyboard"],
+    "Logs and errors": ["Read the logs", "See every session it started, and any rogue one",
+                        "Report a PR Watch problem from any session"],
+}
+
+
 class Docs(unittest.TestCase):
     def test_the_readme_is_short_and_the_details_are_in_docs(self):
-        """About 120 lines, with a link to each doc and to the list of them."""
+        """The maintainer, 2026-10-12: "readme doesn't look friendly at all so much text". Under 400 words that a
+        reader sees, the themes picture, a link to each doc, to the list of them and to How do I…; no table: the
+        tasks are How do I…'s, and why PR Watch is light is How it works'."""
         readme = read("README.md")
-        self.assertLessEqual(len(readme.splitlines()), 130)
-        for page in ["docs/README.md"] + DOCS:
+        self.assertLess(len(words(readme)), 400)
+        for page in ["docs/README.md", HOW_DO_I] + DOCS:
             with self.subTest(page=page):
                 self.assertIn(f"]({page})", readme)
-        self.assertIn("docs/using/menu-bar-panel/menu-bar-panel.png", readme)
+        self.assertIn("](docs/using/themes/themes.png)", readme)
+        self.assertNotIn("|---", readme)
+        self.assertIn("## Why PR Watch is light", read("docs/how-it-works/README.md"))
+
+    def test_how_do_i_answers_each_task_the_readme_s_table_had_in_two_lines(self):
+        """Each task of the README's old table is a line of How do I…, under its heading, with a link to the page
+        that tells the rest, its answer at most two lines; the docs list and the dashboard's overview link to it."""
+        page = read(HOW_DO_I)
+        self.assertEqual(sum(map(len, QUESTIONS.values())), 31)
+        self.assertEqual(headings(page)[1:], list(QUESTIONS))
+        for heading, asked in QUESTIONS.items():
+            part = page.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+            answers = re.findall(r"^- \*\*(.+?)\*\*: (.*(?:\n  .*)*)", part, flags=re.M)
+            self.assertEqual([question for question, _ in answers], asked, heading)
+            for question, answer in answers:
+                with self.subTest(question=question):
+                    self.assertLessEqual(answer.count("\n"), 1, "one or two lines")
+                    self.assertRegex(answer, r"\]\([^)\s]+\)", "a link to the page that tells the rest")
+        self.assertIn("](using/how-do-i/README.md)", read("docs/README.md"))
+        self.assertIn("](how-do-i/README.md)", read("docs/using/README.md"))
 
     def test_one_folder_per_doc_listed_in_docs_readme(self):
         """docs/ holds README.md (the list) and one folder per doc; each folder has its README.md, and the list
@@ -233,10 +280,11 @@ class Docs(unittest.TestCase):
             self.assertIn(rule, per_kind, "each kind's rules, on the Reviews page's one line for them")
 
     def test_every_part_of_the_dashboard_has_its_page_and_its_picture(self):
-        """docs/using/<part>/README.md per part of the dashboard, nothing else there; each shows at least one picture
-        of its own folder, which is there; the overview and docs/README.md link to each, in the same order."""
+        """docs/using/<part>/README.md per part of the dashboard, nothing else there but the task pages (TASKS);
+        each shows at least one picture of its own folder, which is there; the overview and docs/README.md link to
+        each, in the same order."""
         self.assertEqual(sorted(os.path.basename(os.path.dirname(page)) for page in PARTS
-                                if page.startswith("docs/using/")), sorted(USING))
+                                if page.startswith("docs/using/")), sorted(USING + TASKS))
         overview, listed = read("docs/using/README.md"), read("docs/README.md")
         for part in USING:
             with self.subTest(part=part):

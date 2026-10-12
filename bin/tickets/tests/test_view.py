@@ -163,13 +163,45 @@ class View(unittest.TestCase):
 
     def test_a_rows_words(self):
         parent = {"key": "A-100", "title": "Payouts"}
-        rows = [row("A-1", S42, "In Progress", 8, "Highest", parent), row("A-2", S42, "In Review", 1, "High"),
-                row("A-3", S42, "To Do", 2.5, "Low", kind="Bug"), row("A-4", S42, "Blocked", None, "")]
+        rows = [row("A-1", S42, "In Progress", 8, "Highest", parent, category="indeterminate"),
+                row("A-2", S42, "In Review", 1, "High", category="indeterminate"),
+                row("A-3", S42, "To Do", 2.5, "Low", kind="Bug"), row("A-4", S42, "Blocked", None, "", category="")]
         lines = self.answer(kept(*rows))["groups"][0]["rows"]
-        self.assertEqual([(one["tone"], one["points"], one["high"]) for one in lines],
-                         [("prog", "8 pts", True), ("rev", "1 pt", True), ("todo", "2.5 pts", False), ("", "", False)])
+        self.assertEqual([(one["tone"], one["points"], one["priority"], one["ptone"]) for one in lines],
+                         [("prog", "8 pts", "⇈ Highest", "highest"), ("rev", "1 pt", "↑ High", "high"),
+                          ("todo", "2.5 pts", "↓ Low", ""), ("", "", "", "")])
         self.assertEqual([one["hover"] for one in lines], ["A-100: Payouts · Story", "Story", "Bug", "Story"])
         self.assertEqual(lines[0]["url"], "https://acme.atlassian.net/browse/A-1")
+
+    def test_a_status_s_tone_goes_by_jiras_category_so_any_team_s_names_work(self):
+        """Mockup C (mockups/ticket-colors): To Do grey, started blue, a started name with "review" purple and one
+        with "block" red, Done green whatever its name; a status with no category has no tone (muted)."""
+        found = {(status, category): view.tone(row("A-1", status=status, category=category))
+                 for status, category in (("To Do", "new"), ("Open", "new"), ("In Progress", "indeterminate"),
+                                          ("Verified on Dev", "indeterminate"), ("In Review", "indeterminate"),
+                                          ("Code review", "indeterminate"), ("Blocked", "indeterminate"),
+                                          ("Closed", "done"), ("Verified", "done"), ("Done", "done"),
+                                          ("Review closed", "done"), ("Unblocked later", "new"), ("Odd", ""))}
+        self.assertEqual(found, {("To Do", "new"): "todo", ("Open", "new"): "todo",
+                                 ("In Progress", "indeterminate"): "prog", ("Verified on Dev", "indeterminate"): "prog",
+                                 ("In Review", "indeterminate"): "rev", ("Code review", "indeterminate"): "rev",
+                                 ("Blocked", "indeterminate"): "block", ("Closed", "done"): "done",
+                                 ("Verified", "done"): "done", ("Done", "done"): "done",
+                                 ("Review closed", "done"): "done", ("Unblocked later", "new"): "todo",
+                                 ("Odd", ""): ""}, "a name's word counts only while the work is started")
+
+    def test_a_done_ticket_of_any_name_is_drawn_green(self):
+        found = self.answer(kept(row("A-1", S42, "Closed", category="done"),
+                                 row("A-2", S42, "Verified", category="done")))
+        self.assertEqual([one["tone"] for group in found["groups"] for one in group["rows"]], ["done", "done"])
+
+    def test_each_priority_as_jira_shows_it_with_its_arrow_and_tone(self):
+        self.assertEqual([view.priority(name) for name in ("Highest", "High", "Medium", "Low", "Lowest", "P1", "")],
+                         [{"priority": "⇈ Highest", "ptone": "highest"}, {"priority": "↑ High", "ptone": "high"},
+                          {"priority": "= Medium", "ptone": "medium"}, {"priority": "↓ Low", "ptone": ""},
+                          {"priority": "⇊ Lowest", "ptone": ""}, {"priority": "P1", "ptone": ""},
+                          {"priority": "", "ptone": ""}])
+        self.assertEqual(view.priority("high"), {"priority": "↑ high", "ptone": "high"}, "Jira's name kept as it is")
 
     def test_the_line_under_the_title(self):
         self.assertEqual(self.answer(kept(row("A-1")))["note"], "from Jira at 12:41")

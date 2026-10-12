@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets colours each status by its kind and each priority by Jira's arrow
+- **Changed** My tickets puts a dot before each status, both in the colour of its kind. To do is grey, started blue,
+  in review purple, blocked red and done green.
+- **Changed** The colour follows Jira's own kind of status, so your team's names work too. A done ticket, such as
+  "Closed" or "Verified", is green, and its title turns grey.
+- **Changed** Each priority shows Jira's arrow: "⇈ Highest" in red, "↑ High" in amber, "= Medium" plain, "↓ Low"
+  and "⇊ Lowest" in grey.
+- **Changed** A ticket of someone else's stays grey. The phone shows the same as before.
+
 ## v1.167.5 · 2026-10-13
 
 ### A criterion named by a word on a My PRs card keeps its word whole

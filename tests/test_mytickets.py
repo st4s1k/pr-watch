@@ -116,12 +116,12 @@ class MyTickets(unittest.TestCase):
                          "your PR first, then Jira's rank; In Review in no active sprint: Started; the others folded")
         first = "document.querySelector('.tkrow[data-key=\"API-7\"]')"
         self.assertEqual(page.js(f"(r => [...r.children].map(c => c.textContent.trim()))({first})"),
-                         ["API-7", "Retry the payment call", "In Progress", "3 pts", "High", "PR #199 · on My PRs"])
+                         ["API-7", "Retry the payment call", "In Progress", "3 pts", "↑ High", "PR #199 · on My PRs"])
         self.assertEqual(page.js(f"(r => [r.querySelector('.otitle').title, r.querySelector('.otitle').href,"
                                  f" r.querySelector('.tst').className, r.querySelector('.tm.high').textContent,"
                                  f" r.querySelector('.why a').getAttribute('href')])({first})"),
                          ["API-1: Payouts · Story", f"http://127.0.0.1:{self.jira.server_address[1]}/browse/API-7",
-                          "tst prog", "High", "#my-prs/api/199"])
+                          "tst prog", "↑ High", "#my-prs/api/199"])
         for at in range(2):
             page.js(f"document.querySelectorAll('.tgroup.fold')[{at}].click()")
         self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10", "API-9", "API-6"],

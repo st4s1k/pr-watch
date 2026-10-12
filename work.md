@@ -55,6 +55,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    have the blank line above and under the bar.
    Confirmed: the maintainer, 2026-10-12: "yes" (to: the bar unbroken, the word marks now, a blank line around it).
 
+4. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
+   The maintainer, 2026-10-12, on the In flight card reading "Nothing builds or ships now. Last release v1.154.2 ·
+   13:25": "would be nice to know why". At 13:25 the build runner restarted, queued an item and waited for the ship
+   lock to push that queue change (runner/ts/push.ts pushQueueChange → hold()), while the bug runner held the lock to
+   release v1.154.3 (release.sh's screenshots, 3 min and more). queue.log said nothing for the wait, and BUILD_LANE in
+   devboard/hooks/lanes.ts shows "Nothing builds or ships now." whenever its own flight is empty. Expected: the lock
+   keeps who holds it and for what beside its pid ("bug runner: release v1.154.3"; a doctor's, a queue change);
+   hold() says once in queue.log what it waits for ("waits for the bug runner's release v1.154.3, then pushes the
+   queue change") and nothing more until it gets the lock. The build lane's card shows the runner's latest wait in
+   place of "Nothing builds or ships now.": that lock wait, paused by you, the usage gate (with when it looks again,
+   as the bug lane's card does), the health check red, or stopped and why. "Nothing builds or ships now." stays only
+   when the runner has nothing to do. The bug lane's card shows its lock waits the same way.
+   Tests: hold() says the holder and its step once, not again while it waits; the card's line for each wait; no wait
+   gives today's line.
+   Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

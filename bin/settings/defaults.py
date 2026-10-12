@@ -8,6 +8,7 @@ from typing import Any, Dict
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.installed import APP  # noqa: E402
+from settings.rules import DEFAULT_LEVEL  # noqa: E402
 
 DEFAULTS: Dict[str, Any] = {
     "title": "PR watch",
@@ -32,7 +33,7 @@ DEFAULTS: Dict[str, Any] = {
     "auto_review": {},
     "errors": {},
     "repos": [],
-    "review_level": "full",                             # what a review may do: EVERYONE_LEVELS; rules: LEVELS
+    "review_level": DEFAULT_LEVEL,                      # what a review may do: EVERYONE_LEVELS; rules: LEVELS
     "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
     "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflictpass.py)
     "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)

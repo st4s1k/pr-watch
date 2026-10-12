@@ -22,12 +22,14 @@ from settings import api as settings_api  # noqa: E402
 GROUPS = {"java": ["dora", "ana"], "dotnet": ["dora", "dan"], "mobile": ["bo", "bea"]}
 
 
-def config(rules=(), groups=None, repos=("api", "auth", "platform"), off=(), enabled=True, **more):
-    """An expanded config: repos acme/<name>, `off` their Auto review off, Automatic review `enabled`."""
+def config(rules=(), groups=None, repos=("api", "auth", "platform"), off=(), enabled=True, review_level="full", **more):
+    """An expanded config: repos acme/<name>, `off` their Auto review off, Automatic review `enabled`, Settings ›
+    Reviews at `review_level` (Full review, as these cases were written; None: never set, its default)."""
+    level = {} if review_level is None else {"review_level": review_level}
     return prwatch.expand(dict({"me": "me", "github_host": "github.com", "auto_review": {"enabled": enabled},
                                 "repos": [dict({"repo": f"acme/{name}"}, **({"auto_review": False} if name in off else {}))
                                           for name in repos],
-                                "groups": GROUPS if groups is None else groups, "rules": list(rules)}, **more))
+                                "groups": GROUPS if groups is None else groups, "rules": list(rules)}, **level, **more))
 
 
 def repo(cfg, name):

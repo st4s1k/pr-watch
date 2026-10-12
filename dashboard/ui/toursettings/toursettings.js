@@ -36,7 +36,7 @@ const tourSettingsChapter = (() => {
       [field("investigate_checks"), "Investigate failing checks.", "A failing check gets a short pass: what failed, why, and a suggested fix."],
       [field("auto_rebase.on"), "Auto-rebase my PRs.", "Your PRs that fall behind main are rebased and pushed at each check."],
       [field("auto_review.mine.on"), "Auto-review my PRs.", "Your own PRs get a private review by themselves after each push."],
-      [field("review_level"), "What reviews may do.", "Full review, Comments only, or Not reviewed, for every PR. Rules change it per repo."],
+      [field("review_level"), "What reviews may do.", "Comments only by default. Full review may approve. Rules set it per repo or person."],
       [field("auto_review.max_lines"), "Auto review up to.", "A PR with more lines only notifies you. Empty: no limit."],
       [field("auto_review.max_per_day"), "Auto reviews per day.", "After this many in a day, events only notify you. Empty: no limit."],
       [field("auto_review.quiet_minutes"), "Wait while author answers.", "A review waits while the author works through your comments, so it runs once."],

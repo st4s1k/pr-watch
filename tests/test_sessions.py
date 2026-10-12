@@ -877,7 +877,8 @@ class ReviewLevels(unittest.TestCase):
                          {"review_level": "web", "auto_approve": "global", "suggest_conflicts": "global",
                           "investigate_checks": "global", "auto_review": "global"},
                          "a repo's own key is its repo layer")
-        self.assertEqual(settings({}, web, "james")["review_level"], "full", "a config without the keys: as before")
+        self.assertEqual(settings({}, web, "james")["review_level"], "comments",
+                         "a config without the keys: Comments only, the default")
 
     def comments_only_pass(self):
         """A Comments-only pass started; returns its lock's path on GitHub, once the loop has pushed it."""

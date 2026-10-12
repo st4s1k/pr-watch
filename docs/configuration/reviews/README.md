@@ -22,9 +22,10 @@ Key `auto_review.enabled`, default `true`.
 
 ### Auto approve when nothing is outstanding
 
-Off (manual approve): you stay the one who signs off. A review that finds nothing says "ready for approval", and
-the card waits under Ready for your approval with **Approve**, which approves only the head that was reviewed. On
-(auto approve): the review approves by itself.
+Only for PRs that get Full review: by default reviews leave comments only. Off (manual approve): you stay the
+one who signs off. A review that finds nothing says "ready for approval", and the card waits under Ready for your
+approval with **Approve**, which approves only the head that was reviewed. On (auto approve): the review approves by
+itself.
 
 Key `auto_approve`, default `false`.
 
@@ -73,12 +74,13 @@ Key `auto_review.mine.on`, default `true`.
 
 ### What a review may do
 
-For PRs you may not approve, or do not want reviewed. **Full review**: comments, the short lock while it reviews,
-and its verdict. **Comments only**: the review holds the merge while it runs (its lock), then leaves only
-comments: never an approval or a change request. **Not reviewed**: no review and no Your turn card; the PR shows folded under Not reviewed.
-The list's Default says which: "Default (Full review)".
+An approval is your choice: by default a review leaves comments only. **Comments only** (the default): the
+review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request.
+**Full review**: comments, the short lock while it reviews, and its verdict; choose it here, or in a rule for a repo
+or a person. **Not reviewed**: no review and no Your turn card; the PR shows folded under Not reviewed.
+The list's Default says which: "Default (Comments only)".
 
-Key `review_level`, default `full` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
+Key `review_level`, default `comments` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
 Only when you ask (`ask`) is the Automatic review switch off here; a rule may answer it too.
 
 ### Auto review up to (lines)

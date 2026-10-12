@@ -47,7 +47,7 @@ const ruleBuiltin = (() => {
     const field = key => document.getElementById(FIELDS[key]);
     const on = key => field(key) ? field(key).checked : !!fallback(key);
     return {auto: field("auto") ? field("auto").checked : fallback("auto_review.enabled") !== false,
-      review_level: (field("review_level") && field("review_level").value) || fallback("review_level") || "full",
+      review_level: (field("review_level") && field("review_level").value) || fallback("review_level") || "comments",
       auto_approve: on("auto_approve"), suggest_conflicts: on("suggest_conflicts"), investigate_checks: on("investigate_checks"),
       repos: lines().map(line => {
         const box = line.querySelector('[data-r="auto_review"]');
@@ -66,7 +66,7 @@ const ruleBuiltin = (() => {
   }
 
   // a pick on a built-in word: its switch or field takes it. Everyone's answer: Only when you ask turns Automatic
-  // review off (and a review may do a Full review, as Not reviewed stays Not reviewed with the switch off); another
+  // review off (and a review may do Comments only, as Not reviewed stays Not reviewed with the switch off); another
   // turns it on and is what a review may do
   function pick(word, lines) {
     const bound = word.dataset.b, value = word.value;
@@ -75,7 +75,7 @@ const ruleBuiltin = (() => {
       set(line && line.querySelector('[data-r="auto_review"]'), value === "on");
     } else if (bound === "level") {
       const level = document.getElementById(FIELDS.review_level);
-      if (value !== ASK || level && level.value === "none") set(level, value === ASK ? "full" : value);
+      if (value !== ASK || level && level.value === "none") set(level, value === ASK ? "comments" : value);
       set(document.getElementById(FIELDS.auto), value !== ASK);
     } else set(document.getElementById(FIELDS[bound]), value === "on");
   }

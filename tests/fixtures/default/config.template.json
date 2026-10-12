@@ -16,6 +16,7 @@
   "tickets_dir": "{{sandbox}}/tickets",
   "reference_repos": [],
   "approval_skip_checks": [],
+  "review_level": "full",
   "repos": [
     {"repo": "acme/api", "name": "api"},
     {"repo": "acme/web", "name": "web"}

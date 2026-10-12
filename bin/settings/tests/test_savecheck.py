@@ -42,7 +42,7 @@ class Save(unittest.TestCase):
         errors, clean = self.check()
         self.assertEqual(errors, {})
         self.assertEqual((clean["check_interval"], clean["review_level"], clean["auto_push"]),
-                         (60, "full", {"on": True}))
+                         (60, "comments", {"on": True}), "Comments only: an approval needs a rule someone wrote")
         self.assertEqual(clean["working_hours"], {"on": False, "from": "08:00", "to": "19:00"})
         self.assertEqual(clean["errors"], {"still_failing_minutes": 30}, "its default from the host's settings point")
         self.assertEqual(clean["auto_review"], {"enabled": True}, "automatic review's settings: the part's")

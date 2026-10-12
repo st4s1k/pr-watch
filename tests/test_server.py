@@ -254,7 +254,7 @@ class Dashboard(unittest.TestCase):
         _, saved = self.api.call("/api/config")
         self.assertEqual(saved["rowRules"]["group_empty"], {"rule": "group {}: add at least one login"},
                          "each row's rule comes with the config, as each field's does: the page checks a row as you type")
-        self.assertEqual((saved["defaults"]["review_level"], saved["defaults"]["auto_approve"]), ("full", False))
+        self.assertEqual((saved["defaults"]["review_level"], saved["defaults"]["auto_approve"]), ("comments", False))
         self.assertEqual([value for value, _ in saved["rules"]["review_level"]["choices"]], ["full", "comments", "none"])
         self.assertEqual([value for value, _ in saved["rules"]["auto_review.when_busy"]["choices"]],
                          ["ask", "pause", "add", "wait"], "a PR sent to the front of a full queue: Settings → Reviews")

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Reviews leave comments only by default
+- **Changed** Reviews now leave comments only by default. To let PR Watch approve, add a rule for a repo or a person
+  with Full review, or set the last rule to Full review.
+- **Changed** If you ever saved Settings, your config still says Full review and keeps approving. To stop that, set
+  the last rule in Settings → Rules to Comments only.
+- **Changed** On the last rule, Only when you ask after Not reviewed now sets Comments only, not Full review.
+- **Changed** Setup, Settings → Reviews, the tour and the team presets' notes say Comments only is the default.
+  `config.example.json` now has `"review_level": "comments"`.
+
 ## v1.160.0 · 2026-10-12
 
 ### A click on a green or blue main dot opens its checks

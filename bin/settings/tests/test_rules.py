@@ -17,16 +17,19 @@ from kit import Kit  # noqa: E402
 GROUPS = {"java": ["dora", "ana"], "dotnet": ["dora", "dan"], "mobile": ["bo", "bea"]}
 
 
-def config(rules=(), groups=None, repos=("api", "auth", "platform"), off=(), enabled=True, **more):
-    """An expanded config: repos acme/<name>, `off` their Auto review off, Automatic review `enabled`. Filled in on the
-    test kit with no feature plugged in: the rules need no feature's block."""
+def config(rules=(), groups=None, repos=("api", "auth", "platform"), off=(), enabled=True, review_level="full", **more):
+    """An expanded config: repos acme/<name>, `off` their Auto review off, Automatic review `enabled`, Settings ›
+    Reviews at `review_level` (Full review, as these cases were written; None: never set, its default). Filled in on
+    the test kit with no feature plugged in: the rules need no feature's block."""
+    level = {} if review_level is None else {"review_level": review_level}
     kit = Kit()
     try:
         return api.expand(kit, dict({"me": "me", "github_host": "github.com", "auto_review": {"enabled": enabled},
                                      "repos": [dict({"repo": f"acme/{name}"},
                                                     **({"auto_review": False} if name in off else {}))
                                                for name in repos],
-                                     "groups": GROUPS if groups is None else groups, "rules": list(rules)}, **more))
+                                     "groups": GROUPS if groups is None else groups, "rules": list(rules)},
+                                    **level, **more))
     finally:
         kit.close()
 

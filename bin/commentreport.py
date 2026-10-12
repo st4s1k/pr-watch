@@ -3,15 +3,20 @@
 about the comment asks:
 
     commentreport.py <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why, one line>" [--reply "<the reply>"]
+                     [--folder <path> | --diff <file>|-]
     pr-watch-ctl.sh comment …                    the same, as the messages pr-watch sends to your session say it
 
-fixed: changed in your checkout and staged, not committed or pushed yet; your call: only your user can decide it, say
-why; not changed: say why. --reply (optional): your reply to the teammate, shown under the comment until a reply of
-yours is on GitHub: your user's Post on the My PRs card posts it there, or, for a fix with the PR's Auto-push on, your
-session once its push is seen (bin/postreplies.py). The word shows under the comment on its card, and "your call" needs
-your user's call (bin/needsyou.py: the card, Needs you, the menu bar, one notification). A fix goes to the review as
-"fixed locally" (bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads your local
-work again: your session is told to push it with the findings' fixes once everything is settled (bin/pushready.py). Run
+fixed: changed in your checkout and staged, not committed or pushed yet, in the folder --folder names, or the diff
+--diff sends (a file, "-": stdin), or with neither the folder the command runs in: checked now as a finding's reply's
+is (bin/fixplace.py), and refused at once when it cannot hold the fix: "Say where the fix is: --folder <your worktree>
+or --diff <file>"; your call: only your user can decide it, say why; not changed: say why. --reply (optional): your
+reply to the teammate, shown under the comment until a reply of yours is on GitHub: your user's Post on the My PRs
+card posts it there, or, for a fix with the PR's Auto-push on, your session once its push is seen
+(bin/postreplies.py). The word shows under the comment on its card, and "your call" needs your user's call
+(bin/needsyou.py: the card, Needs you, the menu bar, one notification). A fix goes to the review as "fixed locally"
+with that folder or diff (bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads
+that local work again (bin/localreview.py): your session is told to push it with the findings' fixes once everything
+is settled (bin/pushready.py). Run
 in a window pr-watch started (a review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or
 a word it does not know, and for a session while one Auto-fix started has the PR (bin/takeover.py: it is taken).
 """
@@ -24,6 +29,8 @@ sys.path.insert(0, HERE)
 import caller  # noqa: E402
 import cardread  # noqa: E402
 import devtell  # noqa: E402
+import fixplace  # noqa: E402
+import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
@@ -41,15 +48,27 @@ DRAFT = {False: "; your reply waits there for your user's Post",   # True: a fix
          True: "; pr-watch tells you to post your reply once your push is seen"}
 
 
-def pr_head(config, repo_name, number):
-    """The PR's head as the last check read it (bin/cardread.py): the fix is staged on it; None when not read."""
+def card_pr(config, repo_name, number):
+    """The PR as the last check read it (bin/cardread.py): {"head" (the fix is staged on it), "branch", …}; {} when
+    not read."""
     mine = (cardread.load(config)["repos"].get(repo_name) or {}).get("mine") or []
-    return next((pr.get("head") for pr in mine if pr.get("number") == int(number)), None)
+    return next((pr for pr in mine if pr.get("number") == int(number)), {})
 
 
-def report(config, repo_name, number, name, state, why, reply="", now=None, session=None):
-    """Keeps your session's word on one comment; a fix told to the review, a call announced: (exit code, what to
-    print). session: the id of the Claude session that ran the command, None from a terminal."""
+def fix_place(config, repo_name, head, review, branch, diff, folder, here):
+    """(the folder kept with a fix, "" for none; why it is refused, "" when it is not): fixplace.fixed() against the
+    head the fix is staged on, the head reviewed or a newer one; nothing to check while that head is not known."""
+    called = localreview.REVIEWED if head == review.get("head") else "the PR's head"
+    return fixplace.fixed(config, repo_name, {"head": head, "branch": branch}, diff, folder, here, called) \
+        if head else ("", "")
+
+
+def report(config, repo_name, number, name, state, why, reply="", now=None, session=None, diff=None, folder=None,
+           here=None):
+    """Keeps your session's word on one comment; a fix told to the review, with where it is, a call announced: (exit
+    code, what to print). session: the id of the Claude session that ran the command, None from a terminal; diff:
+    the diff it sent (None: none); folder: its --folder (None: none); here: the folder it runs in (None: run from
+    code)."""
     state_dir, now = config["state_dir"], now or prwatch.clock()
     taken = session and takeover.refusal(config, repo_name, number, session)
     if taken:
@@ -58,17 +77,25 @@ def report(config, repo_name, number, name, state, why, reply="", now=None, sess
         return 1, f"say {', '.join(repr(one) for one in teamcomments.STATES)}, not {state!r}"
     if not why.strip():
         return 1, "say why, in one line"
+    if fixplace.empty(diff):
+        return 1, fixplace.EMPTY
     key = thread.key_of(repo_name, number)
     record = teamcomments.found(state_dir).get(key)
     found = teamcomments.named(record, name)
     if not found:
         return 1, f"{repo_name} #{number}: no teammate's comment {name}; its comments: " \
             f"{teamcomments.labels(record) or 'none'}"
-    label, review, who = teamcomments.label(found), selfreview.read(config, repo_name, number), \
+    label, review, who = teamcomments.label(found), selfreview.read(config, repo_name, number) or {}, \
         devtell.who(config, repo_name, number)
+    pr = card_pr(config, repo_name, number)
+    head = pr.get("head") or review.get("head")
+    kept, refused = fix_place(config, repo_name, head, review, pr.get("branch") or review.get("branch"), diff, folder,
+                              here) if state == teamcomments.FIXED else ("", "")
+    if refused:
+        return 1, f"{repo_name} #{number}: nothing sent: {refused}"
     teamcomments.say(state_dir, key, found["id"], state, " ".join(why.split()), reply.strip(),
-                     now.strftime(prwatch.STAMP), head=pr_head(config, repo_name, number) or (review or {}).get("head"),
-                     seen=teamcomments.newest(found))
+                     now.strftime(prwatch.STAMP), head=head, seen=teamcomments.newest(found), folder=kept,
+                     diff=diff if state == teamcomments.FIXED else None)
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {who} on {found.get('by')}'s comment {label}: {state}: "
                                   f"{prwatch.one_line(why, 160)}")
     if state == teamcomments.FIXED:                   # the review reads it before your session pushes it
@@ -79,24 +106,19 @@ def report(config, repo_name, number, name, state, why, reply="", now=None, sess
     return 0, SAID[state].format(label=label) + (DRAFT[after_push] if reply.strip() else "")
 
 
-def split_reply(args):
-    """(the arguments without "--reply <text>", that text: "" without one, None when it is not given)."""
-    if "--reply" not in args:
-        return args, ""
-    at = args.index("--reply")
-    return args[:at] + args[at + 2:], (args[at + 1:at + 2] or [None])[0]
-
-
 def main():
-    args, reply = split_reply(sys.argv[1:])
-    if len(args) != 5 or not args[1].isdigit() or reply is None:
+    args, reply = fixplace.split_option(sys.argv[1:], "--reply")
+    parsed = fixplace.split(args)                       # one place for the fix: a diff or a folder
+    if not parsed or len(parsed[0]) != 5 or not parsed[0][1].isdigit() or reply == "":
         sys.exit(__doc__)
     if os.environ.get("PR_WATCH_BACKGROUND"):
         sys.exit("pr-watch: the word on a teammate's comment is the session's on the PR's branch, not the review's")
+    args, diff_file, folder = parsed
+    diff = fixplace.diff_named(diff_file)
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
-    code, said = report(config, repo["name"], int(args[1]), args[2], args[3], args[4], reply,
-                        session=(caller.who() or {}).get("session"))
+    code, said = report(config, repo["name"], int(args[1]), args[2], args[3], args[4], reply or "",
+                        session=(caller.who() or {}).get("session"), diff=diff, folder=folder, here=os.getcwd())
     print(said)
     told = code == 0 and args[3] == teamcomments.FIXED
     if told and thread.claim(config["state_dir"], repo["name"], int(args[1]), prwatch.clock()):

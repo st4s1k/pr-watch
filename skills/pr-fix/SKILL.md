@@ -109,7 +109,7 @@ Nothing else is written anywhere.
 | Part | You read | You write | How |
 |---|---|---|---|
 | The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, naming the folder of the fix | `$CTL reply $REPO $PR <id> "<text>" --folder "$PWD"`, in the PR's worktree |
-| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft; nothing posted or resolved before the push | `$CTL comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>"` |
+| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `$CTL comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree |
 | After the push | which comments the push fixed (PR Watch says) | the drafted replies go up; fixed threads resolved, the others kept open with a reply saying why | `$CTL post-replies $REPO $PR`, then `"$PRW/bin/watch-prs.py" threads $REPO $PR` and `resolve $REPO <thread id>` |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). A flaky check is PR Watch's: it runs it again | `$CTL ack $REPO $PR check:<name>`, `$CTL not-mine $REPO $PR "<why>" check:<name>`, or `$CTL reply $REPO $PR check:<name> "noted, no change: <why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
@@ -139,8 +139,9 @@ Nothing else is written anywhere.
 - **A command off your list is refused, not asked.** Nobody is there to approve it. Report it, then find another
   way; never retry it in another spelling.
 - **A test that passes before the fix proves nothing.** Break the fix once and see the test fail.
-- **The review reads only the fix your reply names.** A reply that says fixed, run outside the PR's worktree with no
-  `--folder`, is refused: "Say where the fix is". Why: PR Watch guessed where a fix was, and six times it missed.
+- **The review reads only the fix your reply names.** A reply that says fixed, or a comment's word fixed, run outside
+  the PR's worktree with no `--folder`, is refused: "Say where the fix is". Why: PR Watch guessed where a fix was,
+  and six times it missed; a comment's fix named no place, and the review could not read it.
 - **The folder you started in is your first PR's.** A message about another PR names that PR's worktree: work there,
   or you read and change the wrong branch. Why: a session told about three more PRs of its story kept reading the
   first one, the only one it had a folder of.

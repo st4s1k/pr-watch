@@ -10,11 +10,13 @@ comment goes to the session on the PR's ticket once one can take it (`bin/teamca
 the id of the comment that opened the thread).
 
 Each comment then takes a finding's settle flow. The session says what it did with one command per comment,
-`pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"]`
-(`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green; "fixed, pushed 4a1b2c3"
-once the push Auto-push asked for carried it, "· replied" once its reply is up), "your call" (amber: the card needs your
-call, `bin/needsyou.py`), "not changed", each with why. A fix goes to the review as "fixed locally", so it reads the
-local work again; Auto-push waits for every open comment as for every finding (`bin/pushready.py`). The reply the
+`pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"] [--folder <path>
+| --diff <file>|-]` (`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green;
+"fixed, pushed 4a1b2c3" once the push Auto-push asked for carried it, "· replied" once its reply is up), "your call"
+(amber: the card needs your call, `bin/needsyou.py`), "not changed", each with why. A fix names where it is, as a
+finding's reply does (`bin/fixplace.py`): its folder, its diff, or with neither the folder the command runs in, refused
+at once when that cannot hold the fix. It goes to the review as "fixed locally" with that place, so the review reads
+that local work again; Auto-push waits for every open comment as for every finding (`bin/pushready.py`). The reply the
 session drafted (`--reply` is optional) shows under the comment with Post (for a fix, once it is pushed) until a reply
 of yours is in the thread on GitHub: one click posts it there in your name, once. Each post reads the thread on GitHub
 again first (`fresh.py`): the check's read may be minutes old, and nothing goes when a reply of yours came after the

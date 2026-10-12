@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A teammate's comment your session fixed says where the fix is
+- **Fixed** The review now reads a fix your session made for a teammate's comment. Before, `comment … fixed` named
+  no place, so a round with only a comment fixed was never read. The review asked where the fix was, and your
+  session had no reply to answer with.
+- **Changed** `pr-watch-ctl.sh comment … fixed` names the fix as a finding's reply does. It takes
+  `--folder <path>` or `--diff <file>`, and with neither it names the folder it runs in.
+- **Changed** A folder that cannot hold the fix is refused at once, and nothing is kept. Your session sees "Say where
+  the fix is: --folder <your worktree> or --diff <file>".
+
 ## v1.160.4 · 2026-10-12
 
 ### With no dev session, PR Watch's own session fixes and pushes, part 3: it runs only a list of commands fixed at its start

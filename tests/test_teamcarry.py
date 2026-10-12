@@ -86,6 +86,8 @@ class TeamCarry(unittest.TestCase):
         self.assertIn("a teammate's comment on the PR, not one of the review's findings", text)
         self.assertIn("comment api 199 <c-id> fixed|\"your call\"|\"not changed\" \"<why, one line>\" [--reply", text,
                       "the one command that says what it did with each comment, its reply optional")
+        self.assertIn("fixed: changed and staged; say where it is with --folder <your worktree> or --diff <file>", text,
+                      "a fix names its place, as a finding's reply does")
         self.assertIn("Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it "
                       "fixed", text, "Auto-push is on by default")
         self.assertIn("After the push, reply to each comment that has no reply of yours on GitHub yet", text)

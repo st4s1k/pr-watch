@@ -118,25 +118,6 @@ def refusal(repo_name, number, review, said, record, sender, failing=()):
             + (f"; failing checks: {', '.join(failing) or 'none'}" if checks else ""))
 
 
-def split_option(args, name):
-    """(the arguments without "<name> <value>", that value: None without one, "" when it is not given)."""
-    if name not in args:
-        return args, None
-    at = args.index(name)
-    return args[:at] + args[at + 2:], (args[at + 1:at + 2] or [""])[0]
-
-
-def read_diff(path):
-    """The diff in `path` ("-": stdin), or None when it does not read."""
-    try:
-        if path == "-":                                  # bytes: a diff of a file in another encoding still reads
-            return sys.stdin.buffer.read().decode("utf-8", "replace")
-        with open(path, encoding="utf-8", errors="replace") as source:
-            return source.read()
-    except OSError:
-        return None
-
-
 def checks_only(said, failing=()):
     """True when `said` names only checks: it needs no private review, and nothing goes to the review, so no run is
     started for it."""
@@ -170,8 +151,8 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
         return 1, refusal(repo_name, number, review, said, record, sender, failing)
     if not text.strip():
         return 1, "say something: the text is empty"
-    if diff is not None and not diff.strip():
-        return 1, "the diff is empty: stage the change first, or leave --diff out"
+    if fixplace.empty(diff):
+        return 1, fixplace.EMPTY
     to = thread.YOU if sender == thread.REVIEW else thread.REVIEW
     asker = thread.asker(thread.of(config["state_dir"], repo_name, number), ids) if sender == thread.REVIEW else None
     who = "review" if sender == thread.REVIEW else named(config, repo_name, number, session)
@@ -194,14 +175,11 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
 
 
 def main():
-    args, diff_file = split_option(sys.argv[1:], "--diff")
-    args, folder = split_option(args, "--folder")
-    if len(args) != 4 or not args[1].isdigit() or "" in (diff_file, folder) or None not in (diff_file, folder):
-        sys.exit(__doc__)                                 # one place for the fix: a diff or a folder
-    diff = None if diff_file is None else read_diff(diff_file)
-    if diff_file is not None and diff is None:
-        print(f"the diff does not read: {diff_file}")
-        sys.exit(1)
+    parsed = fixplace.split(sys.argv[1:])               # one place for the fix: a diff or a folder
+    if not parsed or len(parsed[0]) != 4 or not parsed[0][1].isdigit():
+        sys.exit(__doc__)
+    args, diff_file, folder = parsed
+    diff = fixplace.diff_named(diff_file)
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
     sender = thread.REVIEW if os.environ.get("PR_WATCH_BACKGROUND") else thread.YOU

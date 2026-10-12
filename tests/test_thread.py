@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(REPO, "dashboard"))
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import devtell  # noqa: E402
+import fixplace  # noqa: E402
 import minethread  # noqa: E402
 import replytext  # noqa: E402
 import selfreview  # noqa: E402
@@ -200,15 +201,19 @@ class Threads(unittest.TestCase):
         path = os.path.join(self.tmp, "f1.diff")
         with open(path, "w") as out:
             out.write(DIFF + "\n")
-        self.assertEqual(threadreply.split_option(["api", "199", "f1", "fixed", "--diff", path], "--diff"),
+        self.assertEqual(fixplace.split_option(["api", "199", "f1", "fixed", "--diff", path], "--diff"),
                          (["api", "199", "f1", "fixed"], path))
-        self.assertEqual(threadreply.split_option(["api", "199", "f1", "fixed"], "--diff"),
+        self.assertEqual(fixplace.split_option(["api", "199", "f1", "fixed"], "--diff"),
                          (["api", "199", "f1", "fixed"], None))
-        self.assertEqual(threadreply.split_option(["api", "199", "f1", "fixed", "--diff"], "--diff")[1], "",
+        self.assertEqual(fixplace.split_option(["api", "199", "f1", "fixed", "--diff"], "--diff")[1], "",
                          "named with no file")
-        self.assertIsNone(threadreply.read_diff(os.path.join(self.tmp, "gone.diff")))
+        self.assertEqual(fixplace.split(["api", "199", "f1", "fixed", "--folder", self.tmp]),
+                         (["api", "199", "f1", "fixed"], None, self.tmp))
+        self.assertIsNone(fixplace.split(["api", "199", "f1", "fixed", "--diff", path, "--folder", self.tmp]),
+                          "a fix has one place")
+        self.assertIsNone(fixplace.read_diff(os.path.join(self.tmp, "gone.diff")))
         with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(DIFF.encode() + b"\n+caf\xe9"))):
-            self.assertEqual(threadreply.read_diff("-"), DIFF + "\n+caf\ufffd", "a byte no UTF-8 has still reads")
+            self.assertEqual(fixplace.read_diff("-"), DIFF + "\n+caf\ufffd", "a byte no UTF-8 has still reads")
         self.assertEqual(self.main("api", "199", "f1", "fixed locally", "--diff", path)[0], 0)
         log = thread.of(self.config["state_dir"], "api", 199)["log"]
         self.assertEqual((log[0]["text"], log[0]["diff"]), ("fixed locally", DIFF), "kept beside the text")

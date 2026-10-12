@@ -4,7 +4,8 @@ a finding's news does; bin/threadcarry.py then carries it to the session on the 
 Each comment is told once, once a session can take it (until then it waits, also for one you open later; with nobody
 on the ticket for 10 min, Auto-fix starts one for it: bin/takeover.py); Auto-fix off tells nothing, and turned on later
 tells what is still open. A comment your session said fixed goes to the review as "fixed locally" (ask_review()),
-once per head the review is at."""
+once per head the review is at, with the folder or the diff its word named: the review reads only that
+(bin/localreview.py)."""
 import os
 import sys
 
@@ -23,14 +24,16 @@ READ_IT = ("fixed locally {label}, {by}'s comment on GitHub at {place} (not one 
 
 def ask_review(config, repo_name, number, now):
     """Each comment your session said fixed on the head the PR's private review is at, the review not asked yet at
-    that head: told to the review as "fixed locally", so it reads the local work before your session pushes it (a word
-    said while the review was behind waits for it to reach that head). Returns how many."""
+    that head: told to the review as "fixed locally", with the folder or the diff its word named, so it reads that
+    local work before your session pushes it (a word said while the review was behind waits for it to reach that
+    head). Returns how many."""
     review, key = selfreview.read(config, repo_name, number) or {}, thread.key_of(repo_name, number)
     asks = teamcomments.unasked(config["state_dir"], repo_name, number, review.get("head")) if review else []
     for found, word in asks:
         thread.say(config["state_dir"], repo_name, number, thread.YOU, thread.REVIEW, [], READ_IT.format(
             label=teamcomments.label(found), by=found.get("by"), place=teamcomments.place(found),
-            why=word.get("why") or "fixed"), now, who=devtell.who(config, repo_name, number))
+            why=word.get("why") or "fixed"), now, who=devtell.who(config, repo_name, number),
+            diff=word.get("diff") or "", folder=word.get("folder") or "")
         teamcomments.asked(config["state_dir"], key, found["id"], review["head"])
     return len(asks)
 

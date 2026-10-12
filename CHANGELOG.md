@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review's history search no longer breaks when git tidies PR Watch's clone
+- **Fixed** A review that searches a repo's history (`git log -S`, `git blame`) no longer stops with "is in the
+  commit graph file but not in the object database". git tidied PR Watch's clone in the middle of the search.
+- **Changed** git no longer tidies PR Watch's clones by itself (`gc.auto 0`, `maintenance.auto false` in each).
+  PR Watch tidies a clone when a review starts and nothing else uses that clone.
+- **Changed** If the tidy-up fails, you see a warning in Errors. PR Watch tries again at the repo's next review.
+
 ## v1.156.0 · 2026-10-12
 
 ### My tickets groups subtasks under their story, and Start takes the story

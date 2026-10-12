@@ -1380,6 +1380,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "check error log claim lock came off or something" (a private review ended 28 s after its
   start, nothing said why, and its error spoke of a claim and lock it never had); private reviews of two PRs shared
   one checkout while both windows stayed open.
+- **git never tidies PR Watch's clones by itself; PR Watch tidies one only when nothing uses it.** Each clone PR Watch
+  keeps has `gc.auto 0` and `maintenance.auto false`. When a review starts, PR Watch runs `git gc --auto` in that
+  clone if no review window of the repo is open and no Auto-fix or ticket session, rebase or other check uses it. A
+  finished pass's open window holds it too, because it may still answer your session. Why: a pass's `git log -S`
+  fetched each old file as it read it. One fetch started git's tidy-up, which packed the clone under the search, and
+  the next fetch failed (2026-10-12).
 - **Every session PR Watch starts is kept 4 weeks, live or ended; a rogue one is red with End it.** Each start and
   end of a review pass, private review or recheck, conflict pass and reopened session (also one answering your session) is a line in
   `<state_dir>/sessions.log` (bin/reviews/history.py), with why it ended ("finished: 2 findings", "Stop from the

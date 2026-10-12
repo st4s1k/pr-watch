@@ -31,8 +31,8 @@ def on(config: Dict[str, Any]) -> bool:
 
 @contextlib.contextmanager
 def turn(config: Dict[str, Any], wait: bool) -> Iterator[Optional[TextIO]]:
-    """One rebase run at a time on this Mac (the watcher's, a Rebase now): held, or None when another runs and `wait`
-    is False."""
+    """One rebase run at a time on this Mac (the watcher's, a Rebase now; a clone's tidy-up takes it too, so none
+    starts meanwhile): held, or None when another runs and `wait` is False."""
     folder = os.path.join(config["state_dir"], results.FOLDER)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, ".turn"), "w") as held:

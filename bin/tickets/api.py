@@ -22,7 +22,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
                      failures, family, fields, flow, instructions, keys, left, mysession, own, pick, read, start,
-                     stop, storystart, subtasks, view, who, work as ticketwork)
+                     starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -131,6 +131,12 @@ def _change(host: Host, which: str) -> Callable[[dict, str], tuple]:
         status, said = CHANGES[which](state_dir, request or {}, _repos(host))
         return status, dict(said, **_yours(host, state_dir))
     return handle
+
+
+def working_in(state_dir: str, repo: str) -> list:
+    """The stories whose session (Start) starts or runs in that repo now, in worktrees of PR Watch's clone of it: no
+    tidy-up of the clone meanwhile (bin/clonetidy.py)."""
+    return starts.working_in(state_dir, repo)
 
 
 def extra(state_dir: str, repo: str, folder: str, skill: str) -> str:

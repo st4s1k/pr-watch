@@ -11,7 +11,9 @@ its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_pus
 you (left.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket
 (who.py). Your instructions, Settings › Tickets' list of your own rules and skills (instructions.py), have their own
 addresses; extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in
-my session, a row's menu item, opens your own session on the ticket with the skill picked there (mysession.py)."""
+my session, a row's menu item, opens your own session on the ticket with the skill picked there (mysession.py).
+folder(), start_record(), settle_start() and session_of() are what a start of PR Watch's session takes from it
+(bin/ticketstart.py: the ticket's folder and the story's kept start, starts.py)."""
 from __future__ import annotations
 
 import sys
@@ -21,12 +23,13 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
-                     failures, family, fields, flow, instructions, keys, left, mysession, own, pick, read, start,
-                     starts, stop, storystart, subtasks, view, who, work as ticketwork)
+                     failures, family, fields, flow, instructions, keys, left, mysession, own, pick, plan, read,
+                     start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
 PUSH = ticketwork.PUSH                                 # the step before the push: before_push() first
+PLAN = plan.FILE                                       # its session's plan in the ticket's folder: a start then goes on
 SOURCE = read.SOURCE                                   # its failures' source in the Errors panel
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
@@ -137,6 +140,28 @@ def working_in(state_dir: str, repo: str) -> list:
     """The stories whose session (Start) starts or runs in that repo now, in worktrees of PR Watch's clone of it: no
     tidy-up of the clone meanwhile (bin/clonetidy.py)."""
     return starts.working_in(state_dir, repo)
+
+
+def folder(state_dir: str, key: str) -> str:
+    """The ticket's folder, $WORK of PR Watch's session on it; ValueError for a key that is no Jira key."""
+    return ticketwork.folder(state_dir, key)
+
+
+def start_record(state_dir: str, story: str) -> dict:
+    """The story's start as kept: its "state" ("starting" once Start claimed it, "started", "failed", "ended") and the
+    ticket it works on ("key"); {} with none (starts.py)."""
+    return starts.kept(state_dir).get(story) or {}
+
+
+def settle_start(state_dir: str, story: str, was: dict, value: dict | None) -> bool:
+    """The story's start set to `value` (None: none) while it is still `was`; True when it was, False when it was
+    given up or changed meanwhile."""
+    return starts.settle(state_dir, story, was, value)
+
+
+def session_of(state_dir: str, key: str) -> dict | None:
+    """The start of PR Watch's session on ticket `key`, its story's for a subtask, or None when none works on it."""
+    return starts.of(state_dir, key, read.story_of(state_dir, key))[1]
 
 
 def extra(state_dir: str, repo: str, folder: str, skill: str) -> str:

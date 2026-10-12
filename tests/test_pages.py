@@ -6621,10 +6621,22 @@ class Pages(unittest.TestCase):
         with open(os.path.join(box.state, "background", "failing.json"), "w") as out:   # e.g. Claude Code logged out
             json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": at(0)}}, out)
         page.js("load()")                                 # link and title read at once: an older answer may land late
-        link, title = page.wait("(a => a && [a.textContent, document.getElementById('owner').title])"
-                                "(document.querySelector('#owner a'))")
-        self.assertEqual(link, "Background reviews not starting")
+        link, where, title = page.wait("(a => a && [a.textContent, new URL(a.href).pathname, "
+                                       "document.getElementById('owner').title])(document.querySelector('#owner a'))")
+        self.assertEqual((link, where), ("Background reviews not starting", "/setup"), "Setup's Check fixes a login")
         self.assertTrue(title.startswith("Claude Code is not logged in (claude auth login) (since "), title)
+        # the maintainer, 2026-10-10: "that's a weird easteregg, clicking on background reviews not starting opens the
+        # setup": Setup has nothing for tmux's "command too long", the Errors panel's Health row names it
+        with open(os.path.join(box.state, "background", "failing.json"), "w") as out:
+            json.dump({"": {"why": "tmux: command too long", "since": at(0)}}, out)
+        page.js("load()")
+        link, href, title = page.wait("(o => o.title.startsWith('tmux') && [o.querySelector('a').textContent, "
+                                      "o.querySelector('a').getAttribute('href'), o.title])(document.getElementById('owner'))")
+        self.assertEqual((link, href), ("Background reviews not starting", "#errors"), "no link to the setup")
+        self.assertTrue(title.endswith("Errors says what to do"), title)
+        page.click("#owner a")
+        page.wait("document.getElementById('errorsPanel').classList.contains('open')")
+        page.js("closeErrors(); 0")
         with open(os.path.join(box.state, "background", "failing.json"), "w") as out:   # one PR's own start fails
             json.dump({"api#220": {"why": "tmux: command too long", "since": at(0)}}, out)
         page.js("load()")

@@ -87,7 +87,10 @@ class ThePrompt(unittest.TestCase):
                       "fix every difference", "ship.py refuses the item without one",
                       'An item that says "Nothing visible yet" has no part to shoot: it needs no picture',
                       "the built shot, the mockup's picture and the side-by-side picture",
-                      "any difference it can see fails the review"):
+                      "any difference it can see fails the review",
+                      "Give it the whole accepted picture, not a crop",
+                      "with neutral names, since tracked files keep no",
+                      "--redraw <its built width> --out <that picture>"):
             self.assertIn(words.lower(), text.lower())
 
 
@@ -113,6 +116,7 @@ class ShipLook(Built):
         self.assertEqual(run.returncode, 1)
         self.assertIn("this item names a mockup (mockups/mineheader)", run.stderr)
         self.assertIn(f"side-by-side.py <built.png> <mockup.png> --out {self.dir}/tests/looks/<item>.png", run.stderr)
+        self.assertIn("it draws the mockup again from its page with neutral names", run.stderr)
         self.assertEqual(self.read("WORK.md"), work(LOOK))
 
     def test_a_new_side_by_side_picture_lets_it_ship(self):
@@ -186,44 +190,58 @@ class ShipLook(Built):
         self.assertEqual(self.read("WORK.md"), work(LOOK))
 
 
-FAKE_CHROME = """#!/bin/bash
-for arg in "$@"; do
-  case "$arg" in
-    --window-size=*) echo "${arg#--window-size=}" > "$FAKE_DIR/size" ;;
-    --screenshot=*) shot=${arg#--screenshot=} ;;
-    file://*) cp "${arg#file://}" "$FAKE_DIR/page.html" ;;
-  esac
-done
-cp "$FAKE_DIR/shot.png" "$shot"
+FAKE_CHROME = """#!/usr/bin/python3
+import os, shutil, struct, sys, zlib
+arg = {a.split("=", 1)[0]: a.split("=", 1)[-1] for a in sys.argv[1:]}
+here, page = os.environ["FAKE_DIR"], next(a[7:] for a in sys.argv[1:] if a.startswith("file://"))
+if os.environ.get("FAKE_FAIL") == os.path.basename(page):
+    sys.exit(1)                                    # Chrome stops with nothing written
+width, height = (2 * int(n) for n in arg["--window-size"].split(","))   # a 2x shot of the window, black
+os.makedirs(os.path.join(here, "pages"), exist_ok=True)
+for copy in ("page.html", os.path.join("pages", os.path.basename(page))):
+    shutil.copy(page, os.path.join(here, copy))
+with open(os.path.join(here, "size"), "w") as out:
+    out.write(arg["--window-size"])
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+rows = (b"\\0" + b"\\0\\0\\0" * width) * height
+with open(arg["--screenshot"], "wb") as out:
+    out.write(b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+              + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 """
+PAGE = """<html><head><style>.trading { color: red }</style></head><body><b class="trading">trading</b> #195 ·
+[API-4672] waits for API-3937-trading · Lena: why? · by jdoe · API-12 <img src="today.png"></body></html>"""
 
 
 class SideBySide(Folder):
-    def side(self, built, mockup, *more):
+    def side(self, built, mockup, *more, fail=""):
         chrome = self.write("chrome", FAKE_CHROME)
         os.chmod(chrome, 0o755)
-        self.write("shot.png", png(8, 4))
-        env = dict(os.environ, CHROME=chrome, FAKE_DIR=self.dir)
+        config = self.write("config.json", '{"me": "jdoe", "repos": [{"repo": "Corp/trading", "name": "trading"}]}')
+        env = dict(os.environ, CHROME=chrome, FAKE_DIR=self.dir, FAKE_FAIL=fail)
+        out = os.path.join(self.dir, "repo", "tests", "looks", "item.png")
         return subprocess.run([sys.executable, SIDE, os.path.join(self.dir, built), os.path.join(self.dir, mockup),
-                               "--out", os.path.join(self.dir, "repo", "tests", "looks", "item.png"), *more],
-                              env=env, capture_output=True, text=True)
+                               "--out", out, "--config", config, *more], env=env, capture_output=True, text=True)
+
+    def looks(self):
+        return os.listdir(os.path.join(self.dir, "repo", "tests", "looks"))
 
     def test_both_pictures_go_side_by_side_at_their_real_size_each_named(self):
         self.write("built.png", png(200, 100))                    # shoot.py: 1x, no dpi
         self.write("mock.png", png(400, 160, dpi=144))            # mock.py: 2x at 144 dpi
-        run = self.side("built.png", "mock.png")
+        run = self.side("built.png", "mock.png", "--as-drawn")
         self.assertEqual(run.returncode, 0, run.stderr)
         page = self.read("page.html")
         self.assertLess(page.index("Built · built.png · 200 px wide"), page.index("Mockup · mock.png · 200 px wide"))
         self.assertIn('style="width:200px;height:100px"', page)
         self.assertIn('style="width:200px;height:80px"', page)
         self.assertEqual(self.read("size").strip(), "576,176")    # names of 31 letters: 24 + 248 + 32 + 248 + 24; 24 + 28 + 100 + 24
-        self.assertEqual(os.listdir(os.path.join(self.dir, "repo", "tests", "looks")), ["item.png"])
+        self.assertEqual(self.looks(), ["item.png"])
 
     def test_a_part_narrower_than_its_name_keeps_its_name_on_one_line_and_stays_in_the_picture(self):
         self.write("built.png", png(40, 20))
         self.write("mock.png", png(40, 20))
-        self.assertEqual(self.side("built.png", "mock.png").returncode, 0)
+        self.assertEqual(self.side("built.png", "mock.png", "--as-drawn").returncode, 0)
         page = self.read("page.html")
         self.assertIn("figcaption { white-space: nowrap; }", page)
         self.assertIn('<figure style="width:240px"><figcaption>Built · built.png · 40 px wide', page)
@@ -232,7 +250,7 @@ class SideBySide(Folder):
     def test_a_2x_shot_with_no_dpi_takes_its_scale_from_the_option(self):
         self.write("built.png", png(200, 100))
         self.write("mock.png", png(400, 160))                     # an older mockup: 2x, no dpi
-        self.assertEqual(self.side("built.png", "mock.png", "--mockup-scale", "2").returncode, 0)
+        self.assertEqual(self.side("built.png", "mock.png", "--mockup-scale", "2", "--as-drawn").returncode, 0)
         self.assertIn("Mockup · mock.png · 200 px wide", self.read("page.html"))
 
     def test_a_file_that_is_not_a_png_is_named_and_nothing_is_written(self):
@@ -242,6 +260,97 @@ class SideBySide(Folder):
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("built.png: not a PNG", run.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.dir, "repo")))
+
+    def test_a_mockup_with_no_page_beside_it_is_refused_and_nothing_is_written(self):
+        self.write("built.png", png(200, 100))
+        self.write("mock.png", png(400, 160, dpi=144))
+        run = self.side("built.png", "mock.png")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("mock.png has no page beside it (mock.html), so its names cannot be made neutral", run.stderr)
+        for words in ("--mockup-page", "--as-drawn"):
+            self.assertIn(words, run.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "repo")))
+
+    def test_the_mockup_is_drawn_again_from_its_page_with_neutral_names(self):
+        self.write("built.png", png(200, 100))
+        self.write("mocks/mock.png", png(400, 160, dpi=144))
+        self.write("mocks/mock.html", PAGE)
+        run = self.side("built.png", "mocks/mock.png")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        copy = self.read("pages/.item.png.mockup.png.html")
+        for words in ('<b class="trading">api</b> #195', "[API-4672] waits for API-3937-api", "Lena: why? · by you",
+                      "API-12", ".trading { color: red }", "filter: blur(5px)",
+                      f'<head><base href="file://{os.path.join(self.dir, "mocks")}/">'):
+            self.assertIn(words, copy)
+        for real in ("api", "Lena", "jdoe", ">trading<"):
+            self.assertNotIn(real, copy)
+        self.assertIn("Mockup · mock.png · 200 px wide · names made neutral", self.read("page.html"))
+        self.assertIn('style="width:200px;height:80px"', self.read("page.html"))   # the copy, at the mockup's size
+        self.assertEqual(self.looks(), ["item.png"])
+
+    def test_a_page_given_elsewhere_is_used_and_a_missing_one_is_refused(self):
+        self.write("built.png", png(200, 100))
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mockups/rival/rival.html", PAGE)
+        run = self.side("built.png", "mock.png", "--mockup-page", os.path.join(self.dir, "mockups/rival/rival.html"))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("[API-4672]", self.read("pages/.item.png.mockup.png.html"))
+        run = self.side("built.png", "mock.png", "--mockup-page", os.path.join(self.dir, "none.html"))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("--mockup-page", run.stderr)
+
+    def test_a_clip_shows_a_part_of_the_mockup_and_one_outside_it_is_refused(self):
+        self.write("built.png", png(200, 100))
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mock.html", PAGE)
+        run = self.side("built.png", "mock.png", "--mockup-clip", "20,10,150,60")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        page = self.read("page.html")
+        self.assertIn("Mockup · mock.png · 150 px wide", page)
+        self.assertIn('<div style="width:150px;height:60px;overflow:hidden"><img src=', page)
+        self.assertIn('style="width:200px;height:80px;margin:-10px 0 0 -20px">', page)
+        for clip in ("100,10,150,60", "0,0,10", "a,b,c,d"):
+            with self.subTest(clip=clip):
+                self.assertEqual(self.side("built.png", "mock.png", "--mockup-clip", clip).returncode, 1)
+
+    def test_a_redraw_keeps_the_built_half_of_the_earlier_picture_in_its_place(self):
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mock.html", PAGE)
+        self.write("repo/tests/looks/item.png", png(1200, 400, dpi=144))    # an earlier picture: 600 x 200 px
+        run = self.side("repo/tests/looks/item.png", "mock.png", "--redraw", "300")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        page = self.read("page.html")
+        self.assertNotIn("Built ·", page)                          # its name line is in the kept half
+        self.assertIn('<figure style="width:300px"><div style="width:300px;height:152px;overflow:hidden">', page)
+        self.assertIn('style="width:600px;height:200px;margin:-24px 0 0 -24px">', page)
+        self.assertIn("names made neutral", page)
+        self.assertEqual(self.read("size").strip(), "796,200")    # 24 + 300 + 32 + 416 (52 letters) + 24; 24 + 152 + 24
+        self.assertEqual(self.looks(), ["item.png"])
+        self.assertEqual(self.side("repo/tests/looks/item.png", "mock.png", "--redraw", "800").returncode, 1)
+
+    def test_a_redraw_keeps_the_built_name_line_whole_when_it_is_wider_than_the_shot(self):
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mock.html", PAGE)
+        self.write("repo/tests/looks/item.png", png(1200, 400, dpi=144))
+        run = self.side("repo/tests/looks/item.png", "mock.png", "--redraw", "100",
+                        "--built-name", "statuspill-menu-built.png")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        page = self.read("page.html")
+        self.assertIn('<figure style="width:376px"><div style="width:376px;height:152px', page)   # its name: 47 letters
+
+    def test_a_failed_shot_keeps_the_earlier_picture_and_leaves_no_files(self):
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mock.html", PAGE)
+        before = png(1200, 400, dpi=144)
+        self.write("repo/tests/looks/item.png", before)
+        for fail in (".item.png.html", ".item.png.mockup.png.html"):    # the picture's shot, the mockup's copy
+            with self.subTest(fail=fail):
+                run = self.side("repo/tests/looks/item.png", "mock.png", "--redraw", "300", fail=fail)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("no screenshot written", run.stderr)
+                with open(os.path.join(self.dir, "repo", "tests", "looks", "item.png"), "rb") as kept:
+                    self.assertEqual(kept.read(), before)
+                self.assertEqual(self.looks(), ["item.png"])
 
     def test_the_scale_comes_from_the_dpi(self):
         spec = importlib.util.spec_from_file_location("side_by_side", SIDE)

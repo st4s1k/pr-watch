@@ -1,0 +1,28 @@
+# Real words a mockup may show, each with the neutral word side-by-side.py draws instead (pictures/neutral.py reads
+# this). One "real = neutral" a line; a word matches in any case and keeps its own (Lena, VALENTIN). Ticket keys
+# in capitals and the words in PR Watch's config (its repos, your login, the hosts) are found by themselves.
+# A mockup that shows a new real name: add it here.
+
+# Ticket prefixes, for keys in small letters (api-4271-schema); a key in capitals is found by itself
+api = API
+api = API
+api = API
+ORD = API
+
+# Teammates, as the dashboard's gallery names people (lena, alex-kim)
+Lena = Lena
+Kim = Kim
+Sam = Sam
+alex-kim = alex-kim
+sam-lee = sam-lee
+
+# The maintainer and the company (PR Watch's own check, tests/run.sh, looks for these in its text files)
+Alex = Alex
+Kim = Kim
+acme = acme
+acme = Acme
+acme = acme
+Shop = Shop
+ledger = ledger
+cart = cart
+acme = acme

@@ -19,6 +19,7 @@ Then make the picture:
 
   ~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out {wt}/tests/looks/<item>.png
 
+Give it the whole accepted picture: it draws the mockup again from its page with neutral names (its --help).
 Look at it and fix every difference, until the two match. Then run ship.py again."""
 
 

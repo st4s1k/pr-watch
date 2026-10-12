@@ -71,6 +71,25 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    gives today's line.
    Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
 
+5. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+   The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
+   way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
+   the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
+   small mark at its foot. Expected, as specs/usage-day-accepted.png: the "Week" word on the card becomes a dropdown
+   ("Week ▾": Week, Day; ui/Dropdown.tsx, the choice kept like the queue's "4 ▾"). Day draws the week's day that holds
+   now, from the reset's hour to the same hour next day (08:00 to 08:00 when the week resets at 07:59): a faint line
+   at every hour, a stronger one every 3 h, the hours under it every 3 h ("08 11 14 …"). Its height runs from the
+   day's first value (rounded down to 10 %) to the pause line at the day's end (rounded up to 10 %). The same lines as
+   the week: used so far with its area and the dot at now, the calendar, the pause line. New: a dotted line from now
+   at the last 3 h's pace (state/.progress-series, hourly) up to where it meets the pause line, a ring there, and that
+   time in the hours row in the week's tone, in place of the label it covers; under the chart one line: "At the last
+   3 h's pace, builds pause at about 20:45." With the gate off, the same against 100 %: "the week runs out at about
+   …". When the pace does not reach the line by the day's end: "At the last 3 h's pace, builds do not pause before
+   08:00." Ghostty only, like the week chart; other terminals keep today's card.
+   Tests: the day's window across the reset hour; the height's range; the crossing time from fixed points; the line's
+   three wordings; the dropdown's choice kept.
+   Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

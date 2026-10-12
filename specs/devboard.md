@@ -126,7 +126,13 @@ could choose which runners to leave going overnight"). One block each:
    title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
    first; no blank rows; ▲ ▼ only when items are hidden, and they, the wheel and the keys move by the rows shown. The
    title line lies over no hit layer (one over its words only), so its buttons take their own clicks. The dropdown is
-   the board's own, as the settings lines' are (below). The pick is kept across reloads ($.state, `hooks/listsio.ts`). Each queue (Queue, Bugs, the tools'
+   the board's own, as the settings lines' are (below). The pick is kept across reloads ($.state, `hooks/listsio.ts`).
+   Every list is drawn by one list card, `hooks/ui/List.tsx` (2026-10-12; the maintainer, on the tools' Queue over
+   their Done: "why different style lists", "should inherit same parent", then "yes" to one parent for all five
+   lists): Queue, Bugs, the tools' Queue, Released and the tools' Done have the same title line (the title and its
+   words, the dropdown, the ▲ ▼ only when the list holds more than it shows: "the parent component should display
+   arrows conditionally when there are more items in the list than shown"), the same blue border once selected and
+   the same empty line; a list gives only its items, its rows and its words. Each queue (Queue, Bugs, the tools'
    Queue) fades what the limits will not reach (2026-10-10; the maintainer: "I'd color the queued items with yellow
    that might not make it into the current claude session limits", "or just fading them", then "yes" to a divider):
    each item is expected to cost the middle own cost of the last 10 builds of its size and kind, else of its size,
@@ -189,9 +195,9 @@ could choose which runners to leave going overnight"). One block each:
     "yes" to a "Last done" line and a Done view of today's items): their In flight card ends with "Last done <title> ·
     15:30", like the build lane's "Last release", with an item in flight or not (a long title is cut, never the time);
     under their Queue, their **Done**, "DONE  3 today": today's items newest first, a line each, its time, its title
-    and its commit, 4 at a time, scrolling like Released ("1–4 of 6", ▲ ▼, the keys once a click selects it); the
-    fold's head counts them, green, before the parked and waiting ones ("3 done today · 6 waiting"). Read from the
-    tools' main's own "work.md: <title> done (<sha>)" commits since midnight, at each commit's time (when it merged,
+    and its commit, with Queue's dropdown, 4 at first ("1–4 of 6" while it holds more, ▲ ▼, the keys once a click
+    selects it); the fold's head counts them, green, before the parked and waiting ones ("3 done today · 6 waiting").
+    Read from the tools' main's own "work.md: <title> done (<sha>)" commits since midnight, at each commit's time (when it merged,
     and so went live: the board reloads by itself), so an item merged by hand counts too (`hooks/reader/toolsdone.ts`);
     an item in flight that waits for the runners' restart to go live is left out till then. Nothing done today: no
     line, no count, and Done says "Nothing done today."
@@ -204,10 +210,12 @@ card. The two top columns end at their own height: no card stretches to match th
 Released and Waiting (2026-10-09; the maintainer: "there's also some extra space here ... below usage, above bugs
 queue", then "yes, queue it, let's try" to the sketch): wide, the side column is Tests job, Usage, then Released, and
 Released shows as many releases as reach the bottom of the left column (In flight, Queue, Bugs in flight and Bugs as
-they show now), never fewer than 3, no blank rows (`hooks/fit.ts`); its ▲ ▼, the wheel and the keys move by that many. Its title
+they show now), never fewer than 3, no blank rows (`hooks/fit.ts`), until one is picked from its dropdown (4, 6, 8,
+10, all, kept like the queues'; shut, before a pick, it says the rows it fills, "7 ▾"); its ▲ ▼, the wheel and the
+keys move by that many. Its title
 says "1 new since you last looked · 1–6 of 20" where it fits, else "1 new · 1–6 of 20", else "1–6 of 20". Waiting
 ("Waiting on the side") runs alone across the full width under the two top columns. Narrow: one column, Released
-after Usage, 3 at a time, as before.
+after Usage, 3 at a time until a pick, as before.
 
 Each queue under its own In flight card (2026-10-09; the maintainer: "can you put build queue under the build in
 flight and bug queue under bug in flight", then "yes" to the mockup): wide, the left column is In flight, Queue, Bugs

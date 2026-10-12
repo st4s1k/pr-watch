@@ -2,27 +2,25 @@
 // the bottom of the left column (the maintainer, 2026-10-09: "there's also some extra space here ... below usage,
 // above bugs queue"). Pure, no $.
 import { height, keyed, type Node } from './layout.ts'
-import { LISTS, QUEUES, type Rows } from './lists.ts'
+import { LISTS, type ListKey, type Rows } from './lists.ts'
 
 const CARD = 3                  // a card's lines besides its rows: its border's two and its title line
-const RELEASE = 2               // a release's lines: its tag, then its titles
 
 // How many rows of `per` lines `room` lines hold, never fewer than `least`
 export const fitRows = (room: number, per: number, least: number) => Math.max(least, Math.floor(room / per))
 
 // Released's rows in the side column: as many releases as reach the bottom of `left`, under the cards `above` it
 export const releasedRows = (left: Node, above: Node[]) =>
-  fitRows(height(left) - above.reduce((h, n) => h + height(n), 0) - CARD, RELEASE, LISTS.released.rows)
+  fitRows(height(left) - above.reduce((h, n) => h + height(n), 0) - CARD, LISTS.released.lines || 1, LISTS.released.rows)
 
-// The rows of the lists, read from their cards as drawn: what their scroll moves within. Fewer items than room show
-// whole, so their count is as good as the room's. A list not drawn (the tools' fold shut) is left out
+// The rows of the lists, read from their cards' rows as drawn (ui/List.tsx): what their scroll moves within. Fewer
+// items than room show whole, so their count is as good as the room's. A list not drawn (the tools' fold shut) is left
+// out
 export function drawnRows(laid: Node): Rows {
   const out: Rows = {}
-  const released = keyed(laid, 'released')
-  if (released) out.released = fitRows(height(released) - CARD, RELEASE, LISTS.released.rows)
-  for (const list of QUEUES) {
+  for (const list of Object.keys(LISTS) as ListKey[]) {
     const rows = keyed(laid, list + '-rows')
-    if (rows) out[list] = height(rows)
+    if (rows) out[list] = Math.ceil(height(rows) / (LISTS[list].lines || 1))
   }
   return out
 }

@@ -4,15 +4,15 @@
 // inflight, then queue below, then bugs in flight, then bugs queue"), each queue as tall as what it shows (picked
 // from its dropdown). Beside it the Tests job over Usage over Released, each
 // column ending at its own height (no card stretches to the other's: the maintainer, "usage occupies so much empty
-// space"); Released shows as many releases as reach the left column's bottom, never fewer than 3 (fit.ts; the
-// maintainer, 2026-10-09: "there's also some extra space here ... below usage, above bugs queue"). Under them Watch
-// across the full width (both open: side by side); then Waiting ("Waiting on the side") alone across the full width,
-// then Sessions and the log, and at the very bottom the tools in one fold.
+// space"); Released shows as many releases as reach the left column's bottom, never fewer than 3, until one is
+// picked from its dropdown (fit.ts; the maintainer, 2026-10-09: "there's also some extra space here ... below usage,
+// above bugs queue"). Under them Watch across the full width (both open: side by side); then Waiting ("Waiting on the
+// side") alone across the full width, then Sessions and the log, and at the very bottom the tools in one fold.
 // Narrower, one column: the same two lanes (each Watch under its In flight card), then the Tests job, Usage, Released
 // and Waiting. Every line fits its width (cut with …, never wrapped).
 import type { Chart } from '../dayview.ts'
 import type { BoardData, RunnerSession } from '../model.ts'
-import type { ListKey, Picks, QueueKey } from '../lists.ts'
+import type { ListKey, Picks } from '../lists.ts'
 import type { Fold } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
@@ -38,7 +38,7 @@ import { Watch } from './Watch.tsx'
 
 export const WIDE = 110
 
-// Which folds are open, each list's first row, the list a click selected, how many items each queue card shows, the
+// Which folds are open, each list's first row, the list a click selected, how many items each list card shows, the
 // Usage card's chart (the week or the day), the notifications kept, Claude Code's own model list (/config's model row),
 // for the runners' model dropdowns, and the version the board just updated to
 export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
@@ -54,7 +54,7 @@ export type BoardActions = {
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
   scroll: (list: ListKey, dir: -1 | 1) => void
-  rows: (list: QueueKey, pick: string) => void   // a queue card's dropdown: how many items it shows
+  rows: (list: ListKey, pick: string) => void    // a list card's dropdown: how many items it shows
   chart: (pick: Chart) => void            // the Usage card's dropdown: the week or the day
   suiteLog: (tag: string) => void         // a release's suite log, in its own pane
   setting: (lane: Lane, part: Part, value?: string) => void   // a runner's model or effort picked, workflows switched
@@ -63,11 +63,9 @@ export type BoardActions = {
 export type BoardProps = { data: BoardData | null; width: number; view: BoardView; on: BoardActions; problem: string }
 type Parts = BoardProps & { data: BoardData }
 
-const list = (key: ListKey, { view, on }: Parts) =>
-  ({ top: view.tops[key], selected: view.selected === key, onScroll: (dir: -1 | 1) => on.scroll(key, dir) })
-
-// A queue card's: its list's, and its dropdown's pick
-const queue = (key: QueueKey, p: Parts) => ({ ...list(key, p), pick: p.view.picks[key], onPick: (pick: string) => p.on.rows(key, pick) })
+// A list card's: its scroll, and its dropdown's pick
+const list = (key: ListKey, { view, on }: Parts) => ({ top: view.tops[key], selected: view.selected === key,
+  onScroll: (dir: -1 | 1) => on.scroll(key, dir), pick: view.picks[key], onPick: (pick: string) => on.rows(key, pick) })
 
 // The Usage card's: its chart's pick
 const usage = ({ view, on }: Parts) => ({ chart: view.chart, onChart: on.chart })
@@ -78,7 +76,7 @@ const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.
 function placed(l: LaneDef, p: Parts, width: number, wide: boolean) {
   const fold = l.watch?.fold
   return lane({ lane: l, data: p.data, width, wide, watching: !!fold && p.view.folds[fold], onWatch: () => fold && p.on.toggle(fold),
-    onPause: p.on.pause, list: queue(l.queue.list, p), watchHere: !wide })
+    onPause: p.on.pause, list: list(l.queue.list, p), watchHere: !wide })
 }
 
 // The Watch cards open: wide, across the full width, both side by side
@@ -103,7 +101,7 @@ function wideRows(p: Parts) {
       {main}
       <Stack key="side" width={right}>
         {above}
-        <Released data={d} width={right} rows={releasedRows(asNode(main), above.map(asNode))} {...list('released', p)} />
+        <Released data={d} width={right} fill={releasedRows(asNode(main), above.map(asNode))} {...list('released', p)} />
       </Stack>
     </Beside>,
     ...watchRow(p),

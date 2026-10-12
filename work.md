@@ -10,18 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
-   Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
-   pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
-   and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
-   to Monday, from a new `usage.py --series`. Elsewhere the board stays as it is, never an empty picture box.
-   Spec: specs/board-ghostty.md (picture specs/board-ghostty.png).
-   Confirmed: the maintainer, 2026-10-09: "are there any improvements to the devboard we can make now that we use
-   ghostty? performance and UI", then "3" to block bars and the chart, "but the question is what will happen in
-   other terminal apps" (answer: they keep today's look).
-
-
-2. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+1. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -36,7 +25,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    transcripts, the lane of each kind of session, ≈ only for an estimate, the In flight line.
    Confirmed: the maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners".
 
-3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+2. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -653,3 +642,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   picks. Near the bottom of the pane the list opens upward. Live once the board reloads by itself (devboard 1.19.0).
   What waits: a check with real clicks in a terminal, since a build session may not start tmux; then, once live, a copy
   of the dropdown goes into create-mod's template, and that skill's Select note names it.
+- **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M
+  · feature)* c0157b6: In Ghostty the board's bars are now thick half blocks, with thin marks for the calendar, now and
+  the gate, and the fill ends at half a cell. The Usage card's week becomes a 6-row chart: what is used so far, the
+  calendar's diagonal, where builds pause (none with the gate off), a dot at now, and the day names under it. The chart
+  comes from the new usage.py --series, read only while the board is open in Ghostty. IntelliJ's terminal, Terminal.app
+  and the desktop app keep today's bars and the one-row week. The board reloads by itself; the chart's line needs no
+  runner restart.

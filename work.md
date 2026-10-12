@@ -69,7 +69,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    longer cuts the item's title at 60 (the wrap shows it all). Tests (devboard/tests): a 200-character note at 80
    columns opens on 3 lines whose words add up to the whole text, the × on line one; the folded card is one line.
 
-5. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+5. **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
+   Found 2026-10-13: three items queued in work.md with their title wrapped at 116 columns were missing from the Dev
+   tools fold's Queue (the maintainer: "I see 3 queues on the devboard and none of them mention what you say"),
+   while runner/queuefile.py read all five. devboard/hooks/reader/queue.ts LISTED (/^\d+\. \*\*(.+?)\*\* \*\((\w+) ·
+   (\w+)\)\*/gm) needs the title and its tag on one line. Expected: the board reads an item as the runner does (its
+   title may run onto the next lines, the tag after any whitespace), for the tools' queue, the Queue and the Bugs
+   alike, and the title is shown joined on one line. Tests (devboard/tests): a work.md whose item's title wraps
+   before "** *(S · bug)*" lists it with its whole title, size and kind; the board's count and the runner's
+   queuefile.read agree on the same text.
+
+6. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
    The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's

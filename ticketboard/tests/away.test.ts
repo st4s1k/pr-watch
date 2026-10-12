@@ -1,6 +1,6 @@
 // Outside a service repo (its name has no folder under the tickets folder: the architecture repo, say), /ticketboard KEY
-// shows the story, read from its own repo beside this one. The board only shows it there: no tool, no Stories view, no
-// question, no /rename, no merge notice.
+// shows the story, read from its own repo beside this one, and names the session after its own repo. Nothing more
+// there: no tool, no Stories view, no question, no merge notice.
 import { expect, test } from 'claude-code/testing'
 import { allRows, board as layout } from '../hooks/lines.ts'
 import type { BoardData, Data } from '../hooks/model.ts'
@@ -14,12 +14,12 @@ const readAway = (key: string, facts = FAKE): Promise<Data> =>
 const shows = (calls: Calls, key: string) => (calls.status.at(-1) || '').startsWith(key + ' · ')
 const NO_FOLDER = 'acme-architecture has no tickets folder. Type /ticketboard with a ticket key, such as ABC-123.'
 
-test('reader: a key read outside a service repo gives the board its own repo gives, marked away', async () => {
+test('reader: a key read outside a service repo gives the board its own repo gives, marked away, with the session\'s repo', async () => {
   const d = await readAway('ABC-100')
   if (!d.ok) throw new Error(d.why)
   const { away, ...rest } = d
-  expect(away).toBe(true)
-  expect(rest).toEqual(await board({ key: 'ABC-100' }))
+  expect([away, rest.repo]).toEqual([true, 'architecture'])         // for the session's name
+  expect({ ...rest, repo: 'invoices' }).toEqual(await board({ key: 'ABC-100' }))
   expect((await readAway('ABC-102')).ok).toBe(true)                   // a subtask's key: its story
 })
 
@@ -46,12 +46,14 @@ test('outside a service repo /ticketboard is there and the open tool is not; wit
   expect([calls.toasts, calls.opened]).toEqual([[NO_FOLDER], []])
 })
 
-test('/ticketboard KEY outside a service repo shows the story, asks nothing and renames nothing; a wrong key keeps it', async ($, on) => {
+test('/ticketboard KEY outside a service repo shows the story, asks nothing, names the session after its own repo; a wrong key keeps it', async ($, on) => {
   const saved = new Map<string, unknown>()
   const { calls, clock } = stubs(on, { store: saved })
   await start($, true, AWAY)
   await command($, 'ABC-100')
   expect([calls.opened, shows(calls, 'ABC-100'), saved.get('pick:s-own')]).toEqual([['ticketboard'], true, 'ABC-100'])
+  await settle(clock, () => calls.commands.length > 0)
+  expect(calls.commands).toEqual(['/rename INV-7-architecture'])  // not INV-7-invoices: that is the invoices session's
   const ui = await mount($)
   await has(ui, /acme-invoices on feature\/ABC-102/)
   await command($, 'ABC-140')                                  // no branch yet: shown, not asked about
@@ -62,7 +64,7 @@ test('/ticketboard KEY outside a service repo shows the story, asks nothing and 
     .toEqual(['ABC-500 has no story folder. Save the export with the jira-ticket skill.', true, 'ABC-140'])
   await has(ui, /^ABC-140$/)
   await clock.advance(3000)
-  expect(calls.commands).toEqual([])                           // no /rename, no /ticket-workflow
+  expect(calls.commands).toEqual(['/rename INV-7-architecture', '/rename INV-9-architecture'])   // no /ticket-workflow
 })
 
 test('outside a service repo a new start shows the kept pick again', async ($, on) => {

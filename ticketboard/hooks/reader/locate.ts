@@ -10,6 +10,7 @@ export type Located = {
   ok: true; root: string; service: string; head: string; pinned: boolean; folder: string; used: string; tickets: Tickets
   workPath: string; workText: string; work: Work | null; xmls: Map<string, Xml>; storyKey: string; sx: Partial<Xml>
   rows: Record<string, string>[]; order: string[]; subsKeys: string[]; away: boolean
+  own: string                                  // the session's own repo: root, or the one it was read from when away
 }
 export type NotFound = { ok: false; why: string; service?: string; root?: string; head?: string; tickets?: Tickets; away?: boolean }
 
@@ -32,6 +33,7 @@ async function storyRepo(facts: Facts, root: string, tickets: Tickets, key: stri
 export async function locate(facts: Facts, cwd: string, key: string, ticketsRoot: string): Promise<Located | NotFound> {
   let root = await facts.root(cwd)
   if (!root) return { ok: false, why: cwd + ' is not a git repository. Open the board in a service repo.' }
+  const own: string = root
   const tickets = await readTickets(facts, ticketsRoot)
   const away = !(await isService(facts, ticketsRoot, basename(root)))
   if (away) {
@@ -73,7 +75,7 @@ export async function locate(facts: Facts, cwd: string, key: string, ticketsRoot
   const order = work?.order || []
   const listed = rows.map((r) => r['subtask'] || '')
   const subsKeys = [...order.filter((k) => listed.includes(k)), ...listed.filter((k) => !order.includes(k))]
-  return { ok: true, root, service, head, pinned: Boolean(key), folder, used, tickets, workPath, workText, work, xmls, storyKey, sx, rows, order, subsKeys, away }
+  return { ok: true, root, service, head, pinned: Boolean(key), folder, used, tickets, workPath, workText, work, xmls, storyKey, sx, rows, order, subsKeys, away, own }
 }
 
 // At session start: the folder's repo, whether it is a service repo (away when not), and the story of its checked-out

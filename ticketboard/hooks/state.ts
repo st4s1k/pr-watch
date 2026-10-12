@@ -8,7 +8,7 @@ export const PANE = 'ticketboard'
 
 export const board = {
   service: '',                         // this repo's name, set once the session is in a git repo
-  away: false,                         // that repo is no service repo: a story by key only, shown and nothing more
+  away: false,                         // that repo is no service repo: a story by key only, shown, and the session named
   tickets: '',                         // the tickets folder (pr-watch's config, else ~/Workspace/tickets)
   stateDir: '',                        // pr-watch's state folder (its own sessions, left off the Sessions card)
   cwd: '',

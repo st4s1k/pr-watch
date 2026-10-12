@@ -30,7 +30,11 @@ left today, middle block bars, right block bars and the chart. Build the right o
   (usage-cache.json: each reply's time and size), in % of the week as the board shows it. The board reads it with
   its 5-s read but draws the picture again only when a number changed.
 - The pixels are the board's own: RGBA (`{ rgba, width, height }`, at 2x the cells for a sharp line), drawn by a small
-  pure function (lines, a dashed line, an area, a dot), tested on its pixels. No text inside the picture: the day names
+  pure function (lines, a dashed line, an area, a dot), tested on its pixels. Built (2026-10-12): a cell is 16 by 32
+  pixels (`hooks/weekchart.ts`, on `hooks/pixels.ts`); `usage.py --series` is kept a minute in
+  `state/.progress-series`, as the usage line is, and run only while the pane is open; the dashed pause line ends where
+  the week's last 12 h start. Nothing blits the picture: the pane, drawn again, gives the same source while no number
+  changed, and the terminal gets nothing new. No text inside the picture: the day names
   are a terminal text row under it, in the board's font; the % stays on the Week line above it.
 - The calendar and gate lines under the card stay as they are, with their marks.
 

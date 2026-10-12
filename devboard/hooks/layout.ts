@@ -1,5 +1,5 @@
 // Where each element of the board sits, as the terminal lays it out: rows and columns from the tree's top left
-// corner. A Text, a Button and a Client in a line are a row; a Raster its rows; a bordered Box adds its border's two
+// corner. A Text, a Button and a Client in a line are a row; a Raster and an Image their rows; a bordered Box adds its border's two
 // rows and indents by its border and padding; a column stacks; a row puts its children side by side with its gap,
 // the one that grows taking what is left. Heights are natural (before a card grows to end level with its
 // neighbour), as the wheel and the row markers count them. Absolute boxes (hit layers, what lies over them) take no
@@ -20,7 +20,7 @@ export const frame = (n: Node) => (n.props?.borderStyle ? { y: 1, x: 1 + num(n.p
 export const isRow = (n: Node) => n.props?.flexDirection === 'row'
 
 export function height(n: Node): number {
-  if (n.type === 'Raster') return num(n.props?.rows, 1)
+  if (n.type === 'Raster' || n.type === 'Image') return num(n.props?.rows, 1)
   if (n.type !== 'Box') return 1
   if (typeof n.props?.height === 'number') return n.props.height
   const kids = inFlow(n).map(height)
@@ -34,7 +34,7 @@ export const textOf = (n: Node): string => (n.children || []).map((c) => (typeof
 export function natural(n: Node): number {
   if (typeof n.props?.width === 'number') return n.props.width
   if (n.type === 'Text') return textWidth(textOf(n))
-  if (n.type === 'Raster') return num(n.props?.columns)
+  if (n.type === 'Raster' || n.type === 'Image') return num(n.props?.columns)
   if (n.type === 'Button') return textWidth(String(n.props?.label || '')) + (n.props?.plain ? 0 : 4)   // "[ label ]", plain the label
   if (n.type !== 'Box') return 0
   const kids = inFlow(n).map(natural)

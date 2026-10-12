@@ -5,7 +5,8 @@
 // every 30 s while it is closed, for one line under the prompt and the toasts. /progress says the same read in words.
 // components/ lays the board out, ui/ holds the pieces it is made of. The engine follows `$` only within one file,
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box,
-// dropdownio.ts what opens and shuts a dropdown, motion.ts what moves. The pane redraws on a new read.
+// dropdownio.ts what opens and shuts a dropdown, motion.ts what moves, terminal.ts which terminal it draws in. The
+// pane redraws on a new read.
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
@@ -23,6 +24,7 @@ import { afterVersionRead, registerVersion } from './version.ts'
 import { registerSessionName } from './sessionname.ts'
 import { registerSwitches } from './switches.ts'
 import { registerMotion } from './motion.ts'
+import { registerTerminal } from './terminal.ts'
 import { boardRead, progressText } from './boardread.ts'
 import { memo, type Io } from './reader/io.ts'
 import { suiteLog } from './reader/suitelog.ts'
@@ -85,7 +87,7 @@ async function read($: EngineInterface) {
   const settledAtStart = gateSettled()
   const settingsAtStart = settingsSettled()
   try {
-    const { data } = await boardRead(await ioOf($), await given($), { json: true, peek: true })
+    const { data } = await boardRead(await ioOf($), await given($), { json: true, peek: true, series: look.pictures && board.isOpen })
     board.data = settingsAfterRead(afterRead(data, settledAtStart), settingsAtStart)
     board.problem = ''
     board.updated = afterVersionRead(board.updated)
@@ -267,6 +269,7 @@ export function register(on: On) {
   registerSessionName(on)
   registerSwitches(on)
   registerMotion(on)
+  registerTerminal(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
@@ -277,6 +280,7 @@ export function register(on: On) {
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows
     const context: Drawing = { el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal',
       palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moves: e.surface === 'terminal' && !look.reducedMotion,
+      pictures: look.pictures,
       moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null } }
     const width = cols - 2 * PAD.x
     const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}

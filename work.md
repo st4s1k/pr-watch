@@ -17,6 +17,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 4" (it changed skills/pr-review). Expected: step 3 names only what a build can run on a changed skill (for
    example the skill's own check, if one exists), or says plainly that update-skill runs later, by the maintainer.
 
+2. **Side-by-side pictures put the mockup's real names into PR Watch's tracked files.** *(S · bug)* ship.py
+   requires tests/looks/<item>.png made by pictures/side-by-side.py, whose right half is the mockup as drawn. The
+   accepted My PRs pictures (specs/mycard-owners-accepted.png) hold real first names and ticket prefixes, so parts 1
+   to 4 of "My PRs' opened card ..." committed them to tests/looks/. PR Watch's rule: no personal or company strings
+   in tracked files. Found 2026-10-13 by part 4's review. Expected: mockups use neutral names (as the dashboard's
+   gallery does), or side-by-side.py takes a neutral copy; the pictures already in tests/looks/ are redrawn.
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

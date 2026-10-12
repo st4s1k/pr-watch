@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.151.3 · 2026-10-12
 
 ### In Manual the status reads like every mode's: the last check's result and its age
 - **Changed** In Manual the header's status now says the last check's result and its age, as every mode does:

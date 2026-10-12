@@ -1,10 +1,10 @@
 ---
 name: pr-review
-description: Review one pull request in any service repo and leave comments the author can act on — plain short English, one problem per comment, a small snippet showing the fix. Locks the PR with a REQUEST_CHANGES before reading it, its body a "reviewing: <step>" status refreshed about every minute, so the merge cannot land mid-review and the pass can take the time it needs. Covers the author/state gates, picking the smallest open PR, reading the ticket, finding and disproving, anchoring comments GitHub accepts, the triage note (what is green-but-wrong, reposted fresh each round with the previous one deleted), keeping old comments honest across rounds, the verdict (claim with a "reviewing" REQUEST_CHANGES, always dismiss it at the end, approve when nothing is outstanding), and the review record. Use for any "review PR N", "recheck PR N", "comment on the PR", or "which PR next".
+description: Review one pull request in any service repo and leave comments the author can act on — plain short English, one problem per comment, a small snippet showing the fix. Locks the PR with a REQUEST_CHANGES before reading it, its body a "reviewing: <step>" status refreshed about every minute, so the merge cannot land mid-review and the pass can take the time it needs. Covers the author/state gates, picking the smallest open PR, reading the ticket, finding and disproving, anchoring comments GitHub accepts, the triage note (what is green-but-wrong, reposted fresh each round with the previous one deleted), keeping old comments honest across rounds, the verdict (claim with a "reviewing" REQUEST_CHANGES, always dismiss it at the end, approve when nothing is outstanding), and the review record. Use when asked to "review PR N", "recheck PR N", "comment on the PR", or "which PR next".
 when_to_use: User asks to review a PR, recheck a PR after a push, leave or resolve PR comments, approve a PR, or asks whether a PR matches its ticket. Also before posting any GitHub review comment.
 allowed-tools: Bash(gh *) Bash(git *) Bash(python3 *) Read Write Edit Grep Glob
 metadata:
-  skill-docs-version: "1"
+  skill-docs-version: "9"
 ---
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
@@ -497,8 +497,8 @@ The desktop app (PR Watch in Applications, or `~/Desktop/<title>.app` on a git c
 and the "your turn" count in the menu bar:
 
 - Top: one health chip: a ring counting down to the next check and "OK · 30 s ago" (green), amber
-  "GitHub down since 14:02" / "api: watch failed 3 times", red "Stopped" / "gh not logged in", grey
-  "Manual · press Check now · last check 14:41" (check_interval 0: only Check now checks). Old data says "data from 12:04"; the cards go grey only with a line that says why (server gone, a check that could read no repo), never for a check that runs: the cards are what the last check read.
+  "GitHub down since 14:02" / "api: watch failed 3 times", red "Stopped" / "gh not logged in"; in Manual
+  (check_interval 0: only Check now checks) the same words with a still hand in place of the ring, "OK · 14 h ago". Old data says "data from 12:04"; the cards go grey only with a line that says why (server gone, a check that could read no repo), never for a check that runs: the cards are what the last check read.
 - Controls: Check now (says what the check did), switches Automatic review and Notifications, Power (Shut down /
   Power on), logs; the chip's interval picker sets every 1m to 1h, or manual.
 - Tabs: All, then one per repo; badge = your turn; a red "!" when GitHub fails for that repo. `#api`

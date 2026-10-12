@@ -1875,7 +1875,7 @@ class Pages(unittest.TestCase):
         self.pick(page, 0)
         pill, chip = page.js(seen)
         self.assertEqual(pill, "manual")
-        self.assertRegex(chip, r"^Manual · press Check now · ")
+        self.assertRegex(chip, r"^(OK · |no check yet)", "the last check's result, as in every mode")
         page.wait("document.getElementById('toastText').textContent === 'manual checking'")
         self.assertEqual(page.js(seen)[0], "manual", "the answer keeps it")
         self.assertFalse(os.path.exists(flag), "Manual asks for no check")
@@ -1942,7 +1942,7 @@ class Pages(unittest.TestCase):
         """Manual: the first item of the pill's menu, plain "manual"; the pill then says "manual", at once (no holds to
         ask about: a Settings save to 0 only asks to reload the watcher). The watcher checks on no schedule (its starts
         every 5 min only look for updates, which the chip's tooltip says when a look is on); the chip shows a still hand
-        and "Manual · press Check now" with the age of the last check, no countdown. The setup page opened in Manual
+        and the last check's result and age ("OK · 14 h ago"), as in every mode, no countdown. The setup page opened in Manual
         keeps it, and ends its install without waiting for a first check. 1m brings the schedule back."""
         page = self.page()
         every = self.plist()["StartInterval"]
@@ -1967,7 +1967,7 @@ class Pages(unittest.TestCase):
                        " (s => s ? s.getBoundingClientRect().width : 0)(document.querySelector('#chip .hand svg'))]")
         self.assertEqual(chip[:3], [True, "flex", "none"], "a still hand instead of the ring")
         self.assertGreater(chip[5], 0, "the hand is drawn")
-        self.assertRegex(chip[3], r"^Manual · press Check now · (no check yet|last check .+)$")
+        self.assertRegex(chip[3], r"^(no check yet|OK · .+)$")
         self.assertEqual(chip[4], "", "no countdown")
         said = ("Object.assign(state.update, {autoUpdate: %s, checkInterval: %d}); renderChip();"
                 " $('chip').title.split('\\n').pop()")
@@ -2070,10 +2070,19 @@ class Pages(unittest.TestCase):
                          ["Stopped", "", "ring"], "no check for 7 min and none running: not \"checking now\"")
         manual = "[$('chip').classList.contains('manual')]"
         self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: at(720), lastFinished: '2026-09-25T14:02:00Z'}")
-                         + page.js(manual), ["Manual · press Check now · last check " + page.js("when('2026-09-25T14:02:00Z')"), "", "ring", True],
-                         "Manual: the time of the last check, a still hand, no countdown")
+                         + page.js(manual), ["OK · " + page.js("ago('2026-09-25T14:02:00Z')"), "", "ring", True],
+                         "Manual: the last check's result and age, as in every mode; a still hand, no countdown")
         self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: null, lastFinished: null}") + page.js(manual),
-                         ["Manual · press Check now · no check yet", "", "ring", True], "never due: nothing starts by itself")
+                         ["no check yet", "", "ring", True], "never due: nothing starts by itself")
+        tail = "[$('chipNext').classList.contains('tail'), $('chip').className, $('chip').title.includes('Next check')]"
+        self.assertEqual(chip(offline, "{interval: 0, checking: false, lastCheck: at(10800), lastFinished: at(10800)}")
+                         + page.js(tail), ["Can't reach GitHub · VPN?", "3 h ago", "ring", True, "chip amber manual", False],
+                         "Manual, a failed check: its result as in every mode, its age where a countdown would be, the"
+                         " first words to go when the header is short; its colour; no next check")
+        self.assertEqual(chip(down, "{interval: 0, checking: false, lastCheck: at(600), lastFinished: at(600)}")[:2],
+                         ["GitHub down since " + page.js("when('2026-09-25T14:02:00Z')"), "10 min ago"])
+        self.assertEqual(chip(offline, "{interval: 0, checking: false, lastCheck: null, lastFinished: null}")[:2],
+                         ["Can't reach GitHub · VPN?", ""], "no finished check: no age")
         self.assertEqual(chip(ok, "{interval: 0, checking: true, lastCheck: at(3), lastFinished: at(715)}") + page.js(manual),
                          ["checking now", "", "ring checking", False],
                          "Check now runs: the ring turns (the header's words wait for it to end: ui/headerfit/)")
@@ -2089,7 +2098,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([said[0][:5], *said[1:]], ["OK · ", "next " + local, "ring"], "Manual after hours: the start of the hours")
         self.assertIn("manual, only Check now checks until they start", page.js("$('chip').title"))
         self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: null, lastFinished: null,"
-                                  " afterHours: {every: 3600, next: null, from: '08:00'}}")[0], "Manual · press Check now · no check yet",
+                                  " afterHours: {every: 3600, next: null, from: '08:00'}}")[0], "no check yet",
                          "Manual keeps its rule")
 
         pressed = page.js("post = () => new Promise(() => {}); state.health = {level: 'green', kind: 'ok', text: 'OK'};"
@@ -2135,7 +2144,7 @@ class Pages(unittest.TestCase):
         page.js(self.BETWEEN)
         self.assertEqual(page.js(chip), ["checking now", "", "ring checking"], "Manual: the same")
         page.js(self.ANSWER)
-        self.assertTrue(page.js("$('chipText').textContent").startswith("Manual · press Check now · last check "))
+        self.assertEqual(page.js("$('chipText').textContent"), "OK · just now")
         self.assertEqual(page.errors(), [])
 
     # stamps around Monday 28 Sept 2026, 12:00 in Tokyo: today, its midnight (the day before in UTC), yesterday, the
@@ -2344,8 +2353,8 @@ class Pages(unittest.TestCase):
 
     def test_manual_and_off_keep_their_real_time_in_the_chip_also_on_an_old_page(self):
         """Finding: in Manual the chip said "data from 09:53" (when the page last read GitHub) while the last check was
-        two days old. Manual and Off always say their state with its real time ("Manual · press Check now · last
-        check Sat 14:41", "Shut down" "since Sat 09:11"); a page whose data is old adds "data from …" next to it, and one that lost its
+        two days old. Manual and Off always say their state with its real time ("OK · 2 d ago", "Shut down"
+        "since Sat 09:11"); a page whose data is old adds "data from …" next to it, and one that lost its
         server "page not updated since …", grey, with no countdown. The cards are the check's: they are old only when
         the check could read no repo ("data from …", the time of the cards), never by their age alone."""
         page = self.page()
@@ -2366,7 +2375,7 @@ class Pages(unittest.TestCase):
                            " serverDown = false; state.repos = repos; state.fetchedAt = new Date().toISOString(); return said; })()")
         ok = "{level: 'green', kind: 'ok', text: 'OK'}"
         manual = f"{{interval: 0, lastFinished: '{iso['checked']}'}}"
-        checked = "Manual · press Check now · last check " + day["checked"]
+        checked = "OK · " + page.js(f"ago('{iso['checked']}')")
         self.assertEqual(chip(ok, manual), [checked, "", "chip green manual"])
         self.assertEqual(chip(ok, manual, read=iso["read"]), [checked, "", "chip green manual"],
                          "Manual: the cards are the last check's, however old: nothing wrong")
@@ -7837,12 +7846,12 @@ class Pages(unittest.TestCase):
                                  " whatsNew.named('v1.10.0')]"), ["v1.11.0 beta", "v1.10.0", "v1.10.0"])
         self.assertEqual(page.errors(), [])
 
-    # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and the time alone;
+    # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and "OK · 14 h ago";
     # "· again right after" is its tail, as renderChip draws it
     LONG_CHIPS = {"30m": ("OK · 12 min ago", "next in 18 min", ""),
                   "again": ('checking now<span class="tail"> · again right after</span>', "", ""),
                   "offline": ("Can't reach GitHub · VPN?", "", "")}
-    MANUAL_CHIP = {"manual": ("Manual · press Check now · last check yesterday 14:41", "", " manual")}
+    MANUAL_CHIP = {"manual": ("OK · 14 h ago", "", " manual")}
     # the narrowest window where a status and an update offer fit one line, when not 1100 px: "Can't reach GitHub ·
     # VPN?" with the Update button needs 1160 (measured 2026-10-09: the Pulse link took 1100's room in v1.125)
     ONE_LINE_FROM = {("offline", "v1.11.0"): 1160}
@@ -7866,10 +7875,10 @@ class Pages(unittest.TestCase):
     def test_the_header_keeps_to_one_line_with_the_longest_chips(self):
         self.one_line_with(self.LONG_CHIPS)
 
-    @unittest.skip("waits for the maintainer: Manual's status drops \"· last check …\" first when the header is short?")
     def test_the_header_keeps_to_one_line_with_the_manual_status(self):
-        """Until the maintainer answers the question in WORK.md's "Waiting for the maintainer", Manual's status puts
-        the header on two rows at every width; the item that settles it takes the skip off, or expects two rows."""
+        """The maintainer, 2026-10-10: "press check now seems redundant, I mean look at this [OK · 52 s ago] this has
+        just OK and a timer". Manual's status is the last check's result and age, as in every mode, so the header keeps
+        one row (specs/manual-status-accepted.png)."""
         self.one_line_with(self.MANUAL_CHIP)
 
     def test_the_wrapped_header_works_in_every_theme(self):
@@ -9248,8 +9257,8 @@ class Pages(unittest.TestCase):
 
     def test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces(self):
         """The maintainer: "I like manual cause it implies something, that the user should press the button". Pause
-        is gone: in Manual the picker reads "manual", the state "Manual · press Check now · last check …" and Check
-        now stays green and works. The panel's picker menu has the dashboard's pieces ("seems like the menu panel is
+        is gone: in Manual the picker reads "manual", the state the last check's age as in every mode ("2 min ago")
+        and Check now stays green and works. The panel's picker menu has the dashboard's pieces ("seems like the menu panel is
         missing some stuff we added to the picker popup", the second example of specs/panel-menu2-accepted.png):
         280 px, right-aligned under the joined shape; Working hours with its switch and times on one row; "During
         hours" / "After hours" (hours off: "Check every"), each list on one line with the duration field last, nothing
@@ -9261,8 +9270,8 @@ class Pages(unittest.TestCase):
                 " panelOpened = 0; render(); 0")
         self.assertEqual(page.js("[$('everyBtn').textContent, $('runBtn').getAttribute('aria-disabled'), $('runBtn').classList.contains('primary')]"),
                          ["manual", None, True])
-        self.assertRegex(page.js("$('chipText').textContent"), r"^Manual · press Check now · last check " + NEAR + r"$")
-        self.assertEqual(page.js("$('chipText').querySelector('b').textContent"), "Manual")
+        self.assertEqual(page.js("[$('chipText').textContent, !!$('chipText').querySelector('b')]"), ["2 min ago", False],
+                         "the age alone, as in every mode: the picker says Manual")
         page.click("#runBtn")
         page.wait("asked.length === 1")
         self.assertEqual(page.js("asked.pop().action"), "run", "Check now checks in Manual")

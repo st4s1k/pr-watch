@@ -188,15 +188,18 @@ shipped is in `CHANGELOG.md`.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Power on would send
   notifications nobody asked for.
 - **One way to stop the automatic checks: Manual. Pause is gone.** Manual is the picker's "manual", no button of its
-  own; going back is picking an interval, which checks at once. Its texts say what to do: "Manual · press Check now ·
-  last check 14:41". A pause an older version left is Manual after the update (the dashboard, an update or Install
+  own; going back is picking an interval, which checks at once. Its status reads like every mode's: the last
+  check's result and age ("OK · 14 h ago", "no check yet"), a still hand in place of the ring, the picker says
+  "manual". A pause an older version left is Manual after the update (the dashboard, an update or Install
   move it; until then the watcher counts it as Manual), said once on the page with its old interval one click away.
   The menu-bar icon shows Manual only dimmed, no badge (the plainer of the two).
   Why: the maintainer, on Pause turning Check now off and silencing critical notifications: "seems like pause was
   just a way to stop autocheck, extra stuff that it does, I don't remember asking", "I wonder if we need pause and
   manual together", "I don't remember asking for pause having a timer", then "I like manual cause it implies
   something, that the user should press the button, but pause doesn't do this, it's vague, unclear what can I do as
-  a user when I paused and what is happening when I pause"; and "what if we make manual part of the picker".
+  a user when I paused and what is happening when I pause"; and "what if we make manual part of the picker". On
+  the status's "Manual · press Check now · last check 14:41" (2026-10-10): "press check now seems redundant, I mean
+  look at this [OK · 52 s ago] this has just OK and a timer" (specs/manual-status-accepted.png).
 - **Every control shows its change on the page at once; Power on and an interval picked in Manual start a check at
   once, as Check now does** (also outside the working hours). Manual: Power on starts none. The server's answer
   carries the state after the change.
@@ -271,8 +274,8 @@ shipped is in `CHANGELOG.md`.
   `prwatch.span()` (the setup page, the Health lines, the reference repos) keep the same rule.
   Why: the maintainer, on "CI red · 126 d": "more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want
   to mess with calendars".
-- **The chip never hides its state.** Manual and Off always say it with its real time ("Manual · press Check now ·
-  last check Sat 14:41", "Off since Sat 03:11"); a page with old data adds "data from …" next to it (the cards' time, only when
+- **The chip never hides its state.** Manual and Off always say it with its real time ("OK · 2 d ago", "Off since
+  Sat 03:11"); a page with old data adds "data from …" next to it (the cards' time, only when
   the check could read no repo: "Grey cards always say why"), one that lost its server
   "page not updated since …".
   Why: in Manual the chip said "data from 09:53" (the page's own last read) while the last check was two days old.

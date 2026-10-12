@@ -36,6 +36,7 @@ from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
 import claimwait  # noqa: E402
 import devcheckouts  # noqa: E402
+import devintro  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
@@ -136,16 +137,17 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     time, else the new messages for your side (with Auto-fix off only the review's answers and a debate's end or your
     pick: thread.ASKED); the messages wait for the next run behind the first three. Besides the stop's own line, none
     of it goes to a session you stopped telling or that said the PR is not its (tellable()): the findings owed
-    meanwhile are dropped. A finding gone to you is never told as work to do (bin/settle/). sessions:
-    ticket_sessions()'s, the ticket's own first. Writes and sends nothing."""
+    meanwhile are dropped. A finding gone to you is never told as work to do (bin/settle/). A session not told about
+    the PR before reads why it is its own and where to fix it (introduce()). sessions: ticket_sessions()'s, the
+    ticket's own first. Writes and sends nothing."""
     (auto, push), told = switches(config, repo_name, number), (tell.get("told") or {}).get("session")
     review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
     target = tellable(tell, sessions)
     if tell.get("findings") and target:
-        ids = list(tell["findings"])
-        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, ids, push), "findings", \
-            ids, False
+        ids, intro = list(tell["findings"]), introduce(config, repo_name, number, review, target, tell)
+        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, ids, push, intro), \
+            "findings", ids, False
     if tell.get("owed") == "stop":
         gone = next((one for one in sessions if one["session"] == tell.get("stopped") and one["messaging"]), None)
         return (gone, "stopped telling", devtell.stopped(repo_name, number, branch), "owed", [], False) if gone \
@@ -154,13 +156,23 @@ def plan(config, repo_name, number, tell, to_you, sessions):
         return None
     ids = [str(item.get("id")) for item in findingwords.open_findings(review)]
     if auto and told != target["session"] and ids:
-        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, push=push), None, ids, \
-            False
+        intro = introduce(config, repo_name, number, review, target, tell)
+        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, push=push, intro=intro), \
+            None, ids, False
     items = [one for one in to_you if auto or one.get("kind") in thread.ASKED]
+    if not items:
+        return None
     ids = sorted({one for item in items if item.get("kind") in (thread.RESULT, thread.CHECK)
                   for one in item.get("ids") or []})
     return (target, prwatch.one_line(" · ".join(one["text"] for one in items), 120),
-            devtell.carried(repo_name, number, branch, items, auto, push), None, ids, True) if items else None
+            devtell.carried(repo_name, number, branch, items, auto, push,
+                            introduce(config, repo_name, number, review, target, tell)), None, ids, True)
+
+
+def introduce(config, repo_name, number, review, target, tell):
+    """Under a message's first line, for a session not told about the PR before: why the PR is its own and where to
+    fix it (bin/devintro.py); "" for the one told last, once a message reached it (tell: the PR's telling)."""
+    return "" if devtell.reached(tell, target["session"]) else devintro.lines(config, repo_name, number, review, target)
 
 
 def switches(config, repo_name, number):

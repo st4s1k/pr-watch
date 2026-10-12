@@ -127,9 +127,11 @@ def named_for_it(config, ticket, rows):
 
 
 def placed(one, look):
-    """A session's row (devsession.row()) with the repo its folder is a clone of ("repo": None when none watched): a
-    session told about another repo's PR is no place to read that PR's fixes."""
-    return dict(devsession.row(one), repo=look(one["cwd"])[0])
+    """A session's row (devsession.row()) with the repo its folder is a clone of ("repo": None when none watched) and
+    the branch checked out there ("branch": "" when none): a session told about another repo's PR is no place to read
+    that PR's fixes, and one on another branch is told to fix the PR in a worktree (bin/devintro.py)."""
+    repo, branch = look(one["cwd"])
+    return dict(devsession.row(one), repo=repo, branch=branch)
 
 
 def on_ticket(config, ticket, repo_name, branch, found, look):
@@ -276,10 +278,14 @@ def told(shown):
     return [] if shown["ended"] else shown["sessions"]
 
 
+def record(config, ticket):
+    """The ticket's record (of_pr()'s ticket), or {} (none, or Jira still asked for its story)."""
+    return (read(config).get(ticket["key"]) if ticket["key"] else None) or {}
+
+
 def current(config, repo_name, number):
     """The PR's ticket's record while its session is not seen gone, else None."""
-    ticket = of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))
-    kept = (read(config).get(ticket["key"]) if ticket["key"] else None) or {}
+    kept = record(config, of_pr(config, repo_name, number, selfreview.read(config, repo_name, number)))
     return kept if kept.get("session") and not kept.get("ended") else None
 
 
@@ -358,7 +364,7 @@ def take(config, repo_name, number, row, now=None):
 def release(config, repo_name, number, session, now=None):
     """`pr-watch-ctl.sh unclaim`: the session lets the PR go; PR Watch never picks it for it again. (ok, message)."""
     ticket = of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))
-    kept = (read(config).get(ticket["key"]) if ticket["key"] else None) or {}
+    kept = record(config, ticket)
     if kept.get("session") != session:
         return False, f"this session has not claimed {repo_name} #{number}: nothing to let go"
     change(config, ticket["key"], None)

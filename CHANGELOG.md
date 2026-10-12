@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's first message to your session says why the PR is yours
+
+- **Fixed** PR Watch's first message to your session about a PR now says why the PR is yours. It names the PR's
+  ticket, its story and the story's label.
+- **Fixed** The message also says how your session got the PR. It claimed it, you gave it on the card, or PR Watch
+  picked it as the first session on it.
+- **Fixed** If your session's checkout is on another branch, the message says to fix the PR in a worktree of its
+  branch. Your checkout stays as it is.
+- **Fixed** Before, a session on another branch of the same story could answer "not mine" to its own PR. Later
+  messages to the same session and PR Watch's own sessions stay as they were.
+
 ## v1.155.0 · 2026-10-12
 
 ### My tickets groups your tickets by where the work is

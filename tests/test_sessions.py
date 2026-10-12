@@ -2027,10 +2027,13 @@ class Background(unittest.TestCase):
         def hook(session, event, **env):
             return self.box.run(START + ["--watched-only"], env=env, cwd=self.box.home, stdin=json.dumps(
                 {"session_id": session, "cwd": clone, "hook_event_name": event})).stdout
+        import devintro
         import devtell
         import threadhint
         import ticketsession
-        line = devtell.first("api", 199, review, "feature/retry", True, push=True) + threadhint.FROM + "\n"
+        picked = devintro.NO_TICKET.format(pr=199, how=devintro.HOW[None])   # on the PR's branch: no worktree line
+        line = devtell.first("api", 199, review, "feature/retry", True, push=True, intro=picked) \
+            + threadhint.FROM + "\n"
         self.assertIn("1 open finding of the private review at aaaaaaa", line)
         self.assertIn("pr-watch tells you to push them", line, "the PR's Auto-push is on unless turned off")
         self.assertEqual(hook("s1", "UserPromptSubmit"), line, "a prompt hears only the PR's findings, and how to answer")

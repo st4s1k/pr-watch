@@ -81,6 +81,12 @@ class DevCheckouts(devstart_tests.Setup):
         self.assertIn("pr-watch, api #200", sent[0][1], "the message as before, after it")
         self.assertEqual(self.grants(), {"api#200": {"folder": self.other, "branch": DB}})
 
+    def test_its_message_has_no_line_on_why_the_pr_is_its_own_after_the_one_naming_its_folder(self):
+        sent = self.tell_about(200)
+        head = sent[0][1].split("\n\n")[1]
+        self.assertTrue(head.startswith(f"pr-watch, api #200 ({DB}): "), head)
+        self.assertNotIn("\n", head, "PR Watch's own session: its first line names its folder, nothing more")
+
     def test_its_guard_lets_it_write_and_push_there_once_given(self):
         limits = self.hands.launched[0]["limits"]
         self.assertEqual(limits["more"], devhands.grants_path(self.config, self.sid), "its guard reads what it gets")

@@ -102,8 +102,11 @@ def line(config, session, folder, now=None):
     if health.messaging(session):                       # pr-watch tells it each new message from now on
         devtell.heard(config, repo["name"], number, session, now)
     review = settle.work(review, settle.of(config["state_dir"], repo["name"], number))   # no finding gone to you
+    import devintro                                       # here, as pushfixes: only a first hearing needs it
+    here = {"session": session, "cwd": folder, "repo": repo["name"], "branch": branch}   # on the PR's branch
     return devtell.first(repo["name"], number, review, branch, True,
-                         push=pushfixes.active(config, repo["name"], number)) + FROM
+                         push=pushfixes.active(config, repo["name"], number),
+                         intro=devintro.lines(config, repo["name"], number, review, here)) + FROM
 
 
 def main():

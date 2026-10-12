@@ -16,9 +16,11 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, TESTS)
 import background  # noqa: E402
 import devhands  # noqa: E402
 from health import sessionlist  # noqa: E402
+import launches  # noqa: E402
 import ticketmine  # noqa: E402
 import ticketstart  # noqa: E402
 
@@ -59,15 +61,33 @@ class Open(unittest.TestCase):
         window = "pr-watch+mine-ABC-8"
         self.assertEqual({key: opened[key] for key in ("name", "tmux", "where")},
                          {"name": NAME, "tmux": window, "where": self.folder})
-        self.assertEqual(self.calls, [
-            ("new-session", "-d", "-s", window, "-c", self.folder, "-e", "PATH=/bin", "/bin/claude", PROMPT,
+        self.assertEqual([launches.run_as(call) for call in self.calls], [
+            ["new-session", "-d", "-s", window, "-c", self.folder, "-e", "PATH=/bin", "/bin/claude", PROMPT,
              "--session-id", opened["session"], "--name", NAME, ";", "set-option", "-w", "-t", f"={window}:",
-             "remain-on-exit", "on"),
-            ("set-option", "-w", "-t", f"={window}:", "remain-on-exit", "off")], "kept only while it starts")
+             "remain-on-exit", "on"],
+            ["set-option", "-w", "-t", f"={window}:", "remain-on-exit", "off"]], "kept only while it starts")
+        self.assertNotIn(PROMPT, self.calls[0], "its prompt through a file: tmux refuses a long command (firstprompt)")
         for flag in ("--settings", "--permission-mode", "--model", "--allowedTools"):
             self.assertNotIn(flag, self.calls[0], "your settings and your permissions, as a session you open")
         self.assertFalse(window.startswith(sessionlist.TMUX_PREFIX), "no review's window: counted as yours")
         self.assertFalse(window.startswith(devhands.PREFIX), "none Auto-fix started (ui/owner/ reads that name)")
+
+    def test_a_long_first_prompt_reaches_it_whole_and_tmux_gets_only_its_file(self):
+        """Its first prompt may carry your instructions, of any length; tmux refuses a command over about 16 KB."""
+        text = PROMPT + " " + "x" * 40 * 1024
+        opened = ticketmine.open_session(self.config, "ABC-8", "api", NAME, text)
+        self.assertLess(launches.tmux_bytes(self.calls[0]), launches.TMUX_MAX)
+        run = launches.run_as(self.calls[0])
+        self.assertEqual(run[run.index("/bin/claude") + 1:run.index("/bin/claude") + 4],
+                         [text, "--session-id", opened["session"]])
+
+    def test_one_tmux_refuses_leaves_no_prompt_file(self):
+        """No prune() takes a session on code's job folder: its prompt file goes at once (firstprompt.drop())."""
+        refused = lambda *args, server=None: subprocess.CompletedProcess(args, 1, "", "command too long")   # noqa: E731
+        with mock.patch.object(background, "tmux", refused), \
+                self.assertRaisesRegex(devhands.Refused, "^tmux: command too long$"):
+            self.open()
+        self.assertEqual(os.listdir(os.path.join(self.config["state_dir"], "jobs")), [], "no file, no folder left")
 
     def test_one_that_ends_at_once_says_how_and_its_window_goes(self):
         self.how = "exited with status 1"

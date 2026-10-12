@@ -20,6 +20,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
+sys.path.insert(0, TESTS)
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
@@ -28,6 +29,7 @@ import devhands  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import jobfiles  # noqa: E402
+import launches  # noqa: E402
 import needsyou  # noqa: E402
 import selfreview  # noqa: E402
 import threadcard  # noqa: E402
@@ -389,16 +391,18 @@ class Guard(unittest.TestCase):
 
     CONFIG, WHERE = {"state_dir": "/state", "jira_site": "https://acme.atlassian.net/"}, "/state/checkouts/.dev/api-199"
 
-    def launched(self, flags=()):
-        """The arguments tmux starts the session with, nothing started."""
-        started = subprocess.CompletedProcess([], 0, "", "")
+    def launched(self, flags=(), text="Fix the findings."):
+        """The arguments tmux starts the session with, nothing started; its prompt in a file in a state folder of its
+        own (bin/firstprompt.py)."""
+        started, state = subprocess.CompletedProcess([], 0, "", ""), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, state, True)
         with mock.patch.object(background, "server_of", return_value=None), \
                 mock.patch.object(background, "tool", return_value="/bin/claude"), \
                 mock.patch.object(background, "pane_path", return_value="/bin"), \
                 mock.patch.object(devhands, "auth", return_value={}), \
                 mock.patch.object(background, "tmux", return_value=started) as tmux:
-            devhands.Hands().launch(self.CONFIG, {"name": "api"}, "pr-watch+dev-api-199", self.WHERE, "s1",
-                                    "ABC-120 · Auto-fix", "Fix the findings.",
+            devhands.Hands().launch(dict(self.CONFIG, state_dir=state), {"name": "api"}, "pr-watch+dev-api-199",
+                                    self.WHERE, "s1", "ABC-120 · Auto-fix", text,
                                     devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags)
         return list(tmux.call_args.args)
 
@@ -436,6 +440,14 @@ class Guard(unittest.TestCase):
         self.assertEqual(jobfiles.ctl_tools(folder, background.spelled), [f"Bash('{ctl}' *)", f'Bash("{ctl}" *)'])
         self.assertEqual(jobfiles.ctl_tools(folder, background.spelled, "report"),
                          [f"Bash('{ctl}' report *)", f'Bash("{ctl}" report *)'], "a review: only its report")
+
+    def test_a_long_first_prompt_reaches_it_whole_and_tmux_gets_only_its_file(self):
+        """Its first prompt carries the findings, of any length; tmux refuses a command over about 16 KB."""
+        text = "Fix the findings. " + "x" * 40 * 1024
+        args = self.launched(text=text)
+        self.assertLess(launches.tmux_bytes(args), launches.TMUX_MAX)
+        run = launches.run_as(args)
+        self.assertEqual(run[run.index("/bin/claude") + 1:run.index("/bin/claude") + 3], [text, "--session-id"])
 
 
 class Worktree(unittest.TestCase):

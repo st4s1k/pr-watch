@@ -96,6 +96,10 @@ shipped is in `CHANGELOG.md`.
   the default server you use; sessions an older version left there are still found and closed.
   Why: macOS counts everything on a tmux server pr-watch started as PR Watch's; the maintainer's own sessions on that
   server built apps, and macOS said "PR Watch was prevented from modifying apps" (2026-10-01).
+- **A new session's first text never goes on tmux's command line.** PR Watch writes it to a file in the session's job
+  folder, and a shell in the new window hands it to Claude Code whole (bin/firstprompt.py).
+  Why: tmux refuses a command over about 16 KB. On 2026-10-09 a long message from your session and a long review
+  prompt started no session, so nobody answered and no review started all night.
 - **The review advises; it does not rule.** Only the short "reviewing" lock may block a merge. Findings are
   comments.
   Why: the checker can be wrong.

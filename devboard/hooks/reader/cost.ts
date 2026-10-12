@@ -2,7 +2,8 @@
 // units() weighs them (output 5, input 1, cache write 1.25 for 5 min or 2 for 1 h, cache read 0.1; Sonnet 0.6 of
 // Opus, Haiku 0.2), each reply once. A log is read on from where the last read stopped (its place, its sum and its
 // last reply keys kept in state/.progress-cost-places.json), a part at a time: a log grows while its session runs,
-// and may be past what one read takes.
+// and may be past what one read takes. Given a moment, the replies from it on are summed apart too (`week`: the
+// runners' shares of the week, shares.ts).
 import { round } from './clock.ts'
 import { asRecord, readJson, replace, type Io } from './io.ts'
 import type { Files } from './paths.ts'
@@ -12,7 +13,7 @@ const MODEL: [string, number][] = [['opus', 1.0], ['fable', 1.0], ['sonnet', 0.6
 const KEYS = 200                                     // reply keys kept per log: a reply's lines come together
 const OTHERS = 20                                    // logs of ended sessions kept
 
-type Kept = { at: number; units: number; keys: string[] }
+export type Kept = { at: number; units: number; keys: string[]; week?: number }
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
 
 // One reply's units
@@ -23,8 +24,9 @@ export function units(usage: Record<string, unknown>, model: string) {
   return raw * (MODEL.find(([name]) => model.includes(name))?.[1] ?? 1.0)
 }
 
-// The units of these log lines, each reply once (by its message id and request id)
-export function addLines(lines: string[], kept: Kept) {
+// The units of these log lines, each reply once (by its message id and request id); those from `from` (ms) on in
+// `week` too
+export function addLines(lines: string[], kept: Kept, from?: number) {
   const seen = new Set(kept.keys)
   for (const line of lines) {
     if (!line.includes('"usage"')) continue
@@ -41,15 +43,17 @@ export function addLines(lines: string[], kept: Kept) {
     if (seen.has(key)) continue
     seen.add(key)
     kept.keys.push(key)
-    kept.units += units(usage as Record<string, unknown>, typeof message.model === 'string' ? message.model : '')
+    const u = units(usage as Record<string, unknown>, typeof message.model === 'string' ? message.model : '')
+    kept.units += u
+    if (from !== undefined && Date.parse(String(row.timestamp)) >= from) kept.week = (kept.week ?? 0) + u
   }
   kept.keys = kept.keys.slice(-KEYS)
 }
 
-// A log read on from its kept place: the whole lines past it
-async function readOn(io: Io, path: string, kept: Kept): Promise<Kept> {
+// A log read on from its kept place: the whole lines past it (with `since`, its replies from then on summed apart)
+export async function readOn(io: Io, path: string, kept: Kept, since?: number): Promise<Kept> {
   const size = (await io.stat(path))?.size ?? 0
-  const from = size < kept.at ? { at: 0, units: 0, keys: [] } : { ...kept, keys: [...kept.keys] }   // a new file under the name
+  const from: Kept = size < kept.at ? { at: 0, units: 0, keys: [] } : { ...kept, keys: [...kept.keys] }   // a new file under the name
   if (size === from.at) return from
   const ran = await io.run(['/usr/bin/tail', '-c', '+' + (from.at + 1), path], 60000)
   const end = ran.out.lastIndexOf('\n')
@@ -59,7 +63,7 @@ async function readOn(io: Io, path: string, kept: Kept): Promise<Kept> {
   }
   if (end < 0) return from                          // a line still being written: the next read takes it
   const whole = ran.out.slice(0, end + 1)
-  addLines(whole.split('\n'), from)
+  addLines(whole.split('\n'), from, since)
   from.at += new TextEncoder().encode(whole).length
   return from
 }

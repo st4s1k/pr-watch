@@ -56,12 +56,12 @@ test('a lane out of doctors toasts only while it is down: amber is no alarm', ()
 })
 
 test('a build at twice its usual cost toasts once, for either runner', () => {
-  const d = { runner: { running: true }, flight: { item: 'Big item.', units: 12, stages: [] }, usual_build: 5,
-    bugs: { runner: { running: true, state: 'building' }, flight: { item: 'Small bug.', units: 3, stages: [] }, usual_build: 5 } } as unknown as BoardData
+  const d = { runner: { running: true }, flight: { item: 'Big item.', units: 12, usual: 5, stages: [] },
+    bugs: { runner: { running: true, state: 'building' }, flight: { item: 'Small bug.', units: 3, usual: 5, stages: [] } } } as unknown as BoardData
   const costly = toasts(d).filter((n) => n.key.startsWith('costly:'))
   expect(costly.map((n) => n.key)).toEqual(['costly:Big item.'])
   expect(costly[0]?.text).toBe('Big item. has cost 12.0 M, twice a usual build (5.0 M)')
-  const both = toasts({ ...d, bugs: { ...d.bugs!, flight: { item: 'Big bug.', units: 11, stages: [] } } }).filter((n) => n.key.startsWith('costly:'))
+  const both = toasts({ ...d, bugs: { ...d.bugs!, flight: { item: 'Big bug.', units: 11, usual: 5, stages: [] } } }).filter((n) => n.key.startsWith('costly:'))
   expect(both.map((n) => n.text)[1]).toMatch(/^Bug runner: Big bug\./)
 })
 

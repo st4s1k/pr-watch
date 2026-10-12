@@ -28,11 +28,13 @@ export type NextBuild = {
   expected?: number | null
 }
 
+// `units`: what its build session cost so far on its own, M units (reader/owncost.ts); `usual`: what a build like it
+// costs on its own (reader/expected.ts)
 export type Flight = {
   item: string
   commit?: string
   units?: number | null
-  replies?: number | null
+  usual?: number | null
   release_eta?: string
   pushed?: string               // the hash it went to main as (a replay over main gives a new one): its chip's link
   size?: string
@@ -106,7 +108,6 @@ export type Bugs = {
   inbox?: string[]
   queue?: { next: QueueItem[]; count: number }
   flight?: Flight | null
-  usual_build?: number | null
 }
 
 // A lane that used all its doctors in 12 h (reader/doctors.ts): its key (runner, bugs, tools, tests, errors, health),
@@ -135,6 +136,10 @@ export type Usage = {
   window_unit?: number                             // M units in 1 % of the 5-hour window
   series?: WeekSeries                              // the week hour by hour, read only for Ghostty's chart
 }
+
+// What each runner used of the week so far by its own sessions (builds, fixes, rebases and their agents), M units;
+// `others` the rest of the runners' sessions (the watchdog's doctors, the errors triage, the groom)
+export type Shares = { runner: number; bugs: number; tools: number; others: number }
 
 // The week hour by hour (usage.py --series): each point's x in % of the week's time from its start (Monday to Monday)
 // and y in % of the week used, the last one now; where the pace line starts (a refill, else 0) and the week's last
@@ -254,6 +259,7 @@ export type BoardData = {
   failing?: FailedTest[]
   not_applied?: NotApplied[]    // the last day's, oldest first
   usage?: Usage | null
+  shares?: Shares | null        // each runner's own use of the week so far (reader/shares.ts)
   pause?: Pause | null
   lane_pauses?: LanePauses
   stop?: Stop | null
@@ -261,7 +267,6 @@ export type BoardData = {
   queue?: Queue
   sessions?: Sessions
   log?: string[]
-  usual_build?: number | null
   stuck?: StuckRow[]
   flight?: Flight | null
   tests_job?: TestsJob | null

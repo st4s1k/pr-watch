@@ -89,7 +89,7 @@ test('an item handed to its check: Build done with its times, Check passed, Push
   const log = [...BUILT, CHECKED]
   const s = await shipping(io(), log, '', null)
   const f = await flight(io(), log, input({ ship: s }))
-  expect(f).toMatchObject({ item: 'The item', commit: 'abc1234', units: 4.2, replies: 150, release_eta: '12:04' })
+  expect(f).toMatchObject({ item: 'The item', commit: 'abc1234', units: null, release_eta: '12:04' })
   expect(f?.stages.map((x) => [x.name, x.state, x.value, x.detail])).toEqual([
     ['Build', 'done', '40', '11:00 – 11:40 · ready'], ['Check', 'done', '11:40', 'scripts parse'],
     ['Push', 'waits', '–', 'after the check'], ['Release', 'waits', '–', 'next patch, v1.79.3']])

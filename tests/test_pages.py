@@ -1434,7 +1434,7 @@ class Pages(unittest.TestCase):
         channel becoming "Send to my session". A press tells the Claude session on the PR's branch (none here: the
         toast says so); with the PR's Auto-fix on, a finding told by itself has no Send: its owner line says "Sent to
         your session at 18:40", muted, until your session answers it (bin/owners.py), and Send all stays for the one
-        not told."""
+        not told. Told 2 min ago: the server's own answer clock (bin/answerclock.py) turns one told 20 min ago stuck."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1455,8 +1455,9 @@ class Pages(unittest.TestCase):
         box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # and the PR's own: f2 told by itself, no answer
         with open(os.path.join(box.state, "autofix.json"), "w") as out:
             json.dump({"api#199": True}, out)
+        told = (datetime.now(timezone.utc) - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(os.path.join(box.state, "talk.json"), "w") as out:
-            json.dump({"api#199": {"told": {"f2": "2026-10-03T15:40:00Z"}}}, out)
+            json.dump({"api#199": {"told": {"f2": told}}}, out)
         page.js("load(); 0")
         owner = "#finding-api-199-f2 .ownerline"
         page.wait(f"/^Sent to your session at /.test((document.querySelector('{owner}') || {{}}).textContent || '')")

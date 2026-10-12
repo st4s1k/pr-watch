@@ -62,6 +62,7 @@ and Jira cache in the temp folder).
   facts: the branch exists locally or on origin; todo items checked; a PR open means Hand over ✓; merged means Merged
   ✓; CI from `gh pr checks`.
 - Active subtasks: the checked-out branch and the ones named in `## In progress` (several at once).
+- A ticket with no subtasks (no subtask table, none in its export: a task, a bug) is its own one subtask (0.33.0).
 - `gh` calls cached 30 s, at most one read at a time. Pane open: GitHub asked every 30 s with a countdown on the
   second line ("refresh in 23 s", the maintainer asked for it), local files every 10 s; Refresh asks at once.
 

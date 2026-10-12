@@ -190,10 +190,11 @@ test("a ship waiting for the other runner's turn at the ship lock is not stuck; 
     files: { '.ship.lock/pid': '777\n' } }
   const w = watchWorld({ ...pushing, alive: ['pr-watch-bugs', 'pr-watch-queue'] })
   assert.equal(await lookOnce(w), false)            // the feature runner's turn: the bug runner waits
-  const stray = watchWorld({ ...pushing, files: { '.ship.lock/pid': '999\n' }, procs: [...pushing.procs,
-    proc('999', '1', 60, 'bash /t/run-queue.sh release')], results: [{ result: 'READY - doctor · ended the cut' }] })
+  const stray = watchWorld({ ...pushing, files: { '.ship.lock/pid': '999\n', '.ship.lock/for': 'a doctor: release again\n' },
+    procs: [...pushing.procs, proc('999', '1', 60, 'bash /t/run-queue.sh release')], results: [{ result: 'READY - doctor · ended the cut' }] })
   assert.equal(await lookOnce(stray), true)
-  assert.ok(stray.prompts[0].includes('The ship lock (state/.ship.lock) is held by 999 · bash /t/run-queue.sh release.'))
+  assert.ok(stray.prompts[0].includes('The ship lock (state/.ship.lock) is held by 999 · bash /t/run-queue.sh release (a ' +
+    'doctor: release again).'))
 })
 
 test('the same commit hanging again in a new ship gets a doctor again', async () => {

@@ -206,6 +206,21 @@ runner's notes, then the item, its kind and cost, a "now" over the journey bar, 
 a card each where wide (none stuck) and a line each where narrow; a stage its reader does not give waits, with its
 definition's words. A new lane or a new stage is a new entry, no new component.
 
+With nothing in flight, a card says what its runner waits for in place of "Nothing builds or ships now." (2026-10-12,
+the maintainer, on that line while the runner waited for the bug runner's release: "would be nice to know why";
+`hooks/runnerwait.ts`). The runner's card, first that holds: stopped ("Stopped at 13:25: the queue is empty.",
+"Stopped by you.", "Not running."); the ship lock ("Waits for the bug runner's release v1.154.3." over "Since 13:25.
+Then it pushes the queue change."); nothing more when its own Pause line says it; paused by you ("Paused by you."
+over "No build starts until Resume."); the health check red ("Paused: no network." over "It goes on by itself when
+the health check is green."); the usage gate ("Paused by the usage gate until about Tue 09:00." over "Looks again
+14:05."). Each line whole on a card 60 columns wide. "Nothing builds or ships now." only when it has nothing to do.
+The bug runner's card says its lock wait the same way (its state then "running", never "waiting for a bug"). The
+lock wait is read from the runner's own last line in queue.log (`hooks/reader/lockwait.ts`): the runner says it once
+("  waits for the bug runner's release v1.154.3, then pushes the queue change"), again only when another took the
+lock meanwhile, and nothing more until it has it; a doctor's push says "  a doctor waits for …", so no runner's card
+shows it. The lock keeps who holds it and for what beside its pid (`state/.ship.lock/for`: "the bug runner: release
+v1.154.3", "a doctor: push and release of abc1234", "the runner: queue change"; `runner/ts/hold.ts`).
+
 The journey bar is one unbroken bar with a blank line above and under it (2026-10-12, the maintainer: "the thick line
 has it's issues, lack of spacing around", "what is the now gap?"): the running stage's fill ends at now, with no
 cell or mark of its own, and the "now" word over that column marks it (a held stage: the word over its start). The

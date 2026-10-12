@@ -20,6 +20,7 @@ test("a build parked: its base's queue changes kept, the item moved, its build m
     `park.py First item. What it does. · ${WHY} · abcdef0`, 'refs/parked/first-item abcdef0123', 'hold',
     'commit parked First item.', 'let go', 'shipped parked0'])
   assert.deepEqual(w.said, [`  parked "First item.": ${WHY} (Waiting for the maintainer; the queue goes on)`])
+  assert.deepEqual(w.holds, [{ what: 'park of abcdef0', then: 'pushes the park of abcdef0' }])
   assert.deepEqual(KEPT, ['WORK.md: queued', 'WORK.md: groomed', 'Skills: edits from other sessions'])
 })
 

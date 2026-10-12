@@ -49,8 +49,8 @@ export const PARTS = {
     if (!/^\d+$/.test(seconds)) return wrong('nap <seconds> [file]')
     nap(waitsWorld(f), Number(seconds), file)
   } },
-  hold: { args: '<lock folder> <pid>', run: ([lock, pid]) => {   // returns once that lock is held for that pid
-    hold(lockWorld(f), lock, pid)
+  hold: { args: '<lock folder> <pid> [what]', run: ([lock, pid, what = 'step by hand']) => {   // returns once that
+    hold(lockWorld(f), lock, pid, { who: f.who, what, then: `takes its ${what}` })   // lock is held for that pid
   } },
   'groom-day': { args: '', run: async () => {     // the daily groom session, when a day went by
     await groomDay(groomWorld(f))

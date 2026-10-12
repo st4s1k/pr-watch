@@ -13,6 +13,7 @@ export function shipKit() {
   const w = {
     fix: FIX, dev: DEV, ship: SHIP, park: PARK,
     steps: [], said: [], slept: [], tasks: [], written: {},
+    holds: [],                                       // each step the ship lock was held for ({ what, then })
     files: {},                                       // sha → { path: text }; a path with null: the item removed it
     slow: {},                                        // path → how many of its parses time out
     moved: false,                                    // main moved since the item's base: no sha is on top of it
@@ -38,7 +39,10 @@ export function shipKit() {
       return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, limitWait: NO_RESET,
         ...w.sessions.shift() }
     },
-    hold: () => step('hold'),
+    hold: (doing) => {
+      step('hold')
+      w.holds.push(doing)
+    },
     letGo: () => step('let go'),
     fetch: () => step('fetch'),
     isAncestor: (a, b) => !w.moved || b.endsWith("'") || b === 'settled',   // a rebased sha ends in '

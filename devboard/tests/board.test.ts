@@ -77,7 +77,7 @@ test('banners: red when the runner stopped, amber when it stops after this item,
   const { calls } = stubs(on, [STOPPED])
   const ui = await opened($)
   for (const t of ['The runner stopped at 00:37.', 'the build session did not finish', "The tests never show a notification on the Mac's screen.",
-    "You've hit your weekly limit", 'Nothing builds or ships now.']) await has(ui, t)
+    "You've hit your weekly limit", 'Stopped at 00:37: the build session did not finish.']) await has(ui, t)
   expect(calls.status.at(-1)).toBe("✕ runner stopped: The tests never show a notification on the M…, test_uninstall_from_settings")
 })
 

@@ -1,7 +1,8 @@
 // The waits before a Claude session (runner/ts/waits.ts) and the lock (runner/ts/hold.ts) on a made-up world: Pause,
 // Stop now and a red health check each hold a session back, said once each and "resumed" after; a held lock goes on
 // while stopping now; a loop's STOP ends the wait; a nap 30 s at a time, ended early by its file; a lock taken, waited
-// for, taken from a holder that is gone, and never while stopping now; a runner's own Pause holds only that runner,
+// for (what for said once), taken from a holder that is gone, and never while stopping now; who holds it and what for
+// kept in it; a runner's own Pause holds only that runner,
 // never a loop nor a session that holds the ship lock. The bash side: devboard/tests/test_session.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -110,47 +111,80 @@ test('a nap sleeps 30 s at a time, rounded up; its file ends it early; none with
   assert.deepEqual(none.slept, [30, 30])
 })
 
-// A made-up lock: the folder there or not, its pid, the pids alive; its holder 41 lets go at the second sleep
-function lock({ there = false, pid = '', alive = [] } = {}) {
+// A made-up lock: the folder there or not, its pid and note, the pids alive; its holder 41 lets go at the second
+// sleep. <steps>: what was written in it, in order; <said>: the waiter's queue.log lines
+function lock({ there = false, pid = '', note = '', alive = [] } = {}) {
   const w = {
-    there, pid, slept: [], dropped: 0,
+    there, pid, words: note, slept: [], dropped: 0, steps: [], said: [],
     stopped: () => '',
+    say: (line) => w.said.push(line),
     sleep: (s) => {
       w.slept.push(s)
       if (w.slept.length === 2 && w.there && w.pid === '41') w.there = false   // its holder let go
     },
     make: () => (w.there ? false : (w.there = true)),
-    mark: (_, p) => { w.pid = p },
+    mark: (_, p) => { w.pid = p; w.steps.push('pid ' + p) },
+    note: (_, words) => { w.words = words; w.steps.push('note ' + words) },
     holder: () => (w.there ? w.pid : ''),
+    noted: () => (w.there ? w.words : ''),
     alive: (p) => alive.includes(p),
     drop: () => { w.there = false; w.pid = ''; w.dropped++ },
   }
   return w
 }
 
-test('a free lock is taken at once, its pid in it', () => {
+const QUEUE_CHANGE = { who: 'the runner', what: 'queue change', then: 'pushes the queue change' }
+
+test('a free lock is taken at once: who holds it and what for, then its pid, in it; nothing said', () => {
   const w = lock()
-  hold(w, '/s/.ship.lock', '77')
-  assert.deepEqual([w.there, w.pid, w.slept], [true, '77', []])
+  hold(w, '/s/.ship.lock', '77', QUEUE_CHANGE)
+  assert.deepEqual([w.there, w.steps, w.slept, w.said], [true, ['note the runner: queue change', 'pid 77'], [], []])
 })
 
-test('a lock held by a live runner is waited for, 5 s at a time, then taken', () => {
-  const w = lock({ there: true, pid: '41', alive: ['41'] })
-  hold(w, '/s/.ship.lock', '77')
+test('a lock held by a live runner is waited for, 5 s at a time, then taken; what for said once, not at each look', () => {
+  const w = lock({ there: true, pid: '41', note: 'the bug runner: release v1.154.3', alive: ['41'] })
+  hold(w, '/s/.ship.lock', '77', QUEUE_CHANGE)
   assert.deepEqual([w.pid, w.slept], ['77', [5, 5]])
+  assert.deepEqual(w.said, ["  waits for the bug runner's release v1.154.3, then pushes the queue change"])
+  const long = lock({ there: true, pid: '42', note: 'a doctor: push and release of abc1234', alive: ['42'] })
+  long.sleep = (s) => {
+    long.slept.push(s)
+    if (long.slept.length === 50) long.there = false
+  }
+  hold(long, '/s/.ship.lock', '77', { who: 'the bug runner', what: 'park of def5678', then: 'pushes the park of def5678' })
+  assert.deepEqual([long.slept.length, long.said], [50, ["  waits for a doctor's push and release of abc1234, then pushes the park of def5678"]])
+  assert.equal(long.words, 'the bug runner: park of def5678')
 })
 
-test('a lock whose holder is gone is let go and taken', () => {
+test('a new holder that took the lock meanwhile is said too; a doctor that waits names itself', () => {
+  const w = lock({ there: true, pid: '41', note: 'the bug runner: release v1.154.3', alive: ['41', '43'] })
+  w.sleep = (s) => {
+    w.slept.push(s)
+    if (w.slept.length === 2) Object.assign(w, { pid: '43', words: 'the bug runner: queue change' })   // 41 let go, 43 took it
+    if (w.slept.length === 4) w.there = false
+  }
+  hold(w, '/s/.ship.lock', '77', { who: 'a doctor', what: 'push and release of abc1234', then: 'pushes abc1234 and releases' })
+  assert.deepEqual(w.said, ["  a doctor waits for the bug runner's release v1.154.3, then pushes abc1234 and releases",
+    "  a doctor waits for the bug runner's queue change, then pushes abc1234 and releases"])
+})
+
+test('a holder that wrote no note (started before the notes) is named by its pid', () => {
+  const w = lock({ there: true, pid: '41', alive: ['41'] })
+  hold(w, '/s/.ship.lock', '77', QUEUE_CHANGE)
+  assert.deepEqual(w.said, ["  waits for the lock's holder (pid 41), then pushes the queue change"])
+})
+
+test('a lock whose holder is gone is let go and taken, with nothing said', () => {
   const w = lock({ there: true, pid: '41' })
-  hold(w, '/s/.ship.lock', '77')
-  assert.deepEqual([w.pid, w.dropped, w.slept], ['77', 1, []])
+  hold(w, '/s/.ship.lock', '77', QUEUE_CHANGE)
+  assert.deepEqual([w.pid, w.dropped, w.slept, w.said], ['77', 1, [], []])
 })
 
 test('while stopping now no lock is taken; Stop now coming the moment it was made lets it go again', () => {
   const w = lock()
   let calls = 0
   w.stopped = () => (++calls === 2 ? 'T now' : '')                  // free at the first look, Stop now at the second
-  hold(w, '/s/.ship.lock', '77')
+  hold(w, '/s/.ship.lock', '77', QUEUE_CHANGE)
   assert.deepEqual([w.there, w.pid, w.dropped, w.slept], [true, '77', 1, [5]])
   const held = lock()
   let sleeps = 0
@@ -158,6 +192,12 @@ test('while stopping now no lock is taken; Stop now coming the moment it was mad
   held.sleep = () => {
     if (++sleeps === 3) held.stopped = () => ''                     // Start: the stop is over
   }
-  hold(held, '/s/.ship.lock', '77')
+  hold(held, '/s/.ship.lock', '77', QUEUE_CHANGE)
   assert.deepEqual([sleeps, held.pid], [3, '77'])
+})
+
+test('who a lock names: each runner by its lane, a doctor by WHO (its session gives it to the push it runs)', () => {
+  assert.deepEqual(['', 'bugs', 'tools'].map((LANE) => folders({ LANE, HOME: '/h' }).who),
+    ['the runner', 'the bug runner', 'the tools runner'])
+  assert.equal(folders({ LANE: '', WHO: 'a doctor', HOME: '/h' }).who, 'a doctor')
 })

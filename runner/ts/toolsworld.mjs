@@ -111,7 +111,8 @@ export function toolsWorld(f) {
     mainUnder: (branch) => gitOk(t, 'merge-base', '--is-ancestor', 'main', branch),
     changedOnBranch: (branch) => splitLines(gitOut(t, 'diff', '--name-only', 'main', branch)),
     ownEdits: () => paths(git(t, 'status', '--porcelain', '-uall').stdout ?? ''),
-    hold: () => hold(lockWorld(f), land, String(process.pid)),   // its holder: this node, so a node that died lets go
+    hold: () => hold(lockWorld(f), land, String(process.pid),   // its holder: this node, so a node that died lets go
+      { who: f.who, what: 'merge into the tools main', then: 'merges its item into the tools main' }),
     letGo: () => rmSync(land, { recursive: true, force: true }),
     mergeFF: (branch) => {
       const merged = git(t, 'merge', '-q', '--ff-only', branch)

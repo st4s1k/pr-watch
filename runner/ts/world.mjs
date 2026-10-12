@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
+import { RUNNERS } from './hold.ts'
 import { testsJobNext } from './testsjob.ts'
 
 const readJson = (path) => {                         // none or bad JSON: undefined
@@ -163,8 +164,9 @@ const items = (folder) => {                          // the inbox's item files, 
 // The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..), its state/ and
 // queue.log, ~/Workspace's pr-watch folders, and what the lane (LANE: '' the feature runner, bugs, tools) has of its
 // own: its build and fix folders, the file of the last sha it shipped, its STOP file (a loop ends after its item), the
-// start of its queue.log lines and the name its own Pause goes by (state/PAUSED-<pauses>: queue, bugs or tools; ''
-// for a part no runner's Pause holds); HELD: the lock its caller holds
+// start of its queue.log lines, the name its own Pause goes by (state/PAUSED-<pauses>: queue, bugs or tools; '' for a
+// part no runner's Pause holds) and who it is in a lock it holds (hold.ts; WHO: a doctor's push says so); HELD: the
+// lock its caller holds
 const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
 export function folders(env = process.env) {
   const s = join(T, 'state')
@@ -175,12 +177,13 @@ export function folders(env = process.env) {
     dev: join(w, bugs ? 'pr-watch-bugs' : 'pr-watch-dev'), fix: join(w, bugs ? 'pr-watch-bugfix' : 'pr-watch-fix'),
     shipped: join(s, bugs ? '.shipped-bugs' : '.shipped'), stop: join(s, bugs ? 'STOP-bugs' : lane === 'tools'
       ? 'STOP-tools' : 'STOP'), tag: bugs ? '[bugs] ' : lane === 'tools' ? '[tools] ' : '', lane, held: env.HELD ?? '',
-    pauses: bugs ? 'bugs' : lane === 'tools' ? 'tools' : 'queue' }
+    pauses: bugs ? 'bugs' : lane === 'tools' ? 'tools' : 'queue',
+    who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
 
-// What the runner takes from its environment (its lane, the lock its caller holds, a built commit to ship first), and
-// the folders its bash once handed its parts (a runner started before step 8 still has them)
-export const TAKEN = ['LANE', 'HELD', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP']
+// What the runner takes from its environment (its lane, the lock its caller holds, who it is in a lock, a built commit
+// to ship first), and the folders its bash once handed its parts (a runner started before step 8 still has them)
+export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP']
 
 // A command's environment: the runner's own, without what the runner takes from it (a command run under the tools
 // runner, check.sh's tests, is no tools runner; tests/run.sh gets no runner folder), with <extra>

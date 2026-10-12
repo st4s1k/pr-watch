@@ -19,6 +19,7 @@ import { gaveUp, unstuck } from './hang.ts'
 import { ownCosts } from './owncost.ts'
 import { exists, logLines, out, type Io } from './io.ts'
 import { failing, lanes, notApplied, paused, stopped } from './lanes.ts'
+import { lockWait } from './lockwait.ts'
 import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
@@ -110,7 +111,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     testing: test, rerunning: rerunning(mine), releasing: releasing(table, tree), building: build,
     waiting: builtWaiting(items, build, tested), inbox: await inbox(io, f.inbox),
     runner: { running: running || restarting, last: last.slice(11), paused: paused(items), restarting,
-      stopped: running || restarting ? null : await stopped(io, items) },
+      stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items) },
     failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
     usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),

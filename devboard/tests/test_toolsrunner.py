@@ -158,7 +158,7 @@ class Home(unittest.TestCase):
                         TMUX_LOG=os.path.join(self.home, "tmux.log"), TMUX_ALIVE=os.path.join(self.home, "alive"), TOOLS=self.t,
                         PATH=os.path.join(self.home, "bin") + ":" + os.environ["PATH"])
         for name in ("LANE", "SESSION_DIR", "T", "S", "LOG", "TAG", "DEV", "REPO", "TEST", "W", "FIX", "SHIPPED", "STOP", "HELD",
-                     "FIRST"):                                                    # a runner's own session may have them
+                     "FIRST", "WHO"):                                                    # a runner's own session may have them
             self.env.pop(name, None)
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
         write(os.path.join(self.home, "bin", "tmux"), TMUX, 0o755)

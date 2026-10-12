@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
-import { hold } from './hold.ts'
+import { hold, noteOf } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
@@ -45,8 +45,8 @@ export function shipWorld(f, end = '') {
     say: sayer(f),
     sleep,
     session: (task, label) => session(sessionWorld({ ...f, held }, f.repo, end), task, label),
-    hold: () => {                                    // its holder: this node, so a node that died lets go
-      hold(lockWorld(f), lock, String(process.pid))
+    hold: (step) => {                                // its holder: this node, so a node that died lets go
+      hold(lockWorld(f), lock, String(process.pid), { who: f.who, ...step })
       held = lock
     },
     letGo: () => {
@@ -98,6 +98,7 @@ export function shipWorld(f, end = '') {
     newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
     changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
     cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha>
+      if (held === lock) lockWorld(f).note(lock, noteOf({ who: f.who, what: `release ${version}` }))   // its step now
       if (ok(rel, 'checkout', '-q', '-B', 'release-cut', sha)) ok(rel, 'branch', '-q', '--set-upstream-to=origin/main')
       return runInto(releaseLog(f.t, version), 'bin/release.sh', [version],   // (the tests job tests each release)
         { cwd: rel, env: ownEnv({ RELEASE_TESTS: `test "$(git rev-parse HEAD)" = ${sha}` }) }).status === 0

@@ -29,7 +29,8 @@ def build(host: Host, state_dir: str, acts: start.Acts, working: bool) -> None:
     config = start.config_of(host, state_dir)
     if not working or not flow.on(config, flow.BUILD):
         return
-    most, rows = flow.max_points(config), {row["key"]: row for row in read.kept(state_dir).get("rows") or []}
+    most = flow.max_points(config)
+    rows = {row["key"]: row for row in search.not_done(read.kept(state_dir).get("rows") or [])}
     for record in starts.kept(state_dir).values():
         key = record.get("key")
         row = rows.get(key) if key else None

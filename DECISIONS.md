@@ -1945,8 +1945,8 @@ shipped is in `CHANGELOG.md`.
   in `ui/rowhover/`; the page grows about 2 KB (`dashboard_bytes` raised).
   Why: the maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit", then "go with your
   pick" (look B, mockups/rowhover) and "yes, one-line rows too".
-- **My tickets: your Jira tickets not done, one line each.** A tab after My PRs (`#my-tickets`), never in
-  the menu-bar panel, across both columns of the page: a ticket's line needs the room. Jira's
+- **My tickets: your Jira tickets, one line each, grouped by where the work is.** A tab after My PRs
+  (`#my-tickets`), never in the menu-bar panel, across both columns of the page: a ticket's line needs the room. Jira's
   `assignee = currentUser() AND statusCategory != Done`, through `/rest/api/3/search/jql` with `nextPageToken`, every
   ticket. Read at a check, at most every 5 min, and at once when the tab opens with an older read; one read kept in
   the state folder, the tab draws it. Field ids found by schema once a day (sprint `gh-sprint`; points
@@ -1964,6 +1964,18 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint
   and stuff, not much, enough to fit in a line", then "I'll leave it up to you to improve and brainstorm about it"
   (the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).
+  Then (2026-10-12) every ticket of yours, Done ones too: the JQL drops `statusCategory != Done`, and each sprint
+  keeps its start and end. The fold Later goes. Top to bottom: each active sprint open, its Done tickets in a fold
+  "Done · 33" under its rows; "Started, no sprint · 2", open: not done outside an active sprint, and Jira says in
+  progress or your PR, session, claim or WORK.md (or PR Watch's session) is on it; a closed fold per future sprint,
+  the soonest first, "Sprint 21 · starts Mon 19 Oct · 3"; "Backlog · n"; a closed fold per past sprint, the newest
+  first, "Sprint 19 · ended Mon 28 Sept · 23", its Done tickets, each in its last sprint; "Done, no sprint · 9". A fold
+  you opened stays open while the page stays loaded. A Done row has no Start, no ⋯ menu and no line or card of PR
+  Watch's session (its work is over); Plan, Build and Start take only the tickets not done, as before. The count beside the title counts those not done. Why: the maintainer, on the
+  Later fold holding a ticket deployed on DEV and one their session was on: "Later backlog includes a ticket
+  Deployed on dev for example, the organization is not the best", and before: "I want my tickets to include all
+  tickets, for all sprints assigned to me, current sprint expanded, even backlog, or those without a value in Sprint
+  field"; then "yes" to Done tickets by past sprint and "yes" to started tickets never under Later.
 - **A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.** The skill
   ships and installs like pr-fix (`skills/pr-implement`), neutral: every path from the config and the first prompt,
   never your own skills or folders. It reads the ticket and the reference repos, and picks one watched repo. It plans

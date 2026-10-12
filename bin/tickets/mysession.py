@@ -92,7 +92,7 @@ def menus(state_dir: str, rows: list, found: dict, runs: Callable[[dict], bool],
     nothing."""
     picked, opened, running, items = skill(state_dir), kept(state_dir), starts.kept(state_dir), {}
     ready = picked and not instructions.gone(state_dir, {"kind": "skill", "value": picked}, at)
-    for row in rows:
+    for row in search.not_done(rows):
         key, story = row["key"], search.story(row)
         if key in opened and runs(opened[key]):
             items[key] = [{"label": "Open terminal", "act": TERM}]
@@ -113,10 +113,9 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: starting
     gone = instructions.gone(state_dir, {"kind": "skill", "value": picked})
     if gone:
         return 409, {"ok": False, "message": gone[0].upper() + gone[1:]}
-    rows = read.kept(state_dir).get("rows") or []
-    row = next((one for one in rows if one.get("key") == key), None)
+    row, rows = starting.row_of(state_dir, key)
     if not read.signed(host, config) or not row:
-        return 404, {"ok": False, "message": f"{key} is not among your tickets"}
+        return 404, {"ok": False, "message": starting.missing(key, rows)}
     story, found, record = search.story(row), who.facts(state_dir, on(config)), kept(state_dir).get(key)
     refused = "Your session on it runs already: Open terminal is in its row's menu" if record and acts.runs(record) \
         else why_not(starts.kept(state_dir), found, key, story)

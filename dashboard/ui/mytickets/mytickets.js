@@ -1,9 +1,11 @@
-// ---------- My tickets: your Jira tickets that are not done, one line each, under a heading per active sprint ----------
+// ---------- My tickets: your Jira tickets, one line each, grouped by where the work is ----------
 // A plugin's part: bin/tickets/ reads Jira and writes every word; ui/tickettab/ fetches this file the first time the
 // tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
 // last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira & references), with a Jira
-// login the flow (ui/mineflow/'s stepper: Plan, Build, Ready, "then My PRs: Review, Fix, Push, Merge"), each active
-// sprint's heading and its rows, then the fold "Later · Sprint 43 and backlog · 3", closed until you open it. A row:
+// login the flow (ui/mineflow/'s stepper: Plan, Build, Ready, "then My PRs: Review, Fix, Push, Merge"), then the
+// groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, no sprint"), or a fold,
+// closed until you open it and open after a reload once you did (a sprint's Done, each future and past sprint,
+// Backlog, "Done, no sprint"). A row:
 // key, title (its hover: the parent and the type), status, points, priority, what happens now and its one button. PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
 // criteria" amber with Build it, "Planning · …", "Building · …" and "Draft PR #201 · private review" blue; "Stopped
 // before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
@@ -22,7 +24,7 @@ const myTickets = (() => {
   const {html, render, useState} = htmPreact;
   const caret = () => html`<span class="mcar" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
     stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>`;
-  let laterOpen = false;                                // the fold as you left it: closed at first
+  const unfolded = new Set();                           // the ids of the folds you opened: closed at first
 
   const refused = {};                                  // {key: {why, until}} of a press the server refused: a minute
   let pressing = "";                                    // the key whose press waits for its answer
@@ -69,18 +71,25 @@ const myTickets = (() => {
     <span class=${"tm" + (r.high ? " high" : "")}>${r.priority}</span>
     <div class="tstate">${said(r)}${button(r, t.onAct, t.redraw)}${menu(r, t)}</div>
   </div>`;
-  const group = (g, t) => html`${g.title && html`<div class="tgroup">${g.title} <span>· ${g.note}</span></div>`}${
-    g.rows.flatMap(r => row(r, t))}`;
+  const titled = g => html`${g.title} <span>· ${g.note}</span>`;
+  const fold = (g, open, flip) => html`<button class="tgroup fold" key=${g.id} aria-expanded=${open ? "true" : "false"}
+    onClick=${flip}>${caret()}${titled(g)}</button>`;
+  // [a heading (none for the list of a read with no sprint field) or a fold, then its rows while open], each keyed, so
+  // a group that comes or goes above keeps the rows and cards below as they are
+  const group = (g, t) => {
+    const open = !g.fold || unfolded.has(g.id);
+    const top = g.fold ? fold(g, open, () => t.unfold(g.id)) : g.title && html`<div class="tgroup" key=${g.id}>${titled(g)}</div>`;
+    return [top, ...(open ? g.rows.flatMap(r => row(r, t)) : [])];
+  };
 
   // answer: GET /api/tickets; onSettings: Settings › Jira & references; onAct(key, act, more): the press ("start",
   // "build", "answer" with {text}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first
   function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first}) {
-    const a = answer, later = a.later, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first));
-    const open = later && laterOpen;
-    const flip = () => { laterOpen = !open; redraw(n => n + 1); };
-    const t = {points: a.points, onAct, redraw, opened, local, onTerm, flip: key => setOpened(was => {
+    const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first));
+    const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); redraw(n => n + 1); };
+    const t = {points: a.points, onAct, redraw, opened, local, onTerm, unfold, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "") + (a.points ? "" : " nopoints");
     return html`<section class=${cls} aria-label="My tickets">
@@ -88,9 +97,7 @@ const myTickets = (() => {
       <p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
       ${a.login && html`<div class="flowbox"><${mineFlow.Flow} ...${mineFlow.tickets(a.flow, onFlip)}/></div>`}
-      ${a.groups.map(g => group(g, t))}
-      ${later && html`<button class="tgroup later" aria-expanded=${open ? "true" : "false"} onClick=${flip}>${caret()}Later <span>· ${
-        later.note}</span></button>${open && later.rows.flatMap(r => row(r, t))}`}
+      ${a.groups.flatMap(g => group(g, t))}
     </section>`;
   }
 
@@ -98,7 +105,8 @@ const myTickets = (() => {
     local = false, opened = []}) => render(html`<${MyTickets} answer=${answer} onSettings=${onSettings} onAct=${onAct}
       onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened}/>`, el);
 
-  // the gallery's states: the design's rows, cards opened, a read that failed, no login, no sprint field, only Later
+  // the gallery's states: the design's rows and every group, cards opened, a read that failed, no login, no sprint
+  // field, no active sprint, only Done tickets
   const line = (key, title, status, tone, points, priority, more = {}) => Object.assign({key, title, url: "#", status, tone,
     points, priority, high: ["High", "Highest"].includes(priority), hover: "API-100: Payments · Story", now: null,
     button: null, menu: []}, more);
@@ -138,18 +146,31 @@ const myTickets = (() => {
     line("API-198", "Export: a header line for the file", "Code Review", "", "1 pt", "Low"),
     line("API-209", "Limits: audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine})];
   const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine})];
+  const started = [line("API-170", "Limits: a cap per customer", "In Progress", "prog", "3 pts", "Medium"),
+    line("API-171", "Export: a file per bank", "To Do", "todo", "2 pts", "Low", {now: yourSession, menu: again})];
+  const future = [line("API-211", "Limits: a cap per day", "To Do", "todo", "3 pts", "Medium", {button: start, menu: mine})];
+  const done = (...keys) => keys.map((key, at) => line(key, ["Payments: void a settled bet", "Export: a file per day"][at % 2],
+    "Done", "", at % 2 ? "1 pt" : "3 pts", at % 2 ? "Low" : "Medium"));
+  const groups = [{id: "active:42", title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint, fold: false},
+    {id: "done:42", title: "Done", note: "2", rows: done("API-180", "API-181"), fold: true},
+    {id: "started", title: "Started, no sprint", note: "2", rows: started, fold: false},
+    {id: "future:43", title: "Sprint 43", note: "starts Mon 19 Oct · 1", rows: future, fold: true},
+    {id: "backlog", title: "Backlog", note: "1", rows: backlog, fold: true},
+    {id: "past:41", title: "Sprint 41", note: "ended Mon 28 Sept · 2", rows: done("API-160", "API-161"), fold: true},
+    {id: "done", title: "Done, no sprint", note: "2", rows: done("API-150", "API-151"), fold: true}];
   const read = (more, opened = []) => ({opened, local: true, answer: Object.assign({login: true, note: "from Jira at 14:41",
-    stale: false, refused: false, count: sprint.length + backlog.length, points: true, flow: {plan: true},
-    groups: [{title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint}],
-    later: {note: "Sprint 43 and backlog · 1", rows: backlog}}, more)});
+    stale: false, refused: false, count: sprint.length + started.length + future.length + backlog.length, points: true,
+    flow: {plan: true}, groups}, more)});
   return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {
-    "two groups, Later closed": read({}),
+    "every group, the folds closed": read({}),
     "a card opened: it asks you": read({}, ["API-191"]),
     "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
     "Jira did not answer": read({note: "Jira did not answer at 14:46", stale: true}),
-    "no Jira login": read({login: false, note: "Connect Jira to see your tickets.", count: 0, groups: [], later: null}),
-    "no sprint or points field": read({points: false, groups: [{title: "", note: "", rows: sprint}], later: null, count: sprint.length}),
-    "only Later": read({groups: [], later: {note: "Sprint 43 and backlog · 1", rows: backlog}, count: 1}),
-    "none open": read({note: "No open ticket of yours, from Jira at 14:41", count: 0, groups: [], later: null}),
+    "no Jira login": read({login: false, note: "Connect Jira to see your tickets.", count: 0, groups: []}),
+    "no sprint or points field": read({points: false, count: sprint.length,
+      groups: [{id: "open", title: "", note: "", rows: sprint, fold: false},
+        {id: "done", title: "Done", note: "2", rows: done("API-150", "API-151"), fold: true}]}),
+    "no active sprint": read({groups: groups.slice(3), count: 2}),
+    "none open": read({note: "No open ticket of yours, from Jira at 14:41", count: 0, groups: groups.slice(5)}),
   }}), {draw});
 })();

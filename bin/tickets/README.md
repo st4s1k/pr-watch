@@ -1,6 +1,6 @@
 # tickets
 
-My tickets: the Jira tickets assigned to you and not done, for the dashboard's My tickets tab
+My tickets: the Jira tickets assigned to you, done or not, for the dashboard's My tickets tab
 (`dashboard/ui/mytickets/`). It reads Jira after a check of the watcher, at most once every 5 minutes, and at once
 when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Start on a
 To Do ticket starts PR Watch's own Claude session on it (`start.py`), and Build it moves the ticket from To Do to In
@@ -45,7 +45,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 |---|---|
 | `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
 | `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
-| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups, later}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
+| `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
 | `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then My tickets' flow inside the working hours, Build, Ready, then Plan (`autobuild.py`, `autoready.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
@@ -109,17 +109,31 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 ## How it reads
 
-- The search: `assignee = currentUser() AND statusCategory != Done ORDER BY Rank ASC` through
+- The search: `assignee = currentUser() ORDER BY Rank ASC` through
   `/rest/api/3/search/jql` (the old `/search` is retired), page by page with `nextPageToken`: every ticket, cut only
   at 50 pages of 100.
 - The sprint field is `com.pyxis.greenhopper.jira:gh-sprint`; the points are `jsw-story-points` (team-managed) or
   the number field named "Story Points" (company-managed). A field not found hides its column.
-- A ticket's sprint: an active one, else the next future one; a closed sprint does not count.
+- A ticket's sprint: an active one, else the next future one; a closed sprint does not count. Each keeps its start
+  and its end. Its last closed sprint (`past`) is where a Done ticket shows: a ticket in several counts in its last.
+- Plan, Build, Start and the ⋯ menu act only on the tickets not done (`search.not_done()`). A Done ticket in the
+  kept read has left you before the push (`left.py`).
 
 ## The tab's words
 
-- One heading per active sprint, "Sprint 42 · ends Wed 14 Oct · 9", the one that ends first first. Then the fold
-  "Later · Sprint 43 and backlog · 3", closed until you open it. Without a sprint field: one list, no heading.
+- The groups go by where the work is, top to bottom:
+  1. One heading per active sprint, "Sprint 42 · ends Wed 14 Oct · 9", the one that ends first first. Its Done
+     tickets in a fold under it, "Done · 33".
+  2. "Started, no sprint · 2", open: not done, outside an active sprint, and Jira says in progress, or your PR,
+     session, claim or WORK.md is on it, or PR Watch's session.
+  3. A fold per future sprint, the soonest first: "Sprint 43 · starts Mon 19 Oct · 3".
+  4. "Backlog · 4": not done, not started, in no active or future sprint.
+  5. A fold per past sprint, the newest first: "Sprint 41 · ended Mon 28 Sept · 23", its Done tickets.
+  6. "Done, no sprint · 9".
+- A fold stays closed until you open it, and open while the page stays loaded. Without a sprint field: the tickets
+  not done in one list, no heading, then "Done · 9". A Done row has no Start and no ⋯ menu, and leaves out PR
+  Watch's session on it (its work is over); it still says your PR on it. The branches are looked for only on the
+  tickets not done.
 - In a group: tickets that ask you, then running (both from item 2 on), then with a PR, then the rest in Jira's rank.
 - A row: key, title (its hover: the parent and the type), status (To Do grey, In Progress blue, In Review green,
   others muted), points, priority (High and Highest amber), and what happens now: who is on it, the first of these

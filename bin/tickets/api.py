@@ -1,4 +1,4 @@
-"""My tickets: your Jira tickets that are not done, read at a check and kept in the state folder, the tab's words, and
+"""My tickets: your Jira tickets, done or not, read at a check and kept in the state folder, the tab's words, and
 Start and Build it: PR Watch's own session on a ticket, and its card's Send and Stop (README.md beside it: what it
 takes, what it gives, the files it owns). Its one Jira write: Build it moves the ticket from To Do to In Progress
 (move.py).

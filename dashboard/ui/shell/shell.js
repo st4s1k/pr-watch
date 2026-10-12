@@ -118,7 +118,7 @@ const pageShell = (() => {
       .map(r => ({key: r.name, label: r.name + " ", err: !!r.error, mine: yours(r.prs || [])})),
     ...mineTab ? [{key: mineTab, label: findings ? "My PRs " : "My PRs", findings,
       title: "Your own open PRs, and a private review of each: nothing of it goes to GitHub"}] : [],
-    ...ticketsTab ? [{key: ticketsTab, label: "My tickets", title: "Your Jira tickets that are not done, one line each"}] : [],
+    ...ticketsTab ? [{key: ticketsTab, label: "My tickets", title: "Your Jira tickets, one line each, by sprint"}] : [],
   ].map(t => Object.assign({on: t.key === chosen, err: false, mine: 0, findings: 0, title: undefined}, t));
 
   const draw = (el, {list, onChoose = () => {}}) => render(html`<${Tabs} list=${list} onChoose=${onChoose}/>`, el);

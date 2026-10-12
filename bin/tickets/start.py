@@ -75,9 +75,15 @@ def config_of(host: Host, state_dir: str) -> dict:
 
 
 def row_of(state_dir: str, key: str) -> tuple:
-    """(the ticket's row of the kept read or None, every row)."""
+    """(the ticket's row of the kept read, None for one not there or Done: nothing acts on it; every row)."""
     rows = read.kept(state_dir).get("rows") or []
-    return next((one for one in rows if one.get("key") == key), None), rows
+    return next((one for one in search.not_done(rows) if one.get("key") == key), None), rows
+
+
+def missing(key: str, rows: list) -> str:
+    """Why ticket `key` has no row to act on (row_of()), in the row's words."""
+    done = any(one.get("key") == key and search.done(one) for one in rows)
+    return f"{key} is done" if done else f"{key} is not among your tickets"
 
 
 def sprint_of(row: dict) -> dict:
@@ -103,7 +109,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     config, now = config_of(host, state_dir), host.clock()
     row, rows = row_of(state_dir, key)
     if not read.signed(host, config) or not row:
-        return 404, no(f"{key} is not among your tickets")
+        return 404, no(missing(key, rows))
     story = search.story(row) or key
     held = starts.kept(state_dir).get(story) or {}
     if held.get("state") in starts.RUNNING and held.get("key") == key:

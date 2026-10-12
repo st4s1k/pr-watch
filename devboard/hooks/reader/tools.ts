@@ -17,6 +17,7 @@ import { listed, section } from './queue.ts'
 import { specsFound, withSpec } from './spec.ts'
 import { plain } from './text.ts'
 import { TOOLS_STAGES, waiting as before } from '../stages.ts'
+import { toolsDone } from './toolsdone.ts'
 
 type Record_ = Record<string, unknown>
 
@@ -133,5 +134,6 @@ export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Pro
   const parked = parkedTools(live)
   const q = toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
   return { queue: { ...q, next: await specsFound(io, q.next) }, flight: toolsFlight(io.now, record), waiting: titles(parked),
-    questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record) }
+    questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record),
+    done: await toolsDone(io, str(record?.stage) === 'live' ? plain(str(record?.item)) : '') }
 }

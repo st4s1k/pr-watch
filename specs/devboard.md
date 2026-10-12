@@ -179,6 +179,16 @@ could choose which runners to leave going overnight"). One block each:
     `state/tools-flight.json` at each stage (`runner/tools-flight.py`; the tools runner, specs/tools-runner.md, or by
     hand with `--by hand`); Merge and Live are held (‖) while they wait. Nothing in flight: "Nothing builds now." No
     Watch of its own: the tools runner's sessions are on the Sessions card ("tools build · pid …").
+    What went live today (2026-10-12; the maintainer: "I don't see what was delivered by the dev tool runner", then
+    "yes" to a "Last done" line and a Done view of today's items): their In flight card ends with "Last done <title> ·
+    15:30", like the build lane's "Last release", with an item in flight or not (a long title is cut, never the time);
+    under their Queue, their **Done**, "DONE  3 today": today's items newest first, a line each, its time, its title
+    and its commit, 4 at a time, scrolling like Released ("1–4 of 6", ▲ ▼, the keys once a click selects it); the
+    fold's head counts them, green, before the parked and waiting ones ("3 done today · 6 waiting"). Read from the
+    tools' main's own "work.md: <title> done (<sha>)" commits since midnight, at each commit's time (when it merged,
+    and so went live: the board reloads by itself), so an item merged by hand counts too (`hooks/reader/toolsdone.ts`);
+    an item in flight that waits for the runners' restart to go live is left out till then. Nothing done today: no
+    line, no count, and Done says "Nothing done today."
 
 Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
 "ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last

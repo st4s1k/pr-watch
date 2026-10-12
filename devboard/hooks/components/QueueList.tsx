@@ -14,7 +14,7 @@ import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
 import { asNode, natural } from '../layout.ts'
 import { fileLink } from '../links.ts'
-import { CHOICES, clampTop, LISTS, queueCuts, rowsFor, type ListKey, type QueueKey } from '../lists.ts'
+import { CHOICES, LISTS, page, queueCuts, rowsFor, type ListKey, type QueueKey } from '../lists.ts'
 import { buttonsWidth, cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -94,13 +94,10 @@ function QueueList({ list, title, items, empty, lines = [], width, top, selected
   const iw = inside(width)
   const entries: Entry[] = items.map((item, at) => ({ item, at }))
   for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c.words })   // the later first: places stay right
-  const rows = rowsFor(pick, entries.length)
-  const from = clampTop(top, entries.length, rows)
-  const shown = entries.slice(from, from + rows)
+  const { shown, scrolls } = page(entries, top, rowsFor(pick, entries.length))
   let n = 0
   const numbers = items.map((i) => (i.building ? 0 : ++n))           // the item being built is not numbered
   const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : i.size + ' · ' + i.kind)))   // all: no jump as it scrolls
-  const scrolls = entries.length > rows
   return (
     <ListCard key={list} width={width} selected={selected}
       head={head(list, title, counts(items), iw, { pick, onPick }, scrolls ? scrollButtons(list, onScroll) : [])}>

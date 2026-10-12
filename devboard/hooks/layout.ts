@@ -87,13 +87,13 @@ export function keyed(n: Node, key: string): Node | null {
 
 export const STEP_MS = 90                           // a list moves at most a row this often: a wheel step is a row
 
-// What a wheel tick or a scroll key does to the lists (Queue, Bugs, Tools, Released): only the list selected (a click in
-// it) takes them. The wheel over it moves it a row a step, whatever the tick's size, no faster than one every STEP_MS
-// (`now`, `last`: the time now and of the last move); the arrow keys (no pointer, `by` ±1) a row, the page keys
-// (more) a page. At its top or bottom it keeps them, so the pane does not scroll. { key, to }: the list and its new
-// first row; null: the pane scrolls as usual (nothing selected, the wheel elsewhere, a list short enough to show
-// whole). `board` is the board as drawn and `cols` its width, `pointer` the pane body's cell, `offset` the pane's own
-// scroll when it was drawn, `pad` the padding around the board, `tops` each list's first row.
+// What a wheel tick or a scroll key does to the lists (lists.ts: the queues, Released, the tools' Done): only the list
+// selected (a click in it) takes them. The wheel over it moves it a row a step, whatever the tick's size, no faster
+// than one every STEP_MS (`now`, `last`: the time now and of the last move); the arrow keys (no pointer, `by` ±1) a
+// row, the page keys (more) a page. At its top or bottom it keeps them, so the pane does not scroll. { key, to }: the
+// list and its new first row; null: the pane scrolls as usual (nothing selected, the wheel elsewhere, a list short
+// enough to show whole). `board` is the board as drawn and `cols` its width, `pointer` the pane body's cell, `offset`
+// the pane's own scroll when it was drawn, `pad` the padding around the board, `tops` each list's first row.
 export type Wheel = {
   board: Node; cols: number; pointer?: { row: number; column: number }; offset: number; pad: { x: number; y: number }
   lists: Lengths; tops: Partial<Record<ListKey, number>>; by: number; now?: number; last?: number; selected: ListKey | null

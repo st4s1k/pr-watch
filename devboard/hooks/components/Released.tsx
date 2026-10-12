@@ -3,7 +3,7 @@
 // cost. No blank rows: the card is as tall as what it shows. Each version opens its GitHub release page on ⌘Click
 import type { BoardData } from '../model.ts'
 import { releaseLink } from '../links.ts'
-import { clampTop, LISTS } from '../lists.ts'
+import { LISTS, page } from '../lists.ts'
 import { buttonsWidth, width as textWidth } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
@@ -20,11 +20,8 @@ export function Released({ data: d, width, top, selected, onScroll, rows = LISTS
   const iw = inside(width)
   const fresh = new Set((d.released || []).map((x) => x.tag))
   const all = LISTS.released.items(d)
-  const from = clampTop(top, all.length, rows)
-  const shown = all.slice(from, from + rows)
-  const scrolls = all.length > rows
+  const { from, shown, scrolls, range } = page(all, top, rows)
   const buttons = scrolls ? scrollButtons('released', onScroll) : []
-  const range = scrolls ? (from + 1) + '–' + (from + shown.length) + ' of ' + all.length : ''
   const extras = [...NEW.map((words) => [fresh.size ? fresh.size + words : '', range].filter(Boolean).join(' · ')), range].filter(Boolean)
   const room = iw - textWidth(TITLE + '  ') - buttonsWidth(buttons.map((b) => b.label))
   return (

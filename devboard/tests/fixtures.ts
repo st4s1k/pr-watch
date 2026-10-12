@@ -1,7 +1,7 @@
 // progress.py's JSON for the tests: the runner building, shipping, failing, stopping, stopped, paused; the bug runner
 // waiting, building, stopped; the tests job running, passed, failed, off; PR Watch's error records the runner
 // triaged. Nothing real runs.
-import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools } from '../hooks/model.ts'
+import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, ToolsDone } from '../hooks/model.ts'
 
 const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
 const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stage> = WAITS('after the check'),
@@ -181,6 +181,14 @@ export const TOOLS_RUNNER: Tools = { ...TOOLS_BUILDING, runner: { running: true,
 export const TOOLS_STOPPED: Tools = { ...TOOLS_HELD, flight: null, waiting: ['A parked tools item', 'Another parked one'],
   runner: { running: false, state: 'stopped', last: '02:10 stopping: no worktree', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } } }
 
+// What the tools runner delivered today (reader/toolsdone.ts), newest first: one title long enough to be cut
+export const TOOLS_DONE: ToolsDone[] = [
+  { title: "The queues' pause line says when builds go on", time: '15:30', sha: 'fabd493' },
+  { title: 'A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now"',
+    time: '14:48', sha: '5f87349' },
+  { title: 'The In flight bar is one unbroken bar', time: '13:57', sha: 'fe251d2' },
+]
+
 // Stopped by you (Stop, runner/ts/stop.ts, 2026-10-07): stopping now while a push finishes, after the current items, and
 // everything ended; the runners' own stops are quiet then (hooks/reader/stop.ts)
 export const STOPPING_NOW: BoardData = { ...SHIPPING, stop: { how: 'now', since: '18:02', waits: 'a push or release under way', ended: '' } }
@@ -212,6 +220,7 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
   { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD }, { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER },
   { ...STOPPED, tools: TOOLS_STOPPED }, OWN_PAUSES, TOOLS_PAUSED_IDLE,
+  { ...RUNNING, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE } }, { ...SHIPPING, tools: { ...TOOLS_STOPPED, done: TOOLS_DONE } },
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
   FILLED, WITH_SHARES, LOCK_WAITS]

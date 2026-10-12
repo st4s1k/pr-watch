@@ -43,6 +43,10 @@ function fitSegs(segs: Seg[], n: number) {
   return out
 }
 
+// Segments in `w` columns with `end` right after them, kept whole: the segments cut first ("Last done The In flight
+// bar is one unbr… · 13:57")
+export const fitBefore = (segs: Seg[], end: Seg[], w: number) => [...fitSegs(segs, Math.max(0, w - segsWidth(end))), ...end]
+
 // A line's segments in `w` columns: cut to fit, the buttons' room kept, a right part pushed to the edge
 export function fitLine(segs: Seg[], w: number, right?: Seg[], buttons: string[] = []) {
   const room = w - buttonsWidth(buttons)

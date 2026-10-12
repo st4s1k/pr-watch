@@ -1,6 +1,6 @@
 // The dev tools' own list and their item in flight, in one fold at the very bottom of the board, "DEV TOOLS": folded to
-// one line by default; open, their lane: their In flight (Build, Check, Merge, Live) over their Queue; the item named,
-// never a branch.
+// one line by default; open, their lane: their In flight (Build, Check, Merge, Live) over their Queue, then their Done
+// (toolsdone.test.ts); the item named, never a branch.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { journeyShape, nowAt } from '../hooks/journey.ts'
@@ -25,7 +25,7 @@ test('open: their In flight over their Queue, each as wide as the fold, wide or 
     const b = board(WITH, cols, { tools: true })
     expect(labels(b, 'tools-fold')).toEqual(['Hide'])
     expect(blocks(must(b, 'tools-card')).map((c) => [keyOf(c), c.props?.width]))
-      .toEqual([['tools-fold', cols - 4], ['tools-flight', cols - 4], ['tools', cols - 4]])
+      .toEqual([['tools-fold', cols - 4], ['tools-flight', cols - 4], ['tools', cols - 4], ['done', cols - 4]])
     expect(find(b, 'row-tools')).toBeUndefined()
   }
 })
@@ -73,7 +73,7 @@ test('nothing in flight: their In flight card says so, their Queue under it', ()
   const b = board(SHIPPING, 140, { tools: true })
   expect(isCard(must(b, 'tools-flight'))).toBe(true)
   expect(texts(must(b, 'tools-flight')).join('|')).toBe('IN FLIGHT|  work.md|Nothing builds now.')
-  expect(blocks(must(b, 'tools-card')).map(keyOf)).toEqual(['tools-fold', 'tools-flight', 'tools'])
+  expect(blocks(must(b, 'tools-card')).map(keyOf)).toEqual(['tools-fold', 'tools-flight', 'tools', 'done'])
 })
 
 test('Show opens it, Hide folds it; its list scrolls with its ▲ ▼ like the others, once it holds more than it shows', async ($, on) => {

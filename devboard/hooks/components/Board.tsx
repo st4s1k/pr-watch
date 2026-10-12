@@ -139,7 +139,7 @@ export function Board(p: BoardProps) {
         onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />
       {view.folds.log ? <Log data={d} width={cols} /> : null}
       <ToolsFold data={d} width={cols} open={view.folds.tools} onFold={() => on.toggle('tools')} updated={view.updated}
-        lane={(l, width) => placed(l, parts, width, wide)} />
+        lane={(l, width) => placed(l, parts, width, wide)} done={list('done', parts)} />
     </Stack>
   )
 }

@@ -49,7 +49,7 @@ export const look = {
 // many items each queue card shows (kept across reloads: listsio.ts), where the pane scrolls
 export const view = {
   folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false, tools: false } as Record<Fold, boolean>,
-  tops: { queue: 0, bugs: 0, tools: 0, released: 0 } as Record<ListKey, number>,
+  tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
   open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then

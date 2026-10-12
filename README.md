@@ -94,8 +94,10 @@ Layout:
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
-  restart; the board reloads by itself), the last two held while they wait; and work.md's queue, that item first,
-  with the same dropdown, 4 at first; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
+  work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
+  gone live, newest first, each its time and commit, 4 at a time, scrolling like Released, and "3 done today" in the
+  fold's head: the tools' main's "work.md: <title> done (<sha>)" commits, `hooks/reader/toolsdone.ts`). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it

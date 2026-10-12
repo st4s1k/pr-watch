@@ -10,24 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
-   The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
-   app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
-   Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
-   or other: "already" matches an item still queued, but an error whose fix has already shipped reads as new or as
-   "known", so nobody sees a fix that did not hold (since 2026-10-08: 24 bug, 37 already, 11 known, 2 other).
-   Expected: a sixth outcome, "back": the error matches an item already released (WORK.md's Done or CHANGELOG.md's
-   release notes, by title and cause), and it happened on a version that has that fix (the error's version in the
-   record, else the time after actions.log's "auto-updated … -> vX" that installed it). The triage then queues a bug
-   item titled for the error that opens with "Came back after <fix's title> (vX.Y.Z)" and names the earlier fix's
-   commit, so the builder starts from why it did not hold. errorstore.py keeps the kind; the board's Errors card shows
-   the line in red with "came back after vX.Y.Z"; its heading counts them ("1 came back this week") and /progress says
-   it in one line. An error before the fix's version stays "already" or "known" as today.
-   Tests: an error matching a released item on a later version is "back" and its queued item names the fix and its
-   version; the same error on an older version is not; the card's line and the heading's count.
-   Confirmed: the maintainer, 2026-10-12: "yes queue it".
-
-2. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+1. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
    way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
    the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
@@ -46,7 +29,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
-3. **Every list on the board is drawn by one list parent: the same title line, rows dropdown, ▲ ▼ and border.** *(M · polish)*
+2. **Every list on the board is drawn by one list parent: the same title line, rows dropdown, ▲ ▼ and border.** *(M · polish)*
    The maintainer, 2026-10-12, on the Dev tools card's Queue ("all ▾", no ▲ ▼) over its new Done ("[ ▲ ] [ ▼ ]", no
    dropdown): "why different style lists", "should inherit same parent". Today three components draw lists, each its
    own way: QueueList (devboard/hooks/components/QueueList.tsx: ListCard, a head with the title's hit layer, counts,
@@ -726,3 +709,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   of drawing it again (13 ms a step before, about 5 ms with it kept), so scrolling the pane is smoother; any change in
   those lays it out again, a pulsing border's redraws too. Live at the next /reload-plugins (devboard 1.22.1); the board
   reloads by itself.
+- **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M ·
+  feature)* a81cdd4: The errors triage now has a sixth outcome, "back". It is for an error whose fix already shipped,
+  found in PR Watch's release notes by title and cause, and that happened on that version or a later one. The version
+  comes from PR Watch's update lines in its actions.log. The triage queues a new bug item for it. The item opens with
+  "Came back after <fix's title> (vX.Y.Z), commit <sha>", so the builder starts from why that fix did not hold. An error
+  from before the fix stays "already" or "known", as before. On the board's Errors card, such an error's line is red, "→
+  came back after v1.156.3: <title> · queued", and is followed like a bug until it is fixed again. The card's heading
+  starts with "1 came back this week". /progress adds one line under Running now: "Errors 1 came back this week, after
+  v1.156.3: <title>". The board reloads by itself. The triage's new step goes live at the runners' restart.

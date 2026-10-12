@@ -26,7 +26,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    gives today's line.
    Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
 
-2. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+2. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
+   The maintainer, 2026-10-12, on the Queue card's line "builds pause here for the week's pace · no pause from Sun
+   19:59" under item 9 of 10: "really 10 items for the whole week?". limits() in devboard/hooks/forecast.ts counts the
+   week's room as the pause point now less what is used (28 % − 10 % = 18 %, shared by the three queues in turn), but
+   the pause point is the calendar plus the gate's points: it climbs about 14 % a day, to 100 % by the week's end, so
+   about 90 % is left and an item under the line waits hours, not a week. Expected: the pause line's words say when
+   builds go on, from the hours the calendar needs to lift the pause point over what the items above it cost
+   ("builds pause here · go on ≈ Tue 09:00"; "· no pause from Sun 19:59" kept when that comes first). A second week
+   line, "the week runs out here · resets Mon 07:59", only over the first item that 100 % of the week does not reach;
+   none when the whole queue fits. The window's line stays as it is; the faint items under each line stay as today.
+   Tests: the go-on time from fixed costs, usage and calendar; the week line only past 100 %; no week line when all
+   fits; the window's line unchanged.
+   Confirmed: the maintainer, 2026-10-12: "yes" (to: the line says when builds go on, a week line only at 100 %).
+3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -43,7 +56,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
-3. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+4. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
    way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
    the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
@@ -62,19 +75,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
-4. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
-   The maintainer, 2026-10-12, on the Queue card's line "builds pause here for the week's pace · no pause from Sun
-   19:59" under item 9 of 10: "really 10 items for the whole week?". limits() in devboard/hooks/forecast.ts counts the
-   week's room as the pause point now less what is used (28 % − 10 % = 18 %, shared by the three queues in turn), but
-   the pause point is the calendar plus the gate's points: it climbs about 14 % a day, to 100 % by the week's end, so
-   about 90 % is left and an item under the line waits hours, not a week. Expected: the pause line's words say when
-   builds go on, from the hours the calendar needs to lift the pause point over what the items above it cost
-   ("builds pause here · go on ≈ Tue 09:00"; "· no pause from Sun 19:59" kept when that comes first). A second week
-   line, "the week runs out here · resets Mon 07:59", only over the first item that 100 % of the week does not reach;
-   none when the whole queue fits. The window's line stays as it is; the faint items under each line stay as today.
-   Tests: the go-on time from fixed costs, usage and calendar; the week line only past 100 %; no week line when all
-   fits; the window's line unchanged.
-   Confirmed: the maintainer, 2026-10-12: "yes" (to: the line says when builds go on, a week line only at 100 %).
 
 ## Waiting for the maintainer
 

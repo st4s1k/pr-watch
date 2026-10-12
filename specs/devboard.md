@@ -40,6 +40,11 @@ chart (specs/board-ghostty.md, 2026-10-12); every other terminal keeps the box-d
 - **Loaded:** while building, `claude --plugin-dir ~/Workspace/pr-watch-tools/devboard`. To keep: install it at user
   scope from a local marketplace in pr-watch-tools (the self-limit above keeps it out of other sessions); each
   change bumps `version`, since Claude Code runs an installed mod's cached copy.
+- **A scroll step reuses the board** (2026-10-12, the maintainer: "why is scrolling jagged"): the pane keeps the board
+  as last laid out (`hooks/laid.ts`), keyed by the read, the width, the folds, each list's first row, the list
+  selected, the picks, the open dropdown, the notifications, the model list, the surface, the theme and the motion
+  frame. A redraw that only scrolled the pane cuts a new window from it: 13 ms a step before, about 5 ms after, at 140
+  columns. Any change in the key lays it out again; a pulsing border's 4 redraws a second change the frame, so they do.
 
 ## Step 1: progress.py gives the pane its numbers; no `/progress` command
 

@@ -152,6 +152,9 @@ export async function opened($: Engine, columns = 80, surface: 'terminal' | 'des
 }
 
 export type Ui = Awaited<ReturnType<typeof opened>>
+// The pane drawn again scrolled to `offset`, a window 30 rows tall, as a scroll step draws it
+export const scrollTo = (ui: Ui, offset: number, columns = 140) =>
+  ui.redraw({ ...pane(columns).props, scroll: { offset, bodyRows: 30 } } as never)
 
 export const has = async (ui: Pick<Mounted, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 export const click = (ui: Ui, key: string) => ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + key })

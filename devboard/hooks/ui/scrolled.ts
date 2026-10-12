@@ -2,7 +2,8 @@
 // full height from the window's top, so it reaches past the block's bottom by the rows scrolled away and takes the
 // hover and clicks of what lies below (the ticket board's session found it, 2026-10-09: their Refresh button under a
 // scrolled card went dead). So each hit layer starts at its block's first row in view; unscrolled, nothing changes.
-// The pane draws the board again at every scroll, so the scroll is always the current one. Pure, no $.
+// The pane cuts each scroll's window from the board laid out (laid.ts keeps it), so the scroll is always the current one.
+// Pure, no $.
 import { frame, height, inFlow, isRow, type Node } from '../layout.ts'
 import { LAYER } from './layers.tsx'
 

@@ -6,7 +6,7 @@
 // components/ lays the board out, ui/ holds the pieces it is made of. The engine follows `$` only within one file,
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box,
 // dropdownio.ts what opens and shuts a dropdown, motion.ts what moves, terminal.ts which terminal it draws in. The
-// pane redraws on a new read.
+// pane redraws on a new read; a redraw that only scrolled it keeps the board laid out (laid.ts).
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
@@ -29,8 +29,7 @@ import { boardRead, progressText } from './boardread.ts'
 import { memo, type Io } from './reader/io.ts'
 import { suiteLog } from './reader/suitelog.ts'
 import { registerSuitePane } from './suitepane.tsx'
-import { drawnRows } from './fit.ts'
-import { asNode } from './layout.ts'
+import { forgetLaid, laidFor } from './laid.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
 import { board, letGo, look, moveList, openDropdown, PANE, paths, pickRows, select, shown, statusText, SUITE, toggle, view } from './state.ts'
@@ -250,6 +249,7 @@ export function register(on: On) {
   on('command.run', { command: 'devboard' }, async ($) => {
     if (!board.tools) return { text: 'devboard runs only in ~/Workspace/pr-watch and ~/Workspace/pr-watch-tools.' }
     board.isOpen = true
+    forgetLaid()                               // opened, it is laid out afresh
     refresh($)                                 // not awaited: a slow first read must not hold the command past its budget
     const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, rows: 40 })
     if (placed && placed.isPlaced === false) $.ui.toast('The dev board waits: ' + placed.reason)
@@ -283,15 +283,12 @@ export function register(on: On) {
       pictures: look.pictures,
       moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null } }
     const width = cols - 2 * PAD.x
-    const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}
-      view={{ folds: view.folds, tops: view.tops, selected: view.selected, picks: view.picks, notes: board.notes, models: look.models,
-        updated: board.updated?.version }} />)
-    view.laid = asNode(laid)
-    view.laidCols = width
-    view.rows = drawnRows(view.laid)
-    look.moving = context.moving
-    look.pulsing = context.pulsing
-    return drawWith(context, () => <Pane board={laid} width={cols} offset={view.paneOffset} list={context.dropdowns?.list}
+    const laid = laidFor(width, context, () => drawWith(context, () => <Board data={board.data} width={width} problem={board.problem}
+      on={actions($)} view={{ folds: view.folds, tops: view.tops, selected: view.selected, picks: view.picks, notes: board.notes,
+        models: look.models, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
+    look.moving = laid.moving
+    look.pulsing = laid.pulsing
+    return drawWith(context, () => <Pane board={laid.board} width={cols} offset={view.paneOffset} list={laid.list}
       bodyRows={view.bodyRows} />)
   })
 }

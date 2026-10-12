@@ -16,14 +16,12 @@ import { build } from './reader/build.ts'
 import { probe } from './reader/locate.ts'
 import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { board, jira, look, PANE, sessionsView, talk, viewNow, viewPress, wire } from './state.ts'
+import { board, jira, look, PANE, sessionOf, sessionsView, talk, viewNow, viewPress, why, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
 import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
 import { KEY, OPEN_TOOL } from './tool.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
-
-const why = () => board.problem || (board.data && !board.data.ok && board.data.why) || 'The board has not been read yet. Press Refresh.'
 
 // Top-level, so validate can follow $ into them
 async function read($: EngineInterface, fresh: boolean) {
@@ -90,9 +88,8 @@ async function spinFrame($: EngineInterface) {
 }
 
 // The pick: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a resume; names the session
-const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
 async function keepPick($: EngineInterface) {
-  const name = board.data && board.data.ok ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
+  const name = board.data && board.data.ok && !board.away ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
   if (name && name !== board.named) board.nameDue = board.named = name
   if (!sessionOf()) return
   try {
@@ -194,6 +191,7 @@ export const register: Register = (on) => {
     const found = await probe(facts, e.cwd, board.tickets).catch(() => null)
     if (!found || !found.service) return next(e)
     board.service = found.service
+    board.away = found.away                  // the architecture repo, say: /ticketboard KEY shows a story, nothing more
     board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
     board.known = Boolean(found.key)
@@ -206,7 +204,7 @@ export const register: Register = (on) => {
     $.clock.every(CLOSED_EVERY_MS, async () => { if (!board.isOpen && board.known) await refresh($) })
     $.clock.after(1000, () => refresh($))       // with no story too: the stories, and the session's name (rename.ts)
     try {
-      await $.tool.register(OPEN_TOOL)
+      if (!board.away) await $.tool.register(OPEN_TOOL)   // the ticket-workflow skill's, which works in a service repo
     } catch (err) {
       $.ui.log('ticketboard: the open tool was not added: ' + message(err))
     }
@@ -234,15 +232,16 @@ export const register: Register = (on) => {
     await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
     if (key) wire.refreshJira()
     const none = !board.data || !board.data.ok                // no board for the key, or with none given for the branch
-    const asked = Boolean(key) && (none || unstarted(board.data!.stories || [], key))
+    const asked = Boolean(key) && (none || (!board.away && unstarted(board.data!.stories || [], key)))
+    const said = why()
     if (asked) {                               // no story folder, or no branch yet: start.ts asks first, as its row does
-      board.offer = key
+      board.offer = board.away ? '' : key      // away: nothing starts there, and the story shown stays
       board.pinned = before
       await read($, false)
     }
     if (none) {
-      if (!board.data || !board.data.service) {
-        $.ui.toast(why())
+      if (board.away || !board.data || !board.data.service) {
+        $.ui.toast(said)
         return {}
       }
       board.view = 'stories'                   // no story here: the repo's stories, to pick or start one

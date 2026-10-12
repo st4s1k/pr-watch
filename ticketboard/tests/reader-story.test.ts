@@ -136,9 +136,10 @@ test('every open branch from its repo\'s default branch up; two stacks in one re
   expect(b.stack.filter((c) => c.repo === 'acme-invoices').map((c) => [c.base, c.nodes.map((n) => n.number)])).toEqual([['develop', [149, 150, 152]], ['develop', [153]]])
 })
 
-test('probe: a service repo and anything else', async () => {
-  expect(await probe(FAKE, CWD, TICKETS)).toEqual({ service: 'acme-invoices', key: 'ABC-102', branch: 'feature/ABC-102' })
-  expect(await probe(FAKE, '/work/tools', TICKETS)).toEqual({ service: null, key: null })
+test('probe: a service repo, a repo with no folder under the tickets folder (away), and a folder outside git', async () => {
+  expect(await probe(FAKE, CWD, TICKETS)).toEqual({ service: 'acme-invoices', key: 'ABC-102', branch: 'feature/ABC-102', away: false })
+  expect(await probe(FAKE, '/work/tools', TICKETS)).toEqual({ service: 'tools', key: null, away: true })
+  expect(await probe(Object.assign(FAKE.with(), { root: async () => null }), '/tmp', TICKETS)).toEqual({ service: null, key: null, away: false })
 })
 
 test('a key finds its story from a subtask or the story; on main the newest branch with a story is used', async () => {

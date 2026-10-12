@@ -7,7 +7,8 @@ import type { Io } from './reader/real.ts'
 export const PANE = 'ticketboard'
 
 export const board = {
-  service: '',                         // this repo's name, set once the session is a service repo
+  service: '',                         // this repo's name, set once the session is in a git repo
+  away: false,                         // that repo is no service repo: a story by key only, shown and nothing more
   tickets: '',                         // the tickets folder (pr-watch's config, else ~/Workspace/tickets)
   stateDir: '',                        // pr-watch's state folder (its own sessions, left off the Sessions card)
   cwd: '',
@@ -75,6 +76,10 @@ export const wire = {
 export const sessionsView = {
   top: 0, showEnded: false, selected: false, selectedAt: 0, lastWheel: -Infinity, cols: 0, offset: 0, bodyRows: 40,
 }
+
+// Why the board shows no story; and this session's id, once a read has found it
+export const why = () => board.problem || (board.data && !board.data.ok && board.data.why) || 'The board has not been read yet. Press Refresh.'
+export const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
 
 // What the pane draws besides the board's data, from the state above
 export const viewNow = (): View => ({

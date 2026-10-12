@@ -59,7 +59,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   // Keycap buttons under the cards, in line with the cards' text
   const buttons: Seg[] = []
   if (data.buttons.work) buttons.push({ btn: { key: 'work', label: 'Open WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
-  if ((data.stories || []).length) buttons.push(STORIES_BTN)
+  if ((data.stories || []).length && !data.away) buttons.push(STORIES_BTN)   // away: no branch to follow, nothing to start here
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   nodes.push(buttonRow(buttons, view.checking))
   return nodes

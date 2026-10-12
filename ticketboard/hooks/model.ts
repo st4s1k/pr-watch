@@ -57,6 +57,7 @@ export type SlackLink = { url: string; file: string; what: string }
 
 export type BoardData = {
   ok: true; now: string; service: string; repo: string; branch: string; pinned: boolean
+  away?: true                                  // the session's folder is no service repo: the story is read from its repo beside it
   story: { key: string; code: string; title: string; kind: string; folder: string; work: string }
   planning: { done: boolean; steps: Step[] }
   subtasks: Subtask[]

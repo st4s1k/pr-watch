@@ -57,8 +57,12 @@ caller had written so far.
 fixtures/flaky.json: [{"match": "<words of the call>", "times": N, "error": "<stderr>"}]: the next N calls whose
 arguments contain those words fail with that error (logged as "flaky" in calls.log), then they answer: a spotty network.
 An entry with "stdout" instead of "error" answers that text with exit 0: half an answer, an HTML page, bad JSON.
+An entry with "landed": true is done all the same (its change kept), then fails with its error: an answer lost on its
+way back.
 """
+import contextlib
 import fcntl
+import io
 import json
 import os
 import re
@@ -728,7 +732,8 @@ def gate():
 
 
 def flaky():
-    """fixtures/flaky.json: fails this call while its entry has tries left, counting one down."""
+    """fixtures/flaky.json: fails this call while its entry has tries left, counting one down. Returns a "landed"
+    entry instead: main() does the call, then fails it."""
     path, words = os.path.join(FIX, "flaky.json"), " ".join(ARGS)
     with Locked():
         entries = load(path, [])
@@ -738,6 +743,8 @@ def flaky():
         entry["times"] -= 1
         save(path, entries)
     log("calls.log", {"args": ARGS, "host": HOST, "flaky": entry.get("error") or entry.get("stdout")})
+    if entry.get("landed"):
+        return entry
     if "stdout" in entry:                              # an answer that is not what was asked: bad JSON, exit 0
         sys.stdout.write(entry["stdout"])
         sys.exit(0)
@@ -768,9 +775,21 @@ def main():
     log("calls.log", entry)
     slow()
     gate()
-    flaky()
+    lost = flaky()
     hang()
     lag()
+    if lost:                                           # done, its answer lost: the change stays, the caller sees an error
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                answer()
+            except SystemExit:
+                pass
+        die(lost["error"])
+    return answer()
+
+
+def answer():
+    """The call itself, by its first word."""
     if not ARGS or ARGS[0] in ("--version", "version"):
         print("gh version 2.99.0-fake (2026-01-01)\nhttps://github.com/cli/cli/releases/tag/v2.99.0-fake")
         return

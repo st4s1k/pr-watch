@@ -189,6 +189,7 @@ import sessionjob  # noqa: E402
 import shortpass  # noqa: E402
 import startfail  # noqa: E402
 import startsoon  # noqa: E402
+import stoppedlock  # noqa: E402
 
 # moved into bin/reviews/, kept here for their many callers (background.home(config, …) and the like)
 home, load, session_name = reviews.home, reviews.load, reviews.session_name
@@ -781,24 +782,12 @@ def release_claims(config, session):
             os.remove(path)
 
 
-def drop_lock(repo, number, why):
-    """Dismisses our "reviewing" locks on one PR: a pass that was stopped leaves its lock, and it blocks the merge.
-    Nothing while gh posts as someone else. Returns "" when done, else why not."""
-    problem = prwatch.login_problem(repo["host"], repo["me"], "dismissed")
-    if problem:
-        return problem
-    reviews = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100", timeout=60) or []
-    locks = [review for review in reviews if review["user"]["login"] == repo["me"]
-             and review["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(review)]
-    failures = prwatch.dismiss_reviews(repo, number, locks, f"Lock off: the review pass was {why}; it no longer holds the merge.")
-    return "; ".join(failures)
-
-
 def end_pass(config, record, why):
     """After a pass was stopped or its session died: its claim released, its lock dismissed and folded away (as the
-    skill's own end would). Not the lock when another session has claimed the PR since (e.g. one you opened after
-    this one died): that session's lock is the one on it. A private review has none of these: its steps stop.
-    Returns a note for the log ("" when all worked). A short pass holds none either."""
+    skill's own end would), our approval it dropped put back (bin/stoppedlock.py). Not the lock when another session
+    has claimed the PR since (e.g. one you opened after this one died): that session's lock is the one on it. A
+    private review has none of these: its steps stop. Returns a note for the log ("" when all worked and nothing was
+    put back). A short pass holds none either."""
     if shortpass.kind(record):
         return ""
     if record.get("private"):                             # the loop of its steps only (self-start's)
@@ -815,16 +804,16 @@ def end_pass(config, record, why):
     if repo is None:
         return ""
     try:
-        problem = drop_lock(repo, record["pr"], why)
+        problem, back = stoppedlock.take_off(config, repo, record["pr"], why)
     except Exception as failure:
-        problem = prwatch.one_line(failure, 160)
+        problem, back = prwatch.one_line(failure, 160), ""
     if problem:                                           # it blocks the merge until someone dismisses it
         prwatch.report(SOURCE, "error", f"{repo['name']} PR {record['pr']}: reviewing lock not dismissed: {problem}",
                        fix_hint=f"It blocks the merge: dismiss that review on the PR (the link), as {repo['me']}.",
                        link=prwatch.pr_url(repo, int(record["pr"])), state_dir=config["state_dir"], repo=repo["name"])
         return f" (lock not dismissed: {problem})"
     problem = prwatch.fold_finished(repo, int(record["pr"]), SOURCE, config["state_dir"])[1]
-    return f" ({problem})" if problem else ""
+    return "".join(f" ({said})" for said in (back, problem) if said)
 
 
 def repo_of(config, record):

@@ -228,7 +228,8 @@ that PR, with the claim and release steps and the session's id.
 **Stop and End session** on its card (**Reviewing now**: "by session 35fba710 · Open terminal · Stop"):
 
 - **Stop** ends the pass now, releases its claim and takes its reviewing lock off the PR (dismissed and folded away),
-  so the PR is not left blocked. A session that claimed the PR since keeps its lock.
+  so the PR is not left blocked. A session that claimed the PR since keeps its lock. Your approval at the head from
+  before the pass counts again: the lock had taken it out of the count, so it is posted again.
 - A stopped pass is not tried again by itself: its next event, or **Review now**, starts a new pass.
 - **End session** ends a finished review's session early (also in its terminal); nothing changes on GitHub. While a
   recheck you asked for in that window runs, the card shows **Stop** in its place; the recheck also ends when the

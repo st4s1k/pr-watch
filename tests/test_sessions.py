@@ -752,7 +752,7 @@ class PassCommands(unittest.TestCase):
         self.flaky("pulls/215/reviews?per_page", 1)
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
         self.assertIn("lock not found", ended.stdout)
-        self.assertEqual(self.locks_left(), {"api#215": {"review": None, "at": at()["PR_WATCH_NOW"]}})
+        self.assertEqual(self.locks_left(), {"api#215": {"review": None, "at": at()["PR_WATCH_NOW"], "back": False}})
         other = self.box.run(WATCH + ["claim", "api", "215", HEAD, "session-b"], env=at())
         self.assertEqual(other.returncode, 0)
         self.check()
@@ -781,6 +781,94 @@ class PassCommands(unittest.TestCase):
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
         self.assertIn("the PR is closed: its lock blocks nothing", ended.stdout)
         self.assertEqual((self.records(), self.locks_left()), ([], {}))
+
+    def lock_left_on(self, verdict, landed=False):
+        """A pass whose end-pass (`verdict`) could not take its lock off, or did with its answer lost (landed);
+        returns the lock's dismissal path."""
+        _, kept = self.start()
+        self.box.flaky({"match": "/dismissals", "times": 1, "error": "gh: Internal Server Error (HTTP 500)",
+                        "landed": landed})
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", verdict)
+        self.assertIn("lock not dismissed", ended.stdout)
+        self.assertNotIn("put back", ended.stdout, "the lock is still on: it dropped nothing yet")
+        return f"repos/acme/api/pulls/215/reviews/{kept['marker']}/dismissals"
+
+    def approvals(self):
+        return [m for m in self.posted() if m["fields"].get("event") == "APPROVE"]
+
+    def test_the_one_more_try_puts_back_the_approval_its_lock_dropped(self):
+        """The review of the build that made end-pass put it back (2026-10-12): the one more try took the lock off,
+        put nothing back, and the PR asked for a review again."""
+        self.approved_earlier()
+        dismissal = self.lock_left_on("none")
+        self.check()
+        sent = ["APPROVE" if m["fields"].get("event") == "APPROVE" else m["path"] for m in self.posted()]
+        self.assertEqual([what for what in sent if what in (dismissal, "APPROVE")], [dismissal, "APPROVE"],
+                         "the lock off, then the approval back")
+        self.assertEqual([(m["path"], m["fields"]["commit_id"]) for m in self.approvals()],
+                         [("repos/acme/api/pulls/215/reviews", HEAD)])
+        self.assertIn("api PR 215: the lock end-pass left was taken off at a later check; your approval at 2150000 "
+                      "put back: dismissing the lock had dropped it", self.box.state_file("actions.log"))
+
+    def test_the_one_more_try_puts_back_the_approval_also_when_the_dismissal_had_landed(self):
+        """end-pass's dismissal landed but its answer was lost: the one more try finds the lock off, and puts the
+        approval back all the same, as end-pass does with a lock it finds off."""
+        self.approved_earlier()
+        self.lock_left_on("none", landed=True)
+        self.check()
+        self.assertEqual((len(self.dismissals()), [m["fields"]["commit_id"] for m in self.approvals()]), (1, [HEAD]))
+        self.assertIn("api PR 215: the lock end-pass left holds nothing any more; your approval at 2150000 put back",
+                      self.box.state_file("actions.log"))
+
+    def test_a_lock_an_older_version_left_puts_back_nothing(self):
+        """Its entry does not say whether the pass's findings stood: nothing goes up, as before."""
+        self.approved_earlier()
+        self.lock_left_on("none")
+        left = self.locks_left()
+        del left["api#215"]["back"]
+        with open(os.path.join(self.box.state, "locks-left.json"), "w") as out:
+            json.dump(left, out)
+        self.check()
+        self.assertEqual((len(self.dismissals()), self.approvals()), (1, []))
+
+    def test_the_one_more_try_puts_back_no_approval_when_the_findings_stood(self):
+        """--verdict request: the findings stand, so the approval stays gone, as at end-pass."""
+        self.approved_earlier()
+        self.lock_left_on("request")
+        self.assertFalse(self.locks_left()["api#215"]["back"])
+        self.check()
+        self.assertEqual((len(self.dismissals()), self.approvals()), (1, []))
+
+    def test_the_one_more_try_puts_back_nothing_with_no_approval_before(self):
+        self.lock_left_on("none")
+        self.check()
+        self.assertEqual((len(self.dismissals()), self.approvals()), (1, []))
+        self.assertNotIn("put back", self.box.state_file("actions.log"))
+
+    def landed_lock(self):
+        """start-pass whose lock landed but whose answer was lost: it fails, the lock that landed comes off."""
+        self.box.flaky({"match": "event=REQUEST_CHANGES", "times": 1, "error": "gh: Internal Server Error (HTTP 500)",
+                        "landed": True})
+        started = self.watch("start-pass", "api", "215", "session-a")
+        self.assertEqual(started.returncode, 1, started.stdout + started.stderr)
+        self.assertIn("claim released; the lock that landed was taken off", started.stdout)
+        self.assertEqual((self.claim_files(), len(self.dismissals())), ([], 1))
+        return started.stdout
+
+    def test_a_lock_that_landed_after_a_lost_answer_puts_back_the_approval_it_dropped(self):
+        self.approved_earlier()
+        out = self.landed_lock()
+        self.assertIn("the lock that landed was taken off; your approval at 2150000 put back: dismissing the lock had "
+                      "dropped it\n", out)
+        sent = [m["fields"].get("event") if m["fields"].get("event") in ("APPROVE", "REQUEST_CHANGES") else m["path"]
+                for m in self.posted()]
+        self.assertEqual([what for what in sent if what in ("APPROVE", "REQUEST_CHANGES") or what.endswith("/dismissals")],
+                         ["REQUEST_CHANGES", self.dismissals()[0]["path"], "APPROVE"])
+        self.assertEqual([m["fields"]["commit_id"] for m in self.approvals()], [HEAD])
+
+    def test_a_lock_that_landed_after_a_lost_answer_puts_back_nothing_with_no_approval_before(self):
+        self.assertIn("the lock that landed was taken off\n", self.landed_lock())
+        self.assertEqual(self.approvals(), [])
 
     def test_a_broken_list_of_locks_left_never_breaks_the_check(self):
         os.makedirs(self.box.state, exist_ok=True)
@@ -2029,6 +2117,38 @@ class Background(unittest.TestCase):
         self.assertEqual(self.started(), ["pr-watch-api-215"])
         self.assertEqual(self.box.state_file("background/queue.json").strip(), "[]")
 
+    def stopped_after_approval(self, *flaky):
+        """Your approval at the head, then a pass, then Stop (the gh calls `flaky` failing meanwhile)."""
+        PassCommands.approved_earlier(self)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        self.box.flaky(*flaky)
+        return self.box.run([CTL, "review-stop", "api", "215"], env={"PR_WATCH_NOW": self.clock})
+
+    def test_a_stop_whose_approval_does_not_go_back_asks_you_to_approve_again(self):
+        stopped = self.stopped_after_approval({"match": "event=APPROVE", "times": 99,
+                                               "error": "gh: Internal Server Error (HTTP 500)"})
+        self.assertIn("api #215: review stopped (approval not put back: ", stopped.stdout)
+        [record] = [record for message, record in self.errors().items()
+                    if message.startswith("api PR 215: approval not put back: ")]
+        self.assertEqual((record["source"], record["severity"]), ("background reviews", "error"))
+        self.assertIn("approve the PR again", record["fixHint"])
+
+    def test_a_stop_puts_back_the_approval_its_lock_dropped(self):
+        """The review of the build that made end-pass put it back (2026-10-12): you approved at the head, a pass
+        started, you pressed Stop, and the lock came off with the PR asking for a review again."""
+        stopped = self.stopped_after_approval()
+        self.assertEqual(stopped.stdout, "api #215: review stopped (your approval at 2150000 put back: dismissing the "
+                                         "lock had dropped it)\n", stopped.stderr)
+        sent = self.box.mutations()
+        kinds = ["dismissal" if m["path"].endswith("/dismissals") else (m.get("fields") or {}).get("event") for m in sent]
+        self.assertEqual([kind for kind in kinds if kind in ("dismissal", "APPROVE")], ["dismissal", "APPROVE"],
+                         "the lock off, then the approval back")
+        [approval] = [m for m, kind in zip(sent, kinds) if kind == "APPROVE"]
+        self.assertEqual((approval["path"], approval["fields"]["commit_id"]), ("repos/acme/api/pulls/215/reviews", HEAD))
+        self.assertIn("api PR 215: background review stopped from the terminal (your approval at 2150000 put back",
+                      self.box.state_file("actions.log"))
+
     def test_a_stopped_pass_stops_its_status_loop(self):
         """start-pass's loop runs detached: the end of the tmux session does not end it, the Stop does."""
         self.cycle(FAKE_CLAUDE="start")
@@ -2051,6 +2171,8 @@ class Background(unittest.TestCase):
         self.assertTrue([m for m in self.box.mutations() if m["path"].endswith("/dismissals")
                          and m["fields"]["message"] == "Lock off: the review pass was stopped; it no longer holds the merge."])
         self.assertIn("api PR 215: background review stopped from the terminal", self.said())
+        self.assertFalse([m for m in self.box.mutations() if (m.get("fields") or {}).get("event") == "APPROVE"],
+                         "no approval before the pass: none goes up")
         self.assertEqual(self.queued(), [220], "a Stop you press is not tried again")
         self.cycle()                                                        # the next one
         self.assertTrue(self.pass_over("pr-watch-api-220"))

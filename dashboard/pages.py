@@ -32,7 +32,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/pager/pager.js",   # eac
          "ui/ruledrag/ruledrag.js", "ui/rulegrid/rulegrid.js", "ui/rulegroups/rulegroups.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
          "ui/queuestart/queuestart.js", "ui/queuerow/queuerow.js",
          "ui/sessionline/sessionline.js", "ui/cardbar/cardbar.js", "ui/approve/approve.js",
-         "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/waitmark/waitmark.js", "ui/mineparts/mineparts.js",
+         "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/reviewrail/stepsweep.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/waitmark/waitmark.js", "ui/mineparts/mineparts.js",
          "ui/recency/recency.js", "ui/needsyou/needsyou.js",
          "ui/cardfocus/cardfocus.js", "ui/nextround/nextround.js", "ui/bandfold/bandfold.js", "ui/tickettab/tickettab.js",
          "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/toursettings/toursettings.js", "ui/tourmenubar/tourmenubar.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpanel/tourpanel.js", "ui/tourtile/tourtile.js", "ui/tourplace/tourplace.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",

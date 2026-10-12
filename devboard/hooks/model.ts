@@ -83,6 +83,9 @@ export type QueueItem = {
   n: number; title: string; size: string; kind: string; building: boolean
   parts?: { total: number; shipped: number }          // an item built in parts: how many, how many shipped (reader/parts.ts)
   spec?: string                                       // the spec its text names, its full path (reader/spec.ts)
+  cost?: number                                       // what it is expected to cost, M units (reader/expected.ts)
+  window_pct?: number                                 // the same in ≈ % of the 5-hour window
+  spent?: number                                      // the item being built: what its build spent so far, M units
 }
 export type Flaky = { time: string; commit: string; test: string }
 
@@ -129,6 +132,7 @@ export type Usage = {
   gate_free?: boolean                              // in the week's last 12 h now: no pause
   estimated?: boolean
   week_unit?: number                               // M units in 1 % of the week (usage.py's calibration)
+  window_unit?: number                             // M units in 1 % of the 5-hour window
 }
 
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)

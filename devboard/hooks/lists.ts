@@ -1,6 +1,6 @@
 // The lists that scroll (Queue, Bugs, Tools, Released): their items, how many show at once, their ▲ ▼ buttons. Pure, no
 // $.
-import { weekCut } from './forecast.ts'
+import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release } from './model.ts'
 
 export type ListKey = 'queue' | 'bugs' | 'tools' | 'released'
@@ -53,7 +53,17 @@ export function picksOf(kept: unknown): Picks {
 // The rows a list showed as the board last drew it (fit.ts); a list not drawn shows its LISTS rows
 export type Rows = Partial<Record<ListKey, number>>
 
-// Each list's length and window: what the wheel and the keys move within (the Queue's week line is a row of it)
+// The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped
+// or off takes no turn, and its list gets no line
+export function queueCuts(d: BoardData | null): Cuts {
+  const takes = { queue: !!d?.runner?.running, bugs: !!d?.bugs?.runner?.running, tools: !!d?.tools?.runner?.running }
+  return cuts(Object.fromEntries(QUEUES.map((k) => [k, takes[k] ? LISTS[k].items(d) : []])) as Record<QueueKey, QueueItem[]>, d?.usage)
+}
+
+// Each list's length and window: what the wheel and the keys move within (a queue's lines are rows of it)
 export type Lengths = Record<ListKey, { n: number; rows: number }>
-export const lengths = (d: BoardData | null, drawn: Rows = {}): Lengths => Object.fromEntries((Object.keys(LISTS) as ListKey[])
-  .map((k) => [k, { n: LISTS[k].items(d).length + (k === 'queue' && weekCut(d) ? 1 : 0), rows: drawn[k] ?? LISTS[k].rows }])) as Lengths
+export function lengths(d: BoardData | null, drawn: Rows = {}): Lengths {
+  const lines = queueCuts(d)
+  return Object.fromEntries((Object.keys(LISTS) as ListKey[]).map((k) => [k,
+    { n: LISTS[k].items(d).length + (k === 'released' ? 0 : lines[k].length), rows: drawn[k] ?? LISTS[k].rows }])) as Lengths
+}

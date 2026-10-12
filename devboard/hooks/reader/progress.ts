@@ -8,10 +8,12 @@ import type { BoardData, Bugs } from '../model.ts'
 import { webOf } from '../links.ts'
 import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
 import { costsOf } from './cost.ts'
+import { builds } from './buildcosts.ts'
 import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
 import { defaults } from './defaultmodel.ts'
 import { doctors, down } from './doctors.ts'
 import { errors } from './errors.ts'
+import { price } from './expected.ts'
 import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
 import { exists, logLines, out, type Io } from './io.ts'
@@ -163,6 +165,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
       r.cost = each.some((c) => c) ? round(each.reduce<number>((a, c) => a + (c || 0), 0), 2) : null
     }
     data.stuck = stuck(data)
+    price(data, await builds(io, f))                       // what each queued item is expected to cost, for the fade
     await save()
   }
   if (!opts.peek) await io.write(f.at('.progress-seen'), isoMinutes(io.now))

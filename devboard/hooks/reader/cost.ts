@@ -64,6 +64,17 @@ async function readOn(io: Io, path: string, kept: Kept): Promise<Kept> {
   return from
 }
 
+// The units of a whole log, read a part at a time (a session that ended: its log grows no more); null when a read
+// stopped short of its end
+export async function unitsOf(io: Io, path: string): Promise<number | null> {
+  let kept: Kept = { at: 0, units: 0, keys: [] }
+  for (;;) {
+    const next = await readOn(io, path, kept)
+    if (next.at === kept.at) return next.at === ((await io.stat(path))?.size ?? -1) ? next.units : null
+    kept = next
+  }
+}
+
 export type Costs = { store: Record<string, Kept>; read: Set<string> }
 
 // What the Claude session <pid> cost so far, in M units; null when its record is not there

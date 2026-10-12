@@ -62,11 +62,14 @@ export async function usage(io: Io, f: Files): Promise<Usage | null> {
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
     calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_on: on,
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
-    estimated: line.includes('≈'), ...await weekUnit(io, f) }
+    estimated: line.includes('≈'), ...await unitsOf(io, f) }
 }
 
-// M units in 1 % of the week, from usage.py's calibration next to it (what /usage last said); none when not calibrated
-async function weekUnit(io: Io, f: Files): Promise<{ week_unit?: number }> {
-  const per = asRecord(await readJson(io, f.usagePy.replace(/usage\.py$/, 'usage-calibration.json'))).week_per_pct
-  return typeof per === 'number' && per > 0 ? { week_unit: per / 1e6 } : {}
+// M units in 1 % of the week and of the 5-hour window, from usage.py's calibration next to it (what /usage last said);
+// none when not calibrated
+async function unitsOf(io: Io, f: Files): Promise<Pick<Usage, 'week_unit' | 'window_unit'>> {
+  const cal = asRecord(await readJson(io, f.usagePy.replace(/usage\.py$/, 'usage-calibration.json')))
+  const unit = (per: unknown) => (typeof per === 'number' && per > 0 ? per / 1e6 : undefined)
+  const week = unit(cal.week_per_pct), window = unit(cal.window_per_pct)
+  return { ...(week ? { week_unit: week } : {}), ...(window ? { window_unit: window } : {}) }
 }

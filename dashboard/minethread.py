@@ -158,7 +158,7 @@ def hears(config, name, number):
         return f"; {chosen['ended']['name']} ended: pick the session told next on the card"
     if not there:
         return f"; no Claude session on {chosen['ticket'] or review.get('branch') or 'its branch'} to tell"
-    who = there[0]["name"] or "its Claude session"
+    who = health.label(there[0], "its Claude session")
     return f"; telling {who}" if there[0]["messaging"] else f"; {who} takes no session messages: Copy as prompt"
 
 

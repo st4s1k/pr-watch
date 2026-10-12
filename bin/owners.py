@@ -39,9 +39,12 @@ ACTS = {"approval": "approval", "stuck": "stuck", "not mine": "not mine", "waits
 
 
 def short(name, repo_name):
-    """A session's name as an owner line says it: "API-12-web" in web is "API-12"."""
-    name, tail = str(name or ""), f"-{repo_name}"
-    return name[:-len(tail)] if repo_name and name.endswith(tail) and len(name) > len(tail) else name or "your session"
+    """A session's name as an owner line says it: "API-12-web" in web is "API-12", and beside a session of the same
+    name (health.label()) "API-12-web · web-2" is "API-12 · web-2"."""
+    own, between, apart = str(name or "").partition(" · ")
+    tail = f"-{repo_name}"
+    own = own[:-len(tail)] if repo_name and own.endswith(tail) and len(own) > len(tail) else own
+    return own + between + apart or "your session"
 
 
 def open_items(review, quiet=(), failing=()):

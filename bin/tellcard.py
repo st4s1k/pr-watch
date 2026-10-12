@@ -10,6 +10,7 @@ import devsession  # noqa: E402
 import devtell  # noqa: E402
 import prwatch  # noqa: E402
 from core import files  # noqa: E402
+from health import api as health  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 PRESSES = {"stop": "Stopped telling {name}: nothing more about this PR goes to it",
@@ -71,7 +72,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     tell, auto = devtell.of(config, repo_name, number), myprs.auto_fix_on(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",
              "ticket": ticket}
-    rows = lambda some: [{"session": one["session"], "name": one["name"] or devtell.UNNAMED,   # noqa: E731
+    rows = lambda some: [{"session": one["session"], "name": health.label(one, devtell.UNNAMED),   # noqa: E731
                           "busy": one["busy"], "since": one["since"], "asked": devsession.asked(one["session"])}
                          for one in some]
     shown.update({"rest": rows(rest)} if rest else {})   # "none" too: Auto-fix's starting line has the menu
@@ -80,7 +81,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     if not sessions:
         return dict(shown, waits=waits, others=list(others)) if auto else shown
     target, told = sessions[0], tell.get("told") or {}
-    shown.update(name=target["name"] or devtell.UNNAMED, session=target["session"], busy=target["busy"],
+    shown.update(name=health.label(target, devtell.UNNAMED), session=target["session"], busy=target["busy"],
                  since=target["since"], asked=devsession.asked(target["session"]), also=rows(sessions[1:]),
                  told={key: told.get(key) for key in ("at", "what", "status", "notice", "name")}
                  if told.get("session") == target["session"] else None, claimed=claimed,

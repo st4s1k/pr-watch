@@ -19,4 +19,5 @@ sessions, files_of, newest, of_pid = sessionlist.sessions, sessionlist.files_of,
 once = sessionlist.once                                # sessions(), read at the first call only: once a turn or page
 messaging, named, transcript, claude_dir = (sessionlist.messaging, sessionlist.named, sessionlist.transcript,
                                             sessionlist.claude_dir)
+label = sessionlist.label                              # a session's name as lists say it: with its folder beside a twin
 TMUX_PREFIX = sessionlist.TMUX_PREFIX                  # every tmux session pr-watch starts

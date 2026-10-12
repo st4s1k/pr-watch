@@ -7,19 +7,27 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import timedelta
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from health import sessionlist  # noqa: E402
+from core import clock  # noqa: E402
 
 
 def dead_pid():
     done = subprocess.Popen(["true"])
     done.wait()
     return done.pid
+
+
+def state(pid):
+    """A process's state as ps says it ("S", "Z"), "" when none runs."""
+    return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
 
 
 class Sessions(unittest.TestCase):
@@ -76,6 +84,63 @@ class Sessions(unittest.TestCase):
         self.session(old, "A", "idle", session="id-1", startedAt=1000)
         self.session(new, "B", "busy", session="id-1", startedAt=3000)
         self.assertEqual([one["name"] for one in sessionlist.sessions()], ["B"], "no updatedAt: the one started last")
+
+    def test_an_exiting_process_and_a_zombie_are_no_session(self):
+        """Seen 2026-10-10: the Claude Code of a closed IntelliJ terminal tab stays exiting ("?Es", no tty) for days,
+        its parent never reaps it, its socket refuses; kill -0 still answers and its start matches, so the cards named
+        four such sessions "on this ticket too". On its way out, or a zombie: no session."""
+        zombie = subprocess.Popen(["true"])               # ended, never waited for until the test ends: a zombie
+        self.addCleanup(zombie.wait)
+        deadline = time.monotonic() + 5
+        while not state(zombie.pid).startswith("Z") and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(state(zombie.pid).startswith("Z"), "the zombie the test needs")
+        self.session(zombie.pid, "API-3", "idle")
+        self.session(self.sleeper.pid, "API-12", "idle")
+        self.session(os.getpid(), "API-7", "busy")
+        self.assertEqual(sorted(self.by_name()), ["API-12", "API-7"], "a zombie is no session")
+        ps = sessionlist.commands.outside
+
+        def exiting(command, **options):                  # ps says the sleeper is exiting, as it said of those tabs
+            shown = ps(command, **options)
+            shown.stdout = "\n".join(line.rsplit(None, 1)[0] + " ?Es" if line.split()[:1] == [str(self.sleeper.pid)]
+                                     else line for line in shown.stdout.splitlines())
+            return shown
+        with mock.patch.object(sessionlist.commands, "outside", side_effect=exiting):
+            self.assertEqual(sorted(self.by_name()), ["API-7"], "nor is one on its way out")
+        self.assertFalse(sessionlist.ending("S+"), "a session that runs")
+        self.assertTrue(sessionlist.ending("?Es") and sessionlist.ending("Z") and sessionlist.ending("ZN"))
+
+    def test_a_name_repeated_across_folders_and_in_one_folder_says_where_and_when(self):
+        """The maintainer, 2026-10-10, on cards naming one session three times and a menu offering one name twice:
+        "how do I know which session to choose?". Two folders: each its folder's last part; one folder: when each
+        opened too. A name of its own stays as it is."""
+        more = [subprocess.Popen(["sleep", "60"]) for _ in range(2)]
+        for one in more:
+            self.addCleanup(one.kill)
+        opened = int(time.time() * 1000) - 3600 * 1000
+        self.session(self.sleeper.pid, "API-12", "idle", cwd="/work/api-2", session="id-1")
+        self.session(os.getpid(), "API-12", "busy", cwd="/work/api-3/", session="id-2")
+        self.session(more[0].pid, "API-7", "idle", cwd="/work/api", session="id-3", startedAt=opened)
+        self.session(more[1].pid, "API-7", "idle", cwd="/work/api", session="id-4", startedAt=opened + 120000)
+        self.session(os.getppid(), "WEB-3", "idle", cwd="/work/web", session="id-5")
+        at = lambda millis: clock.when(sessionlist.since(millis))   # noqa: E731
+        self.assertCountEqual([sessionlist.label(one) for one in sessionlist.sessions()],
+                              ["API-12 · api-2", "API-12 · api-3", f"API-7 · api · opened {at(opened)}",
+                               f"API-7 · api · opened {at(opened + 120000)}", "WEB-3"])
+        self.assertNotEqual(at(opened), at(opened + 120000))
+        self.assertEqual(sessionlist.label({"name": "", "apart": "web"}), "an unnamed session · web",
+                         "two unnamed ones: each its folder too")
+        self.assertEqual(sessionlist.label({"name": ""}, "a session of yours"), "a session of yours")
+
+    def test_ps_failing_keeps_every_session_kill_finds_and_ps_finding_none_keeps_none(self):
+        """ps that does not answer (exit 124) or is missing (127) leaves kill -0's word: each runs. ps that answers
+        exit 1 found none of them: each ended since."""
+        self.session(self.sleeper.pid, "API-12", "idle")
+        for code, shown in ((124, ["API-12"]), (127, ["API-12"]), (1, [])):
+            done = subprocess.CompletedProcess(["ps"], code, "", "")
+            with mock.patch.object(sessionlist.commands, "outside", return_value=done):
+                self.assertEqual(sorted(self.by_name()), shown, f"ps exit {code}")
 
     def test_no_session_list_is_none_and_a_broken_file_is_skipped(self):
         with open(os.path.join(self.list, "1.json"), "w") as out:

@@ -330,7 +330,7 @@ def switch(config, repo_name, number, session, name=None, found=None, now=None):
     row = devsession.row(running[session])
     give_to(config, repo_name, number, ticket, row, "card", f"given on {repo_name} #{number}'s card", now)
     about = f"every PR of {ticket['ticket']} tells it" if ticket["ticket"] else "this PR tells it"
-    return True, f"{row['name'] or 'That session'} is the session from now on: {about}"
+    return True, f"{health.label(row, 'That session')} is the session from now on: {about}"
 
 
 def give_to(config, repo_name, number, ticket, row, by, why, now=None):

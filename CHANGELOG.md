@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Session lists show only live sessions, and two of one name show their folder
+- **Fixed** A closed terminal tab's session no longer shows on a card as "on this ticket too", or in the session menu.
+  Its Claude process stayed in its exit, and PR Watch still counted it as running.
+- **Changed** Two live sessions with one name now show their folder, as in `API-12 · api-2`. In one folder, they
+  also show when each opened.
+
 ## v1.152.0 · 2026-10-12
 
 ### The Everyone rule keeps to one line in a narrow Settings window

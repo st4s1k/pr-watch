@@ -5,11 +5,11 @@ answer for your approval); "Plan ready · 4 criteria" with Build it ("Approve Bu
 "Building · tests, 3 of 4 criteria"; "Draft PR #201
 · private review", a link to its card ("PR #201 · on My PRs" once you mark it ready); "Stopped before the push:
 reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start; one whose
-session ended, with Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on its
-card (stop.py). A story's other subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows
-of a group (view.ORDER): asks, then running, then a PR; their tone colours the dot (amber yours, blue running, none
-for one that waits). Which words: WORDS, by situation.py's name. Each ticket a start holds also gets its card's words
-(card.py)."""
+session ended, with Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on its card
+(stop.py). A subtask's Start and Resume show on its story's row instead (view.act_of(), storystart.py). A story's other
+subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows of a group (view.ORDER): asks, then
+running, then a PR; their tone colours the dot (amber yours, blue running, none for one that waits). Which words: WORDS,
+by situation.py's name. Each ticket a start holds also gets its card's words (card.py)."""
 from __future__ import annotations
 
 import sys

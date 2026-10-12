@@ -1,7 +1,8 @@
 """Your Jira tickets: every issue assigned to you, done or not, in Jira's rank, read through /rest/api/3/search/jql (the
 old /search is retired) page by page with its nextPageToken: every one, cut only at a hard limit of PAGES pages. Each
 issue becomes one row of facts (row()); the tab's words are view.py's. What acts on a ticket (Plan, Build, Start)
-takes the ones not done (not_done())."""
+takes the ones not done (not_done()). One more search reads the stories of your open subtasks and all their subtasks,
+with whose each one is (family()): the tab draws a story's subtasks under it, for the grouping only."""
 from __future__ import annotations
 
 import sys
@@ -11,6 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 
 JQL = "assignee = currentUser() ORDER BY Rank ASC"
+FAMILY = "key in ({keys}) OR parent in ({keys}) ORDER BY Rank ASC"   # stories and their subtasks
 SEARCH = "/rest/api/3/search/jql"
 PAGE = 100                                             # issues per page: Jira's most
 PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
@@ -22,12 +24,13 @@ TODO = "new"                                           # a status category: not 
 PROGRESS = "indeterminate"                             # a status category: started (In Progress, In Review)
 
 
-def issues(host: Host, site: str, ids: dict) -> list:
-    """Every issue of yours, in rank order, with the fields a row needs. Raises core/jira.py's Failed."""
-    wanted = list(BASE) + ([ids["sprint"]] if ids.get("sprint") else []) + list(ids.get("points") or [])
+def issues(host: Host, site: str, ids: dict, jql: str = JQL, more: tuple = ()) -> list:
+    """Every issue of yours (or of `jql`), in rank order, with the fields a row needs and `more`. Raises core/jira.py's
+    Failed."""
+    wanted = list(BASE) + list(more) + ([ids["sprint"]] if ids.get("sprint") else []) + list(ids.get("points") or [])
     found, token = [], None
     for _ in range(PAGES):
-        body = dict({"jql": JQL, "fields": wanted, "maxResults": PAGE}, **({"nextPageToken": token} if token else {}))
+        body = dict({"jql": jql, "fields": wanted, "maxResults": PAGE}, **({"nextPageToken": token} if token else {}))
         page = host.jira.call(site, SEARCH, body)
         found += page.get("issues") or []
         token = page.get("nextPageToken")
@@ -117,6 +120,22 @@ def row(issue: dict, site: str, ids: dict) -> dict:
             "blockedBy": blocked_by(fields.get("issuelinks") or [])}
 
 
+def stories(rows: list) -> list:
+    """The keys of the stories of your subtasks not done, in rank order: the ones family() reads."""
+    return list(dict.fromkeys(story(row) for row in not_done(rows) if story(row)))
+
+
+def family(host: Host, site: str, ids: dict, rows: list) -> list:
+    """The stories of your open subtasks and their subtasks that are not yours, as rows (row()) with "assignee", whose
+    it is ("" for nobody): one search, every page; [] with no subtask of yours open. Raises core/jira.py's Failed."""
+    keys, yours = stories(rows), {one["key"] for one in rows}
+    if not keys:
+        return []
+    found = issues(host, site, ids, FAMILY.format(keys=", ".join(keys)), ("assignee",))
+    return [dict(row(issue, site, ids), assignee=((issue.get("fields") or {}).get("assignee") or {}).get("displayName")
+                 or "") for issue in found if issue["key"] not in yours]
+
+
 def story(row: dict) -> str | None:
     """The key of a subtask's story (its parent), else None: a story's parent is its epic, no story."""
     return (row.get("parent") or {}).get("key") or None if row.get("subtask") else None
@@ -131,7 +150,3 @@ def not_done(rows: list) -> list:
     """The rows of the tickets not done, in their order: the ones anything may act on."""
     return [row for row in rows if not done(row)]
 
-
-def split(rows: list) -> tuple:
-    """(the rows of the tickets not done, those of the Done ones), each in their order."""
-    return not_done(rows), [row for row in rows if done(row)]

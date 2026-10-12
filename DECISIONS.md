@@ -1991,6 +1991,14 @@ shipped is in `CHANGELOG.md`.
   Deployed on dev for example, the organization is not the best", and before: "I want my tickets to include all
   tickets, for all sprints assigned to me, current sprint expanded, even backlog, or those without a value in Sprint
   field"; then "yes" to Done tickets by past sprint and "yes" to started tickets never under Later.
+  Then (2026-10-12) a story's subtasks sit under its row, titles indented, folded by the caret before its title: open
+  in an active sprint, folded elsewhere. The story goes where its row goes, and counts as started when any of its
+  rows of yours did. A story someone else has still holds your subtasks, its row grey with whose it is; its other
+  subtasks follow yours, grey with whose, and PR Watch skips them. The read adds one search for this,
+  `key in (…) OR parent in (…)`, every page, over the stories of your open subtasks (`search.family()`, kept as the
+  read's `family`): it groups only, nothing acts on it. A Done subtask whose story was not read sits under a row made
+  from its parent field. The counts count your tickets. Why: the maintainer, 2026-10-12: "tickets must be grouped by
+  parent ticket in my tickets", then "Queue it" to this shape.
 - **A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.** The skill
   ships and installs like pr-fix (`skills/pr-implement`), neutral: every path from the config and the first prompt,
   never your own skills or folders. It reads the ticket and the reference repos, and picks one watched repo. It plans
@@ -2055,6 +2063,13 @@ shipped is in `CHANGELOG.md`.
   per story, a plan before the build, the one Jira move at the build "so your team and a second PR Watch see it
   taken", the subtasks in order, "the next one only once the previous PR is merged", and a ticket that leaves you
   stopped "before the push". The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+  Then (2026-10-12) Start takes the story. Start, Resume and the ⋯ menu are on the story's row, never a subtask's;
+  a subtask's row shows its own state and keeps Build it. Start on a story starts its session on the first of its To
+  Do subtasks of yours (blockers first, then Jira's rank), and the others wait, as above (`bin/tickets/storystart.py`).
+  Resume goes first: a session of the story's that ended, or could not start, on a subtask still open. A story with
+  no subtask of yours open, or a ticket that is no story, starts as itself. Start in my session on a story says
+  "let's work on <STORY>", in the repo its subtasks point to. Why: the maintainer, 2026-10-12: "when I auto-start
+  wokring on a ticket, its the parent, subtasks go along with it".
 - **A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.** A
   click on the row opens the card under it; other rows still open Jira. The card says first what happens and whose
   move it is. Then come Question, Steps, Repo and Acceptance, read from the session's folder and its `plan.md`
@@ -2071,9 +2086,9 @@ shipped is in `CHANGELOG.md`.
   is on and nothing open blocks. It goes in the rows' order: the sprint that ends first, then Jira's rank. Sessions at
   once (`at_once`, 1 to 4, default 1) counts a session from its start until its draft PR, also while it asks you or
   waits for Build it. A Start you press runs at once and counts too. The others say "Queued · 1st" and have no Start.
-  Plan never starts again a ticket its session had: one that ended, failed or that you stopped is yours to Resume.
-  It plans a story's subtasks, not the story, and none while the story's session ended on a ticket still yours. One
-  of its starts that fails holds Plan, and is tried again an hour later.
+  Plan never starts again a ticket its session had: one that ended, failed or that you stopped is yours to Resume. It
+  plans a story through its subtasks (Then, below), and none while the story's session ended on a ticket still yours.
+  One of its starts that fails holds Plan, and is tried again an hour later.
   Build (`auto_build`) says Build it for you to a plan that is ready, for a ticket of up to `build_max_points` (3);
   one with no points never builds by itself. Ready (`auto_ready`) runs `gh pr ready` on the draft PR, once. That is
   when My PRs' private review has read its head and left nothing open, by Merge's own rules. Every criterion of the
@@ -2091,6 +2106,10 @@ shipped is in `CHANGELOG.md`.
   a session that waits for you still holds its Claude session, and at the draft PR My PRs' flow takes over. No Start
   on a queued row: the queue keeps to its number, as the review queues do. The hold: a missing skill or a stopped
   tmux would fail every ticket of the sprint, one per check.
+  Then (2026-10-12) Plan starts the story, as Start does, never its subtasks one by one; Sessions at once counts
+  stories, and "Queued · 1st" shows on the story's row. It takes the story's subtasks that are To Do in an active
+  sprint, nobody is on, and only the story's own subtasks block. Why: the maintainer, 2026-10-12: "when I auto-start
+  wokring on a ticket, its the parent, subtasks go along with it".
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

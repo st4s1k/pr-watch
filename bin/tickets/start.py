@@ -10,9 +10,10 @@ from To Do to In Progress (move.py), the one Jira write. Each act is one line in
 and builds by itself the same way (autoplan.py: auto "plan"; autobuild.py: its own Build it).
 
 A story's other subtask, while its session holds the story (starts.holds()), waits: Start keeps it in the record's
-"waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR
-is over. A session that ended, or a start that never finished, is found as the tab draws and after each check
-(sweep()): its row has Resume."""
+"waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR is
+over. The tab's Start is a story's (storystart.py): it calls start() on each of its To Do subtasks of yours. A session
+that ended, or a start that never finished, is found as the tab draws and after each check (sweep()): its row has
+Resume."""
 from __future__ import annotations
 
 import os

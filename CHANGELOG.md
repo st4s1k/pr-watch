@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets groups subtasks under their story, and Start takes the story
+
+- **Changed** My tickets shows each story with its subtasks under it, indented. The caret before the story's title
+  folds them: open in an active sprint, folded elsewhere.
+- **Added** A story or a subtask someone else has shows grey, with whose it is. PR Watch skips their subtasks.
+- **Changed** Start, Resume and Start in my session sit on the story's line, never on a subtask's. Start runs the
+  story's one session, which takes your subtasks one at a time, blockers first.
+- **Changed** Plan starts the story, not each subtask, and Sessions at once counts stories. A story with no open
+  subtask of yours is built as itself.
+- **Added** The Jira read asks once more for the stories of your open subtasks and their other subtasks. If that
+  fails, your tickets still show, and a warning goes to the Errors panel.
+
 ## v1.155.3 · 2026-10-12
 
 ### A DMG that will not open is never released, and the app no longer blames the disk for one

@@ -3,8 +3,9 @@ first, its Done tickets in a fold under it; a closed sprint does not count; Star
 active sprint, never Backlog; a fold per future sprint, the soonest first; Backlog; a fold per past sprint for the
 Done tickets, the newest first; Done with no sprint last; a Done row has no Start and no PR Watch session; no sprint field, one list
 and the Done fold; in a group a PR first, then Jira's rank; a row's status tone, points, priority and hover; what
-happens now; the line under the title for each state, its time said right on another day. Plain data: no kit, no
-Chrome."""
+happens now; the line under the title for each state, its time said right on another day. A story's subtasks under
+it, open in an active sprint, folded elsewhere; one someone else's grey with whose; Start on a story's row, never a
+subtask's. Plain data: no kit, no Chrome."""
 import os
 import sys
 import time
@@ -37,6 +38,11 @@ def row(key, sprint_of=None, status="To Do", points=None, priority="Medium", par
     return {"key": key, "title": f"Ticket {key}", "url": f"https://acme.atlassian.net/browse/{key}", "status": status,
             "category": category, "type": kind, "priority": priority, "parent": parent, "points": points,
             "sprint": sprint_of, "past": past, "blockedBy": []}
+
+
+def sub(key, story, sprint_of=None, **more):
+    """A subtask of `story` ({key, title})."""
+    return dict(row(key, sprint_of, kind="Sub-task", parent=story, **more), subtask=True)
 
 
 def done(key, sprint_of=None, past=None):
@@ -179,6 +185,79 @@ class View(unittest.TestCase):
         none = self.answer(kept(row("A-1")), login=False)
         self.assertEqual((none["login"], none["note"], none["count"], none["groups"]),
                          (False, "Connect Jira to see your tickets.", 0, []))
+
+    def test_three_subtasks_of_one_story_draw_one_story_row_with_three_under_it(self):
+        story = {"key": "A-1", "title": "The story"}
+        rows = [row("A-1", S42), sub("A-2", story, S42), sub("A-3", story, S42), row("B-1", S42),
+                sub("A-4", story, S42)]
+        group = self.answer(kept(*rows))["groups"][0]
+        self.assertEqual(self.keys(group), ["A-1", "B-1"], "the story in its place, then the other ticket")
+        head = group["rows"][0]
+        self.assertEqual(([one["key"] for one in head["subtasks"]], head["open"]), (["A-2", "A-3", "A-4"], True),
+                         "open in an active sprint")
+        self.assertEqual(group["note"], "ends Wed 14 Oct · 5", "the count counts your tickets")
+        backlog = self.answer(kept(row("A-1"), sub("A-2", story)))["groups"][0]
+        self.assertEqual((backlog["title"], backlog["rows"][0]["open"]), ("Backlog", False), "folded elsewhere")
+
+    def test_a_subtask_whose_story_is_someone_else_s_sits_under_it_grey_and_their_subtasks_after_yours(self):
+        story = {"key": "A-1", "title": "The story"}
+        family = [dict(row("A-1", S42, "In Progress", category="indeterminate"), assignee="Ana Lopes"),
+                  dict(sub("A-5", story, S42), assignee="Ana Lopes"), dict(sub("A-6", story, S42), assignee="")]
+        found = self.answer(kept(sub("A-2", story, S42), sub("A-3", story, S42), family=family))
+        head = found["groups"][0]["rows"][0]
+        self.assertEqual((head["key"], head["theirs"], head["now"]["text"], head["now"]["kind"], head["button"]),
+                         ("A-1", True, "Ana Lopes", "theirs", None))
+        self.assertEqual([(one["key"], one.get("theirs", False), (one["now"] or {}).get("text"), one["button"])
+                          for one in head["subtasks"]],
+                         [("A-2", False, None, None), ("A-3", False, None, None), ("A-5", True, "Ana Lopes", None),
+                          ("A-6", True, "Unassigned", None)], "yours first, theirs grey and skipped")
+        self.assertEqual((found["count"], found["groups"][0]["note"]), (2, "ends Wed 14 Oct · 2"),
+                         "theirs not counted")
+
+    def test_no_start_on_a_subtask_s_row_the_story_s_row_has_it(self):
+        story = {"key": "A-1", "title": "The story"}
+        start = {"label": "Start", "act": "start", "primary": False}
+        mine = {"A-3": {"kind": "stopped", "text": "Its session ended", "button": {"label": "Resume", "act": "start"}},
+                "A-4": {"kind": "asks", "text": "Plan ready · 2 criteria",
+                        "button": {"label": "Build it", "act": "build"}}}
+        rows = [row("A-1", S42), sub("A-2", story, S42), sub("A-3", story, S42), sub("A-4", story, S42)]
+        head = view.view(kept(*rows), True, {}, NOW, mine, None, {"A-1": start})["groups"][0]["rows"][0]
+        self.assertEqual(head["button"], start, "Start or Resume: the story's")
+        self.assertEqual([(one["key"], (one["button"] or {}).get("label")) for one in head["subtasks"]],
+                         [("A-3", None), ("A-4", "Build it"), ("A-2", None)], "Build it stays; Resume and Start: none")
+        nothing = view.view(kept(*rows), True, {}, NOW, None, None, {"A-1": None})["groups"][0]["rows"][0]
+        self.assertIsNone(nothing["button"], "every subtask held or waiting: no Start")
+        alone = self.answer(kept(row("A-1", S42), done("A-2", S42) | {"subtask": True, "parent": story}))
+        self.assertEqual(alone["groups"][0]["rows"][0]["button"]["label"], "Start", "no subtask open: as itself")
+
+    def test_a_done_subtask_whose_story_was_not_read_sits_under_a_row_made_from_its_parent(self):
+        story = {"key": "A-1", "title": "The story"}
+        found = self.answer(kept(dict(done("A-2", past=S19), subtask=True, parent=story)))
+        head = found["groups"][0]["rows"][0]
+        self.assertEqual((found["groups"][0]["title"], head["key"], head["title"], head["url"], head["theirs"],
+                          head["now"], [one["key"] for one in head["subtasks"]]),
+                         ("Sprint 19", "A-1", "The story", "https://acme.atlassian.net/browse/A-1", True, None,
+                          ["A-2"]))
+
+    def test_a_story_not_read_goes_by_its_first_subtask_not_done_and_a_kept_family_never_draws_one_twice(self):
+        story = {"key": "A-1", "title": "The story"}
+        rows = [dict(done("A-2", past=S19), subtask=True, parent=story), sub("A-3", story, S42)]
+        found = self.answer(kept(*rows, family=[dict(sub("A-3", story, S42), assignee="Ana Lopes")]))
+        group = found["groups"][0]
+        self.assertEqual((group["title"], group["note"], self.keys(group)),
+                         ("Sprint 42", "ends Wed 14 Oct · 1", ["A-1"]),
+                         "its open subtask is in the active sprint, not the past one's fold")
+        self.assertEqual([(one["key"], one.get("theirs", False)) for one in group["rows"][0]["subtasks"]],
+                         [("A-2", False), ("A-3", False)], "A-3 is yours now: once, as yours")
+
+    def test_a_story_counts_as_started_when_a_subtask_of_it_did(self):
+        story = {"key": "A-1", "title": "The story"}
+        found = self.answer(kept(row("A-1"), sub("A-2", story), sub("A-3", story, status="In Progress",
+                                                                     category="indeterminate")))
+        self.assertEqual(self.shown(found), [("Started, no sprint", "3", False, ["A-1"])])
+        theirs = [dict(row("A-1", status="In Progress", category="indeterminate"), assignee="Ana Lopes")]
+        self.assertEqual(self.shown(self.answer(kept(sub("A-2", story), family=theirs))),
+                         [("Backlog", "1", True, ["A-1"])], "a story someone else began: not your work")
 
     def test_no_points_field_says_so(self):
         self.assertFalse(self.answer(kept(row("A-1"), points=False))["points"])

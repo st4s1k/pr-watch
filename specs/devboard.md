@@ -83,6 +83,9 @@ could choose which runners to leave going overnight"). One block each:
    watchdog sees it (reader/doctors.ts).
    On the same states line, the bug runner's and the tools runner's state ("tools runner: building", "waiting for an
    item", "stops after this item", "restarts after this item", red "stopped", amber "not running"; specs/tools-runner.md).
+   Each runner says "paused by you" with an amber dot while you paused it: the top line's Pause (state/PAUSED) or its
+   own In flight card's (state/PAUSED-<lane>); one stopped or not running says that instead (the maintainer,
+   2026-10-10: "maybe here should be displayed as paused"). The health check's pause leaves the words as they are.
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
 4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails. Log on a run that
    failed (2026-10-07; the maintainer: "is there a way to see the suite log in devboard? as a popup if it is supported

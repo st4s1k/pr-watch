@@ -86,7 +86,7 @@ Layout:
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
   restart; the board reloads by itself), the last two held while they wait; and work.md's queue, that item first,
-  with the same dropdown, 4 at first; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  with the same dropdown, 4 at first; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
   over its rows, one over its title's words and one under it all, none over its dropdown, so the dropdown opens where
   it is: `ListCard` in hooks/ui/layers.tsx; with the pane scrolled, each starts at its card's first row in view, so it

@@ -170,6 +170,21 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
 
+12. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+   Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
+   only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
+   Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
+   real data (team keys, "billing", "ledger"), and the build blurred those words by hand. Expected: neutral.py
+   also swaps each login and name in PR Watch's authors.json ("names") for a gallery one (dora-ivy, ana-lee, …).
+   side-by-side.py reads the words of the finished picture (Vision text reading, headless, in tiles of 1000 device
+   px: on a wide picture it misses small text otherwise) and refuses it while either half shows a real word (a team
+   key, a listed word, a login or name from authors.json), naming the word and its half. --blur-built blurs those
+   words in the built half instead (as neutral.py blurs a screenshot). ship.py runs the same check on the item's
+   tests/looks picture. The bug build's helpers are in notes/real-names/ (ocr.swift reads in tiles, blurwords.swift
+   blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
+   mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
+   --blur-built its words no longer read; a clean pair passes.
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

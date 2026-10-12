@@ -7007,6 +7007,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(buttons), [["pr-api-215", "Queued", True]] + web)
         self.assertNotIn("passEndedAt", json.loads(box.state_file("background/sessions.json"))["pr-watch-api-209"])
         page.js("location.hash = '#my-prs'")
+        page.click("#mine-api-199 .caret")                 # nothing needs you: folded; its buttons are on the opened card's bar
         page.wait("!!document.querySelector('.minecard [data-revmine]')")
         self.assertEqual(page.js("document.querySelector('.minecard [data-revmine]').textContent"), "Go first")
         self.assertEqual(page.js("(h => { h.active = false; const label = mineCard(state.myPrs[0]).match(/>(Go first|Review now)</)[1];"

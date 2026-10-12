@@ -34,17 +34,17 @@ def at(minutes=0):
 
 
 class Settings(unittest.TestCase):
-    def test_each_kind_has_two_lists_its_row_s_label_and_the_trial_says_so(self):
+    def test_each_kind_has_two_lists_and_its_row_s_label_and_no_row_says_trial(self):
         rules = {key: rule for key, rule in setup.RULES.items() if key.startswith("auto_review.models.")}
         self.assertEqual(sorted(rules), sorted(f"auto_review.models.{kind}.{field}" for kind in KINDS
                                                for field in ("model", "effort")))
-        trial = rules["auto_review.models.mine_recheck.model"]
-        self.assertEqual(trial["match"], "^(opus|sonnet|default)$", "Settings' own pattern (bin/settings/ one_of())")
-        self.assertEqual((trial["label"], trial.get("trial"), trial["choices"], trial["rule"]),
-                         ("Your private recheck", True, [["opus", "Opus"], ["sonnet", "Sonnet"],
-                                                         ["default", "Default (Claude Code's)"]],
+        recheck = rules["auto_review.models.mine_recheck.model"]
+        self.assertEqual(recheck["match"], "^(opus|sonnet|default)$", "Settings' own pattern (bin/settings/ one_of())")
+        self.assertEqual((recheck["label"], recheck["choices"], recheck["rule"]),
+                         ("Your private recheck", [["opus", "Opus"], ["sonnet", "Sonnet"],
+                                                   ["default", "Default (Claude Code's)"]],
                           "opus, sonnet or default"))
-        self.assertNotIn("trial", rules["auto_review.models.full.model"])
+        self.assertEqual([key for key, rule in rules.items() if "trial" in rule], [], "the trial is gone")
         self.assertEqual(rules["auto_review.models.full.effort"]["rule"], "default, low, medium, high, xhigh or max")
         self.assertFalse({"auto_review.model", "auto_review.effort"} & set(setup.RULES), "no field shows the old keys")
 
@@ -54,8 +54,9 @@ class Settings(unittest.TestCase):
                                        remote=False)
         self.assertEqual({key: value for key, value in errors.items() if key.startswith("auto_review")}, {})
         self.assertEqual(clean["auto_review"]["models"],
-                         {kind: {"model": "opus", "effort": "default"} for kind in KINDS},
-                         "the trial turned off; every other kind its default, kept from now on")
+                         {kind: {"model": "opus" if kind == "mine_recheck" else "default", "effort": "default"}
+                          for kind in KINDS},
+                         "the kind chosen; every other kind its default, Claude Code's own, kept from now on")
         self.assertEqual((clean["auto_review"]["model"], clean["auto_review"]["effort"]), ("", ""), "the old keys stay")
         errors, clean = setup.validate(dict(base, auto_review={"model": "sonnet", "effort": "extreme", "models": {
             "conflict": {"model": "gpt"}, "channel": {"effort": "extreme"}}}), remote=False)
@@ -77,14 +78,15 @@ class Settings(unittest.TestCase):
         models = dict(clean["auto_review"]["models"], conflict={"model": "sonnet", "effort": "default"})
         self.assertEqual([prwatch.change_text(*one) for one in prwatch.config_changes(
                              clean, dict(clean, auto_review=dict(clean["auto_review"], models=models)), values=True)],
-                         ["auto_review.models.conflict.model: opus → sonnet"])
+                         ["auto_review.models.conflict.model: default → sonnet"])
         self.assertEqual(prwatch.config_changes(dict(base, auto_review={"model": "sonnet"}), clean),
-                         [f"auto_review.models.{kind}.model" for kind in sorted(KINDS) if kind != "mine_recheck"],
-                         "the old key gone: every kind it reached, the trial's own default already Sonnet")
+                         [f"auto_review.models.{kind}.model" for kind in sorted(KINDS)],
+                         "the old key gone: every kind it reached")
 
     def test_settings_shows_each_kind_s_default_from_the_config_s_old_keys(self):
-        self.assertEqual(setup.page_defaults({"auto_review": {}})["auto_review"]["models"]["mine_recheck"],
-                         {"model": "sonnet", "effort": "default"})
+        self.assertEqual(setup.page_defaults({"auto_review": {}})["auto_review"]["models"],
+                         {kind: {"model": "default", "effort": "default"} for kind in KINDS},
+                         "a new install: Default for every kind, as Claude Code runs it")
         self.assertEqual(setup.page_defaults({"auto_review": {"model": "opus", "effort": "low"}})["auto_review"]["models"],
                          {kind: {"model": "opus", "effort": "low"} for kind in KINDS})
         self.assertEqual(setup.page_defaults(None)["auto_review"]["session_minutes"], 30, "the other defaults as before")

@@ -48,7 +48,7 @@ const tourSettingsChapter = (() => {
       [field("auto_review.session_minutes"), "Time limit per pass.", "A review still running after this is stopped, and its lock comes off."],
       [field("auto_review.stay_open_minutes"), "Open for questions.", "After its pass, a session stays open this long for your questions."],
       [["#modelField > .name", "#modelField > .help", "#modelField .mrow"], "Model per review.",   // its first row: all of
-        "The model and effort for each kind of review session."]]),                                // them, taller than a phone
+        "Each kind of session's model and effort. Default: what Claude Code uses."]]),             // them, taller than a phone
     ...section("mine", "My PRs.", "What happens to your own PRs by itself.", [
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
     ...section("tickets", "Tickets.", "What happens to your Jira tickets by itself.", [

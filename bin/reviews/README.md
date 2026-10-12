@@ -19,7 +19,8 @@ from the top in parts (the item "Move-out: reviews into a plugin"). Here now, on
 - `passmark.py`: a PR's mark: what is news since the last pass, what a pass's end records.
 - `calls.py`: a session's tool calls judged: the why each description gives, the hook that refuses one without it,
   a call that changes something.
-- `models.py`: the model and effort each kind of session runs with (Settings → Reviews, "Model per review").
+- `models.py`: the model and effort each kind of session runs with (Settings → Reviews, "Model per review"); Claude
+  Code's own by default.
 - `history.py`: `sessions.log`, every session PR Watch starts, live or ended.
 - `memory.py`: the memory each running pass takes, and a queue's average.
 - `switchoff.py`: a switch turned off takes the PRs it stops off the queue; since when it is off.

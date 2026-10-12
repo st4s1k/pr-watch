@@ -4331,11 +4331,11 @@ class Pages(unittest.TestCase):
         page.js("closeSettings()")
         self.assertEqual(page.errors(), [])
 
-    def test_model_per_review_a_row_per_kind_a_hand_written_value_red_on_its_row_and_the_trial_line(self):
+    def test_model_per_review_a_row_per_kind_a_hand_written_value_red_on_its_row_and_no_trial_line(self):
         """Settings → Reviews, Model per review: a row per kind, its model and effort lists with the value in force
-        (Opus; Sonnet for your private recheck, whose trial line links Activity while it is on Sonnet); a value
-        config.json has by hand that is none of the choices shows, red under its own row only, and Save refuses it; a
-        choice fixes it and Save keeps every kind's two values. Each Default choice says what it is: Claude Code's
+        (Default, Claude Code's own, for every kind; no row has a trial line); a value config.json has by hand that is
+        none of the choices shows, red under its own row only, and Save refuses it; a choice fixes it and Save keeps
+        every kind's two values. Each Default choice says what it is: Claude Code's
         effort from its settings.json, its model from a session that ran on it (bin/claudedefaults.py); the effort's,
         what the row's model gets (its own modelSettings entry), as the model list changes."""
         box = Sandbox()
@@ -4357,21 +4357,25 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!document.getElementById('f_auto_review_models_full_model')")
         rows = page.js("[...document.querySelectorAll('#modelField .mrow')].map(r => [r.querySelector('.name').textContent,"
                        " ...[...r.querySelectorAll('[data-dd]')].map(s => s.value)])")
-        self.assertEqual(rows, [["Full review of others' PRs", "opus", "default"], ["Recheck of others' PRs", "opus", "default"],
-                                ["Your first private review", "opus", "default"], ["Your private recheck", "sonnet", "default"],
-                                ["Description-only pass", "opus", "default"], ["Conflict pass", "gpt", "default"],
-                                ["Failing-check pass", "opus", "default"], ["Answering your session", "opus", "default"],
-                                ["Implementing a ticket", "opus", "default"]])
+        self.assertEqual(rows, [["Full review of others' PRs", "default", "default"], ["Recheck of others' PRs", "default", "default"],
+                                ["Your first private review", "default", "default"], ["Your private recheck", "default", "default"],
+                                ["Description-only pass", "default", "default"], ["Conflict pass", "gpt", "default"],
+                                ["Failing-check pass", "default", "default"], ["Answering your session", "default", "default"],
+                                ["Implementing a ticket", "default", "default"]])
+        self.assertEqual(page.js("$('f_auto_review_models_full_model').textContent"), "Default (Opus 5.5)",
+                         "the row says what Claude Code runs here")
+        self.assertEqual(page.js("document.querySelectorAll('#modelField .mtrial').length"), 0, "no row says trial")
         self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_model')).map(o => o.value + '=' + o.label)"),
                          ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
         efforts = "dropdown.choices($('f_auto_review_models_KIND_effort')).map(o => o.label)"
         self.assertEqual(page.js(efforts.replace("KIND", "full")),
                          ["Default (Extra high)", "Low", "Medium", "High", "Extra high", "Max"],
                          "Opus, Claude Code's own model here: its own modelSettings entry, not the top effortLevel")
-        self.assertEqual(page.js(efforts.replace("KIND", "mine_recheck"))[0], "Default (High)",
-                         "Sonnet 5.5 has no entry of its own")
         pick = ("(() => { const f = document.getElementById('f_auto_review_models_mine_recheck_model'); f.value = 'MODEL';"
                 " ['input', 'change'].forEach(t => f.dispatchEvent(new Event(t, {bubbles: true}))); })()")
+        page.js(pick.replace("MODEL", "sonnet"))
+        self.assertEqual(page.js(efforts.replace("KIND", "mine_recheck"))[0], "Default (High)",
+                         "Sonnet 5.5 has no entry of its own")
         page.js(pick.replace("MODEL", "opus"))
         self.assertEqual([page.js(efforts.replace("KIND", "mine_recheck"))[0],
                           page.js("$('f_auto_review_models_mine_recheck_effort').textContent")],
@@ -4387,13 +4391,10 @@ class Pages(unittest.TestCase):
                 " f.dispatchEvent(new Event('input', {bubbles: true})); })()")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm .field.bad')].length"), 1,
                          "a change of the other list leaves the wrong one red")
-        trial = "document.querySelector('#modelField .mtrial').hidden"
-        self.assertFalse(page.js(trial), "the trial says so while it is on Sonnet")
         self.assertEqual(page.js("(async () => (await post('/api/config', {config: readForm(), check: true})).errors)()"),
                          {"auto_review.models.conflict.model": "opus, sonnet or default"})
         page.js("(() => { for (const [id, v] of [['f_auto_review_models_conflict_model', 'sonnet'], ['f_auto_review_models_mine_recheck_model', 'opus']]) {"
                 " const f = document.getElementById(id); f.value = v; ['input', 'change'].forEach(t => f.dispatchEvent(new Event(t, {bubbles: true}))); } })()")
-        self.assertTrue(page.js(trial), "the trial turned off: its line goes")
         self.assertEqual(page.js("[document.querySelectorAll('#cfgForm .field.bad').length, document.getElementById('cfgSave').hidden,"
                                  " document.getElementById('cfgCount').textContent]"), [0, False, "3 changes · Reviews"])
         page.click("#cfgSave")
@@ -4401,7 +4402,7 @@ class Pages(unittest.TestCase):
         models = json.loads(open(box.config).read())["auto_review"]["models"]
         self.assertEqual((models["conflict"], models["mine_recheck"], models["full"]),
                          ({"model": "sonnet", "effort": "low"}, {"model": "opus", "effort": "default"},
-                          {"model": "opus", "effort": "default"}))
+                          {"model": "default", "effort": "default"}))
         back = json.loads(open(box.config).read())       # Undo last save names a Default as its row says it
         back["auto_review"]["models"]["conflict"]["effort"] = "default"
         with open(box.config + ".bak", "w") as out:

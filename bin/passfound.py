@@ -10,8 +10,8 @@ tell (a head it does not have), the misses are unknown and the line names no pas
 its review writes one (not one ended with --none: the record is still the pass before's). Only private passes record
 their findings: a review of someone else's PR posts them on GitHub, and PR Watch does not count them.
 
-Why: the maintainer runs your private rechecks on Sonnet as a trial ("Sonnet only where a miss is cheap and visible");
-a recheck that misses shows as a later pass's new finding on code it had read.
+Why: a cheaper model is judged by what it misses; a recheck that misses shows as a later pass's new finding on code
+it had read.
 """
 import os
 import sys

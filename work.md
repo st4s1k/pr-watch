@@ -10,20 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
-   The maintainer, 2026-10-12, on the In flight and Bugs in flight cards in Ghostty: "the thick line has it's issues,
-   lack of spacing around" and "what is the now gap?". journeyShape() in devboard/hooks/journey.ts gives the "now"
-   tick a cell of its own (role 'now', drawn '┃'); in Ghostty's block bar that cell is a thin line with empty space on
-   both sides, so the bar looks broken right after the fill. Lane.tsx (components/) puts the "now" words line right
-   on the bar and the stage rows right under it. Expected: no cell of its own for now: the fill simply ends there and
-   the "now" word above marks that column (a held one: the word over the stage's start); one blank line between the
-   card's facts line ("S · polish · …") and the "now" line (or the bar, when nothing runs), and one under the bar,
-   before Build, Check, Push and Release; the same on every lane's card (build, bugs, tools) and in every terminal.
-   Tests: a running stage's shape has no 'now' cell and the fill ends at the column the word marks; the card's lines
-   have the blank line above and under the bar.
-   Confirmed: the maintainer, 2026-10-12: "yes" (to: the bar unbroken, the word marks now, a blank line around it).
-
-2. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
+1. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
    The maintainer, 2026-10-12, on the In flight card reading "Nothing builds or ships now. Last release v1.154.2 ·
    13:25": "would be nice to know why". At 13:25 the build runner restarted, queued an item and waited for the ship
    lock to push that queue change (runner/ts/push.ts pushQueueChange → hold()), while the bug runner held the lock to
@@ -39,7 +26,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    gives today's line.
    Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
 
-3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+2. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -56,7 +43,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
-4. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+3. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
    way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
    the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
@@ -75,7 +62,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
-5. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
+4. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
    The maintainer, 2026-10-12, on the Queue card's line "builds pause here for the week's pace · no pause from Sun
    19:59" under item 9 of 10: "really 10 items for the whole week?". limits() in devboard/hooks/forecast.ts counts the
    week's room as the pause point now less what is used (28 % − 10 % = 18 %, shared by the three queues in turn), but
@@ -705,3 +692,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   now says its build's own cost in % of the week: "this build ≈ 2.1 %, usual ≈ 0.8 %", amber at twice the usual. The "≈"
   shows while the Usage card is an estimate; with no calibration the cards show M units as before. Where one line is too
   short, the runners line goes on more lines. The board reloads by itself; nothing waits for a restart.
+- **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
+  fe251d2: The journey bar has no "now" cell any more: the running stage's fill ends at now and the "now" word above
+  marks that column (a held stage: the word over its start), so in Ghostty the bar no longer shows a thin line with
+  empty space on each side; the tests job's bar is the same. Every lane's In flight card (build, bugs, tools) has a
+  blank line between the facts line and the "now" line (or the bar, when nothing runs) and one under the bar, before the
+  stages, wide and narrow. The board reloads by itself (version 1.21.1); nothing waits.

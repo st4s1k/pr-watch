@@ -1,7 +1,8 @@
 // The runner's state: amber when you stopped everything (Stop), red when it stopped, amber when it is paused (by you,
 // or by the health check: no network), stops after this item or the gate holds it; else one line of the runners' (the
 // runner, the bug runner, the tools runner) and the watchdog's states
-import type { BoardData } from '../model.ts'
+import type { BoardData, Tone } from '../model.ts'
+import { heldByYou, type PauseLane } from '../reader/watchlanes.ts'
 import { pad, segsWidth, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
@@ -12,21 +13,39 @@ import { bugState } from '../lanes.ts'
 
 type BannerProps = { data: BoardData; width: number }
 
+// A runner's state in the row: its word, and its dot's tone (green when none)
+type RowState = { word: string; tone?: Tone }
+
+const BY_YOU: RowState = { word: 'paused by you', tone: 'warning' }
+const DOWN = ['stopped', 'off']   // a runner that stopped or is not running says so, paused or not
+
+// Paused by you: by the top line's Pause (state/PAUSED) or its In flight card's (state/PAUSED-<lane>). The maintainer,
+// 2026-10-10, on the row saying "running" while two runners were paused: "maybe here should be displayed as paused"
+const byYou = (d: BoardData, lane: PauseLane, s: RowState, down: boolean): RowState => (!down && heldByYou(d, lane) ? BY_YOU : s)
+
+// The runner (main): stopped, restarts, paused by the gate, stopping or running
+function runner(d: BoardData): RowState {
+  const r = d.runner
+  const s: RowState = !r.running ? (d.stop ? { word: 'stopped by you', tone: 'warning' } : { word: 'stopped', tone: 'error' })
+    : r.restarting ? { word: 'restarts after this item', tone: 'inactive' }
+    : r.paused ? { word: 'paused', tone: 'warning' }
+    : r.stopping ? { word: 'stopping', tone: 'warning' } : { word: 'running' }
+  return byYou(d, 'queue', s, !r.running)
+}
+
+// One runner in the row: its dot and its name and state
+const dot = (name: string, s: RowState): TextSeg[] =>
+  [{ t: '●', c: s.tone || 'success' }, { t: ' ' + name + ': ' + s.word, c: 'inactive' }, { t: '   ' }]
+
 // The runner, the bug runner, the tools runner and the watchdog, each a dot and a word
 function states(d: BoardData): TextSeg[] {
-  const r = d.runner
   const w = d.watchdog
-  const runner: TextSeg = !r.running ? (d.stop ? { c: 'warning', t: ' runner: stopped by you' } : { c: 'error', t: ' runner: stopped' })
-    : r.restarting ? { c: 'inactive', t: ' runner: restarts after this item' }
-    : r.paused ? { c: 'warning', t: ' runner: paused' }
-    : r.stopping ? { c: 'warning', t: ' runner: stopping' } : { c: 'success', t: ' runner: running' }
   const b = d.bugs?.runner
-  const bug: TextSeg[] = !b ? [] : [{ t: '●', c: bugState(b.state).tone || 'success' },
-    { t: ' bug runner: ' + bugState(b.state).word, c: 'inactive' }, { t: '   ' }]
   const tr = d.tools?.runner
-  const tools: TextSeg[] = !tr ? [] : [{ t: '●', c: toolsState(tr.state).tone || 'success' },
-    { t: ' tools runner: ' + toolsState(tr.state).word, c: 'inactive' }, { t: '   ' }]
-  return [{ t: '●', c: runner.c }, { t: runner.t, c: 'inactive' }, { t: '   ' }, ...bug, ...tools, { t: '●', c: w.running ? 'success' : 'warning' },
+  return [...dot('runner', runner(d)),
+    ...(b ? dot('bug runner', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state))) : []),
+    ...(tr ? dot('tools runner', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state))) : []),
+    { t: '●', c: w.running ? 'success' : 'warning' },
     { t: ' watchdog ' + (w.running ? 'on' : 'off') + ' · doctors ' + w.doctors + ' of ' + w.doctors_max + ' in 12 h', c: 'inactive' }]
 }
 

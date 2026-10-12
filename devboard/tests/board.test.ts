@@ -3,11 +3,12 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { WIDE } from '../hooks/components/Board.tsx'
+import type { BoardData } from '../hooks/model.ts'
 import { place, type Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'
-import { BUGS_BUILDING, BY_YOU, EVERY, GATED, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
+import { BUGS_BUILDING, BUGS_STOPPED, BY_YOU, EVERY, GATED, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
   STOPPING_NOW, STUCK, TOOLS_PAUSED_IDLE, TOOLS_RUNNER, WATCHED } from './fixtures.ts'
-import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, said, stubs } from './kit.tsx'
+import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, runs, said, stubs } from './kit.tsx'
 
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
@@ -191,6 +192,27 @@ test("each In flight card has its own Pause beside Watch: Resume while you pause
   expect(said(must(idle, 'f-paused'))).toMatch(/^ ‖  Paused by you since 20:30 · /)
   expect(said(must(idle, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
   for (const cols of [60, 80, 140]) for (const d of [OWN_PAUSES, TOOLS_PAUSED_IDLE]) fits(board(d, cols, { tools: true }), cols)
+})
+
+test('the runners\' row says "paused by you" with an amber dot for each runner you paused; stopped or not running wins', () => {
+  const row = (d: BoardData, key = 'states') => must(board(d, 140), key)
+  const dot = (n: Node, words: string) => runs(n).find((_, i, all) => all[i + 1]?.[0] === ' ' + words)?.[1]
+  const own = row(OWN_PAUSES)   // PAUSED-bugs and PAUSED-tools, each mid-build ("start: Bug number 2", "start: Tools card")
+  expect(said(own)).toMatch(/● runner: running   ● bug runner: paused by you   ● tools runner: paused by you   ● watchdog/)
+  expect([dot(own, 'runner: running'), dot(own, 'bug runner: paused by you'), dot(own, 'tools runner: paused by you')])
+    .toEqual(['success', 'warning', 'warning'])
+  const mainOnly = row(TOOLS_PAUSED_IDLE)   // PAUSED-queue: the runner (main) the same
+  expect(said(mainOnly)).toMatch(/● runner: paused by you   ●/)
+  expect(dot(mainOnly, 'runner: paused by you')).toBe('warning')
+  const every = { ...BY_YOU, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }   // state/PAUSED: every runner
+  expect(said(row(every, 'b-side'))).toMatch(/runner: paused by you   ● bug runner: paused by you   ● tools runner: paused by you/)
+  const net = { ...NO_NET, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }   // the health check's pause is not yours
+  expect(said(row(net, 'b-side'))).toMatch(/runner: running   ● bug runner: building   ● tools runner: building/)
+  expect(said(row(GATED, 'banner'))).toMatch(/● runner: paused   ●/)   // the gate's pause as before
+  const down = { ...OWN_PAUSES, bugs: BUGS_STOPPED, tools: { ...TOOLS_RUNNER, runner: { ...TOOLS_RUNNER.runner!, state: 'off' } } }
+  expect(said(row(down))).toMatch(/● bug runner: stopped   ● tools runner: not running   ●/)
+  expect(said(must(board({ ...STOPPED, lane_pauses: { queue: '20:30' } }, 140), 'b-side'))).toMatch(/runner: stopped   ●/)
+  for (const cols of [60, 80, 140]) fits(board(every, cols), cols)
 })
 
 test('wide: Watch under the two top columns across the full width; both open, side by side', () => {

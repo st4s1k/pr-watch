@@ -43,6 +43,7 @@ class Base(unittest.TestCase):
         os.makedirs(self.sd)
         ew.STATE, ew.HEALTH = os.path.join(self.dir, "told.json"), os.path.join(self.dir, "health.json")
         store.STORE = os.path.join(self.dir, "errors.json")
+        ew.requeued.INBOX = os.path.join(self.dir, "inbox-bugs")       # the bug runner's inbox: none
         self.log = []
         ew.log_lines = lambda: self.log
         self.calls = []
@@ -245,7 +246,7 @@ class Back(Base):
         self.assertEqual(store.load()[0]["outcome"], {"kind": "back", "text": AGAIN, "title": AGAIN, "at": "2026-10-06T21:00:00",
                                                       "fix": FIX, "fixedIn": "v1.156.0", "commit": "abcdef1234567"})
         e = store.load()[0]
-        self.assertEqual(store.status(e, store.follow([e], [f"2026-10-06 21:10 [bugs] start: {AGAIN}"])), ("building", False))
+        self.assertEqual(store.status(e, store.follow([e], [f"2026-10-06 21:10 [bugs] start: {AGAIN}"])), ("building", False, ""))
         self.assertEqual(self.cli("--settle", "a"), "1 came back")
 
     def test_one_from_before_the_fix_is_not_back_nothing_queued_nothing_recorded(self):
@@ -276,7 +277,7 @@ class Follow(Base):
         return {"id": "a", "taken": taken, "outcome": {"kind": "bug", "text": TITLE, "title": TITLE, "at": taken}}
 
     def status(self, *lines):
-        return store.status(self.entry(), store.follow([self.entry()], list(lines)))
+        return store.status(self.entry(), store.follow([self.entry()], list(lines)))[:2]
 
     def test_a_queued_bug_is_followed_through_the_bug_runners_lines(self):
         start = f"2026-10-06 21:10 [bugs] start: {TITLE}"
@@ -297,6 +298,89 @@ class Follow(Base):
         self.assertEqual(self.status(f"2026-10-06 20:10 [bugs] start: {TITLE}"), ("queued", False))        # before: another
         self.assertEqual(self.status(f"2026-10-06 21:10 start: {TITLE}"), ("queued", False))               # the feature runner's
         self.assertEqual(self.status(f"2026-10-06 21:10 [bugs] start: {TITLE[:-1]}"), ("building", False))   # its . or not
+
+
+OLD, NEW = "A long message from your session still reaches the review.", "A review or a message from your session starts."
+SHIP = [f"2026-10-06 21:40 [bugs] start: {NEW}", f"2026-10-06 21:50 [bugs]   build session: READY abcdef1234 {NEW} · 1.00 M",
+        "2026-10-06 21:55 [bugs]   released v1.152.2"]
+
+
+class Requeued(Base):
+    """A bug dropped and queued again under a new title (2026-10-13: trading #196's two errors said "bug queued" for ever)."""
+
+    def file(self, name, text, at=None, folder="done"):
+        os.makedirs(os.path.join(ew.requeued.INBOX, folder), exist_ok=True)
+        path = os.path.join(ew.requeued.INBOX, folder, name)
+        with open(path, "w") as f:
+            f.write(text)
+        if at is not None:
+            os.utime(path, (at, at))
+
+    def follow(self, *lines):
+        e = {"id": "a", "taken": "2026-10-06T21:00:00", "outcome": {"kind": "bug", "text": OLD, "title": OLD, "at": "x"}}
+        return store.status(e, store.follow([e], list(lines), ew.requeued.requeues()))
+
+    @staticmethod
+    def dropped(*queued):
+        return f"2026-10-06 21:29 [bugs] WORK.md: queued dropped {OLD[:-1]}; {'; '.join(queued)}"
+
+    def test_a_drop_and_its_same_named_item_follow_the_new_title_to_its_release(self):
+        self.file("remove-tmux-long.txt", OLD[:-1] + "\n")
+        self.file("02-tmux-long.item", f"**{NEW}** *(S · bug)* Why.\n")
+        self.file("03-other.item", "**Another bug.** *(S · bug)* x\n")
+        self.assertEqual(self.follow(self.dropped(NEW, "Another bug.")), ("queued", False, NEW[:-1]))
+        self.assertEqual(self.follow(self.dropped(NEW, "Another bug."), *SHIP), ("fixed in v1.152.2", True, NEW[:-1]))
+        self.log[:] = [self.dropped(NEW), *SHIP]                                  # errorwatch.py --list says the same
+        store.save([{"id": "a", "taken": "2026-10-06T21:00:00", "outcome": {"kind": "bug", "text": OLD, "title": OLD, "at": "x"}}])
+        self.assertEqual([(r["status"], r["done"], r["queuedAs"]) for r in json.loads(self.cli("--list"))],
+                         [("fixed in v1.152.2", True, NEW[:-1])])
+        self.assertEqual(self.cli("--clear-done"), "1")
+
+    def test_a_drop_and_an_item_of_another_name_written_in_the_same_moment(self):
+        at = datetime.datetime(2026, 10, 6, 21, 27).timestamp()
+        self.file("remove-worktree-read.txt", OLD[:-1], at)
+        self.file("08-fix-sent.item", f"**{NEW}** *(M · bug)* x", at)
+        self.file("01-later.item", "**Another bug.** *(S · bug)* x", at + 3600)
+        self.assertEqual(self.follow(self.dropped("Another bug.", NEW), *SHIP), ("fixed in v1.152.2", True, NEW[:-1]))
+        self.assertEqual(self.follow(self.dropped("Another bug.")), ("dropped", True, ""))   # not in that change
+
+    def test_a_drop_alone_is_dropped_and_done_one_never_dropped_is_followed_as_before(self):
+        self.assertEqual(self.follow(self.dropped("Another bug.")), ("dropped", True, ""))
+        self.assertEqual(self.follow("2026-10-06 21:29 [bugs] WORK.md: queued dropped Something else; Another bug.",
+                                     f"2026-10-06 21:40 [bugs] start: {OLD}"), ("building", False, ""))
+        self.assertEqual(self.follow(self.dropped("x").replace("21:29", "20:29")), ("queued", False, ""))   # before it was taken
+        self.file("remove-a.txt", OLD[:-1])
+        self.file("01-a.item", f"**{OLD}**")
+        self.assertEqual(self.follow(self.dropped(OLD)), ("queued", False, ""))                            # queued again as it was
+
+    def test_a_removal_named_like_the_item_it_drops_that_old_item_is_no_new_one_a_short_title_start_is_enough(self):
+        self.file("remove-tell.txt", OLD[:-1])
+        self.file("30-tell.item", f"**{OLD}** *(S · bug)* x")
+        self.assertEqual(self.follow(self.dropped("Another bug.")), ("dropped", True, ""))
+        self.file("02-tell-again.item", f"**{NEW}** *(S · bug)* x")
+        self.assertEqual(self.follow(self.dropped(NEW)), ("queued", False, NEW[:-1]))
+        self.file("remove-tell.txt", "A long message")
+        self.assertEqual(self.follow(f"2026-10-06 21:29 [bugs] WORK.md: queued dropped A long message; {NEW}"),
+                         ("queued", False, NEW[:-1]))
+
+    def test_the_grooms_removal_comes_with_no_item_a_change_not_yet_in_done_is_read_in_the_inbox(self):
+        self.file("remove-groom-a-long.txt", OLD[:-1])
+        self.file("02-x.item", f"**{NEW}**")
+        self.assertEqual(self.follow(self.dropped(NEW)), ("dropped", True, ""))
+        self.file("remove-tmux-long.txt", OLD[:-1], folder="")
+        self.file("02-tmux-long.item", f"**{NEW}**", folder="")
+        self.assertEqual(self.follow(self.dropped(NEW)), ("queued", False, NEW[:-1]))
+
+    def test_dropped_twice_the_record_follows_the_last_title(self):
+        last = "Long messages reach the review whole."
+        self.file("remove-a.txt", OLD[:-1])
+        self.file("01-a.item", f"**{NEW}**")
+        self.file("remove-b.txt", NEW)
+        self.file("01-b.item", f"**{last}**")
+        ship = [l.replace(NEW, last) for l in SHIP]
+        self.assertEqual(self.follow(self.dropped(NEW), f"2026-10-06 21:35 [bugs] WORK.md: queued dropped {NEW}; {last}", *ship),
+                         ("fixed in v1.152.2", True, last[:-1]))
+
 
 if __name__ == "__main__":
     unittest.main()

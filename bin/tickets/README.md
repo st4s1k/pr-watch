@@ -76,10 +76,13 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/mysessions.json`: the session Start in my session opened last on each ticket, written whole
   under its lock: `{KEY: {session, name, tmux, where, repo, skill, at}}`. Its claim is in `claims.json`, by "Start in
   my session".
-- `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, sprints, points, triedAt}`, and
-  while the last try failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
+- `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, family, sprints, points, triedAt}`,
+  and while the last try failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
   it had; the tab greys them under "Jira did not answer at 14:46". A row: `{key, title, url, status, category, type,
-  subtask, priority, parent, points, sprint, blockedBy}`, in Jira's rank.
+  subtask, priority, parent, points, sprint, blockedBy}`, in Jira's rank. `family`: the stories of your open subtasks
+  and their other subtasks, with `assignee`, whose each one is: one more search, `key in (…) OR parent in (…)`, every
+  page, only when a subtask of yours is open (`search.family()`). It is for the grouping only: nothing acts on it. A
+  search that fails keeps the last one, with a warning in the Errors panel.
 - `<state_dir>/tickets/fields.json`: the ids of the sprint and story points fields, read once a day from
   `/rest/api/3/field` by their schema, never by a name: `{at, site, sprint, points}`.
 - `<state_dir>/tickets/<KEY>/`: a ticket PR Watch's own session works on (`work.py`; the session follows
@@ -134,7 +137,15 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   not done in one list, no heading, then "Done · 9". A Done row has no Start and no ⋯ menu, and leaves out PR
   Watch's session on it (its work is over); it still says your PR on it. The branches are looked for only on the
   tickets not done.
+- **A story and its subtasks go together** (`family.py`): the story's row, then its subtasks under it, titles
+  indented, folded by the caret before the story's title. They show at first in an active sprint (and in the one
+  list of a read with no sprint field), folded elsewhere; one you open or fold stays so while the page stays loaded.
+  Under the story: your subtasks, then its other subtasks, grey, each saying whose it is ("Ana Lopes"): PR Watch
+  skips them. A story someone else has is grey too and still holds your subtasks. A story goes where its row goes;
+  it counts as started when any of its rows of yours did. A Done subtask whose story was not read sits under a row
+  made from its parent field. The counts count your tickets.
 - In a group: tickets that ask you, then running (both from item 2 on), then with a PR, then the rest in Jira's rank.
+  A story goes by the first of it and its subtasks.
 - A row: key, title (its hover: the parent and the type), status (To Do grey, In Progress blue, In Review green,
   others muted), points, priority (High and Highest amber), and what happens now: who is on it, the first of these
   (`who.py` `KINDS`, the words in `view.py` `WORDS`). "PR #194 · on My PRs", a link to its card; "Your session is on
@@ -144,6 +155,12 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 ## Start and Build it
 
+- **Start takes the story** (`storystart.py`): a subtask's row has no Start or Resume and no ⋯ menu; its story's row
+  has them, yours or someone else's. Start on a story calls Start on each of its To Do subtasks of yours, blockers
+  first, then Jira's rank: the first that nobody is on starts the story's one session, the others wait for it. A
+  session of the story's that ended, or could not start, on a subtask still open gives the story Resume (or Start),
+  which goes first. A story with no subtask of yours open, or a ticket that is no story, starts as itself. Start in
+  my session on a story says "let's work on <STORY>", in the repo its subtasks point to.
 - **Start** shows on a To Do ticket nobody is on. It looks again at the ticket's branches on origin, one call a repo
   (`branches.one()`), then asks `who.py`: anyone on it, no start, and the row says who. Start after a failed start
   checks all again; only Resume, after a session that ended, leaves out the branches and PR that name the key.
@@ -184,18 +201,19 @@ The switches are the stepper at the top of the tab (`dashboard/ui/mineflow/`, th
 set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. The two numbers are in Settings ›
 Tickets; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
 
-- **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each To Do ticket
-  of your active sprints that nobody is on and that no open "is blocked by" link holds. It goes in the order of the
-  tab's rows: the sprint that ends first first, then Jira's rank. It never plans a future sprint or the backlog.
-- **Sessions at once** (`at_once`, 1 to 4, default 1): Plan starts one only while fewer of PR Watch's sessions on
-  your tickets plan or build. A session counts from its start until its draft PR, also while it asks you or waits
-  for Build it; one stopped before the push does not. Start you press runs at once, and counts. The others wait:
+- **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each story, and
+  each ticket of its own, with a To Do ticket of your active sprints that nobody is on and that no open "is blocked
+  by" link holds (a story's subtasks blocking each other go in order). It starts the story, never its subtasks one by
+  one. It goes in the order of the tab's rows: the sprint that ends first first, then Jira's rank. It never plans a
+  future sprint or the backlog.
+- **Sessions at once** (`at_once`, 1 to 4, default 1): Plan starts one only while fewer of PR Watch's sessions on your
+  tickets plan or build, one per story. A session counts from its start until its draft PR, also while it asks you or
+  waits for Build it; one stopped before the push does not. Start you press runs at once, and counts. The others wait:
   "Queued · 1st", "Queued · 2nd", dim, with no Start.
-- What Plan leaves to you: a ticket PR Watch's session worked on before (its folder: it ended, could not start, or
-  you stopped it), yours to Resume; a story's subtask while the story's session ended on another ticket still yours
-  (Resume that one first); a story with subtasks among your tickets (Plan takes the subtasks). A subtask whose story
-  PR Watch's session holds waits for it ("Waits for ABC-11's PR") and takes no session. A Jira read that failed
-  starts nothing: its rows may be old.
+- What Plan leaves to you: a ticket PR Watch's session worked on before (its folder: it ended, could not start, or you
+  stopped it), yours to Resume; a story whose session ended on a subtask still yours (Resume it first). A story PR
+  Watch's session holds takes its new subtasks into its line ("Waits for ABC-11's PR") and no session. A Jira read that
+  failed starts nothing: its rows may be old.
 - A session Plan started that could not start holds Plan: the same cause would fail the next ones too. The queued
   rows say so on hover. Plan tries that ticket again an hour later, or at once when you press Start on it, and goes
   on once it starts, leaves your open tickets, or someone else is on it.

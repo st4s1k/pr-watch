@@ -1,10 +1,12 @@
 """The read of your tickets, kept in <state_dir>/tickets/read.json; the tab draws it. It reads Jira at a check, at most
 once every EVERY s, and at once when the tab opens with an older read (fresh()), only with a Jira login (a site in
 Settings, an email and a token). The watcher, the Mac's page and the phone's may each find it due at once: the first
-writes its try under the file's lock (claim()), so only that one asks Jira. The file: {"at": the last read that
-worked, "site", "rows" (search.row()), "sprints" and "points": whether those fields were found, "triedAt": the last
-try, and while the last try failed "failedAt", "error" and "refused" (Jira refused the login)}. A failed read keeps the rows it had: the tab greys them. The failure
-goes to the Errors panel as any read's (source "Jira"); a read that works again says so there."""
+writes its try under the file's lock (claim()), so only that one asks Jira. The file: {"at": the last read that worked,
+"site", "rows" (search.row()), "family": the stories of your open subtasks and their subtasks that are not yours
+(search.family(): the tab's grouping only, nothing acts on them; a search that fails keeps the last ones), "sprints" and
+"points": whether those fields were found, "triedAt": the last try, and while the last try failed "failedAt", "error"
+and "refused" (Jira refused the login)}. A failed read keeps the rows it had: the tab greys them. The failure goes to
+the Errors panel as any read's (source "Jira"); a read that works again says so there."""
 from __future__ import annotations
 
 import contextlib
@@ -20,6 +22,7 @@ from tickets import fields, search  # noqa: E402
 FILE = "read.json"
 EVERY = 300                                            # s: Jira is asked at most this often
 SOURCE, FAILED = "Jira", "My tickets' read of Jira failed"
+FAMILY = "My tickets' read of your stories failed"     # the family search: the rows stay, grouped as before
 AGAIN = "My tickets keeps its last read; the next check reads Jira again."
 LOGIN = "Check the Jira site, email and token in Settings › Jira & references."
 
@@ -80,14 +83,28 @@ def fresh(host: Host, config: dict, state_dir: str) -> dict:
         return kept(state_dir)
     try:
         ids = fields.ids(host, site, state_dir)
+        rows = [search.row(issue, site, ids) for issue in search.issues(host, site, ids)]
+        family = family_of(host, site, ids, rows, state_dir, before)
         after = {"at": at, "site": site, "triedAt": at, "sprints": bool(ids.get("sprint")),
-                 "points": bool(ids.get("points")),
-                 "rows": [search.row(issue, site, ids) for issue in search.issues(host, site, ids)]}
+                 "points": bool(ids.get("points")), "rows": rows, **({"family": family} if family else {})}
         files.write_json(path(state_dir), after)
     except Exception as failure:                          # Jira down, the login refused, a full disk
         return failed(host, state_dir, site, at, before, failure)
     host.recovered(SOURCE, FAILED, state_dir=state_dir, prefix=True)
     return after
+
+
+def family_of(host: Host, site: str, ids: dict, rows: list, state_dir: str, before: dict) -> list:
+    """The stories of your open subtasks and their other subtasks (search.family()). A search that fails keeps the
+    last read's, and goes to the Errors panel as a warning: the rows still show, as it only groups them."""
+    try:
+        found = search.family(host, site, ids, rows)
+    except jira.Failed as failure:
+        host.report(SOURCE, "warning", f"{FAMILY}: {log.one_line(failure, 200)}", fix_hint=AGAIN,
+                    state_dir=state_dir, recovers=True)
+        return (before.get("family") or []) if before.get("site") == site else []
+    host.recovered(SOURCE, FAMILY, state_dir=state_dir, prefix=True)
+    return found
 
 
 def failed(host: Host, state_dir: str, site: str, at: str, before: dict, failure: Exception) -> dict:

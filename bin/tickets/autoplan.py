@@ -1,16 +1,17 @@
 """Plan by itself, the first step of My tickets' flow (flow.PLAN): after each check, inside the working hours, PR Watch
-starts its own session (start.start(), as Start does, so it plans and waits for Build it) on each To Do ticket of your
-active sprints that nobody is on and no open "is blocked by" link holds. It goes in the order of the tab's rows: the
-sprint that ends first first, then Jira's rank. It starts one while fewer than Sessions at once (flow.at_once()) of
-its sessions plan or build (busy()). A session counts from its start until its draft PR (step "pr"), also while it
-asks you or waits for Build it. The others wait, and their row says "Queued · 1st" (queued()).
-What Plan leaves to you: a ticket PR Watch's session worked on before (its folder: it ended, failed or you stopped
-it), yours to Resume; a subtask of a story whose session ended on another ticket still open (Resume that one first);
-a story with subtasks among your tickets (Plan takes its subtasks). A subtask whose story PR Watch's session holds
-waits for it, as after Start, and takes no session. A session Plan started that could not start holds Plan, as the
-same cause would fail the next ones too: Plan tries that ticket again an hour later (RETRY), or at once on your
-Start, and goes on once it starts, leaves your open tickets, or someone else is on it. A Jira read that failed
-starts nothing: its rows may be old."""
+starts its own session (storystart.start(), as Start does, so it plans and waits for Build it) on each story, and
+each ticket of its own, with a To Do ticket of your active sprints that nobody is on and no open "is blocked by" link
+holds (a story's own subtasks blocking each other go in order: order.py). A story is started, never its subtasks one
+by one: its session takes them one at a time. It goes in the order of the tab's rows: the sprint that ends first
+first, then Jira's rank. It starts one while fewer than Sessions at once (flow.at_once()) of its sessions plan or
+build (busy(): one per story). A session counts from its start until its draft PR (step "pr"), also while it asks
+you or waits for Build it. The others wait, and their row says "Queued · 1st" (queued()).
+What Plan leaves to you: a ticket PR Watch's session worked on before (its folder: it ended, failed or you stopped it),
+yours to Resume; a story whose session ended on a subtask still open, or could not start on one still To Do (Resume or
+Start it first). A story PR Watch's session holds takes its new subtasks into its waiting line, and no session. A
+session Plan started that could not start holds Plan, as the same cause would fail the next ones too: Plan tries that
+ticket again an hour later (RETRY), or at once on your Start, and goes on once it starts, leaves your open tickets, or
+someone else is on it. A Jira read that failed starts nothing: its rows may be old."""
 from __future__ import annotations
 
 import sys
@@ -21,7 +22,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.words import ordinal  # noqa: E402
-from tickets import flow, read, search, start, starts, who, work  # noqa: E402
+from tickets import family, flow, read, search, start, starts, storystart, who, work  # noqa: E402
 
 AUTO = start.BY_PLAN                                   # its starts' "auto" (start.STARTED)
 RETRY = timedelta(hours=1)                             # a start Plan made that failed: tried again after this
@@ -54,33 +55,43 @@ def taken(state_dir: str, held: dict) -> set:
         {key for record in held.values() for key in record.get("waiting") or []}
 
 
-def place(state_dir: str, row: dict, held: dict, open_keys: set) -> bool | None:
-    """Whether the ticket waits for its story's session (True: it takes no session), or None when that story's
-    session ended on another ticket that is still yours: Resume that one first."""
-    holder, key = held.get(search.story(row) or row["key"]) or {}, row["key"]
-    if holder.get("key") in (None, key):
+def place(state_dir: str, story: str, held: dict, rows: list) -> bool | None:
+    """Whether the story's session holds it (True: its tickets wait, they take no session), or None when that
+    session ended on a ticket still yours, or could not start on one still To Do (storystart.again(); rows: your
+    tickets not done): Resume or Start that one first."""
+    holder = held.get(story) or {}
+    if not holder.get("key"):
         return False
     if starts.holds(holder, work.record(state_dir, holder["key"])):
         return True
-    return None if holder["key"] in open_keys else False
+    return None if storystart.again(holder, rows) else False
+
+
+def free(row: dict, story: str | None, kin: set, left: set, found: dict) -> bool:
+    """True for a To Do ticket of an active sprint that Plan may take: nobody is on it, no session of PR Watch's had
+    or holds it (left: taken()), and nothing but its story's other subtasks (kin) blocks it."""
+    return (row.get("sprint") or {}).get("state") == "active" and row.get("category") == search.TODO \
+        and not set(row.get("blockedBy") or []) - kin and row["key"] not in left \
+        and not who.first(found, row["key"], story)
 
 
 def candidates(state_dir: str, kept: dict, found: dict) -> list:
-    """[(key, waits)] of the tickets Plan may start, in the rows' order. kept: the Jira read (read.kept()); found:
-    who.facts(). waits: a subtask whose story PR Watch's session holds on another ticket (it takes no session)."""
+    """[(story, waits, keys)] of the stories and tickets of their own Plan may start, in the rows' order: keys, the
+    tickets it takes (a story's subtasks, or the ticket itself). kept: the Jira read (read.kept()); found:
+    who.facts(). waits: a story PR Watch's session holds (its tickets take no session)."""
     rows, held = search.not_done(kept.get("rows") or []), starts.kept(state_dir)
-    left, open_keys = taken(state_dir, held), {row["key"] for row in rows}
-    stories = {search.story(row) for row in rows} - {None}
+    left, rank = taken(state_dir, held), {row["key"]: at for at, row in enumerate(rows)}
     listed = []
-    for rank, row in enumerate(rows):
-        sprint, key = row.get("sprint") or {}, row["key"]
-        if sprint.get("state") != "active" or row.get("category") != search.TODO or row.get("blockedBy") \
-                or key in left or key in stories or who.first(found, key, search.story(row)):
+    for head, subs in family.opened(kept):
+        story, kin = head["key"], {row["key"] for row in subs}
+        keys = [row["key"] for row in subs or [head] if free(row, story if subs else None, kin, left, found)]
+        if not keys:
             continue
-        waits = place(state_dir, row, held, open_keys)
+        waits = place(state_dir, story, held, rows)
         if waits is not None:
-            listed.append((search.soonest(sprint, "end"), rank, key, waits))
-    return [(key, waits) for _, _, key, waits in sorted(listed)]
+            first = next(row for row in subs or [head] if row["key"] == keys[0])
+            listed.append((search.soonest(first["sprint"], "end"), rank[keys[0]], story, waits, keys))
+    return [(story, waits, keys) for _, _, story, waits, keys in sorted(listed)]
 
 
 def usable(config: dict, kept: dict) -> bool:
@@ -95,26 +106,27 @@ def queued(config: dict, state_dir: str, kept: dict, found: dict) -> dict:
         return {}
     _, stuck = failed(state_dir, kept)
     title = HELD.format(key=stuck["key"]) if stuck else QUEUED.format(most=flow.at_once(config))
-    lined = [key for key, waits in candidates(state_dir, kept, found) if not waits]
+    lined = [story for story, waits, _ in candidates(state_dir, kept, found) if not waits]
     return {key: {"kind": "queued", "tone": "", "text": f"Queued · {ordinal(at)}", "title": title}
             for at, key in enumerate(lined, 1)}
 
 
 def plan(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.Acts, working: bool) -> None:
-    """Plan's turn after a check: start.start() on each ticket it may start, in order, while a session is free; a
-    subtask that waits for its story's session goes there whatever the count. working: inside the working hours."""
+    """Plan's turn after a check: storystart.start() on each story it may start, in order, while a session is free;
+    the new subtasks of a story its session holds go into its waiting line whatever the count. working: inside the
+    working hours."""
     config, kept = start.config_of(host, state_dir), read.kept(state_dir)
     if not working or not usable(config, kept):
         return
-    free, (story, stuck) = flow.at_once(config) - busy(state_dir), failed(state_dir, kept)
+    room, (story, stuck) = flow.at_once(config) - busy(state_dir), failed(state_dir, kept)
     if stuck:                                             # the same ticket again, once its hour is over
-        if free > 0 and host.clock() >= clock.parse_stamp(stuck["at"]) + RETRY and \
+        if room > 0 and host.clock() >= clock.parse_stamp(stuck["at"]) + RETRY and \
                 start.start(host, state_dir, on, acts, stuck["key"], auto=AUTO)[0] != 200:
             # refused (someone is on it now, or it left To Do): it holds Plan no more
             starts.settle(state_dir, story, stuck, {name: value for name, value in stuck.items() if name != "auto"})
         return
-    for key, waits in candidates(state_dir, kept, who.facts(state_dir, on(config))):
-        if not waits and free <= 0:
+    for story, waits, keys in candidates(state_dir, kept, who.facts(state_dir, on(config))):
+        if not waits and room <= 0:
             continue
-        status, _ = start.start(host, state_dir, on, acts, key, auto=AUTO)
-        free -= status == 200 and not waits
+        status, _ = storystart.start(host, state_dir, on, acts, story, auto=AUTO, only=keys)
+        room -= status == 200 and not waits

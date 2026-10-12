@@ -4,13 +4,18 @@ ends first first, its Done tickets in a fold under it, "Done · 33"; "Started, n
 an active sprint, and Jira says in progress or your work is on it (STARTED); a fold per future sprint, the soonest
 first, "Sprint 43 · starts Mon 19 Oct · 3"; "Backlog · 4"; a fold per past sprint, the newest first, "Sprint 41 ·
 ended Mon 28 Sept · 23", the Done tickets whose last sprint it was; "Done, no sprint · 9". Folds start closed.
-Without a sprint field, the tickets not done in one list with no heading, then "Done · 9". In a group: tickets that
-ask you first, then running, then with a PR, then the rest in Jira's rank (ORDER). Each row: key, title (its hover:
+Without a sprint field, the tickets not done in one list with no heading, then "Done · 9". A story goes as one unit
+with its subtasks under it (family.py), placed by the story's row (a Done subtask's whose story was not read: by the
+subtask), started when any of its rows of yours began; its subtasks open under it in an active sprint, folded
+elsewhere. The counts count your tickets. In a group: tickets that ask you first, then running, then with a PR, then
+the rest in Jira's rank (ORDER; a story by the first of its rows). Each row: key, title (its hover:
 the parent and the type), status and its tone, points, priority, and what happens now: PR Watch's own session on it
 (own.py: "Plan ready · 4 criteria" and Build it, "Waits for ABC-11's PR"; its card, card.py), else who is on it
 (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it"; "Branch
-ABC-123-void on origin"), else Start on a To Do ticket. A row's ⋯ menu: Start in my session, or Open terminal on the
-session it opened (mysession.py). A Done ticket's row has neither Start nor a menu."""
+ABC-123-void on origin"), else Start on a To Do ticket. A subtask's row has no Start or Resume: its story's row has
+them (storystart.py). A row that is someone else's (a story of your subtasks, or its other subtasks) is grey and
+says whose it is (THEIRS). A row's ⋯ menu: Start in my session, or Open terminal on the session it opened
+(mysession.py), never a subtask's. A Done ticket's row has neither Start nor a menu."""
 from __future__ import annotations
 
 import sys
@@ -18,7 +23,7 @@ from datetime import datetime
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
-from tickets import own, search, who  # noqa: E402
+from tickets import family, own, search, who  # noqa: E402
 
 TONES = {"to do": "todo", "in progress": "prog", "in review": "rev"}   # by the status's name; others muted
 HIGH = {"highest", "high"}                             # priorities shown amber
@@ -27,6 +32,8 @@ ORDER = {"asks": 0, "stopped": 0, "running": 1, "pr": 2, "teammate": 2, "waits":
 # what happens now that says the work began: your PR, session, claim or WORK.md, PR Watch's session on it
 STARTED = {"pr", "session", "claim", "work", "asks", "running", "stopped"}
 KINDS = ("active", "started", "future", "backlog", "past", "done")   # the groups, top to bottom
+DONE_PLACES = {"past", "done"}                         # groups of Done tickets: they count them, the others the open
+THEIRS = {"kind": "theirs", "tone": "", "title": "Not yours: PR Watch leaves it alone"}   # a row someone else's
 NAMED = {"started": ("Started, no sprint", False), "backlog": ("Backlog", True), "done": ("Done, no sprint", True)}
 SPRINTS = {   # a sprint's group: the row's sprint that names it ("of"), the word before its date and which date, the
     # newest first (else the soonest), folded, and its Done tickets in a fold under it
@@ -67,26 +74,61 @@ def now_line(on: tuple | None, now: datetime) -> dict | None:
     return {"kind": kind, **WORDS[kind](what, now, story)}
 
 
-def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, menu: list | None = None) -> dict:
-    """One row's words; mine: own.lines()' while PR Watch's session is on the ticket, its button the row's and its card
-    (card.py) the one a click on the row opens, else None (a Done ticket's work is over: its row leaves it out); menu:
-    its ⋯ menu's items (mysession.menus())."""
+def act_of(row: dict, mine: dict | None, on_it: bool, heads: dict) -> dict | None:
+    """The row's one button: PR Watch's words' (mine: own.py's or Plan's queue; Start or Resume never on a subtask);
+    else a story's Start or Resume (heads: storystart.buttons()), whoever is on the story itself; else, with nobody on
+    it (on_it), Start on a To Do ticket that is no subtask. None on a Done ticket."""
+    if search.done(row):
+        return None
+    if mine:
+        act = mine.pop("button", None)
+        return None if search.story(row) and (act or {}).get("act") == own.START else act
+    if row["key"] in heads:
+        return heads[row["key"]]
+    return own.button("Start", own.START) if not on_it and row.get("category") == search.TODO \
+        and not search.story(row) else None
+
+
+def drawn(row: dict, said: dict | None, act: dict | None, shown: dict | None, menu: list | None) -> dict:
+    """A row as the tab draws it: its facts' words, what happens now (said), its button, card and ⋯ menu."""
     parent = row.get("parent")
-    hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type")) if part)
-    said = (None if search.done(row) else dict(mine or {})) or now_line(on, now)
-    shown = said.pop("card", None) if said else None
-    act = said.pop("button", None) if said else \
-        own.button("Start", own.START) if row.get("category") == search.TODO else None
+    hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type"))
+                       if part)
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": TONES.get(row["status"].strip().lower(), ""), "points": points(row.get("points")),
             "priority": row.get("priority") or "", "high": (row.get("priority") or "").strip().lower() in HIGH,
             "now": said, "button": act, "card": shown, "menu": menu or []}
 
 
+def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, menu: list | None = None,
+         heads: dict | None = None) -> dict:
+    """One row's words; mine: own.lines()' while PR Watch's session is on the ticket, its button the row's and its card
+    (card.py) the one a click on the row opens, else None (a Done ticket's work is over: its row leaves it out); menu:
+    its ⋯ menu's items (mysession.menus()); heads: act_of()'s."""
+    own_words = None if search.done(row) else dict(mine or {}) or None
+    shown = own_words.pop("card", None) if own_words else None
+    act = act_of(row, own_words, bool(on), heads or {})
+    return drawn(row, own_words or now_line(on, now), act, shown, menu)
+
+
+def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None) -> dict:
+    """The grey row of a ticket someone else's: whose it is (THEIRS), or "Queued · 1st" on a story Plan starts next
+    (mine); a story of your subtasks keeps its Start or Resume (heads) and its menu."""
+    whose = None if row.get("stub") else dict(THEIRS, text=row.get("assignee") or "Unassigned")   # a story not read
+    said = dict(mine) if mine else whose
+    act = None if mine else (heads or {}).get(row["key"])
+    return dict(drawn(row, said, act, None, menu), theirs=True)
+
+
+def rank(shown: dict) -> int:
+    """A line's place by what happens now (ORDER); a story's, the first of it and its subtasks."""
+    return min(ORDER.get((one["now"] or {}).get("kind") or "", len(ORDER))
+               for one in [shown, *shown.get("subtasks", [])])
+
+
 def ordered(rows: list) -> list:
-    """The lines of a group: by what happens now (ORDER), then in Jira's rank (the order read)."""
-    return [one for _, one in sorted(enumerate(rows), key=lambda pair: (ORDER.get((pair[1]["now"] or {}).get("kind") or "",
-                                                                                 len(ORDER)), pair[0]))]
+    """The lines of a group: by what happens now (rank()), then in Jira's rank (the order read)."""
+    return [one for _, one in sorted(enumerate(rows), key=lambda pair: (rank(pair[1]), pair[0]))]
 
 
 def started(row: dict, line: dict) -> bool:
@@ -94,20 +136,43 @@ def started(row: dict, line: dict) -> bool:
     return row.get("category") == search.PROGRESS or (line["now"] or {}).get("kind") in STARTED
 
 
-PLACES = (   # (kind of KINDS, holds(row, line)): the first that holds is the group a ticket shows in
-    ("active", lambda row, line: (row.get("sprint") or {}).get("state") == "active"),   # a Done one: its Done fold
-    ("past", lambda row, line: search.done(row) and bool(row.get("past"))),
-    ("done", lambda row, line: search.done(row)),       # a Done one in no closed sprint, a future one's too
-    ("started", started),
-    ("future", lambda row, line: (row.get("sprint") or {}).get("state") == "future"),
-    ("backlog", lambda row, line: True),
+PLACES = (   # (kind of KINDS, holds(row, began)): the first that holds is the group a ticket shows in
+    ("active", lambda row, began: (row.get("sprint") or {}).get("state") == "active"),   # a Done one: its Done fold
+    ("past", lambda row, began: search.done(row) and bool(row.get("past"))),
+    ("done", lambda row, began: search.done(row)),     # a Done one in no closed sprint, a future one's too
+    ("started", lambda row, began: began),
+    ("future", lambda row, began: (row.get("sprint") or {}).get("state") == "future"),
+    ("backlog", lambda row, began: True),
 )
 
 
-def where(row: dict, line: dict) -> tuple:
-    """(kind of KINDS, its sprint or None): the group a ticket shows in (PLACES)."""
-    kind = next(kind for kind, holds in PLACES if holds(row, line))
+def where(row: dict, began: bool) -> tuple:
+    """(kind of KINDS, its sprint or None): the group a ticket shows in (PLACES); began: started() of its unit."""
+    kind = next(kind for kind, holds in PLACES if holds(row, began))
     return kind, row.get(SPRINTS[kind]["of"]) if kind in SPRINTS else None
+
+
+def anchor(unit: tuple) -> dict:
+    """The row a unit (family.units()') is placed by: its story's, or for a story not read its first subtask not done
+    (else its first)."""
+    head, yours, _ = unit
+    return next((row for row in yours if not search.done(row)), yours[0]) if head.get("stub") else head
+
+
+def began(unit: tuple, lines: dict) -> bool:
+    """True when the work of any row of the unit that is yours began (started()), its story's included."""
+    return any(started(row, lines[row["key"]]) for row in rows_of(unit, lines))
+
+
+def rows_of(unit: tuple, lines: dict) -> list:
+    """The rows of the unit that are yours: the story's when it is, and your subtasks."""
+    head, yours, _ = unit
+    return [row for row in [head, *yours] if not lines[row["key"]].get("theirs")]
+
+
+def counted(units: list, lines: dict, done: bool = False) -> int:
+    """How many of your tickets the units hold, the Done ones (done) or those not done."""
+    return sum(search.done(row) == done for unit in units for row in rows_of(unit, lines))
 
 
 def ident(sprint: dict) -> object:
@@ -128,46 +193,64 @@ def place(kind: str, sprint: dict) -> tuple:
     return search.ended(sprint) if shape["newest"] else search.soonest(sprint, shape["date"])
 
 
-def group(ident: str, title: str, note: str, rows: list, lines: dict, fold: bool) -> dict:
-    """{"id" (a fold's, kept open across reloads by the tab), "title", "note", "rows" (ordered()), "fold" (closed
-    until you open it)}."""
-    return {"id": ident, "title": title, "note": note, "rows": ordered([lines[one["key"]] for one in rows]),
-            "fold": fold}
+def story_line(unit: tuple, lines: dict, unfolded: bool) -> dict:
+    """A unit's line: a story's with "subtasks" (yours ordered(), then the others) and "open" (unfolded: its subtasks
+    show at first); a ticket of its own, its line."""
+    head, yours, others = unit
+    if not yours:
+        return lines[head["key"]]
+    return dict(lines[head["key"]], subtasks=ordered([lines[row["key"]] for row in yours]) +
+                [lines[row["key"]] for row in others], open=unfolded)
 
 
-def done_fold(key: str, rows: list, lines: dict) -> list:
+def group(ident: str, title: str, note: str, units: list, lines: dict, fold: bool, unfolded: bool = False) -> dict:
+    """{"id" (a fold's, kept open across reloads by the tab), "title", "note", "rows" (ordered() story_line()s),
+    "fold" (closed until you open it)}; unfolded: its stories' subtasks show at first."""
+    return {"id": ident, "title": title, "note": note,
+            "rows": ordered([story_line(unit, lines, unfolded) for unit in units]), "fold": fold}
+
+
+def split(units: list) -> tuple:
+    """(the units not done, the Done ones), by anchor(), each in their order."""
+    return [one for one in units if not search.done(anchor(one))], [one for one in units if search.done(anchor(one))]
+
+
+def done_fold(key: str, units: list, lines: dict) -> list:
     """The Done tickets of a group in a fold under it, "Done · 33"; none without any."""
-    return [group(key, "Done", str(len(rows)), rows, lines, True)] if rows else []
+    return [group(key, "Done", str(counted(units, lines, True)), units, lines, True)] if units else []
 
 
-def sprinted(kind: str, sprint: dict, rows: list, lines: dict, now: datetime) -> list:
-    """A sprint's groups (SPRINTS): an active one open, its Done tickets in a fold under it; another one folded."""
+def sprinted(kind: str, sprint: dict, units: list, lines: dict, now: datetime) -> list:
+    """A sprint's groups (SPRINTS): an active one open, its stories too, its Done tickets in a fold under it; another
+    one folded."""
     shape, key = SPRINTS[kind], ident(sprint)
-    left, done = search.split(rows) if shape["done"] else (rows, [])
-    return [group(f"{kind}:{key}", sprint.get("name") or "", dated(kind, sprint, len(left), now), left, lines,
-                  shape["fold"])] + done_fold(f"done:{key}", done, lines)
+    left, done = split(units) if shape["done"] else (units, [])
+    count = counted(left, lines, kind in DONE_PLACES)
+    return [group(f"{kind}:{key}", sprint.get("name") or "", dated(kind, sprint, count, now), left, lines,
+                  shape["fold"], kind == "active")] + done_fold(f"done:{key}", done, lines)
 
 
-def plain(rows: list, lines: dict) -> list:
-    """Without a sprint field: the tickets not done in one list with no heading, then the Done ones folded."""
-    left, done = search.split(rows)
-    return ([group("open", "", "", left, lines, False)] if left else []) + done_fold("done", done, lines)
+def plain(units: list, lines: dict) -> list:
+    """Without a sprint field: the tickets not done in one list with no heading, its stories open as an active
+    sprint's, then the Done ones folded."""
+    left, done = split(units)
+    return ([group("open", "", "", left, lines, False, True)] if left else []) + done_fold("done", done, lines)
 
 
-def groups(read: dict, lines: dict, now: datetime) -> list:
-    """The tab's groups, top to bottom (KINDS; group()'s), empty ones left out."""
-    rows = read.get("rows") or []
+def groups(units: list, read: dict, lines: dict, now: datetime) -> list:
+    """The tab's groups, top to bottom (KINDS; group()'s), empty ones left out. units: family.units() of the read."""
     if not read.get("sprints"):
-        return plain(rows, lines)
-    found = {kind: {} for kind in KINDS}                  # {kind: {its sprint's id: (sprint, [rows])}}
-    for one in rows:
-        kind, sprint = where(one, lines[one["key"]])
-        found[kind].setdefault(ident(sprint) if sprint else None, (sprint, []))[1].append(one)
+        return plain(units, lines)
+    found = {kind: {} for kind in KINDS}                  # {kind: {its sprint's id: (sprint, [units])}}
+    for unit in units:
+        kind, sprint = where(anchor(unit), began(unit, lines))
+        found[kind].setdefault(ident(sprint) if sprint else None, (sprint, []))[1].append(unit)
     shown = []
     for kind in KINDS:
         if kind in NAMED:
             title, fold = NAMED[kind]
-            shown += [group(kind, title, str(len(held)), held, lines, fold) for _, held in found[kind].values()]
+            shown += [group(kind, title, str(counted(held, lines, kind in DONE_PLACES)), held, lines, fold)
+                      for _, held in found[kind].values()]
             continue
         newest = SPRINTS[kind]["newest"]
         for sprint, held in sorted(found[kind].values(), key=lambda pair: place(kind, pair[0]), reverse=newest):
@@ -196,15 +279,20 @@ def note(read: dict, login: bool, now: datetime) -> str:
     return "Reading Jira…"
 
 
-def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None, menus: dict | None = None) -> dict:
+def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None, menus: dict | None = None,
+         heads: dict | None = None) -> dict:
     """The tab's answer: {"login", "note", "stale" (the rows are an older read's), "refused", "count" (the tickets not
     done), "points" (the column shows), "groups" (groups())}. read: the kept read of the config's site ({} for none);
     on: who is on each ticket, who.facts()' {key: {kind: what}}; mine: {key: own.line()} of the tickets PR Watch's
-    sessions are on; menus: {key: its row's menu} (mysession.menus())."""
-    read, mine, menus = (read, mine or {}, menus or {}) if login else ({}, {}, {})
-    rows = read.get("rows") or []
+    sessions are on; menus: {key: its row's menu} (mysession.menus()); heads: {story: its Start or Resume or None}
+    (storystart.buttons())."""
+    read, mine, menus, heads = (read, mine or {}, menus or {}, heads or {}) if login else ({}, {}, {}, {})
+    rows, units = read.get("rows") or [], family.units(read)
     lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now, mine.get(one["key"]),
-                              menus.get(one["key"])) for one in rows}
+                              menus.get(one["key"]), heads) for one in rows}
+    for head, _, others in units:                         # the rows someone else's: a story, its other subtasks
+        lines.update({one["key"]: theirs(one, mine.get(one["key"]), menus.get(one["key"]), heads)
+                      for one in [head, *others] if one["key"] not in lines})
     return {"login": login, "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),
             "refused": bool(read.get("refused")), "count": len(search.not_done(rows)),
-            "points": bool(read.get("points")), "groups": groups(read, lines, now)}
+            "points": bool(read.get("points")), "groups": groups(units, read, lines, now)}

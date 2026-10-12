@@ -21,8 +21,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
-                     failures, fields, flow, instructions, keys, left, mysession, own, pick, read, start, stop,
-                     subtasks, view, who, work as ticketwork)
+                     failures, family, fields, flow, instructions, keys, left, mysession, own, pick, read, start,
+                     stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -53,7 +53,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     on(config) -> {key: {kind: what}}, who is on each ticket from the dashboard's side (who.py), asked only with a
     Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep()). While Plan is on, the
     tickets it starts next say "Queued · 1st" (autoplan.queued()). "flow": the stepper's three switches
-    (flow.switches()). Each row's "menu": Start in my session or Open terminal (mysession.menus())."""
+    (flow.switches()). Each row's "menu": Start in my session or Open terminal (mysession.menus()), a story's or a
+    ticket's of its own, never a subtask's; a story's Start or Resume (storystart.buttons())."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.fresh(host, config, state_dir) if fresh else read.kept(state_dir)
@@ -64,8 +65,9 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
     mine = {**autoplan.queued(config, state_dir, kept, found), **own.lines(state_dir, found)}
-    menus = mysession.menus(state_dir, kept.get("rows") or [], found, acts.runs)
-    return dict(view.view(kept, login, found, host.clock(), mine, menus), flow=flow.switches(config))
+    menus = mysession.menus(state_dir, [head for head, _ in family.opened(kept)], found, acts.runs)
+    heads = storystart.buttons(state_dir, kept, found)
+    return dict(view.view(kept, login, found, host.clock(), mine, menus, heads), flow=flow.switches(config))
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
@@ -79,7 +81,7 @@ def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Call
 
 
 PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (status, {"ok", "message" when not})
-    START: lambda host, state_dir, on, acts, key, asked: start.start(host, state_dir, on, acts, key),
+    START: lambda host, state_dir, on, acts, key, asked: storystart.start(host, state_dir, on, acts, key),
     BUILD: lambda host, state_dir, on, acts, key, asked: start.build(host, state_dir, acts, key),
     ANSWER: lambda host, state_dir, on, acts, key, asked: answers.answer(host, state_dir, acts, key,
                                                                         str(asked.get("text") or "")),
@@ -92,7 +94,8 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     """{(method, path): handler(request, state_dir) -> (status, answer)}:
         GET  /api/tickets         the tab's answer from the kept read
         POST /api/tickets/read    the same, Jira read first when its read is EVERY s old: the tab opened
-        POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it (start.start())
+        POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it, a story's subtasks
+                                  one at a time (storystart.start())
         POST /api/tickets/build   Build it on {"key"}: its session told, the ticket moved to In Progress
         POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
         POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)

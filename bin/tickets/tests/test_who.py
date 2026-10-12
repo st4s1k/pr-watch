@@ -101,10 +101,12 @@ class Who(unittest.TestCase):
         kept = {"at": "2026-10-09T12:41:00Z", "rows": [row("ABC-5"), row("ABC-7", "ABC-1", subtask=True),
                                                        row("ABC-8"), row("ABC-2", "EPIC-1")]}
         on = {"ABC-1": {"work": "ABC-1"}, "ABC-8": {"teammate": TEAMMATE}, "EPIC-1": {"claim": {"by": "b", "at": T0}}}
-        lines = view.view(kept, True, on, NOW)["groups"][0]["rows"]
+        lines = [shown for one in view.view(kept, True, on, NOW)["groups"][0]["rows"]
+                 for shown in [one, *one.get("subtasks", [])]]
         self.assertEqual([(one["key"], (one["now"] or {}).get("text")) for one in lines],
-                         [("ABC-8", "PR #201 by Alex Doe"), ("ABC-5", None), ("ABC-7", "Your WORK.md for ABC-1"),
-                          ("ABC-2", None)], "an epic's claim is no story's")
+                         [("ABC-8", "PR #201 by Alex Doe"), ("ABC-5", None), ("ABC-1", None),
+                          ("ABC-7", "Your WORK.md for ABC-1"), ("ABC-2", None)],
+                         "an epic's claim is no story's; the subtask under its story")
 
 
 class Taken(unittest.TestCase):

@@ -152,11 +152,22 @@ class Menus(Setup):
         shutil.rmtree(os.path.dirname(instructions.skill_file("ticket-workflow", self.home)))
         self.assertEqual(self.menus(), {})
 
-    def test_the_tab_s_rows_carry_their_menu(self):
+    def test_the_tab_s_rows_carry_their_menu_a_story_s_never_its_subtask_s(self):
         self.pick()
-        rows = [one for group in api.answer(self.kit, self.state, lambda config: {}, self.acts)["groups"]
-                for one in group["rows"]]
-        self.assertEqual({one["key"]: one["menu"] for one in rows}, {"ABC-8": MENU, "ABC-11": MENU})
+        rows = [shown for group in api.answer(self.kit, self.state, lambda config: {}, self.acts)["groups"]
+                for one in group["rows"] for shown in [one, *one.get("subtasks", [])]]
+        self.assertEqual({one["key"]: one["menu"] for one in rows}, {"ABC-8": MENU, "ABC-1": MENU, "ABC-11": []},
+                         "ABC-11's story ABC-1 has it")
+
+    def test_start_in_my_session_on_a_story_someone_else_has_works_on_the_story(self):
+        files.write_json(read.path(self.state), {
+            "at": "2026-10-06T09:58:00Z", "site": SITE, "rows": [row("ABC-11", subtask=True)],
+            "family": [dict(row("ABC-1", parent="EPIC-1"), assignee="Ana Lopes")]})
+        self.pick()
+        self.assertEqual(self.start("ABC-1"), (200, {"ok": True}))
+        self.assertEqual(self.acts.opened, [("ABC-1", "api", "ABC-1 · ticket-workflow",
+                                             "Use the ticket-workflow skill: let's work on ABC-1")])
+        self.assertEqual(claims.kept(self.state)["ABC-1"]["by"], mysession.BY, "the story's claim holds its subtasks")
 
 
 class Start(Setup):

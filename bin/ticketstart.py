@@ -35,7 +35,7 @@ from reviews import api as reviews  # noqa: E402
 import ticketfacts  # noqa: E402
 import ticketflow  # noqa: E402
 import ticketmine  # noqa: E402
-from tickets import api as tickets, plan, read, starts, work  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
 SKILL = "pr-implement"                                 # PR Watch's own skill, the one its session follows
@@ -73,8 +73,8 @@ def session_name(story):
 def first_prompt(config, story, held, where, extra=""):
     """The session's first prompt: the ticket, the repo and why, its folders, the skill; a Resume says to go on.
     extra: the sentence of your instructions (tickets.extra()), "" with none."""
-    key, folder = held["key"], work.folder(config["state_dir"], held["key"])
-    again = os.path.exists(os.path.join(folder, plan.FILE))
+    key, folder = held["key"], tickets.folder(config["state_dir"], held["key"])
+    again = os.path.exists(os.path.join(folder, tickets.PLAN))
     now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
     now += AFTER.format(after=held["after"]) if held.get("after") else ""
     now += f" {extra}" if extra else ""
@@ -93,7 +93,7 @@ def run(config, story, now=None, hands=None):
     """The story's start, claimed by Start ("starting"): (True, what it did) or (False, why). A why is kept as the
     start's failure, which the row says with Start again; what broke unforeseen is also a warning in Errors."""
     hands, now = hands or devhands.Hands(), now or prwatch.clock()
-    held = starts.kept(config["state_dir"]).get(story) or {}
+    held = tickets.start_record(config["state_dir"], story)
     if held.get("state") != "starting":
         return False, "not claimed"
     try:
@@ -105,11 +105,11 @@ def run(config, story, now=None, hands=None):
             prwatch.report(SOURCE, "warning", f"{held['key']}: the start of PR Watch's session broke: "
                            f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                            state_dir=config["state_dir"])
-        starts.settle(config["state_dir"], story, held, dict(held, state="failed", error=why,
-                                                             at=now.strftime(prwatch.STAMP)))
+        tickets.settle_start(config["state_dir"], story, held, dict(held, state="failed", error=why,
+                                                                    at=now.strftime(prwatch.STAMP)))
         prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch could not start its session: {why}")
         return False, why
-    if not starts.settle(config["state_dir"], story, held, record):   # its start was given up meanwhile
+    if not tickets.settle_start(config["state_dir"], story, held, record):   # its start was given up meanwhile
         import background
         background.kill(record["tmux"])
         return False, "given up"
@@ -125,7 +125,7 @@ def begin(config, story, held, now, hands):
     """The steps of a start, cheapest first: the started record. Raises Refused with why."""
     repo = devhands.watched(config, held.get("repo"))
     hands.ready(config, now, SKILL)
-    folder = work.folder(config["state_dir"], held["key"])
+    folder = tickets.folder(config["state_dir"], held["key"])
     os.makedirs(folder, exist_ok=True)
     try:
         extra = tickets.extra(config["state_dir"], repo["name"], folder, SKILL)
@@ -145,7 +145,7 @@ def window(config, key):
     """Open terminal's session for ticket `key` (My tickets' card, dashboard/termsession.py): {"name", "session",
     "attach"} of PR Watch's session on it while its window runs, else None."""
     import background                                     # here: its import is heavy, and the tab needs none of it
-    _, record = starts.of(config["state_dir"], key, read.story_of(config["state_dir"], key))
+    record = tickets.session_of(config["state_dir"], key)
     if not record or record.get("state") != "started" or not background.alive(record["tmux"]):
         return None
     return {"name": record["tmux"], "session": record["session"], "attach": background.attach_command(record["tmux"])}

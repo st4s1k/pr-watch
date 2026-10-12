@@ -10,7 +10,7 @@ import { foundIn, locate, siblingRepo } from './locate.ts'
 import { listSessions, slackLinks, storyList } from './sessions.ts'
 import { stack } from './stack.ts'
 import { subtask, type Job, type ReadSubtask } from './subtask.ts'
-import { basename, join, keysIn, plain, pool, repoAlias, repoPart, short, STEPS, whereRepos, escapeRe } from './words.ts'
+import { basename, CLOSED, join, keysIn, plain, pool, repoAlias, repoPart, short, STEPS, whereRepos, escapeRe } from './words.ts'
 
 // What the board asks for: the session's folder, a picked key (or ''), the tickets folder, pr-watch's state folder,
 // Jira's "seen" (null: Jira is read apart), and the clock as HH:MM (now when left out)
@@ -69,6 +69,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
       if (parts.every((q) => q[1] !== repo)) parts.push([alias, repo, alias])
     }
     const blocks = work?.todoBlocks[k] || []
+    const closed = CLOSED.has((at.xmls.get(k)?.status || '').toLowerCase())    // its own export's Jira status
     const partNames = parts.map((q) => q[0])
     const here = Math.max(0, parts.findIndex((q) => q[1] === root))     // the row the checked-out branch is on
     const says = (heading: string, n: string) => new RegExp('(?<![\\w-])' + escapeRe(n) + '(?![\\w-])', 'i').test(heading)
@@ -79,7 +80,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
       const todo = !several ? null : blocks.find((b) => says(b.heading, name)) ||
         (i === 0 ? blocks.find((b) => !partNames.some((n) => says(b.heading, n))) || {} : {})
       const current = k === currentKey && i === here
-      jobs.push({ key: k, title, where: other, repo, current, active: current || inProgress.has(k), todo,
+      jobs.push({ key: k, title, where: other, repo, current, active: current || inProgress.has(k), todo, closed,
         part: several ? { id: i === 0 ? k : k + '@' + name, name, home: i === 0 } : null })
     })
   }

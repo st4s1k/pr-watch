@@ -39,32 +39,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: 2026-10-10, the maintainer: "yes" to "click opens over the card, nothing moves; click an option picks
    it; the queue cards and the runners' model and effort pickers".
 
-3. **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M · feature)*
-   The maintainer, 2026-10-10: "I'd color the queued items with yellow that might not make it into the current claude
-   session limits based on estimated build time, do we have such estimates?", then "or just fading them, idk", then
-   "yes" to fading with a divider. Today the board has one build time (the middle of the last 10 builds, all sizes) and
-   one usual cost in units for the whole Mac. Expected: (1) each queued item (Queue, Bugs, Tools) gets an expected
-   cost in ≈ % of the 5-hour window: the middle own cost (usage/buildcost.py's way, each build session and its agents)
-   of the last 10 builds of its size and kind, else of its size, else all; sizes from the item's text in WORK.md /
-   work.md as it was built (git history). (2) Down each list the costs add up, the three runners' items counted in
-   turn as they take them, plus what each build in flight still needs; where the sum passes what is left of the
-   5-hour window, a dim line "── window resets 03:50 · ≈ 6 % left ──" and the items under it faded (the board's
-   dim); where it passes what is left of the week, a second line "── the week runs out here · resets Mon 08:00 ──"
-   and the items under it fainter. No line when everything fits. Never amber or yellow (amber is waiting or
-   blocked). With the gate on, the week's line is where builds pause (usage.py --gate's pace line), not the limit.
-   Each item's ≈ % in its hover where the surface has one. Tests: the estimate by size and kind and its fallbacks,
-   the round-robin sum over three lanes, both lines, none when all fit, the gate's line.
-   Confirmed: the maintainer, 2026-10-10: "yes" to the faded items under a dim divider (shown as text in the session).
-   Part 1 built by hand 2026-10-10 (b2a0511, the week at 95 %; the maintainer: "go" to a slim one without tests): the
-   build Queue only, one usual cost for every item (data.usual_build), the item being built counted by what it spent
-   (past the usual, a quarter more), the week's line only (devboard/hooks/forecast.ts). Left for this item: the cost by
-   size and kind, the 5-hour window's line, the Bugs and Tools queues and the three runners in turn, the gate's line,
-   each item's ≈ % in its hover, and the tests named above.
-   Pinned: right after "A click on any dev board card's header folds the card; no more Show and Hide buttons." (the
-   maintainer, 2026-10-10: "make sure the queue knows to finish it when the limit resets": first once the week resets,
-   Mon 12 08:00)
-
-4. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
+3. **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M · feature)*
    Ghostty draws block glyphs and pictures; IntelliJ's terminal and Terminal.app show seams and no
    pictures (tried 2026-10-09). So in Ghostty only (`TERM_PROGRAM`): every bar a row of half blocks with thin marks,
    and the Usage card's week bar a 6-row picture: used so far, the calendar's diagonal, where builds pause, now, Monday
@@ -75,7 +50,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    other terminal apps" (answer: they keep today's look).
 
 
-5. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+4. **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
    The maintainer, 2026-10-10: "I want token consumption percentages on all 3 runners". Today the board gives the
    week's use for the whole Mac and, on In flight, "8.60 M units · 356 replies (usual 3.2 M)", which counts every
    session at once. Expected: on the runners' status line, each runner's own share of the week so far, by its own
@@ -657,3 +632,15 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   CronDelete, on its first run and when it goes on with --resume. A session can no longer set a wakeup that keeps claude
   -p up after its answer, so the runner gets the answer at once and the watchdog no longer sees it stuck (2026-10-10: a
   build said READY at 23:57 and stayed up to 00:14). Live at the runners' restart.
+- **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M
+  · feature)* 5a479d4: Each item in the Queue, the Bugs and the tools' Queue is now expected to cost what the last 10
+  builds of its size and kind cost on their own (each build session and its agents), else of its size, else of all; an
+  item in parts counts once for each part left, and the item being built counts what it still needs. The runners take
+  their items in turn, and a runner stopped or off takes none. Where the costs pass what is left of the 5-hour window, a
+  dim line "── window resets 03:50 · ≈ 6 % left ──" sits over the first item it will not reach, and the items under it
+  are dim. Where they pass what is left of the week, a second line "── the week runs out here · resets Mon 08:00 ──"
+  appears, and the items under it are dim grey. With the gate on, that line says "builds pause here for the week's pace"
+  and sits where the next build would start past the pause. There is no line when everything fits. Each item's ≈ % of
+  the window is in the read, but the board has no hover to show it. The builds' costs are read once each and kept in
+  state/.build-costs.json, so the lines show a minute or two after the first read. Board 1.18.0: the board reloads by
+  itself; the runners restart after the merge, since the reader changed.

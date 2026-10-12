@@ -915,7 +915,7 @@ class Words(unittest.TestCase):
     def test_no_page_help_or_doc_says_push_by_itself_or_that_pr_watch_commits_the_fixes(self):
         from settings import api as settings
         sources = ["dashboard/index.html", "dashboard/ui/autofix/autofix.js", "bin/settings/switchhelp.py",
-                   "docs/using/my-prs/README.md", "README.md"]
+                   "docs/using/my-prs/README.md", "docs/using/how-do-i/README.md", "README.md"]
         for path in sources:
             with open(os.path.join(REPO, path), encoding="utf-8") as source, self.subTest(path=path):
                 text = source.read().lower()

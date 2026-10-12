@@ -11,6 +11,7 @@ export type Part = { id: string; name: string; home: boolean }
 export type Job = {
   key: string; title: string; where: string; repo: string | null; current: boolean; active: boolean
   todo: Partial<TodoBlock> | null; part: Part | null
+  closed?: boolean                             // its Jira export says closed (Closed, Done, Resolved, Won't do)
 }
 
 const KIND: [string, RegExp][] = [['verify', /full reactor|reactor|\bverify|BUILD SUCCESS|checkstyle/i],
@@ -74,6 +75,9 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   const follow = follows.find((f) => f.headRefName === head) || worst
   const nums = follows.map((f) => '#' + f.number).join(', ')
   const mainOpen = pr?.state === 'OPEN'
+  // Closed in Jira with no PR of its own open: finished, every step done, whatever made it so (a bug fixed under other
+  // tickets' PRs: API-4655, the board said 0/6)
+  const closed = Boolean(job.closed) && !merged && !mainOpen && !follows.length
   // The steps and the row's CI are the subtask's own PR's; a follow-up's CI shows only on its own PR line
   const mainCi = mainOpen ? ciSummary(info.get(pr!.number)!.checks, await facts.runs(repo!, branch), pr) : null
   const mainStatus = mainOpen ? prStatus('OPEN', mainCi, info.get(pr!.number)!) : null
@@ -90,7 +94,7 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
       approvals: rv.approvals || 0, changes: rv.changes || 0, comments: rv.comments || 0, threads: rv.threads || 0 }
   }
   const prList = [...(pr ? [pr] : []), ...others].map(entry)
-  const active = job.active && (!merged || Boolean(follow))
+  const active = job.active && !closed && (!merged || Boolean(follow))
   const drafted = (home && (await facts.list(join(folder, 'draft-' + key))) !== null) || /^\**Drafted/m.test(todo.text || '')
   const base = pr?.baseRefName || todo.base || ''
   const waits = waitsFor(todo)
@@ -105,7 +109,7 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   st['Verify'] = pr || ticked(by('verify')) ? 'done' : 'todo'
   st['Hand over'] = !pr ? 'todo' : mainCi?.state === 'failed' ? 'failed' : mainCi?.state === 'running' ? 'now' : 'done'
   st['Merged'] = merged ? 'done' : 'todo'
-  if (merged) for (const k of STEPS) st[k] = 'done'
+  if (merged || closed) for (const k of STEPS) st[k] = 'done'
   const waiting = !pr && (blocked || (drafted && Boolean(waits.text)))
   if (active && !pr && !waiting) {
     const k = STEPS.find((s) => st[s] === 'todo')
@@ -113,14 +117,14 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   }
   const doneItems = items.filter((i) => i.box).length
   const facts_: Record<StepName, string> = {
-    'Branch': hasBranch || pr ? branch + (base ? ' from ' + base : '') : drafted ? 'no branch yet, draft in draft-' + key + '/' : 'no branch yet',
+    'Branch': hasBranch || pr ? branch + (base ? ' from ' + base : '') : drafted ? 'no branch yet, draft in draft-' + key + '/' : closed ? 'no branch' : 'no branch yet',
     'Code': repo && job.where ? 'in ' + basename(repo) : drafted && !pr ? 'drafted in draft-' + key + '/'
       : items.length ? `${doneItems} of ${items.length} todo items done` : '',
     'Tests': testsFact(notes),
     'Verify': /full reactor run green|full build green/.test(notes) ? 'full build passed' : '',
     'Hand over': pr ? `PR #${pr.number} into ${pr.baseRefName || ''}` + (mainCi ? ' · CI ' + mainCi.state : '') : '',
     'Merged': merged ? `#${pr!.number} merged ` + (pr!.mergedAt || '').slice(0, 10) + (follows.length ? (follows.length > 1 ? ', follow-ups ' : ', follow-up ') + nums + ' open' : '')
-      : base && base !== 'main' && stackPr(work, base) ? 'after ' + stackPr(work, base) + ' merges' : base && base !== 'main' ? 'after ' + base + ' merges' : '',
+      : closed ? 'closed in Jira' : base && base !== 'main' && stackPr(work, base) ? 'after ' + stackPr(work, base) + ' merges' : base && base !== 'main' ? 'after ' + base + ' merges' : '',
   }
   const steps: Step[] = STEPS.map((k) => ({ name: k, state: st[k], fact: st[k] !== 'todo' || k === 'Branch' || k === 'Merged' ? facts_[k] : '' }))
 
@@ -131,6 +135,7 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   if (mainOpen) [group, tone, words, brief] = [GROUP[mainStatus![1]]!, mainStatus![1], mainStatus![0] + ' · ' + prs, mainStatus![0]]
   else if (merged && follows.length) [group, tone, words, brief] = ['waiting', 'amber', 'follow-ups · ' + prs, 'follow-ups open']
   else if (merged) [group, tone, words, brief] = ['merged', 'green', 'merged · PR #' + pr!.number, 'merged']
+  else if (closed) [group, tone, words, brief] = ['merged', 'green', 'closed in Jira', 'closed']
   else if (blocked) [group, tone, words, brief] = ['blocked', 'amber', 'blocked · ' + (work!.blocker!.why[key] || ''), 'blocked']
   else if (waiting) [group, tone, words, brief] = ['waiting', 'amber', (drafted ? 'drafted · waits for ' : 'waits for ') + waitsOn, 'waits for ' + waitsOn]
   else if (active) {
@@ -145,7 +150,7 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   let next = ''
   if (mainOpen) next = withNumber(mainStatus![2], pr!.number)
   else if (worst) next = withNumber(worst.status[2], worst.number)
-  else if (!merged) {
+  else if (!merged && !closed) {
     const first = [...items, ...acs].find((i) => !i.box)
     next = first ? firstClause(first.text) : ''
   }

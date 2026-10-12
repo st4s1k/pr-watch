@@ -44,3 +44,45 @@ test('with no branch yet the ticket\'s row is to do and planning goes on', async
   const b = await board({ key: 'ABC-140' })
   expect([b.subtasks.map((s) => [s.key, s.has_branch, s.state]), b.planning.done, b.next]).toEqual([[['ABC-140', false, 'to do']], false, 'Check the architecture'])
 })
+
+// Closed in Jira, fixed under other tickets' PRs: no branch or PR of its own (API-4655 showed 0/6)
+const FIXED_ELSEWHERE = FAKE.with({}, { [TICKETS + '/acme-invoices/ABC-130/WORK.md']: `# ABC-130 — Totals round the wrong way
+
+Bug · fixed by acme-invoices #150 (ABC-98)
+
+| Subtask | Title | Where |
+|---|---|---|
+| ABC-130 | Totals round the wrong way | invoices |
+
+## Build order
+
+1. **ABC-130**: nothing to build.
+
+## Done
+
+- [x] QA retest passed.
+
+## Todo
+
+- none
+
+## Acceptance
+
+| AC | What | Proven by | In |
+|---|---|---|---|
+| 1 | totals round half up | QA retest on dev passed | ABC-130 |
+` })
+
+test('a ticket closed in Jira with no PR of its own open is done, every step, and its ACs met', async () => {
+  const b = await board({ facts: FIXED_ELSEWHERE, key: 'ABC-130' })
+  expect(b.subtasks.map((s) => [s.key, s.state, s.group, s.done, s.active, s.steps[0]!.fact, s.steps[5]!.fact]))
+    .toEqual([['ABC-130', 'closed in Jira', 'merged', 6, false, 'no branch', 'closed in Jira']])
+  expect([b.status, b.planning.done, b.next]).toEqual(['ABC-130 · 6/6', true, ''])
+  expect(b.acceptance.groups.map((g) => [g.state, g.acs, g.what])).toEqual([['met', 'AC 1', 'met in ABC-130, not a test']])
+  expect((await board({ key: 'ABC-130' })).subtasks[0]!.done).toBe(6)            // no WORK.md: the same
+})
+
+test('closed in Jira with its PR still open: the PR says where it stands', async () => {
+  const closed = ON_IT.edit(FOLDER + '/ABC-140.xml', (t) => t.replace('<status>To Do</status>', '<status>Closed</status>'))
+  expect((await board({ facts: closed })).subtasks.map((s) => [s.state, s.done])).toEqual([['in review · PR #400', 5]])
+})

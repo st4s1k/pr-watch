@@ -5190,7 +5190,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([parts[t] for t in ("Who has it.", "Settled.")], [["mogh"], [""]],
                          "inside Open: its first owner's head, then the settled line (a summary, no class; ui/mineopen/)")
         self.assertEqual(page.js("TOUR.find(c => c.id === 'mine').stops.find(s => s.title === 'A PR of yours.').text"),
-                         "Its state and what it waits for. Click the row to open or fold it.", "the stop says the row folds")
+                         "Whose move it is, and what waits. Click the row to open or fold it.", "the stop says the row folds")
         self.assertEqual(parts["Auto-fix."], ["fixslot"])
         self.assertIn("revnow", parts["Review now."][0])
         self.assertEqual(parts["More actions."], ["cbmorebtn"], "the card's ⋯: Waits for someone… is in it")

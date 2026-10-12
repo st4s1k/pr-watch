@@ -2,20 +2,21 @@
 """Review before the push: the review that answers your session (bin/threadreview.py) reads your fixes in your checkout
 before you push them, so you push once. The maintainer: "fix locally until the reviewer is satisfied".
 
-- read: your session said "fixed locally" (or Auto-fix staged it), and its reply named where the fix is (checked as
-  it was sent: bin/fixplace.py): a folder (`reply … --folder`, or the folder a reply that says fixed ran in) or a diff
-  (`reply … --diff`). The review reads only what your session's newest such reply since the review names (sent()),
-  never a folder no reply named: the session that made the fix knows where it is, a guess does not. A folder (check():
-  a clone or worktree of the PR's repo with that head): against the head it reviewed, git status, the commits since
-  that head, and the diff, with `git -C <that folder>` and nothing that writes (no optional locks: not even the index's
-  stat cache); with another branch checked out, the commits of its copy of the PR's branch, moved off that head (`git
-  diff <head> refs/heads/<branch>`). A diff: read as sent; the read's "folder" is then SENT, and landed() reads the push
-  in pr-watch's own clone. No such reply, or a folder that no longer holds the fix: nothing is read, and the review
-  asks your session where its fix is (ASK). It keeps the work's patch id (git patch-id --verbatim) in the private
-  review's record (bin/selfreview.py): "local": {"head", "patch", "folder" (where it was read: that folder, or SENT),
-  "lines" (per file, the lines the work changed: [[first, last], …]), "at", "answered" (the findings the review
-  marked, raised or gave a verdict since: note_answer())}. Only after a read may the review mark a finding "fixed
-  locally" (bin/selfmark.py); done comes with the push.
+- read: your session said "fixed locally" (or Auto-fix staged it), and its reply named where the fix is (checked as it
+  was sent: bin/fixplace.py): a folder (`reply … --folder`, or the folder a reply that says fixed ran in) or a diff
+  (`reply … --diff`); its word that it fixed a teammate's comment (`comment … fixed`) names it the same way, carried in
+  the "fixed locally c<id>" message to the review (bin/teamcarry.py). The review reads only what your session's newest
+  such reply since the review names (sent()), never a folder no reply named: the session that made the fix knows where
+  it is, a guess does not. A folder (check(): a clone or worktree of the PR's repo with that head): against the head it
+  reviewed, git status, the commits since that head, and the diff, with `git -C <that folder>` and nothing that writes
+  (no optional locks: not even the index's stat cache); with another branch checked out, the commits of its copy of the
+  PR's branch, moved off that head (`git diff <head> refs/heads/<branch>`). A diff: read as sent; the read's "folder" is
+  then SENT, and landed() reads the push in pr-watch's own clone. No such reply, or a folder that no longer holds the
+  fix: nothing is read, and the review asks your session where its fix is (ASK). It keeps the work's patch id (git
+  patch-id --verbatim) in the private review's record (bin/selfreview.py): "local": {"head", "patch", "folder" (where it
+  was read: that folder, or SENT), "lines" (per file, the lines the work changed: [[first, last], …]), "at", "answered"
+  (the findings the review marked, raised or gave a verdict since: note_answer())}. Only after a read may the review
+  mark a finding "fixed locally" (bin/selfmark.py); done comes with the push.
 - add: a new finding the review raises in that work, only on a line it changed (the recheck rule): "local": true.
 - landed(): a push of a PR of yours, seen by the watcher (news()) or by a reader (record_at(): the My PRs card,
   Review now, with automatic review off too). When its change over the head reviewed is the work the review last read
@@ -54,6 +55,7 @@ SUMMARY_OF = re.compile(r"At [0-9a-f]{7}, before the push: ")   # before_the_pus
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
 READS = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
 SENT = "the diff sent with the reply"                  # the record's "folder" of work read from your session's reply
+REVIEWED = "the head reviewed"                         # check()'s name for the head a fix is on, in its refusals
 UNNAMED = "no reply of your session since the review names where its fix is"
 ASK = "Ask your session, in your reply, to say where its fix is: --folder <its worktree> or --diff <file>"
 DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/")
@@ -161,12 +163,12 @@ def has(folder, commit):
     return not git(folder, "cat-file", "-e", f"{commit}^{{commit}}")[0]
 
 
-def check(config, folder, repo_name, review):
+def check(config, folder, repo_name, review, head_name=REVIEWED):
     """(the top of `folder`, what to read there, where the PR's branch sits there, in words) when `folder` can hold your
-    session's fix of the PR: a clone or worktree of its repo that holds the head reviewed, with the PR's branch checked
-    out ("HEAD": the files there), or with its copy of that branch moved off that head (refs/heads/<branch>: its
-    commits), not behind it. Else (None, None, why not). The reply command checks the folder a reply names with it
-    (bin/fixplace.py), and the read checks it again."""
+    session's fix of the PR: a clone or worktree of its repo that holds the head reviewed (or the head the fix is on,
+    called head_name), with the PR's branch checked out ("HEAD": the files there), or with its copy of that branch
+    moved off that head (refs/heads/<branch>: its commits), not behind it. Else (None, None, why not). The reply and
+    comment commands check the folder they name with it (bin/fixplace.py), and the read checks it again."""
     if not os.path.isdir(folder):
         return None, None, f"{folder} is gone"          # a worktree removed since your session named it
     clones = dict(config, session_list=True)            # the origin check, whatever the hook's switch says
@@ -183,17 +185,18 @@ def check(config, folder, repo_name, review):
             f"{top} is on {branch or 'no branch'}, not on the PR's {name}"
             + (f"; its {name} is at {at[:7]}" if at else ""))
     if ref != "HEAD" and at in ("", head):
-        return None, None, said + (", the head reviewed" if at else "")
+        return None, None, said + (f", {head_name}" if at else "")
     if not has(folder, head):
-        return None, None, f"{top} has no {head[:7]}, the head reviewed (a git fetch there brings it)"
+        return None, None, f"{top} has no {head[:7]}, {head_name} (a git fetch there brings it)"
     if at != head and not git(folder, "merge-base", "--is-ancestor", at, head)[0]:
-        return None, None, f"{said}, behind the head reviewed (a git pull there brings it)"   # a copy never pulled
-    return top, ref, said + (", the head reviewed" if at == head else "")
+        return None, None, f"{said}, behind {head_name} (a git pull there brings it)"   # a copy never pulled
+    return top, ref, said + (f", {head_name}" if at == head else "")
 
 
 def sent(config, repo_name, number, review):
     """Your session's newest reply to the review that named where its fix is: a diff (`reply … --diff`) or a folder
-    (`reply … --folder`, or the folder a reply that says fixed ran in: bin/fixplace.py), since the review came to its
+    (`reply … --folder`, or the folder a reply that says fixed ran in: bin/fixplace.py), or the "fixed locally c<id>"
+    message of a comment it said fixed (`comment … fixed`, the same way: bin/teamcarry.py), since the review came to its
     head (its "reviewedAt", or a carry's "at" since: a fix pushed is in that head); None for none. A word on a failing
     check goes to no review: never this."""
     since = max(str(review.get("reviewedAt") or ""), str((review.get("carried") or {}).get("at") or ""))

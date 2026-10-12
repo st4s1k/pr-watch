@@ -4,8 +4,10 @@ bin/commentreport.py), <state_dir>/team-comments/said.json:
     {"<repo name>#<number>": {"<thread id>": {"state": "fixed" | "your call" | "not changed", "why", "reply" (the
                                              draft, "" for none), "at", "head" (the PR's head as the last check
                                              read it: a fix is staged on it), "seen" (the newest teammate's
-                                             comment of the thread then, by GitHub's id), "asked" (the head the
-                                             review was asked to read the fix at), "posted" (when your Post
+                                             comment of the thread then, by GitHub's id), "folder" or "diff"
+                                             (where a fix is: the folder checked as it was said, or the diff
+                                             sent: bin/fixplace.py), "asked" (the head the review was asked to
+                                             read the fix at, with that place), "posted" (when your Post
                                              sent it), "unsure" (that post timed out: it may not have landed),
                                              "pushed" (the push that carried its fix, made by your
                                              session as Auto-push told it)}}}
@@ -52,14 +54,15 @@ def change(state_dir, key, thread_id, edit):
     return new
 
 
-def say(state_dir, key, thread_id, state, why, reply, at, head=None, seen=0):
-    """Your session's word on one thread, having seen the teammates' comments up to the id `seen`; the draft's post
-    kept only while its text is the same."""
+def say(state_dir, key, thread_id, state, why, reply, at, head=None, seen=0, folder="", diff=None):
+    """Your session's word on one thread, having seen the teammates' comments up to the id `seen`, with where its fix
+    is (folder, or diff: "" and None for none); the draft's post kept only while its text is the same."""
     def edit(last):
         same = reply and last.get("reply") == reply
         kept = {name: last.get(name) for name in ("posted", "unsure")} if same else {}
         return {name: value for name, value in {"state": state, "why": why, "reply": reply or "", "at": at,
-                                                "head": head, "seen": seen, **kept}.items() if value is not None}
+                                                "head": head, "seen": seen, "folder": folder or None,
+                                                "diff": diff or None, **kept}.items() if value is not None}
     return change(state_dir, key, thread_id, edit)
 
 
@@ -103,8 +106,11 @@ def landed(state_dir, found):
 
 
 def asked(state_dir, key, thread_id, head):
-    """The review was asked to read this thread's fix at `head`: not again at that head."""
-    change(state_dir, key, thread_id, lambda last: dict(last, asked=head) if last else last)
+    """The review was asked to read this thread's fix at `head`: not again at that head. The diff sent with it went
+    with that ask: it is not kept."""
+    change(state_dir, key, thread_id,
+           lambda last: {**{name: value for name, value in last.items() if name != "diff"}, "asked": head} if last
+           else last)
 
 
 def pushed(state_dir, key, thread_ids, sha):

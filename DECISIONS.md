@@ -912,11 +912,12 @@ shipped is in `CHANGELOG.md`.
   branch moved off that head: its commits are read (`git diff <head> refs/heads/<branch>`). The reply names it:
   `--diff <file>`, `--folder <path>`, or, for a reply that says fixed with neither, the folder it runs in. That folder
   is checked as the reply is sent; one that cannot hold the fix is refused at once in your session, "Say where the
-  fix is: --folder <your worktree> or --diff <file>", and nothing reaches the review. The review never reads a folder
-  no reply named: with none named, it asks your session. A diff's push is compared in pr-watch's own clone. One
-  pr-watch command on the review's list, not `git -C` rules: the list is fixed when the session starts, the folder
-  is named after. It keeps the diff's patch id (`git patch-id --verbatim`, the prefixes
-  fixed: spacing counts); only then may it mark a finding
+  fix is: --folder <your worktree> or --diff <file>", and nothing reaches the review. Your session's word that it
+  fixed a teammate's comment (`comment … fixed`) names its fix the same way, and the "fixed locally c<id>" message to
+  the review carries it. The review never reads a folder no reply named: with none named, it asks your session. A
+  diff's push is compared in pr-watch's own clone. One pr-watch command on the review's list, not `git -C` rules:
+  the list is fixed when the session starts, the folder is named after. It keeps the diff's patch id
+  (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding
   "fixed locally" (done comes with the push), and a new finding goes only on a line that work changed
   (`localreview.py add`). Nothing
   left open: the review says "ready to push", the card says "all agreed · ready to push" (amber: it needs your push; with Auto-push on, "all agreed · your
@@ -940,6 +941,8 @@ shipped is in `CHANGELOG.md`.
   place: another branch, a scratch `git clone --local`, a worktree the session made, a diff only. Each place was one
   more patch to the guessing. The maintainer asked for "the real cause and a real fix", then "yes queue it" to this:
   the session that made the fix says where it is.
+  Then (2026-10-12): a teammate's comment said fixed named no place, so a round with only a comment fixed was never
+  read: the review asked where the fix was, and your session had no reply to answer with.
 - **Send to my session on a My PRs finding tells the PR's ticket's session; a finding told has an owner and a
   clock.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
   by id, in the words of Copy as prompt, with the commands that answer them, go to the PR's ticket's session (the

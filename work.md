@@ -10,13 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Side-by-side pictures put the mockup's real names into PR Watch's tracked files.** *(S · bug)* ship.py
-   requires tests/looks/<item>.png made by pictures/side-by-side.py, whose right half is the mockup as drawn. The
-   accepted My PRs pictures (specs/mycard-owners-accepted.png) hold real first names and ticket prefixes, so parts 1
-   to 4 of "My PRs' opened card ..." committed them to tests/looks/. PR Watch's rule: no personal or company strings
-   in tracked files. Found 2026-10-13 by part 4's review. Expected: mockups use neutral names (as the dashboard's
-   gallery does), or side-by-side.py takes a neutral copy; the pictures already in tests/looks/ are redrawn.
-
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by
@@ -703,3 +696,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   check that fails only after the change. It no longer tries to start update-skill itself, which the Skill tool refuses
   in a build; that skill's knowledge refresh and version stamp stay with the maintainer. A new test makes sure no runner
   text names a skill that only the maintainer can start. Live at the runners' restart.
+- **Side-by-side pictures put the mockup's real names into PR Watch's tracked files.** *(S · bug)* 9ea462f:
+  side-by-side.py now draws the mockup half again from the mockup's page, with neutral names: ticket keys become API-,
+  and repos, logins, hosts and teammates' names become the gallery's words (pictures/neutral.py,
+  pictures/neutral-words.txt). A screenshot inside a mockup is blurred. A mockup with no page is refused, unless the
+  build read every word (--as-drawn). Builds give the whole accepted picture, with --mockup-clip for a part. --redraw
+  keeps an old picture's built half and redraws only its mockup half. A failed run keeps the old picture. The maintainer
+  sees "names made neutral" over the mockup half of new look pictures. Waits: the pictures already in PR Watch's
+  tests/looks/ are redrawn in a PR Watch commit, asked of its pr-watch-dev session. Live at the next build after the
+  merge.

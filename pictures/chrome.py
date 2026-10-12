@@ -20,8 +20,8 @@ def shoot(html_path, png, width, height):
                                f"--window-size={width},{height}", f"--screenshot={png}", "file://" + html_path],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(60):
-        if os.path.exists(png) and os.path.getsize(png) > 0:
-            break
+        if os.path.exists(png) and os.path.getsize(png) > 0 or chrome.poll() is not None:
+            break                                  # shot, or Chrome stopped with nothing written
         time.sleep(0.5)
     time.sleep(1)
     chrome.kill()

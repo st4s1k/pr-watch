@@ -39,7 +39,9 @@ Layout:
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
-  headless Chrome of mock and side-by-side, `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
+  headless Chrome of mock and side-by-side, `neutral.py` and `neutral-words.txt`, the neutral names side-by-side
+  draws its mockup with (PR Watch's tracked files keep no real names: ticket keys, repos, teammates, the company;
+  a picture inside the mockup is blurred), `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
   `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
   it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line

@@ -48,9 +48,14 @@ and never start anything with run_in_background.
    maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Before the commit, shoot the built
    part at the mockup's width (shoot.py, or pictures/page-shots.py with --clip). Then put it next to the mockup in
    one picture: `~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out
-   ../pr-watch-dev/tests/looks/<item>.png`. Look at it and fix every difference: size, colour, weight, spacing, glow,
-   words that wrap. Shoot again until the two match. That picture goes in the commit; ship.py refuses the item
-   without one. An item that says "Nothing visible yet" has no part to shoot: it needs no picture.
+   ../pr-watch-dev/tests/looks/<item>.png`. Give it the whole accepted picture, not a crop (`--mockup-clip X,Y,W,H`
+   shows a part): it draws the mockup again from its page with neutral names, since tracked files keep no real
+   names; a picture with no page beside it needs `--mockup-page` (its --help). Look at it and fix every difference:
+   size, colour, weight, spacing, glow, words that wrap. Shoot again until the two match. That picture goes in the
+   commit; ship.py refuses the item without one. An item that says "Nothing visible yet" has no part to shoot: it
+   needs no picture. An earlier picture of your item in tests/looks/ whose mockup half shows real names (drawn
+   before 2026-10-13) is drawn again in your commit, its built half kept: `side-by-side.py <that picture>
+   <mockup.png> --redraw <its built width> --out <that picture>`.
 4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
    the house rules. Start it with run_in_background false and wait for its answer: claude -p stops what still runs
    10 min after your last turn (2026-10-09: a build lost its review so, and ended with no READY line). Fix what it

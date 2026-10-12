@@ -61,6 +61,18 @@ test('no window open says "the window runs out here"; a stopped runner takes no 
   expect(queueCuts(d(false))).toEqual({ ...none, queue: [] })               // without the bug runner, a and b fit
 })
 
+test('a runner paused by you takes no turn, as a stopped one; the no-network pause keeps its turns', () => {
+  const d = (more: object) => ({ runner: { running: true }, usage: usage(96, 0),
+    queue: { next: [item('a', 2), item('b', 2)] }, bugs: { runner: { running: true, state: 'running' }, queue: { next: [item('x', 2)] } },
+    ...more }) as unknown as BoardData
+  const off = queueCuts(d({ bugs: { runner: { running: false, state: 'off' }, queue: { next: [item('x', 2)] } } }))
+  expect(queueCuts(d({ lane_pauses: { bugs: '01:43' } }))).toEqual(off)            // state/PAUSED-bugs: a and b fit
+  expect(queueCuts(d({})).queue.map((c) => c.at)).toEqual([1])                     // resumed: x takes its turn again
+  expect(queueCuts(d({ lane_pauses: { queue: '01:43' } }))).toEqual(none)          // the runner paused: no line, x fits
+  expect(queueCuts(d({ pause: { by: 'you', since: '01:43', waiting_for: [] } }))).toEqual(none)   // state/PAUSED: all
+  expect(queueCuts(d({ pause: { by: 'network', since: '01:43', waiting_for: ['GitHub'] } })).queue.map((c) => c.at)).toEqual([1])
+})
+
 test("with the gate on, the week's line is where builds pause, not the week's end; in its last 12 h the end again", () => {
   const gate = usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' })   // pauses at 42 %: 20 left
   expect(limits(gate)[1]).toEqual({ left: 20, faint: 'week', gate: true,

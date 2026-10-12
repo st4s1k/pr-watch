@@ -2058,6 +2058,14 @@ shipped is in `CHANGELOG.md`.
   to it, or select a MD file on my mac with rules and stuff", then "I'll leave it up to you to improve and brainstorm
   about it" (specs/mytickets.md, part 4). The order is the rules model's: most specific wins. The file: the first
   prompt goes on tmux's command line, which refuses a long one.
+  Then (2026-10-12) a skill taken as rules only adds checks: what to look for, such as code and test style, scope
+  and one commit. Where it says otherwise, pr-implement's step holds: the plan, the stop at planned and the
+  questions. A decision record that differs from the ticket is still asked. So do the branch, the push, the draft PR,
+  the step and ask commands, and Jira (PR Watch's own move). instructions.md says so in the skill's part and its top;
+  the first prompt's line says it too. A file and a text keep the order (the later one wins), within the guard. Why:
+  ticket-workflow, taken for every repo, clashed with pr-implement three times. Its "never commit or push" stops the
+  draft PR, its "the ticket wins over the architecture" drops the question, and its Jira moves meet the guard. The
+  maintainer: "add extra checks only ok".
 
 ## How we build
 

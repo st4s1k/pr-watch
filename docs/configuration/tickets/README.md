@@ -17,14 +17,17 @@ builds one of your tickets. A plain list: where it applies (**Every repo**, or o
 
 - **Add a file**: a path on your Mac, from `/` or `~/`, such as `~/Notes/coding-rules.md`. It is read again at each
   start, so an edit counts from the next one.
-- **Add a skill**: one installed in `~/.claude/skills`, such as `ticket-workflow`. The session uses it as rules, for
-  what to look for and check. Its own steps, folders and other sessions do not apply.
+- **Add a skill**: one installed in `~/.claude/skills`, such as `ticket-workflow`. The session uses it only as
+  checks, such as code and test style, scope and one commit. Its own steps, folders and other sessions do not apply.
+  Where it says otherwise, `pr-implement`'s step holds: the plan and its stop, the questions to you, the branch, the
+  push, the draft PR and Jira. So a skill that says "never push" still gets you a draft PR.
 - **Add text**: rules you write here. Each text is kept as a file of its own in `<state folder>/instructions/`, never
   in `config.json`.
 
 The order: every repo's come first, then the repo's own, each in the list's order. Where two differ, the later one
-wins, so a repo's own rules win. At each start PR Watch writes them to `instructions.md` in the ticket's folder, and
-the session reads that file first.
+wins, so a repo's own rules win. A file or a text can change `pr-implement`'s steps too, within PR Watch's limits;
+a skill only adds checks. At each start PR Watch writes them to `instructions.md` in the ticket's folder, and the
+session reads that file first.
 
 A repo you no longer watch shows grey: its instructions apply to no start until you watch it again. A file or
 skill that is gone shows red on the list. It also stops the start: the ticket's row says *"Could not start:

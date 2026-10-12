@@ -3,7 +3,8 @@ pr-implement. One module, so Fix can take the same list later with one line.
 
 At each start chosen() takes every repo's instructions first, then the repo's own, each in the list's order, so the
 repo's win where they differ (the rules model: most specific wins). write() puts them in the ticket's folder as
-instructions.md, each file and text read fresh, a skill named as rules, and gives the sentence the first prompt adds.
+instructions.md, each file and text read fresh, and gives the sentence the first prompt adds. A skill only adds checks:
+where it differs, pr-implement's steps hold (the plan, the questions, the push and the draft PR, Jira).
 The first prompt only names that file: a long text on tmux's command line would not start. A file, a skill or a text
 that is gone raises Gone: no start, and the ticket's row says which. The guard stays above them all: whatever they
 say, it refuses a merge, a push to main or another branch, and a write in your checkout."""
@@ -19,14 +20,19 @@ from tickets import instructions  # noqa: E402
 FILE = "instructions.md"                               # in the ticket's folder, written at each start
 TOP = ("# Your user's instructions\n\n"
        "They come on top of the {skill} skill, in this order: where two differ, the later one wins (a repo's own "
-       "come after every repo's). None of them lifts pr-watch's limits: never merge, push to main or another branch, "
-       "or work in the person's checkout. A guard refuses those commands.\n")
-AS_RULES = ("Use the {name} skill as rules: for what to look for and check. Its steps, folders and other sessions do "
-            "not apply here.")
+       "come after every repo's). A skill is different: it only adds checks, and the {skill} skill's steps hold "
+       "over it. None of them lifts pr-watch's limits: never merge, push to main or another branch, or work in "
+       "the person's checkout. A guard refuses those commands.\n")
+AS_RULES = ("Use the {name} skill as rules only: what to look for and check, such as code and test style, scope and "
+            "one commit. Its steps, folders and other sessions do not apply here. Where it says otherwise, the "
+            "{skill} skill's step holds. That covers the plan and the stop at planned, the questions to your user, "
+            "and the step and ask commands. It also covers the branch, the push, the draft PR and Jira: PR Watch "
+            "moves the ticket itself. A decision record that differs from the ticket is still a question for your "
+            "user.")
 HEADS = {"file": "the file {value}", "skill": "the skill {value}", "text": "their text"}   # each part's heading
 LINE = ("Your user added their own instructions on top of the {skill} skill, the one exception to never using their "
-        "own: read {path} before you start, and follow them in its order. A skill it names counts only as rules, "
-        "never its steps, folders or sessions. None of them lifts pr-watch's limits.")
+        "own. Read {path} before you start, and follow them in its order. A skill it names only adds checks, never "
+        "its steps, folders or sessions: the {skill} skill's steps hold. None of them lifts pr-watch's limits.")
 
 
 class Gone(Exception):
@@ -38,10 +44,10 @@ def chosen(items: list, repo: str) -> list:
     return [one for one in items if not one.get("where")] + [one for one in items if one.get("where") == repo]
 
 
-def body(state_dir: str, item: dict, at: str | None = None) -> str:
-    """What one part says: a file's or a text's words as they are now, a skill's as rules."""
+def body(state_dir: str, item: dict, skill: str, at: str | None = None) -> str:
+    """What one part says: a file's or a text's words as they are now, a skill's as rules under `skill`'s steps."""
     if item["kind"] == "skill":
-        return AS_RULES.format(name=item["value"])
+        return AS_RULES.format(name=item["value"], skill=skill)
     where = instructions.expanded(item["value"], at) if item["kind"] == "file" else \
         instructions.text_file(state_dir, item["value"])
     with open(where, encoding="utf-8", errors="replace") as kept:
@@ -56,7 +62,8 @@ def page(state_dir: str, items: list, skill: str, at: str | None = None) -> str:
         if why:
             raise Gone(why)
         head = HEADS[item["kind"]].format(value=item["value"])
-        parts.append(f"## {number}. {item.get('where') or instructions.EVERY}: {head}\n\n{body(state_dir, item, at)}\n")
+        words = body(state_dir, item, skill, at)
+        parts.append(f"## {number}. {item.get('where') or instructions.EVERY}: {head}\n\n{words}\n")
     return "\n".join(parts)
 
 

@@ -17,10 +17,24 @@
   .prow { display: grid; grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px; align-items: start; }
   .pwhat { min-width: 0; }
   .prow .title { display: block; font-size: 14px; font-weight: 600; color: var(--title); text-decoration: none;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .prow .title:hover { color: var(--blue); }
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* plain words: the number is the link */
   .pwhat .byline { margin-top: 3px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .byline .repo { color: var(--text); font-weight: 600; margin-right: 2px; }
+
+  /* the PR's link, "#97 ↗" (mockups/carets, column A, extra.css: .ok-num, .ok-out): the number muted, the ↗ blue */
+  a.pnum { color: var(--muted); text-decoration: none; }
+  a.pnum:hover { text-decoration: underline; }
+  a.pnum .pout { font-size: 11px; color: var(--blue); }
+
+  /* a row that opens or folds a card (a long band's line and its opened card, My PRs' row): the caret grey before its
+     title (extra.css: .ok-card, .minecard .pwhat), its button behind its words, the whole row, seen only with the keys */
+  .pwhat:has(> .fcaret) { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px; }
+  .pwhat:has(> .fcaret) > :not(.fcaret) { grid-column: 2; }
+  .pwhat > .fcaret { grid-row: 1; grid-column: 1; align-self: center; color: var(--muted); }
+  .prow:has(> button.caret) { position: relative; z-index: 0; }
+  button.caret { position: absolute; inset: 0; z-index: -1; margin: 0; padding: 0; border: 0; border-radius: 8px;
+    background: none; box-shadow: none; }
+  button.caret:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .byline .msep { color: var(--muted); margin: 0 2px; }
   .ptime { font-size: 12.5px; color: var(--muted); text-align: right; padding-top: 1px; white-space: nowrap; }
   .ptime .age { font-weight: 400; }
@@ -51,14 +65,16 @@
   .pstate .pill svg:last-child:not(:first-child) { opacity: .7; }   /* the link out */
   .pstate .bgline { gap: 0 6px; font-size: 12.5px; }
 
-  /* one line per PR, in a long band (ui/bandfold/): the title, the repo and number, the state's words, the time. The
-     picked mockup's values (mockups/layouts-picked, panel 3, extra.css: .lp-one, .lp-rn) */
-  .onerow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 96px 220px 50px; gap: 14px;
+  /* one line per PR, in a long band (ui/bandfold/): the caret, the title, the repo and number, the state's words, the
+     time. The picked mockup's values (mockups/layouts-picked, panel 3, extra.css: .lp-one, .lp-rn); its columns and
+     the caret's, mockups/carets, column A (extra.css: .onerow:has(.ok-car)) */
+  .onerow { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 96px 200px 44px; column-gap: 8px;
     align-items: center; padding: 8px var(--pad); line-height: 1.35; }
+  .onerow > .fcaret { color: var(--muted); }
   .onerow .otitle { font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .onerow .onum { display: flex; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
   .onerow .onum b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; margin-right: 3px; }
-  .onerow .onum span { flex: none; }
+  .onerow .onum a { flex: none; }
   .onerow .pstate .why { align-items: center; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
   .onerow .why > :not(.mk) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .onerow .mk { margin-top: 0; }
@@ -66,7 +82,7 @@
   .onerow.stale, body.stale .onerow { filter: grayscale(1); opacity: .6; }
   /* a narrow column of bands (ui/bandfold/'s NARROW: a phone, a two-column window that is not wide): the title, the
      state, the time; the repo and number are the card's */
-  .band.narrow > .onerow { grid-template-columns: minmax(0, 1fr) minmax(0, 38%) 50px; gap: 10px; }
+  .band.narrow > .onerow { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 38%) 50px; gap: 10px 8px; }
   .band.narrow > .onerow .onum { display: none; }
 
   /* a phone: the title and the time on one line, the state under them */

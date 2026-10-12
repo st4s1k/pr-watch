@@ -120,7 +120,7 @@ const TOUR = (() => {
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons
       {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,
         text: "PRs waiting for you, newest first. Click a heading to fold its band."},
-      {at: "#prs .band.me > .card", title: "A PR.", text: "Its title opens GitHub. The right side says why it is here.",
+      {at: "#prs .band.me > .card", title: "A PR.", text: "Its number with ↗ opens GitHub. The right side says why it is here.",
         example: {say: "a PR waiting for you.", in: yourTurn.in, empty: yourTurn.empty, draw: yourTurn.draw}},   // folded with PRs: skipped
       Object.assign({at: roundBar("me")}, buttons, {example: {say: "nothing waits for you right now.", in: yourTurn.in,
         empty: () => yourTurn.empty() && !real("#prs .cardbar.inround"), draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}}),
@@ -129,7 +129,7 @@ const TOUR = (() => {
       Object.assign({at: roundBar("ready")}, buttons),
       band("reviewing", ".reviewing", "Reviewing now.", "Claude reviews these right now. Each card shows the review's steps as they go.",
         "no review runs right now.", reviewing),
-      band("author", ".author", "Author's turn.", "PRs waiting for their author. A long band shows one line per PR.",
+      band("author", ".author", "Author's turn.", "PRs waiting for their author. A long band shows one line each; click to open.",
         "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
       band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs and drafts. Nothing to do here, so it starts folded.",
         "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
@@ -155,7 +155,7 @@ const TOUR = (() => {
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
       {at: [`${openCard} > .top`, `${openCard} > .msay`], or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
-        text: "Its state, what it waits for, and a › that opens or folds it.", example: mine("you have no open PR right now.")},
+        text: "Its state and what it waits for. Click the row to open or fold it.", example: mine("you have no open PR right now.")},
       {at: ["waits", "branch", "open", "session", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
         text: "Each part starts with its name: Waits, Branch, Open, Session, Checks, Merge and Review.", example: opened},
       {at: partOf("open"), title: "Open.", text: "Each open problem, where it is, and who is on it.", example: opened},

@@ -1,27 +1,41 @@
 // ---------- My PRs: a PR of yours as one row of the band, and its review's bar while one runs ----------
 // Look A (mockups/redesign-rows): the row is ui/prrow/'s, the title with its repo, number and size under it, the
 // state's mark and words with what they wait for under them, the time. The mark follows the state's colour: amber
-// needs you, red is yours to fix, blue is reviewing (amber while paused), the rest waits. No coloured edge. A muted ›
-// before the title (mockups/cardparts, the maintainer 2026-10-09: "your pick" to C2 + ›) points right on a closed
-// row, down on an opened one: a click on the row opens or folds it, and its button is the row itself, for the keys
-// and a screen reader. While a review runs, Reviewing now's bar (ui/reviewrail/) is under the row, open or folded.
-// The page's esc.
+// needs you, red is yours to fix, blue is reviewing (amber while paused), the rest waits. No coloured edge. A muted
+// caret before the title (ui/caret/; mockups/carets, column A, the maintainer 2026-10-12: "carret lgtm") points
+// right on a closed row, down on an opened one: a click anywhere on the row, its title too, opens or folds it, and
+// its button is the row itself, for the keys and a screen reader. GitHub is the number's link, "#97 ↗" (ui/prrow/).
+// While a review runs, Reviewing now's bar (ui/reviewrail/) is under the row, open or folded. The page's esc.
 const mineRowUi = (() => {
   const MARKS = {amber: "you", red: "fix", blue: "run"};   // grey and green: it waits, a hollow ring
-  const CARET = '<span class="mcar" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor"'
-    + ' stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>';   // turned down by the card's "open" (minerow.css)
   const mark = s => s.mark || (s.kind === "reviewing" && s.colour !== "red" ? "run" : MARKS[s.colour] || "idle");   // paused: run, amber; a state may name its own (ui/cirunning/: chk)
 
   // s: the page's mineState(pr), its own line under its words (HTML) when it has one (ui/waitmark/); fact: the words
   // under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML
   function top(pr, s, {open, fact = "", call = "", time = ""}) {
-    const verb = open ? "Fold" : "Open", sep = ' <span class="msep">·</span> ';
+    const sep = ' <span class="msep">·</span> ';
     fact = s.line || fact;
     const state = prRow.why(`<span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span>`)
       + (fact ? `<div class="mwhen">${fact}</div>` : "") + call;
     const notes = `${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}`;   // yours: no author
-    return `<div class="top"><button class="caret" aria-expanded="${open}" aria-label="${verb} ${esc(pr.repo)} #${pr.number}"`
-      + ` title="${verb} this card"></button>${prRow.html(Object.assign({}, pr, {author: ""}), {kind: mark(s), state, notes, time, lead: CARET})}</div>`;
+    return `<div class="top">${prRow.button(pr, open)}${prRow.html(Object.assign({}, pr, {author: ""}), {kind: mark(s), state, notes, time, lead: caretUi.html(open)})}</div>`;
+  }
+
+  // after each draw: a click on a row opens or folds its card, but on its links and buttons and while you select its
+  // words; Enter or Space on its button keeps the focus there. toggle(key, open): the page's, it draws again; false
+  // when the PR is gone. An opened card folds again with Escape, the last opened first (ui/foldlast/), the keys on
+  // its row
+  const focus = id => { const now = document.getElementById(id); if (now) now.querySelector(".caret").focus({preventScroll: true}); };
+  function bind(root, toggle) {
+    root.querySelectorAll(".minecard > .top").forEach(top => top.onclick = e => {
+      if (e.target.closest("a, button:not(.caret)") || prRow.selecting(top)) return;
+      const card = top.parentElement, key = card.dataset.key, id = card.id, open = !card.classList.contains("open");
+      const keys = document.activeElement === top.querySelector(".caret");
+      if (!toggle(key, open)) return;
+      if (open) foldLast.opened(id, () => foldLast.showing(`#${CSS.escape(id)}.open`) && toggle(key, false) && (focus(id), true));
+      else foldLast.folded(id);
+      if (keys) focus(id);
+    });
   }
 
   // stages: stageLine.stages() of a PR whose review runs; progress: its steps (pr.background.progress); level: "paused"
@@ -29,5 +43,5 @@ const mineRowUi = (() => {
   const rail = (stages, progress, level = "") => stages
     ? `<div class="minerail${level ? ` ${level}` : ""}">${reviewRail.html(stages, progress || {})}</div>` : "";
 
-  return {top, rail};
+  return {top, rail, bind};
 })();

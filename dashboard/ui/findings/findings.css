@@ -2,7 +2,7 @@
    .k-fa, .k-sev, .k-fs, .k-fold): each finding on its own lines, 12 px from the next, nothing boxed, no line between:
    its severity (critical red, major amber, the rest muted) and where, muted, then what is wrong, its owner, its fold.
    A teammate's comment (ui/teamcomments/) is split the same way. Where its debate stands; one row in its fold: who
-   was told on the left, its mark and Copy as prompt on the right. The fold's › and colour: ui/minerow/. Flat
+   was told on the left, its mark and Copy as prompt on the right. The fold's caret: ui/caret/; its colour: ui/minerow/. Flat
    selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .card .csug .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the conflict pass's heading */

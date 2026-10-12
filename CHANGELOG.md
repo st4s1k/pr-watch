@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.165.0 · 2026-10-12
 
 ### My PRs' opened card says whose move it is and where the PR stands
 - **Added** An opened card on My PRs now starts with one sentence that says whose move it is. The session's name

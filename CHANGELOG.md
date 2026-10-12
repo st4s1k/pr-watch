@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.167.6 · 2026-10-13
 
 ### My tickets colours each status by its kind and each priority by Jira's arrow
 - **Changed** My tickets puts a dot before each status, both in the colour of its kind. To do is grey, started blue,

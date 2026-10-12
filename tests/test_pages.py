@@ -838,18 +838,23 @@ class Pages(unittest.TestCase):
         waits = "{why: 'auto', place: 1, pushes: true, quietUntil: new Date(Date.now() + 300000).toISOString()}"
         self.assertRegex(page.js(f"{line}({waits})"), r"^Queued waits until you stop pushing · starts " + NEAR + r"$",
                          "a push waits until your pushes stop, and says when it starts")
-        self.assertEqual(page.js("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
-                                 f" state.myPrs[0], {{current: false, queued: q}})); return (d.querySelector('.revnow') || {{}}).textContent; }})"
-                                 f"({waits})"), "Review now", "Review now does not wait: its button stays")
+        # a card drawn opened, as a click on its row leaves it: a folded My PRs card shows no button, the opened one's
+        # are on its last line (cardBar)
+        opened = ("((pr, s = mineState(pr)) => { const key = pr.repo + '#' + pr.number, was = mineFold[key];"
+                  " mineFold[key] = {kind: foldKind(s), open: true}; const d = document.createElement('div');"
+                  " d.innerHTML = mineCard(pr, s); if (was) mineFold[key] = was; else delete mineFold[key]; return d; })")
+        self.assertEqual(page.js(f"({opened}(Object.assign({{}}, state.myPrs[0], {{current: false, queued: {waits}}}))"
+                                 ".querySelector('.cardbar .revnow') || {}).textContent"), "Review now",
+                         "Review now does not wait: its button stays")
         self.assertRegex(page.js(f"(() => {{ const w = state.watcher.interval; state.watcher.interval = 0;"
                                  f" const t = {line}({waits}); state.watcher.interval = w; return t; }})()"),
                          r"^Queued waits until you stop pushing · starts at a Check now from " + NEAR + r"$", "Manual")
         self.assertEqual(page.js(f"{line}({waits.replace('Date.now() + 300000', 'Date.now() - 1000')})"),
                          "Queued starts next", "the wait is over")
-        soon = ("(more => { const d = document.createElement('div'), was = state.background;"
-                " state.background = Object.assign({}, was, {active: true}); d.innerHTML = mineCard(Object.assign({}, state.myPrs[0],"
-                " {current: false, review: null, queued: null, background: null}, more)); state.background = was;"
-                " return [(d.querySelector('.state').textContent + ' ' + ((d.querySelector('.mwhen') || {}).textContent || '')).trim(), !!d.querySelector('.revnow')]; })")
+        soon = ("(more => { const was = state.background; state.background = Object.assign({}, was, {active: true});"
+                f" const d = {opened}(Object.assign({{}}, state.myPrs[0], {{current: false, review: null, queued: null, background: null}}, more));"
+                " state.background = was;"
+                " return [(d.querySelector('.state').textContent + ' ' + ((d.querySelector('.mwhen') || {}).textContent || '')).trim(), !!d.querySelector('.cardbar .revnow')]; })")
         self.assertEqual(page.js(f"{soon}({{startsByItself: true}})"),
                          ["Starts by itself", False],
                          "the next read queues it: it says so, no Review now (item: \"why do I have to do it manually?\")")
@@ -896,13 +901,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"promptOf([state.myPrs[0].review.findings[0], {desc}])").split("\n\n")[3:],
                          ["2. The PR description\n   It names the wrong ticket.", "   Suggested fix:\n   Fixes ABC-1."],
                          "with others: numbered like them")
-        edited = ("(() => { const pr = Object.assign({}, state.myPrs[0], {current: false, edited: true}), s = mineState(pr);"
-                  " const was = mineFold['api#199']; mineFold['api#199'] = {kind: s.kind + ' ' + s.word, open: true};"
-                  " const d = document.createElement('div'); d.innerHTML = mineCard(pr, s);"
-                  " if (was) mineFold['api#199'] = was; else delete mineFold['api#199'];"
-                  " return d.querySelector('.mfacts').textContent; })()")
-        self.assertTrue(page.js(edited).endswith(" · title or description edited since the review of 1990000: Review now reviews it again"),
-                        page.js(edited))
+        edited = f"{opened}(Object.assign({{}}, state.myPrs[0], {{current: false, edited: true}})).querySelector('.mfacts').textContent"
+        self.assertEqual(page.js(edited), "title or description edited since the review of 1990000: Review now reviews it again",
+                         "the review's facts start the line: its size is on the row")
         page.js("(b => { b.value = 'done'; b.dispatchEvent(new Event('change')); })"
                 "(document.querySelector('[data-mark][data-id=\"f2\"]')); 0")
         page.wait("document.getElementById('toastText').textContent === 'api #199: f2 marked done'")

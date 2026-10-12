@@ -10,6 +10,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+1. **The build prompt asks for update-skill, which a build cannot start.** *(S · bug)* runner/prompt.md, step 3: "A
+   skill you change: run the update-skill skill on it before the commit". The skill is marked
+   disable-model-invocation: the Skill tool refuses it in a build session ("reserved for explicit user invocation"),
+   so every build that changes a skill skips the step. Found 2026-10-12 by the build of "My PRs' opened card ...,
+   part 4" (it changed skills/pr-review). Expected: step 3 names only what a build can run on a changed skill (for
+   example the skill's own check, if one exists), or says plainly that update-skill runs later, by the maintainer.
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

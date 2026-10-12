@@ -4,6 +4,7 @@ whole to <state_dir>/team-comments/read.json under its lock (a thread read again
 keep(); the check's write keeps that for a PR it did not read now):
 
     {"<repo name>#<number>": {"updatedAt": the PR's updated time as read (read again only once it moves), "readAt",
+                              "shape": what the read took (SHAPE; a record of another shape is read again once),
                               "changesRequested": [the logins whose last say on it is a change request],
                               "threads": [thread, …] in GitHub's order, then the comments on no line, oldest first}}
 
@@ -46,6 +47,7 @@ FAILED = "Teammates' comments not read"
 SAID_BY_THE_CHECK = {"auth", "rate", "down", "offline"}   # the check's own chip says these: no record here
 TIMEOUT = 30                                           # s: the check ends with this read, it never waits long
 AGAIN = 600                                            # s: a PR with something open is read again this often
+SHAPE = 2                                              # what one() reads: 2 since it takes the comments on no line
 
 
 def path(state_dir):
@@ -177,16 +179,18 @@ def one(host, repo, pr, at):
         if not info.get("hasNextPage") or not info.get("endCursor"):
             break
         after = info["endCursor"]
-    return {"updatedAt": pr.get("updatedAt"), "readAt": at,
+    return {"updatedAt": pr.get("updatedAt"), "readAt": at, "shape": SHAPE,
             "threads": threads + conversation.threads(pull, repo["me"]),
             "changesRequested": changes_requested(conversation.nodes(pull, "reviews"), repo["me"])}
 
 
 def due(last, pr, at):
-    """True when the PR is to be read: never read, its updated time moved (or the cards do not say it), or it has
-    something open that its updated time would not show moving (a review thread not resolved: resolvable(), a change
-    request) and was read AGAIN s ago or more."""
-    if not last or not pr.get("updatedAt") or last.get("updatedAt") != pr["updatedAt"]:
+    """True when the PR is to be read: never read, its record of another shape or none (one read before v1.161.1
+    lacks the comments on no line, and its updated time may never move again), its updated time moved (or the cards
+    do not say it), or it has something open that its updated time would not show moving (a review thread not resolved:
+    resolvable(), a change request) and was read AGAIN s ago or more."""
+    if not last or last.get("shape") != SHAPE or not pr.get("updatedAt") \
+            or last.get("updatedAt") != pr["updatedAt"]:
         return True
     if not (any(resolvable(thread) for thread in last.get("threads") or []) or last.get("changesRequested")):
         return False

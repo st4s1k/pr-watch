@@ -13,7 +13,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from teamcomments import api  # noqa: E402
+from core import files  # noqa: E402
+from teamcomments import api, read  # noqa: E402
 from teamcomments.tests.fixtures import READ, TALK, Fixture, no_line_on_github, pr, review, talk  # noqa: E402
 
 # one comment with three numbered points, each with its place and its fix, and an example past 4000 characters
@@ -22,6 +23,14 @@ POINTS = "\n".join(["1. OrderError joins strings for its message. Where: OrderEr
                     "3. The reason codes are bare strings. Where: Reasons.java:4. Fix: make them an enum.", "```java"]
                    + [f"    // line {n} of the example the comment gives" for n in range(120)] + ["```"])
 REBASED = "Rebased on main 1a2b3c4: new head 9f8e7d6 (was 1234567).\nThe changes are the same; only the base moved."
+
+
+def read_before(kit, **shape):
+    """PR #12 as an earlier check read it, at the updated time the cards still say (fixtures' cards()): nothing open,
+    no change request, and `shape` as that read gave it (none by a release before the mark)."""
+    files.write_json(read.path(kit.state_dir), {"api#12": dict({
+        "updatedAt": "2026-10-07T15:00:00Z", "readAt": "2026-10-07T15:02:00Z", "changesRequested": [], "threads": []},
+        **shape)})
 
 
 class Conversation(Fixture, unittest.TestCase):
@@ -118,6 +127,30 @@ class Conversation(Fixture, unittest.TestCase):
         kit.clock.move(minutes=30)
         self.check(kit)
         self.assertEqual(len(self.reads(kit)), 1)
+
+    def test_a_pr_read_before_the_conversation_was_read_is_read_once_and_shows_its_comment(self):
+        """The bug's shape: a teammate's comment in the conversation made just before an update to v1.161.1, the PR
+        read by the version before (no shape), its updated time unmoved since. It was never read again, so the card
+        never showed the comment and Auto-fix never told it."""
+        kit = self.kit(pr(comments=[talk(7, "lena", POINTS)]))
+        read_before(kit)
+        self.cards(kit)
+        self.check(kit)
+        self.assertEqual(len(self.reads(kit)), 1, "read once after the update")
+        self.assertEqual([(one["label"], one["kind"], one["by"]) for one in self.card(kit)["threads"]],
+                         [("c7", "conversation", "lena")])
+        self.assertEqual(api.flow(kit.state_dir, "api", 12, "h1")["waiting"], ["c7"], "Auto-push waits for it")
+        kit.clock.move(minutes=30)
+        self.check(kit)
+        self.assertEqual(len(self.reads(kit)), 1, "then only when its updated time moves")
+
+    def test_a_pr_read_in_this_shape_whose_time_did_not_move_is_not_read_again(self):
+        kit = self.kit(pr(comments=[talk(7, "lena", POINTS)]))
+        read_before(kit, shape=read.SHAPE)
+        self.cards(kit)
+        self.check(kit)
+        self.assertEqual(self.reads(kit), [])
+        self.assertIsNone(self.card(kit), "nothing open as read")
 
     # ---------- Post: its reply in the conversation ----------
 

@@ -1,14 +1,16 @@
 /* The ticket's criteria under a My PRs card's findings (ui/criteria/criteria.js; mockups/acs-kinds, extra.css) */
 @layer components {
-  .aclist .acrows { display: grid; gap: 12px; margin: 10px 0 0 13px; }
-  .aclist .acrow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; overflow-wrap: anywhere; }
-  .aclist .acn { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  /* One label column for every row (subgrid), so the texts line up: as wide as the widest label, 16px for numbers.
+     A label named by a word ("WARN log") never breaks inside it; past about 9em it wraps between its words. */
+  .aclist .acrows { display: grid; grid-template-columns: minmax(16px, max-content) minmax(0, 1fr) auto; gap: 12px 10px; margin: 10px 0 0 13px; }
+  .aclist .acrow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; overflow-wrap: anywhere; }
+  .aclist .acn { min-width: min-content; max-width: 9em; overflow-wrap: normal; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .aclist .acsays { color: var(--text); line-height: 1.4; }
   .aclist .acwhere { margin-top: 2px; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px; }
   .aclist .acwhere a { color: var(--muted); text-decoration: none; } .aclist .acln { opacity: .8; }
   .aclist .actest { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 11.5px; }
   .aclist .acnotest { font-style: italic; }
-  .aclist .acv { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .aclist .acv { justify-self: end; font-size: 12px; font-weight: 600; color: var(--muted); }   /* flush right in the shared column */
   .aclist .ac-met .acv { color: color-mix(in srgb, var(--green) 75%, var(--text)); }
   .aclist .ac-partly .acv, .aclist .ac-missed .acv, .aclist .ac-partly .acn, .aclist .ac-missed .acn { color: var(--red); }
   .aclist .acsrc { margin: 12px 0 0 13px; font-size: 12px; color: var(--muted); }

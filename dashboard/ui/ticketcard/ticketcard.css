@@ -3,12 +3,16 @@
    while it runs, as the row's dot. Values from mockups/mytickets2 (extra.css: .tcard, .tsay, .towner, .tpart, .tq,
    .tans, .tsteps, .tdim, .tac, .tbtns); .tkcard here, as the tour's own card is .tcard. Narrow, as on a phone, My
    tickets' band (a container) puts the row's Build it here. Not in the page: the tab fetches it (ui/tickettab/).
-   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+   Its amber, green and blue words lean a fifth toward the text: on the card's tint the theme's own colours fell
+   below 4.5:1 in the light themes (4.24 in GitHub light). Flat selectors: the app's lowest macOS (13.0) has no CSS
+   nesting before Safari 16.5 */
 @layer components {
   .tkcard { margin: 0 var(--pad) 10px; padding: 12px 14px; border-radius: 10px;
-    background: color-mix(in srgb, var(--text) 4%, transparent); font-size: 13px; }
+    background: color-mix(in srgb, var(--text) 4%, transparent); font-size: 13px;
+    --tk-amber: color-mix(in srgb, var(--amber) 80%, var(--text));
+    --tk-green: color-mix(in srgb, var(--green) 80%, var(--text)); --tk-blue: color-mix(in srgb, var(--blue) 80%, var(--text)); }
   .tsay { margin: 0 0 10px; color: var(--title); font-weight: 600; }
-  .towner { color: var(--amber); font-weight: 600; } .towner.run { color: var(--blue); }
+  .towner { color: var(--tk-amber); font-weight: 600; } .towner.run { color: var(--tk-blue); }
   .tpart { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
   .tpart > b { color: var(--muted); font-weight: 600; font-size: 12.5px; }
   .tpart > div { min-width: 0; }                        /* a phone: the answer box and Send stay inside the card */
@@ -17,8 +21,8 @@
   .tans input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
     background: var(--panel); color: var(--text); }
   .tsteps { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
-  .tsteps .done { color: var(--green); } .tsteps .now { color: var(--amber); font-weight: 650; }
-  .tsteps .now.run { color: var(--blue); }
+  .tsteps .done { color: var(--tk-green); } .tsteps .now { color: var(--tk-amber); font-weight: 650; }
+  .tsteps .now.run { color: var(--tk-blue); }
   .tdim { color: var(--muted); font-size: 12.5px; }
   .tac div { padding: 1px 0; }
   .tbtns { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }

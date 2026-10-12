@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's card shows its coloured words darker in the light themes
+- **Fixed** On My tickets, an opened ticket card shows whose move it is and its steps in darker colours in the
+  light themes. They were too faint: 4.24 to 1 in GitHub light, under the 4.5 the pages need.
+  In the dark themes they are a little paler.
+- **Fixed** `test_the_gallery_shows_every_state_of_every_component_in_every_theme` failed since v1.148.0 on these
+  colours. It passes again, and its checks stay the same.
+
 ## v1.161.4 · 2026-10-12
 
 ### Fixed a failing test of which tests run for a changed file

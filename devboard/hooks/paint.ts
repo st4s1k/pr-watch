@@ -1,9 +1,11 @@
 // devboard's paint: the Raster cells of its bars, spinners, dots and shining titles, and the same in text where a
 // surface has no Raster. Pure, no $. The terminal's default background stays under every cell.
 // A bar is one row of box drawing (━ and its marks ┃ ┇ ┊). Block glyphs (▄, ▄ over ▀) were tried in 0.6.4 and 0.6.5:
-// in the maintainer's terminal they showed a seam between cells and rows ("look like double lines").
+// in the maintainer's terminal they showed a seam between cells and rows ("look like double lines"). Ghostty draws
+// them with no seam, so there (terminal.ts) the same bars are block glyphs: blockRow below.
 import { journeyCells, type JourneyCell } from './journey.ts'
-import { usageCells, usageText } from './usagebar.ts'
+import { base64 } from './base64.ts'
+import { endsHalf, usageCells, usageText } from './usagebar.ts'
 import type { Usage } from './model.ts'
 import type { TextSeg } from './text.ts'
 import { mix, type Cell, type Palette, type Rgb } from './palette.ts'
@@ -29,17 +31,14 @@ export function encode(cells: Cell[]) {
     words[i * 3 + 1] = color == null ? DEFAULT : packed(color)
     words[i * 3 + 2] = DEFAULT
   })
-  const bytes = new Uint8Array(words.buffer)
-  let text = ''
-  for (const b of bytes) text += String.fromCharCode(b)
-  return btoa(text)
+  return base64(new Uint8Array(words.buffer))
 }
 
-// A small bar: the 5-hour window
-function miniCells(fraction: number, columns: number, p: Palette): Cell[] {
+// A small bar: the 5-hour window; with block bars its fill ends at half a cell, as the week's does
+function miniCells(fraction: number, columns: number, p: Palette, blocks: boolean): Cell[] {
   const used = Math.max(0, Math.min(1, fraction)) * columns
-  return Array.from({ length: columns }, (_, i) => (i < Math.floor(used) || (i === 0 && fraction > 0)
-    ? ['─', p.blue, 'body'] : ['─', p.track, 'body']))
+  return Array.from({ length: columns }, (_, i): Cell => (i < Math.floor(used) || (i === 0 && fraction > 0)
+    ? ['─', p.blue, 'body'] : blocks && endsHalf(used, i) ? ['╴', p.blue, 'body'] : ['─', p.track, 'body']))
 }
 
 // A title in the running blue with a soft light that moves along it, a letter a frame, then a pause: the item a
@@ -59,12 +58,18 @@ const dotCells = (p: Palette, frame: number, color: 'success'): Cell[] =>
 
 const barRow = (cells: Cell[]): Cell[] => cells.map(([ch, color, kind]) => (kind === 'gap' ? [' ', null] : [ch, color]))
 
-// The cells of one drawing at a frame
-export function drawCells(draw: Draw, columns: number, p: Palette, frame: number): Cell[] {
+// Block bars (Ghostty): a row of lower half blocks, the fill's end half a cell, every mark a thin full-height line in
+// its own colour (the calendar and now in the text colour, the gate's in amber). No glyph ends at 1/8 of a half cell
+const BLOCK: Record<string, string> = { '━': '▄', '─': '▄', '╸': '▖', '╴': '▖', '┃': '▏', '┇': '▏' }
+const blockRow = (cells: Cell[]): Cell[] => barRow(cells).map(([ch, color]) => [BLOCK[ch] || ch, color])
+const bar = (cells: Cell[], blocks: boolean) => (blocks ? blockRow(cells) : barRow(cells))
+
+// The cells of one drawing at a frame; `blocks`: the terminal draws block bars (terminal.ts)
+export function drawCells(draw: Draw, columns: number, p: Palette, frame: number, blocks = false): Cell[] {
   switch (draw.kind) {
-    case 'journey': return barRow(journeyCells(draw.shape, p, frame))
-    case 'usage': return barRow(usageCells(draw.usage, columns, p, draw.thin))
-    case 'mini': return barRow(miniCells(draw.fraction, columns, p))
+    case 'journey': return bar(journeyCells(draw.shape, p, frame), blocks)
+    case 'usage': return bar(usageCells(draw.usage, columns, p, draw.thin), blocks)
+    case 'mini': return bar(miniCells(draw.fraction, columns, p, blocks), blocks)
     case 'spin': return spinCells(p, frame)
     case 'shimmer': return shimmerCells(draw.text, p, frame)
     case 'dot': return dotCells(p, frame, draw.color)

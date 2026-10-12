@@ -6,6 +6,7 @@
                               pace line plus its points (0 by default), never in the last 12 h before the weekly
                               reset; POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
+    usage.py --series         the week hour by hour, for the dev board's chart in Ghostty (JSON, series() below)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
                               window, and when each resets (ISO); later runs estimate both, and the daily pace
 
@@ -282,8 +283,40 @@ def week_now(now):
     return sum(r[1] for r in rows if r[0] >= since) / cal["week_per_pct"], week_reset
 
 
+def series(now):
+    """The week hour by hour, for the dev board's chart in Ghostty (specs/board-ghostty.md): {"points": [[x, y], ...]
+    with x in % of the week's time from its start (Monday to Monday) and y in % of the week used, an hour apart from
+    where the pace line starts and the last one now, ending at the % the board shows; "from": where the pace line
+    starts (a refill, else 0); "opens": where the week's last 12 h start; "days": each day's name from the start}.
+    None with no numbers."""
+    week = week_now(now)
+    if not week:
+        return None
+    used, week_reset = week
+    start, begin = week_reset - timedelta(days=7), line_start(week_reset, now)
+    span = (week_reset - start).total_seconds()
+    def x(at):
+        return round((at - start).total_seconds() / span * 100, 2)
+    rows = load_all(now - timedelta(days=7))          # as the plain run each minute, so the cache keeps the same files
+    rows = sorted((r[0], r[1]) for r in rows if begin <= r[0] <= now)
+    total = sum(u for _, u in rows)
+    scale = used / total if total else 0              # the replies' units in % of the week as the board shows it
+    points, spent, i, at = [], 0.0, 0, begin
+    while at < now:
+        while i < len(rows) and rows[i][0] <= at:
+            spent, i = spent + rows[i][1], i + 1
+        points.append([x(at), round(spent * scale, 2)])
+        at += timedelta(hours=1)
+    points.append([x(now), round(used, 2)])
+    return {"points": points, "from": x(begin), "opens": x(week_reset - timedelta(hours=FREE_HOURS)),
+            "days": [f"{(start + timedelta(days=d)).astimezone():%a}" for d in range(7)]}
+
+
 def main(argv):
     now = datetime.now(timezone.utc)
+    if argv[:1] == ["--series"]:
+        print(json.dumps(series(now) or {}))
+        return
     if argv[:1] == ["--calibrate"]:                      # --calibrate WEEK% WINDOW% WEEK_RESET WINDOW_RESET (ISO)
         week_pct, window_pct, week_reset, window_reset = float(argv[1]), float(argv[2]), parse(argv[3]), parse(argv[4])
         rows = load_all(now - timedelta(days=8))

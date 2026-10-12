@@ -14,6 +14,9 @@ export const weekTone = (u: Usage) => {
   return ahead > u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
 }
 
+// The cell `i` where a fill of `used` cells ends in a half cell: a quarter of it or more is used
+export const endsHalf = (used: number, i: number) => i === Math.floor(used) && used - i >= 0.25
+
 export function usageShape(u: Usage, columns: number): UsageCell[] {
   const used = (u.week / 100) * columns
   const full = Math.floor(used)
@@ -22,7 +25,7 @@ export function usageShape(u: Usage, columns: number): UsageCell[] {
   const roles: UsageCell[] = []
   for (let i = 0; i < columns; i++) {
     if (i < full) roles.push({ role: 'used', i, full })
-    else if ((i === full && used - full >= 0.25) || (i === 0 && u.week > 0)) roles.push({ role: 'tip' })
+    else if (endsHalf(used, i) || (i === 0 && u.week > 0)) roles.push({ role: 'tip' })
     else roles.push({ role: 'track' })
   }
   if (u.calendar != null) {

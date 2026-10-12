@@ -19,7 +19,7 @@ async function tick($: EngineInterface) {
   for (const m of look.moving) {
     if (m.draw.kind === 'dot' && look.frame % 4) continue           // a busy dot changes twice a second
     try {
-      await $.ui.blit({ requestId: PANE, key: m.key, columns: m.columns, rows: 1, cells: encode(drawCells(m.draw, m.columns, palette, look.frame)) })
+      await $.ui.blit({ requestId: PANE, key: m.key, columns: m.columns, rows: 1, cells: encode(drawCells(m.draw, m.columns, palette, look.frame, look.pictures)) })
     } catch (err) {
       look.moving = look.moving.filter((x) => x.key !== m.key)      // not mounted any more: the next drawing says again
     }

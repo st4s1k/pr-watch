@@ -40,6 +40,7 @@ export type Options = {
   peek?: boolean                                    // leave the time of the last look as it was
   since?: string                                    // released since then (ISO), else today's (the board: since the last look)
   all?: boolean                                     // released in the last 12 h
+  series?: boolean                                  // the week hour by hour, for the chart where the terminal draws one
   given?: { log?: string; work?: string; testsJob?: string; gate?: string }   // other files, for a check of a state
 }
 
@@ -110,7 +111,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
       stopped: running || restarting ? null : await stopped(io, items) },
     failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
-    usage: await usage(io, f), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
+    usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
   }
   data.runner.stopping = running && (await exists(io, f.stop)) && !restarting
   const bugs: Bugs & { releasing?: unknown } = await bugRunner(io, bugLines, table, tree, people.own, items)

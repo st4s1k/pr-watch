@@ -35,16 +35,19 @@ type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; m
   suite?: string | null // the release's suite log as written (null: its commit known, its log gone; unset: no commit)
   world?: { files: Record<string, string>; runs?: (argv: string[]) => string }   // no read given: the reader reads these
   version?: string      // plugin.json's version on disk (no fs.read answered without it or sessions)
+  term?: string         // TERM_PROGRAM: the terminal the session runs in (unset: one that draws no pictures)
   sessions?: SessionRecord[]; gone?: number[] }   // the records in ~/.claude/sessions; the pids whose process ended
 export type Calls = {
   runs: string[][]; reads: number; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
+  painted: Record<string, string>   // the cells each key was last repainted with
   writes: [string, string][]; opened: Record<string, unknown>[]; renamed: string[]
 }
 type Answers = BoardData[] | ((calls: Calls) => BoardData)
 
 // The stubs every test needs; `answers` is what the reader gives, read after read (the last one repeats)
 export function stubs(on: On, answers: Answers, opts: Options = {}) {
-  const calls: Calls = { runs: [], reads: 0, status: [], registered: [], toasts: [], asked: [], blits: [], writes: [], opened: [], renamed: [] }
+  const calls: Calls = { runs: [], reads: 0, status: [], registered: [], toasts: [], asked: [], blits: [], painted: {}, writes: [], opened: [],
+    renamed: [] }
   const ok = (stdout: string, exitCode = 0, stderr = '') =>
     ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
   on('fs.write', ($, e) => {
@@ -76,7 +79,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     return { text: '' }
   })
   const clock = mock.clock(on)
-  mock.env(on, opts.world ? { HOME } : { HOME, DEVBOARD_READ: READ })
+  mock.env(on, { ...(opts.world ? { HOME } : { HOME, DEVBOARD_READ: READ }), ...(opts.term ? { TERM_PROGRAM: opts.term } : {}) })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', ($, e) => {
     calls.registered.push(e.name)
@@ -107,6 +110,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
   })
   on('ui.blit', ($, e) => {
     calls.blits.push(e.key)
+    if ('cells' in e) calls.painted[e.key] = String(e.cells)
     return { value: {} } as never
   })
   on('ui.log', () => ({ value: undefined }))
@@ -181,7 +185,7 @@ const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, t
   end: () => {}, scroll: () => {}, rows: () => {}, suiteLog: () => {}, setting: () => {} }
 
 export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
-  & { picks?: Partial<Picks>; open?: string }
+  & { picks?: Partial<Picks>; open?: string; pictures?: boolean }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null }   // `list`: the open dropdown's, as its face drew it
 
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
@@ -193,7 +197,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     models: ui.models || [], updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: () => {}, list: null }
-  const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns }, () =>
+  const tree = drawWith({ el: TABLE, terminal: true, pictures: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns }, () =>
     <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)
   return { tree: asNode(tree), moving, list: dropdowns.list }
 }

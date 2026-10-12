@@ -41,6 +41,7 @@ export const look = {
   frame: 0,
   moving: [] as Moving[],
   pulsing: false,                     // an In flight card's border pulses: tick draws the pane again
+  pictures: false,                    // the terminal draws block bars and pictures (terminal.ts: Ghostty)
   models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
 }
 

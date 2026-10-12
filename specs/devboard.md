@@ -18,7 +18,8 @@ Text, Button), so both draw it. Rejected: a stdlib HTTP server with its own page
 a second app to keep. Rejected again (2026-10-05) after a web mockup (`restyle-devboard-reference.png`) and a test in
 IntelliJ's built-in preview: the maintainer, "now I want the devboard to be terminal only, do the best you can". The
 pane takes that mockup's look as far as the terminal allows: round-bordered cards, tinted banners, columns when wide,
-true-colour Raster bars with a moving light while a step runs.
+true-colour Raster bars with a moving light while a step runs. In Ghostty the bars are block glyphs and the week a
+chart (specs/board-ghostty.md, 2026-10-12); every other terminal keeps the box-drawing bars.
 
 - **One reader, in the board** (2026-10-07; specs/plugin-architecture.md, the long run: "its readers (board/*.py)
   move into it, so the board reads the runner's state typed and without a Python process every 5 s"):

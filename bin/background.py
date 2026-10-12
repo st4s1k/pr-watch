@@ -93,9 +93,8 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     now starts while it is Only when you ask (you asked for it), whichever rule or switch says it. The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
             --name "review <repo> #<pr>" --permission-mode dontAsk [--model, --effort: its kind's, bin/reviews/models.py]
-            --allowedTools <the fixed list: gh, git,
-            reading files, the skill, pr-watch's scripts, the skills' helpers, writing only in tickets_dir and the
-            session's own folder, rm only there>
+            --allowedTools <the fixed list: gh, git, reading files, the skill, pr-watch's scripts, the skills' helpers,
+            writing only in tickets_dir and the session's own folder, rm only there>
     (dontAsk: what is not on the list is refused, nothing waits for a person; so is a compound command, and the
     prompt says to run one plain command per call) --settings <one PreToolUse hook, `background.py why`: a Bash
     call whose description has no " — to <why>" is refused with what to add; pr-watch's own scripts and the skills'
@@ -107,7 +106,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     session closes. Before each start `git fetch origin` there, so the pass compares with today's main; the first
     clone and the fetch run outside the lock, so a release or a Stop does not wait for them. A Claude Code that is
     not logged in, or does not answer its login check in time (bin/health/login.py), is "not started", not left at its
-    login screen.
+    login screen. The session's prompt goes through a file, never on tmux's command line: bin/firstprompt.py.
     A PR that could not start stays queued and is tried again at the next cycle; each reason is said once
     (failing.json). A folder, clone or fetch that fails holds back only that repo's PRs: another repo's PR starts;
     a start that fails for every PR (not logged in, tmux) waits for the next cycle. One start at a time (start.lock):
@@ -154,6 +153,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
 from filelock import locked  # noqa: E402
+import firstprompt  # noqa: E402
 import fullreview  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
@@ -718,7 +718,7 @@ def start(config, repo, entry, where, now, session=None):
         config, repo["name"], spelled, here, number) if private \
         else reviewtools.allowed_tools(config, own, here, spelled)
     done = tmux("new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, pane_path(claude)),
-                claude, prompt, "--session-id", session,
+                *firstprompt.command(config, session, claude, prompt), "--session-id", session,
                 "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
                 "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
                 "--allowedTools", *tools,
@@ -1570,8 +1570,8 @@ def reopen(config, repo_name, number, now=None, first=None):
         tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled)
         done = tmux("new-session", "-d", "-s", name, "-c", record["where"], *sessionenv.pairs(name, pane_path(claude)),
-                    claude, *([first] if first else []), "--resume", record["session"], "--permission-mode", "dontAsk",
-                    "--settings", reviews.hook_settings(here), *flags, "--allowedTools", *tools,
+                    *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
+                    "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags, "--allowedTools", *tools,
                     *(selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))

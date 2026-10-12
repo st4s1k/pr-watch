@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import devhands  # noqa: E402
+import firstprompt  # noqa: E402
 import prwatch  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
@@ -59,9 +60,11 @@ def open_session(config, key, repo_name, name, prompt):
         background.kill(window)
     session = str(uuid.uuid4())
     done = background.tmux("new-session", "-d", "-s", window, "-c", where, "-e", f"PATH={background.pane_path(claude)}",
-                           claude, prompt, "--session-id", session, "--name", name,
+                           *firstprompt.command(config, session, claude, prompt), "--session-id", session,
+                           "--name", name,
                            ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
     if done.returncode != 0:
+        firstprompt.drop(config, session)
         said = done.stderr or done.stdout or f"exit {done.returncode}"
         raise devhands.Refused("tmux: " + prwatch.one_line(said, 160))
     time.sleep(STARTUP)

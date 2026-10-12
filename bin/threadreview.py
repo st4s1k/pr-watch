@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import background  # noqa: E402
 import devtell  # noqa: E402
+import firstprompt  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
 import paneinput  # noqa: E402
@@ -164,7 +165,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     here = jobfiles.link(config, session)
     done = background.tmux(
         "new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, background.pane_path(claude)),
-        claude, prompt, "--session-id", session,
+        *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
         "--settings", reviews.hook_settings(here), *flags,
         "--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),

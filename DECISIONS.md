@@ -668,6 +668,14 @@ shipped is in `CHANGELOG.md`.
   for another story (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once
   the PR's story is known; a pick of one made before goes at the next send. A key nothing knows ("API-12") or an
   epic's names no story.
+  The first message to a session about a PR says, under its first line, why the PR is its own (bin/devintro.py):
+  "#199 is ABC-121, part of ABC-120 (UPL-018), the story you are on: you were given it on its card" ("you claimed
+  it", "PR Watch picked you as the first session on it"; a PR with no key: "names no ticket, so it is a story of its
+  own"). When its checkout is not on the PR's branch, one more line: "Your checkout is on <its branch>: fix this PR in
+  a worktree of <the PR's branch> and leave your checkout as it is" (a folder of another repo: "Your folder is not a
+  checkout of <repo>: …"). A later message to a session a message reached says neither (the hook, for a session with
+  no messaging, says them again with each new review's findings); PR Watch's own session gets neither, its first line
+  names its worktree.
   Auto-fix names the session it starts with the label. The card's row: "API-12 is on it" (claimed by it, or given on
   a card, and its last message reached it: "Claimed #199 at 14:52" in its hover; one that did not reach it says
   "API-12 · claimed #199 at 14:52 · not delivered"; "API-12 · picked by PR Watch" while PR Watch only proposes), the
@@ -694,6 +702,9 @@ shipped is in `CHANGELOG.md`.
   another session… and the Stop telling link.
   Named for another story: a PR's findings went to the session named with another story's label, the first on
   its branch; the maintainer (2026-10-07): "isn't this <its own label>?", then "ok" to the fix.
+  Why the PR is its own: a session of the maintainer's on a story, its checkout on another subtask's branch with work
+  in it, was told a PR of that story by its number and branch alone, and said "not mine"; the maintainer
+  (2026-10-12) asked it "isn't it <the story's label>?", then "yes queue it" to these two lines.
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
   process of the session id (bin/messenger.py), never to a name ListAgents may not show; PR Watch never writes to

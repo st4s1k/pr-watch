@@ -1,0 +1,102 @@
+// The queues' fade: down the three queues, taken in turn, the items the 5-hour window will not reach under a dim line,
+// those the week will not reach under a second, fainter; with the gate on the week's line is where builds pause; no
+// line when everything fits.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import { cuts, faintAt, limits, need } from '../hooks/forecast.ts'
+import { lengths, queueCuts } from '../hooks/lists.ts'
+import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
+import { LONG, RUNNING } from './fixtures.ts'
+import { board, findAll, must, said } from './kit.tsx'
+
+const item = (title: string, cost: number, more: Partial<QueueItem> = {}): QueueItem =>
+  ({ n: 1, title, size: 'S', kind: 'bug', building: false, cost, ...more })
+// 1 M units = 1 % of the window and 0.1 % of the week; the gate off unless asked
+const usage = (window: number, week: number, more: Partial<Usage> = {}): Usage => ({ window, window_resets: '03:50', week,
+  week_resets: 'Mon 12 08:00', calendar: 50, pace: '', gate_points: 0, gate_on: false, window_unit: 1, week_unit: 10, ...more })
+const none = { queue: [], bugs: [], tools: [] }
+
+test("an item's need: its cost; the one being built its cost less what it spent, at least a quarter of it", () => {
+  expect(need(item('a', 4))).toBe(4)
+  expect(need(item('a', 4, { building: true, spent: 1 }))).toBe(3)
+  expect(need(item('a', 4, { building: true, spent: 9 }))).toBe(1)          // past its cost: a quarter more
+  expect(need(item('a', 0))).toBe(0)
+  expect(need(item('a', 2, { parts: { total: 5, shipped: 1 } }))).toBe(8)            // in parts: once for each part left
+  expect(need(item('a', 4, { building: true, spent: 1, parts: { total: 3, shipped: 0 } }))).toBe(11)
+})
+
+test('the three runners take their items in turn: the window line falls on the first item each one does not reach', () => {
+  const lists = { queue: [item('A', 1), item('B', 1), item('C', 1)], bugs: [item('X', 1)], tools: [item('T', 1), item('U', 1)] }
+  const found = cuts(lists, usage(96.5, 0))                                  // 3.5 left: A, X, T fit; B, U, C do not
+  expect(found.queue).toEqual([{ at: 1, words: 'window resets 03:50 · ≈ 4 % left', faint: 'window' }])
+  expect(found.bugs).toEqual([])                                             // X fits
+  expect(found.tools.map((c) => c.at)).toEqual([1])
+  const building = { ...lists, queue: [item('A', 4, { building: true, spent: 3 }), item('B', 1), item('C', 1)] }
+  expect(cuts(building, usage(96.5, 0)).queue.map((c) => c.at)).toEqual([1])   // A still needs 1
+})
+
+test('both lines: the window first, dim; the week later, fainter; the window left out when the week comes first', () => {
+  const lists = { ...none, queue: [1, 2, 3, 4, 5, 6].map((n) => item('I' + n, 2)) }
+  const both = cuts(lists, usage(95, 99))                                     // 5 left of the window, 10 of the week
+  expect(both.queue).toEqual([{ at: 2, words: 'window resets 03:50 · ≈ 5 % left', faint: 'window' },
+    { at: 5, words: 'the week runs out here · resets Mon 08:00', faint: 'week' }])
+  expect([0, 2, 4, 5].map((at) => faintAt(both.queue, at))).toEqual([null, 'window', 'window', 'week'])
+  expect(cuts(lists, usage(95, 99.7)).queue).toEqual([{ at: 1, words: 'the week runs out here · resets Mon 08:00', faint: 'week' }])
+})
+
+test('no line when everything fits, when no cost is known, or with no calibration', () => {
+  const lists = { ...none, bugs: [item('a', 2), item('b', 2)] }
+  expect(cuts(lists, usage(10, 10))).toEqual(none)
+  expect(cuts({ ...none, bugs: [item('a', 0)] }, usage(100, 100))).toEqual(none)
+  expect(cuts(lists, { ...usage(99, 99), window_unit: undefined, week_unit: undefined })).toEqual(none)
+  expect(cuts(lists, null)).toEqual(none)
+})
+
+test('no window open says "the window runs out here"; a stopped runner takes no turn, its list no line', () => {
+  const lists = { ...none, queue: [item('a', 2), item('b', 2)] }
+  expect(cuts(lists, usage(99, 0, { window_resets: 'none open' })).queue[0]!.words).toBe('the window runs out here · ≈ 1 % left')
+  const d = (bugsRunning: boolean) => ({ runner: { running: true }, usage: usage(96, 0),
+    queue: { next: [item('a', 2), item('b', 2)] }, bugs: { runner: { running: bugsRunning, state: 'x' }, queue: { next: [item('x', 2)] } } }) as unknown as BoardData
+  expect(queueCuts(d(true)).queue.map((c) => c.at)).toEqual([1])            // a and x fit in 4; b does not
+  expect(queueCuts(d(false))).toEqual({ ...none, queue: [] })               // without the bug runner, a and b fit
+})
+
+test("with the gate on, the week's line is where builds pause, not the week's end; in its last 12 h the end again", () => {
+  const gate = usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' })   // pauses at 42 %: 20 left
+  expect(limits(gate)[1]).toEqual({ left: 20, faint: 'week', gate: true,
+    words: "builds pause here for the week's pace · no pause from Sun 20:00" })
+  const lists = { ...none, queue: [item('a', 15), item('b', 15), item('c', 15)] }
+  expect(cuts(lists, { ...gate, window_unit: undefined }).queue).toEqual([{ at: 2, faint: 'week',   // b starts under it: it runs
+    words: "builds pause here for the week's pace · no pause from Sun 20:00" }])
+  const waits = { ...gate, week: 45, window_unit: undefined }                 // past the pause: builds wait now
+  const running = { ...none, queue: [item('A', 5, { building: true }), item('B', 5)], bugs: [item('X', 5)] }
+  expect([cuts(running, waits).queue[0]!.at, cuts(running, waits).bugs[0]!.at]).toEqual([1, 0])   // the build in flight goes on
+  expect(cuts(lists, { ...gate, window_unit: undefined, gate_free: true }).queue).toEqual([])
+  expect(cuts(lists, { ...gate, window_unit: undefined, gate_on: false }).queue).toEqual([])
+})
+
+// The build Queue of LONG (10 items, S · bug), each costing 2, the window with 5 % left and the week with 1 %
+const FADED: BoardData = { ...LONG, usage: usage(95, 99),
+  queue: { ...LONG.queue!, next: LONG.queue!.next.map((i) => ({ ...i, cost: 2 })) } }
+
+test('the Queue card draws both lines as rows, the items under the window dim, under the week dim grey; never amber', () => {
+  const look = (row: ReturnType<typeof must>, words: RegExp) =>
+    findAll(row, 'Text').filter((t) => words.test(said(t))).map((t) => [t.props?.dimColor, t.props?.color])
+  for (const cols of [60, 140]) {
+    const tree = board(FADED, cols, { tops: { queue: 0 } })
+    expect(said(must(tree, 'queue2'))).toMatch(/^── window resets 03:50 · ≈ 5 % left ─+$/)
+    expect(said(must(tree, 'queue3'))).toMatch(/^ 3  Item 3 +S · bug *$/)
+    expect(look(must(tree, 'queue0'), /Item 1/)).toEqual([[undefined, undefined]])
+    expect(look(must(tree, 'queue3'), /Item 3|S · bug/)).toEqual([[true, undefined], [true, undefined]])
+    const week = board(FADED, cols, { tops: { queue: 6 } })
+    expect(said(must(week, 'queue0'))).toMatch(/^── the week runs out here · resets Mon 08:00 ─+$/)
+    expect(look(must(week, 'queue1'), /Item 6|S · bug/)).toEqual([[true, 'inactive'], [true, 'inactive']])
+  }
+  const paced = { ...FADED, usage: usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' }),
+    queue: { ...FADED.queue!, next: FADED.queue!.next.map((i) => ({ ...i, cost: 15 })) } }   // 20 M units to the pause
+  expect(said(must(board(paced, 140, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here for the week's pace · no pause from Sun 20:00 ─+$/)
+  expect(said(must(board(paced, 60, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here for the week's pace ─+$/)   // narrow: its last part goes
+  expect(lengths(FADED).queue.n).toBe(12)                                    // the two lines scroll with the items
+  expect(lengths(RUNNING).queue.n).toBe(RUNNING.queue!.next.length)
+  expect(lengths({ ...FADED, runner: { ...FADED.runner, running: false } }).queue.n).toBe(10)   // stopped: no line
+})

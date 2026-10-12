@@ -2,7 +2,7 @@
 // where the last read stopped (it grows while its session runs), a log written anew read from its start.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { cost, costsOf, units, type Costs } from '../hooks/reader/cost.ts'
+import { cost, costsOf, units, unitsOf, type Costs } from '../hooks/reader/cost.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { fakeIo, HOME, STATE } from './world.ts'
 
@@ -48,6 +48,19 @@ test('one line past what one read takes (4 MiB) is gone past, not read again at 
   expect(await cost(io, '4242', costs)).toBe(0)
   expect(costs.store[LOG]!.at).toBe(40)
   expect(await cost(io, '4242', costs)).toBe(0.5)                          // the rest of that line, then the reply
+})
+
+test("a whole log's units, read a part at a time; a read that stops short gives none", async () => {
+  const text = reply('a', 100000) + reply('b', 100000) + reply('c', 200000)
+  const part = reply('a', 1).length + 10                                    // a part holds one line and a piece of the next
+  const io = fakeIo({ files: { [LOG]: text }, runs: (argv) => (argv[0] === '/usr/bin/tail' ? text.slice(Number(argv[2]!.slice(1)) - 1) : '') })
+  const parts = { ...io, run: async (argv: string[]) => {
+    const all = await io.run(argv)
+    return all.out.length > part ? { ...all, out: all.out.slice(0, part), cut: true } : all
+  } }
+  expect(await unitsOf(parts, LOG)).toBe(2000000)
+  expect(io.ran.filter((a) => a[0] === '/usr/bin/tail').length).toBe(3)
+  expect(await unitsOf(fakeIo({ files: { [LOG]: text } }), LOG)).toBeNull()   // the tail gave nothing
 })
 
 test('the places are written whole when they changed: a temp file moved over the old one', async () => {

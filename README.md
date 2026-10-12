@@ -73,7 +73,12 @@ Layout:
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
   commits that name a part; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
   8, 10 or all, 4 at first; ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
-  $.state, `hooks/listsio.ts`), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
+  $.state, `hooks/listsio.ts`; each queue, the tools' too, dims the items the 5-hour window will not reach under a
+  line "── window resets 03:50 · ≈ 6 % left ──" and fades those the week will not reach under "── the week runs out
+  here · resets Mon 08:00 ──", with the gate on "── builds pause here for the week's pace ──"; each item expected to
+  cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
+  stopped or off takes none):
+  `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
   left column, never fewer than 3: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
   flaky tests, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first

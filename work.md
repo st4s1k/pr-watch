@@ -75,6 +75,18 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
+5. **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S · feature)*
+   The maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner". Two items went live that hour
+   (8a170fe, fe251d2), but the Dev tools card (devboard/hooks/components/ToolsFold.tsx) shows only what builds, what
+   parked and what waits; PR Watch's lanes have "Last release v1.154.2 · 13:25" and the released list. Expected: under
+   the tools' In flight, "Last done <its title> · 14:05", like the build lane's "Last release"; the tools list gets a
+   Done view, as the queue's lists get theirs (lists.ts), with today's done items newest first, each with its time and
+   its commit. Read from tools main's own "work.md: <title> done (<sha>)" commits (their time is when it went live), so
+   a hand-merged item counts too.
+   Tests: the line from fixed commits; the Done view's order and its times; nothing done today gives no line and an
+   empty view that says so.
+   Confirmed: the maintainer, 2026-10-12: "yes" (to: a "Last done" line, a Done view of today's items).
+
 
 ## Waiting for the maintainer
 

@@ -650,3 +650,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   top line's Pause, or just one when you press Pause on its own In flight card. Before, it said "running" or "building"
   while the runner was paused. A runner that stopped or is not running still says so. The usage gate's pause and the
   no-network pause read as they did before. The board reloads by itself.
+- **The dev board's short Usage line says "1 % behind", not "on pace · 1 % behind".** *(S · bug)* 18abd9f: by hand,
+  between two tools builds (the maintainer, 2026-10-12: "yes, do it by hand after the build merges"). The calm line
+  and the card share one pace: "N % ahead", "on pace" or "N % behind". No version bump, so the build in flight does
+  not clash; the board reloads by itself.

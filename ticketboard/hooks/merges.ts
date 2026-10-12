@@ -31,7 +31,7 @@ export function registerMerges(on: On) {
     let seen: Data | null = null
     let open = new Set<string>()
     $.clock.every(TICK_MS, async () => {
-      if (board.data === seen) return
+      if (board.data === seen || board.away) return     // away: a session that only looks at the story is not told
       seen = board.data
       const found = merges(open, seen)
       open = found.open

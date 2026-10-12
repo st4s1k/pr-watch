@@ -89,8 +89,11 @@ and Jira cache in the temp folder).
   ("16 closed terminals hidden: the terminal app keeps them until it quits"); no button clears them.
 - A PR of the story that the board saw open and then sees merged is told to the session's Claude, once, as the
   plugin's message: `PR #353 in acme-platform (ABC-101: …) is merged into main. ABC-103 waited for it.`
-- Runs only in interactive sessions whose folder has a branch with a ticket that has a story folder; anywhere else it
-  does nothing (no command, no timers).
+- Runs only in interactive sessions in a git repo; anywhere else it does nothing (no command, no timers). All of the
+  above is in a service repo, one whose name has a folder under the tickets folder. In any other repo (the
+  architecture repo, say) `/ticketboard KEY` shows the story, read from the repo beside it that the story folder's
+  first folder names (`tickets/acme-orders/…`); with no key it says to give one (0.32.0). There the board only
+  shows: no tool, no Stories view, no start question, no /rename, no merge notice, no planning step marked.
 - Plugin folder `ticketboard/` (`ticketboard/tests/fixture/` holds a story folder as a fixture, made-up names).
 - Built with the `create-mod` skill, in its TypeScript shape (0.16.0); how to work on it is in CLAUDE.md.
 

@@ -361,3 +361,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   bueno"). 0.31.0 already hides them by itself, so no button: the board cannot end them either, only the terminal
   app that holds them can. One dim line at the card's end says how many and why, so a shorter list is not a mystery.
   Counted as the card's own sessions are (not headless, not PR Watch's, not this one). Checked on the real card: 17.
+- **0.32.0 /ticketboard KEY works outside a service repo** (the maintainer, 2026-10-12, in acme-architecture:
+  "Unknown command: /ticketboard"; offered a one-line why, a story by key, or no change, chose the story by key). The
+  mod added nothing in a repo whose name has no folder under the tickets folder. Now it adds `/ticketboard` in any git
+  repo. There `/ticketboard KEY` finds the story folder, takes the service from its first folder
+  (`tickets/acme-orders/…`) and reads the story from that repo beside this one, as that repo's own session
+  would: its branches, PRs and CI, and its checked-out branch ("acme-orders on main" on the story card). With
+  no key it says to give one; a key with no story folder says so and the story shown stays; the pick is kept, as in a
+  service repo. The board only shows the story there: no open tool (the skill's, for service repos), no Stories
+  view (no branch to follow, and nothing to start in the wrong repo), no start question, no /rename (the session keeps
+  its own name), no merge notice and no planning step marked (both are for the session doing the work). Checked in
+  tmux in acme-architecture: no key, API-4429 (orders), a wrong key, API-4766 (trading). ticket-workflow's table
+  gains the row for the story folder's first folder.

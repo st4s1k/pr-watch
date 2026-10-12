@@ -28,6 +28,8 @@ const NEXT_STEP: Record<string, string> = { Read: 'Read the ticket with the jira
 export async function build(facts: Facts, ask: Ask): Promise<Data> {
   const at = await locate(facts, ask.cwd, ask.key, ask.tickets)
   if (!at.ok) {
+    // Outside a service repo, no stories to pick from: only who this session is, for the pick it keeps
+    if (at.away) return { ok: false, why: at.why, me: (await listSessions(facts, ask.state, new Set()))[1] }
     if (!at.root) return { ok: false, why: at.why }
     // No story to draw: the repo's stories still, to pick one from
     const [sessions, me] = await listSessions(facts, ask.state, new Set([at.service!]))
@@ -113,6 +115,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   const now = new Date(await facts.nowMs())
   const data: BoardData = {
     ok: true, now: ask.now || `${two(now.getHours())}:${two(now.getMinutes())}`, service, branch: head, pinned: at.pinned,
+    ...(at.away ? { away: true as const } : {}),
     repo: repoPart(service, (await facts.siblings(root)).map(basename)),
     story: { key: storyKey, code: work?.code || /^([A-Z][A-Z0-9]*-\d+):/.exec(sx.summary || '')?.[1] || '',
       title: work?.title || plain((sx.summary || '').replace(/^[A-Z]+-\d+:\s*/, '')), kind: work?.kind || (sx.type || '').toLowerCase(), folder,

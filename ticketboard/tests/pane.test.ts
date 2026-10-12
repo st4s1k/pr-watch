@@ -4,13 +4,11 @@ import { allRows, board, cardWidth } from '../hooks/lines.ts'
 import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, sees, settle, start, stubs } from './kit.ts'
 import { STORY, WORK } from './readkit.ts'
 
-test('it starts only in an interactive session in a service repo', async ($, on) => {
+test('it starts only in an interactive session (in a repo with no folder under the tickets folder: away.test.ts)', async ($, on) => {
   const { calls } = stubs(on)
   await start($, false)
   expect(calls.runs.length).toBe(0)                 // a non-interactive start never even looks
-  await start($, true, '/work/tools')               // a repo with no folder under the tickets folder
-  expect(calls.registered).toEqual([])
-  expect(calls.tools).toEqual([])
+  expect([calls.registered, calls.tools]).toEqual([[], []])
 })
 
 test('in a service repo it adds the command and the tool, and a status line', async ($, on) => {

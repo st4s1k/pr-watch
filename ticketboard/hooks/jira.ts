@@ -33,7 +33,7 @@ function refreshJira($: EngineInterface) {
 }
 
 export function registerJira(on: On) {
-  // Outermost (registered before register.tsx's own): its start runs inside next and says whether this is a service repo
+  // Outermost (registered before register.tsx's own): its start runs inside next and says whether the board runs here
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     const result = await next(e)
     if (!board.service) return result

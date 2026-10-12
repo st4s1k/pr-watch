@@ -239,6 +239,14 @@ within minutes. **Why:** 2026-10-06, QA answers on two stories: "should have bee
 message", then "[QA] reacted on some, don't change them ... if you have any changes add replies to her comment". Two
 claims had gone stale within minutes of posting (one ticket reassigned, one deployed).
 
+## 4b1. Link two tickets
+
+`POST /rest/api/3/issueLink` with `{"type":{"name":"Blocks"},"inwardIssue":{"key":"<BLOCKER>"},"outwardIssue":{"key":"<BLOCKED>"}}`
+gives "<BLOCKER> blocks <BLOCKED>". The names read backwards: the blocker goes in `inwardIssue`. Check with a GET of
+both issues' `issuelinks` after the POST; a reversed link is fixed with `DELETE /rest/api/3/issueLink/<id>` and a new
+POST. Web links to PRs go through `POST /rest/api/3/issue/<KEY>/remotelink` with `{"globalId":<url>,"object":{"url":<url>,"title":"<repo> #<n>"}}`.
+**Why:** 2026-10-12, a "blocked by" link went in with the keys in the intuitive slots and came out reversed.
+
 ## 4b2. Create a ticket (only when the user asks)
 
 `jira-create.py <site> <body.md> --project ABC --type Task --like <sibling> [--parent <epic>] [--relates K1,K2] [--dry-run]`.

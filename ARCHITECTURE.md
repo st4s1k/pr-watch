@@ -37,10 +37,10 @@ import that goes up, into a feature's insides, or round in a circle.
 | `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it; the awake clock (`PR_WATCH_AWAKE`) | `fakes.Clock` |
 | `commands.py` | another program's command (launchctl, ps, codesign …), `outside`: never raises for the program; 127 not there, 124 stopped | none yet: a test patches `commands.outside` (`prwatch.outside` for prwatch's callers) |
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`); a state file read, a broken one kept aside and said (`read_own`) | the kit's own state folder |
-| `runlocks.py` | what runs now, told by lock files in the state folder: a check (`CHECK`), an update (`UPDATE`) | a test's own state folder |
+| `runlocks.py` | what runs now, told by lock files in the state folder: a check (`CHECK`), an update (`UPDATE`); one this process holds (`ours`) | a test's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, a host out of reach, what a failure means; who gh posts as (`gh_login`, `login_problem`), a PR's address, a remote's host | `fakes.GitHub` |
-| `git.py` | git in PR Watch's own clones and the reference folders: `run` never raises, `must` raises in git's words; gh's login for an https origin; a PR's head fetched | none: a test runs git in a folder of its own |
+| `git.py` | git in PR Watch's own clones and the reference folders: `run` never raises, `must` raises in git's words; gh's login for an https origin; a PR's head fetched; PR Watch's clone of a repo made with git's own tidy-up off (`clone_folder`, `own_clone`, `auto_gc_off`), the tidy-up run when PR Watch says (`tidy`) | none: a test runs git in a folder of its own |
 | `jira.py` | where PR Watch's code reaches Jira (the jira-ticket skill's scripts still reach it themselves): your saved login (`saved`, `login`) and one REST call (`call`); `Refused` (401, 403) and `Failed` say what went wrong | `fakes.Jira` |
 | `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
 | `words.py` | words every part writes the same way: a place in a queue (`ordinal`: "1st", "2nd") | none: plain text |

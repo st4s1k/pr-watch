@@ -16,8 +16,8 @@ PR, and each open PR trial-merged into main so that only one in conflict gets a 
 - `localbranch.py`: your own checkout: what in it forbids a push, and your branch moved when it is safe.
 - `rangediff.py`: what git range-diff says about a rebase. `linemap.py`: where a line moved between two heads.
 - `samepatches.py`: whether a push to a PR of yours only rebased it (no patch changed).
-- `clone.py`: pr-watch's own clone of a repo, made the first time and fetched; the repo's default branch; the clone
-  holding given commits, fetched by their sha.
+- `clone.py`: pr-watch's own clone of a repo, made the first time (git's own tidy-up off) and fetched; the repo's
+  default branch; the clone holding given commits, fetched by their sha.
 - `conflicts.py`: the conflict check (`git merge-tree`, no Claude), decided as an event by the top's pass.
 - `conflictrecord.py`: the conflict check's record, your card's part of it, and its one comment on a PR.
 - `conflictsteps.py`, `conflicthunks.py`: the conflict pass's two steps, conflict-start and conflict-end.
@@ -61,6 +61,7 @@ It hooks no point: the top calls its api. Each name is typed. The functions that
 | `on(config)` | Auto-rebase on (`auto_rebase.on`), off unless turned on | `bin/minesteps.py`, `dashboard/server.py` |
 | `run_repo(host, config, repo, mine, review, busy, stop, forget)` | one repo's rebases at the watcher's check: the PRs built on one it pushed and one whose base PR merged too; its `actions.log` lines | `bin/minesteps.py` |
 | `busy(sessions, repo_name)` | the PR numbers of a repo a review pass runs on now | `bin/minesteps.py` |
+| `turn(config, wait)` | the turn of the rebases on this Mac, held while the block runs; None when one runs and `wait` is False | `bin/clonetidy.py` |
 | `press(host, config, request, sessions)` | Rebase now's answer: with `"ask"` what each PR would do or why not, else its run started | `dashboard/server.py` |
 | `run_now(host, config, keys, sessions, review)` | the run of a press, one PR after another, and the PRs built on each | `bin/rebasenow.py` |
 | `now_state(config)` | Rebase now's run for the page: `{"running", "summary"}` | `dashboard/server.py` |

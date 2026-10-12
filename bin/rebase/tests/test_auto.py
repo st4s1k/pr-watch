@@ -116,6 +116,15 @@ class Rebased(Base):
                                                                       "its record does not read"))
         self.assertNotEqual(self.remote_head(), self.head, "pushed")
 
+    def test_its_clone_made_before_never_tidies_itself(self):
+        """git's own tidy-up goes off in pr-watch's clone at its next use (core/git.py's auto_gc_off()): no fetch starts it
+        under a pass's history search (errors record d3d93ad04ec8)."""
+        self.commit({"other.txt": "x\n"}, "Other")
+        self.clone()
+        api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: None)
+        clone = os.path.join(self.kit.state_dir, "checkouts", "api")
+        self.assertEqual((git(clone, "config", "gc.auto"), git(clone, "config", "maintenance.auto")), ("0", "false"))
+
     def test_a_pr_whose_review_runs_waits_for_a_later_check(self):
         self.commit({"other.txt": "x\n"}, "Other")
         self.clone()

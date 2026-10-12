@@ -1328,8 +1328,10 @@ shipped is in `CHANGELOG.md`.
   Watch's own posts (core/reviewbody.py is_own(): triage notes, the failing checks' and conflicts' comments, a rebase's
   comment, a pass's verdict review, locks), a review pending or dismissed, and a short review text ("check comments",
   "LGTM"). A comment on no line alone is no reason to read a quiet PR again: a new comment moves its updated time; a
-  PR with a Post that may have landed is read at each check until a read settles it. The page grows by about 2 KB for
-  its words and its gallery state: tests/architecture.json's dashboard_bytes raised.
+  PR with a Post that may have landed is read at each check until a read settles it. Each PR's record keeps what its
+  read took (`shape`): one read in an older shape, or with none, is read once more, so a comment made before an
+  update never stays unseen (2026-10-13: "why does check not recognize new comments in the PR?"). The page grows by
+  about 2 KB for its words and its gallery state: tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knew only its
   private review's findings), then "and yes queue comment fixing" to these three lines: a teammate's open comment on
   your PR shows on its My PRs card as a finding; with Auto-fix on, a new comment is sent to the session on your branch,

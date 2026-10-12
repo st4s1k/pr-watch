@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A teammate's comment made before an update now shows on your PR's card
+
+- **Fixed** A teammate's comment in your PR's conversation, made before `v1.161.1`, now shows under From reviewers.
+  With Auto-fix on, your session is told about it.
+- **Fixed** Before, a PR read by an older version was read again only after it changed. Its comment then never showed.
+  Now each of your PRs is read once after the update.
+
 ## v1.167.2 · 2026-10-13
 
 ### My PRs' closed row says whose move it is

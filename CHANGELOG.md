@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the code's layers
+- **Fixed** Nothing changes for you, only how the code is laid out. `test_layers.Layers.test_the_code_keeps_the_layers`
+  failed since v1.145.0. `bin/ticketstart.py` read four inner files of My tickets, which the layers rule forbids. It
+  now asks My tickets' `api.py` for them.
+
 ## v1.161.6 · 2026-10-12
 
 ### Fixed a failing test of which config the app's copy reads

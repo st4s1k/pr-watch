@@ -54,6 +54,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
 | `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
 | `extra(state_dir, repo, folder, skill)` | at a start in `repo`: your instructions for it, every repo's then the repo's own, written to `<folder>/instructions.md` (a file and a text read fresh, a skill as checks only: `skill`'s steps hold over it); the sentence the first prompt adds, `""` with none. Raises `Gone` for a file, skill or text that is gone: no start (`extraprompt.py`) |
+| `folder(state_dir, key)` | the ticket's folder, `$WORK` of PR Watch's own session on it; `ValueError` for a key that is no Jira key (`work.py`) |
+| `start_record(state_dir, story)` | the story's start as kept: its `state` (`starting` once Start claimed it, `started`, `failed`, `ended`) and the ticket it works on, `key`; `{}` with none (`starts.py`) |
+| `settle_start(state_dir, story, was, value)` | the story's start set to `value` (None: none) while it is still `was`; `False` when it was given up or changed meanwhile (`starts.py`; `bin/ticketstart.py`) |
+| `session_of(state_dir, key)` | the start of PR Watch's own session on the ticket, its story's for a subtask, or None: Open terminal's (`starts.py`; `bin/ticketstart.py`) |
 | `opened(state_dir, key)` | the session Start in my session opened last on the ticket, `{session, name, tmux, where, repo, skill, at}`, or None: Open terminal's (`mysession.py`, `bin/ticketmine.py`) |
 | `checked(key)` | the key, or `ValueError` for one that is no Jira key |
 | `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`). Its branches are the last look's; Start looks again first (`branches.one()`), and Resume leaves out its own session's branch and PR |
@@ -64,7 +68,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
 | `Facts` | what My tickets' flow asks outside the plugin (`flow.Facts`) |
 | `RULES` | the rules of Settings › Tickets' two numbers, `tickets.build_max_points` and `tickets.at_once` (`flow.RULES`): `bin/setup.py` |
-| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `MINE`, `STEPS`, `PUSH` | its folder in the state folder, its source in the Errors panel, its seven addresses, the steps its own session on a ticket reports, the one before the push |
+| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `MINE`, `STEPS`, `PUSH`, `PLAN` | its folder in the state folder, its source in the Errors panel, its seven addresses, the steps its own session on a ticket reports, the one before the push, its session's plan in the ticket's folder (`plan.md`: a start then goes on from it) |
 
 ## The files it owns
 

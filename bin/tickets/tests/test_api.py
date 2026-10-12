@@ -9,14 +9,14 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import fakes  # noqa: E402
+from core import fakes, files  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, fields, search  # noqa: E402
-from tickets.tests.test_start import FakeActs  # noqa: E402
+from tickets import api, fields, read, search, starts  # noqa: E402
+from tickets.tests.test_start import SITE, FakeActs, row  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["answer", "ask", "before_push", "checked", "claim", "extra", "follow", "opened", "register", "routes", "step",
-         "taken", "unclaim", "work", "working_in"]
+GIVES = ["answer", "ask", "before_push", "checked", "claim", "extra", "folder", "follow", "opened", "register",
+         "routes", "session_of", "settle_start", "start_record", "step", "taken", "unclaim", "work", "working_in"]
 
 
 class Contract(unittest.TestCase):
@@ -65,6 +65,26 @@ class Routes(unittest.TestCase):
         status, got = self.table["POST", api.READ]({}, kit.state_dir)
         self.assertEqual((status, got["login"], got["note"], self.jira.calls, self.asked),
                          (200, False, "Connect Jira to see your tickets.", [], []))
+
+
+class Starts(unittest.TestCase):
+    """What a start of PR Watch's session takes from the plugin (bin/ticketstart.py), never its inner modules."""
+
+    def test_a_subtask_s_session_is_its_story_s_start_and_a_start_settles_only_as_it_was(self):
+        kit = Kit()
+        self.addCleanup(kit.close)
+        state, held = kit.state_dir, {"key": "ABC-11", "state": "starting", "repo": "api"}
+        rows = [row("ABC-1"), row("ABC-11", subtask=True)]
+        files.write_json(read.path(state), {"at": "x", "site": SITE, "rows": rows})
+        files.write_json(starts.path(state), {"ABC-1": held})
+        self.assertEqual((api.start_record(state, "ABC-1"), api.start_record(state, "ABC-2")), (held, {}))
+        self.assertEqual((api.session_of(state, "ABC-11"), api.session_of(state, "ABC-1")), (held, None),
+                         "the story's start works on its subtask ABC-11, not on the story")
+        self.assertFalse(api.settle_start(state, "ABC-1", dict(held, state="started"), None), "changed meanwhile")
+        self.assertTrue(api.settle_start(state, "ABC-1", held, dict(held, state="started")))
+        self.assertEqual(api.start_record(state, "ABC-1")["state"], "started")
+        self.assertEqual((api.folder(state, "ABC-11"), api.PLAN), (os.path.join(state, "tickets", "ABC-11"), "plan.md"))
+        self.assertRaises(ValueError, api.folder, state, "../x")
 
 
 if __name__ == "__main__":

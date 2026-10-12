@@ -26,6 +26,28 @@ def clone(host: Host, config: Dict[str, Any], repo: Dict[str, Any]) -> str:
     return where
 
 
+def fetched(where: str, *shas: str) -> bool:
+    """True when the clone has these commits, those it lacked fetched by their sha as refs.py fetches (one pushed
+    over since the clone's last fetch); False when origin no longer gives one."""
+    if not all(git.has(where, sha) for sha in shas):
+        try:
+            git.ask_origin(where, git.fetchable(where), *git.FETCH, *shas)
+        except RuntimeError:
+            return False
+    return all(git.has(where, sha) for sha in shas)
+
+
+def holding(host: Host, config: Dict[str, Any], repo: Dict[str, Any], *shas: str) -> str:
+    """The clone, fetched now, its login at hand (git.AUTH), when it has these commits (fetched()); "" when GitHub, the
+    fetch or git fails, or origin no longer gives one."""
+    try:
+        where = clone(host, config, repo)
+    except Exception:                                  # GitHub, the clone or the fetch failed: nothing to read
+        return ""
+    git.use(where, repo)
+    return where if fetched(where, *shas) else ""
+
+
 def prepare(host: Host, config: Dict[str, Any], repo: Dict[str, Any], base: str) -> Tuple[str, str]:
     """(the clone, fetched, its push credential at hand (git.AUTH); the sha of origin/<base> there)."""
     where = clone(host, config, repo)

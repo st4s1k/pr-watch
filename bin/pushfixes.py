@@ -183,9 +183,12 @@ def in_the_way(folder, head, local):
 
 def check_tree(record):
     """The checkout on the PR's branch, its change over the head reviewed the one the review read (committed or not:
-    the commit is your session's). Raises Held."""
+    the commit is your session's). Raises Held. The diff your session sent with its reply has no checkout pr-watch
+    knows: nothing to look at."""
     local, head, branch = record["local"], record["head"], record.get("branch") or ""
     folder = local.get("folder") or ""
+    if folder == localreview.SENT:
+        return
     if devsession.branch_of(folder) != branch:
         raise Held(f"{folder} is not on the PR's branch {branch} any more")
     if patch_of(folder, head) != local["patch"]:

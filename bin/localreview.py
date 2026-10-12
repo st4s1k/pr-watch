@@ -7,8 +7,12 @@ before you push them, so you push once. The maintainer: "fix locally until the r
   `git -C <that folder>` and nothing that writes (no optional locks: not even the index's stat cache). A folder with
   another branch checked out holds the work when its PR's branch moved off that head, not to an older copy (older()):
   its commits are read (`git diff <head> refs/heads/<branch>`). A folder whose branch moved comes before one still at
-  the head (work()); "no change" names each folder looked at and where its branch sits. It keeps the diff's patch id
-  (git patch-id --verbatim) in the private review's record (bin/selfreview.py): "local": {"head", "patch", "folder",
+  the head (work()); "no change" names each folder looked at and where its branch sits. A told folder that was removed
+  shows as "gone". When no folder holds work off that head (your session fixed it in a copy pr-watch does not know),
+  it reads the newest diff your session sent with a reply since the review (`reply … --diff`: sent()), and says so;
+  its "folder" is then SENT, and landed() reads the push in pr-watch's own clone when no folder has it. It keeps the
+  diff's patch id (git patch-id --verbatim) in the private review's record (bin/selfreview.py): "local": {"head",
+  "patch", "folder",
   "lines" (per file, the lines the work changed: [[first, last], …]), "at", "answered" (the findings the review
   marked, raised or gave a verdict since: note_answer())}. Only after a read may the review mark a finding "fixed
   locally" (bin/selfmark.py); done comes with the push.
@@ -33,6 +37,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import git as coregit  # noqa: E402
 import devsession  # noqa: E402
 import prwatch  # noqa: E402
 import pushseen  # noqa: E402
@@ -48,13 +53,15 @@ from thread import api as thread  # noqa: E402
 SUMMARY_OF = re.compile(r"At [0-9a-f]{7}, before the push: ")   # before_the_push()'s words
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
 READS = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
+SENT = "the diff sent with the reply"                  # the record's "folder" of work read from your session's reply
 DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/")
 #        the same for the work read and for the push, whatever your git config says of prefixes, colours or tools
 
 
 def git(folder, *args, stdin=None):
     """(return code, output) of one git read in `folder`: its output whole, or its error on one line."""
-    done = prwatch.outside(["git", "-C", folder, *args], timeout=60, input=stdin, env=dict(os.environ, **READS))
+    done = prwatch.outside(["git", "-C", folder, *args], timeout=60, input=stdin,
+                           env=dict(os.environ, **coregit.AUTH, **READS))   # pr-watch's clone fetches what it reads
     return done.returncode, done.stdout if done.returncode == 0 else prwatch.one_line(done.stderr or done.stdout, 200)
 
 
@@ -177,6 +184,8 @@ def look(config, folder, repo_name, review):
     files there) with the PR's branch checked out; that branch's commits (refs/heads/<branch>) when another branch is
     checked out and the PR's moved off the head reviewed; None for nothing to read, or a branch that is not your work
     (older())."""
+    if not os.path.isdir(folder):
+        return None, None, f"{folder} is gone"          # a worktree removed since your session sat there
     clones = dict(config, session_list=True)            # the origin check, whatever the hook's switch says
     repo, (code, top) = prwatch.session_repo(clones, folder), git(folder, "rev-parse", "--show-toplevel")
     if not repo or repo["name"] != repo_name or code:
@@ -215,23 +224,64 @@ def work(config, repo_name, number, review):
     return found, looked
 
 
-def read(config, repo_name, number):
-    """`localreview.py read`: (exit code, what the review reads) of your local work on the PR, against the head it
-    reviewed; keeps the work's patch id and changed lines in the record."""
-    review = selfreview.read(config, repo_name, number) or {}
-    if not review.get("head"):
-        return 1, f"{repo_name} #{number}: no private review to read the local work against"
-    where, looked = work(config, repo_name, number, review)
-    if not where:
-        return 1, f"{repo_name} #{number}: the local work was not read: " + ("; ".join(looked) or (
-            f"no folder is known for {repo_name}: set it in Settings → Repos & rules, or open the session there with "
-            "pr-watch's hook on"))
-    (folder, ref, diff), head, branch = where, review["head"], review.get("branch")
+def sent(config, repo_name, number, review):
+    """Your session's newest reply on the PR that came with a diff (`reply … --diff`) since the review came to its head
+    (its "reviewedAt", or a carry's "at" since: a diff pushed is in that head), None for none: the work read when no
+    folder holds it."""
+    since = max(str(review.get("reviewedAt") or ""), str((review.get("carried") or {}).get("at") or ""))
+    replies = [message for message in thread.of(config["state_dir"], repo_name, number).get("log") or []
+               if message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
+               and str(message.get("diff") or "").strip() and str(message.get("at") or "") >= since]
+    return replies[-1] if replies else None
+
+
+def in_folder(pr, folder, ref, head, branch):
+    """(the read's first lines, its diff's title, where the rest is when it is cut) of the work in `folder` (look()'s
+    `ref` there)."""
     files = ref == "HEAD"                                # the PR's branch checked out there: its files, staged or not
     status = git(folder, "status", "--short", "--branch")[1] if files else (
         f"{branch} is not checked out there: only its commits are read, not the files there")
     commits = git(folder, "log", "--oneline", f"{head}..{ref}")[1]
-    patch, lines = patch_id(folder, diff), changed_lines(diff)
+    untracked = [row[3:] for row in status.splitlines() if row.startswith("?? ")]
+    return ([f"{pr}: the local work in {folder} (branch {branch}) against {head[:7]}, the head reviewed. "
+             "Read only: nothing was written there.", "status:", status.rstrip(),
+             f"commits since {head[:7]}: " + (f"\n{commits.rstrip()}" if commits.strip() else "none")]
+            + ([f"not in the diff (untracked: a git add there brings them in): {', '.join(untracked)}"]
+               if untracked else []),
+            f"git diff {head[:7]}" + ("" if files else f" {ref}"),
+            "read the files themselves for the rest" if files else f"the rest is in the commits on {branch}")
+
+
+def from_reply(pr, message, head, branch, looked):
+    """(the read's first lines, its diff's title, where the rest is when it is cut) of the diff your session sent with
+    its reply (sent())."""
+    return ([f"{pr}: no folder holds the local work, so this is {SENT} by {message.get('who') or 'your session'} at "
+             f"{message.get('at')} (branch {branch}), against {head[:7]}, the head reviewed. Read only.",
+             "folders looked at: " + ("; ".join(looked) or "none known")],
+            f"{SENT} at {message.get('at')}", "the rest is not shown")
+
+
+def read(config, repo_name, number):
+    """`localreview.py read`: (exit code, what the review reads) of your local work on the PR, against the head it
+    reviewed: in a folder (work()), else in the diff your session sent with its reply (sent()); keeps the work's patch
+    id and changed lines in the record."""
+    review = selfreview.read(config, repo_name, number) or {}
+    if not review.get("head"):
+        return 1, f"{repo_name} #{number}: no private review to read the local work against"
+    where, looked = work(config, repo_name, number, review)
+    message = None if where and where[2].strip() else sent(config, repo_name, number, review)
+    if not where and not message:
+        return 1, f"{repo_name} #{number}: the local work was not read: " + ("; ".join(looked) or (
+            f"no folder is known for {repo_name}: set it in Settings → Repos & rules, or open the session there with "
+            "pr-watch's hook on"))
+    pr, head, branch = f"{repo_name} #{number}", review["head"], review.get("branch")
+    if message:              # read as git()'s text reads a push (a \r\n is \n), with the last newline say() took off
+        folder, diff = SENT, re.sub(r"\r\n?", "\n", message["diff"]) + "\n"
+        said, title, rest = from_reply(pr, message, head, branch, looked)
+    else:
+        folder, ref, diff = where
+        said, title, rest = in_folder(pr, folder, ref, head, branch)
+    patch, lines = patch_id(HERE if message else folder, diff), changed_lines(diff)
     path = selfreview.record_path(config, repo_name, number)
     with locked(path):
         kept = selfreview.read(config, repo_name, number) or {}
@@ -243,18 +293,12 @@ def read(config, repo_name, number):
         if before.get("answered") and (before.get("head"), before.get("patch")) == (head, patch):
             kept["local"]["answered"] = before["answered"]       # the same work read again: its answers hold
         prwatch.write_json(path, kept)
-    untracked = [row[3:] for row in status.splitlines() if row.startswith("?? ")]
     spans = "; ".join(f"{name} " + ", ".join(f"{a}-{b}" if b > a else str(a) for a, b in found)
                       for name, found in lines.items())
     return 0, "\n".join(
-        [f"{repo_name} #{number}: the local work in {folder} (branch {branch}) against {head[:7]}, the head reviewed. "
-         "Read only: nothing was written there.", "status:", status.rstrip(),
-         f"commits since {head[:7]}: " + (f"\n{commits.rstrip()}" if commits.strip() else "none")]
-        + ([f"not in the diff (untracked: a git add there brings them in): {', '.join(untracked)}"] if untracked else [])
-        + ([f"lines changed: {spans}", f"diff (git diff {head[:7]}" + ("" if files else f" {ref}") + "):",
-            diff[:SHOWN].rstrip()]
-           + ([f"… cut at {SHOWN} characters: read the files themselves for the rest" if files else
-               f"… cut at {SHOWN} characters: the rest is in the commits on {branch}"] if len(diff) > SHOWN else [])
+        said
+        + ([f"lines changed: {spans}", f"diff ({title}):", diff[:SHOWN].rstrip()]
+           + ([f"… cut at {SHOWN} characters: {rest}"] if len(diff) > SHOWN else [])
            + [f"kept: patch {patch[:12]}. A push of exactly this change needs no new review once each open finding "
               "has your answer from this read: mark each one it fixes \"fixed locally\", each one still open "
               "open --why; a new finding only on a line changed here."]
@@ -292,17 +336,33 @@ def add(config, repo_name, number, path, line, problem, fix=""):
     return True, f"{repo_name} #{number}: {key} added at {path}:{line} (in the local work, not pushed)"
 
 
-def landed(config, repo, number, head):
+def pushed_in(config, repo, number, local, head, fetch):
+    """The folder landed() reads the push of `head` in: the one the work was read in; for the diff sent with the reply,
+    the first of folders() that holds both heads, else pr-watch's own clone with both fetched (the push came from a
+    copy pr-watch does not know); "" when none does. None when only a fetch would tell and `fetch` is off."""
+    if local.get("folder") != SENT:
+        return local.get("folder") or ""
+    known = next((folder for folder in folders(config, repo["name"], number)
+                  if os.path.isdir(folder) and has(folder, local["head"]) and has(folder, head)), "")
+    if known or not fetch:
+        return known or None
+    return rebase.clone_holding(prwatch.HOST, config, repo, local["head"], head)
+
+
+def landed(config, repo, number, head, fetch=True):
     """A push of `head` to a PR of yours: True when its change over the head reviewed is the work the review read
     before the push (the same patch id) and the review answered each open finding after that read (unanswered()): the
     record moves to `head` with no new pass. A read counts for one push: any other push drops it and is reviewed as
-    always (a finding left unanswered: checked against the new code). git runs before the record's lock is taken."""
+    always (a finding left unanswered: checked against the new code). git runs before the record's lock is taken.
+    fetch off (the page's read: no GitHub call): a push only pr-watch's clone could fetch is left to a look that may."""
     record = selfreview.read(config, repo["name"], number) or {}
     old, local = str(record.get("head") or ""), record.get("local") or {}
     if not local or not old or head.startswith(old):
         return False                                      # the usual case: no git, no lock
-    folder, same, lines = local.get("folder") or "", False, {}
-    if current(record) and has(folder, head):
+    folder, same, lines = pushed_in(config, repo, number, local, head, fetch) if current(record) else "", False, {}
+    if folder is None:
+        return False                                      # the read kept: news() or a pass's start decides
+    if folder and has(folder, head):
         code, diff = git(folder, *DIFF, old, head)
         same = not code and patch_id(folder, diff) == local["patch"]
     waiting = unanswered(config, repo["name"], number, record) if same else []
@@ -342,10 +402,11 @@ def landed(config, repo, number, head):
     return carry
 
 
-def record_at(config, repo, number, head, record):
+def record_at(config, repo, number, head, record, fetch=False):
     """The PR's private review `record` as a reader sees it at `head` (the My PRs card, Review now): moved there first
-    when that push is the work its review read before it (landed())."""
-    if repo and (record or {}).get("local") and landed(config, repo, number, head):
+    when that push is the work its review read before it (landed(); fetch: a pass's start may fetch it into pr-watch's
+    clone, a reader such as the page never)."""
+    if repo and (record or {}).get("local") and landed(config, repo, number, head, fetch):
         return selfreview.read(config, repo["name"], number)
     return record
 

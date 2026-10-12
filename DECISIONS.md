@@ -882,9 +882,12 @@ shipped is in `CHANGELOG.md`.
   when its copy of the PR's branch moved off that head, on top of it or amended there (its reflog shows it sat at
   that head): its commits are read (`git diff <head> refs/heads/<branch>`). A copy behind that head, or an older copy
   that never sat there, is not the work, checked out or not. A folder whose branch moved comes before one still at the
-  head, and "no change" names each folder looked at and where its branch sits. One pr-watch command on the review's
-  list, not `git -C` rules: the list is fixed when the session starts, the folder may be told after. It keeps the
-  diff's patch id (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding
+  head, and "no change" names each folder looked at and where its branch sits. A told folder that was removed shows
+  as "gone". When no folder holds work off that head, it reads the newest diff your session sent with a reply
+  since the review (`reply … --diff`), and says so. Its push is compared in pr-watch's own clone when no folder
+  has it. One pr-watch command on the review's list, not `git -C` rules: the list is fixed when the session
+  starts, the folder may be told after. It keeps the diff's patch id (`git patch-id --verbatim`, the prefixes
+  fixed: spacing counts); only then may it mark a finding
   "fixed locally" (done comes with the push), and a new finding goes only on a line that work changed
   (`localreview.py add`). Nothing
   left open: the review says "ready to push", the card says "all agreed · ready to push" (amber: it needs your push; with Auto-push on, "all agreed · your
@@ -902,6 +905,8 @@ shipped is in `CHANGELOG.md`.
   carried over with no pass and f1 stayed open at its old line, and its summary said "same patch" of a changed one.
   2026-10-08: a session amended its fix on the PR's branch in its clone, then checked out another branch; the read
   skipped that clone, read PR Watch's own checkout at the head and said "no change".
+  2026-10-09: a session fixed a PR in a clone in its own scratchpad and sent the fix with `--diff`. The read found
+  no folder and marked nothing fixed locally. It named a removed worktree "not a clone".
 - **Send to my session on a My PRs finding tells the PR's ticket's session; a finding told has an owner and a
   clock.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
   by id, in the words of Copy as prompt, with the commands that answer them, go to the PR's ticket's session (the

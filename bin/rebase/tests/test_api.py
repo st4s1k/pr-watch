@@ -11,9 +11,9 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from rebase import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["busy", "conflict_card", "conflict_end", "conflict_of", "conflict_start", "default_branch", "holds_merges",
-         "line_map", "look_conflicts", "now_state", "on", "press", "range_diff", "result_card", "results", "run_now",
-         "run_repo", "same_patches", "waits_on"]
+GIVES = ["busy", "clone_holding", "conflict_card", "conflict_end", "conflict_of", "conflict_start", "default_branch",
+         "holds_merges", "line_map", "look_conflicts", "now_state", "on", "press", "range_diff", "result_card",
+         "results", "run_now", "run_repo", "same_patches", "waits_on"]
 
 
 class Contract(unittest.TestCase):

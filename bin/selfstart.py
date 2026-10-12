@@ -60,7 +60,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         return 3
     old, words = selfreview.read(config, repo["name"], number) or {}, selfreview.text_hash(pr)
     if text_only or who:                                  # a push of the work read before it: the record moves first
-        old = localreview.record_at(config, repo, number, pr["headRefOid"], old) or {}
+        old = localreview.record_at(config, repo, number, pr["headRefOid"], old, fetch=True) or {}
     if who and selfreview.current(old, pr["headRefOid"], words):
         print(f"refused: {what} is reviewed at {pr['headRefOid'][:7]} already, as it is now: nothing to record")
         return 3

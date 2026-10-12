@@ -119,13 +119,54 @@ class Look(Base):
         self.assertEqual(prwatch.count_auto.call_count, 1, "nor a second count")
         self.look(cards(head=NEXT, failing=[check()]))
         self.assertEqual(self.queued[-1][4], {"head": NEXT[:7], "names": ["test"]})
-        self.look(cards(head=NEXT, failing=[check(), check("lint", False)]))
+        self.look(cards(head=NEXT, failing=[check(), check("lint")]))
         self.assertEqual(len(self.queued), 3, "another check failing at that head: one more pass")
 
-    def test_a_check_that_is_not_required_gets_its_pass_too(self):
+    def test_a_check_github_does_not_require_gets_no_pass_and_no_section_only_its_event_line(self):
+        """Item: "A check GitHub does not require gets no failing-check pass …". On trading #198 (2026-10-12) the pass
+        suggested splitting the PR, twice, to turn the size labeler green; the maintainer: "CI red should ignore PR
+        size labeler, its non blocking", then "yes" to no pass for a check GitHub does not require."""
+        labeler = check("labeler", False)
         self.look(cards())
-        self.look(cards(failing=[check("trivy / scanning", False)]))
-        self.assertEqual(self.queued[0][4]["names"], ["trivy / scanning"])
+        self.look(cards(failing=[labeler]))
+        self.assertEqual(self.queued, [])
+        self.assertEqual(self.events, ["api PR 12 (40 lines): labeler failed · review: no failing-check pass "
+                                       "(not required)"])
+        self.assertEqual(prwatch.count_auto.call_count, 0, "nothing counted toward the daily limit")
+        self.look(cards(failing=[labeler]))
+        self.assertEqual(len(self.events), 1, "its line once per head")
+        self.assertEqual(checkpass.unread(self.record()), [], "checks-start has nothing to name")
+        self.look(cards(head=NEXT, failing=[labeler], mine=True, author="me"))
+        self.assertEqual(self.queued, [], "nor on your PR")
+        self.assertEqual(self.github.writes(), [], "no section on GitHub")
+
+    def test_an_older_pass_s_fold_of_a_check_github_does_not_require_leaves_the_section(self):
+        self.look(cards())
+        self.look(cards(failing=[check("labeler", False)]))
+        failingchecks.change(self.state, "api", 12, {
+            "found": {"labeler": {"verdict": "the PR: split it in two.", "details": "- x", "head": HEAD[:7]}},
+            "posted": {"where": "comment", "id": 88, "block": "an older pass's section"}})
+        self.assertEqual(failingchecks.block(self.record()), "")
+        self.github.comments = [{"id": 88, "user": {"login": "me"}, "body": failingchecks.comment("an older one")}]
+        self.look(cards(failing=[check("labeler", False)]))
+        self.assertEqual(self.github.writes(), [("DELETE", "repos/acme/api/issues/comments/88")])
+
+    def test_with_a_required_check_failing_too_one_pass_names_only_the_required_one(self):
+        self.look(cards())
+        self.look(cards(failing=[check(), check("labeler", False)]))
+        self.assertEqual(self.queued, [(API, 12, 40, "auto", {"head": HEAD[:7], "names": ["test"]}, False)])
+        self.assertEqual(self.events, ["api PR 12 (40 lines): test, labeler failed · review: failing-check pass"])
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.github = lambda host, *args, **kw: {"headRefOid": HEAD, "baseRefName": "main", "files": []}
+        given = mock.Mock(side_effect=lambda repo, one, branch, mine=False: [f"=== {one['name']} read"])
+        out = io.StringIO()
+        with mock.patch.object(prwatch, "gh_text", return_value="main"), \
+                mock.patch.object(checkread, "check_text", given), contextlib.redirect_stdout(out):
+            self.assertEqual(checkpass.start_info(self.config, API, 12, folder, folder), 0)
+        self.assertIn("=== test read", out.getvalue())
+        self.assertNotIn("labeler", out.getvalue(), "checks-start names the required one only")
+        self.assertEqual(self.record()["reading"]["names"], ["test"])
 
     def test_the_first_look_only_notes_what_fails(self):
         self.look(cards(failing=[check()]))
@@ -193,7 +234,7 @@ class OnGitHub(Base):
     def setUp(self):
         super().setUp()
         self.look(cards())
-        self.look(cards(failing=[check(), check("lint", False)]))
+        self.look(cards(failing=[check(), check("lint")]))
 
     def test_the_findings_go_into_the_triage_note_in_place_one_fold_per_check(self):
         self.github.comments = [{"id": 77, "user": {"login": "me"}, "body": NOTE}]
@@ -236,8 +277,7 @@ class OnGitHub(Base):
         self.github.comments = [{"id": 77, "user": {"login": "me"}, "body": NOTE}]
         checkpass.end(self.config, API, 12, self.read_by_a_pass(names=("test", "lint"), text=BOTH), private=False)
         both = self.github.body("PATCH")
-        self.assertIn("<b>lint</b> (not required: does not block the merge) — the PR: `Optional&lt;Order&gt;` is "
-                      "unwrapped twice.", both)
+        self.assertIn("<b>lint</b> (required) — the PR: `Optional&lt;Order&gt;` is unwrapped twice.", both)
         self.github.comments = [{"id": 77, "user": {"login": "me"}, "body": both}]
         self.look(cards(failing=[check()]))            # lint green
         one = self.github.body("PATCH")
@@ -261,7 +301,7 @@ class Start(Base):
 
     def test_one_check_that_does_not_read_leaves_the_others_read(self):
         self.look(cards())
-        self.look(cards(failing=[check("lint", False), check()]))
+        self.look(cards(failing=[check("lint"), check()]))
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
 
@@ -752,6 +792,15 @@ class Session(unittest.TestCase):
                          "Never suggest moving a failing test out of the required job.",
                          "slower since <commit>, flaky or infra"):
                 self.assertIn(said, text, private)
+
+    def test_its_prompt_never_suggests_splitting_the_pr(self):
+        """Item: "A check GitHub does not require gets no failing-check pass, and no pass ever suggests splitting a
+        PR". On trading #198 a pass twice suggested a split to turn the size labeler green."""
+        for private in (False, True):
+            text = checkpass.prompt({"state_dir": "/s"}, API, 198, "s1", "pr-watch-api-198", "/s/own", private, 20,
+                                    30, "/h")
+            self.assertIn("Never suggest splitting the PR, whatever the check fails on.", text, private)
+            self.assertNotIn("not required", text, private)
 
 
 class Launch(Base):

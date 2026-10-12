@@ -6,9 +6,10 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from failingchecks import findings, record, words  # noqa: E402
 
-FILE_NAME, LOOK, NOT_REQUIRED = findings.FILE_NAME, record.LOOK, words.NOT_REQUIRED
+FILE_NAME, LOOK = findings.FILE_NAME, record.LOOK
 read, of, change, forget = record.read, record.of, record.change, record.forget   # the record
 due, marked, anew, latest = record.due, record.marked, record.anew, record.latest   # which failures a pass is due for
+required = record.required                             # only the checks GitHub requires get a pass
 shown, block = record.shown, record.block              # what the section says now
 into, has_section, comment, is_comment = words.into, words.has_section, words.comment, words.is_comment   # on GitHub
 read_findings, parse_findings, dodges = findings.read, findings.parse, findings.dodges   # the pass's file

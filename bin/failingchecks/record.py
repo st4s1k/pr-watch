@@ -90,12 +90,17 @@ def anew(at, since):
     return since is not None and str(at or "") > str(since)
 
 
+def required(failing):
+    """The checks of `failing` that GitHub requires: only they get a pass and show (one not required blocks no merge;
+    the maintainer: "CI red should ignore PR size labeler, its non blocking")."""
+    return [check for check in failing or [] if check.get("required")]
+
+
 def shown(kept):
-    """[(name, required, verdict, details)]: the checks that fail at the record's head and a pass read at that head."""
+    """[(name, verdict, details)]: the required checks that fail at the record's head and a pass read at that head."""
     found = kept.get("found") or {}
-    return [(check["name"], bool(check.get("required")), found[check["name"]]["verdict"],
-             found[check["name"]]["details"])
-            for check in kept.get("failing") or []
+    return [(check["name"], found[check["name"]]["verdict"], found[check["name"]]["details"])
+            for check in required(kept.get("failing"))
             if (found.get(check["name"]) or {}).get("head") == kept.get("head")]
 
 

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A check GitHub does not require gets no failing-check pass
+- **Fixed** A failing check that GitHub does not require, such as a PR size labeler, now gets no failing-check
+  pass. Before, the pass read it and twice suggested splitting a PR to turn the labeler green.
+- **Changed** The Failing checks section of a triage note lists only the checks GitHub requires. A fold left from
+  an older pass goes at the next check.
+- **Changed** No pass suggests splitting a PR, whatever the check fails on. A session given such a check on the
+  card is told the same.
+- **Changed** For such a check, the event line says `no failing-check pass (not required)`.
+
 ## v1.159.0 · 2026-10-12
 
 ### A running review's step line has a light sweeping across it

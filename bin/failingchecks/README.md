@@ -4,7 +4,8 @@ A failing check gets a short pass that investigates it and suggests a fix (`bin/
 what each pass found, per PR and check, and says how it reads on GitHub: one fold per failing check, its line the
 fold's summary (`&nbsp;❌&nbsp;&nbsp;<b>test</b> (required) — the verdict`, a `<br>` right after it, none at its end),
 under "**Failing checks at `abc1234`**", as a section of the PR's triage note or, while it has none, a comment of its
-own. Only checks that fail now and that a pass read at the PR's head show; the section goes with the last one.
+own. Only checks GitHub requires, that fail now and that a pass read at the PR's head show; the section goes with
+the last one. One not required gets no pass (`required`).
 
 ## What it takes
 
@@ -19,12 +20,13 @@ own. Only checks that fail now and that a pass read at the PR's head show; the s
 |---|---|
 | `read`, `of`, `change`, `forget` | a repo's file, one PR's record, a record changed (only the keys given), closed PRs' records gone |
 | `due`, `marked`, `anew`, `latest` | the failing checks no pass was queued for at this head (your PR: also one that failed again since, a new attempt or run), and the record once they are in line |
+| `required` | the failing checks GitHub requires: only they get a pass and show |
 | `shown`, `block` | the checks to show (failing now, read at this head) and the section as it should read on GitHub |
 | `into`, `has_section` | a triage note with its section put in, replaced or taken out, the rest as written |
 | `comment`, `is_comment` | the comment of its own, and how it is found again |
 | `read_findings`, `parse_findings`, `FILE_NAME` | the pass's file: a `## <check>` per check, its `Verdict:` line, the details |
 | `dodges` | your PR's red required check whose verdict says only re-run or not this PR, with no fix named |
-| `NOT_REQUIRED`, `LOOK` | how a check GitHub does not require is named; the key of a repo's first look |
+| `LOOK` | the key of a repo's first look |
 
 ## The file it owns
 

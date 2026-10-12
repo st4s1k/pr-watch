@@ -13,21 +13,19 @@ from core.log import one_line  # noqa: E402
 
 START, END = "<!-- pr-watch:failing-checks -->", "<!-- /pr-watch:failing-checks -->"   # the section, in a note
 MARKER = "<!-- pr-watch:failing-checks-comment -->"    # the comment of its own starts so
-NOT_REQUIRED = "not required: does not block the merge"
 SECTION = re.compile(re.escape(START) + r".*?" + re.escape(END), re.S)
 VERDICT_CHARS = 1000                                   # a verdict is one sentence: this only stops a runaway one
 
 
-def summary(name, required, verdict):
-    """A check's visible line: the red cross, its name in bold, required or not, and the verdict."""
+def summary(name, verdict):
+    """A check's visible line: the red cross, its name in bold, required (only those get a pass), and the verdict."""
     said = html.escape(one_line(verdict or "", VERDICT_CHARS), quote=False)   # <Order> in it: shown, not a tag
-    return (f"&nbsp;❌&nbsp;&nbsp;<b>{html.escape(name, quote=False)}</b> "
-            f"({'required' if required else NOT_REQUIRED}) — {said}")
+    return f"&nbsp;❌&nbsp;&nbsp;<b>{html.escape(name, quote=False)}</b> (required) — {said}"
 
 
-def fold(name, required, verdict, details):
+def fold(name, verdict, details):
     """One check: its line as the fold's summary, the details inside, a <br> right after the summary."""
-    return f"<details><summary>{summary(name, required, verdict)}</summary>\n<br>\n\n{details.strip()}\n\n</details>"
+    return f"<details><summary>{summary(name, verdict)}</summary>\n<br>\n\n{details.strip()}\n\n</details>"
 
 
 def section(head, folds):

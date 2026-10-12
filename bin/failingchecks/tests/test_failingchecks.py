@@ -20,14 +20,14 @@ NOTE = "**Triage — head `affbba7`.** Nothing outstanding.\n\n- f1: fixed in af
 class Words(unittest.TestCase):
 
     def test_each_check_is_one_fold_its_line_the_summary_with_a_space_after_it_and_none_at_its_end(self):
-        self.assertEqual(words.fold("test", True, "infra, not this PR; a re-run should clear it.", READING),
+        self.assertEqual(words.fold("test", "infra, not this PR; a re-run should clear it.", READING),
                          "<details><summary>&nbsp;❌&nbsp;&nbsp;<b>test</b> (required) — infra, not this PR; a re-run "
                          f"should clear it.</summary>\n<br>\n\n{READING}\n\n</details>")
 
-    def test_a_check_not_required_says_it_does_not_block_the_merge_and_a_name_is_escaped(self):
-        line = words.summary("trivy <scan>", False, "main's dependencies,\n not this PR.")
-        self.assertEqual(line, "&nbsp;❌&nbsp;&nbsp;<b>trivy &lt;scan&gt;</b> (not required: does not block the merge) "
-                               "— main's dependencies, not this PR.")
+    def test_a_name_and_a_verdict_are_escaped_and_the_verdict_is_one_line(self):
+        line = words.summary("trivy <scan>", "main's dependencies,\n not this PR.")
+        self.assertEqual(line, "&nbsp;❌&nbsp;&nbsp;<b>trivy &lt;scan&gt;</b> (required) — main's dependencies, not this "
+                               "PR.")
 
     def test_the_section_names_the_head_and_none_is_empty(self):
         block = words.section("affbba7123", ["<details>a</details>", "<details>b</details>"])
@@ -134,9 +134,22 @@ class Record(unittest.TestCase):
                 "found": {"test": {"verdict": "the PR.", "details": "- x", "head": "bbbbbbb"},
                           "lint": {"verdict": "old", "details": "- y", "head": "aaaaaaa"},
                           "gone": {"verdict": "green now", "details": "- z", "head": "bbbbbbb"}}}
-        self.assertEqual(failingchecks.shown(kept), [("test", True, "the PR.", "- x")])
+        self.assertEqual(failingchecks.shown(kept), [("test", "the PR.", "- x")])
         self.assertIn("<b>test</b> (required) — the PR.", failingchecks.block(kept))
         self.assertEqual(failingchecks.block(dict(kept, failing=[{"name": "lint"}])), "", "none read at this head")
+
+    def test_a_check_github_does_not_require_never_shows_even_read_at_this_head(self):
+        """Item: "A check GitHub does not require gets no failing-check pass …": the section lists only the required
+        ones, so an older pass's reading of the size labeler leaves it."""
+        kept = {"head": "bbbbbbb",
+                "failing": [{"name": "test", "required": True}, {"name": "labeler", "required": False}],
+                "found": {"test": {"verdict": "the PR.", "details": "- x", "head": "bbbbbbb"},
+                          "labeler": {"verdict": "split the PR.", "details": "- y", "head": "bbbbbbb"}}}
+        self.assertEqual(failingchecks.required(kept["failing"]), [{"name": "test", "required": True}])
+        self.assertEqual(failingchecks.required(None), [])
+        self.assertEqual(failingchecks.shown(kept), [("test", "the PR.", "- x")])
+        self.assertNotIn("labeler", failingchecks.block(kept))
+        self.assertEqual(failingchecks.block(dict(kept, failing=kept["failing"][1:])), "", "the labeler alone: none")
 
     def test_a_change_keeps_what_others_wrote_and_closed_prs_are_forgotten(self):
         failingchecks.change(self.state, "api", 12, {"head": "aaaaaaa", "found": {"test": {}}})

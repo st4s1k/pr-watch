@@ -146,7 +146,7 @@ export async function planning(facts: Facts, folder: string, storyKey: string, w
       fact: seen.includes('Architecture') && !/architecture checked/i.test(workText) ? 'checked' : '' },
     { name: 'Survey', state: /already in the repo|\bsurvey\b/i.test(workText) || briefed || started ? 'done' : 'todo', fact: '' },
     { name: 'Order', state: secs.some((x) => x.toLowerCase().includes('build order')) || started ? 'done' : 'todo', fact: 'WORK.md build order' },
-    { name: 'WORK.md', state: work && has('done') && has('todo') ? 'done' : 'todo', fact: work ? 'Done, In progress, Todo' : 'not written yet' },
+    { name: 'WORK.md', state: work && ((has('done') && has('todo')) || started) ? 'done' : 'todo', fact: work ? 'Done, In progress, Todo' : 'not written yet' },
   ]
   const brief = steps[1]!
   if (brief.state === 'todo' && steps.slice(2).some((s) => s.state === 'done')) Object.assign(brief, { state: 'done', fact: 'skipped' })

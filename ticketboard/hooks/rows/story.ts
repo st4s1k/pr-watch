@@ -18,7 +18,8 @@ export function storyCard(data: BoardData, w: number, problem: string, corner: C
   const titleW = w - 2 - st.key.length - 2 - widthOf(when) - 2
   story.push({ key: 'title', segs: spread([mark(open), T(st.key, { b: true, c: 'blue' }), T('  '), T(fit(st.title, titleW), { b: true })], when, w) })
   if (!open) return card('story', story)
-  const meta = [st.code, st.kind, data.subtasks.length + ' subtasks', data.branch ? (data.away ? data.service + ' on ' : 'on ') + data.branch : '',
+  const n = data.subtasks.every((s) => s.key === st.key) ? 0 : new Set(data.subtasks.map((s) => s.key)).size   // 0: its own one
+  const meta = [st.code, st.kind, n ? n + (n === 1 ? ' subtask' : ' subtasks') : 'no subtasks', data.branch ? (data.away ? data.service + ' on ' : 'on ') + data.branch : '',
     data.pinned ? 'picked' : ''].filter(Boolean).join('  ·  ')
   story.push({ key: 'meta', segs: [T(fit(meta, w), { d: true })] })
   wrap(problem, w).forEach((t, i) => story.push({ key: 'problem' + (i || ''), segs: [T(t, { c: 'red' })] }))

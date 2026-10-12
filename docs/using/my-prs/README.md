@@ -251,13 +251,21 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
   can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
   PR of the ticket from now on (*"API-12 is on it"*, *"Given #199 at 14:52"* in its hover). The menu's last row is
-  **Stop telling** (or **Tell again** once stopped). When the ticket's session
-  ends, PR Watch says so once (in actions.log) and the card asks which one is next; nothing is told meanwhile, and
-  one that comes back is the ticket's again.
+  **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to that session, not even
+  **Send to my session**, until you pick it again. When the ticket's session ends, PR Watch says so once (in
+  actions.log) and the card asks which one is next; nothing is told meanwhile, and one that comes back is the
+  ticket's again.
+- **Two of one name.** Two sessions with the same name each show their folder in the menu (*"API-12 · api-2"*). With
+  the same folder too, each also shows when it opened. A closed window's session, left exiting, is not listed. A
+  session you rename or resume stays the ticket's, under its new name.
 - **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
   `pr-watch-ctl.sh claim api 199` (`unclaim` lets it go): from then on the row says *"API-12 is on it"* (*"Claimed
   #199 at 14:52"* in its hover), PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
   command from its process, not from its folder, branch or name. Every message says how to claim and how to answer.
+- **The first message says why.** It tells the session why the PR is its own. It names the story, and says whether
+  the session claimed the PR, you gave it, or PR Watch picked it. A session on another branch, or in another repo's
+  folder, is told to fix the PR in a worktree of its branch. Its checkout stays as it is. An answer or a
+  claim on a PR merged or closed changes nothing, and the command says where the ticket's open items are.
 - **Every message gets an answer, or turns red.** A session answers with one command: `pr-watch-ctl.sh ack api 199`
   (taking it: *"API-12 is on it · 3 min"*), `pr-watch-ctl.sh not-mine api 199 "<why>"` or a reply; only the
   session told, or the ticket's own, may answer. An ack with no id takes only what is still open; a finding already
@@ -270,6 +278,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   on the Session line is the one place to switch: pick another session there, and the stuck items go to it at once.
   **Open its window** shows a session PR Watch started. The same clock runs for the review: your session's question
   it has not answered.
+- **A session held by a prompt.** A session that waits at a prompt in its window gets no reminder, and PR Watch does
+  not take its PR. Its items say *"Waits for your approval in its window"*, and the card needs your call. Its 10 and
+  20 min count again once you answer the prompt. **Open terminal** shows the prompt of a session PR Watch started.
+  PR Watch's own sessions may always run `pr-watch-ctl.sh`, so their answers never wait on a prompt.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.
@@ -281,6 +293,12 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   of the story, it gets a worktree of that PR's branch first (`<state_dir>/checkouts/.dev/<repo>-<PR>`), and the
   message names it; that worktree goes when the PR is merged or closed. With the PR's Auto-fix off the row shows
   only once something was sent, and there is no note.
+- **PR Watch's own session.** It works in a worktree of the PR's branch in PR Watch's own clone, never your
+  checkout, in its own window. The card says *"Auto-fix: started ABC-123's session · fixing f1, f2"*, with **Open
+  terminal** to watch it, and it becomes the ticket's session. A guard holds it to its limits, whatever a comment
+  says ([Reviews with Claude Code](../../reviews/README.md#the-skills)). One that cannot start says why in amber and
+  needs your call: no clone of the repo, 3 of them running, or the branch gone. PR Watch tries again 10 min later. A
+  session you open on the ticket first is used instead, and with Auto-fix off nothing starts.
 - **Your session is gone or silent.** With the PR's Auto-fix on, PR Watch's own session can take the PR from the
   ticket's session of yours. It does so when findings or comments wait and yours has not answered what it was told
   for 10 min, or ended 10 min ago.
@@ -298,6 +316,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
   session did not take within 2 min says *"not delivered"*, with **Tell again** in its name's menu; **Copy as prompt** stays.
+  A message that did not reach the session goes again when it runs in a new window, when you pick another, or on
+  **Tell again**.
 - At a prompt, with the PR's **Auto-fix** on and **Show waiting PRs when you start Claude** on (Settings → Claude
   Code: one hook in `~/.claude/settings.json`), a session on that branch not told yet hears the open findings once
   per review, with the command that answers them, when it is the ticket's session or the ticket has none yet (then
@@ -312,6 +332,12 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   is open for questions, else its session reopened with its memory, else a new session with the review's findings and
   the PR's diff. While a pass of the PR runs, it waits: that pass answers once it ends. The review answers with the same
   command, and pr-watch brings the answer to your session (also with the PR's Auto-fix off: your session asked).
+  The answer comes back even when a newer pass has since recorded the finding as fixed.
+- **A teammate's comment your session fixed locally**: the review reads that work and answers by the comment's id
+  (`c14628`), *"ready to push"* included. Your session's own word on a comment goes with `pr-watch-ctl.sh comment`,
+  and a fix names its folder or diff as a reply does.
+- **The review never asks in its own window**, because nobody reads it: it runs the reply and its marks itself. If
+  it asks anyway, the card shows the question at once (*"the review asks: …"*), and **Open terminal** answers it.
 - **A reply reads as written**: its lines, its lists, its code as code blocks. One longer than 6 lines shows its first
   6 and **Show all**. A diff goes as a file, never in the text: `git diff --staged | pr-watch-ctl.sh reply api 199 f1
   "fixed locally" --diff -` (or `--diff <file>`). The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
@@ -348,7 +374,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   every teammate's open comment (your session said it fixed, read by the review since, or not changed), your session
   is told once to push the fixes once its tests pass, folded into the PR's one commit and force-pushed with a lease
   on the old head, not added as a second commit; any PR comment follows its own rules. The message names each fix in
-  a few words, and no commit message or git command.
+  a few words, and no commit message or git command. The switch is your yes: your session pushes without asking
+  you, unless what is staged is not what the review read, or a test fails.
   PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
   as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. In
   **Session**: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's

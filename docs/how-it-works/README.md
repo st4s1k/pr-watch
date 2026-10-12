@@ -1,6 +1,7 @@
 # How it works
 
-The parts of PR watch, how they talk to each other, and where each file lives. Back to the [README](../../README.md).
+The parts of PR watch, how they talk to each other, where each file lives, and why it is light.
+Back to the [README](../../README.md).
 
 ## How it fits together
 
@@ -62,3 +63,18 @@ The parts of PR watch, how they talk to each other, and where each file lives. B
 - `~/.claude/skills/<name>`: links to your copy of each skill.
 - `~/.config/jira/credentials`: your Jira email and token (mode 600).
 - `tickets_dir` (`~/tickets`): ticket folders and the review records.
+
+## Why PR Watch is light
+
+A native Mac app on the system's own WebKit, not a web page with a browser packed in (Electron). Measured 2026-10-03:
+
+| | PR Watch | Its budget (a test) |
+|---|---|---|
+| Download (the DMG) | 1.4 MB | 5 MB |
+| The app on disk | 3.5 MB | — |
+| Memory with the window open | about 140 MB: the app 77, its page 45, the dashboard server 18 | the server 60 MB, the page's code 20 MB |
+| First paint of the page | under 300 ms | 300 ms |
+| A hidden window | nothing runs: no timers, no stream, no reads of GitHub for it | nothing |
+| A check that finds nothing new | its REST reads come back as 304s: tiny, not counted against your API limit; the CI checks of up to 10 PRs in one GraphQL query | — |
+
+An Electron app downloads about 100 MB and carries its own Chromium.

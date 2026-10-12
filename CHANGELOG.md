@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A skill in Your instructions only adds checks
+- **Changed** A skill you add under Settings › Tickets › Your instructions now only adds checks, such as code and
+  test style. PR Watch's own steps still hold: the plan, its questions to you, the branch, the push, the draft PR and
+  Jira.
+- **Fixed** A skill such as `ticket-workflow` that says "never push" no longer stops the draft PR. A decision record
+  that differs from the ticket is still asked to you first.
+- **Changed** A file or a text you add keeps its order: where two differ, the later one wins.
+
 ## v1.151.3 · 2026-10-12
 
 ### In Manual the status reads like every mode's: the last check's result and its age

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a page that opens hidden
+- **Fixed** Nothing changes for you, and no code changed.
+  `test_native.Page.test_a_page_loaded_hidden_reads_once_when_it_first_shows` failed from v1.125.0.
+- **Fixed** The pulse page came in v1.125.0. It started a 15 s timer at load, also in a window not yet on screen.
+  That page went in v1.154.0, and the test passes in every full run since.
+- **Fixed** The test added with the fix before this one now catches this. It fails when page code calls `setInterval`
+  itself, not through `whileShown`.
+
 ## v1.163.0 · 2026-10-12
 
 ### Fixed a failing test of a hidden page that runs nothing

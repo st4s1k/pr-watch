@@ -2,12 +2,15 @@
 """The one command both sides of a finding's thread answer with (bin/thread/): the Claude session on your PR's branch,
 and the session of its private review.
 
-    threadreply.py <repo> <pr> <id>[,<id>…]|all "<text>" [--diff <file>]
+    threadreply.py <repo> <pr> <id>[,<id>…]|all "<text>" [--diff <file> | --folder <path>]
     pr-watch-ctl.sh reply …                       the same, as the messages pr-watch sends to your session say it
 
 A diff goes as a file (--diff -: from stdin, as in `git diff --staged | … --diff -`), never in the text: it is kept
 beside the text, given to the other side with it, and its card shows it as one line, "staged diff · 2 files, +6 −0",
-that opens to it.
+that opens to it. Your side's reply about findings names where its fix is (bin/fixplace.py): the diff, or the folder
+--folder names, or for a reply that says fixed with neither, the folder the command runs in. That folder is checked
+now, and kept with the reply: the review reads only that (bin/localreview.py). A folder that cannot hold the fix is
+refused: "Say where the fix is: --folder <your worktree> or --diff <file>".
 
 Run in a window pr-watch started (PR_WATCH_BACKGROUND: its review sessions), it is the review's answer and goes to
 your session; anywhere else it is your session's and goes to the review, named on the card by the session that ran
@@ -20,9 +23,9 @@ Your side may also name a check of the PR failing now (check:<name>, as PR Watch
 answers a check); its ack and its owner stay as they are. The review may also name a teammate's comment pr-watch asked
 it to read (c<id>, fixed locally by your session: bin/teamcarry.py), its answer carried and not drawn on the card; your
 session's word on a comment goes with the comment command (bin/commentreport.py). Exit 1 and why when the PR or an id is
-not known, or the diff does not read or is empty, for your side's session while a session Auto-fix started has the PR
-(bin/takeover.py: it is taken), and for a PR merged or closed (bin/closedpr.py: your side's session is told where the
-ticket's open items are).
+not known, the diff does not read or is empty, or the folder cannot hold the fix, for your side's session while a
+session Auto-fix started has the PR (bin/takeover.py: it is taken), and for a PR merged or closed (bin/closedpr.py:
+your side's session is told where the ticket's open items are).
 """
 import os
 import sys
@@ -34,6 +37,7 @@ import caller  # noqa: E402
 import closedpr  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+import fixplace  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -114,11 +118,11 @@ def refusal(repo_name, number, review, said, record, sender, failing=()):
             + (f"; failing checks: {', '.join(failing) or 'none'}" if checks else ""))
 
 
-def split_diff(args):
-    """(the arguments without "--diff <file>", that file: None without one, "" when it is not named)."""
-    if "--diff" not in args:
+def split_option(args, name):
+    """(the arguments without "<name> <value>", that value: None without one, "" when it is not given)."""
+    if name not in args:
         return args, None
-    at = args.index("--diff")
+    at = args.index(name)
     return args[:at] + args[at + 2:], (args[at + 1:at + 2] or [""])[0]
 
 
@@ -147,11 +151,12 @@ def named(config, repo_name, number, session):
     return devtell.who(config, repo_name, number)
 
 
-def reply(config, repo_name, number, said, text, sender, now=None, diff=None, session=None):
-    """Keeps the message, with its diff (None: none came), and starts its run: (exit code, what to print). session:
-    the Claude session that ran the command ({"session", "name", …}: caller.who()), None from a terminal: the session
-    pr-watch tells about the PR is named for it. The review's answer keeps the session of the reply it answers
-    (thread.asker()): it goes back there."""
+def reply(config, repo_name, number, said, text, sender, now=None, diff=None, session=None, folder=None, here=None):
+    """Keeps the message, with its diff (None: none came) or the folder of its fix (fixplace.place(): folder, its
+    --folder, None: none; here: the folder the command runs in, None: run from code), and starts its run: (exit code,
+    what to print). session: the Claude session that ran the command ({"session", "name", …}: caller.who()), None from
+    a terminal: the session pr-watch tells about the PR is named for it. The review's answer keeps the session of the
+    reply it answers (thread.asker()): it goes back there."""
     review = selfreview.read(config, repo_name, number)
     record = teamcomments.found(config["state_dir"]).get(thread.key_of(repo_name, number))
     failing = checks_named(config, repo_name, number, sender)
@@ -171,10 +176,15 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     asker = thread.asker(thread.of(config["state_dir"], repo_name, number), ids) if sender == thread.REVIEW else None
     who = "review" if sender == thread.REVIEW else named(config, repo_name, number, session)
     checks, findings = [one for one in ids if thread.is_check(one)], [one for one in ids if not thread.is_check(one)]
-    for about, side in ((findings, to), (checks, thread.PR_WATCH)):   # a check's word stays on the card
+    kept, why = fixplace.place(config, repo_name, review, text, diff, folder, here) \
+        if findings and sender == thread.YOU else ("", "")
+    if why:
+        return 1, f"{repo_name} #{number}: nothing sent: {why}"
+    for about, side, where in ((findings, to, kept), (checks, thread.PR_WATCH, "")):   # a check's word: the card's
         if about:
             thread.say(config["state_dir"], repo_name, number, sender, side, about, text, now or prwatch.clock(),
-                       who=who, diff=diff or "", session=(session or {}).get("session") or "", goes_to=asker or "")
+                       who=who, diff=diff or "", session=(session or {}).get("session") or "", goes_to=asker or "",
+                       folder=where)
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids)}: "
                                             f"{prwatch.one_line(text, 160)}")
     other = health.named(asker) if asker else ""        # the session the answer goes back to, by its name now
@@ -184,9 +194,10 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
 
 
 def main():
-    args, diff_file = split_diff(sys.argv[1:])
-    if len(args) != 4 or not args[1].isdigit() or diff_file == "":
-        sys.exit(__doc__)
+    args, diff_file = split_option(sys.argv[1:], "--diff")
+    args, folder = split_option(args, "--folder")
+    if len(args) != 4 or not args[1].isdigit() or "" in (diff_file, folder) or None not in (diff_file, folder):
+        sys.exit(__doc__)                                 # one place for the fix: a diff or a folder
     diff = None if diff_file is None else read_diff(diff_file)
     if diff_file is not None and diff is None:
         print(f"the diff does not read: {diff_file}")
@@ -196,7 +207,8 @@ def main():
     sender = thread.REVIEW if os.environ.get("PR_WATCH_BACKGROUND") else thread.YOU
     closedpr.refuse(config, repo, int(args[1]), others=sender == thread.YOU)
     session = caller.who() if sender == thread.YOU else None
-    code, said = reply(config, repo["name"], int(args[1]), args[2], args[3], sender, diff=diff, session=session)
+    code, said = reply(config, repo["name"], int(args[1]), args[2], args[3], sender, diff=diff, session=session,
+                       folder=folder, here=os.getcwd())
     print(said)
     if code == 0 and not checks_only(args[2], checks_named(config, repo["name"], int(args[1]), sender)) \
             and thread.claim(config["state_dir"], repo["name"], int(args[1]), prwatch.clock()):

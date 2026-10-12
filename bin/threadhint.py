@@ -98,7 +98,6 @@ def line(config, session, folder, now=None):
             config, f"{key} {review.get('head')} push {review['local']['patch']}", session, now) else ""
     if not first_time(config, f"{key} {review.get('head')}", session, now):
         return ""
-    thread.seen_in(config["state_dir"], repo["name"], number, folder)   # where the review may read your fixes
     if health.messaging(session):                       # pr-watch tells it each new message from now on
         devtell.heard(config, repo["name"], number, session, now)
     review = settle.work(review, settle.of(config["state_dir"], repo["name"], number))   # no finding gone to you

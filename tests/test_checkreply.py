@@ -112,6 +112,12 @@ class CheckWord(protocol_tests.Setup):
         self.assertEqual(self.reply("check:labeler", "fixed locally, staged", diff="diff --git a/x b/x\n+y")[0], 0)
         self.assertIsNone(localreview.sent(self.config, "api", 199, self.review))
 
+    def test_a_checks_word_that_says_fixed_needs_no_folder_of_the_fix(self):
+        """No review reads a check's word (bin/fixplace.py checks only a reply about findings)."""
+        self.assertEqual(threadreply.reply(self.config, "api", 199, "check:labeler", "fixed locally, staged",
+                                           thread.YOU, T0 + MIN, here=self.tmp)[0], 0)
+        self.assertNotIn("folder", self.log()[-1])
+
     def test_a_new_failure_of_the_check_does_not_show_the_word_on_the_earlier_one(self):
         self.assertEqual(self.reply("check:labeler", WORD)[0], 0)
         checktell.resend(self.config, "api", 199, ["check:labeler"], T0 + 2 * MIN)   # the same failure, moved

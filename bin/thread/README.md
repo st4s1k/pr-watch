@@ -1,7 +1,8 @@
 # thread
 
 Each finding's thread between your Claude session and the review, kept by pr-watch: what your session says about a
-finding (`pr-watch-ctl.sh reply <repo> <pr> <id> "<text>" [--diff <file>]`: a diff kept beside the text), what the
+finding (`pr-watch-ctl.sh reply <repo> <pr> <id> "<text>" [--diff <file>|--folder <path>]`: a diff kept beside the
+text, or the folder of its fix), what the
 review answers the same way, and what pr-watch tells your session by itself (a review's result, a mark set on the card,
 a teammate's new comment on GitHub: bin/teamcarry.py, a failing check: bin/checktell.py), and your session's word on
 a failing check (`reply <repo> <pr> check:<name> "<text>"`: kept for the card, given to no review).
@@ -27,13 +28,13 @@ nothing to watch.
 | `reviewed` | a review's new findings: an id used again drops the earlier finding's telling and answer; the replies before it wait for nothing on the new one and do not show under it |
 | `anew` | a check that fails anew: the words on its earlier failure do not show under it |
 | `answer`, `answers_of`, `owed`, `check_id`, `is_check` | your session's ack or not-mine per item (a finding, a check, or a teammate's comment by its label, `c14701`: answered, never owed); the items told it has not answered any way |
-| `nobody`, `seen_in`, `drop` | why nobody took your session's messages; the folders your session sits in; a merged PR's threads gone |
+| `nobody`, `drop` | why nobody took your session's messages; a merged PR's threads gone |
 
 ## The file it owns
 
 `<state_dir>/talk.json` (and its `.lock`; named before threads, kept: a pass running across an update on the
 version it started on still writes it at its end):
-`{"<repo>#<PR>": {"log", "given", "giving", "told", "answers", "folders", "nobody", "askedAgain", "endedByYou",
+`{"<repo>#<PR>": {"log", "given", "giving", "told", "answers", "nobody", "askedAgain", "endedByYou",
 "raised"}}`, written only when it changed (the dashboard redraws when it does). A PR's threads go when it is merged
 or closed.
 

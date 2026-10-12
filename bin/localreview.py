@@ -2,17 +2,17 @@
 """Review before the push: the review that answers your session (bin/threadreview.py) reads your fixes in your checkout
 before you push them, so you push once. The maintainer: "fix locally until the reviewer is satisfied".
 
-- read: your session said "fixed locally" (or Auto-fix staged it). The review reads that work in the folder your
-  session sits in (folders()), against the head it reviewed: git status, the commits since that head, and the diff, with
-  `git -C <that folder>` and nothing that writes (no optional locks: not even the index's stat cache). A folder with
-  another branch checked out holds the work when its PR's branch moved off that head, not to an older copy (older()):
-  its commits are read (`git diff <head> refs/heads/<branch>`). A folder whose branch moved comes before one still at
-  the head (work()); "no change" names each folder looked at and where its branch sits. A told folder that was removed
-  shows as "gone". When no folder holds work off that head (your session fixed it in a copy pr-watch does not know),
-  it reads the newest diff your session sent with a reply since the review (`reply … --diff`: sent()), and says so;
-  its "folder" is then SENT, and landed() reads the push in pr-watch's own clone when no folder has it. It keeps the
-  diff's patch id (git patch-id --verbatim) in the private review's record (bin/selfreview.py): "local": {"head",
-  "patch", "folder",
+- read: your session said "fixed locally" (or Auto-fix staged it), and its reply named where the fix is (checked as
+  it was sent: bin/fixplace.py): a folder (`reply … --folder`, or the folder a reply that says fixed ran in) or a diff
+  (`reply … --diff`). The review reads only what your session's newest such reply since the review names (sent()),
+  never a folder no reply named: the session that made the fix knows where it is, a guess does not. A folder (check():
+  a clone or worktree of the PR's repo with that head): against the head it reviewed, git status, the commits since
+  that head, and the diff, with `git -C <that folder>` and nothing that writes (no optional locks: not even the index's
+  stat cache); with another branch checked out, the commits of its copy of the PR's branch, moved off that head (`git
+  diff <head> refs/heads/<branch>`). A diff: read as sent; the read's "folder" is then SENT, and landed() reads the push
+  in pr-watch's own clone. No such reply, or a folder that no longer holds the fix: nothing is read, and the review
+  asks your session where its fix is (ASK). It keeps the work's patch id (git patch-id --verbatim) in the private
+  review's record (bin/selfreview.py): "local": {"head", "patch", "folder" (where it was read: that folder, or SENT),
   "lines" (per file, the lines the work changed: [[first, last], …]), "at", "answered" (the findings the review
   marked, raised or gave a verdict since: note_answer())}. Only after a read may the review mark a finding "fixed
   locally" (bin/selfmark.py); done comes with the push.
@@ -54,6 +54,8 @@ SUMMARY_OF = re.compile(r"At [0-9a-f]{7}, before the push: ")   # before_the_pus
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
 READS = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
 SENT = "the diff sent with the reply"                  # the record's "folder" of work read from your session's reply
+UNNAMED = "no reply of your session since the review names where its fix is"
+ASK = "Ask your session, in your reply, to say where its fix is: --folder <its worktree> or --diff <file>"
 DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/")
 #        the same for the work read and for the push, whatever your git config says of prefixes, colours or tools
 
@@ -148,14 +150,6 @@ def before_the_push(summary, head):
     return f"At {head[:7]}, before the push: {summary}"
 
 
-def folders(config, repo_name, number):
-    """The folders your session may sit in: each where pr-watch told a session on the PR's branch (thread.seen_in(),
-    newest first), then the repo's own (Settings, or ~/Workspace/<repo>)."""
-    known = dict(prwatch.repo_folders(config)).get(repo_name)
-    told = thread.of(config["state_dir"], repo_name, number).get("folders") or []
-    return list(dict.fromkeys([*told, *([known] if known else [])]))
-
-
 def tip(folder, ref):
     """The commit `ref` names in `folder`, "" when there is none."""
     code, out = git(folder, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
@@ -167,77 +161,51 @@ def has(folder, commit):
     return not git(folder, "cat-file", "-e", f"{commit}^{{commit}}")[0]
 
 
-def older(folder, name, at, head):
-    """Why the PR's branch `name`, at `at` in `folder`, is not your work over the head reviewed; "" when it is: it is at
-    that head, on top of it, or sat there once (a fix amended into it, seen in its reflog). Not your work: a copy
-    behind that head, or an older copy that never sat there (that head was amended in another clone)."""
-    if at == head or not git(folder, "merge-base", "--is-ancestor", head, at)[0]:
-        return ""
-    if not git(folder, "merge-base", "--is-ancestor", at, head)[0]:
-        return "behind the head reviewed"
-    code, out = git(folder, "reflog", "show", "--format=%H", f"refs/heads/{name}", "--")
-    return "" if not code and head in out.split() else "an older copy: it never sat at the head reviewed"
-
-
-def look(config, folder, repo_name, review):
-    """(the top of `folder`, what to read there, where the PR's branch sits there, in words). What to read: "HEAD" (the
-    files there) with the PR's branch checked out; that branch's commits (refs/heads/<branch>) when another branch is
-    checked out and the PR's moved off the head reviewed; None for nothing to read, or a branch that is not your work
-    (older())."""
+def check(config, folder, repo_name, review):
+    """(the top of `folder`, what to read there, where the PR's branch sits there, in words) when `folder` can hold your
+    session's fix of the PR: a clone or worktree of its repo that holds the head reviewed, with the PR's branch checked
+    out ("HEAD": the files there), or with its copy of that branch moved off that head (refs/heads/<branch>: its
+    commits), not behind it. Else (None, None, why not). The reply command checks the folder a reply names with it
+    (bin/fixplace.py), and the read checks it again."""
     if not os.path.isdir(folder):
-        return None, None, f"{folder} is gone"          # a worktree removed since your session sat there
+        return None, None, f"{folder} is gone"          # a worktree removed since your session named it
     clones = dict(config, session_list=True)            # the origin check, whatever the hook's switch says
     repo, (code, top) = prwatch.session_repo(clones, folder), git(folder, "rev-parse", "--show-toplevel")
     if not repo or repo["name"] != repo_name or code:
         return None, None, f"{folder} is not a clone of {repo_name}"
     name, head, top = review.get("branch") or "", review["head"], top.strip()
+    if not name:
+        return None, None, f"the review of {repo_name} names no branch to read in {top}: only a diff can carry the fix"
     branch = devsession.branch_of(folder)
-    ref = "HEAD" if name and branch == name else f"refs/heads/{name}"
-    at = tip(folder, ref) if name else ""
+    ref = "HEAD" if branch == name else f"refs/heads/{name}"
+    at = tip(folder, ref)
     said = (f"{top} is on {name} at {at[:7]}" if ref == "HEAD" else
-            f"{top} is on {branch or 'no branch'}, not on the PR's {review.get('branch')}"
+            f"{top} is on {branch or 'no branch'}, not on the PR's {name}"
             + (f"; its {name} is at {at[:7]}" if at else ""))
     if ref != "HEAD" and at in ("", head):
         return None, None, said + (", the head reviewed" if at else "")
     if not has(folder, head):
         return None, None, f"{top} has no {head[:7]}, the head reviewed (a git fetch there brings it)"
-    why = older(folder, name, at, head)
-    if why:
-        return None, None, f"{said}, {why}"
+    if at != head and not git(folder, "merge-base", "--is-ancestor", at, head)[0]:
+        return None, None, f"{said}, behind the head reviewed (a git pull there brings it)"   # a copy never pulled
     return top, ref, said + (", the head reviewed" if at == head else "")
 
 
-def work(config, repo_name, number, review):
-    """((the top of the folder to read, what to read there (look()), its diff against the head reviewed) or None, what
-    each folder looked at holds, in words). Of folders() (your session's first), the first whose PR's branch moved off
-    the head reviewed (your session's work), else the first with that branch checked out (no change)."""
-    looked, found = [], None
-    for folder in folders(config, repo_name, number):
-        top, ref, said = look(config, folder, repo_name, review)
-        code, diff = git(top, *DIFF, review["head"], *([] if ref == "HEAD" else [ref]), "--") if ref else (0, "")
-        looked.append(f"{said}, but git diff {review['head'][:7]} there failed: {diff}" if code else said)
-        if code or not ref:
-            continue
-        if diff.strip():
-            return (top, ref, diff), looked
-        found = found or (top, ref, diff)
-    return found, looked
-
-
 def sent(config, repo_name, number, review):
-    """Your session's newest reply to the review that came with a diff (`reply … --diff`) since the review came to its
-    head (its "reviewedAt", or a carry's "at" since: a diff pushed is in that head), None for none: the work read when
-    no folder holds it. A word on a failing check goes to no review: never this."""
+    """Your session's newest reply to the review that named where its fix is: a diff (`reply … --diff`) or a folder
+    (`reply … --folder`, or the folder a reply that says fixed ran in: bin/fixplace.py), since the review came to its
+    head (its "reviewedAt", or a carry's "at" since: a fix pushed is in that head); None for none. A word on a failing
+    check goes to no review: never this."""
     since = max(str(review.get("reviewedAt") or ""), str((review.get("carried") or {}).get("at") or ""))
     replies = [message for message in thread.of(config["state_dir"], repo_name, number).get("log") or []
                if message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
-               and message.get("to") == thread.REVIEW
-               and str(message.get("diff") or "").strip() and str(message.get("at") or "") >= since]
+               and message.get("to") == thread.REVIEW and str(message.get("at") or "") >= since
+               and (str(message.get("diff") or "").strip() or message.get("folder"))]
     return replies[-1] if replies else None
 
 
 def in_folder(pr, folder, ref, head, branch):
-    """(the read's first lines, its diff's title, where the rest is when it is cut) of the work in `folder` (look()'s
+    """(the read's first lines, its diff's title, where the rest is when it is cut) of the work in `folder` (check()'s
     `ref` there)."""
     files = ref == "HEAD"                                # the PR's branch checked out there: its files, staged or not
     status = git(folder, "status", "--short", "--branch")[1] if files else (
@@ -253,36 +221,41 @@ def in_folder(pr, folder, ref, head, branch):
             "read the files themselves for the rest" if files else f"the rest is in the commits on {branch}")
 
 
-def from_reply(pr, message, head, branch, looked):
+def from_reply(pr, message, head, branch):
     """(the read's first lines, its diff's title, where the rest is when it is cut) of the diff your session sent with
     its reply (sent())."""
-    return ([f"{pr}: no folder holds the local work, so this is {SENT} by {message.get('who') or 'your session'} at "
-             f"{message.get('at')} (branch {branch}), against {head[:7]}, the head reviewed. Read only.",
-             "folders looked at: " + ("; ".join(looked) or "none known")],
+    return ([f"{pr}: the local work is {SENT} by {message.get('who') or 'your session'} at {message.get('at')} "
+             f"(branch {branch}), against {head[:7]}, the head reviewed. Read only."],
             f"{SENT} at {message.get('at')}", "the rest is not shown")
+
+
+def in_place(config, repo_name, pr, review, message):
+    """((the folder or SENT, the work's diff against the head reviewed, the read's first lines, its diff's title, where
+    the rest is), where it was read, in words) of the fix `message` names (sent()); (None, why not) when its folder
+    does not hold it now."""
+    head, branch = review["head"], review.get("branch")
+    if message.get("diff"):              # read as git()'s text reads a push (a \r\n is \n), with the newline say() took
+        return (SENT, re.sub(r"\r\n?", "\n", message["diff"]) + "\n", *from_reply(pr, message, head, branch)), SENT
+    folder, ref, said = check(config, message["folder"], repo_name, review)
+    code, diff = git(folder, *DIFF, head, *([] if ref == "HEAD" else [ref]), "--") if folder else (0, "")
+    if not folder or code:
+        return None, f"{said}, but git diff {head[:7]} there failed: {diff}" if folder else said
+    return (folder, diff, *in_folder(pr, folder, ref, head, branch)), said
 
 
 def read(config, repo_name, number):
     """`localreview.py read`: (exit code, what the review reads) of your local work on the PR, against the head it
-    reviewed: in a folder (work()), else in the diff your session sent with its reply (sent()); keeps the work's patch
-    id and changed lines in the record."""
+    reviewed: only the fix your session's newest reply names (sent()), in its folder (check()) or its diff, never a
+    folder no reply named; keeps the work's patch id, its changed lines and where it was read in the record."""
     review = selfreview.read(config, repo_name, number) or {}
     if not review.get("head"):
         return 1, f"{repo_name} #{number}: no private review to read the local work against"
-    where, looked = work(config, repo_name, number, review)
-    message = None if where and where[2].strip() else sent(config, repo_name, number, review)
-    if not where and not message:
-        return 1, f"{repo_name} #{number}: the local work was not read: " + ("; ".join(looked) or (
-            f"no folder is known for {repo_name}: set it in Settings → Repos & rules, or open the session there with "
-            "pr-watch's hook on"))
-    pr, head, branch = f"{repo_name} #{number}", review["head"], review.get("branch")
-    if message:              # read as git()'s text reads a push (a \r\n is \n), with the last newline say() took off
-        folder, diff = SENT, re.sub(r"\r\n?", "\n", message["diff"]) + "\n"
-        said, title, rest = from_reply(pr, message, head, branch, looked)
-    else:
-        folder, ref, diff = where
-        said, title, rest = in_folder(pr, folder, ref, head, branch)
-    patch, lines = patch_id(HERE if message else folder, diff), changed_lines(diff)
+    pr, head, message = f"{repo_name} #{number}", review["head"], sent(config, repo_name, number, review)
+    place, looked = in_place(config, repo_name, pr, review, message) if message else (None, UNNAMED)
+    if not place:
+        return 1, f"{pr}: the local work was not read: {looked}. {ASK}"
+    folder, diff, said, title, rest = place
+    patch, lines = patch_id(HERE if folder == SENT else folder, diff), changed_lines(diff)
     path = selfreview.record_path(config, repo_name, number)
     with locked(path):
         kept = selfreview.read(config, repo_name, number) or {}
@@ -303,8 +276,7 @@ def read(config, repo_name, number):
            + [f"kept: patch {patch[:12]}. A push of exactly this change needs no new review once each open finding "
               "has your answer from this read: mark each one it fixes \"fixed locally\", each one still open "
               "open --why; a new finding only on a line changed here."]
-           if patch else ["no change against the head reviewed: nothing to mark fixed locally. Looked at: "
-                          + "; ".join(looked)]))
+           if patch else [f"no change against the head reviewed: nothing to mark fixed locally. Looked at: {looked}"]))
 
 
 def add(config, repo_name, number, path, line, problem, fix=""):
@@ -337,17 +309,13 @@ def add(config, repo_name, number, path, line, problem, fix=""):
     return True, f"{repo_name} #{number}: {key} added at {path}:{line} (in the local work, not pushed)"
 
 
-def pushed_in(config, repo, number, local, head, fetch):
+def pushed_in(config, repo, local, head, fetch):
     """The folder landed() reads the push of `head` in: the one the work was read in; for the diff sent with the reply,
-    the first of folders() that holds both heads, else pr-watch's own clone with both fetched (the push came from a
-    copy pr-watch does not know); "" when none does. None when only a fetch would tell and `fetch` is off."""
+    pr-watch's own clone with both heads fetched (no folder of yours was named); "" when it cannot have them. None when
+    only a fetch would tell and `fetch` is off."""
     if local.get("folder") != SENT:
         return local.get("folder") or ""
-    known = next((folder for folder in folders(config, repo["name"], number)
-                  if os.path.isdir(folder) and has(folder, local["head"]) and has(folder, head)), "")
-    if known or not fetch:
-        return known or None
-    return rebase.clone_holding(prwatch.HOST, config, repo, local["head"], head)
+    return rebase.clone_holding(prwatch.HOST, config, repo, local["head"], head) if fetch else None
 
 
 def landed(config, repo, number, head, fetch=True):
@@ -360,7 +328,7 @@ def landed(config, repo, number, head, fetch=True):
     old, local = str(record.get("head") or ""), record.get("local") or {}
     if not local or not old or head.startswith(old):
         return False                                      # the usual case: no git, no lock
-    folder, same, lines = pushed_in(config, repo, number, local, head, fetch) if current(record) else "", False, {}
+    folder, same, lines = pushed_in(config, repo, local, head, fetch) if current(record) else "", False, {}
     if folder is None:
         return False                                      # the read kept: news() or a pass's start decides
     if folder and has(folder, head):

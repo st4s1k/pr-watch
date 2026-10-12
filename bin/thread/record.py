@@ -4,13 +4,14 @@ the name it had before threads: a pass running across an update on the version i
 writes it at its end, and what an older version kept reads on.
 
     {"<repo>#<PR>": {"log": [message, …], "given": {"review": n, "you": n}, "giving": when a run took it,
-                     "told": {finding id: when it went to your session}, "folders": [folder, …],
+                     "told": {finding id: when it went to your session},
                      "nobody": why the review does not have your session's last messages,
                      "raised": {finding id: when a review raised a new finding of an id with replies about it},
                      "askedAgain": when the questions a closed window of the review owed went to it again,
                      "endedByYou": when you ended a window of the review that owed your session an answer}}
 
-A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" when the reply command took one. from: YOU
+A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" or "folder" when your session's reply named
+where its fix is (the reply command's --diff, else its --folder or the folder it ran in: bin/fixplace.py). from: YOU
 (the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU, REVIEW, or
 PR_WATCH (your session's word on a failing check: kept for the card, given to nobody); ids: the findings it is about
 (or teammates' comments, c<id>, or failing checks, check:<name>); kind: REPLY (said with the reply command: shown under
@@ -39,7 +40,6 @@ PUSH = "push"                                          # Auto-push's: push the s
 NUDGE = "nudge"                                        # an item told and not answered for 10 min (bin/answerclock.py)
 CHECK = "check"                                        # a failing check of your PR, for your session (bin/checktell.py)
 ASKED = (REPLY, SETTLE, NUDGE)                         # what goes to your session also with its Auto-fix off
-FOLDERS = 5                                            # the folders kept where your session sits, newest first
 ASKS = (r"\?", r"\bfixed\b", r"\bplease\b", r"\bcan you\b", r"\bcould you\b")   # a message that waits for an answer
 AGAIN = timedelta(minutes=10)                          # a run that said nothing by then (its process died): again
 
@@ -90,14 +90,14 @@ def stamp(moment):
 # ---------- what is said ----------
 
 def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who=None, diff="", session="",
-        goes_to=""):
-    """One message at the end of the PR's threads, with the diff it came with (kept apart from its text), the session
-    that sent it and the one its answer goes to, when known; returns it."""
+        goes_to="", folder=""):
+    """One message at the end of the PR's threads, with the diff it came with (kept apart from its text) or the folder
+    it names for its fix, the session that sent it and the one its answer goes to, when known; returns it."""
     message = {"at": stamp(at), "from": sender, "to": to, "ids": [str(one) for one in ids], "text": str(text).strip(),
                "kind": kind, "who": who or sender}
     if str(diff or "").strip():
         message["diff"] = str(diff).strip("\n")
-    message.update({key: value for key, value in (("session", session), ("for", goes_to)) if value})
+    message.update({key: value for key, value in (("session", session), ("for", goes_to), ("folder", folder)) if value})
     change(state_dir, repo_name, number, lambda entry: entry.setdefault("log", []).append(message))
     return message
 
@@ -273,13 +273,6 @@ def nobody(state_dir, repo_name, number, why):
     """Why the review does not have your session's last messages, in the card's words ("" once it has): the card
     says it."""
     change(state_dir, repo_name, number, lambda entry: entry.update(nobody=why) if why else entry.pop("nobody", None))
-
-
-def seen_in(state_dir, repo_name, number, folder):
-    """Your session sits in `folder`: kept newest first, where the review may read your fixes before a push."""
-    def keep(entry):
-        entry["folders"] = [folder, *[one for one in entry.get("folders") or [] if one != folder]][:FOLDERS]
-    change(state_dir, repo_name, number, keep)
 
 
 def drop(state_dir, keys):

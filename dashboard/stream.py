@@ -2,7 +2,7 @@
 
 The hub looks at the files the pages show (watched.py says which, and what kind of change each is) every TURN while
 someone listens, and sends one small event per change: {"kind": "pr" | "session" | "health" | "errors" | "update" |
-"config" | "ui" | "pulse", ...}, with that kind's slice when the server gives one (the reviewing cards for "session",
+"config" | "ui", ...}, with that kind's slice when the server gives one (the reviewing cards for "session",
 the Errors badge for "errors"), never the whole state. The cards come from the watcher's check, which writes them
 whole: a "pr" event. A press in the server publishes its own. With nobody listening the loop waits: no stat at all.
 

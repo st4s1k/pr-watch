@@ -253,12 +253,12 @@ class Source(unittest.TestCase):
         self.assertIn('UserDefaults.standard.removeObject(forKey: "NSWindow Frame Logs")', self.method("applicationDidFinishLaunching"))
         self.assertIn("guard sender === window, web.url?.path == \"/setup\" else { return true }", self.method("windowShouldClose"))
 
-    def test_dashboard_from_the_pulse_page_brings_the_dashboard_back(self):
-        """On 2026-10-09 Pulse filled the app's window and ⌘1 (View → Dashboard) did nothing: show(hash: nil) loaded
-        only for another host, port or hash, and #pulse alone differed. A window at #pulse now loads the dashboard."""
+    def test_dashboard_loads_only_for_another_address_or_a_hash(self):
+        """⌘1 (View → Dashboard) loads the dashboard only for another host, port or hash: the second-screen page that
+        filled the window (2026-10-09) is gone, and its own case with it."""
         show = self.method("show")
-        self.assertIn('let onPulse = here?.fragment == "pulse"', show)
-        self.assertIn("else if elsewhere || hash != nil || onPulse { web.load(URLRequest(url: target)) }", show)
+        self.assertIn("else if elsewhere || hash != nil { web.load(URLRequest(url: target)) }", show)
+        self.assertNotIn("fragment ==", show)
         self.assertIn("show(hash: nil, activate: true)", self.method("showDashboard"))
 
     def test_a_click_on_the_icon_opens_the_panel_and_a_right_click_the_menu(self):

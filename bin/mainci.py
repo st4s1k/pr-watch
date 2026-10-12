@@ -1,4 +1,5 @@
-"""Main's own CI in each repo, for the pulse page: green, or red since when and which check. The cards' read
+"""Main's own CI in each repo, for the dot before its name on the Repos list (dashboard/ui/cidot/) and the notifications
+when main goes red or green again (bin/mainred/): green, or red since when and which check. The cards' read
 (bin/cardread.py) reads it at each check, beside the PRs, and keeps it with the repo's cards as "mainCi":
 
     {"state": green, red, running, none (no check runs) or unknown (never read well), "sha": the commit read (7

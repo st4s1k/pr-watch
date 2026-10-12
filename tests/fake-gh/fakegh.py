@@ -4,8 +4,7 @@ tests/fake-gh/gh, runs main().
 State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a temporary HOME):
     fixtures/hosts.json              {"<host>": {"login", "scopes": [...], "state": "ok|logged-out|down",
                                      "users": {"<login>": {"name"}} (api users/<login>; one not there has no name)}}
-    fixtures/repos/<owner>__<name>.json   one repo: default_branch, main_sha, permissions, prs (a closed one's
-                                     "closedBy" and "mergedAt": its issue, issues/<n>), reviews (each may
+    fixtures/repos/<owner>__<name>.json   one repo: default_branch, main_sha, permissions, prs, reviews (each may
                                      have "node_id", else PRR_<id>, and "minimized"), later_reviews {"<pr>":
                                      {"read": N, "reviews": [...]}} (added just before the Nth read of that PR's
                                      reviews: another poster in between), runs, issue_comments (each may have "node_id", else IC_<id>,
@@ -370,16 +369,6 @@ def api():
     pull = re.match(r"^/pulls/(\d+)$", rest)
     if pull:
         return emit(pr_object(data, full, int(pull.group(1))), expr)
-    issue = re.match(r"^/issues/(\d+)$", rest)
-    if issue:                                          # a PR as its issue (the pulse reads a gone PR's fate): open or
-        found = next((p for p in data.get("prs", []) if p["number"] == int(issue.group(1))), None)   # closed, who
-        if found is None:                              # closed it ("closedBy"), when it merged
-            die("gh: Not Found (HTTP 404)")
-        state = found.get("state", "OPEN")
-        return emit({"number": found["number"], "state": "open" if state == "OPEN" else "closed",
-                     "closed_by": {"login": found["closedBy"]} if found.get("closedBy") else None,
-                     "pull_request": {"merged_at": found.get("mergedAt") or (now() if state == "MERGED" else None)}},
-                    expr)
     die(f"fake gh: no fixture for GET {target}", kind="api")
 
 

@@ -75,7 +75,6 @@ pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size:
 .age { color: var(--muted); font-weight: 500; }
 .age.old { color: var(--amber); font-weight: 650; }
 .owner { color: var(--muted); font-size: 12px; font-weight: 500; white-space: pre-line; }
-@keyframes pulse { 50% { opacity: .45; } }
 .modal.term { align-items: center; padding: 20px 16px; }   /* a background session's terminal */
 #termPanel .sheet { max-width: 1120px; height: min(88vh, 940px); display: flex; flex-direction: column; }
 .termscreen { flex: 1; min-height: 0; background: #0f1115; border-radius: 10px; padding: 8px 4px 8px 10px; overflow: hidden; }
@@ -670,7 +669,7 @@ const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #logs/<tab>, #sessions, #update, #whatsnew
-  if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall", "pulse"].includes(h)
+  if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall"].includes(h)
       || h.startsWith("settings/") || h.startsWith("logs/") || tourHash("#" + h)) return null;
   if (h === "my-prs" || "#" + h === ticketTab.HASH) return {name: h === "my-prs" ? MINE_TAB : ticketTab.KEY, pr: null, terminal: false};
   if (h.startsWith("my-prs/")) {                        // #my-prs/api/199: your own PR's card (the review line's links)
@@ -1564,7 +1563,7 @@ async function load() {
   if (uninstalling) return;                            // the uninstall stops the server: nothing to read
   const seen = acted, asked = Date.now(), nth = ++readNo;   // a press or later read drawn meanwhile: this answer is older
   try {
-    const answer = await fetch("/api/status" + Q + pulsePage.ask(), {cache: "no-store"});
+    const answer = await fetch("/api/status" + Q, {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
     const data = await answer.json(); serverDown = false; lastOk = Date.now();
     if (themeFollow(data.ui, asked)) renderThemePickers();      // chosen in another page (the panel, the phone)
@@ -1584,7 +1583,7 @@ async function load() {
     noteVersion();
     if (state.update && state.update.installing && !installWatch) installWatch = setTimeout(() => { installWatch = 0; load(); }, 2000);
     if (errorsOpen()) { loadErrors(); healthCheck.load(); }
-    logSheet.refresh(); pulsePage.refresh(state);       // with the page: Activity's tab reads again, the pulse page redraws
+    logSheet.refresh();                                 // with the page: Activity's tab reads again
   } catch (failure) {
     panelOpened = 0;                                   // an answer too: the page says it lost its server
     if (!serverDown) { serverDown = true; downSince = Date.now(); }
@@ -1610,7 +1609,7 @@ let installWatch = 0;                                   // an update installs: r
 let versionNoted = false;                               // this page compared its version with the one seen before
 function noteVersion() {                                // after an update, What's new once, in the page the update brought
   const u = state.update || {};
-  if (versionNoted || PANEL || pulsePage.on() || !u.version || u.installing || document.hidden) return;   // a hidden window: on its next open
+  if (versionNoted || PANEL || !u.version || u.installing || document.hidden) return;   // a hidden window: on its next open
   if ($("toast").className === "toast show bad") return;   // an error stays until closed: after it
   const before = state.whatsNewSeen;                    // ui.json's, the same on every port (whatsnew.py last_seen)
   if (!before || before === u.version) { versionNoted = true; return; }   // nothing seen and no update since: nothing
@@ -1656,7 +1655,7 @@ function toastNotices() {                               // one announced since: 
   const list = state.notices || [], key = n => `${n.id} ${n.notice} ${n.at}`;
   const fresh = noticesSeen ? list.filter(n => !noticesSeen.has(key(n))) : [];
   noticesSeen = new Set(list.map(key));                 // the server sends the last 15 minutes' only
-  if (!fresh.length || pulsePage.on()) return;          // the pulse page shows none: it has no buttons
+  if (!fresh.length) return;
   toast(fresh[fresh.length - 1].text + (fresh.length > 1 ? ` (+${fresh.length - 1} more in Errors)` : ""),
     fresh.some(n => n.notice !== "recovered"));
 }
@@ -2245,7 +2244,7 @@ whileShown(() => {                                    // keep the ages and the c
   });
 }, 1000);
 // ---------- the server's events: a kind with a slice patches it, others read ----------
-const HEARD = {pulse: event => { if (pulsePage.on()) readSoon(event); },   // pulse.log, a visit: only the pulse page reads
+const HEARD = {
   session: live => {
     if (live.running.join() !== ((state.background || {}).running || []).join()) return readSoon();
     const facts = lock => JSON.stringify(Object.assign({}, lock, {age: 0, state: ""}));

@@ -44,9 +44,8 @@ The parts of PR watch, how they talk to each other, and where each file lives. B
 **In the state folder:**
 
 - `events.log` and `actions.log`: what the watcher saw and what it did.
-- `pulse.log`: what moved at each check (a PR new, pushed, reviewed, approved, merged or closed, its checks gone red
-  or green again), one line each, kept 14 days, for the pulse page; `pulse/` holds what the last check saw and
-  when you last looked at the dashboard (`visit.json`).
+- `main-ci.json`: each repo's main as last settled, red or green, and since when it is red: the notifications when
+  main goes red or green again (`bin/mainred/`).
 - `health.json`: what the last check found. `errors.log`: one record per distinct error.
 - `errors-history.log`: every error as it happened, one line each (`.1` past 5 MB): the Logs sheet's Errors tab.
 - `settings.log`: each change to `config.json`.

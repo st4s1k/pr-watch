@@ -14,7 +14,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
     watch-prs)         components)          setup, the ctl)
         \                  |                  /
          ---------------- features ---------------
-   errors · merged · teamcomments · automerge · pulse · thread · settle · fixpush · failingchecks · health
+   errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · (the rest)
                            |
          ----------------- core -------------------
@@ -141,7 +141,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `pulse`, `tickets`, `settings`); one that hooks
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`); one that hooks
 nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`, `rebase`, `updates`, `reviews`)
 is used through its api alone.
 

@@ -17,6 +17,7 @@ import gzip
 import json
 import os
 import re
+import subprocess
 import sys
 import unittest
 
@@ -279,6 +280,19 @@ def cache_left_on():
         if first and not (guard and guard < first):
             found.append(f"{path}:{first}")
     return found
+
+
+class TakenOut(unittest.TestCase):
+    """A part taken out leaves no word of it behind: only DECISIONS.md and CHANGELOG.md keep why and when, and WORK.md
+    may name it in an item. The second-screen page went on 2026-10-12 (the maintainer, 2026-10-09: "drop, seems useless")."""
+    WORDS = ("pul" + "se",)                            # in two parts: this file is no hit itself
+
+    def test_no_word_of_a_part_taken_out_is_left(self):
+        for word in self.WORDS:
+            found = subprocess.run(["git", "-C", REPO, "grep", "-l", "-i", word, "--", ".", ":!DECISIONS.md",
+                                    ":!CHANGELOG.md", ":!WORK.md"], capture_output=True, text=True)
+            self.assertIn(found.returncode, (0, 1), found.stderr)   # 1: none found
+            self.assertEqual(found.stdout.split(), [], word)
 
 
 class NoCacheInTheApp(unittest.TestCase):

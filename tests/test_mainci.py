@@ -1,5 +1,5 @@
-"""Main's own CI in each repo (bin/mainci.py, read by bin/cardread.py), for the pulse page the maintainer chose
-(2026-10-08: "B, I want main's CI"): at each check, one read of the check runs on the default branch's newest commit,
+"""Main's own CI in each repo (bin/mainci.py, read by bin/cardread.py), for the dot before each repo on the Repos list
+and the notifications when main goes red or green again: at each check, one read of the check runs on the default branch's newest commit,
 kept with the repo's cards: green, red (since when, which check and its page) or running. Plain functions with GitHub
 answered in the test; the ETag of an unchanged main through the fake gh in a sandbox."""
 import atexit

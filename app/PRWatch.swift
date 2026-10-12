@@ -555,9 +555,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         let here = web.url                                // the same card or sheet again: it shows again, no reload
         let elsewhere = here == nil || here?.host != base.host || here?.port != base.port
-        let onPulse = here?.fragment == "pulse"           // the pulse page fills the window: the dashboard comes back
         if hash != nil, here == target { web.evaluateJavaScript("dispatchEvent(new HashChangeEvent('hashchange'))") }
-        else if elsewhere || hash != nil || onPulse { web.load(URLRequest(url: target)) }
+        else if elsewhere || hash != nil { web.load(URLRequest(url: target)) }
         whenPainted {                                     // no empty window: it comes up painted
             if activate {
                 self.window.makeKeyAndOrderFront(nil)

@@ -92,7 +92,12 @@ def change(config, repo_name, number, changes):
 
 def told_it(config, repo_name, number, session):
     """True when pr-watch told this session about the PR (a message it took, or held for its approval)."""
-    told = of(config, repo_name, number).get("told") or {}
+    return reached(of(config, repo_name, number), session)
+
+
+def reached(tell, session):
+    """told_it() of the PR's telling `tell` (of()'s)."""
+    told = tell.get("told") or {}
     return told.get("session") == session and told.get("status") in TOOK
 
 
@@ -170,14 +175,20 @@ def protocol(repo_name, number):
                            claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number))
 
 
-def first(repo_name, number, review, branch, auto, ids=None, push=False):
+def opening(sentence, intro):
+    """A message's first line, then the lines a session told the first time reads under it (bin/devintro.py)."""
+    return sentence + (f"\n{intro}" if intro else "")
+
+
+def first(repo_name, number, review, branch, auto, ids=None, push=False, intro=""):
     """The open findings (ids: those alone, sent from the card), for a session told the first time; push: it pushes
-    the settled fixes itself (findingwords.ask())."""
+    the settled fixes itself (findingwords.ask()); intro: why the PR is its own and where to fix it (opening())."""
     findings = [item for item in findingwords.open_findings(review) if ids is None or str(item.get("id")) in ids]
     count = ("" if ids is None else "sent from its My PRs card, ") + \
         f"{len(findings)} {'open ' if ids is None else ''}finding{'' if len(findings) == 1 else 's'}"
-    return (f"{head(repo_name, number, branch)}: {count} of the private review at {str(review.get('head') or '')[:7]}."
-            f"\n\n{findingwords.by_id(findings)}\n\n{findingwords.ask(auto, push)}\n\n{answer(repo_name, number)}")
+    return (opening(f"{head(repo_name, number, branch)}: {count} of the private review at "
+                    f"{str(review.get('head') or '')[:7]}.", intro)
+            + f"\n\n{findingwords.by_id(findings)}\n\n{findingwords.ask(auto, push)}\n\n{answer(repo_name, number)}")
 
 
 def message_text(message):
@@ -188,11 +199,12 @@ def message_text(message):
             + (f"\n\nIts diff:\n```diff\n{diff}\n```" if diff else ""))
 
 
-def carried(repo_name, number, branch, messages, auto, push=False):
+def carried(repo_name, number, branch, messages, auto, push=False, intro=""):
     """The threads' messages to your side: the review's answers, a review's result, a mark set on the card, a debate
     gone to the person or their pick (alone with Auto-fix off: no "change nothing" line, the pick is their say),
     Auto-push's word (with it: no finding's line, it says itself to push now), a teammate's comment on GitHub (what to
-    do with it and the command that says what was done; only those: no finding's line, no reply command)."""
+    do with it and the command that says what was done; only those: no finding's line, no reply command). intro: for
+    a session not told about the PR before (opening())."""
     kinds = {one.get("kind") for one in messages}
     only_comments = kinds == {thread.COMMENT}
     alone = thread.PUSH in kinds or not auto and kinds == {thread.SETTLE}
@@ -200,8 +212,8 @@ def carried(repo_name, number, branch, messages, auto, push=False):
                                 threads=fixpush.THREADS, post=POSTS[push])] if thread.COMMENT in kinds else []
     ends = ([] if alone or only_comments else [findingwords.ask(auto, push)]) + teammate \
         + ([protocol(repo_name, number)] if only_comments else [answer(repo_name, number)])
-    return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "
-            "you.\n\n" + "\n\n".join([message_text(one) for one in messages] + ends))
+    return (opening(f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'}"
+                    " for you.", intro) + "\n\n" + "\n\n".join([message_text(one) for one in messages] + ends))
 
 
 def comment(found):

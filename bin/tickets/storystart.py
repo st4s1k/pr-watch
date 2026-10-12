@@ -1,0 +1,79 @@
+"""Start and Resume on a story: its one PR Watch session takes its subtasks of yours one at a time. A subtask's row has
+no Start of its own; the story's row has it (buttons()). Start on a story (start()) asks start.start() for each of its
+To Do subtasks of yours, blockers first, then Jira's rank (order.py): the first that nobody is on starts the story's
+session, the others wait for its PR, as before (start.py, subtasks.py). Resume goes first: a session of the story's
+that ended, or could not start, on a subtask still open starts again; refused, nothing else starts. A story with no
+subtask of yours open, or a ticket that is no story, starts as itself. My tickets' Plan starts a story the same way,
+on the subtasks it may take (autoplan.py), and never resumes: a session that ended is yours to Resume."""
+from __future__ import annotations
+
+import sys
+from typing import Callable
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.host import Host  # noqa: E402
+from tickets import family, order, own, read, search, start as single, starts, who, work  # noqa: E402
+
+AGAIN = {"ended": "Resume", "failed": "Start"}         # the story's session on a subtask still open: its button
+
+
+def again(held: dict, left: list) -> str:
+    """The subtask whose session of the story's ended while it is still open, or could not start while it is still To
+    Do; "" for none."""
+    row = next((one for one in left if one["key"] == held.get("key")), None)
+    if not row or held.get("state") not in AGAIN:
+        return ""
+    return row["key"] if held["state"] == "ended" or row.get("category") == search.TODO else ""
+
+
+def todo(held: dict, left: list, worked: set) -> list:
+    """The keys of the To Do subtasks in `left` that no session of PR Watch's had, holds or waits for."""
+    waiting = set(held.get("waiting") or [])
+    return [row["key"] for row in left if row.get("category") == search.TODO and row["key"] != held.get("key")
+            and row["key"] not in waiting and row["key"] not in worked]
+
+
+def buttons(state_dir: str, kept: dict, found: dict) -> dict:
+    """{story: its row's button or None} of each story with a subtask of yours open: Resume (Start for one that could
+    not start) on the session that ended on one of them (again()); else Start while one of todo() has nobody on it,
+    nor on the story by its claim, session or WORK.md (who.FROM_STORY). kept: the Jira read (read.kept()); found:
+    who.facts()."""
+    held, worked, shown = starts.kept(state_dir), work.worked(state_dir), {}
+    for head, left in family.opened(kept):
+        if not left:
+            continue
+        story, record = head["key"], held.get(head["key"]) or {}
+        if again(record, left):
+            shown[story] = own.button(AGAIN[record["state"]], own.START)
+        elif any(not who.first(found, key, story) for key in todo(record, left, worked)):
+            shown[story] = own.button("Start", own.START)
+        else:
+            shown[story] = None
+    return shown
+
+
+def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.Acts, key: str, auto: str = "",
+          only: list | None = None) -> tuple:
+    """Start (or Resume) on story `key`: (200, {"ok": True}) once one of its subtasks started or waits, else the first
+    refusal, (4xx, {"ok": False, "message"}). A subtask's key stands for its story. auto: as start.start()'s (Plan's
+    start resumes nothing); only: the subtasks Plan may take (None: every one of todo())."""
+    kept = read.kept(state_dir)
+    rows = kept.get("rows") or []
+    mine = next((row for row in rows if row.get("key") == key), None)
+    story = (search.story(mine) if mine else None) or key
+    _, left = family.of(kept, story)
+    if not left:
+        return single.start(host, state_dir, on, acts, key, auto)   # no story, or one with no subtask of yours open
+    held = starts.kept(state_dir).get(story) or {}
+    first = "" if auto else again(held, left)
+    if first:
+        status, said = single.start(host, state_dir, on, acts, first, auto)
+        if status != 200:
+            return status, said
+    fresh = [key for key in todo(held, left, work.worked(state_dir)) if only is None or key in only]
+    answers = [single.start(host, state_dir, on, acts, one, auto) for one in order.ordered(fresh, rows)]
+    if first:
+        return 200, {"ok": True}
+    if not answers:
+        return 409, single.no(f"{story} has no subtask of yours to start")
+    return next((answer for answer in answers if answer[0] == 200), answers[0])

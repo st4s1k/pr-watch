@@ -25,33 +25,38 @@ priority, and who is on it. That is your PR, your Claude session, your claim or 
 can also be a teammate's PR, or a branch on origin with the key. It takes both columns. Each active sprint has a
 heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its Done tickets in a fold under it. Then *"Started, no
 sprint"*: the tickets outside an active sprint whose work began. Then, each in a closed fold: the next sprints, soonest
-first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A click on
-a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens that PR's card. PR Watch reads Jira after a check, at
-most every 5 minutes, and when you open the tab. It needs the Jira login of Settings, **Jira & references**; without it
-the tab says *"Connect Jira to see your tickets."* The check after each read looks for branches with the tickets' keys.
-`pr-watch-ctl.sh claim-ticket <KEY>` says you are on a ticket, for the ticket board or any tool. PR Watch's own session
-on it then stops before its next step; `unclaim-ticket <KEY>` lets it go.
+first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A story's subtasks sit
+under it, indented, behind the caret before its title: open in an active sprint, folded elsewhere. A story or a subtask
+someone else has is grey and says whose it is. A click on a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens
+that PR's card. PR Watch reads Jira after a check, at most every 5 minutes, and when you open the tab. It needs the Jira
+login of Settings, **Jira & references**; without it the tab says *"Connect Jira to see your tickets."* The check after
+each read looks for branches with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>` says you are on a ticket, for
+the ticket board or any tool. PR Watch's own session on it then stops before its next step; `unclaim-ticket <KEY>` lets
+it go.
 
-**Start** on a To Do ticket nobody is on starts PR Watch's own Claude session for it. There is one per story, in PR
-Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`: it reads the ticket and the
-reference repos, picks the repo and plans one test per acceptance criterion. The line says where it is: *"Planning ·
-writing the plan"*, *"Asks you: …"*, then *"Plan ready · 4 criteria"* with **Build it**. Build it tells the session to
-build, and moves the ticket from To Do to In Progress: PR Watch's one write to Jira. The session then opens a draft PR,
-*"Draft PR #201 · private review"*, and My PRs takes over. One that could not start says why, with Start; one whose
-session ended has **Resume**. Its model is Settings › Reviews › Model per review, **Implementing a ticket**.
+**Start** on a story, or on a To Do ticket that is no story, starts PR Watch's own Claude session for it, when nobody is
+on it. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
+it reads the ticket and the reference repos, picks the repo and plans one test per acceptance criterion. The line says
+where it is: *"Planning · writing the plan"*, *"Asks you: …"*, then *"Plan ready · 4 criteria"* with **Build it**. Build
+it tells the session to build, and moves the ticket from To Do to In Progress: PR Watch's one write to Jira. The session
+then opens a draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could not start says why,
+with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per review, **Implementing a
+ticket**.
 
-A story's subtasks go one at a time. Start on another subtask while the first one is on makes it wait: *"Waits for
-ABC-11's PR"*. Once that PR is merged or closed, the next one starts by itself, the one that blocks others first,
-then in Jira's order. Before it pushes the draft PR, PR Watch asks Jira whether the ticket is still yours.
-Reassigned, Done or out of its sprint: the session stops, keeps its work, and the line says *"Stopped before the
-push: …"*.
+A story's subtasks go one at a time, in its one session. Start and Resume sit on the story's line, never on a subtask's.
+The first subtask of yours starts, the one that blocks others first, then in Jira's order. The others wait: *"Waits for
+ABC-11's PR"*. Once that PR is merged or closed, the next one starts by itself. Subtasks someone else has are skipped. A
+story with no subtask of yours open is built as itself. Before it pushes the draft PR, PR Watch asks Jira whether the
+ticket is still yours. Reassigned, Done or out of its sprint: the session stops, keeps its work, and the line says
+*"Stopped before the push: …"*.
 
 At the top of the tab, under the line, is the flow: **Plan**, **Build** and **Ready**, each a switch, then *"then My
 PRs: Review, Fix, Push, Merge"*. All three are off by default; each runs only inside the working hours. A name's
 hover says what its switch does.
 
-- **Plan** starts PR Watch's session by itself on each To Do ticket of your active sprints that nobody is on and
-  nothing blocks, in the order of the rows. The ones it starts next say *"Queued · 1st"*.
+- **Plan** starts PR Watch's session by itself on each story, and each ticket that is no story, with a To Do ticket
+  of your active sprints that nobody is on and nothing blocks, in the order of the rows. A story counts as one
+  session. The ones it starts next say *"Queued · 1st"*.
 - **Build** presses Build it for you on a ready plan, for a ticket of up to 3 points. A ticket with no points waits.
 - **Ready** marks the draft PR ready for review once its private review leaves nothing open and the tests ran.
 

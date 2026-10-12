@@ -1,6 +1,8 @@
 """Start in my session: a skill you pick in Settings › Tickets (for the maintainer, ticket-workflow) gives each
-ticket's row the menu item "Start in my session". It opens your own Claude session on the ticket, in your folder of
-the repo, with "Use the <skill> skill: let's work on <KEY>": your settings and your permissions, no guard. You drive
+ticket's row the menu item "Start in my session": a story's, never its subtasks' (the session works on the story,
+yours or someone else's, and its repo is picked by its subtasks). It opens your own Claude session on the ticket, in
+your folder of the repo, with "Use the <skill> skill: let's work on <KEY>": your settings and your permissions, no
+guard. You drive
 it; PR Watch only launches it (`acts.mine`: bin/ticketmine.py) and keeps off the ticket. A claim first (claims.py, by
 BY), so its own session never starts there; once Claude Code lists your session, the row says "Your session is on
 it". While its window runs (`acts.runs`), the row's menu has Open terminal instead, whatever the session calls itself
@@ -19,7 +21,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import claims, fields, instructions, pick, read, search, start as starting, starts, who  # noqa: E402
+from tickets import (claims, family, fields, instructions, pick, read, search, start as starting,  # noqa: E402
+                     starts, who)
 
 CHOICE, OPENED = "mine.json", "mysessions.json"        # the skill (instructions folder); the sessions (tickets folder)
 BY = "Start in my session"                             # its claim's "by": the row's hover says it
@@ -87,8 +90,9 @@ def why_not(running: dict, found: dict, key: str, story: str | None) -> str:
 
 
 def menus(state_dir: str, rows: list, found: dict, runs: Callable[[dict], bool], at: str | None = None) -> dict:
-    """{key: [{"label", "act"}]}: each row's menu. Open terminal while the session Start in my session opened on it
-    runs (runs(record): acts.runs); else, with a skill picked and installed, Start in my session where why_not() says
+    """{key: [{"label", "act"}]}: the menu of each row of `rows`, the stories and the tickets of their own
+    (family.opened()), never a subtask's. Open terminal while the session Start in my session opened on it runs
+    (runs(record): acts.runs); else, with a skill picked and installed, Start in my session where why_not() says
     nothing."""
     picked, opened, running, items = skill(state_dir), kept(state_dir), starts.kept(state_dir), {}
     ready = picked and not instructions.gone(state_dir, {"kind": "skill", "value": picked}, at)
@@ -114,6 +118,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: starting
     if gone:
         return 409, {"ok": False, "message": gone[0].upper() + gone[1:]}
     row, rows = starting.row_of(state_dir, key)
+    head, left = family.of(read.kept(state_dir), key)     # a story of your subtasks, yours or someone else's
+    row = row or head
     if not read.signed(host, config) or not row:
         return 404, {"ok": False, "message": starting.missing(key, rows)}
     story, found, record = search.story(row), who.facts(state_dir, on(config)), kept(state_dir).get(key)
@@ -123,7 +129,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: starting
         return 409, {"ok": False, "message": refused}
     held, watched = starts.kept(state_dir).get(story or key) or {}, [repo["name"] for repo in config.get("repos") or []]
     try:
-        repo = held["repo"] if held.get("repo") in watched else pick.pick(watched, row, rows, found)[0]
+        lead = left[0] if left else row                   # a story's repo: its subtasks' PRs and branches
+        repo = held["repo"] if held.get("repo") in watched else pick.pick(watched, lead, rows, found)[0]
     except ValueError as failure:
         return 409, {"ok": False, "message": str(failure)}
     claimed, _ = claims.claim(state_dir, key, BY, now)

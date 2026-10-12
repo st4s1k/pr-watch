@@ -1,9 +1,10 @@
-"""Plan by itself (autoplan.py): PR Watch starts its session on the To Do tickets of your active sprints that nobody
-is on and nothing blocks, in the rows' order, while fewer than Sessions at once plan or build; the rest say "Queued ·
-1st" with no Start. It leaves to you what its session worked on, a story's subtask while another of the story is
-yours to Resume, and a story with subtasks (it takes the subtasks); a subtask of a story its session holds waits and
-takes no session; a start of its that failed holds it, and is tried again an hour later; nothing outside the working
-hours or after a Jira read that failed. On the test kit, with fake acts; seconds."""
+"""Plan by itself (autoplan.py): PR Watch starts its session on the To Do tickets of your active sprints that nobody is
+on and nothing blocks, in the rows' order, while fewer than Sessions at once plan or build; the rest say "Queued · 1st"
+with no Start. It starts a story, never its subtasks one by one: its one session takes them in order, and the story's
+row says Queued. It leaves to you what its session worked on, a story's subtask while another of the story is yours to
+Resume; a subtask of a story its session holds waits and takes no session; a start of its that failed holds it, and is
+tried again an hour later; nothing outside the working hours or after a Jira read that failed. On the test kit, with
+fake acts; seconds."""
 import os
 import sys
 import unittest
@@ -127,6 +128,38 @@ class Plan(Setup):
     def test_a_story_with_subtasks_is_planned_through_its_subtasks(self):
         self.rows(dict(inside("ABC-1")), sub("ABC-12"))
         self.flow()
+        self.plan()
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
+
+    def test_plan_starts_the_story_not_its_subtasks_one_session_takes_them_in_order(self):
+        self.rows(dict(inside("ABC-1")), sub("ABC-12"), sub("ABC-13"), inside("ABC-8"))
+        self.flow(at_once=1)
+        self.plan()
+        held = starts.kept(self.state)
+        self.assertEqual((sorted(held), held["ABC-1"]["key"], held["ABC-1"]["waiting"], held["ABC-1"]["byPlan"],
+                          held["ABC-1"]["auto"]), (["ABC-1"], "ABC-12", ["ABC-13"], ["ABC-13"], "plan"))
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")], "one session for the story: ABC-8 waits")
+        self.assertEqual(autoplan.busy(self.state), 1, "Sessions at once counts the story once")
+        self.assertEqual({key: said["text"] for key, said in self.queued().items()}, {"ABC-8": "Queued · 1st"})
+
+    def test_queued_shows_on_the_story_not_on_its_subtasks(self):
+        self.rows(inside("ABC-6"), sub("ABC-12"), sub("ABC-13"))
+        self.flow()
+        self.hold(running("ABC-6"))
+        self.assertEqual({key: said["text"] for key, said in self.queued().items()}, {"ABC-1": "Queued · 1st"})
+
+    def test_a_subtask_blocked_by_another_of_its_story_goes_after_it(self):
+        self.rows(sub("ABC-12", blockedBy=["ABC-13"]), sub("ABC-13"), sub("ABC-14", blockedBy=["ABC-99"]))
+        self.flow()
+        self.plan()
+        held = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((held["key"], held["waiting"]), ("ABC-13", ["ABC-12"]),
+                         "a blocker outside the story: left out")
+
+    def test_a_failed_start_on_a_subtask_that_left_to_do_holds_the_story_no_more(self):
+        self.rows(sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12"))
+        self.flow()
+        self.hold({"ABC-1": dict(running("ABC-11", story="ABC-1")["ABC-1"], state="failed", error="no clone")})
         self.plan()
         self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
 

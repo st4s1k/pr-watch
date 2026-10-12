@@ -1,0 +1,180 @@
+"""Start on a story (storystart.py): its one session takes the first of its To Do subtasks of yours, blockers first,
+then Jira's rank, and the others wait for it; a subtask's key stands for its story; a story someone else has works the
+same; Resume goes first, and a Resume refused starts nothing; a story with no subtask open starts as itself. The
+story's row has Start while a subtask is fresh, Resume on one whose session ended, none while each one runs or waits
+or someone is on it. On the test kit, with fake acts; seconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import files  # noqa: E402
+from tickets import api, claims, pick, read, starts, storystart, work  # noqa: E402
+from test_start import REPOS, Setup, row  # noqa: E402
+
+START = {"label": "Start", "act": "start", "primary": False}
+CLAIM = {"claim": {"by": "a terminal", "at": "2026-10-06T09:00:00Z"}}
+
+
+def sub(key, story="ABC-1", **more):
+    """A To Do subtask of `story`."""
+    return dict(row(key, parent=story, subtask=True), **more)
+
+
+def story():
+    """The story ABC-1, yours."""
+    return row("ABC-1", parent="EPIC-1")
+
+
+class StartAStory(Setup):
+
+    def go(self, kit, key):
+        return storystart.start(kit, self.state, lambda config: {}, self.acts, key)
+
+    def test_its_session_starts_on_the_first_subtask_by_blockers_then_rank_and_the_others_wait(self):
+        kit = self.kit([story(), sub("ABC-11", blockedBy=["ABC-12"]), sub("ABC-12"), sub("ABC-13")], repos=REPOS[:1])
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        held = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((held["key"], held["state"], held["waiting"]), ("ABC-12", "starting", ["ABC-11", "ABC-13"]))
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")], "one session, the story's")
+        self.assertEqual(kit.lines, [f"ABC-12: Start on My tickets: PR Watch starts its session in api ({pick.ONLY})",
+                                     "ABC-11: Start on My tickets: it waits for ABC-12's PR; PR Watch's session on "
+                                     "ABC-1 takes it next",
+                                     "ABC-13: Start on My tickets: it waits for ABC-12's PR; PR Watch's session on "
+                                     "ABC-1 takes it next"])
+
+    def test_a_subtask_s_key_stands_for_its_story(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        self.assertEqual(self.go(kit, "ABC-12"), (200, {"ok": True}))
+        held = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((held["key"], held["waiting"]), ("ABC-11", ["ABC-12"]), "the story's first, by rank")
+
+    def test_a_story_someone_else_has_starts_on_your_subtasks(self):
+        kit = self.kit([sub("ABC-11")], repos=REPOS[:1])
+        files.write_json(read.path(self.state), dict(read.kept(self.state),
+                                                     family=[dict(story(), assignee="Ana Lopes")]))
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-11")
+
+    def test_a_story_with_no_subtask_open_starts_as_itself(self):
+        kit = self.kit([row("ABC-8", parent="EPIC-1"), sub("ABC-81", story="ABC-8", status="Done", category="done")],
+                       repos=REPOS[:1])
+        self.assertEqual(self.go(kit, "ABC-8"), (200, {"ok": True}))
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["key"], "ABC-8")
+
+    def test_resume_goes_first_then_the_fresh_ones_wait_for_it(self):
+        kit = self.kit([story(), sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12")],
+                       repos=REPOS[:1])
+        files.write_json(starts.path(self.state), {"ABC-1": {
+            "key": "ABC-11", "title": "ABC-11's title", "repo": "api", "why": pick.ONLY, "state": "ended",
+            "at": "2026-10-06T09:00:00Z", "session": "s1", "error": "exited with status 1"}})
+        work.step(self.state, "ABC-11", "plan", kit.clock())
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        held = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((held["key"], held["state"], held["waiting"]), ("ABC-11", "starting", ["ABC-12"]))
+        self.assertTrue(kit.lines[0].startswith("ABC-11: Resume on My tickets"), kit.lines)
+
+    def test_a_resume_refused_starts_nothing_else(self):
+        kit = self.kit([story(), sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12")],
+                       repos=REPOS[:1])
+        ended = {"ABC-1": {"key": "ABC-11", "repo": "api", "why": pick.ONLY, "state": "ended",
+                           "at": "2026-10-06T09:00:00Z", "error": "exited with status 1"}}
+        files.write_json(starts.path(self.state), ended)
+        claims.claim(self.state, "ABC-11", "a terminal", kit.clock())
+        self.assertEqual(self.go(kit, "ABC-1"), (409, {"ok": False, "message": "You claimed it"}))
+        self.assertEqual((starts.kept(self.state), self.acts.launched), (ended, []))
+
+    def test_a_failed_start_on_a_subtask_that_left_to_do_starts_the_next_one(self):
+        kit = self.kit([story(), sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12")],
+                       repos=REPOS[:1])
+        files.write_json(starts.path(self.state), {"ABC-1": {"key": "ABC-11", "state": "failed",
+                                                             "at": "2026-10-06T09:00:00Z", "error": "no clone"}})
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
+
+    def test_plan_s_start_never_resumes_the_new_subtask_waits_for_the_open_draft_pr(self):
+        kit = self.kit([story(), sub("ABC-11", status="In Review", category="indeterminate"), sub("ABC-12")],
+                       repos=REPOS[:1])
+        ended = {"key": "ABC-11", "repo": "api", "why": pick.ONLY, "state": "ended", "byYou": True,
+                 "at": "2026-10-06T09:00:00Z", "error": "You stopped it"}
+        files.write_json(starts.path(self.state), {"ABC-1": ended})
+        work.step(self.state, "ABC-11", "pr", kit.clock())
+        status, _ = storystart.start(kit, self.state, lambda config: {}, self.acts, "ABC-1", auto="plan")
+        self.assertEqual((status, self.acts.launched), (200, []), "you stopped it: yours to Resume")
+        self.assertEqual(starts.kept(self.state)["ABC-1"], dict(ended, waiting=["ABC-12"], byPlan=["ABC-12"]))
+
+    def test_a_subtask_someone_else_has_never_joins_the_line(self):
+        kit = self.kit([story(), sub("ABC-11")], repos=REPOS[:1])
+        files.write_json(read.path(self.state), dict(read.kept(self.state),
+                                                     family=[dict(sub("ABC-12"), assignee="Ana Lopes")]))
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        self.assertNotIn("waiting", starts.kept(self.state)["ABC-1"])
+
+    def test_with_each_subtask_running_or_waiting_it_says_so(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        files.write_json(starts.path(self.state), {"ABC-1": {"key": "ABC-11", "state": "started",
+                                                             "waiting": ["ABC-12"]}})
+        self.assertEqual(self.go(kit, "ABC-1"),
+                         (409, {"ok": False, "message": "PR Watch's session is on ABC-1 already"}))
+
+
+class TheStorysButton(Setup):
+
+    def buttons(self, found=None):
+        return storystart.buttons(self.state, read.kept(self.state), found or {})
+
+    def hold(self, record):
+        files.write_json(starts.path(self.state), {"ABC-1": record})
+
+    def test_start_while_a_subtask_is_fresh_resume_on_one_that_ended_none_while_each_runs_or_waits(self):
+        self.kit([story(), sub("ABC-11"), sub("ABC-12"), row("ABC-8", parent=None)], repos=REPOS[:1])
+        self.assertEqual(self.buttons(), {"ABC-1": START}, "a ticket of its own has the view's Start")
+        self.hold({"key": "ABC-11", "state": "started", "waiting": ["ABC-12"]})
+        self.assertEqual(self.buttons(), {"ABC-1": None})
+        self.hold({"key": "ABC-11", "state": "started"})
+        self.assertEqual(self.buttons(), {"ABC-1": START}, "ABC-12 is fresh: Start puts it in line")
+        self.hold({"key": "ABC-11", "state": "ended", "waiting": ["ABC-12"]})
+        self.assertEqual(self.buttons()["ABC-1"]["label"], "Resume")
+        self.hold({"key": "ABC-11", "state": "failed"})
+        self.assertEqual(self.buttons()["ABC-1"]["label"], "Start")
+
+    def test_none_while_someone_is_on_the_story_or_on_each_subtask(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        self.assertEqual(self.buttons({"ABC-1": {"session": "notes"}}), {"ABC-1": None})
+        self.assertEqual(self.buttons({"ABC-11": {"pr": {"repo": "api", "number": 5}}, "ABC-12": CLAIM}),
+                         {"ABC-1": None})
+        work.step(self.state, "ABC-12", "plan", kit.clock())
+        self.assertEqual(self.buttons({"ABC-11": CLAIM}), {"ABC-1": None},
+                         "ABC-11 claimed, ABC-12 worked on before: nothing fresh")
+
+    def test_a_teammate_s_pr_on_the_story_keeps_its_start_its_claim_does_not(self):
+        self.kit([story(), sub("ABC-11")], repos=REPOS[:1])
+        teammate = {"teammate": {"repo": "api", "number": 9, "author": "ana"}}
+        self.assertEqual(self.buttons({"ABC-1": teammate}), {"ABC-1": START}, "only its claim, session or WORK.md hold")
+        self.assertEqual(self.buttons({"ABC-1": CLAIM}), {"ABC-1": None})
+
+    def test_a_failed_start_on_a_subtask_that_left_to_do_gives_the_next_one_start(self):
+        self.kit([story(), sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12")],
+                 repos=REPOS[:1])
+        self.hold({"key": "ABC-11", "state": "failed", "error": "no clone of api here"})
+        self.assertEqual(self.buttons(), {"ABC-1": START})
+
+
+class ThePress(Setup):
+
+    def test_start_on_the_story_row_answers_with_its_subtasks_under_it(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        table = api.routes(kit, lambda config: {}, self.acts)
+        status, got = table["POST", api.START]({"key": "ABC-1"}, self.state)
+        head = got["answer"]["groups"][0]["rows"][0]
+        self.assertEqual((status, got["ok"], head["key"], head["button"]), (200, True, "ABC-1", None))
+        self.assertEqual([(one["key"], one["now"]["text"], one["button"]) for one in head["subtasks"]],
+                         [("ABC-11", "Starting its session", None), ("ABC-12", "Waits for ABC-11's PR", None)])
+
+
+if __name__ == "__main__":
+    unittest.main()

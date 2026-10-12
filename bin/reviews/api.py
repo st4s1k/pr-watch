@@ -22,6 +22,7 @@ begin_status, read_status, skipped_steps = steps.begin, steps.read, steps.skippe
 # a pass's status loop (review-status.py): begun, finished, stopped; the card's steps kept at a private review's end
 status_path, status_line, session_folder, pass_record = (passloop.status_path, passloop.status_line,
                                                          passloop.session_folder, passloop.pass_record)
+pass_minutes = passloop.minutes_in
 begin_pass, finish_pass, keep_steps, end_private = (passloop.begin, passloop.finish, passloop.keep_steps,
                                                     passloop.end_private)
 stop_pass, drop_status, stop_status_loops, NO_LOCK = (passloop.stop, passloop.drop_status, passloop.stop_loops,

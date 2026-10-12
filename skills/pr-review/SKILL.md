@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review one pull request in any service repo and leave comments the author can act on — plain short English, one problem per comment, a small snippet showing the fix. Locks the PR with a REQUEST_CHANGES before reading it, its body a "reviewing: <step>" status refreshed about every minute, so the merge cannot land mid-review and the pass can take the time it needs. Covers the author/state gates, picking the smallest open PR, reading the ticket, finding and disproving, anchoring comments GitHub accepts, the triage note (what is green-but-wrong, reposted fresh each round with the previous one deleted), keeping old comments honest across rounds, the verdict (claim with a "reviewing" REQUEST_CHANGES, always dismiss it at the end, approve when nothing is outstanding), and the review record. Use when asked to "review PR N", "recheck PR N", "comment on the PR", or "which PR next".
+description: Review one pull request in any service repo and leave comments the author can act on — plain short English, one problem per comment, a small snippet showing the fix. Locks the PR with a REQUEST_CHANGES before reading it, its body a "Reviewing · step N of 6" status refreshed about every minute, so the merge cannot land mid-review and the pass can take the time it needs. Covers the author/state gates, picking the smallest open PR, reading the ticket, finding and disproving, anchoring comments GitHub accepts, the triage note (what is green-but-wrong, reposted fresh each round with the previous one deleted), keeping old comments honest across rounds, the verdict (claim with a "reviewing" REQUEST_CHANGES, always dismiss it at the end, approve when nothing is outstanding), and the review record. Use when asked to "review PR N", "recheck PR N", "comment on the PR", or "which PR next".
 when_to_use: User asks to review a PR, recheck a PR after a push, leave or resolve PR comments, approve a PR, or asks whether a PR matches its ticket. Also before posting any GitHub review comment.
 allowed-tools: Bash(gh *) Bash(git *) Bash(python3 *) Read Write Edit Grep Glob
 metadata:
@@ -167,7 +167,7 @@ into stalled PRs.
 One PR merged 45 minutes into a review that had 15 verified findings ready. Another merged while a
 verification workflow was still running skeptics. Hours and a session's tokens, zero effect.
 
-So the review is locked before it starts: **a `REQUEST_CHANGES` whose body is a `reviewing: <step>`
+So the review is locked before it starts: **a `REQUEST_CHANGES` whose body is a `Reviewing · step N of 6`
 status line, posted before the diff is read and refreshed about every minute** (§5). That holds the merge while the pass runs, which is what makes a careful
 review affordable — the work cannot be thrown away by a merge landing mid-pass. The lock is the reason
 a review is allowed to take time.
@@ -775,17 +775,17 @@ runs.
 `$PRW/bin/review-status.py` does it, with or without a workflow. The session writes
 `<step number> <what is happening>` into one file; the script builds the body from it:
 
-- **First, where we are:** a heading `🟡 reviewing: step 4 of 6, Find` and a bar `🟩🟩🟩🟨⬜⬜`
-  with the detail line. Why: "add some colors, unclear where we're at". Rows carry 🟢 done /
-  🟡 working / ⚪ waiting markers (these survive email and mobile), and the State cell is real
-  coloured text via math: `$\color{green}{\textsf{done}}$`. Tested on Enterprise 3.17 with
-  `gh api markdown`: `<span style=…>` loses its style and `<font color>` is dropped entirely, so HTML
-  cannot colour text; `<details>` and math `\color` both survive.
-- **Always:** a table of the six review steps — Lock, Ticket, Code, Find, Comments, Verdict — each
-  `done, N actions` / `working, N actions so far` / `waiting`, the current row in bold. N is the tool calls
-  the session made in that step ("actions"; "step" means only the six), read from its own log, so a solo
-  review shows movement too; a refused call and a command with no description and no known pattern (nothing to
-  say) are not counted. Why: the maintainer: "what do steps mean? is it unknown how many steps are there?"
+- **First, where we are:** one line of plain words, `**Reviewing** · step 4 of 6 · <the detail> · 7 min`, a
+  skipped step adding `· Ticket skipped: no ticket`, and `⏳ **Waiting for:** …` under it. Never a heading or a
+  quote: GitHub greys a quote's text. Why: "add some colors, unclear where we're at".
+- **Then the stepper** of the six review steps — Lock, Ticket, Code, Find, Comments, Verdict — one line of inline
+  math: a bar per step and its name under it, green done, blue now (amber while it waits for someone), grey to
+  come or skipped. Why (2026-10-12): "can we do something beautiful there as well?". Tested on Enterprise 3.17:
+  inline SVG and data: images are stripped, `<span style=…>` loses its style, but math `\color` survives.
+- **Counts per step** are in the fold below: N is the tool calls the session made in that step ("actions"; "step"
+  means only the six), read from its own log, so a solo review shows movement too; a refused call and a command
+  with no description and no known pattern (nothing to say) are not counted. Why: the maintainer: "what do steps
+  mean? is it unknown how many steps are there?"
 - **Under it, folded: "What the review did (N actions)"**, one fold per step (the running one open, orange; the
   others folded, green), each a table `What it did | Why | ×`: the session's own description of each command
   (and of each helper agent), files read by their repo-relative path, searches by their pattern, what it posted
@@ -842,7 +842,7 @@ for many minutes on a queued security scan before posting its verdict).
 **Say what the pass is waiting for.** Why: "put somewhere in the reviewing status
 what is it waiting for currently, cause Find step 4 is insufficient". The pass waits only for what it runs
 itself — its own workflow, an architecture check, a reference repo fetch — never for CI or an author's push. While
-it does, write that as the file's **second line**; it shows under the heading as "⏳ Waiting for: …", e.g.
+it does, write that as the file's **second line**; it shows under the lock's first line as "⏳ Waiting for: …", e.g.
 `the architecture check of the 4 changed adapters (workflow wf_…)`. Clear the line when the wait ends.
 
 Rewrite the file at every change. The detail says **progress only**, in plain words — `3 reading the
@@ -864,14 +864,13 @@ short name":
 
 **When the pass is over, that marker always comes off** — it is scaffolding, never the last word.
 Why: "pr review status never reaches the last step, because the last step removes
-the lock". So the last status is pushed by hand, the finished table is kept, and only then the lock
+the lock". So the last status is pushed by hand, the finished status is kept, and only then the lock
 comes off. `end-pass` does all of it, and the verdict, the note, `mark` and the release, in one call (§2, "In a
 background session"); by hand:
 
 1. Stop the loop — `rm "$STATUS"`, then `TaskStop` its task — so it cannot write over the final body.
-2. Push the finished body once: one line, `### 🟢 reviewed: all 6 steps done · Finished <time>`, and under it
-   one fold, "Steps and what the review did (N actions)": the steps table, and in it the folded "What the
-   review did".
+2. Push the finished body once: one line, `**Reviewed** <short sha> · <N comments | nothing to fix> · finished
+   <time>`, the stepper all green (a skipped step grey), and under it the folded "What the review did".
 3. Dismiss with `Lock off: this review no longer holds the merge.` (GitHub needs a message; the time is in the
    body already).
 4. **Leave it shown; do not fold or blank it**: dismissed, it blocks nothing, and it is the record of what
@@ -1167,7 +1166,7 @@ zero and does not re-chase a ghost.
       every early stop after it (`--no-mark`)
 - [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
       `approve` while Approve by itself is off; never `request` for asks on the description or title alone
-- [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
+- [ ] `REQUEST_CHANGES` "Reviewing · step N of 6" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated
 - [ ] Reference repos fetched at the start (`refs.py sync`) and read only through `refs.py`; a failed fetch

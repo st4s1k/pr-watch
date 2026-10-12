@@ -51,6 +51,7 @@ class PrivatePass(unittest.TestCase):
             record = json.load(source)
         self.assertNotIn("session", record, "no claim to release when it goes quiet")
         self.assertEqual((record["marker"], record["pid"], record["private"]), ("-", 4321, True))
+        self.assertRegex(record["started"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", "when it began: the lock's minutes")
         card = passcard.progress(status)
         self.assertEqual([(step["name"], step["state"]) for step in card["steps"]], [
             ("Lock", "skipped"), ("Ticket", "working"), ("Code", "waiting"), ("Find", "waiting"),
@@ -105,6 +106,33 @@ class Loops(unittest.TestCase):
             self.assertEqual(api.stop_status_loops("/s/status"), 1)
         group.assert_called_once_with(101, passloop.signal.SIGTERM)
         one.assert_not_called()
+
+
+class PassTime(unittest.TestCase):
+    """The lock's line of words says how long the pass has run ("· 4 min"), from when its record says it began; the
+    finished line says its open comments, kept in the record at its end."""
+
+    def setUp(self):
+        folder = tempfile.mkdtemp(prefix="pr-watch-passtime-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.status = os.path.join(folder, "status")
+
+    def test_the_minutes_come_from_when_the_pass_began(self):
+        self.assertIsNone(api.pass_minutes(self.status), "no record: a loop a session started itself")
+        files.write_json(self.status + ".pass.json", {"marker": "9", "started": "2026-10-12T09:00:00Z"})
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-10-12T09:04:59Z"}):
+            self.assertEqual(api.pass_minutes(self.status), 4)
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-10-12T08:59:00Z"}):
+            self.assertEqual(api.pass_minutes(self.status), 0, "a clock set back: never below 0")
+
+    def test_finish_keeps_the_open_comments_for_the_finished_line(self):
+        files.write_json(self.status + ".pass.json", {"marker": "9", "head": "abc"})
+        with mock.patch.object(passloop.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, "final status pushed\n", "")
+            self.assertEqual(api.finish_pass(API, 7, "9", self.status, None, 2), "final status pushed")
+            self.assertEqual(api.finish_pass(API, 7, "9", self.status, None), "final status pushed")
+        self.assertEqual(api.pass_record(self.status), {"marker": "9", "head": "abc", "comments": 2},
+                         "not known: the count kept stays")
 
 
 if __name__ == "__main__":

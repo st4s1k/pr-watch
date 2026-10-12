@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The lock on GitHub opens with one line of words and a row of six steps
+- **Changed** The review's lock on a PR now opens with one line of plain words, such as "Reviewing · step 3 of 6 ·
+  reading the code · 4 min". A skipped step adds why, such as "Ticket skipped: no ticket".
+- **Changed** Under that line, six bars show the steps. Green is done, blue is now, and amber means the review waits
+  for someone. Grey is a step to come or a skipped one.
+- **Changed** The table of the six steps is gone, because the bars say the same. "What the review did" stays folded
+  under them, with each step's count.
+- **Changed** The finished lock names the commit it reviewed and its open comments, such as "Reviewed 4600d2e · 1
+  comment · finished 09:06 UTC". With none open, it says "nothing to fix".
+
 ## v1.154.1 · 2026-10-12
 
 ### A review that cannot start holds back only its own PR

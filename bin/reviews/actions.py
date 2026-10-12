@@ -13,7 +13,7 @@ from typing import Any, Callable, Collection, Dict, Iterable, List, Mapping, Opt
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import commands  # noqa: E402
 from reviews import calls as callrules  # noqa: E402
-from reviews.steps import REVIEW_STEPS, coloured, plural, step_state  # noqa: E402
+from reviews.steps import REVIEW_STEPS, coloured, plural  # noqa: E402
 
 Call = Tuple[str, Dict[str, Any], str, Any]            # (tool name, its input, the session's folder, its id)
 Done = Tuple[str, str, str]                            # (kind, what it did, why)
@@ -347,6 +347,14 @@ def fold(summary: str, inner: str, is_open: bool = False) -> str:
     """A fold GitHub keeps: each level indented with <dl><dd> (a quote block greys the text), a <br> gap first."""
     return (f"<details{' open' if is_open else ''}><summary>{summary}</summary>\n<dl><dd>\n<br>\n\n{inner}\n\n"
             f"</dd></dl>\n</details>")
+
+
+def step_state(number: int, steps: Mapping[int, List[Any]], current: Optional[int]) -> str:
+    """The words of a step's state in its fold: "done, 11 actions", "working, 6 actions so far"."""
+    count = len(steps.get(number, []))
+    if number == current:
+        return f"working, {plural(count, 'action')} so far"
+    return f"done, {plural(count, 'action')}"
 
 
 def actions_fold(steps: Mapping[int, List[Done]], current: Optional[int] = None, limit: int = MAX_ROWS) -> str:

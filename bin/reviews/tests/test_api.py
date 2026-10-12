@@ -17,11 +17,11 @@ GIVES = ["SessionLog", "actions_per_step", "begin_pass", "begin_status", "call_c
          "final_body", "final_steps", "finish_pass", "finished_steps", "held_copies", "history_lines", "history_path",
          "home", "hook_settings", "keep_silent", "keep_steps", "kind_of", "latest", "load", "load_starts", "lock_shows",
          "memory_per_review", "model_chosen", "model_defaults", "model_flags", "model_of", "model_rules", "model_word",
-         "models_as_read", "no_mark_refused", "off_since", "others_since", "pass_found", "pass_progress", "pass_record",
-         "pass_reviewed", "read_status", "reopened_name", "running_body", "sample_memory", "save_starts", "session_at",
-         "session_book", "session_ended", "session_folder", "session_name", "session_started", "since_line",
-         "skipped_steps", "status_line", "status_path", "stop_pass", "stop_status_loops", "tidy_history",
-         "why_refusal", "workflow_tables"]
+         "models_as_read", "no_mark_refused", "off_since", "others_since", "pass_found", "pass_minutes",
+         "pass_progress", "pass_record", "pass_reviewed", "read_status", "reopened_name", "running_body",
+         "sample_memory", "save_starts", "session_at", "session_book", "session_ended", "session_folder",
+         "session_name", "session_started", "since_line", "skipped_steps", "status_line", "status_path", "stop_pass",
+         "stop_status_loops", "tidy_history", "why_refusal", "workflow_tables"]
 CONSTANTS = ["ANSWERING", "EDITS", "IMPLEMENTING", "KIND_LABELS", "MEMORY_LEAST", "NO_LOCK", "NO_LONGER_HELD",
              "OWN_MODEL", "OWN_STEPS", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_STEPS", "SESSION_KINDS",
              "WHY_REFUSED", "WINDOW_GONE"]

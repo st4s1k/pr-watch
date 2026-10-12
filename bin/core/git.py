@@ -1,5 +1,6 @@
 """git, as PR Watch's code runs it: in its own clones (<state_dir>/checkouts/…, never your folder: a rebase's
-worktree, a pass's folder, the conflict check) and in the reference folders (bin/refs.py).
+worktree, a pass's folder, the conflict check) and in the reference folders (bin/refs.py). In your own checkout only
+contains() reads, nothing writes (bin/pullnote.py: whether your session's copy has a push).
 
 run() answers (code, output, error) and never raises; must() raises in git's words. credentials() is git's environment
 for an https origin, gh as its login; AUTH holds the clone's at hand (use()), for a push and for the file contents a
@@ -97,6 +98,14 @@ def text(folder: str, *args: str) -> str:
 def has(folder: str, commit: str) -> bool:
     """True when this commit (a sha or a ref) is in the folder."""
     return unattended(folder, "rev-parse", "--verify", "--quiet", commit + "^{commit}", codes=(0, 1))[0] == 0
+
+
+def contains(folder: str, commit: str, top: str = "HEAD") -> bool:
+    """True when `top` in the folder is this commit or comes after it; False when git cannot tell (one it lacks)."""
+    try:
+        return unattended(folder, "merge-base", "--is-ancestor", commit, top, timeout=5, codes=(0, 1, 128))[0] == 0
+    except RuntimeError:
+        return False
 
 
 def said(message: str) -> str:

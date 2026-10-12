@@ -885,7 +885,7 @@ shipped is in `CHANGELOG.md`.
   until it is first seen running. On every PR of the ticket, the failing checks and comments yours was told go to it
   again. Your session's later claim, ack, not-mine, reply or word on a comment is refused: "api #199 is taken: PR
   Watch's own session fixes it now …". Picking it in the card's session name menu gives it back. A session PR Watch started is
-  never taken from, and one that ended is not started again by itself. The card: "PR Watch's own session fixes this:
+  never taken from, and one that ended by itself is not started again by itself. The card: "PR Watch's own session fixes this:
   no session of yours answered in 10 min" (or "API-12 ended"). The page grows by 343 bytes for it (the line's words,
   a gallery state): dashboard_bytes raised by that.
   Then (2026-10-12) its command list is fixed at its launch, as a review pass's is (bin/fixtools.py). It runs in
@@ -904,6 +904,29 @@ shipped is in `CHANGELOG.md`.
   Why: the spec the maintainer said yes to (2026-10-09). "Its command list is fixed at start, like a review pass's:
   the repo's build and test commands, git add, commit --amend, push --force-with-lease to that branch only. Nothing
   else pushes."
+  Then (2026-10-12) its hold, the pull note and its end. Your checkout holds it as Auto-rebase reads it (the rebase
+  feature's local_problem()): the repo's Local folder has commits on the branch not on GitHub, or a checkout of the
+  branch has uncommitted changes, or a rebase of it runs. A branch only behind, at a commit PR Watch's clone holds
+  (GitHub had it: a head before a force-push, its own among them), is not held. Then the start is held for the whole
+  ticket while any of its PRs is (bin/fixhold.py), and so is the word to push for a session PR Watch started: a call
+  on the card that says why, notified once per why. The next check after it is cleared starts it. "Changes the review
+  did not read" in your checkout count as uncommitted changes: the review reads its own worktree, never yours. Its
+  push is kept as its own (the session's id). A session of yours on the branch whose checkout lacks that push hears
+  once, at its prompt, while it is the PR's head: "PR Watch pushed <sha> on <branch>: pull before you work"
+  (bin/pullnote.py), unless you stopped telling it or it said the PR is not its. It ends (bin/devend.py) once no PR
+  of its ticket with Auto-fix on has anything left for it: findings or comments open, staged work Auto-push is to
+  have it push, a reply to post, a failing check told to it (an ack is no fix). That is its push seen, its PR merged
+  or closed, or the rest settled with nothing to push: agreed, or gone to you after 3 rounds (the spec's "or after 3
+  rounds with no agreement"). Or it ends once you give the ticket to a session of yours on the card, even if that one
+  claims it after: it is told once, in its window, that the PR is no longer its, and its claims and answers are
+  refused. Its window closes when Claude Code's list shows it idle, or 10 min after it was done, idle or not; one
+  done that exits by itself ends the same way. The hold's git reads never fetch from GitHub (GIT_NO_LAZY_FETCH): a
+  commit PR Watch's partial clone lacks is not on the branch's history it knows. Its record and the ticket's go, and PR Watch never picks it again for the ticket's PRs,
+  so a new finding or comment starts one again; one that ended by itself before it was done still does not start
+  again by itself. Work that comes before it closes makes it not done again.
+  Why: the spec the maintainer said yes to (2026-10-09), "Holds" and "After its push", and the item's part 4: "the
+  hold while your checkout has unpushed work on the branch, the pull note to a session that opens there after its
+  push, and its end once the push is seen and the replies posted, or once you give the PR back on the card".
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder or the diff your session's reply names

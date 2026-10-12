@@ -8,23 +8,26 @@ fetch of yours would), then a checkout of the branch is moved with git reset --k
 git update-ref (only if it is still at the old head). Anything else: left alone. Runs git with your own git settings (never pr-watch's credential helper)."""
 import os
 import subprocess
+from typing import Any, Dict, Optional, Tuple
 
 
 def run(where, *args, timeout=60):
-    """(return code, output) of one git command in `where`, with your own git settings."""
+    """(return code, output) of one git command in `where`, with your own git settings. A commit pr-watch's partial
+    clone lacks is never fetched to answer it (GIT_NO_LAZY_FETCH): one that is not there is not on GitHub's branch."""
     try:
-        done = subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, timeout=timeout,
+                              env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
     except (subprocess.TimeoutExpired, OSError):
         return 124, ""
     return done.returncode, done.stdout.strip()
 
 
-def folder_of(repo):
+def folder_of(repo: Dict[str, Any]) -> Optional[str]:
     folder = os.path.expanduser(repo.get("folder") or "")
     return folder if folder and os.path.isdir(folder) else None
 
 
-def tip(folder, branch):
+def tip(folder: str, branch: str) -> Optional[str]:
     code, sha = run(folder, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
     return sha if code == 0 and sha else None
 
@@ -64,7 +67,7 @@ def dirty(places):
     return any(run(place, "status", "--porcelain", "--untracked-files=no") != (0, "") for place in places)
 
 
-def problem(repo, where, branch, head):
+def problem(repo: Dict[str, Any], where: str, branch: str, head: str) -> Optional[Tuple[str, str]]:
     """(why, text) when your own checkout forbids a push of this branch, else None. where: pr-watch's clone, which
     has every commit on GitHub: a local tip it lacks, or one that is not in the PR's head, has commits not there."""
     folder = folder_of(repo)

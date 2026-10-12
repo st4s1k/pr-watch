@@ -1,6 +1,7 @@
 """The desktop app's update through Update's safe path (apply.py, appinstall.py): the download and its checks run with
 no cover on the page; the mark that covers it ("Updating to vX") goes up only right before the swap and goes once the
-update ended, and a release held by a running review never writes it. On the test kit with a test's top
+update ended, and a release held by a running review never writes it. A DMG hdiutil cannot attach is the release's
+broken file when hdiutil says so, else the disk's fault. On the test kit with a test's top
 (fixtures.Top); the download, the disk image, the signature check and the re-apply given, the app a folder in the
 kit's. A real DMG and swap: tests/test_app.py. Seconds."""
 import hashlib
@@ -36,6 +37,7 @@ class Case(unittest.TestCase):
         self.app = os.path.join(self.kit.folder, "Applications", "PR Watch.app")
         os.makedirs(os.path.join(self.app, "Contents"))
         self.marks = {"download": [], "swap": []}      # the page's mark when the download ran, when the swap ran
+        self.attach_fails = None                         # what hdiutil says when it cannot attach the DMG
         for patch in (mock.patch.dict(os.environ), mock.patch.object(apply, "APP", self.app),
                       mock.patch.object(appinstall, "APP", self.app), mock.patch.object(hold, "APP", self.app),
                       mock.patch.object(look, "fetch", return_value={}),
@@ -61,8 +63,11 @@ class Case(unittest.TestCase):
         return target
 
     def run_command(self, command, *args, **options):
-        """hdiutil attaches a disk that holds the app; ditto copies it; the rest runs as it would."""
+        """hdiutil attaches a disk that holds the app (or fails, saying attach_fails); ditto copies it; the rest runs
+        as it would."""
         if command[:2] == ["hdiutil", "attach"]:
+            if self.attach_fails:
+                return subprocess.CompletedProcess(command, 1, "", self.attach_fails)
             os.makedirs(os.path.join(command[command.index("-mountpoint") + 1], "PR Watch.app", "Contents"))
         elif command[0] == "ditto":
             shutil.copytree(command[1], command[2])
@@ -111,6 +116,35 @@ class Cover(Case):
         self.assertEqual(len(self.marks["swap"]), 1)
         self.assertEqual((self.marks["swap"][0]["version"], self.marks["swap"][0]["app"]), ("v1.1.0", True))
         self.assertIsNone(self.mark(), "done: the cover goes")
+
+
+class Attach(Case):
+    """hdiutil cannot attach the DMG whose SHA-256 matched (v1.152.2's: "corrupt image", with 246 GB free)."""
+
+    def failed(self, said):
+        """The update with hdiutil saying `said`: (the Errors record's message, its fields)."""
+        self.attach_fails = said
+        answer = appinstall.install_app(self.kit, Top(), self.config, dict(INFO), "updated")
+        [(kind, (source, severity, message), fields)] = self.kit.reported
+        self.assertEqual((answer["ok"], kind, source, severity), (False, "report", "updates", "error"))
+        self.assertTrue(os.path.isdir(self.app), "this app stays")
+        return message, fields
+
+    def test_a_dmg_that_will_not_open_is_the_releases_broken_file_not_the_disk(self):
+        for said in ("hdiutil: attach failed - corrupt image", "hdiutil: attach failed - image not recognized"):
+            with self.subTest(said=said):
+                self.kit.reported.clear()
+                message, fields = self.failed(said + "\n")
+                self.assertEqual(message, f"Update to v1.1.0 not installed: the DMG of v1.1.0 will not open ({said}); "
+                                          "nothing was changed")
+                self.assertEqual((fields["fix_hint"], fields["detail"]),
+                                 (appinstall.APP_HINTS["check"], "check: " + said))
+
+    def test_another_attach_failure_still_points_at_the_disk(self):
+        message, fields = self.failed("hdiutil: attach failed - Resource busy\n")
+        self.assertEqual(message, "Update to v1.1.0 not installed: hdiutil: attach failed - Resource busy")
+        self.assertIn("Check the free disk space", fields["fix_hint"])
+        self.assertTrue(fields["detail"].startswith("copy: hdiutil: attach failed - Resource busy"), fields["detail"])
 
 
 if __name__ == "__main__":

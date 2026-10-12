@@ -34,6 +34,9 @@ APP_HINTS = {
     "swap": "Nothing was changed: this app is as it was. Check that you can change {app} (Finder → Get Info → Sharing "
             "& Permissions), then press Update again.",
 }
+# What hdiutil says of a DMG it cannot open: after its SHA-256 matched, the release's file itself is broken ("check"),
+# not the disk ("copy"). v1.152.2's said "attach failed - corrupt image" with 246 GB free.
+BROKEN_DMG = re.compile(r"corrupt image|not recognized", re.I)
 
 
 def download(asset: dict, release: str, folder: str) -> str:
@@ -108,8 +111,12 @@ def install_app(host: Host, top: Top, config: dict, info: dict, how: str, jobs: 
                 return refused(f"the DMG of {release} does not match its SHA-256; nothing was changed", "check")
         step = "copy"
         os.makedirs(disk)
-        subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk, dmg],
-                       capture_output=True, text=True, timeout=300, check=True)
+        opened = subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk,
+                                 dmg], capture_output=True, text=True, timeout=300)
+        if opened.returncode and BROKEN_DMG.search(opened.stderr):
+            return refused(f"the DMG of {release} will not open ({one_line(opened.stderr, 160)}); nothing was changed",
+                           "check", detail=f"check: {opened.stderr.strip()}")
+        opened.check_returncode()
         attached = True
         apps = sorted(item for item in os.listdir(disk) if item.endswith(".app"))
         if not apps:

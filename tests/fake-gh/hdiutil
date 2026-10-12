@@ -1,0 +1,15 @@
+#!/usr/bin/python3
+"""The real hdiutil for the tests, but for one thing: FAKE_HDIUTIL_FAIL="<verb>: <why>" makes `hdiutil <verb> ...`
+fail as hdiutil does on a broken image ("hdiutil: <verb> failed - <why>", exit 1), e.g. "verify: corrupt image"
+for bin/build-app.sh's check of its DMG, or "attach: corrupt image" for an update's. Real broken images are hard to
+make on purpose: hdiutil create writes whole ones."""
+import os
+import sys
+
+verb, _, why = os.environ.get("FAKE_HDIUTIL_FAIL", "").partition(":")
+args = sys.argv[1:]
+if not verb or not args or args[0] != verb.strip():
+    os.execv("/usr/bin/hdiutil", ["hdiutil", *args])
+if "-quiet" not in args:                              # as the real one: -quiet says nothing at all
+    sys.stderr.write(f"hdiutil: {verb.strip()} failed - {why.strip()}\n")
+sys.exit(1)

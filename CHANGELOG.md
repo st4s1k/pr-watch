@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a finding sent to your session
+
+- **Fixed** Nothing changes for you, only a test. `test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted`
+  failed from the day it was written; the tests job found it on v1.151.2.
+- **Fixed** The test sent the finding on a fixed day long past. The answer clock then marked it stuck after 20 min.
+  So the line read `Stuck`, not `Sent to your session`. The test now sends it 2 min before it looks.
+
 ## v1.165.4 · 2026-10-12
 
 ### Fixed a failing test of Undo last save

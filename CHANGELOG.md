@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.151.4 · 2026-10-12
 
 ### A skill in Your instructions only adds checks
 - **Changed** A skill you add under Settings › Tickets › Your instructions now only adds checks, such as code and

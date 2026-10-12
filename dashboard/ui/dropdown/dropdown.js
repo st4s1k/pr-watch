@@ -43,7 +43,7 @@ const dropdown = (() => {
   const listed = control => control.matches("[data-dd-list]") ? lists[control.dataset.ddList] || [] : choices(control);
 
   // a box: the choice in force (else the first) and a chevron; attrs: its own (id, data-…, aria-label); look: "plain"
-  // (no fill, as a card's moves), "mark" (a finding's), else a field's
+  // (no fill, as a card's moves), "mark" (a finding's), else a field's; and a place's own class (a time field's tpick)
   const opening = (look, value) => `<button type="button" class="ddbox${look ? " " + look : ""}" value="${esc(value)}"`;
   function box(list, value, attrs = "", look = "") {
     const now = list.find(c => c.value === value) || list[0] || {value: "", label: ""};

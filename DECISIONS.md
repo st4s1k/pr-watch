@@ -2722,7 +2722,8 @@ shipped is in `CHANGELOG.md`.
   And by about 10 KB for our own dropdown (`ui/dropdown/`: its list, keys, placing and typing, its gallery states;
   `ui/textwidth/` stays for the Groups' names column): the app's WebKit drew the system's list as wide as its field,
   and the maintainer: "dropdowns for the rules cut off names", then "don't rely on macos". And by about 6 KB when the
-  page's other lists moved onto it (its box, menu and filter, their gallery states).
+  page's other lists moved onto it (its box, menu and filter, their gallery states). And by about 1.4 KB when the
+  time fields moved onto it (`ui/timefield/`, its gallery states).
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files
@@ -2787,8 +2788,11 @@ shipped is in `CHANGELOG.md`.
   (`data-dd-menu`: a session's name on a card) keeps its words, and each pick acts, the same one again too. A row
   that is `off` reads muted and is never picked. An open list closes when its control is drawn again, and follows it
   when the page moves it. A filter fills by `dropdown.filter()` ("All" first, the choice in force kept while it is
-  there). The time fields and the setup page move last. The menu-bar panel's native menu rows
-  stay: the panel is frozen.
+  there). A time field is `ui/timefield/`: its presets and its unit are boxes, and Other is in its list only while
+  it is in force. The setup page loads the dropdown and the time field (`dashboard/pages.py` `SETUP_UI_JS`,
+  `SETUP_UI_CSS`) and keeps its own CSS in `@layer base`, as the page does, so a component's style wins. No select
+  or datalist is left in `dashboard/` (tests/test_architecture). The menu-bar panel's native menu rows stay: the
+  panel is frozen.
   Why: the maintainer, 2026-10-09, when a rule's author list showed as narrow as its field ("bayv", "Dani"): "how
   about we create a plugin or component whatever for the dropdown ... this way we have more control and don't rely
   on macos", then "makes it a feature, and removes the bug fix".

@@ -82,8 +82,11 @@ def message(repo_name, number, name, check, one, head):
                        item=thread.check_id(name))
 
 
-def tell(config, repo_name, number, name, check, one, head, now):
-    """The check goes to the PR's session as a message of its threads."""
+def tell(config, repo_name, number, name, check, one, head, now, fresh=True):
+    """The check goes to the PR's session as a message of its threads. fresh: a new failure, so your session's word on
+    an earlier one no longer shows under it (thread.anew()); False: the same failure moved to another session."""
+    if fresh:
+        thread.anew(config["state_dir"], repo_name, number, [thread.check_id(name)], now)
     thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [thread.check_id(name)],
                message(repo_name, number, name, check, one, head), now, kind=thread.CHECK, who="PR Watch")
 
@@ -146,10 +149,10 @@ def resend(config, repo_name, number, ids, now=None):
     """Checks you moved to another session on the card ("check:<name>" ids) go to it, with the pass's reading."""
     kept = failingchecks.of(config["state_dir"], repo_name, number)
     failing, found = {check.get("name"): check for check in kept.get("failing") or []}, kept.get("found") or {}
-    for name in (one[len(thread.check_id("")):] for one in ids if one.startswith(thread.check_id(""))):
+    for name in (one[len(thread.check_id("")):] for one in ids if thread.is_check(one)):
         if name in failing:
             tell(config, repo_name, number, name, failing[name], found.get(name) or {}, kept.get("head") or "",
-                 now or prwatch.clock())
+                 now or prwatch.clock(), fresh=False)
 
 
 def told_already(kept, name, head):

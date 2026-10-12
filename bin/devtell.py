@@ -46,6 +46,11 @@ ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>
           "it into the review's window and brings its answer here. A question, or \"fixed locally\", waits for the "
           "review's answer; \"noted\" asks nothing. A diff never goes in the text: add --diff <file> (--diff -: "
           "from stdin, as in git diff --staged | … --diff -); its card folds it to one line.")
+FINDINGS = "findings"                                  # a message's topic (topics()) but a comment or a check
+# a failing check's word (bin/checktell.py): kept under the check on the card, never typed into a review's window
+CHECK_ANSWER = ("Say your word on each failing check with one command: {command} check:<name> \"<what you say>\", "
+                "as \"noted, no change: not required\". It shows under the check on the My PRs card and goes to no "
+                "review: none answers a check. A fix for a check: stage it (git add), then {ends}")
 PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking it), {not_mine} \"<why>\" (not your "
             "PR: PR Watch asks the person where it goes and tells you nothing more about it) or a reply. No answer: "
             "one reminder at 10 minutes, and at 20 the card turns red. With the PR's Auto-fix on, PR Watch's own "
@@ -203,19 +208,32 @@ def message_text(message):
             + (f"\n\nIts diff:\n```diff\n{diff}\n```" if diff else ""))
 
 
+def topics(message):
+    """What a message of the threads is about, so its end says how to answer it: a teammate's comment, failing checks
+    (told, or "check:<name>" ids), the findings (any other id, or none), or both of the last two (a reminder about f1
+    and check:test)."""
+    if message.get("kind") in (thread.COMMENT, thread.CHECK):
+        return {message["kind"]}
+    return {thread.CHECK if thread.is_check(one) else FINDINGS for one in message.get("ids") or []} or {FINDINGS}
+
+
 def carried(repo_name, number, branch, messages, auto, push=False, intro=""):
     """The threads' messages to your side: the review's answers, a review's result, a mark set on the card, a debate
     gone to the person or their pick (alone with Auto-fix off: no "change nothing" line, the pick is their say),
     Auto-push's word (with it: no finding's line, it says itself to push now), a teammate's comment on GitHub (what to
-    do with it and the command that says what was done; only those: no finding's line, no reply command). intro: for
-    a session not told about the PR before (opening())."""
-    kinds = {one.get("kind") for one in messages}
-    only_comments = kinds == {thread.COMMENT}
+    do with it and the command that says what was done; only those: no finding's line, no reply command), a failing
+    check (its own word, CHECK_ANSWER; only those: no finding's line either). Each ends with the protocol. intro: for a
+    session not told about the PR before (opening())."""
+    kinds, about = {one.get("kind") for one in messages}, set().union(*(topics(one) for one in messages))
     alone = thread.PUSH in kinds or not auto and kinds == {thread.SETTLE}
+    findings = FINDINGS in about
     teammate = [TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],
-                                threads=fixpush.THREADS, post=POSTS[push])] if thread.COMMENT in kinds else []
-    ends = ([] if alone or only_comments else [findingwords.ask(auto, push)]) + teammate \
-        + ([protocol(repo_name, number)] if only_comments else [answer(repo_name, number)])
+                                threads=fixpush.THREADS, post=POSTS[push])] if thread.COMMENT in about else []
+    checks = [CHECK_ANSWER.format(command=command(repo_name, number), ends=findingwords.ENDS[push])] \
+        if thread.CHECK in about else []
+    ends = ([findingwords.ask(auto, push)] if findings and not alone else []) + teammate \
+        + ([ANSWER.format(command=command(repo_name, number))] if findings else []) + checks \
+        + [protocol(repo_name, number)]
     return (opening(f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'}"
                     " for you.", intro) + "\n\n" + "\n\n".join([message_text(one) for one in messages] + ends))
 

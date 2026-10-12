@@ -316,6 +316,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   6 and **Show all**. A diff goes as a file, never in the text: `git diff --staged | pr-watch-ctl.sh reply api 199 f1
   "fixed locally" --diff -` (or `--diff <file>`). The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
   Show"*, that opens to it; the review gets it whole with the reply. A diff pasted in the text folds the same way.
+- **A failing check takes your session's word too.** `pr-watch-ctl.sh reply api 199 check:labeler "noted, no change:
+  not required"` keeps it under the check in **Checks**, as a finding's thread. It goes to no review, since none
+  answers a check, so it waits for nobody. The session's ack and the check's owner line stay as they are. A check
+  that does not fail now is refused, and the command lists the ones that do.
 - **Waiting means a question.** A reply that asks something (a question, a request, *"fixed locally"*) waits for the
   review's answer, and its finding says *"waiting for the review's answer since 22:27"* in amber, with why when there
   is one: *"it reaches the review once its pass ends"*, *"nobody answers: …"* (with one warning in Errors), *"typed into

@@ -4,7 +4,7 @@ description: Fix and push your user's pull requests of one story as the Claude s
 when_to_use: 'The first prompt says PR Watch started this session for a PR (Auto-fix), or a message from PR Watch brings findings, a teammate''s comment, a failing check, or the word to push. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Grep Glob
 metadata:
-  skill-docs-version: "8"
+  skill-docs-version: "9"
 ---
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
@@ -86,7 +86,7 @@ Nothing else is written anywhere.
 | The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, with the staged diff | `git diff --staged \| $CTL reply $REPO $PR <id> "<text>" --diff -` |
 | Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft; nothing posted or resolved before the push | `$CTL comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>"` |
 | After the push | which comments the push fixed (PR Watch says) | the drafted replies go up; fixed threads resolved, the others kept open with a reply saying why | `$CTL post-replies $REPO $PR`, then `gh` for the threads |
-| Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding. A flaky check is PR Watch's: it runs it again | `$CTL ack $REPO $PR check:<name>`, or `$CTL not-mine $REPO $PR "<why>" check:<name>` |
+| Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). A flaky check is PR Watch's: it runs it again | `$CTL ack $REPO $PR check:<name>`, `$CTL not-mine $REPO $PR "<why>" check:<name>`, or `$CTL reply $REPO $PR check:<name> "noted, no change: <why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
 | Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit $PR --body-file <file>` |
 | Push note | — | one PR comment per push | `gh pr comment $PR --body-file <file>` |

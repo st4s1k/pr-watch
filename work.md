@@ -57,6 +57,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
+4. **A scroll step reuses the board already laid out: it only cuts a new window from it.** *(S · bug)*
+   The maintainer, 2026-10-12: "why is scrolling jagged". The pane hook in devboard/hooks/register.tsx draws the whole
+   <Board> again at every ui.render, also when only the scroll offset changed (ui/scrolled.ts then cuts the window).
+   Timed on a copy with the live read (`claude plugin test`, 140 columns, 120 redraws at offsets 0 to 39): 13.0 ms a
+   step (p90 15.7 ms), most of a 60 Hz frame before Claude Code draws anything. With the laid board kept while its
+   data, width and view stay the same: 5.4 ms (p90 7.1 ms). Expected: the laid board (view.laid, its rows, and what
+   moves and pulses in it) is kept, keyed by the read, the width, the folds, tops, selection, picks, notes, models,
+   the open dropdown, the theme and the motion frame; a render whose key is the same only moves the window
+   (scrolled() and the Pane); any change in the key lays it out again. The 4 a second redraws of a pulsing In flight
+   border change the key (the frame), so they lay out as today.
+   Tests: a redraw with only a new offset does not draw <Board> again; a change of each part of the key does; hit
+   layers stay right at every offset (scrolled.test.ts's cases).
+   Confirmed: the maintainer, 2026-10-12: "ok" (to: time a scroll step first, then queue the fix).
+
 
 
 ## Waiting for the maintainer

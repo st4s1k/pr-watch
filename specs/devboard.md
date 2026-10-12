@@ -132,9 +132,15 @@ could choose which runners to leave going overnight"). One block each:
    there should be more faded in one runner"). Where the sum
    passes what is left of the 5-hour window, a dim line "── window resets 03:50 · ≈ 6 % left ──", the items under
    it dim; where it passes what is left of the week, "── the week runs out here · resets Mon 08:00 ──", the items
-   under it dim grey. With the gate on, the week's line is where builds pause: "── builds pause here for the week's
-   pace · no pause from Sun 20:00 ──", over the first item that would start past the pause (the gate looks before a
-   build starts; one started under it runs to its end, and a build in flight goes on). No line when everything fits; never amber (amber is waiting or blocked). The
+   under it dim grey. With the gate on, a line where builds pause, over the first item that would start past the
+   pause (the gate looks before a build starts; one started under it runs to its end, and a build in flight goes on).
+   It says when builds go on: "── builds pause here · go on ≈ Tue 09:00 ──", when the pause point (the calendar plus
+   the points, about 14 % a day) climbs over what the items above it cost, to the nearest 10 minutes; each queue its
+   own time; the calendar exact from the pace line (where it starts and ends), as usage.py's gate looks, not the
+   whole % it prints. "· no pause from Sun 20:00" instead when the week's last 12 h come first, or with no calibration (the
+   maintainer, 2026-10-12: "really 10 items for the whole week?"). The week's line stays, only over the first item
+   100 % of the week does not reach. A line is left out when a later one (window, pause, the week's end) falls on the
+   same item or before it. No line when everything fits; never amber (amber is waiting or blocked). The
    lines are rows of the list and scroll with it; a narrow card drops a line's last parts. Each item's ≈ % of the
    window is in the read (`window_pct`) for a surface with hovers; the board has none. Waiting on the side, under the two top
    columns: the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom

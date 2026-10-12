@@ -4,19 +4,23 @@
 // part left; the one being built what it still needs: its cost less what it spent, and once past it a quarter of it
 // more. The runners take their items in turn (the first of each queue, then the second of each, ...), the costs added
 // up in that order against what is left of the window and of the week, in M units by usage.py's calibration; a
-// runner stopped, off or paused by you takes none (lists.ts). With the gate on, the week's line is where builds pause
-// (the calendar plus its points), not the week's end: the gate looks before a build starts, so a build started under
-// it runs to its end. Pure, no $.
-import { gateOf } from './gate.ts'
+// runner stopped, off or paused by you takes none (lists.ts). With the gate on, a line where builds pause (the calendar
+// plus its points), saying when they go on: the calendar climbs, about 14 % a day, so an item under it waits hours, not
+// the week (the maintainer, 2026-10-12: "really 10 items for the whole week?"). The gate looks before a build starts,
+// so a build started under it runs to its end. A second line where the week really runs out, as with the gate off.
+// Pure, no $.
+import { calendarOf, gateOf, goOn } from './gate.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
+import { dayHm } from './reader/clock.ts'
 
 // A line over the first item a limit does not reach (its place in its list), its words, and what the items under it
 // wait for: the window (dim) or the week (fainter)
 export type Cut = { at: number; words: string; faint: 'window' | 'week' }
 export type Cuts = Record<QueueKey, Cut[]>
-// gate: what it stops is a build's start (the gate), not a build midway (the window, the week's end)
-type Limit = { left: number; words: string; faint: Cut['faint']; gate?: boolean }
+// gate: what it stops is a build's start (the gate), not a build midway (the window, the week's end); words: the
+// line's over an item that starts with <before> M units used before it
+type Limit = { left: number; words: (before: number) => string; faint: Cut['faint']; gate?: boolean }
 
 const TURNS: QueueKey[] = ['queue', 'bugs', 'tools']   // the runners, in the order their turns are counted
 const NONE = (): Cuts => ({ queue: [], bugs: [], tools: [] })
@@ -32,28 +36,38 @@ export function need(i: QueueItem) {
 // "Mon 12 08:00" as "Mon 08:00"
 const day = (resets: string) => resets.replace(/^(\w+) \d+ /, '$1 ')
 
-// What is left of the window and of the week, M units, and the words of each one's line; none for one not calibrated
+// What is left of the window, to the pause (gate on) and of the week, M units, and the words of each one's line, in
+// that order; none for one not calibrated
 export function limits(u: Usage | null | undefined): Limit[] {
   if (!u) return []
   const found: Limit[] = []
   if (u.window_unit) {
     const left = Math.max(0, Math.round(100 - u.window))
     const resets = /^\d\d:\d\d$/.test(u.window_resets) ? 'window resets ' + u.window_resets : 'the window runs out here'   // "none open"
-    found.push({ left: (100 - u.window) * u.window_unit, faint: 'window', words: resets + ' · ≈ ' + left + ' % left' })
+    found.push({ left: (100 - u.window) * u.window_unit, faint: 'window', words: () => resets + ' · ≈ ' + left + ' % left' })
   }
   if (u.week_unit) {
-    const g = gateOf(u)
-    const pace = g.pauses && g.pause! < 100
-    found.push({ left: ((pace ? g.pause! : 100) - u.week) * u.week_unit, faint: 'week', gate: pace,
-      words: pace ? "builds pause here for the week's pace" + (u.gate_opens ? ' · no pause from ' + u.gate_opens : '')
-        : 'the week runs out here' + (u.week_resets ? ' · resets ' + day(u.week_resets) : '') })
+    const unit = u.week_unit
+    const g = gateOf({ ...u, calendar: calendarOf(u) })   // the exact calendar, as usage.py's gate looks
+    if (g.pauses && g.pause! < 100) {
+      found.push({ left: (g.pause! - u.week) * unit, faint: 'week', gate: true, words: (before) => paused(u, u.week + before / unit) })
+    }
+    const resets = u.week_resets ? ' · resets ' + day(u.week_resets) : ''
+    found.push({ left: (100 - u.week) * unit, faint: 'week', words: () => 'the week runs out here' + resets })
   }
   return found
 }
 
-// Each queue's lines: the window's over the first item it does not reach, the week's over the first the week does
-// not reach; the window's left out when the week's comes first or on the same item. None when everything fits, or
-// with no cost known
+// The pause line's words over an item that starts with <used> % of the week used: when builds go on, or "no pause
+// from Sun 20:00" when the week's last 12 h come first (or no pace line was read)
+function paused(u: Usage, used: number) {
+  const at = goOn(u, used)
+  return 'builds pause here' + (at ? ' · go on ≈ ' + dayHm(at) : u.gate_opens ? ' · no pause from ' + u.gate_opens : '')
+}
+
+// Each queue's lines: the window's over the first item it does not reach, the pause's over the first that would start
+// past it, the week's over the first the week does not reach; a line left out when a later one of these comes first
+// or on the same item. None when everything fits, or with no cost known
 export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | undefined): Cuts {
   const found = NONE()
   const turns: { lane: QueueKey; at: number; before: number; after: number; building: boolean }[] = []
@@ -72,13 +86,10 @@ export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | und
     if (from < 0) continue
     for (const lane of TURNS) {
       const first = turns.slice(from).find((t) => t.lane === lane && stops(t))
-      if (first) found[lane].push({ at: first.at, words: limit.words, faint: limit.faint })
+      if (first) found[lane].push({ at: first.at, words: limit.words(first.before), faint: limit.faint })
     }
   }
-  for (const lane of TURNS) {
-    const [window, week] = [found[lane].find((c) => c.faint === 'window'), found[lane].find((c) => c.faint === 'week')]
-    if (window && week && week.at <= window.at) found[lane] = [week]
-  }
+  for (const lane of TURNS) found[lane] = found[lane].filter((c, n, all) => !all.slice(n + 1).some((later) => later.at <= c.at))
   return found
 }
 

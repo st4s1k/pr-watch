@@ -1,9 +1,11 @@
 // The queues' fade: down the three queues, taken in turn, the items the 5-hour window will not reach under a dim line,
-// those the week will not reach under a second, fainter; with the gate on the week's line is where builds pause; no
-// line when everything fits.
+// those the week will not reach under a second, fainter; with the gate on a line where builds pause, saying when they
+// go on, and the week's line only where the week really runs out; no line when everything fits.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { cuts, faintAt, limits, need } from '../hooks/forecast.ts'
+import { goOn } from '../hooks/gate.ts'
+import { dayHm } from '../hooks/reader/clock.ts'
 import { lengths, queueCuts } from '../hooks/lists.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
 import { LONG, RUNNING } from './fixtures.ts'
@@ -73,18 +75,65 @@ test('a runner paused by you takes no turn, as a stopped one; the no-network pau
   expect(queueCuts(d({ pause: { by: 'network', since: '01:43', waiting_for: ['GitHub'] } })).queue.map((c) => c.at)).toEqual([1])
 })
 
-test("with the gate on, the week's line is where builds pause, not the week's end; in its last 12 h the end again", () => {
+test("with the gate on, a line where builds pause, not at the week's end; in its last 12 h the end again", () => {
   const gate = usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' })   // pauses at 42 %: 20 left
-  expect(limits(gate)[1]).toEqual({ left: 20, faint: 'week', gate: true,
-    words: "builds pause here for the week's pace · no pause from Sun 20:00" })
+  expect(limits(gate).slice(1).map((l) => [l.left, l.gate, l.words(0)])).toEqual([[20, true, 'builds pause here · no pause from Sun 20:00'],
+    [600, undefined, 'the week runs out here · resets Mon 08:00']])            // no pace line read: no time to go on
   const lists = { ...none, queue: [item('a', 15), item('b', 15), item('c', 15)] }
   expect(cuts(lists, { ...gate, window_unit: undefined }).queue).toEqual([{ at: 2, faint: 'week',   // b starts under it: it runs
-    words: "builds pause here for the week's pace · no pause from Sun 20:00" }])
+    words: 'builds pause here · no pause from Sun 20:00' }])
   const waits = { ...gate, week: 45, window_unit: undefined }                 // past the pause: builds wait now
   const running = { ...none, queue: [item('A', 5, { building: true }), item('B', 5)], bugs: [item('X', 5)] }
   expect([cuts(running, waits).queue[0]!.at, cuts(running, waits).bugs[0]!.at]).toEqual([1, 0])   // the build in flight goes on
   expect(cuts(lists, { ...gate, window_unit: undefined, gate_free: true }).queue).toEqual([])
   expect(cuts(lists, { ...gate, window_unit: undefined, gate_on: false }).queue).toEqual([])
+})
+
+// The pace line of the week Mon 5 Oct 08:00 to Mon 12 Oct 08:00 (1 % of it is 1 h 40.8 min), read Tue 6 Oct 00:48:
+// the calendar at 10 %
+const LINE = { from: '2026-10-05T08:00:00', to: '2026-10-12T08:00:00', now: '2026-10-06T00:48:00' }
+const at = (d: Date | null) => d && dayHm(d)
+
+test('builds go on when the pause point climbs over what the items above cost: a time for each queue', () => {
+  const u = usage(0, 10, { gate_on: true, calendar: 10, gate_points: 2, gate_opens: 'Sun 20:00', pace_line: LINE,
+    window_unit: undefined })                                                // pauses at 12 %: 20 left
+  const lists = { ...none, queue: [item('a', 15), item('b', 15)], bugs: [item('x', 15), item('y', 15)] }
+  const found = cuts(lists, u)                                               // a, x start; b after 30, y after 45 wait
+  expect(found.queue).toEqual([{ at: 1, faint: 'week', words: 'builds pause here · go on ≈ Tue 02:30' }])   // 13 % less 2: 11 %
+  expect(found.bugs).toEqual([{ at: 1, faint: 'week', words: 'builds pause here · go on ≈ Tue 05:00' }])    // 14.5 % less 2
+  expect(at(goOn(u, 12.5))).toBe('Tue 01:40')                                // 10.5 % of the week: Tue 01:38, to 10 minutes
+  expect(at(goOn(u, 5))).toBe('Tue 00:50')                                   // passed already: not before the read
+  expect(goOn(u, 95)).toBeNull()                                             // Sun 20:14: in the week's last 12 h
+  expect(goOn({ ...u, pace_line: undefined }, 11)).toBeNull()
+})
+
+test("the pause point from the exact calendar of the pace line, as usage.py's gate: no pause line it would not make", () => {
+  const exact = { ...LINE, now: '2026-10-06T01:28:00' }                    // the calendar at 10.4 %, usage.py says 10 %
+  const u = usage(0, 10, { gate_on: true, calendar: 10, gate_points: 2, pace_line: exact, window_unit: undefined })
+  const lists = { ...none, queue: [item('a', 21), item('b', 5)] }           // b starts at 12.1 %: under 12.4
+  expect(cuts(lists, u).queue).toEqual([])
+  expect(cuts(lists, { ...u, pace_line: undefined }).queue.map((c) => c.at)).toEqual([1])   // no pace line: 10 % + 2
+})
+
+test('"no pause from" stays when the week\'s last 12 h come before the time builds would go on', () => {
+  const late = { from: LINE.from, to: LINE.to, now: '2026-10-11T15:12:00' }   // Sun 15:12, the calendar at 90 %
+  const u = usage(0, 88, { gate_on: true, calendar: 90, gate_points: 2, gate_opens: 'Sun 20:00', pace_line: late, window_unit: undefined })
+  const words = (cost: number) => cuts({ ...none, queue: [item('a', cost), item('b', 10)] }, u).queue[0]!.words
+  expect(words(50)).toBe('builds pause here · go on ≈ Sun 16:50')           // b at 91 %: before the last 12 h
+  expect(words(70)).toBe('builds pause here · no pause from Sun 20:00')      // b at 93 %: Sun 20:14, past it
+})
+
+test("with the gate on, the week's line only over the first item 100 % of the week does not reach; none when all fits", () => {
+  const u = usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00', window_unit: undefined })
+  const big = cuts({ ...none, queue: [15, 15, 300, 300, 15].map((c, n) => item('I' + n, c)) }, u)   // 20 to the pause, 600 to the end
+  expect(big.queue).toEqual([{ at: 2, faint: 'week', words: 'builds pause here · no pause from Sun 20:00' },
+    { at: 3, faint: 'week', words: 'the week runs out here · resets Mon 08:00' }])
+  expect([1, 2, 3, 4].map((n) => faintAt(big.queue, n))).toEqual([null, 'week', 'week', 'week'])
+  expect(cuts({ ...none, queue: [15, 15, 30].map((c, n) => item('I' + n, c)) }, u).queue.map((c) => c.at)).toEqual([2])   // all fits
+  expect(cuts({ ...none, queue: [item('a', 700), item('b', 5)] }, u).queue).toEqual([   // the week ends first: no pause line
+    { at: 0, faint: 'week', words: 'the week runs out here · resets Mon 08:00' }])
+  const both = cuts({ ...none, queue: [15, 15, 300, 300].map((c, n) => item('I' + n, c)) }, { ...u, window: 70, window_unit: 1 })
+  expect(both.queue.map((c) => [c.at, c.faint])).toEqual([[2, 'week'], [3, 'week']])   // the window's at 2 too: left out
 })
 
 // The build Queue of LONG (10 items, S · bug), each costing 2, the window with 5 % left and the week with 1 %
@@ -106,8 +155,9 @@ test('the Queue card draws both lines as rows, the items under the window dim, u
   }
   const paced = { ...FADED, usage: usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' }),
     queue: { ...FADED.queue!, next: FADED.queue!.next.map((i) => ({ ...i, cost: 15 })) } }   // 20 M units to the pause
-  expect(said(must(board(paced, 140, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here for the week's pace · no pause from Sun 20:00 ─+$/)
-  expect(said(must(board(paced, 60, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here for the week's pace ─+$/)   // narrow: its last part goes
+  expect(said(must(board(paced, 140, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here · no pause from Sun 20:00 ─+$/)
+  const timed = { ...paced, usage: { ...paced.usage!, pace_line: { ...LINE, now: '2026-10-08T04:53:00' } } }   // the calendar at 41 %
+  for (const cols of [60, 140]) expect(said(must(board(timed, cols, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here · go on ≈ Thu 06:30 ─+$/)   // 42 %: Thu 06:34
   expect(lengths(FADED).queue.n).toBe(12)                                    // the two lines scroll with the items
   expect(lengths(RUNNING).queue.n).toBe(RUNNING.queue!.next.length)
   expect(lengths({ ...FADED, runner: { ...FADED.runner, running: false } }).queue.n).toBe(10)   // stopped: no line

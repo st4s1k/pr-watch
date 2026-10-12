@@ -28,6 +28,7 @@ export function iso(text: unknown): Date | null {
 }
 
 export const hm = (at: Date) => pad(at.getHours()) + ':' + pad(at.getMinutes())
+export const dayHm = (at: Date) => DAYS[at.getDay()] + ' ' + hm(at)   // "Tue 09:00", as usage.py says the gate's times
 export const ymd = (at: Date) => at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate())
 export const ymdhm = (at: Date) => ymd(at) + ' ' + hm(at)
 export const isoMinutes = (at: Date) => ymd(at) + 'T' + hm(at)
@@ -48,7 +49,7 @@ export function when(at: Date, now: Date) {
   const days = daysBetween(at, now)
   if (days === 0) return hm(at)
   if (days === 1) return 'yesterday ' + hm(at)
-  if (days < 7) return DAYS[at.getDay()] + ' ' + hm(at)
+  if (days < 7) return dayHm(at)
   return at.getDate() + ' ' + MONTHS[at.getMonth()] + ' ' + hm(at)
 }
 

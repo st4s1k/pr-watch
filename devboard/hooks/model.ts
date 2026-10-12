@@ -123,6 +123,10 @@ export type DoctorLane = { lane: string; name: string; used: number; free: strin
 // looked, and each lane that used them all
 export type Watchdog = { running: boolean; doctors: number; doctors_max: number; last: string; since?: string[]; full?: DoctorLane[] }
 
+// The pace line, this Mac's ISO times: where it starts (the week's start, or a refill: the calendar at 0 %), where it
+// ends (the week's reset: 100 %), and when it was read (reader/weekstart.ts)
+export type PaceLine = { from: string; to: string; now: string }
+
 export type Usage = {
   window: number
   window_resets: string
@@ -138,6 +142,7 @@ export type Usage = {
   estimated?: boolean
   week_unit?: number                               // M units in 1 % of the week (usage.py's calibration)
   window_unit?: number                             // M units in 1 % of the 5-hour window
+  pace_line?: PaceLine                             // where the calendar is 0 % and 100 %, and the read's time
   series?: WeekSeries                              // the week hour by hour, read only for Ghostty's chart
 }
 

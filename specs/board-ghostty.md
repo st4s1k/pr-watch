@@ -17,7 +17,9 @@ left today, middle block bars, right block bars and the chart. Build the right o
 ## Block bars (Ghostty)
 - Every Raster bar: the In flight journey, the week, the 5-hour window, the tests job's bar. A bar is a row of lower
   half blocks (▄) on the track colour; the fill ends at half a cell (▖), not the mockup's 1/8 (no glyph does 1/8 at
-  half height). The marks (calendar, now) are a thin full-height line (▏) in the text colour, the gate's in amber.
+  half height). The marks (the calendar) are a thin full-height line (▏) in the text colour, the gate's in amber.
+  The journey (the tests job's bar too) has no mark: its fill ends at now (2026-10-12, the maintainer, on a now
+  cell's thin line with empty space each side: "what is the now gap?").
 - Motion stays as it is (paint.ts / motion.ts: the light along a running stage, 8 frames a second): only the glyphs
   change.
 

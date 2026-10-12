@@ -1,12 +1,11 @@
 // ---------- My PRs: an opened card's parts, each under its name ----------
 // The maintainer (2026-10-09, on an opened card): "it is unclear where what starts, a bit of a jumble", then "your
 // pick" to C2 + › (specs/mycard-parts-accepted.png; mockups/cardparts, extra.css: .k-g2, .k-gl2). Under the card's
-// sentence (ui/minesay/), one part after another, its name in a muted left column on its part's first line, split by
-// space, no lines. A part with nothing to say is left out:
+// sentence (ui/minemove/) and where it stands (ui/minestrip/), one part after another, its name in a muted left
+// column on its part's first line, split by space, no lines. A part with nothing to say is left out:
 //   Waits    who its story waits for outside GitHub, what for, the link, and Clear (ui/waitmark/);
 //   Branch   behind its base or in conflict (ui/rebase/), more than one commit (ui/onecommit/), what a rebase did;
 //   Open N   the review's findings (ui/findings/) and the teammates' comments (ui/teamcomments/), N the open ones;
-//   Session  who is on it (ui/telling/), what was sent and pushed (ui/autofix/), how a session claims it;
 //   Checks   the failing ones (ui/ci/), the required ones that run (ui/cirunning/), else how many passed;
 //   Merge    what Merge waits for, while it is on (ui/mergeline/);
 //   Review   why Review now did not start, the summary, the criteria, the fixed ones, then one line: "✓ Reviewed in
@@ -17,7 +16,6 @@ const mineParts = (() => {
   const short = h => esc(String(h || "").slice(0, 7));
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
   const keyOf = pr => `${pr.repo}#${pr.number}`;
-  const note = html => html ? `<div class="mpnote">${html}</div>` : "";
 
   function reviewFacts(pr, s) {                         // {byline, hint}: the review's facts (HTML), what starts the next one
     const r = pr.review, b = pr.background;
@@ -45,7 +43,7 @@ const mineParts = (() => {
   function reviewLine(pr, s) {
     const r = pr.review, {byline, hint} = reviewFacts(pr, s), done = running(pr) ? null : (pr.background || pr.past || {}).reviewed;
     const session = sessionLine.brief(pr, r && pr.current ? short(r.head) : "", !!done);
-    const notes = [...session.notes, !tellingUi.note(pr) && hint].filter(Boolean);   // nobody claimed it: how to, in Session
+    const notes = [...session.notes, !tellingUi.note(pr) && hint].filter(Boolean);   // nobody claimed it: how to, under the sentence
     const facts = byline && `<span class="mfacts">${byline.replace(/^reviewed at /, "at ")}</span>`;
     const found = r && pr.current ? stageLine.found((r.findings || []).length) : null;   // the panel's summary
     const reviewed = cardSteps.line(keyOf(pr), done, [facts, ...session.facts].filter(Boolean).join(" · "), notes.join(""), found);
@@ -66,7 +64,6 @@ const mineParts = (() => {
     ["branch", () => "Branch", pr => rebaseUi.line(pr) + oneCommit.line(pr) + rebaseUi.done(pr)],
     ["open", pr => `Open ${(listed(pr) ? findingsUi.left(pr) : 0) + teamUi.open(pr).length}`,
       pr => (listed(pr) ? findingsUi.open(pr) : "") + teamUi.html(pr, when, ICON.robot)],
-    ["session", () => "Session", pr => tellingUi.slot(pr) + note(autofixUi.sent(pr)) + autofixUi.pushLine(pr) + note(tellingUi.note(pr))],
     ["checks", () => "Checks", pr => ciUi.lines(pr, when, ICON.robot) + ciRunning.lines(pr, when) || ciUi.passed(pr)],
     ["merge", () => "Merge", pr => mergeLine.html(pr.merge)],
     ["review", () => "Review", review],

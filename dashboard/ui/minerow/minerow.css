@@ -2,7 +2,8 @@
    no coloured edge, a muted caret before its title (ui/caret/; mockups/carets, column A, extra.css: .minecard .pwhat). Look A's values: mockups/redesign-rows (extra.css: .sec.mine); the
    opened card, C2 + › (mockups/cardparts, extra.css: .k-well, .k-say2, .k-car, .k-btns; the maintainer 2026-10-09:
    "your pick"): on its own darker flat surface (the sunken one, --well), 10 px in from the band's sides and its end
-   (flow-root), its sentence then the only line in it, its parts (ui/mineparts/), the buttons last. The line between
+   (flow-root), whose move (ui/minemove/), where it stands (ui/minestrip/), its parts (ui/mineparts/), the buttons
+   last, no line in it (mockups/mycard-rival). The line between
    two rows: ui/hairline/, none beside an opened card. Flat selectors: the app's lowest macOS (13.0) has no CSS
    nesting before Safari 16.5 */
 @layer components {
@@ -28,12 +29,11 @@
   .minecard > .minerail { padding: 4px var(--pad) 14px; }
   .minerail .bigstep { margin: 6px 0 14px; }
 
-  /* opened: the row, its sentence and the line under it, its parts, the buttons last, 14 px in from the surface's sides */
+  /* opened: the row, whose move (ui/minemove/), where it stands (ui/minestrip/), its parts, the buttons last, 14 px in
+     from the surface's sides */
   .minecard.open > .top { padding: 4px 14px 6px; }
   .minecard.open > .minerail { padding-left: 14px; padding-right: 14px; }
   .minecard.open > :not(.top, .minerail) { margin-left: 14px; margin-right: 14px; }
-  .minecard > .msay { margin-top: 4px; padding-bottom: 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-    color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }   /* ui/minesay/ */
   .minecard.open > .cardbar { margin-top: 12px; }
   /* every fold blue words after the one caret (ui/caret/), nothing grey to click: a finding's, the criteria, the
      fixed ones, the steps */

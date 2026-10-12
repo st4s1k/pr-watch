@@ -24,6 +24,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
+import launches  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
@@ -2758,9 +2759,10 @@ class Background(unittest.TestCase):
         self.assertEqual((self.queued(), self.box.tmux(), self.counted()), ([], [], counted), "none counted")
 
     def prompt_for(self, number):
-        """The prompt of the last background pass started on api #<number>."""
-        return [arg for args in self.box.tmux() if args[0] == "new-session" for arg in args
-                if str(arg).startswith(f"Review PR {number} ")][-1]
+        """The prompt of the last background pass started on api #<number>: what its Claude Code got, once each
+        start of its window got one."""
+        starts = [args for args in self.box.tmux() if args[0] == "new-session" and f"pr-watch-api-{number}" in args]
+        return (self.box.prompts(f"Review PR {number} ", len(starts)) or [""])[-1]
 
     def test_review_now_on_a_pr_reviewed_at_its_head_runs_a_full_review(self):
         """Item: "I want a review button everywhere, so that I could manually trigger a full review, for others' and
@@ -5016,6 +5018,42 @@ class ThreadWithTheReview(unittest.TestCase):
                          os.path.realpath(os.path.join(self.box.state, "self-review", "api")))
         self.assertIn("--disallowedTools", args)
         self.assertEqual(fresh[0]["env"].get("GH_BROWSER"), "true", "gh opens no page in your browser")
+
+    def tmux_bytes(self, window):
+        """What tmux's server got for the new-session of `window` (launches.tmux_bytes())."""
+        [args] = [args for args in self.box.tmux() if args[0] == "new-session" and window in args]
+        return launches.tmux_bytes(args)
+
+    def test_a_long_message_reopens_the_review_and_reaches_it_whole(self):
+        """Bug (2026-10-09): your session's long message went on tmux's command line, which tmux
+        refused as too long, so nobody answered. tmux now gets only the file it is read from (bin/firstprompt.py);
+        the reopened session's first message is the whole text."""
+        session = self.sessions()["pr-watch-api-199"]["session"]
+        self.set_clock(minutes=40)                        # its window closes
+        self.cycle()
+        self.log_of(session)
+        text = "why does it leak? " + "x" * 40 * 1024
+        said = self.reply("f2", text)
+        self.assertIn("the review's session reopened with its memory to answer your session", said)
+        self.assertLess(self.tmux_bytes("pr-watch-api-199-reopened"), launches.TMUX_MAX)
+        resumed = self.box.wait_for(lambda: [entry for entry in self.box.lines("claude.log")
+                                             if "--resume" in entry.get("args", [])], timeout=20, step=0.1)
+        self.assertIn(f"your session (f2): {text}", resumed[0]["args"][0])
+        self.assertEqual(resumed[0]["args"][1:3], ["--resume", session])
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "jobs", session, "first-prompt.txt")),
+                         "read once, then gone")
+
+    def test_a_long_message_starts_a_new_review_session_with_the_whole_text(self):
+        """The same when Claude Code no longer has the review's session: the new one (fresh_session()) starts, and
+        its first message is the whole text."""
+        self.set_clock(minutes=40)                        # its window closes
+        self.cycle()
+        text = "why does it leak? " + "x" * 40 * 1024
+        said = self.reply("f2", text)
+        self.assertIn("a new review session answers your session", said)
+        self.assertLess(self.tmux_bytes("pr-watch-api-199-reopened"), launches.TMUX_MAX)
+        [prompt] = self.box.prompts("pr-watch brings") or [""]
+        self.assertIn(f"your session (f2): {text}", prompt)
 
 
 class SessionExport(unittest.TestCase):

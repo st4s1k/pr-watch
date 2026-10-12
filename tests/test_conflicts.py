@@ -64,7 +64,7 @@ class Conflicts(unittest.TestCase):
 
     def started(self):
         return [args for args in self.box.tmux() if args[0] == "new-session"
-                and any(arg.startswith("Suggest how to resolve the conflicts of PR ") for arg in args)]
+                and any(arg.startswith("conflict pass api #") for arg in args)]   # its --name
 
     def record(self, number=230):
         return json.loads(self.box.state_file(os.path.join("conflicts", "api.json")) or "{}").get(str(number)) or {}
@@ -83,7 +83,7 @@ class Conflicts(unittest.TestCase):
         [event] = self.events()
         self.assertIn("conflicts with main after #12 merged: app.txt · review: conflict pass", event)
         [started] = self.started()
-        prompt = next(arg for arg in started if arg.startswith("Suggest how to resolve the conflicts of PR 230 "))
+        prompt = (self.box.prompts("Suggest how to resolve the conflicts of PR 230 ") or [""])[0]
         self.assertIn("conflict-start api 230", prompt)
         tools = started[started.index("--allowedTools") + 1:]
         self.assertFalse([tool for tool in tools if tool.startswith(("Bash(gh", "Bash(git"))], tools)

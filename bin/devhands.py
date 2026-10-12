@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from core.git import credentials  # noqa: E402
+import firstprompt  # noqa: E402
 from guard import api as guard  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
@@ -193,8 +194,10 @@ class Hands:
         done = background.tmux("new-session", "-d", "-s", window, "-c", where, "-e",
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
-                               claude, text, "--session-id", session, "--name", name, "--permission-mode", "acceptEdits",
+                               *firstprompt.command(config, session, claude, text), "--session-id", session,
+                               "--name", name, "--permission-mode", "acceptEdits",
                                *own, *flags, "--settings", guard.settings(limits),
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:
+            firstprompt.drop(config, session)
             raise Refused("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 160))

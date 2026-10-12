@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review or a message from your session starts even when its text is long
+- **Fixed** A long message from your session now reaches the review, and a review with a long prompt now
+  starts. Before, tmux refused any text over about 16 KB as `command too long`, so nobody answered and no
+  review started.
+- **Changed** PR Watch now hands each new session its first text through a file, so tmux gets only a short
+  command. The session still gets the whole text as its first message. This covers reviews, the review's
+  answers to your session, Auto-fix and Start in my session.
+
 ## v1.152.1 · 2026-10-12
 
 ### Session lists show only live sessions, and two of one name show their folder

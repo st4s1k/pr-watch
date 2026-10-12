@@ -377,6 +377,16 @@ class Sandbox:
     def tmux(self):
         return [entry["args"] for entry in self.lines("tmux.log")]
 
+    def prompts(self, start, count=1):
+        """The first prompts the sessions' Claude Code got that begin with `start`, oldest first, once `count` came
+        (claude.log: tmux's command holds only the file each is read from, bin/firstprompt.py); None when they did
+        not."""
+        def came():
+            said = [entry["args"][0] for entry in self.lines("claude.log")
+                    if entry.get("args") and str(entry["args"][0]).startswith(start)]
+            return said if len(said) >= count else None
+        return self.wait_for(came, step=0.1)
+
     def network(self, facts=None):
         """The network the dashboard sees (bin/phone.py local_network): facts, or {} for none. Whole: the server
         reads it every 0.5 s, and an empty file is no network."""

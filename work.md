@@ -89,21 +89,27 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
-7. **The runners' states at the top of the board stand one per line, their dots, states and shares in columns.** *(S · polish)*
+7. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
-   make a quick visual evaluation", then "yes" to the mockup. Today devboard/hooks/components/Banner.tsx states()
-   packs "● runner: restarts after this item · 13 %   ● bug runner: building · 9 %   ● tools runner: building · 4 %
-   others < 1 %" onto as few lines as fit, so nothing lines up. Expected, one line each, in this order: "● runner
+   make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
+   rows ("runner  builds, fixes, rebases, doctors, triage run on  model: default (Opus 5.5) ▾ effort: default
+   (xhigh) ▾ [ workflows off ]", components/SessionSettings.tsx), "and all of them in a card together, so one card
+   contains two cards". Today devboard/hooks/components/Banner.tsx states() packs "● runner: restarts after this
+   item · 13 %   ● bug runner: building · 9 %   ● tools runner: building · 4 %   others < 1 %" onto as few lines as
+   fit, and both blocks sit loose at the top of the board. Expected: one card titled RUNNERS across the board's
+   width, holding two cards one under the other, each as wide as it allows. The first, NOW: one line each, "● runner
    restarts after this item   13 %", "● bug runner    building                    9 %", "● tools runner  building
-   4 %", "  others                                  < 1 %", then the watchdog's line as now ("● watchdog on ·
-   doctors 0 of 3 in 12 h"). The names padded to the longest one shown, the states in one column, the shares right-
-   aligned in the last column ("< 1 %" lines up on its "%"); the dots keep their colours and the by-you words. On a
-   narrow board the state is cut with …, never the name or the share. With no shares read yet: the same columns
-   without the last. A runner the board does not show (no bug runner) leaves no line. Tests (devboard/tests): at 120
-   and at 60 columns each runner is on its own line, the states start at one x and the shares end at one x; at 60 a
-   long state is cut and its share whole; with no shares the lines have no share column.
-   Confirmed: the maintainer, 2026-10-13: "yes" (to the mockup: one runner a line, names, states and shares in
-   columns, others under them, the watchdog last).
+   4 %", "  others                                  < 1 %", then the watchdog's line as now; the names padded to the
+   longest one shown, the states in one column, the shares right-aligned in the last column ("< 1 %" lines up on its
+   "%"); the dots keep their colours and the by-you words. The second, SETTINGS: the session settings rows as now,
+   their dropdowns and buttons working as before. On a narrow board the state is cut with …, never the name or the
+   share. With no shares read yet: the same columns without the last. A runner the board does not show leaves no
+   line. The Stopped, By you and Paused banners and Stuck stay where they are. Tests (devboard/tests): the Runners
+   card holds NOW and SETTINGS in that order; at 120 and at 60 columns each runner is on its own line, the states
+   start at one x and the shares end at one x; at 60 a long state is cut and its share whole; with no shares the
+   lines have no share column; a SETTINGS dropdown still opens and saves.
+   Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
+   Runners card holding a NOW card and a SETTINGS card).
 
 ## Waiting for the maintainer
 

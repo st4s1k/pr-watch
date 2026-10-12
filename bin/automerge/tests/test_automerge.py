@@ -72,6 +72,12 @@ class Waits(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertEqual(api.waits(ready(**changes), "main"), ("waits", words))
 
+    def test_a_story_that_waits_for_someone_is_held_before_anything_else(self):
+        self.assertEqual(api.waits(ready(waitsFor="Lena"), "main"), ("held", "held: waits for Lena"))
+        self.assertEqual(api.waits(ready(waitsFor="Lena", draft=True, findings=2, reviewDecision=None), "main"),
+                         ("held", "held: waits for Lena"), "the mark is said first")
+        self.assertEqual(api.waits(ready(waitsFor=None), "main"), ("ready", "merges when approved and green"))
+
     def test_a_required_check_that_runs_is_named_with_when_it_started(self):
         """The maintainer (2026-10-08), on #89: "all looks green and auto merge is on, but not merged": its required
         test ran 17:24–17:39 and Merge said only "waits for checks". One it does not require is not named."""
@@ -144,6 +150,14 @@ class Merge(unittest.TestCase):
         self.run_once(kit, ready())
         self.assertEqual(len(self.merges(kit)), 1, "merged once: a later check (its list not read yet) asks nothing")
         self.assertEqual(len(kit.messages), 1)
+
+    def test_an_approved_green_pr_whose_story_waits_for_someone_is_not_merged_until_the_mark_goes(self):
+        kit = self.kit()
+        self.assertEqual(self.run_once(kit, ready(waitsFor="Lena")), [])
+        self.assertEqual(self.merges(kit), [], "approved and green, but its story waits for Lena")
+        self.assertEqual(self.line(kit, ready(waitsFor="Lena")), {"kind": "held", "text": "held: waits for Lena"})
+        self.assertEqual(self.run_once(kit, ready()), ["api PR 73: merged #73 · squash"], "cleared: the next check merges it")
+        self.assertEqual(len(self.merges(kit)), 1)
 
     def test_squash_unless_set_and_an_unknown_method_is_squash(self):
         for method in (None, "octopus"):

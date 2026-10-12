@@ -1185,7 +1185,7 @@ function anyOpen(r) { return !!r && (r.findings || []).some(f => !f.mark); }   /
 function withFindings() { return (state.myPrs || []).filter(p => p.current && anyOpen(p.review) || teamUi.open(p).length).length; }  // tab badge
 // one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
 // are too crammed, it's blending everything together color-wise as well"); a failing check colours it (ui/ci/)
-function mineState(pr) { return ciRunning.over(pr, ownerUi.over(pr, ciUi.over(pr, teamUi.over(pr, mineReviewState(pr))))); }   // teammates' say: ui/teamcomments/
+function mineState(pr) { return waitMark.over(pr, ciRunning.over(pr, ownerUi.over(pr, ciUi.over(pr, teamUi.over(pr, mineReviewState(pr)))))); }   // teammates' say: ui/teamcomments/; a story's wait mark over all: ui/waitmark/
 function mineReviewState(pr) {                          // {kind, word, colour, rank, needs, when}
   const r = pr.review, b = pr.background, q = pr.queued, m = pr.behindMain;
   const n = `#${pr.number}`;
@@ -1226,7 +1226,7 @@ function renderMine() {
     if (hit) mineFold[want] = {kind: foldKind(hit.s), open: true}; }
   const count = k => shown.filter(x => k(x.s)).length;
   const parts = [[count(s => s.needs), "need you"], [count(s => s.kind === "reviewing" && !s.needs), "reviewing"],
-    [count(s => s.kind === "queued" && !s.needs), "queued"], [count(s => s.kind === "basemoved" && !s.needs), "base moved"], [count(s => s.kind === "unreviewed" && !s.needs), "not reviewed"],
+    [count(s => s.kind === "queued" && !s.needs), "queued"], [count(s => s.kind === "basemoved" && !s.needs), "base moved"], [count(s => s.kind === "unreviewed" && !s.needs), "not reviewed"], [count(s => s.kind === "waiting" && !s.needs), "waiting"],
     [count(s => ["clean", "checks"].includes(s.kind) && !s.needs), "clean"]].filter(([c]) => c).map(([c, w]) => w === "need you" ? `<b>${c} ${w}</b>` : `${c} ${w}`);
   const writes = mineSwitches.writes();                // the note: what goes to GitHub
   $("prs").innerHTML = `<div class="band mine"><h2><span class="mtitle">My PRs <span class="n">${prs.length || ""}</span></span>${rebaseUi.allButton(prs)}${mineSwitches.title()}</h2>`
@@ -1245,7 +1245,7 @@ function renderMine() {
   });
   mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); criteriaUi.bind(document); bindButtons(document); cardBar.bind(document);
   document.querySelectorAll("button[data-mark]").forEach(box => box.onchange = () => markFinding(box));
-  threadUi.bind(document); tellingUi.mount(document, state.myPrs || [], {when, local: LOCAL_PAGE}); ownerUi.bind(document, state.myPrs || []);
+  threadUi.bind(document); tellingUi.mount(document, state.myPrs || [], {when, local: LOCAL_PAGE}); ownerUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers
@@ -1260,7 +1260,7 @@ function mineCard(pr, s = mineState(pr)) {             // the row; opened: its s
     ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>`
       + (anyOpen(r) ? threadUi.sendAllButton(pr, LOCAL_PAGE) : "") : "";
   const session = sessionLine.buttons(pr);              // the last line: Auto-fix and Auto-push left; Review now, Copy all, ⋯ right
-  const bar = open ? cardBar.html(key, {left: fix, main: mineButton(pr, s, true) + session.main + copyAll, more: session.more}) : "";
+  const bar = open ? cardBar.html(key, {left: fix, main: mineButton(pr, s, true) + session.main + copyAll, more: [...session.more, waitMark.item(pr, LOCAL_PAGE)]}) : "";
   const rail = running ? mineRowUi.rail(stageLine.stages(pr, stageProps(pr, "mine")), b.progress,   // only while it runs
     queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
   return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`

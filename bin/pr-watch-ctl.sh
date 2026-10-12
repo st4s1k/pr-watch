@@ -56,6 +56,9 @@
 #                                        replies it drafted to the comments that push fixed (bin/postreplies.py)
 #                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket)
 #                                        or lets it go (bin/claims.py): PR Watch tells the session that claimed it
+#                   wait <repo> <pr> "<who>" "<what>" [--link <url>] | unwait <repo> <pr>   the PR's ticket waits
+#                                        for someone outside GitHub (bin/waitmark.py): every PR of it amber, Merge holds
+#                                        them until unwait
 #                   ack <repo> <pr> [<id>,...|all]       that session is on the items PR Watch told it (bin/answers.py)
 #                   not-mine <repo> <pr> "<why>" [<id>,...|all]   they are not its: its words go on the card, and
 #                                        nothing more about the PR goes to it
@@ -237,6 +240,7 @@ case "$1" in
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
+  wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
   step|ask)    "$PY" -B "$HERE/ticketctl.py" "$@" ;;
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
@@ -260,6 +264,7 @@ case "$1" in
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"]   about a teammate's comment"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
+               echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] | unwait <repo> <pr>   the PR's story waits for someone: Merge holds"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
                echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\"   PR Watch's own session on a ticket"
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"

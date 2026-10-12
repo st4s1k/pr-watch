@@ -12,9 +12,11 @@ const mineRowUi = (() => {
     + ' stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>';   // turned down by the card's "open" (minerow.css)
   const mark = s => s.mark || (s.kind === "reviewing" && s.colour !== "red" ? "run" : MARKS[s.colour] || "idle");   // paused: run, amber; a state may name its own (ui/cirunning/: chk)
 
-  // s: the page's mineState(pr); fact: the words under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML
+  // s: the page's mineState(pr), its own line under its words (HTML) when it has one (ui/waitmark/); fact: the words
+  // under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML
   function top(pr, s, {open, fact = "", call = "", time = ""}) {
     const verb = open ? "Fold" : "Open", sep = ' <span class="msep">·</span> ';
+    fact = s.line || fact;
     const state = prRow.why(`<span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span>`)
       + (fact ? `<div class="mwhen">${fact}</div>` : "") + call;
     const notes = `${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}`;   // yours: no author

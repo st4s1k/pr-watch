@@ -15,6 +15,7 @@ import background  # noqa: E402
 import cardread  # noqa: E402
 from merged import api as merged_api  # noqa: E402
 from teamcomments import api as teamcomments_api  # noqa: E402
+from waits import api as waits_api  # noqa: E402
 import prwatch  # noqa: E402
 
 STATE = (                                                 # in the state folder: the file, the kind of its change
@@ -41,6 +42,7 @@ STATE = (                                                 # in the state folder:
     (merged_api.FOLDER, "pr"),                            # the merged PRs read, a card removed (bin/merged/)
     (teamcomments_api.FOLDER, "pr"),                      # teammates' comments read, one marked (bin/teamcomments/)
     ("autofix.json", "pr"),                               # a PR's own Auto-fix, flipped in another page
+    (waits_api.FILE, "pr"),                               # a story's wait mark set or cleared (bin/waitmark.py)
     ("talk.json", "pr"),                                  # what your session and the review said (bin/thread/)
     ("tell.json", "pr"),                                  # what came of a message to your session (bin/devtell.py)
     ("background/sessions.json", "pr"),                   # a pass started or ended

@@ -52,6 +52,7 @@ import tellcard  # noqa: E402
 import threadreview  # noqa: E402
 import threadsender  # noqa: E402
 import ticketsession  # noqa: E402
+import waitmark  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -316,15 +317,18 @@ def ticket_sessions(config, repo_name, number, found, look=None):
 
 def forget(config, repos):
     """The threads, debates, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read
-    well (repos: the last read's, each with "mine"). Returns what to log."""
-    read = {repo["name"]: {pr["number"] for pr in repo.get("mine") or []} for repo in repos
-            if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo}
+    well (repos: the last read's, each with "mine"), and the wait marks no open PR's story has (bin/waitmark.py).
+    Returns what to log."""
+    well = [repo for repo in repos
+            if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo]
+    cleared = waitmark.forget(config, well if len(well) == len(repos) else None)
+    read = {repo["name"]: {pr["number"] for pr in repo["mine"] or []} for repo in well}
     kept = set(thread.read(config["state_dir"])) | set(settle.read(config["state_dir"])) \
         | set(myprs.auto_fixes(config)) | set(devtell.read(config)) | set(fixpush.read(config["state_dir"]))
     gone = sorted(key for key, (repo_name, number) in ((key, thread.pr_of(key)) for key in kept)
                   if repo_name in read and number not in read[repo_name])
     if not gone:
-        return []
+        return cleared
     thread.drop(config["state_dir"], gone)
     settle.drop(config["state_dir"], gone)
     myprs.drop_auto_fixes(config, gone)
@@ -335,7 +339,7 @@ def forget(config, repos):
     claimwait.drop(config, gone)
     fixpush.drop(config["state_dir"], gone)
     needsyou.drop(config, gone)
-    return [f"{key}: merged or closed, its threads with your session dropped" for key in gone]
+    return cleared + [f"{key}: merged or closed, its threads with your session dropped" for key in gone]
 
 
 # ---------- a run now ----------

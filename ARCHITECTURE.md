@@ -15,7 +15,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
         \                  |                  /
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
-             · myprs · tickets · guard · rebase · updates · settings · reviews · (the rest)
+             · myprs · tickets · guard · rebase · updates · settings · reviews · waits · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · git · jira · installed · reviewbody · words · host · fakes
@@ -141,7 +141,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`); one that hooks
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`); one that hooks
 nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`, `rebase`, `updates`, `reviews`)
 is used through its api alone.
 

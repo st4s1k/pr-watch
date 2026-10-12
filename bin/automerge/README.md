@@ -19,7 +19,9 @@ a new head starts again. A failure that is not GitHub's answer (the network, Git
 counts no try: it goes up as the step's error and the next check tries again. A merge is one line in actions.log
 (Activity: "merged #73 · squash") and one notification. While Merge is on, each card of yours has one line: a green
 "merges when approved and green", or the first thing it waits for ("waits for an approval", "waits for checks"),
-"not merged: its base is feature/x", the refusal, or "merged · squash" until the next check reads it.
+"not merged: its base is feature/x", the refusal, or "merged · squash" until the next check reads it. While the PR's
+story waits for someone outside GitHub (a wait mark, `bin/waitmark.py`: the facts' `waitsFor`), it is never merged and
+the line says so first, in amber: "held: waits for Lena".
 
 ## What it takes
 
@@ -38,7 +40,7 @@ counts no try: it goes up as the step's error and the next check tries again. A 
 | `register` | hooks `settings`: `auto_merge` = `{"on": false, "method": "squash"}` |
 | `on(config)`, `method(config)` | the switch; how it merges (an unknown method: squash) |
 | `run(host, config, repo, prs, main)` | one repo's turn at a check: merges the ready ones, forgets the PRs no longer open; the actions.log lines |
-| `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| checks \| base \| refused \| merged, "text"}` (checks: it waits only for the required checks that run, `rules.only_checks()`); None while off |
+| `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| checks \| held \| base \| refused \| merged, "text"}` (held: its story waits for someone, `bin/waitmark.py`) (checks: it waits only for the required checks that run, `rules.only_checks()`); None while off |
 | `records(state_dir)` | what it did, for `line()` |
 | `waits(pr, main)` | `(kind, words)`: what a PR waits for, in order (`rules.py`'s table) |
 | `REVIEW` | the rows of that table for what its private review leaves open, `[(holds(pr), words(pr))]`: My tickets' Ready waits for them too (`bin/ticketflow.py`) |

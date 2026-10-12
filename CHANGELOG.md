@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story can wait for someone: its PRs turn amber and Merge holds them
+- **Added** You can mark a story that waits for an answer outside GitHub. Every PR of the story turns amber on
+  My PRs: "Waits for Lena", with what for and the link under it.
+- **Added** Set it on the card: its `⋯` menu, **Waits for someone…**, opens a small form for who, what and a link.
+  **Clear** on the card takes it off, also from your phone.
+- **Added** Sessions can set it too, with `pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>]` and
+  `pr-watch-ctl.sh unwait <repo> <pr>`. PR Watch's messages to sessions name both commands.
+- **Changed** Merge never merges a PR whose story waits for someone. Its card says "held: waits for Lena". Review,
+  Fix and Push go on.
+- **Added** The mark goes once no open PR of yours is on the story. While PR Watch still asks Jira for a story, the
+  commands ask you to try again in a minute.
+
 ## v1.156.3 · 2026-10-12
 
 ### A recheck after a rewritten push measures the change and shows its diff

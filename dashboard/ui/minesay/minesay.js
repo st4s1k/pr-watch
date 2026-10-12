@@ -45,6 +45,7 @@ const mineSay = (() => {
     clean: pr => red(pr) ? "Nothing open from the review." : pr.reviewDecision === "APPROVED" ? "Approved, nothing open."
       : pr.draft ? "Nothing open. It is a draft." : "Nothing open: it waits for a teammate's approval.",
     checks: pr => pr.reviewDecision === "APPROVED" ? "Approved and nothing open." : STATE.clean(pr),   // mockups/ci-running
+    waiting: (pr, s) => /[.?!]$/.test(s.say) ? s.say : `${s.say}.`,   // its story waits for someone (ui/waitmark/)
   };
   const CHECKS = {                                      // pr.ci.state (bin/minechecks.py): its words, none for "none"
     green: () => "Checks green.", running: pr => ciRunning.sentence(pr) || "Checks running.",

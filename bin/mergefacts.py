@@ -1,10 +1,10 @@
 """What Merge (bin/automerge/) needs of a PR of yours besides what the check read on GitHub: its private review's
 open findings and the fixes only in your checkout (of its head, also after an edit of its title or description), or
 whether a review of an earlier head left some open; what waits for your call, its teammates' open comments, whether
-its private review runs or waits in line, whether Auto-rebase pushed it at this check, and how many of main's commits
-its head lacks (the check's compare, kept with the card). of() for the dashboard's
-card (dashboard/mine.py: it has them read already), read() for the watcher's step (bin/minesteps.py): the same facts
-either way."""
+its private review runs or waits in line, whether Auto-rebase pushed it at this check, how many of main's commits
+its head lacks (the check's compare, kept with the card), and who its story waits for outside GitHub
+(bin/waitmark.py). of() for the dashboard's card (dashboard/mine.py: it has them read already), read() for the
+watcher's step (bin/minesteps.py): the same facts either way."""
 import os
 import sys
 
@@ -15,6 +15,7 @@ import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import waitmark  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 
@@ -37,23 +38,26 @@ def behind(pr):
     return count if isinstance(count, int) else None
 
 
-def of(pr, record, calls, team, busy, pushed):
-    """The card's facts for automerge's rules: pr as the check read it, with the counts of what is open on it."""
+def of(pr, record, calls, team, busy, pushed, waiting=None):
+    """The card's facts for automerge's rules: pr as the check read it, with the counts of what is open on it.
+    waiting: who its story waits for (waitmark.who()), or None."""
     found, local = findingwords.open_findings(record), [f for f in (record or {}).get("findings") or []
                                                         if isinstance(f, dict) and f.get("mark") == selfreview.LOCALLY]
     of_head = bool(record) and selfreview.current(record, pr.get("head") or "")   # an edit since keeps them
     comments = [t for t in (team or {}).get("threads") or [] if not t.get("mark") and not t.get("answered")]
     return dict(pr, findings=len(found) if of_head else 0, local=len(local) if of_head else 0,
                 stale=bool(found or local) and not of_head, calls=len(calls or []), comments=len(comments),
-                reviewing=busy, rebased=pushed, behind=behind(pr))
+                reviewing=busy, rebased=pushed, behind=behind(pr), waitsFor=waiting)
 
 
 def read(config, repo, pr, sessions):
     """of() for the watcher: each part read from the state folder, as the card reads it; and "reviewed", True when
     its private review read this head and this title and description (My tickets' Ready, bin/ticketflow.py)."""
     name, number, head = repo["name"], pr["number"], pr.get("head") or ""
-    record = localreview.record_at(config, repo, number, head, selfreview.read(config, name, number))
+    review = selfreview.read(config, name, number)
+    record = localreview.record_at(config, repo, number, head, review)
     current = selfreview.current(record, head) and not selfreview.edited(record, head)
     return dict(of(pr, record, needsyou.of(config, name, number, record, head, current),
                    teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
-                   rebased(rebase.results(prwatch.HOST, config, name).get(int(number)), head)), reviewed=current)
+                   rebased(rebase.results(prwatch.HOST, config, name).get(int(number)), head),
+                   waitmark.who(config, name, number, review or pr)), reviewed=current)

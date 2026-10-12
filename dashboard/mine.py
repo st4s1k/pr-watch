@@ -28,10 +28,12 @@ import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import threadcard  # noqa: E402
 import threadsays  # noqa: E402
+import waitmark  # noqa: E402
 from automerge import api as automerge  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
+from waits import api as waits  # noqa: E402
 
 
 def hands_over(config, active):
@@ -76,8 +78,8 @@ def cards(config, repos, sessions, past):
     line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not), what
     waits for your call (bin/needsyou.py: of the review of its head alone, and the comments left to you) and its
     teammates' open comments with your session's word on each and change requests ("fromReviewers":
-    bin/teamcomments/, read by the check), and Merge's line while it is on ("merge": bin/automerge/, its facts
-    bin/mergefacts.py). past(repo name, number): the card's
+    bin/teamcomments/, read by the check), Merge's line while it is on ("merge": bin/automerge/, its facts
+    bin/mergefacts.py), and its story's wait mark ("wait": bin/waitmark.py). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
     found, hands = [], hands_over(config, sessions["active"])
@@ -87,6 +89,7 @@ def cards(config, repos, sessions, past):
     team = (teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"]),   # read once, not
             teamcomments.words(config["state_dir"]))                                       # per card
     merges = automerge.records(config["state_dir"]) if automerge.on(config) else {}
+    marks = waits.read(config["state_dir"])
     for repo in repos:
         records = selfreview.records(config, repo["name"])
         rebased = rebase.results(prwatch.HOST, config, repo["name"])
@@ -108,8 +111,10 @@ def cards(config, repos, sessions, past):
                                                                             pr["number"]))
             calls = needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current, listed)
             reviewers = teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)
+            wait = waitmark.card(config, marks, repo["name"], pr["number"], records.get(pr["number"]) or pr)
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
-                                  mergefacts.rebased(rebased.get(pr["number"]), pr["head"]))
+                                  mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
+                                  (wait["mark"] or {}).get("who"))
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
@@ -121,7 +126,7 @@ def cards(config, repos, sessions, past):
                               settle=pushfixes.top(debates, push), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
-                              activeAt=recency.last(pr), fromReviewers=reviewers))
+                              activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait))
     return found
 
 

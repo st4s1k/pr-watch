@@ -38,8 +38,9 @@ def refusal(failure):
 
 
 def line(config, records, repo_name, pr, main):
-    """A card's line while Merge is on: {"kind": ready | waits | checks | base | refused | merged, "text"} (checks:
-    it waits only for the required checks that run, rules.only_checks()); None while it is off. Merged: until the next
+    """A card's line while Merge is on: {"kind": ready | waits | checks | held | base | refused | merged, "text"}
+    (checks: it waits only for the required checks that run, rules.only_checks(); held: its story waits for someone,
+    bin/waitmark.py); None while it is off. Merged: until the next
     check reads it so."""
     if not on(config):
         return None

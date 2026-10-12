@@ -193,7 +193,8 @@ class Protocol(Setup):
 
     def test_every_message_says_how_to_claim_and_how_to_answer(self):
         said = devtell.first("api", 199, self.review, BRANCH, True)
-        for word in ("ack api 199", "not-mine api 199", "claim api 199", "unclaim api 199", "reply api 199"):
+        for word in ("ack api 199", "not-mine api 199", "claim api 199", "unclaim api 199", "reply api 199",
+                     "wait api 199 \"<who>\" \"<what>\" [--link <url>]", "unwait api 199"):   # a story that waits for someone
             self.assertIn(word, said)
 
     # ---------- answer or escalate ----------

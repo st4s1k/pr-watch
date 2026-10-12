@@ -5042,12 +5042,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(phone.errors(), [])
 
     MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.",
-                  "What it did.", "Auto-fix.", "Review now.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.", "What it did.", "Auto-fix.", "Review now."]
+                  "What it did.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.", "What it did.", "Auto-fix.", "Review now.",
+                  "More actions."]
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
           required: true, url: '#', since: '2026-10-07T10:00:00Z'}]}, behindMain: null, current: true, queued: null, background: null,
           startsByItself: false, conflict: null, rebase: null, follows: null, calls: [], autoFix: {on: false},
+          wait: {ticket: 'api#' + one.number, mark: null},
           past: {session: 's-1', at: '2026-10-07T10:00:00Z', reviewed: {title: '1 step done', did: [],
             steps: [{name: 'Code', what: 'Reads every changed file at the PR head', state: 'done', actions: 3}]}},
           review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py',
@@ -5114,6 +5116,7 @@ class Pages(unittest.TestCase):
                          "Its state, what it waits for, and a › that opens or folds it.", "the stop names the ›")
         self.assertEqual(parts["Auto-fix."], ["fixslot"])
         self.assertIn("revnow", parts["Review now."][0])
+        self.assertEqual(parts["More actions."], ["cbmorebtn"], "the card's ⋯: Waits for someone… is in it")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"]):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))

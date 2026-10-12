@@ -6,9 +6,10 @@ A PR's facts, as its card has them: base, draft, reviewDecision (GitHub's), ci {
 open on its card: findings (its private review's, of its head), local (fixes in your checkout, not pushed), stale (a
 review of an earlier head left some open), calls (what waits for your call), comments (teammates' open threads),
 reviewing (its private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run
-again), behind (how many of main's commits its head lacks, by the check's compare; None: not known). In a repo
-without a Stale main check, behind is what keeps a head that is not current with main from merging: a PR that removes
-a method can break main with no conflict, when a PR merged before it still calls that method."""
+again), waitsFor (who its story waits for outside GitHub: bin/waitmark.py; None: nobody), behind (how many of
+main's commits its head lacks, by the check's compare; None: not known). In a repo without a Stale main check, behind
+is what keeps a head that is not current with main from merging: a PR that removes a method can break main with no
+conflict, when a PR merged before it still calls that method."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -51,6 +52,8 @@ def only_checks(pr):
     return "checks" if alone and not any(holds(pr) for holds, _ in (COMPARE, MERGEABLE)) else "waits"
 
 
+# Its story waits for someone outside GitHub (a wait mark): held until the mark is cleared, before anything else.
+HELD = (lambda pr: pr.get("waitsFor"), lambda pr: f"held: waits for {pr['waitsFor']}")
 # In order, the first that holds is what the card says: (holds(pr), its words(pr)). A new wait is a new row.
 REVIEW = (   # what My PRs' private review leaves open on it (My tickets' Ready waits for these too)
     (lambda pr: pr.get("reviewing"), lambda pr: "waits for its private review"),
@@ -60,6 +63,7 @@ REVIEW = (   # what My PRs' private review leaves open on it (My tickets' Ready 
     (lambda pr: pr.get("calls"), lambda pr: "waits for your call"),
 )
 WAITS = (
+    HELD,
     (lambda pr: pr.get("draft"), lambda pr: "waits: it is a draft"),
     *REVIEW,
     (lambda pr: pr.get("comments"), lambda pr: f"waits for {plural(pr['comments'], 'open comment')}"),
@@ -76,13 +80,13 @@ WAITS = (
     COMPARE,
     MERGEABLE,
 )
-KINDS = {RUNNING: only_checks}                          # a row's kind on the card when it may not be "waits"
+KINDS = {RUNNING: only_checks, HELD: lambda pr: "held"}   # a row's kind on the card when it may not be "waits"
 
 
 def waits(pr, main):
     """(kind, words): "base" for a PR into another branch than `main` (never merged), "waits" with the first thing it
-    waits for ("checks" when that is only the required checks that run: only_checks()), or "ready". No `main` (the
-    repo's default branch not read yet): it waits."""
+    waits for ("checks" when that is only the required checks that run: only_checks(); "held" while its story waits
+    for someone), or "ready". No `main` (the repo's default branch not read yet): it waits."""
     if not main:
         return "waits", "waits for the next check"
     if pr.get("base") != main:

@@ -1,14 +1,15 @@
 // The pane's input: what its Clients post (a hit layer's click or key, the gate's box), the wheel, Escape and the
 // focus ring. A click on a list (Queue, Bugs, Tools, Released) selects it; a click anywhere else, Escape or a button lets
-// it go. A selected list takes the wheel over it and the arrow and page keys, never the pane; with none selected the
-// keys move the board. The gate's box shows each press at once; gate.json is written GATE_MS after the last of a run.
+// it go; a click on a hit layer or the gate's box shuts an open dropdown too (dropdownio.ts the rest). A selected list
+// takes the wheel over it and the arrow and page keys, never the pane; with none selected the keys move the board.
+// The gate's box shows each press at once; gate.json is written GATE_MS after the last of a run.
 import type { EngineInterface, On } from 'claude-code'
 import { PAD, paneRows } from './components/Pane.tsx'
 import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
 import { boardRow, wheel } from './layout.ts'
 import { listOf } from './lists.ts'
-import { board, closes, letGo, moveList, PANE, paths, select, shown, statusText, view, wheelTo } from './state.ts'
+import { board, clicked, closes, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
 const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
@@ -56,11 +57,12 @@ function scrollBoard($: EngineInterface, key: string) {
   if (to !== null) $.ui.scroll({ in: PANE, to: { key: 'row-' + to }, block: 'start' }).catch(() => {})
 }
 
-// A hit layer posted: a click selects its list or lets the selected one go; a key moves the selected list, else the board
+// A hit layer posted: a click shuts an open dropdown, and selects its list or lets the selected one go; a key moves the
+// selected list, else the board
 async function hit($: EngineInterface, key: string, d: { down?: boolean; key?: string }) {
   const list = listOf(key)
   if (d.down) {
-    if (list ? select(list, await $.clock.now()) : letGo()) $.ui.invalidate('ui.render')
+    if (clicked(list, await $.clock.now())) $.ui.invalidate('ui.render')
   } else if (d.key) {
     const row = ROW[d.key]
     const page = PAGE[d.key]
@@ -88,7 +90,7 @@ export function registerInput(on: On) {
       return {}
     }
     if (e.element !== 'gate-box') return next(e)
-    if (letGo()) $.ui.invalidate('ui.render')
+    if (clicked(null, 0)) $.ui.invalidate('ui.render')
     const points = Math.round(Number(d.points))
     if (!Number.isFinite(points) || points < MIN || points > MAX) return next(e)
     const want = { points, on: d.on !== false }
@@ -97,8 +99,8 @@ export function registerInput(on: On) {
     return { props: want }
   })
 
-  // The pane's ✕ or Escape: a selected list lets go first; the next closes the pane (state.ts closes). (A close hook
-  // answers { deny } or next: an empty answer is skipped, and the pane closes)
+  // The pane's ✕ or Escape: an open dropdown shuts first, then a selected list lets go; the next closes the pane
+  // (state.ts closes). (A close hook answers { deny } or next: an empty answer is skipped, and the pane closes)
   on('ui.close', async ($, e, next) => {
     if (closes(e.id, e.origin?.kind === 'person')) return next(e)
     $.ui.invalidate('ui.render')

@@ -5,18 +5,15 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Settings } from '../hooks/model.ts'
 import { changed, options } from '../hooks/settings.ts'
-import { selectFace } from '../hooks/layout.ts'
 import { RUNNING, WATCHED } from './fixtures.ts'
 import type { Node } from '../hooks/layout.ts'
-import { board, findAll, fits, must, opened, said, stubs, TOOLS, type Calls, type Ui } from './kit.tsx'
+import { board, face, findAll, fits, must, opened, pick, said, stubs, TOOLS, type Calls, type Ui } from './kit.tsx'
 
 const MODELS = ['default', 'opus', 'opus[1m]', 'sonnet']
 const FILE = TOOLS + '/state/sessions.json'
 // What a line's dropdowns and button say, as drawn shut ("model: default (Opus 5.5) ▾", "[ workflows off ]")
-const faces = (tree: Node, line: string) => [...findAll(must(tree, line), 'Select').map(selectFace),
-  ...findAll(must(tree, line), 'Button').map((b) => '[ ' + b.props?.label + ' ]')]
+const faces = (tree: Node, line: string) => findAll(must(tree, line), 'Button').map(face)
 const now = async (ui: Ui, part: string) => faces((await ui.drawn()) as unknown as Node, 'set-runner-line')[['model', 'effort', 'workflows'].indexOf(part)]
-const pick = (ui: Ui, key: string, value: string) => ui.select({ plugin: 'devboard', key, value })
 const written = (calls: Calls) => JSON.parse(calls.writes.filter(([p]) => p === FILE + '.tmp').at(-1)?.[1] || 'null') as Settings | null
 
 test('a line each under the top: the runner\'s, the bug runner\'s and the tools runner\'s model and effort dropdowns, workflows a button', () => {

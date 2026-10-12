@@ -72,7 +72,9 @@ Layout:
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
   commits that name a part; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
-  8, 10 or all, 4 at first; ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
+  8, 10 or all, 4 at first (the board's own dropdown, as every dropdown on it: a click opens its list over the card,
+  nothing moves, a click on an option picks it, a click elsewhere or Escape shuts it, ↑ ↓ and Enter work, near the
+  bottom it opens upward: `hooks/ui/Dropdown.tsx`, `hooks/dropdown.ts`, `hooks/dropdownio.ts`); ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
   $.state, `hooks/listsio.ts`; each queue, the tools' too, dims the items the 5-hour window will not reach under a
   line "── window resets 03:50 · ≈ 6 % left ──" and fades those the week will not reach under "── the week runs out
   here · resets Mon 08:00 ──", with the gate on "── builds pause here for the week's pace ──"; each item expected to
@@ -88,8 +90,8 @@ Layout:
   restart; the board reloads by itself), the last two held while they wait; and work.md's queue, that item first,
   with the same dropdown, 4 at first; never a branch). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
-  over its rows, one over its title's words and one under it all, none over its dropdown, so the dropdown opens where
-  it is: `ListCard` in hooks/ui/layers.tsx; with the pane scrolled, each starts at its card's first row in view, so it
+  over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
+  hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
   ends at the card's bottom and what lies below takes its own clicks: hooks/ui/scrolled.ts); a click in Queue, Bugs,
   the dev tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
@@ -119,8 +121,8 @@ Layout:
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
   given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
-  `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
-  layers), `hooks/model.ts` the read as a type, `hooks/statefiles.ts` the runner's state files as it writes them
+  `hooks/dropdownio.ts` what opens and shuts a dropdown, `hooks/components/` one TSX component per part of the board,
+  `hooks/ui/` the pieces they share (Line, Card, the hit layers, the dropdown), `hooks/model.ts` the read as a type, `hooks/statefiles.ts` the runner's state files as it writes them
   (shared with the runner's TypeScript, `runner/ts/`); `hooks/reader/` the read itself, a file per part (the runners'
   lines, their processes and builds, the item in flight, the lists, releases, usage, sessions and their cost, the
   tests job, the tools, the stop, the errors, Stuck, which "default", the suite log; `progress.ts` puts it together,

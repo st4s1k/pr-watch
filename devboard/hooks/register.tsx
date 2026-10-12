@@ -5,7 +5,7 @@
 // every 30 s while it is closed, for one line under the prompt and the toasts. /progress says the same read in words.
 // components/ lays the board out, ui/ holds the pieces it is made of. The engine follows `$` only within one file,
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box,
-// motion.ts what moves. The pane redraws on a new read.
+// dropdownio.ts what opens and shuts a dropdown, motion.ts what moves. The pane redraws on a new read.
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
@@ -15,6 +15,7 @@ import { Board, type BoardActions } from './components/Board.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
 import { afterRead, gateSettled } from './gate.ts'
 import { registerInput } from './input.ts'
+import { registerDropdowns } from './dropdownio.ts'
 import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
 import { registerLists } from './listsio.ts'
@@ -30,7 +31,7 @@ import { drawnRows } from './fit.ts'
 import { asNode } from './layout.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
-import { board, letGo, look, moveList, PANE, paths, pickRows, select, shown, statusText, SUITE, toggle, view } from './state.ts'
+import { board, letGo, look, moveList, openDropdown, PANE, paths, pickRows, select, shown, statusText, SUITE, toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -258,6 +259,7 @@ export function register(on: On) {
     (board.tools ? { text: await progressText(await ioOf($), await given($), e.args) } : next(e)))
 
   registerInput(on)
+  registerDropdowns(on)
   registerSuitePane(on)
   registerSettings(on)
   registerLists(on)
@@ -275,7 +277,7 @@ export function register(on: On) {
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows
     const context: Drawing = { el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal',
       palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moves: e.surface === 'terminal' && !look.reducedMotion,
-      moving: [], pulsing: false }
+      moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null } }
     const width = cols - 2 * PAD.x
     const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}
       view={{ folds: view.folds, tops: view.tops, selected: view.selected, picks: view.picks, notes: board.notes, models: look.models,
@@ -285,6 +287,7 @@ export function register(on: On) {
     view.rows = drawnRows(view.laid)
     look.moving = context.moving
     look.pulsing = context.pulsing
-    return drawWith(context, () => <Pane board={laid} width={cols} offset={view.paneOffset} />)
+    return drawWith(context, () => <Pane board={laid} width={cols} offset={view.paneOffset} list={context.dropdowns?.list}
+      bodyRows={view.bodyRows} />)
   })
 }

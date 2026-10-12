@@ -1,6 +1,7 @@
 // The pane's state, in module variables: a reload (each save under --plugin-dir) resets them and session.start sets
 // them again. Pure, no $: register.tsx and input.ts change it, then ask for a redraw.
 import type { BoardData, SuiteLog } from './model.ts'
+import { partOf } from './dropdown.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
@@ -43,13 +44,14 @@ export const look = {
   models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
 }
 
-// What the person did with it: folds open, each list's first row, the list a click selected, how many items each queue
-// card shows (kept across reloads: listsio.ts), where the pane scrolls
+// What the person did with it: folds open, each list's first row, the list a click selected, the dropdown open, how
+// many items each queue card shows (kept across reloads: listsio.ts), where the pane scrolls
 export const view = {
   folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false, tools: false } as Record<Fold, boolean>,
   tops: { queue: 0, bugs: 0, tools: 0, released: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
+  open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then
   picks: { ...FIRST_PICKS } as Picks,
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
   laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands
@@ -74,6 +76,13 @@ export function select(key: ListKey, at: number) {
   return true
 }
 
+// A click on the board (a hit layer, the gate's box): an open dropdown shuts, and the click selects `list` or lets
+// the selected one go (none); true when what is drawn changed
+export function clicked(list: ListKey | null, at: number) {
+  const shutNow = shut()
+  return (list ? select(list, at) : letGo()) || shutNow
+}
+
 // A click elsewhere, Escape or a button lets the selected list go; true when one was selected
 export function letGo() {
   if (!view.selected) return false
@@ -81,13 +90,34 @@ export function letGo() {
   return true
 }
 
-// A pane closes. The board's own ✕ or Escape (by the person) lets a selected list go first: false, it stays open.
-// Else the board closes: no 5 s reads, no list selected when it opens again. (No Close button: Header.tsx)
+// A click on a dropdown's face (ui/Dropdown.tsx): its list opens, any other shuts, a selected list lets go; a click on
+// the face of the one open shuts it
+export function openDropdown(id: string, value: string) {
+  view.selected = null
+  view.open = view.open?.id === id ? null : { id, value }
+}
+
+// A pick, a click elsewhere, another button or Escape shuts the open dropdown; true when one was open
+export function shut() {
+  if (!view.open) return false
+  view.open = null
+  return true
+}
+
+// The focus ring moved onto `element` (none: one of the engine's own stops): the person moving it off the open
+// dropdown's face and options (a click elsewhere, Tab or an arrow out of the list) shuts it; true when it did
+export const ringMoved = (element: string | undefined, byPerson: boolean) =>
+  !!view.open && byPerson && !partOf(view.open.id, element || '') && shut()
+
+// A pane closes. The board's own ✕ or Escape (by the person) shuts an open dropdown first, then lets a selected list
+// go: false, it stays open. Else the board closes: no 5 s reads, nothing open or selected when it opens again. (No
+// Close button: Header.tsx)
 export function closes(id: string, byPerson: boolean) {
   if (id !== PANE) return true
-  if (byPerson && letGo()) return false
+  if (byPerson && (shut() || letGo())) return false
   board.isOpen = false
   view.selected = null
+  view.open = null
   return true
 }
 

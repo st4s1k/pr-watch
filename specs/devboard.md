@@ -87,6 +87,18 @@ could choose which runners to leave going overnight"). One block each:
    Each runner says "paused by you" with an amber dot while you paused it: the top line's Pause (state/PAUSED) or its
    own In flight card's (state/PAUSED-<lane>); one stopped or not running says that instead (the maintainer,
    2026-10-10: "maybe here should be displayed as paused"). The health check's pause leaves the words as they are.
+   After each runner's state, what it used of the week so far by its own sessions, then the others' (the maintainer,
+   2026-10-10: "I want token consumption percentages on all 3 runners"): "● runner: running · ≈ 31 %   ● bug runner:
+   building · ≈ 9 %   ● tools runner: building · ≈ 4 %   others ≈ 6 %". A runner's own sessions are its build, fix
+   and rebase sessions (the runner named on the second line of their sessions/<time>-<label>.txt.how); "others" are
+   the rest (the watchdog's doctors, the errors triage, the groom). Each session counts its transcript and its agents'
+   logs (usage/buildcost.py's way, never queue.log's "M units since"), only the replies since the week's start (the
+   reset less 7 days, or a refill), once even when it went on in a second answer file. In % of the week as the Usage
+   card counts it (units over usage.py's calibration), "≈" while the card's numbers are an estimate. Kept per session
+   in state/.progress-shares.json: a read reads on only what grew; a session that ended (no live process behind its
+   .pid) keeps only its sums and is not read again; a session read for the first time takes a few log parts a read,
+   and the shares show once every session was read once. A new week starts the file again; a reset time that moved by
+   seconds does not. Where one line cannot hold them all, they go on more lines, each runner whole.
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
 4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails. Log on a run that
    failed (2026-10-07; the maintainer: "is there a way to see the suite log in devboard? as a popup if it is supported
@@ -193,6 +205,12 @@ queue. One component draws any definition (`hooks/components/Lane.tsx`): the tit
 runner's notes, then the item, its kind and cost, a "now" over the journey bar, and the lane's stages in its order,
 a card each where wide (none stuck) and a line each where narrow; a stage its reader does not give waits, with its
 definition's words. A new lane or a new stage is a new entry, no new component.
+
+Each In flight card's cost is its build session's own, its agents' too (2026-10-10, with the runners' shares): the
+running build's so far, else the build that answered READY with the item's commit or its title (a tools item has no
+commit: the tools runner's newest READY); a tools item built by hand has none. Said in % of the week as the Usage card counts it, against what a build of its size and kind
+usually costs on its own (the middle of the last 10, as the queues' fade): "this build ≈ 2.1 %, usual ≈ 0.8 %",
+amber at twice the usual or more. While the week is not calibrated, in M units as before.
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (drawn shut as "effort: default (xhigh)

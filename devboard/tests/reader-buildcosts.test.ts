@@ -5,7 +5,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { builds } from '../hooks/reader/buildcosts.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
-import { fakeIo, HOME, STATE, TOOLS } from './world.ts'
+import { fakeIo, HOME, logRuns, STATE, TOOLS } from './world.ts'
 
 const ANSWERS = TOOLS + '/sessions'
 const PROJECTS = HOME + '/.claude/projects/-Users-dev-Workspace-pr-watch-dev'
@@ -30,9 +30,8 @@ const FILES = {
 }
 
 const world = (files: Record<string, string>) => fakeIo({ files, runs: (argv) => {
-  if (argv[0] === '/usr/bin/find' && argv.includes('-maxdepth')) return Object.keys(files).find((p) => p.endsWith('/' + argv.at(-1)))
-  if (argv[0] === '/usr/bin/find') return Object.keys(files).filter((p) => p.startsWith(argv[1]! + '/')).join('\n')
-  if (argv[0] === '/usr/bin/tail') return files[argv[3]!]!.slice(Number(argv[2]!.slice(1)) - 1)
+  const logs = logRuns(files)(argv)
+  if (logs !== undefined) return logs
   const shown = argv.join(' ')
   if (shown.endsWith('aaa1111~1:WORK.md')) return '## Queue\n\n1. **An old feature.** *(M · feature)*\n'
   if (shown.endsWith('bbb2222~1:WORK.md')) return '## Bugs\n\n1. **A bug fix** *(S · bug)*\n'

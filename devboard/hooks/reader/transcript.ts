@@ -19,13 +19,17 @@ export async function transcriptOf(io: Io, sid: string, cwd: string) {
   return found.split('\n').filter(Boolean)[0] || null
 }
 
-// The transcript and the subagents' logs of session <sid>
-export async function logsOf(io: Io, sid: string, cwd: string) {
-  const main = await transcriptOf(io, sid, cwd)
-  if (!main) return []
+// A transcript and its subagents' logs beside it
+export async function withAgents(io: Io, main: string) {
   const folder = main.slice(0, -'.jsonl'.length)
   const subs = (await io.stat(folder)) ? (await out(io, '/usr/bin/find', folder, '-name', '*.jsonl')).split('\n').filter(Boolean) : []
   return [main, ...subs.sort()]
+}
+
+// The transcript and the subagents' logs of session <sid>
+export async function logsOf(io: Io, sid: string, cwd: string) {
+  const main = await transcriptOf(io, sid, cwd)
+  return main ? withAgents(io, main) : []
 }
 
 // The last <bytes> of a file, as text ("" when it is not there)

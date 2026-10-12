@@ -1,13 +1,13 @@
 // What waits on nobody in the development flow (Stuck: a runner stopped, a failed test, a lane out of the watchdog's
-// doctors, the watchdog off), and what each item cost (its build and fix sessions, by commit subject) with the usual build.
+// doctors, the watchdog off), and what each item cost (its build and fix sessions, by commit subject).
 import type { BoardData, StuckRow } from '../model.ts'
-import { median, round } from './clock.ts'
+import { round } from './clock.ts'
 import type { Io } from './io.ts'
 
 const COST = /(build|fix) session: READY ([0-9a-f]{7,40}) .*?· ([\d.]+) M units since \S+ \((\d+) replies\)/
 const FAILED = /  (?:suite|quick checks) (\w{7})[ :].*[Ff][Aa][Ii][Ll]|  (\w{7}) (?:does not parse|fails test_docs)/   // its check failed
 
-export type Costs = { usual: number | null; by_subject: Record<string, number> }
+export type Costs = { by_subject: Record<string, number> }
 
 // Each build and fix session's cost, put on the commit it made; a rebase or a replay keeps the subject, so a released
 // commit finds what it cost by its subject. A fix session amends the commit whose check failed just before it: when
@@ -22,7 +22,6 @@ export async function costs(io: Io, log: string[], repo: string): Promise<Costs>
     if (m) made.push([m[1]!, m[2]!, Number(m[3]), m[1] === 'fix' ? failed : null])
   }
   made = made.slice(-60)
-  const builds = made.filter(([kind]) => kind === 'build').map(([, , c]) => c)
   const shas = [...new Set([...made.map(([, sha]) => sha), ...made.map(([, , , f]) => f).filter((f): f is string => !!f)])].sort()
   const subjects = new Map<string, string>()
   if (shas.length) {
@@ -47,7 +46,7 @@ export async function costs(io: Io, log: string[], repo: string): Promise<Costs>
       delete bySubject[before]
     }
   }
-  return { usual: builds.length ? round(median(builds.slice(-10)), 2) : null, by_subject: bySubject }
+  return { by_subject: bySubject }
 }
 
 const row = (key: string, tone: StuckRow['tone'], what: string, since = ''): StuckRow => ({ key, tone, what, since, minutes: null })

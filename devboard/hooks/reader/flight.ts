@@ -84,7 +84,6 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   let began: number | null = null
   if (ready !== null) for (let i = 0; i < ready; i++) if (log[i]!.includes(' start: ')) began = i
   const item = began !== null ? startItem(log[began]!) : (s || t)!.title
-  const cost = ready !== null ? /· ([\d.]+) M units since \S+ \((\d+) replies\)/.exec(log[ready]!) : null
   const from = began !== null ? stamp(log[began]!) : null
   const to = ready !== null ? stamp(log[ready]!) : null
   const built = from && to ? round(secondsBetween(from, to) / 60) : null
@@ -111,7 +110,8 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
     const [h, m] = t.ends.split(':').map(Number) as [number, number]
     eta = hm(plusMinutes(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m), push + release))
   } else if (r === 'waits' && stages[1]!.state === 'done') eta = hm(plusMinutes(now, (p !== 'done' ? push : 0) + release))
-  return { item: plain(item), commit: sha, units: cost ? Number(cost[1]) : null, replies: cost ? Number(cost[2]) : null, release_eta: eta, stages,
+  // its build's own cost comes after the read (owncost.ts): queue.log's "M units since" counts every session at once
+  return { item: plain(item), commit: sha, units: null, release_eta: eta, stages,
     ...(s?.pushed ? { pushed: s.pushed } : {}) }
 }
 
@@ -124,7 +124,7 @@ function building(b: Building, now: Date, push: number, release: number) {
     waiting(CHECK), waiting(PUSH, push), waiting(RELEASE, release),
   ]
   const eta = hm(plusMinutes(now, Math.max(0, exp - b.minutes) + push + release))
-  return { item: plain(b.item), commit: '', units: b.cost ?? null, replies: null, release_eta: eta, stages }
+  return { item: plain(b.item), commit: '', units: b.cost ?? null, release_eta: eta, stages }
 }
 
 // The commit of an item built and waiting to ship, from its READY line

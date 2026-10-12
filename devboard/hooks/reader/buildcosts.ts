@@ -19,7 +19,7 @@ const ENDED_MS = 12 * 3600 * 1000                   // no answer 12 h on: a sess
 
 const lastLine = (text: string) => splitLines(text.trim()).at(-1)?.trim() ?? ''
 // Its result, as the runner takes it (runner/ts/session.ts): the last READY, WAITING, FAILED or PARKED line
-const resultOf = (answer: string) => splitLines(answer).filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
+export const resultOf = (answer: string) => splitLines(answer).filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
 
 // The item's size and kind: pr-watch's builds from WORK.md (shipping.ts), the tools' from work.md, as each was built
 async function tagged(io: Io, f: Files, lane: string, sha: string, item: string): Promise<[string, string]> {

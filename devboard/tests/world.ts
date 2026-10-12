@@ -69,3 +69,12 @@ export function fakeIo(w: World = {}): Fake {
 
 // A queue.log line at <hm> on the world's day: "2026-10-07 HH:MM <text>"
 export const at = (hm: string, text: string, day = '2026-10-07') => day + ' ' + hm + ' ' + text
+
+// What find and tail print over a session's logs in <files>: a transcript by its name (find -maxdepth), the logs under a
+// folder (find <folder>), a file from its Nth byte (tail -c +N; ASCII here: a byte is a character); undefined for others
+export const logRuns = (files: Record<string, string>) => (argv: string[]) => {
+  if (argv[0] === '/usr/bin/find' && argv.includes('-maxdepth')) return Object.keys(files).find((p) => p.endsWith('/' + argv.at(-1)))
+  if (argv[0] === '/usr/bin/find') return Object.keys(files).filter((p) => p.startsWith(argv[1]! + '/') && p.endsWith('.jsonl')).join('\n')
+  if (argv[0] === '/usr/bin/tail') return files[argv[3]!]?.slice(Number(argv[2]!.slice(1)) - 1)
+  return undefined
+}

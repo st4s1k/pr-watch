@@ -7,7 +7,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSy
   writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isoSeconds, ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { testsJobNext } from './testsjob.ts'
@@ -39,7 +39,7 @@ export const testsState = (file, step, tag, detail) =>
   writeWhole(file, testsJobNext(testsJobFile(readJson(file)), step, tag, detail, new Date()))
 
 // A time in a file's name: 20261007-143005, this Mac's time
-export const fileStamp = (at) => isoSeconds(at).replace(/[-:]/g, '').replace('T', '-')
+export { fileStamp }
 
 // That process runs, as bash's kill -0
 export const alive = (pid) => {

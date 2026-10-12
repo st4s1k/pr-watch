@@ -61,7 +61,7 @@ test('stopped by you: no row for the watchdog or a bug runner that ended', () =>
   expect(stuck({ ...d, stop: null }).map((r) => r.key)).toEqual(['bugs-off', 'watchdog-off'])     // not stopped
 })
 
-test('each item costs its build and a fix that renamed it, and the usual build is the middle one', async () => {
+test('each item costs its build and a fix that renamed it', async () => {
   const log = [
     '2026-10-04 22:11   build session: READY 1111111aaaa first (x) · 1.66 M units since 2026-10-04T19:00:00Z (80 replies)',
     '2026-10-04 23:05   suite 2222222: failed test_x',
@@ -71,7 +71,6 @@ test('each item costs its build and a fix that renamed it, and the usual build i
   const runs = shown({ '1111111': 'Old name', '2222222': 'Old name', '3333333': 'A late read no longer puts back older cards',
     '4444444': 'The tests never show a notification', '5555555': 'Third' })
   const paid = await costs(fakeIo({ runs, now: NOW }), log, '/repo')
-  expect(paid.usual).toBe(4.9)
   expect(paid.by_subject['A late read no longer puts back older cards']).toBe(2.88)
   expect(paid.by_subject['The tests never show a notification']).toBe(8.6)
   expect('Old name' in paid.by_subject).toBe(false)

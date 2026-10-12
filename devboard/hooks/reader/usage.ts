@@ -8,6 +8,7 @@ import { hm, iso } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { PAUSE_LANES, pauseFile } from './watchlanes.ts'
+import { calibrationOf } from './weekstart.ts'
 
 const KEEP_MS = 60000
 
@@ -81,7 +82,7 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
 // M units in 1 % of the week and of the 5-hour window, from usage.py's calibration next to it (what /usage last said);
 // none when not calibrated
 async function unitsOf(io: Io, f: Files): Promise<Pick<Usage, 'week_unit' | 'window_unit'>> {
-  const cal = asRecord(await readJson(io, f.usagePy.replace(/usage\.py$/, 'usage-calibration.json')))
+  const cal = asRecord(await readJson(io, calibrationOf(f)))
   const unit = (per: unknown) => (typeof per === 'number' && per > 0 ? per / 1e6 : undefined)
   const week = unit(cal.week_per_pct), window = unit(cal.window_per_pct)
   return { ...(week ? { week_unit: week } : {}), ...(window ? { window_unit: window } : {}) }

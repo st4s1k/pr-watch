@@ -33,7 +33,7 @@ test('the Queue: an item built in parts ends "5 parts · 1 shipped", grey, then 
 })
 
 test('a costly part toasts once, though its words change from its build to its check; the next part toasts again', () => {
-  const costly = (item: string) => toasts({ ...IN_PARTS, usual_build: 3, flight: { ...IN_PARTS.flight!, item, units: 9 } })
+  const costly = (item: string) => toasts({ ...IN_PARTS, flight: { ...IN_PARTS.flight!, item, units: 9, usual: 3 } })
     .filter((n) => n.key.startsWith('costly:')).map((n) => n.key)
   expect(costly(IN_PARTS.flight!.item)).toEqual(['costly:One look across the app, part 2'])
   expect(costly('One look across the app, part 2 of 5: PRs as rows, a bigger Reviewing now')).toEqual(['costly:One look across the app, part 2'])

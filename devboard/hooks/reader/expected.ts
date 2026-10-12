@@ -18,10 +18,13 @@ export function expected(builds: Built[], size: string, kind: string): number | 
   return null
 }
 
+// The tools runner's build session that runs now, if one does
+export const toolsBuildOf = (d: BoardData) => d.sessions?.runner.find((s) => s.lane === 'tools' && s.label === 'build')
+
 // Each item of the three queues with its expected cost (and ≈ % of the window, when it is calibrated); the item being
 // built with what its session spent so far (the tools' one in its check: all of it)
 export function price(d: BoardData, builds: Built[]) {
-  const toolsBuild = d.sessions?.runner.find((s) => s.lane === 'tools' && s.label === 'build')
+  const toolsBuild = toolsBuildOf(d)
   const checked = !toolsBuild && d.tools?.flight?.stage === 'check'
   const lanes: [QueueItem[] | undefined, (cost: number) => number][] = [
     [d.queue?.next, () => d.building?.cost || 0],

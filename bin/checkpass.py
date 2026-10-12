@@ -199,8 +199,9 @@ own folder to Read and Grep: {watch} checks-log {repo} {pr} {session} <run> --wh
 not gh run view). An attempt before a run's newest: --attempt <n> after <run>. A workflow's last runs on every \
 branch (does it fail on other PRs too, does it ever pass): {watch} checks-runs {repo} {pr} {session} <its file's \
 name, as checks-start prints it>. A run's jobs, failed steps and annotations: {watch} checks-summary {repo} {pr} \
-{session} <run>. An artifact's files (a scan's report): {watch} checks-artifact {repo} {pr} {session} <run> \
-<name>. The PR's base and head branches, merge state and checks: gh pr \
+{session} <run>. An artifact's files, and a Trivy report's findings listed one per line (severity, ID, package, \
+versions, target), highest severity first: {watch} checks-artifact {repo} {pr} {session} <run> <name>; no python3 \
+to read a report. The PR's base and head branches, merge state and checks: gh pr \
 view {pr} --repo {host}/{full} --json {fields} as written. No other gh command is on your list.
 2. Per check, in this order: its attempts ({flaky}); the failing test and the code it runs against what the PR \
 changes; main's runs ({main}; each run's line has every attempt, the newest last); a timing test (a measured number \

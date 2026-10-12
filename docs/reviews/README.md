@@ -352,7 +352,8 @@ after the full reviews there, once per (head, check) (`bin/checkpass.py`):
   log, saved in a file of the pass's own folder to Read and Grep, and its path; a green run's whole log, as it has no
   failed log), `checks-runs <workflow>` a workflow's last 15 runs on every branch (does it fail on other PRs too, does
   it ever pass), `checks-summary <run>` a run's jobs, failed steps and annotations, and
-  `checks-artifact` downloads an artifact into its own folder (a scan's findings may be only there).
+  `checks-artifact` downloads an artifact into its own folder (a scan's findings may be only there) and lists a Trivy
+  report's findings, one line each (severity, ID, package, versions, target), highest severity first.
   `gh run view <run> --log-failed` is on its list only as written (nothing after it, no `>`), and so is
   `gh pr view <n> --repo <host/owner/repo> --json baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup`
   (the PR's branches, merge state and checks).

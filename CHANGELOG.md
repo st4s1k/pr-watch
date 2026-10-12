@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.163.0 · 2026-10-12
 
 ### Fixed a failing test of a hidden page that runs nothing
 - **Fixed** The Sessions sheet and the tour now pause their timers while the window is hidden, as the rest of the page does.

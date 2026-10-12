@@ -8,6 +8,16 @@
     color-mix(in srgb, var(--blue) 17%, transparent), transparent 72%), var(--panel); }
   .lockbox .bigstep, .minerail .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: 22px; font-weight: 650;
     letter-spacing: -.02em; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }
+  /* a running review's step: a pale blue light sweeps its words (mockups/bigstep-motion, A; a redraw goes on: stepsweep.js).
+     Slow, paused or stuck: still, as its bar. Only with color-mix (Safari 16.2): else the words would be see-through */
+  @supports (color: color-mix(in srgb, red, white)) {
+    .lockbox:not(.slow):not(.paused):not(.stuck) .bigstep, .minerail:not(.slow):not(.paused) .bigstep {
+      background: linear-gradient(100deg, var(--title) 0%, var(--title) 40%,
+        color-mix(in srgb, var(--blue) 70%, white) 50%, var(--title) 60%, var(--title) 100%);
+      background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: stepsweep 2.6s linear infinite; }
+    @keyframes stepsweep { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  }
   .rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 2.3fr .9fr; gap: 6px; }
   .rail .stg { min-width: 0; }
   .rail .bar { display: block; height: 10px; border-radius: 5px; background: var(--line); }

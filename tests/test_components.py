@@ -441,6 +441,55 @@ class Components(unittest.TestCase):
         self.assertEqual(drawn, ["Fetching abc1234", ["stg done", "stg done", "stg now", "stg wait", "stg wait"], 0,
                                  "Waiting for: a worker"], "before the review: the current stage's words, large; one whole part each")
 
+    def test_a_running_review_s_large_step_has_a_light_sweeping_across_its_words(self):
+        """Item: a band of pale blue light sweeps across the large step's words, left to right, every 2.6 s without
+        stopping (mockups/bigstep-motion, A), on Reviewing now's card and under a My PRs row whose review runs. A slow,
+        paused or stuck review's line stays still in the title colour, as its bar. The test browser asks for reduced
+        motion, which stops every animation (common.css): the rule is read from the style sheets."""
+        page = self.page("/gallery?only=repos", "typeof reviewRail === 'object'")
+        drawn = page.js("""(() => {
+          const flat = list => [...list].flatMap(r => r.cssRules ? [r, ...flat(r.cssRules)] : [r]);
+          const rules = [...document.styleSheets].flatMap(s => { try { return flat(s.cssRules); } catch (e) { return []; } });
+          const sweeps = rules.filter(r => r.selectorText && r.style.animationName === 'stepsweep');
+          const frames = rules.find(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === 'stepsweep');
+          const line = reviewRail.html(null, {detail: "review · checking the description's claims against the code"});
+          const boxes = [['lockbox', 'ok'], ['lockbox', 'slow'], ['lockbox', 'paused'], ['lockbox', 'stuck'],
+                         ['minerail', ''], ['minerail', 'slow'], ['minerail', 'paused']].map(([kind, level]) => {
+            const box = document.body.appendChild(document.createElement('div'));
+            box.className = (kind + ' ' + level).trim(); box.innerHTML = line;
+            const big = box.querySelector('.bigstep'), style = getComputedStyle(big);
+            return [box.className, big.textContent, sweeps.some(r => big.matches(r.selectorText)),
+                    style.backgroundClip === 'text' && style.color === 'rgba(0, 0, 0, 0)'
+                    && style.backgroundImage.startsWith('linear-gradient(100deg')]; });
+          const sweep = (sweeps[0] || {}).style;
+          return [boxes, sweep && [sweep.animationDuration, sweep.animationTimingFunction, sweep.animationIterationCount],
+                  frames && [...frames.cssRules].map(f => [f.keyText, f.style.backgroundPositionX])];
+        })()""")
+        words = "Checking the description's claims against the code"
+        self.assertEqual(drawn[0], [["lockbox ok", words, True, True], ["lockbox slow", words, False, False],
+                                    ["lockbox paused", words, False, False], ["lockbox stuck", words, False, False],
+                                    ["minerail", words, True, True], ["minerail slow", words, False, False],
+                                    ["minerail paused", words, False, False]],
+                         "running: the words drawn by the gradient; slow, paused or stuck: still, the words unchanged")
+        self.assertEqual(drawn[1:], [["2.6s", "linear", "infinite"], [["0%", "100%"], ["100%", "-150%"]]],
+                         "the band comes in at the left edge and goes out past the right, at one speed, without stopping")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_redrawn_step_line_carries_on_its_sweep(self):
+        """Review: a running review's card is drawn again at each step and tool call, and its new step line started the
+        sweep from the left edge, mid-pass. Each sweep is set on the page's clock as it starts (ui/reviewrail/
+        stepsweep.js): two lines drawn apart sweep in step. The test browser's reduced motion stops the rule's
+        animation (common.css), so each line runs it from its own style here."""
+        page = self.page("/gallery?only=repos", "typeof reviewRail === 'object'")
+        page.js("window.lines = []; window.line = () => { const box = document.body.appendChild(document.createElement('div'));"
+                " box.className = 'lockbox ok'; box.innerHTML = reviewRail.html(null, {detail: 'review · reading the code'});"
+                " const big = box.querySelector('.bigstep'); lines.push(big);"
+                " big.style.setProperty('animation', 'stepsweep 2.6s linear infinite', 'important'); };"
+                " line(); setTimeout(line, 400); 0")
+        page.wait("lines.length === 2 && lines.every(l => l.getAnimations().length === 1)")
+        page.wait("lines.every(l => l.getAnimations()[0].startTime === 0)")   # without it: each from when it was drawn
+        self.assertEqual(page.errors(), [])
+
     def test_the_cover_says_why_only_when_something_is_wrong(self):
         """Item: back after a minute away, the grey cover ("Reading GitHub…") sat over both columns for the ~15 s of the
         read the return started, every time. Now (ui/cover/, plain functions of the state and the clock) the cards are

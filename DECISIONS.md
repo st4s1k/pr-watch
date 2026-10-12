@@ -2681,3 +2681,9 @@ shipped is in `CHANGELOG.md`.
   Why: on 2026-10-10 cards named one session three times "on this ticket too", from closed IntelliJ tabs whose Claude
   stayed exiting, never reaped. The maintainer: "how do I know which session to choose? there are duplicates and old
   session names, why?". The rule was agreed with the ticket board's session that day.
+- **A running review's large step has a light sweeping across its words.** A pale blue band (`--blue` 70 % with
+  white) crosses the words in the title colour every 2.6 s, without stopping; a redraw of the card goes on with the
+  pass. Slow, paused or stuck: still, as the bar. Reduce motion, or a Safari without `color-mix` (macOS 13.0): still.
+  The page grows about 1.3 KB: `dashboard_bytes` raised.
+  Why: the maintainer, 2026-10-12, on a reviewing card's step line: "this can be animated or highlighted somehow",
+  then "A" of three (mockups/bigstep-motion: a light sweep, a blue breath, a slide-in with dots).

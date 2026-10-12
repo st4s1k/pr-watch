@@ -27,13 +27,13 @@ In the side column, under the Review queue.
 
 The dot before each repo's name is main's own checks, on its newest commit:
 
-- **Dim green**: they passed.
+- **Dim green**: they passed. A click opens the commit's checks on GitHub.
 - **Red, with a halo**: one failed. Its hover says since when and which: *"main red since 14:02 · build
   (ubuntu-latest) failed"*. A click opens the failing check's page.
-- **Blue**: they still run.
-- **A grey ring**: not read yet, or main has no checks.
+- **Blue**: they still run. A click opens the commit's checks, to watch them run.
+- **A grey ring**: not read yet, or main has no checks. A click opens nothing.
 
-On a phone, a tap shows what the dot means, and a second tap on a red one opens its check. When a read of GitHub
+On a phone, a tap shows what the dot means, and a second tap opens its page. When a read of GitHub
 fails, the dot keeps its last colour and its words say when it was last read.
 
 Two notifications follow main, by the Notifications switch. *"trading: main went red"* says the check and the time.

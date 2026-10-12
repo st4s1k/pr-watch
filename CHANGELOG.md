@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A click on a green or blue main dot opens its checks
+- **Added** On the Repos list, a click on a green or blue dot opens the checks of main's newest commit on GitHub.
+  While the dot is blue, you can watch them run.
+- **Changed** The dot's words now say so: "its checks still run · click the dot for its checks". On a phone, a
+  second tap opens them.
+- **Changed** A red dot still opens the failing check. A grey dot opens nothing.
+
 ## v1.159.1 · 2026-10-12
 
 ### A check GitHub does not require gets no failing-check pass

@@ -3,9 +3,10 @@ when main goes red or green again (bin/mainred/): green, or red since when and w
 (bin/cardread.py) reads it at each check, beside the PRs, and keeps it with the repo's cards as "mainCi":
 
     {"state": green, red, running, none (no check runs) or unknown (never read well), "sha": the commit read (7
-     characters), "failing": [{name, url (its Details page), at}] the earliest to fail first, "running": how many
-     still run, "redSince": when main went red, kept across checks until it settles green, else None, "readAt": when
-     it last read well, "error": what the last read met, else None, and then "failedAt": when its reads began to fail}
+     characters), "commit": its full sha (the dot's link to its checks page), "failing": [{name, url (its Details
+     page), at}] the earliest to fail first, "running": how many still run, "redSince": when main went red, kept across
+     checks until it settles green, else None, "readAt": when it last read well, "error": what the last read met, else
+     None, and then "failedAt": when its reads began to fail}
 
 One read per repo: the check runs on the default branch's newest commit, GitHub's latest of each name. A plain REST
 read, so it goes with the ETag of its last answer (bin/ghreads.py): an unchanged main costs no rate. A read that
@@ -24,7 +25,8 @@ from core import clock  # noqa: E402
 RUNS = ("[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, "
         "started: .started_at, completed: .completed_at}]")
 PER_PAGE = 100                                         # check runs on one commit: no repo has more
-UNREAD = {"state": "unknown", "sha": None, "failing": [], "running": 0, "redSince": None, "readAt": None}
+UNREAD = {"state": "unknown", "sha": None, "commit": None, "failing": [], "running": 0, "redSince": None,
+          "readAt": None}
 
 
 def ask(repo, branch, gh):
@@ -50,8 +52,8 @@ def of(runs, before, now):
                       for state, run in states if state == "red"), key=lambda check: check["at"])
     running = sum(state == "running" for state, _ in states)
     state = "none" if not runs else "red" if failing else "running" if running else "green"
-    sha = str(runs[0].get("sha") or "")[:7] if runs else ""
-    return {"state": state, "sha": sha or None, "failing": failing, "running": running,
+    commit = str(runs[0].get("sha") or "") if runs else ""
+    return {"state": state, "sha": commit[:7] or None, "commit": commit or None, "failing": failing, "running": running,
             "redSince": red_since(state, failing, before), "readAt": now, "error": None}
 
 

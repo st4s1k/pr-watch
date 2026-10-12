@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.166.0 · 2026-10-12
 
 ### My PRs' opened rows show the item in full, its replies and its fix
 - **Changed** A row in the Open part of My PRs now opens to the whole item. You see what is wrong in full, who is on

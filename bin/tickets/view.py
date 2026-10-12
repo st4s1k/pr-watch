@@ -25,8 +25,13 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock  # noqa: E402
 from tickets import family, own, search, who  # noqa: E402
 
-TONES = {"to do": "todo", "in progress": "prog", "in review": "rev"}   # by the status's name; others muted
-HIGH = {"highest", "high"}                             # priorities shown amber
+# a status's tone by Jira's own category, so any team's names work: To Do grey, started blue, Done green (its title
+# muted); none for another; a started one whose name holds a word of NAMED_TONES has that word's tone
+TONES = {search.TODO: "todo", search.PROGRESS: "prog", search.DONE: "done"}
+NAMED_TONES = (("review", "rev"), ("block", "block"))   # In Review purple, Blocked red
+# the priorities as Jira shows them: their arrow and tone (red, amber, the text's; none: muted); others as they are
+PRIORITIES = {"highest": ("⇈", "highest"), "high": ("↑", "high"), "medium": ("=", "medium"), "low": ("↓", ""),
+              "lowest": ("⇊", "")}
 # what happens now (own.py's kinds, then who.py's), in a group's order; the rest after
 ORDER = {"asks": 0, "stopped": 0, "running": 1, "pr": 2, "teammate": 2, "waits": 2}
 # what happens now that says the work began: your PR, session, claim or WORK.md, PR Watch's session on it
@@ -89,14 +94,26 @@ def act_of(row: dict, mine: dict | None, on_it: bool, heads: dict) -> dict | Non
         and not search.story(row) else None
 
 
+def tone(row: dict) -> str:
+    """The status's tone: by its category (TONES), a started one by a word of its name (NAMED_TONES); "" for none."""
+    kind = TONES.get(row.get("category") or "", "")
+    name = row["status"].lower()
+    return next((named for word, named in NAMED_TONES if word in name), kind) if kind == "prog" else kind
+
+
+def priority(name: str) -> dict:
+    """The priority's words and tone (PRIORITIES): "↑ High" amber; another name as it is, muted."""
+    arrow, ptone = PRIORITIES.get(name.strip().lower(), ("", ""))
+    return {"priority": f"{arrow} {name}" if arrow else name, "ptone": ptone}
+
+
 def drawn(row: dict, said: dict | None, act: dict | None, shown: dict | None, menu: list | None) -> dict:
     """A row as the tab draws it: its facts' words, what happens now (said), its button, card and ⋯ menu."""
     parent = row.get("parent")
     hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type"))
                        if part)
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
-            "tone": TONES.get(row["status"].strip().lower(), ""), "points": points(row.get("points")),
-            "priority": row.get("priority") or "", "high": (row.get("priority") or "").strip().lower() in HIGH,
+            "tone": tone(row), "points": points(row.get("points")), **priority(row.get("priority") or ""),
             "now": said, "button": act, "card": shown, "menu": menu or []}
 
 

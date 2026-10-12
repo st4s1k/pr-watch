@@ -271,6 +271,22 @@ class Colours(unittest.TestCase):
                 with self.subTest(pair=f"focus {colour} on {stop}"):
                     self.assertGreaterEqual(contrast(colour, stop), 3)
 
+    def test_my_tickets_status_and_priority_colours_read_on_the_band_in_every_theme(self):
+        """Item "My tickets colours each status by its kind and each priority by Jira's arrow, a dot before the
+        status" (mockups/ticket-colors, C): every colour the tab gives a status, a priority or a Done title is one of
+        the mockup's seven theme tokens, and each passes 4.5 on the band (--panel) in every theme."""
+        with open(os.path.join(REPO, "dashboard", "ui", "mytickets", "mytickets.css")) as source:
+            text = re.sub(r"/\*.*?\*/", "", source.read(), flags=re.S)
+        used = {value.strip() for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text)
+                if re.search(r"\.(tst|tm)\b|\.tkrow\.done", selectors)
+                for value in re.findall(r"(?<![-\w])color:([^;}]+)", body)}
+        tokens = ("--muted", "--blue", "--merged", "--red", "--green", "--amber", "--text")
+        self.assertEqual(used, {f"var({token})" for token in tokens})
+        for name, found in themes().items():
+            for token in tokens:
+                with self.subTest(theme=name, pair=f"{token} on --panel"):
+                    self.assertGreaterEqual(contrast(found[token], found["--panel"]), 4.5)
+
 
 # ---------- the pages in Chrome ----------
 
@@ -412,7 +428,7 @@ class Pages(unittest.TestCase):
         page.js("window.done = []; myTickets.draw(document.querySelector('.tickets-frame'), {answer: {login: true,"
                 " note: '', stale: false, refused: false, count: 1, points: true, flow: {}, groups: [{"
                 " id: 'open', title: '', note: '', fold: false, rows: [{key: 'API-9', title: 'T', url: '#', status: 'To Do', tone: 'todo',"
-                " points: '1 pt', priority: 'Low', high: false, hover: '', now: null, button: null,"
+                " points: '1 pt', priority: '↓ Low', ptone: '', hover: '', now: null, button: null,"
                 " menu: [{label: 'Start in my session', act: 'mine'}]}]}]}, local: true,"
                 " onAct: async (key, act) => { done.push([key, act]); return {ok: true}; },"
                 " onTerm: b => done.push(['term', b.dataset.ticket, b.dataset.mine])}); 0")
@@ -429,6 +445,47 @@ class Pages(unittest.TestCase):
         page.wait("done.length === 2")
         self.assertEqual(page.js("done"), [["API-9", "mine"], ["term", "API-9", "1"]], "the press, then its terminal")
         self.assertFalse(page.js(f"!!document.querySelector(\"{menu} .cbmenu\")"), "the menu closed")
+        self.assertEqual(page.errors(), [])
+
+    def test_my_tickets_colours_each_status_by_its_kind_and_each_priority_by_its_arrow(self):
+        """Item "My tickets colours each status by its kind and each priority by Jira's arrow, a dot before the
+        status" (mockups/ticket-colors, C): a ● before the status, both in its colour: To Do grey, started blue, In
+        Review purple, Blocked red, Done green with its title muted (500); the priority's colour: Highest red, High
+        amber, Medium the text's, Low and Lowest grey. A row of someone else's stays grey. The gallery's tab."""
+        page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
+        rows = [("API-1", "To Do", "todo", "⇈ Highest", "highest", False), ("API-2", "In Progress", "prog", "↑ High",
+                 "high", False), ("API-3", "In Review", "rev", "= Medium", "medium", False),
+                ("API-4", "Blocked", "block", "↓ Low", "", False), ("API-5", "Closed", "done", "⇊ Lowest", "", False),
+                ("API-6", "In Review", "rev", "⇈ Highest", "highest", True)]
+        page.js(f"myTickets.draw(document.querySelector('.tickets-frame'), {{answer: {{login: true, note: '',"
+                " stale: false, refused: false, count: 6, points: true, flow: {}, groups: [{id: 'open', title: '',"
+                f" note: '', fold: false, rows: {json.dumps(rows)}"
+                ".map(([key, status, tone, priority, ptone, theirs]) =>"
+                " ({key, title: 'T', url: '#', status, tone, points: '1 pt', priority, ptone, theirs, hover: '',"
+                " now: null, button: null, menu: []}))}]}}); 0")
+        token = ("(name => { const probe = document.body.appendChild(document.createElement('span'));"
+                 " probe.style.color = `var(${name})`; const found = getComputedStyle(probe).color; probe.remove();"
+                 " return found; })")
+        tokens = page.js("Object.fromEntries(['--muted', '--blue', '--merged', '--red', '--green', '--amber',"
+                         f" '--text', '--title'].map(name => [name, {token}(name)]))")
+        got = page.js("[...document.querySelector('.tickets-frame').querySelectorAll('.tkrow')]"
+                      ".map(r => (([s, p, t]) => [r.dataset.key, s.textContent, getComputedStyle(s).color,"
+                      " getComputedStyle(s, '::before').content, getComputedStyle(s, '::before').color,"
+                      " p.textContent, getComputedStyle(p).color,"
+                      " getComputedStyle(t).color, getComputedStyle(t).fontWeight])"
+                      "([r.querySelector('.tst'), r.querySelector('.tm:not(.num)'), r.querySelector('.otitle')]))")
+        muted, title = tokens["--muted"], tokens["--title"]
+        self.assertEqual(got, [
+            ["API-1", "To Do", muted, '"●"', muted, "⇈ Highest", tokens["--red"], title, "600"],
+            ["API-2", "In Progress", tokens["--blue"], '"●"', tokens["--blue"], "↑ High", tokens["--amber"], title,
+             "600"],
+            ["API-3", "In Review", tokens["--merged"], '"●"', tokens["--merged"], "= Medium", tokens["--text"], title,
+             "600"],
+            ["API-4", "Blocked", tokens["--red"], '"●"', tokens["--red"], "↓ Low", muted, title, "600"],
+            ["API-5", "Closed", tokens["--green"], '"●"', tokens["--green"], "⇊ Lowest", muted, muted, "500"],
+            ["API-6", "In Review", muted, '"●"', muted, "⇈ Highest", muted, muted, "500"]])
+        self.assertEqual(len({tokens[name] for name in ("--muted", "--blue", "--merged", "--red", "--green")}), 5,
+                         "the theme tells the five kinds apart")
         self.assertEqual(page.errors(), [])
 
     def test_a_config_that_does_not_parse_is_said_with_undo_last_save(self):

@@ -2210,6 +2210,13 @@ shipped is in `CHANGELOG.md`.
   read's `family`): it groups only, nothing acts on it. A Done subtask whose story was not read sits under a row made
   from its parent field. The counts count your tickets. Why: the maintainer, 2026-10-12: "tickets must be grouped by
   parent ticket in my tickets", then "Queue it" to this shape.
+- **My tickets colours a status by Jira's kind of status, with a dot before it, and a priority by Jira's arrow.**
+  The status category, not the name, so any team's names work: new grey, started blue (a name with "review" purple,
+  one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the text's
+  colour, "↓ Low" and "⇊ Lowest" grey, another name as it is, grey. Only theme tokens; a row of someone else's stays
+  grey; the phone shows what it did. The status column grew to 110 px and the priority's to 62 px, so "● In
+  Progress" and "● Verified on Dev" fit. Why: the maintainer, 2026-10-13: "add some colors here, some ideas: closed -
+  green like in jira, also priority colors maybe", then "ok" to mockup C (mockups/ticket-colors).
 - **A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.** The skill
   ships and installs like pr-fix (`skills/pr-implement`), neutral: every path from the config and the first prompt,
   never your own skills or folders. It reads the ticket and the reference repos, and picks one watched repo. It plans

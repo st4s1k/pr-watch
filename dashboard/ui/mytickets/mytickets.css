@@ -20,9 +20,9 @@
     padding: 0 var(--pad); }
   .band.tickets > .bandnote button { padding: 2px 12px; font-size: 12.5px; }
   .band.tickets > .flowbox { margin: 6px var(--pad) 8px; }   /* the flow: ui/mineflow/ (.tkflow) */
-  .tkrow { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr) 84px 44px 58px 300px; gap: 12px;
-    align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: 12.5px; }
-  .band.tickets.nopoints .tkrow { grid-template-columns: 74px minmax(0, 1fr) 84px 58px 300px; }
+  .tkrow { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr) 110px 44px 62px 300px;
+    gap: 12px; align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: 12.5px; }
+  .band.tickets.nopoints .tkrow { grid-template-columns: 74px minmax(0, 1fr) 110px 62px 300px; }
   .tkrow + .tkrow::before { content: ""; position: absolute; left: var(--pad); right: var(--pad); top: 0; height: 1px;
     background: var(--line); opacity: .6; }
   .tkrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
@@ -36,11 +36,17 @@
     border-radius: 4px; background: none; color: var(--muted); }   /* the one caret, 14 px in its 18 px (ui/caret/) */
   .tkrow .tcar:hover { background: none; color: var(--text); } .tkrow .tcar:active { transform: none; }
   .tkrow .tcar:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
-  .tkrow.theirs .otitle, .tkrow.theirs .tst, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
+  /* the status by its kind, a dot before it, and the priority by its arrow (bin/tickets/view.py TONES, PRIORITIES):
+     mockups/ticket-colors, C */
   .tst { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tst.prog { color: var(--blue); } .tst.rev { color: var(--green); }
+  .tst:not(:empty)::before { content: "●"; margin-right: 6px; font-size: 10px; vertical-align: 1px; }
+  .tst.prog { color: var(--blue); } .tst.rev { color: var(--merged); } .tst.block { color: var(--red); }
+  .tst.done { color: var(--green); }
+  .tkrow.done .otitle { color: var(--muted); font-weight: 500; }
   .tm { color: var(--muted); white-space: nowrap; } .tm.num { font-variant-numeric: tabular-nums; }
-  .tm.high { color: var(--amber); }
+  .tm.highest { color: var(--red); } .tm.high { color: var(--amber); } .tm.medium { color: var(--text); }
+  .tkrow.theirs .otitle, .tkrow.theirs .tst, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
+  .tkrow.theirs .tm { color: var(--muted); }           /* someone else's: grey whatever its status and priority */
   .tstate { display: flex; align-items: center; gap: 10px; min-width: 0; justify-content: space-between; }
   .tstate .pstate { min-width: 0; }
   .tstate button.small { padding: 2px 12px; font-size: 12.5px; }

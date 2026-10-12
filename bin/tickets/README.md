@@ -151,12 +151,15 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   made from its parent field. The counts count your tickets.
 - In a group: tickets that ask you, then running (both from item 2 on), then with a PR, then the rest in Jira's rank.
   A story goes by the first of it and its subtasks.
-- A row: key, title (its hover: the parent and the type), status (To Do grey, In Progress blue, In Review green,
-  others muted), points, priority (High and Highest amber), and what happens now: who is on it, the first of these
-  (`who.py` `KINDS`, the words in `view.py` `WORDS`). "PR #194 · on My PRs", a link to its card; "Your session is on
-  it"; "You claimed it"; "Your WORK.md for ABC-123"; "PR #201 by Alex", a link to its card; "Branch ABC-123-void on
-  origin". A subtask's story counts too for its claim, its session and its WORK.md ("You claimed ABC-1"); a story's
-  epic is no story. Words are dim with a hover, links bright.
+- A row: key, title (its hover: the parent and the type), status (a dot before it, both coloured by Jira's status
+  category, so any team's names work: To Do grey, started blue, a started name with "review" purple and one with "block"
+  red, Done green with its title muted; `view.py` `TONES`, `NAMED_TONES`), points, priority with Jira's arrow
+  ("⇈ Highest" red, "↑ High" amber, "= Medium" plain, "↓ Low" and "⇊ Lowest" grey, another name as it is, grey;
+  `PRIORITIES`), and what happens now: who is on it, the first of these (`who.py` `KINDS`, the words in `view.py`
+  `WORDS`). "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it";
+  "Your WORK.md for ABC-123"; "PR #201 by Alex", a link to its card; "Branch ABC-123-void on origin". A subtask's story
+  counts too for its claim, its session and its WORK.md ("You claimed ABC-1"); a story's epic is no story. Words are dim
+  with a hover, links bright.
 
 ## Start and Build it
 

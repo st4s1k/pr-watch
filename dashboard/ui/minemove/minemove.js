@@ -129,16 +129,18 @@ const mineMove = (() => {
   const stuck = id => [id, {kind: "stuck", who: "API-12", since: ago(49)}];
   return Object.assign(part("minemove", {draw, frame: "panel minemove-frame", states: {
     "one owner, stuck": card({tell: tell({state: "started"}), owners: Object.fromEntries(["f1", "f2", "f3", "f4"].map(stuck))}),
-    "your move: a check, a session on the rest": card({tell: tell({name: "API-7-api"}),
-      owners: {f2: {kind: "on it", who: "API-7", since: ago(3)}}},
-    {review: {findings: [finding("f1", {mark: "done"}), finding("f2"), finding("f3")]},
-      ci: {state: "red", failing: [{name: "build (ubuntu-latest)", required: true}]}}),
+    "three owners": card({tell: tell({name: "API-7-api"}), owners: {f2: {kind: "on it", who: "API-7", since: ago(3)}}},
+      {review: {findings: [finding("f1", {mark: "done"}), finding("f2"), finding("f3")]},
+        ci: {state: "red", failing: [{name: "build (ubuntu-latest)", required: true}]}}),   // your move: the check; a session on the rest
+    "a review running": card(null, {review: null, current: false, background: {phase: "reviewing", startedAt: ago(4)}}, {kind: "reviewing"}),
+    "clean and approved": card(null, {review: {findings: [finding("f1", {mark: "fixed"}), finding("f2", {mark: "not relevant"})]},
+      reviewDecision: "APPROVED"}, {kind: "clean"}),
+    "conflicts": card(null, {review: {findings: []}, behindMain: {branch: "main", conflicts: true}}, {kind: "behind"}),
     "on it": card({tell: tell(), owners: {f1: {kind: "on it", who: "API-12", since: ago(3)}}}),
     "picked by PR Watch, told": card({tell: tell({claimed: null})}),
     "not delivered": card({tell: tell({told: {at: ago(5), what: "f1", status: "not delivered"}})}),
     "nobody claimed it": card({tell: tell({state: "none", name: null, session: null, told: null, waits: 4})}),
     "others on the ticket": card({tell: tell({also: [{session: "s3", name: "API-7-api"}, {session: "s4", name: "API-7-web"}]})}),
     "Auto-fix started it": card({tell: tell({state: "started", name: "ABC-123 · Auto-fix", ids: ["f1", "f2"], claimed: null})}),
-    "nothing waits": card(null, {review: {findings: []}, reviewDecision: "APPROVED"}, {kind: "clean"}),
   }}), {sessionTone, picks, slot, mount, draw});
 })();

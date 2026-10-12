@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### In Manual the status reads like every mode's: the last check's result and its age
+- **Changed** In Manual the header's status now says the last check's result and its age, as every mode does:
+  "OK · 14 h ago", or "no check yet". It no longer says "Manual · press Check now · last check …". The still hand
+  stays in place of the ring, in the status's colour. The interval button says the mode.
+- **Changed** After a failed check in Manual, the check's age follows its words, for example "Can't reach GitHub ·
+  VPN?" then "3 h ago". When the header is short, the age goes first.
+- **Changed** The menu-bar panel's state in Manual is the age alone, as in every mode: "2 min ago".
+- **Fixed** The header keeps to one row in Manual. The old words put it on two rows.
+
 ## v1.151.2 · 2026-10-10
 
 ### A stuck finding points at the Session line instead of its own menu

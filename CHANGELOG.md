@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.154.0 · 2026-10-12
 
 ### A dot shows main's CI before each repo, and the pulse page is gone
 - **Added** A dot before each repo on the Repos list shows main's own checks. Dim green: they passed. Red with a

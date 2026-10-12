@@ -1433,6 +1433,15 @@ shipped is in `CHANGELOG.md`.
   A long title wraps under itself, never cut with "…"; the mark, name, where and caret stay on its first line. The
   gallery's longer problems grow the page by 2 KB: dashboard_bytes raised to 1054643.
   Why: specs/mycard-owners.md, part 4; the maintainer's "hard to read, a lot of text".
+  Then (2026-10-13, part 5) the opened card reads, top to bottom: its row, whose move (`ui/minemove/`), where it
+  stands (`ui/minestrip/`), then Waits, Branch, Open, Checks, Merge and Review (`ui/mineparts/`); the muted sentence
+  and the Session part are gone. The tour's My PRs chapter gets two stops inside Open: "Who has it." on the first
+  owner's group, "Settled." on the settled line; a card with nothing settled skips that stop. The gallery shows the
+  sentence, the strip and the Open part each in the spec's five states, by the same names: one owner stuck, three
+  owners, a review running, clean and approved, conflicts. The whole card is no gallery component: it needs the
+  page's own state. The strip's Review fact is the count alone when a review has no time, with no stray dot. The
+  page grows by 2 KB: tests/architecture.json's dashboard_bytes raised to 1056915.
+  Why: specs/mycard-owners.md, part 5.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in

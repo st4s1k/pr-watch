@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The tour shows who has each item on your PR's card
+- **Added** The tour's My PRs chapter has two new stops in the Open part of your PR's card. "Who has it." shows
+  the first group of items and its owner. "Settled." shows the line that folds the items already done.
+- **Fixed** The Review stage under a card no longer starts with a stray "·" when the review has no time. It shows
+  the count alone, such as "2 found".
+- **Changed** The component gallery (`/gallery`) shows whose move it is, where the PR stands and the Open part, each
+  in the same five states. These are one session stuck, three owners, a review running, clean and approved, and a
+  conflict.
+- **Changed** The My PRs picture in the docs opens one finding again, so its replies show.
+
 ## v1.166.1 · 2026-10-13
 
 ### My PRs' rows show a short title for each finding

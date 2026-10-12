@@ -2835,6 +2835,10 @@ class Components(unittest.TestCase):
                          [["Review", "done", "17:23 · 2 found"], ["Fix", "run", "1 of 2 · on it 3 min"], ["Push", "wait", "after the fixes"],
                           ["Merge", "wait", "the check, an approval"]], "#194: a session on it, a check failed")
         self.assertEqual(page.js("stages({review: found(2)})[1]"), ["Fix", "you", "0 of 2 · yours"], "nobody on it: yours")
+        self.assertEqual(page.js("(s => [s.name, s.state, s.fact])(mineStrip.stages({repo: 'api', number: 195, current: true,"
+                                 " review: {findings: found(2).findings}, calls: [], ci: {state: 'green'}, thread: null},"
+                                 " Object.assign({}, view, {when: x => x ? '17:23' : ''}))[0])"), ["Review", "done", "2 found"],
+                         "a review with no time (the page's when says nothing): the count alone, no stray dot (part 5)")
         self.assertEqual(page.js("stages({review: found(2), calls: [{id: 'f1'}], thread: owners('sent', ['f2'])})[1]"),
                          ["Fix", "you", "0 of 2 · your call"])
         self.assertEqual(page.js("stages({review: found(2), thread: owners('sent', ['f1'])})[1]"), ["Fix", "run", "0 of 2 · told 17:23"])
@@ -2924,7 +2928,7 @@ class Components(unittest.TestCase):
                 ["momk comment", "c14701", "lena: “Why not reuse the existing window query?”", "UsageQuery.java:88", None]]]],
             "#194: you first, then the session on it, its name the menu as the sentence names nobody; f2's own title, the"
             " check's failing test (part 4)")
-        self.assertEqual(page.js(f"{shown}('a conflict, a check, nobody told'))"), [["mogroup amber", "you", "You", False, None, [
+        self.assertEqual(page.js(f"{shown}('conflicts'))"), [["mogroup amber", "you", "You", False, None, [
             ["momk major", "f1", "majorThe timeout is not passed on.", "Client.java:12", None],
             ["momk check-soft", "check", "lint failed", "not required", None],
             ["momk conflict", "main", "Conflicts with main", "2 files", None]]]], "nobody told: every item yours")
@@ -2963,6 +2967,26 @@ class Components(unittest.TestCase):
         self.assertTrue(page.js(f"(r => r.querySelector('.mowhere').getBoundingClientRect().top >= r.querySelector('.motext')"
                                 f".getBoundingClientRect().bottom - 0.5)({state}('one owner, stuck').querySelector('.morow'))"),
                         "a phone: where goes under the title")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_gallery_shows_each_part_of_an_opened_card_in_the_spec_s_five_states(self):
+        """Item: "My PRs' opened card says whose move it is", part 5 (specs/mycard-owners.md). The sentence, the strip
+        and the Open part each show the spec's five states first, by the same names and in its order: one owner stuck
+        (#195), three owners (#194), a review running, clean and approved, conflicts."""
+        five = ["one owner, stuck", "three owners", "a review running", "clean and approved", "conflicts"]
+        page = self.page("/gallery", "document.querySelectorAll('.gstate').length > 0")
+        states = "(part => [...document.querySelectorAll(`section[data-part=\"${part}\"] .gstate`)].map(f => f.dataset.state))"
+        for part in ("minemove", "minestrip", "mineopen"):
+            with self.subTest(part=part):
+                self.assertEqual(page.js(f"{states}('{part}').slice(0, 5)"), five)
+        state = "((part, name) => document.querySelector(`section[data-part=\"${part}\"] .gstate[data-state=\"${name}\"]`))"
+        self.assertEqual([page.js(f"{state}('minemove', '{name}').querySelector('.mmsay').textContent") for name in five[2:]],
+                         ["The private review runs.", "Approved, nothing open.", "In conflict with main."], "nobody's move: the state's words")
+        rows = f"(name => [...{state}('mineopen', name).querySelectorAll('.mogroup .moitem .moref')].map(e => e.textContent))"
+        self.assertEqual(page.js(f"{rows}('a review running')"), ["c14702"], "while a review runs its findings wait; a comment stays")
+        self.assertEqual(page.js(f"[{rows}('clean and approved'), {state}('mineopen', 'clean and approved')"
+                                 f".querySelector('.mpbody > .mofold > summary').textContent]"),
+                         [[], "2 settled: f1 fixed, f2 not relevant"], "nothing open: the settled line alone")
         self.assertEqual(page.errors(), [])
 
     def test_a_row_s_title_is_the_review_s_else_its_first_sentence_wrapped_never_cut(self):

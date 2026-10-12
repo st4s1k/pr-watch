@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### With no dev session, PR Watch's own session fixes and pushes, part 4: it waits for your work, tells you to pull, and ends
+- **Added** PR Watch's own session no longer starts or pushes while your Local folder has work on the PR's branch
+  that is not on GitHub. That means commits not pushed, or changes not committed. The card asks for your call:
+  "Not fixed by PR Watch: your local branch … has commits not on GitHub". It starts at the next check once you push
+  or put the work away.
+- **Added** After its push, a session of yours that opens on the branch hears once: "PR Watch pushed 4a1b2c3 on
+  feature/…: pull before you work".
+- **Added** PR Watch's own session ends once nothing is left for it, and its window closes when it next pauses. That
+  means no open finding, comment, failing check or fix waiting for its push, and its replies posted. A new finding or
+  comment starts one again.
+- **Added** You can give the PR to a session of yours on the card. PR Watch's own session is then told the PR is no
+  longer its. Its claims and answers are refused, and its window closes.
+- **Fixed** Auto-rebase's look at your Local folder no longer fetches a missing commit from GitHub. A commit PR
+  Watch's clone lacks is not on the branch, so the answer is the same.
+
 ## v1.160.7 · 2026-10-12
 
 ### A stopped review no longer drops your earlier approval

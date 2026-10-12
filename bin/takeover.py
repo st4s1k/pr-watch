@@ -5,15 +5,16 @@ when nobody is on the ticket (as before), when the ticket's session, one of your
 which a session may claim it (bin/claimwait.py), or when it has not answered an item told to it since it has the
 ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's clock, whose reminder it replaces then);
 never while a prompt in its window holds it (bin/promptwait.py): it waits for you.
-A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended is not
-started again by itself. The one it starts has the ticket from its launch (handover()); for every PR of the ticket,
-the failing checks yours was told and the teammates' comments that wait for a word go to it again, and the carry
+A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended by itself
+is not started again by itself. The one it starts has the ticket from its launch (handover()); for every PR of the
+ticket, the failing checks yours was told and the teammates' comments that wait for a word go to it again, and the carry
 holds what goes to your side until it is first seen running (bin/threadcarry.py). Its card line: "PR Watch's own
 session fixes this: no session of yours answered in 10 min".
 
 While a session Auto-fix started has the ticket, another session that claims one of its PRs or answers for one (ack,
 not-mine, a reply, a word on a teammate's comment) is told it is taken (refusal()): one writer on a branch. You can
-still give the ticket to a session of yours on the card (its name's menu).
+still give the ticket to a session of yours on the card (its name's menu): the one Auto-fix started is then told it no
+longer has it, its own claims and answers are refused from then on, and its window closes (bin/devend.py).
 
 Why: the maintainer (2026-10-09), on a PR whose session had ended overnight while a comment waited for the morning:
 "do we need a dev session when we have those turned on", then "go with your pick" (DECISIONS: "Auto-push needs no dev
@@ -48,6 +49,9 @@ QUIET_SAID = "{name}, the person's session, did not answer in 10 min"   # the sa
 GONE = "{name} ended"
 TAKEN = ("{repo} #{pr} is taken: PR Watch's own session fixes it now, because {why}. Leave {branch} to it: change "
          "nothing there and answer nothing for it. The person can give it back to you on its My PRs card.")
+GAVE = ("card", "session")                             # the ticket's record's "claimed": you gave it, or it claimed it
+GIVEN = ("{label} is no longer yours: the person gave it to {name}, a session of theirs, on its My PRs card. Stop "
+         "now: change nothing more on its branches and answer nothing for it. PR Watch closes this window.")
 COMMENTS = "Teammates' comments wait for you ({labels}): pr-watch tells you each one next, with what to do."
 
 
@@ -171,12 +175,8 @@ def handover(config, ticket, row, because, now):
         prwatch.report(SOURCE, "warning", f"{ticket}: {row['name']} did not take the ticket: "
                        f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                        state_dir=config["state_dir"])
-    for key in sorted(myprs.auto_fixes(config)):
-        repo_name, number = thread.pr_of(key)
+    for repo_name, number, _ in prs_of(config, ticket):
         try:
-            review = selfreview.read(config, repo_name, number) if repo_name else None
-            if not review or ticketsession.of_pr(config, repo_name, number, review)["key"] != ticket:
-                continue
             checks = [one for one in thread.owed(thread.of(config["state_dir"], repo_name, number))
                       if thread.is_check(one)]
             if checks:
@@ -189,14 +189,48 @@ def handover(config, ticket, row, because, now):
                            state_dir=config["state_dir"], repo=repo_name)
 
 
+def prs_of(config, ticket):
+    """[(repo, PR, its private review)] of the ticket's PRs with Auto-fix on."""
+    found = []
+    for key in sorted(myprs.auto_fixes(config)):
+        repo_name, number = thread.pr_of(key)
+        review = selfreview.read(config, repo_name, number) if repo_name else None
+        if review and ticketsession.of_pr(config, repo_name, number, review)["key"] == ticket:
+            found.append((repo_name, number, review))
+    return found
+
+
+def fixing(config, repo_name, number):
+    """The record (bin/devstart.py's) of the session Auto-fix started while it has the PR's ticket and runs, else
+    None (a session of yours has it, or nobody)."""
+    import devstart                                       # here: it imports this module
+    if not any(kept.get("state") == "started" for kept in devstart.read(config).values()):
+        return None                                       # none runs: no ticket to look up
+    started = devstart.of_ticket(config, repo_name, number, selfreview.read(config, repo_name, number) or {})
+    own = ticketsession.current(config, repo_name, number) or {}
+    return started if started.get("state") == "started" and mine(own, started) else None
+
+
 def refusal(config, repo_name, number, session):
     """What a session is told when it claims or answers for a PR whose ticket a session Auto-fix started has, and it is
-    not that one: it is taken. None when it may."""
+    not that one: it is taken. The one Auto-fix started, once you gave the ticket to a session of yours on the card,
+    is told it no longer has it (GIVEN). None when it may."""
     import devstart                                       # here: it imports this module
     review = selfreview.read(config, repo_name, number) or {}
     own = ticketsession.current(config, repo_name, number) or {}
     started = devstart.of_ticket(config, repo_name, number, review)
+    if given_back(own, started) and started.get("session") == session:
+        return GIVEN.format(label=started.get("ticket") or f"{repo_name} #{int(number)}",
+                            name=own.get("name") or devtell.UNNAMED)
     if not mine(own, started) or own.get("session") == session:
         return None
     return TAKEN.format(repo=repo_name, pr=int(number), why=started.get("said") or NOBODY,
                         branch=review.get("branch") or "its branch")
+
+
+def given_back(own, started):
+    """True when the session Auto-fix started (`started`: its record in bin/devstart.py) still runs and the ticket's
+    record `own` names a session of yours given it on the card, or one that claimed it since (a claim over a session
+    Auto-fix started is refused before that: refusal())."""
+    return started.get("state") == "started" and own.get("claimed") in GAVE \
+        and bool(own.get("session")) and own.get("session") != started.get("session")

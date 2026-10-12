@@ -7,7 +7,7 @@ that branch (<state_dir>/devgrants/<session>.json, read at each call: guard.grow
 names the folder. That happens once per session and PR: the next messages name the folder given. One that cannot be
 made says why there instead, and is tried again AGAIN later; the message still goes. A session of yours is told as
 before: its folders are yours. The worktree of a PR merged or closed goes with its card (devstart.drop()), and so
-does what was given for it (drop()); what a session was given goes when it ends (devstart.ended()).
+does what was given for it (drop()); what a session was given goes when it ends (devend.ended()).
 
 Kept in <state_dir>/devgrants/<the id the session was launched with>.json: {"<repo>#<PR>": {"folder", "branch"}
 (given), or {"why", "at"} (no worktree could be made)}.

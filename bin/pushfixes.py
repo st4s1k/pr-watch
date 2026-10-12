@@ -7,7 +7,8 @@ bin/threadcarry.py; ready() and hint(), at its prompt: bin/threadhint.py). Its o
 any PR comment: the message names each fix with its few words, and no commit message and no git command. pr-watch never
 commits or pushes; it checks the push (bin/pushseen.py). Your session is not told, and the card says why (it needs your
 call), while your checkout is not on the PR's branch or its change over the head reviewed is not the one the review
-read; once it is clear, the hold goes and your session is told. Once told, the checkout is your session's: nothing holds
+read, or, for PR Watch's own session, while your own checkout has work on the branch not on GitHub (bin/fixhold.py);
+once it is clear, the hold goes and your session is told. Once told, the checkout is your session's: nothing holds
 it any more."""
 import os
 import sys
@@ -98,6 +99,7 @@ def checked(config, repo_name, number, record, now):
         return []
     try:
         check_tree(record)
+        check_your_checkout(config, repo_name, number, record)
     except Held as held:
         hold(config, repo_name, number, record, str(held), now)
         return []
@@ -179,6 +181,16 @@ def in_the_way(folder, head, local):
     names = sorted(name for name in set(found) | set(read) if found.get(name) != read.get(name))
     return Held("changes the review did not read are in " + (", ".join(names) if names else folder)
                 + ": put them away, or let the review read them")
+
+
+def check_your_checkout(config, repo_name, number, record):
+    """While PR Watch's own session has the PR (bin/takeover.py: fixing()), your own checkout with work on the PR's
+    branch not on GitHub holds its push (bin/fixhold.py). Raises Held."""
+    import fixhold                                        # here: only a push PR Watch's own session makes needs it
+    import takeover
+    why = takeover.fixing(config, repo_name, number) and fixhold.problem(config, repo_name, record)
+    if why:
+        raise Held(fixhold.PUSH.format(why=why))
 
 
 def check_tree(record):

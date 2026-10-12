@@ -8,8 +8,9 @@ pr-watch's message says it. Nothing to set: the session's folder gives the repo 
 with "Show waiting PRs when you start Claude" on) and its branch the PR (the head branch its private review read).
 Once per review head per session (the push: once per work the review read; heard.json in the state folder); a
 session on another branch, or in another folder, hears nothing, and so does one that is not the PR's ticket's own
-session (the first to hear becomes it: bin/ticketsession.py). With Enable Auto-fix off, or the PR's own off, nobody
-hears anything (pr-watch tells your sessions nothing by itself).
+session (the first to hear becomes it: bin/ticketsession.py). After PR Watch's own session pushed the PR, any session
+of yours on the branch whose checkout lacks that push first hears to pull it, once (bin/pullnote.py). With Enable
+Auto-fix off, or the PR's own off, nobody hears anything (pr-watch tells your sessions nothing by itself).
 
     threadhint.py <session id> <folder>    prints the findings, or nothing
 """
@@ -33,7 +34,8 @@ from core import files  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
-HEARD = "heard.json"                                   # in the state folder: {"<repo>#<PR> <head>": {session id: when}}
+HEARD = "heard.json"                                   # in the state folder: {"<repo>#<PR> <head>": {session: when}},
+#                                                        and "<repo>#<PR>@pull <sha>" for the note to pull
 FROM = " (from pr-watch's hook)"
 
 
@@ -83,9 +85,18 @@ def line(config, session, folder, now=None):
     found = pr_on_branch(config, repo, branch, fixing) if branch else None
     if not found:
         return ""
-    import pushfixes                                      # here: its import is heavy, and most prompts need none of it
+    import pullnote                                       # here, as pushfixes: most prompts need none of it
     number, review = found
     now, key = now or prwatch.clock(), thread.key_of(repo["name"], number)
+    pull = pullnote.line(config, repo["name"], number, review, session, folder,
+                         lambda sha: first_time(config, f"{key}@pull {sha}", session, now))
+    said = told(config, repo, number, review, session, folder, branch, now, key)
+    return "\n\n".join(one + FROM for one in (pull, said) if one)
+
+
+def told(config, repo, number, review, session, folder, branch, now, key):
+    """line()'s findings, or the word to push, for a session on the PR's branch; "" when it has nothing to hear."""
+    import pushfixes                                      # here: its import is heavy, and most prompts need none of it
     if devtell.told_it(config, repo["name"], number, session):
         return ""                                         # pr-watch's messages reach it: the push's too
     if devtell.stopped_for(devtell.of(config, repo["name"], number), session):
@@ -94,7 +105,7 @@ def line(config, session, folder, now=None):
         return ""                                         # another session is the ticket's own
     if not findingwords.open_findings(settle.work(review, settle.of(config["state_dir"], repo["name"], number))):
         ids = pushfixes.ready(config, repo["name"], number, review, now)   # all settled: the push, once per work read
-        return pushfixes.hint(config, repo["name"], number, review, ids) + FROM if ids and first_time(
+        return pushfixes.hint(config, repo["name"], number, review, ids) if ids and first_time(
             config, f"{key} {review.get('head')} push {review['local']['patch']}", session, now) else ""
     if not first_time(config, f"{key} {review.get('head')}", session, now):
         return ""
@@ -105,7 +116,7 @@ def line(config, session, folder, now=None):
     here = {"session": session, "cwd": folder, "repo": repo["name"], "branch": branch}   # on the PR's branch
     return devtell.first(repo["name"], number, review, branch, True,
                          push=pushfixes.active(config, repo["name"], number),
-                         intro=devintro.lines(config, repo["name"], number, review, here)) + FROM
+                         intro=devintro.lines(config, repo["name"], number, review, here))
 
 
 def main():

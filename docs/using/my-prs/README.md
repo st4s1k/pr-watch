@@ -306,7 +306,17 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   with **Open terminal**. It gets what yours was told and has not answered: findings, failing checks and teammates'
   comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken;
   picking it in the session's name menu on the card gives it back. A session PR Watch started is never taken from, and one that
-  ended is not started again by itself.
+  ended by itself is not started again by itself.
+- **Your own work comes first.** When the repo has a **Local folder** and your branch there has commits not on
+  GitHub, or its checkout has uncommitted changes, PR Watch's own session does not start and does not push. This
+  holds for every PR of the ticket. The card needs your call: *"Not fixed by PR Watch: your local branch … has
+  commits not on GitHub. Its own session starts once that is cleared"*. Push it or put it away, and it starts at the
+  next check. A branch that is only behind, after a force-push, holds nothing.
+- **After its push.** A session of yours that opens on the branch later hears once: *"PR Watch pushed 4a1b2c3 on
+  feature/…: pull before you work"*. PR Watch's own session ends once nothing is left for it: no finding, comment or
+  failing check, no fix waiting for its push, and its replies posted. It closes when it next pauses (10 min at most).
+  Giving the PR to a session of yours on the card ends it too: it is told the PR is no longer its, and its claims
+  and answers are refused. A new finding or comment later starts one again.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,
   once its short pass read it, goes to the session as a message (Auto-fix on); one judged flaky PR Watch runs again

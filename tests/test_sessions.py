@@ -545,6 +545,17 @@ class PassCommands(unittest.TestCase):
         self.assertIn("already approved at this head: nothing more posted", again.stdout)
         self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1)
 
+    def test_a_change_request_puts_back_no_approval_the_lock_dropped(self):
+        """Its findings stand: the approval from before the pass is not posted again (a Comments-only pass's is:
+        ReviewLevels)."""
+        self.approved_earlier()
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("verdict: the findings stand, no approval", ended.stdout)
+        self.assertNotIn("put back", ended.stdout)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"])
+
     def test_a_merged_pr_gets_no_note_and_a_failure_still_releases(self):
         _, kept = self.start()
         self.box.repo("acme/api", lambda data: [pr.update(state="MERGED") for pr in data["prs"] if pr["number"] == 215])
@@ -633,17 +644,17 @@ class PassCommands(unittest.TestCase):
     def flaky(self, match, times, error="gh: Internal Server Error (HTTP 500)"):
         self.box.flaky({"match": match, "times": times, "error": error})
 
-    def approved_earlier(self):
-        """Our approval at HEAD from an earlier pass, before this pass's lock."""
+    def approved_earlier(self, commit=HEAD):
+        """Our approval at `commit` from before this pass's lock (an earlier pass's, or the person's own)."""
         self.box.repo("acme/api", lambda data: data["reviews"].update({"215": [
-            {"id": 21501, "user": {"login": "octo-reviewer"}, "state": "APPROVED", "body": "", "commit_id": HEAD,
+            {"id": 21501, "user": {"login": "octo-reviewer"}, "state": "APPROVED", "body": "", "commit_id": commit,
              "submitted_at": "2026-09-25T09:00:00Z"}]}))
 
-    def note(self):
-        """A triage note for end-pass --note: nothing outstanding at HEAD."""
+    def note(self, text="**Triage — head `2150000`.** Nothing outstanding.\n"):
+        """A triage note for end-pass --note: by default nothing outstanding at HEAD."""
         path = os.path.join(self.box.tmp, "note.md")
         with open(path, "w") as out:
-            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+            out.write(text)
         return path
 
     def records(self):
@@ -846,6 +857,8 @@ class ReviewLevels(unittest.TestCase):
         return [m for m in self.posted() if not (m["method"] == "PUT" and re.fullmatch(r".*/reviews/\d+", m["path"])
                                                  and "**Reviewed**" not in m["fields"].get("body", ""))]
 
+    note, approved_earlier, records = PassCommands.note, PassCommands.approved_earlier, PassCommands.records
+
     def rules(self, **top):
         self.box.edit_config(lambda c: c.update(groups={"dotnet": ["Lena", "mia"]}, **top, rules=[
             {"repo": "acme/api", "group": "dotnet", "review_level": "comments"}]))
@@ -925,6 +938,74 @@ class ReviewLevels(unittest.TestCase):
                          "no change request but the lock")
         self.assertNotIn("ready", json.loads(self.box.state_file("review/api.json"))["215"])
 
+    def test_a_comments_only_pass_puts_back_the_approval_its_lock_dropped_and_the_note_stays_last(self):
+        """Errors record 974fdf82e2be: an approval at the head stood before the pass; its lock came after it, so
+        dismissing the lock left no approval that counted, and the PR asked for a review again. Only what stood is
+        put back (bin/passapproval.py): with no approval before the pass, none goes up (the test above)."""
+        self.approved_earlier()
+        lock_path = self.comments_only_pass()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment", "--note", self.note())
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("your approval at 2150000 put back: dismissing the lock had dropped it", ended.stdout)
+        dismissal, notes = lock_path + "/dismissals", "repos/acme/api/issues/215/comments"
+        # the reviews by their event, the rest by its path: the dismissal carries an event too (DISMISS)
+        sent = [m["fields"].get("event") if m["fields"].get("event") in ("APPROVE", "COMMENT") else m["path"]
+                for m in self.posted()]
+        self.assertEqual([what for what in sent if what in (dismissal, "APPROVE", "COMMENT", notes)],
+                         [dismissal, "APPROVE", "COMMENT", notes], "the lock off, the approval back, the note last")
+        [approval] = [m for m in self.posted() if m["fields"].get("event") == "APPROVE"]
+        self.assertEqual((approval["path"], approval["fields"]["commit_id"]),
+                         ("repos/acme/api/pulls/215/reviews", HEAD), "at the head the pass read")
+        again = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1,
+                         "run again: the approval counts, nothing more posted")
+
+    def test_a_pass_that_ends_with_no_verdict_puts_back_the_approval_too(self):
+        self.approved_earlier()
+        self.comments_only_pass()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "none")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("your approval at 2150000 put back", ended.stdout)
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1)
+
+    def not_put_back(self, match, verdict="comment"):
+        """The Errors record about the approval from before the pass, the gh call matching `match` failing."""
+        self.approved_earlier()
+        self.comments_only_pass()
+        self.box.flaky({"match": match, "times": 99, "error": "gh: Internal Server Error (HTTP 500)"})   # every try
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", verdict)
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        self.assertIn("released api PR 215", ended.stdout, "the end goes on")
+        [record] = [r for r in self.records() if r["message"].startswith("api PR 215: approval ")]
+        return record
+
+    def test_an_approval_not_put_back_asks_the_person_to_approve_again(self):
+        record = self.not_put_back("event=APPROVE")
+        self.assertTrue(record["message"].startswith("api PR 215: approval not put back: "), record)
+        self.assertIn("approve the PR again", record["fixHint"])
+
+    def test_reviews_not_read_ask_no_approval_there_may_have_been_none(self):
+        record = self.not_put_back("pulls/215/reviews?per_page")
+        self.assertTrue(record["message"].startswith("api PR 215: approval from before the pass not checked: the "
+                                                     "reviews were not read"), record)
+        self.assertNotIn("approve", record["fixHint"])
+
+    def test_a_pr_not_read_says_the_approval_was_not_checked(self):
+        record = self.not_put_back("state,headRefOid,author", verdict="none")
+        self.assertEqual(record["message"],
+                         "api PR 215: approval from before the pass not checked: the PR was not read")
+        self.assertNotIn("approve", record["fixHint"])
+
+    def test_a_comments_only_pass_puts_back_no_approval_from_an_older_head(self):
+        """Only an approval of the head the pass read goes back: one of an older commit did not cover this code."""
+        self.approved_earlier("1" * 40)
+        self.comments_only_pass()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertNotIn("put back", ended.stdout)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"], "never an approval")
+
     def test_comments_only_takes_its_lock_off_also_when_a_step_fails(self):
         lock_path = self.comments_only_pass()
         self.box.flaky({"match": "event=COMMENT", "times": 9, "error": "gh: Internal Server Error (HTTP 500)"})
@@ -999,11 +1080,7 @@ class ApprovalAfterUpdate(unittest.TestCase):
     STALE_RED = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE",
                  "description": "main moved: update the branch"}
 
-    def note(self, text="**Triage — head `2150000`.** Nothing outstanding.\n"):
-        path = os.path.join(self.box.tmp, "note.md")
-        with open(path, "w") as out:
-            out.write(text)
-        return path
+    note, approved_earlier = PassCommands.note, PassCommands.approved_earlier
 
     def pr215(self, **fields):
         self.box.repo("acme/api", lambda data: [pr.update(fields) for pr in data["prs"] if pr["number"] == 215])
@@ -1032,6 +1109,29 @@ class ApprovalAfterUpdate(unittest.TestCase):
         self.assertEqual(note, "**Triage — head `2150000`.** Nothing outstanding in the code. Approval after the "
                                "branch is updated (conflicts with main).")
         self.assertEqual((mark["head"], mark["held"]), (HEAD, "conflicts with main"))
+
+    def test_the_approval_the_lock_dropped_goes_back_also_while_the_branch_must_be_updated(self):
+        """Only a new approval waits for the update: the one that stood before the pass is the person's."""
+        self.approved_earlier()
+        self.pr215(mergeable="CONFLICTING")
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", self.note())
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("your approval at 2150000 put back", ended.stdout)
+        self.assertNotIn("not approved", ended.stdout)
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1)
+        self.assertFalse(json.loads(self.box.state_file("review/api.json"))["215"].get("held"), "nothing waits")
+
+    def test_an_approval_not_put_back_still_waits_for_the_update(self):
+        self.approved_earlier()
+        self.pr215(mergeable="CONFLICTING")
+        self.start()
+        self.box.flaky({"match": "event=APPROVE", "times": 99, "error": "gh: Internal Server Error (HTTP 500)"})
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", self.note())
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        self.assertIn("approval not put back", ended.stdout)
+        self.assertIn("not approved: the branch must be updated first (conflicts with main)", ended.stdout)
+        self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["held"], "conflicts with main")
 
     def test_no_approval_while_stale_main_is_red_or_the_pass_found_conflicts(self):
         self.pr215(statusCheckRollup=[self.STALE_RED], mergeable="UNKNOWN")   # GitHub not done: the pass's files

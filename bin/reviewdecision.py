@@ -15,3 +15,13 @@ def by_time(reviews):
 def decisive_of(reviews, login):
     """`login`'s decisive reviews, oldest first: GitHub counts only the last one."""
     return [r for r in by_time(reviews) if r["user"]["login"] == login and r["state"] in DECISIVE]
+
+
+def dropped_by(reviews, login, lock, head):
+    """`login`'s approval at `head` that the review `lock` (its id) took out of the count, or None: the approval was
+    the decisive review just before the lock, and the lock is still the last one (none came after it)."""
+    mine = decisive_of(reviews, login)
+    if len(mine) < 2 or str(mine[-1]["id"]) != str(lock):
+        return None
+    before = mine[-2]
+    return before if before["state"] == "APPROVED" and before.get("commit_id") == head else None

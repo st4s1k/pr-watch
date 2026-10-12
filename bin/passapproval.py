@@ -1,0 +1,79 @@
+"""A pass's approval on GitHub, for bin/watch-prs.py end-pass: whether one may go up, posting it, and putting back
+the approval of ours that the pass's own lock took out of the count.
+
+Why: Errors record 974fdf82e2be (2026-10-12): a Comments-only pass dropped the approval that stood at its head. Its
+lock came after the approval, so dismissing the lock left no approval that counted, and only --verdict approve
+posted one again."""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cardread  # noqa: E402
+import prwatch  # noqa: E402
+import reviewdecision  # noqa: E402
+
+ALREADY = "already approved at this head"
+BACK_HINT = "Your approval from before the review no longer counts: approve the PR again (the link)."
+UNCHECKED = "approval from before the pass not checked"
+READ_HINT = "The review could not tell if your approval from before it still counts: look on the PR (the link)."
+
+
+class NotPutBack(Exception):
+    """Why our approval from before the pass was not put back or not checked, with the Errors panel's hint for it."""
+
+    def __init__(self, why, hint):
+        super().__init__(why)
+        self.hint = hint
+
+
+def problem(repo, number, pr, head):
+    """Why no approval may go up now, or None: its head moved since the pass read it, or ours is already there and
+    counts (end-pass run again; not when the pass's own lock was dismissed after it: bin/reviewdecision.py)."""
+    if pr["headRefOid"] != head:
+        return f"its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}: review the push first"
+    mine = reviewdecision.decisive_of(cardread.reviews_of(repo, number), repo["me"])
+    if mine and mine[-1]["state"] == "APPROVED" and mine[-1].get("commit_id") == head:
+        return ALREADY
+    return None
+
+
+def post(repo, number, pr, head):
+    """Posts our approval at `head`: True; False when its answer was lost but it landed. Raises when it did not."""
+    try:
+        prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "-f", "event=APPROVE", "-f",
+                   f"commit_id={head}", timeout=60)
+        return True
+    except Exception:
+        try:                                          # sent before its answer was lost: it may have landed
+            landed = problem(repo, number, pr, head) == ALREADY
+        except Exception:
+            landed = False
+        if not landed:
+            raise
+        return False
+
+
+def put_back(repo, number, pr, head, lock):
+    """Posts our approval at `head` again when dismissing the pass's lock (its id) took it out of the count: only
+    what stood before the pass, never a new one. Returns what it did, or "" when nothing was dropped (no lock taken
+    off, the PR closed, its head moved, no approval before the lock, one at an older head, or ours came again after
+    the lock). Raises NotPutBack, its words for the Errors panel."""
+    if not lock or pr.get("state") in ("MERGED", "CLOSED"):
+        return ""
+    if pr.get("state") != "OPEN":                     # end-pass could not read the PR
+        raise NotPutBack(f"{UNCHECKED}: the PR was not read", READ_HINT)
+    if pr.get("headRefOid") != head:
+        return ""
+    try:
+        reviews = cardread.reviews_of(repo, number)
+    except Exception as failure:
+        raise NotPutBack(f"{UNCHECKED}: the reviews were not read ({prwatch.one_line(failure, 160)})",
+                         READ_HINT) from failure
+    if not reviewdecision.dropped_by(reviews, repo["me"], lock, head):
+        return ""
+    try:
+        post(repo, number, pr, head)
+    except Exception as failure:
+        raise NotPutBack(f"approval not put back: {prwatch.one_line(failure, 160)}", BACK_HINT) from failure
+    return f"your approval at {head[:7]} put back: dismissing the lock had dropped it"

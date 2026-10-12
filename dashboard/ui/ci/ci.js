@@ -4,7 +4,8 @@
 // failing check is a row of the Open part (ui/mineopen/), opened to one(): "test failed · required · 19:42", the
 // name opening the check's Details on GitHub.
 // The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a
-// calm green or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
+// calm green or grey; a required one nobody has is your move, its row amber "Your move · 1 failing check"
+// (ui/minemove/'s row()). The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
 // yours is yours to fix, whoever broke it: no "the choice is yours"), and Copy as prompt; nothing of it goes to
 // GitHub. Under its line its owner (ui/owner/): PR Watch's re-run when judged flaky,

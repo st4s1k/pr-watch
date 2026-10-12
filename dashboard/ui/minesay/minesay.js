@@ -1,11 +1,12 @@
 // ---------- My PRs: what a PR of yours waits for, and on whom, in words ----------
 // The maintainer (2026-10-08, on #90's card): "invisible spoilers, a lot of information, no structure": the card
 // never said what it waits for or on whom. waits() is the closed row's line under its state words ("waits for
-// API-12"), "" where the state's own fact stays; sentence() is the state's words, then its checks ("Checks
-// green."): the opened card's sentence (ui/minemove/) when nobody's move comes before them. Built from what the
-// status already has: the state (the page's mineState), the session told (pr.thread.tell), what waits for your call
-// (ui/needsyou/), the teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the required ones that
-// run: ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as its items' owner
+// API-12"), "" where the state's own fact stays, when whose move it is does not say it (ui/minemove/'s row(): a
+// session stuck, your calls, a session that did not get the findings or is not on them); sentence() is the state's
+// words, then its checks ("Checks green."): the opened card's sentence when nobody's move comes before them. Built
+// from what the status already has: the state (the page's mineState), the session told (pr.thread.tell), the
+// teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the required ones that run:
+// ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as its items' owner
 // lines say it (short()); open() counts the open items: the review's findings and the teammates' comments;
 // count() says a number with its noun ("2 findings").
 const mineSay = (() => {
@@ -15,17 +16,12 @@ const mineSay = (() => {
     const tail = `-${repo}`;
     return name && repo && name.endsWith(tail) && name.length > tail.length ? name.slice(0, -tail.length) : name || "your session";
   };
-  const UNTOLD = {"not reached": "you to pick another session"};   // its last message did not reach it: Tell again
-  const WHO = {                                         // the session told (bin/devtell.py's state): who the items wait for
-    telling: (t, repo) => tellingUi.untold(t) ? UNTOLD[t.told.status] || "you"
-      : t.told && t.told.status === "held" ? `your approval in ${short(t.name, repo)}` : short(t.name, repo),
-    "no messaging": (t, repo) => short(t.name, repo),
+  const WHO = {                                         // the session told and on the items (bin/devtell.py's state)
+    telling: (t, repo) => short(t.name, repo), "no messaging": (t, repo) => short(t.name, repo),
     started: (t, repo) => t.name ? short(t.name, repo) : "the session Auto-fix started",
     starting: () => "the session Auto-fix starts",
-    none: () => "a session to claim it", ended: () => "you to pick the next session",
-    "not mine": () => "you to pick another session",
   };
-  const who = pr => {                                   // Auto-fix off, telling stopped, a start that failed: you
+  const who = pr => {                                   // nothing told: you; the rest is whose move (ui/minemove/)
     const t = (pr.thread || {}).tell;
     return t && WHO[t.state] ? WHO[t.state](t, pr.repo) : "you";
   };
@@ -60,15 +56,13 @@ const mineSay = (() => {
   };
 
   function sentence(pr, s) {                            // plain text; "" for nothing to say
-    const calls = needsYouUi.count(pr);
-    const first = calls ? `${count(calls, "item")} ${verb(calls, "needs", "need")} your call.` : STATE[s.kind] ? STATE[s.kind](pr, s) : "";
+    const first = STATE[s.kind] ? STATE[s.kind](pr, s) : "";
     const ci = CHECKS[(pr.ci || {}).state];
     return [first, ci && ci(pr)].filter(Boolean).join(" ");
   }
 
   function waits(pr, s, when) {                         // plain text: what the closed row waits for, or ""
-    if (!WAITS[s.kind]) return "";
-    return needsYouUi.count(pr) ? "waits for you" : WAITS[s.kind](pr, when);
+    return WAITS[s.kind] ? WAITS[s.kind](pr, when) : "";
   }
 
   return {sentence, waits, open, short, count};

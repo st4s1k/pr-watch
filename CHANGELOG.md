@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' closed row says whose move it is
+- **Changed** A closed row on My PRs now says whose move it is, as the opened card's first sentence does.
+- **Changed** A required check that fails with nobody on it is your move. The row says "Your move · 1 failing check"
+  in amber, with who is on the rest under it: "API-7 on 2 items".
+  Before, the same row said "2 findings" in red, with "waits for API-7" under it.
+- **Changed** Other moves of yours also say "Your move" on the row, with the reason under it. These are your calls,
+  an approval a session waits for, and a session that did not get the findings.
+- **Changed** A stuck row stays red and counts what was not answered. When the review is the one stuck, it says
+  "waits for the review".
+- **Fixed** A card you folded opens again when its row's word changes. It no longer opens each minute while a
+  finding stays stuck.
+
 ## v1.167.1 · 2026-10-13
 
 ### Settings says the effort Claude Code really runs at

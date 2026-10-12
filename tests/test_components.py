@@ -1257,14 +1257,16 @@ class Components(unittest.TestCase):
     def test_your_prs_card_says_when_its_checks_fail(self):
         """Item: "Your PR's card says when its checks fail". The maintainer, on a card green "Nothing found" while its
         required test check was red: "ci failed, nothing here". A required check red: a red line "test failed ·
-        required · <time>" opening the run, the card red and open, the review's word kept; one GitHub does not
-        require: an amber line without "required", the card amber and folded; green again: no line, the review's
-        green. The panel's row says "test failed" in red unless something more urgent shows there."""
+        required · <time>" opening the run, the card open; with nobody on it, your move: the row amber "Your move · 1
+        failing check", "test failed" under it (specs/mycard-owners-accepted.png, #194); with a session on it, the
+        card red and the review's word kept; one GitHub does not require: an amber line without "required", the card
+        amber and folded; green again: no line, the review's green. The panel's row says "test failed" in red unless
+        something more urgent shows there."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("""window.setMine = (ci, more) => { const one = state.myPrs[0];   // set again before each look
             state.myPrs = [Object.assign({}, one, {ci, behindMain: null, current: true, queued: null, background: null,
-              startsByItself: false, conflict: null, rebase: null, follows: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, thread: null, calls: [],
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
         run = "https://github.com/acme/api/actions/runs/7/job/8"
@@ -1276,9 +1278,14 @@ class Components(unittest.TestCase):
                 " [...c.querySelectorAll('.cifail')].map(l => [l.className, l.textContent, (l.querySelector('a') || {}).href || null])])"
                 "(document.querySelector('.minecard'))")
         at, at2 = page.js("[when('2026-10-06T19:42:00Z'), when('2026-10-06T19:40:00Z')]")
-        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {card}"), ["s-red open", "Nothing found", [
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {card}"), ["s-amber open", "Your move · 1 failing check", [
             ["cifail red", f"test failed · required · {at}", run], ["cifail amber", f"labeler failed · {at2}", None]]],
-            "a line per failing check, required first; the review's word stays, in red")
+            "a line per failing check, required first; nobody on it: your move, as the opened card's sentence says")
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), document.querySelector('.minecard > .top .mwhen').textContent"),
+                         "test failed", "under it, the check that failed")
+        on_it = {"thread": {"tell": None, "owners": {"check:test": {"kind": "on it", "who": "API-12", "since": test["at"]}}}}
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}, {json.dumps(on_it)}), {card}")[:2], ["s-red open", "Nothing found"],
+                         "a session on it: not your move, the review's word stays, in red")
         self.assertEqual(page.js(f"setMine({json.dumps(red)}), document.querySelector('.band.mine > .bandnote').firstChild.textContent"),
                          "1 need you", "never also clean")
         self.assertEqual(page.js(f"setMine({json.dumps(red)}, {{review: null, current: false}}),"
@@ -1292,7 +1299,12 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"setMine({json.dumps({'state': 'green', 'running': 0, 'failing': [], 'redAt': None})}), {card}"),
                          ["s-green", "Nothing found", []], "green again: no line")
         page.js(f"mineFold[{key}] = {{kind: foldKind(mineState(state.myPrs[0])), open: false}}, 0")   # you folded it
-        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {card}")[0], "s-red open", "red again: it opens, it needs you")
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {card}")[0], "s-amber open", "failing again: it opens, it needs you")
+        page.js(f"setMine({json.dumps(red)}, {json.dumps(on_it)}), mineFold[{key}] = {{kind: foldKind(mineState(state.myPrs[0]),"
+                " state.myPrs[0]), open: false}, renderPrs(), 0")   # you folded it while a session had the check
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {card}")[0], "s-amber open",
+                         "the session let go: the row's new word opens it again")
+        page.js(f"delete mineFold[{key}], 0")
         row = ("(d => (d.innerHTML = panelLists().mine.row({pr: state.myPrs[0], s: mineState(state.myPrs[0])}),"
                " (p => [p.className, p.textContent])(d.querySelector('.pn'))))(document.createElement('div'))")
         self.assertEqual(page.js(f"setMine({json.dumps(red)}), {row}"), ["pn red", "test failed"])
@@ -1606,24 +1618,14 @@ class Components(unittest.TestCase):
         green = {"state": "green", "failing": [], "running": 0}
         self.assertEqual(say({"review": two, "thread": tell("telling"), "ci": green}),
                          ["2 open findings wait for API-12. Checks green.", "waits for API-12"], "card-structure.png's row")
-        for state, who in (("none", "a session to claim it"), ("ended", "you to pick the next session"),
-                           ("not mine", "you to pick another session"), ("off", "you"), ("stopped", "you"),
-                           ("starting", "the session Auto-fix starts")):
+        for state, who in (("off", "you"), ("stopped", "you"), ("starting", "the session Auto-fix starts")):   # the rest: whose move says it
             self.assertEqual(say({"review": two, "thread": tell(state)})[1], f"waits for {who}", state)
         repo = page.js("state.myPrs[0].repo")
         named = lambda name, **told: {"tell": dict({"state": "telling", "name": name, "number": 90}, **told)}  # noqa: E731
         self.assertEqual(say({"review": two, "thread": named(f"API-12-{repo}")}), ["2 open findings wait for API-12.",
                          "waits for API-12"], "its short name, as its items' owner lines say it")
         self.assertEqual(say({"review": two, "thread": named(None)})[1], "waits for your session")
-        self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "not reached"})})[1],
-                         "waits for you to pick another session", "its session is gone: nobody has the items")
-        self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "not delivered"})})[1],
-                         "waits for you", "not delivered: Tell again is yours")
-        self.assertEqual(say({"review": two, "thread": named("API-12", told={"at": "x", "status": "held"})})[1],
-                         "waits for your approval in API-12")
         self.assertEqual(say({"review": two})[0], "2 open findings wait for you.", "nothing told: you")
-        self.assertEqual(say({"review": two, "thread": tell("telling"), "calls": [{"id": "f1"}]}),
-                         ["1 item needs your call.", "waits for you"], "your call first, the row too")
         red = {"state": "red", "running": 0, "failing": [{"name": "lint", "required": False}, {"name": "test", "required": True}]}
         self.assertEqual(say({"review": clean, "ci": red, "reviewDecision": "APPROVED"}),
                          ["Nothing open from the review. The check test failed.", "test failed"],
@@ -2814,6 +2816,48 @@ class Components(unittest.TestCase):
                          [["Approved, nothing open.", ""], 0], "nobody's move: the state's words")
         self.assertEqual(page.js("(p => [getComputedStyle(p).fontSize, getComputedStyle(p).lineHeight])(el.querySelector('.mmsay'))"),
                          ["14.5px", "21.025px"], "mockups/mycard-rival, extra.css: .rv-say")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_closed_row_says_whose_move_it_is_as_the_sentence_does(self):
+        """Item: "My PRs' closed row says whose move it is, as the opened card's sentence does" (specs/mycard-owners-
+        accepted.png). #194's row said "2 findings" in red, "waits for API-7" under it, while its sentence said "Your
+        move: the check build failed". The row's word, colour and line now come from the same move: a session stuck
+        red, with the count it has not answered; a move of yours amber, "Your move · 1 failing check", who is on the
+        rest under it, else why; a session on it, and a state with a word of its own, keep the state's (null)."""
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.MOVE)
+        row = ("(r => r && [r.word, r.colour, r.line])(mineMove.row(drawnWith.pr,"
+               " Object.assign({word: '2 findings', colour: 'amber', when: '#74'}, drawnWith.s), drawnWith.view))")
+        stuck = "Object.fromEntries(['f1', 'f2'].map(id => [id, {kind: 'stuck', who: 'API-12', since: new Date(Date.now() - 49 * 60000).toISOString()}]))"
+        page.js(f"moveAs(null, {{thread: {{owners: {stuck}, tell: {{state: 'started', number: 74, ticket: 'ABC-123', name: 'API-12',"
+                f" session: 's1', told: {{at: 'x', status: 'delivered'}}, also: []}}}}}}); 0")
+        self.assertEqual(page.js(row), ["2 findings · stuck 49 min", "red", "waits for API-12"],
+                         "#195: the session stuck, by the name the sentence gives it")
+        page.js("moveAs({}, {thread: {owners: {f1: {kind: 'review stuck', since: new Date(Date.now() - 21 * 60000).toISOString()}},"
+                " tell: {state: 'telling', number: 74, name: 'API-12', session: 's1', also: []}}}); 0")
+        self.assertEqual(page.js(row), ["1 finding · stuck 21 min", "red", "waits for the review"],
+                         "the review stuck: it waits for the review, not for the session")
+        page.js("moveAs({}, {ci: {state: 'red', failing: [{name: 'lint', required: false}, {name: 'build', required: true}]},"
+                " review: {findings: [{id: 'f1'}, {id: 'f2'}, {id: 'f3', mark: 'done'}]}}); 0")
+        self.assertEqual(page.js(row), ["Your move · 1 failing check", "amber", "API-12 on 2 findings"],
+                         "#194: the required check is yours, the session on the rest under it")
+        page.js("moveAs(null, {review: {findings: []}, ci: {state: 'red', failing: [{name: 'build', required: true}]}}, true, {kind: 'clean'}); 0")
+        self.assertEqual(page.js(row), ["Your move · 1 failing check", "amber", "build failed"], "nobody on the rest: the check's name")
+        page.js("moveAs({}, {calls: [{id: 'f1'}]}); 0")
+        self.assertEqual(page.js(row), ["Your move · 1 item", "amber", "API-12 on 1 finding"], "your call; the session on the other one")
+        page.js("moveAs({state: 'not mine', name: '<i>API-12</i>'}); 0")
+        self.assertEqual(page.js(row), ["Your move · 2 findings", "amber", "&lt;i&gt;API-12&lt;/i&gt; says the PR is not its own"],
+                         "a session that says not mine: yours, its name as text")
+        page.js("moveAs({state: 'none', name: null, session: null, told: null}); 0")
+        self.assertEqual(page.js(row), ["Your move · 2 findings", "amber", "pick a session"], "nobody has them: pick a session")
+        page.js("moveAs({also: [], told: {at: 'x', what: 'f1', status: 'held'}}, {}, true, {kind: 'checks', mark: 'chk'}); 0")
+        self.assertEqual(page.js(row), ["Your move · an approval", "amber", "in API-12&#39;s window"], "held at a prompt in its window")
+        self.assertEqual(page.js("mineMove.row(drawnWith.pr, drawnWith.s, drawnWith.view).mark"), "",
+                         "a check that runs gives its still dot way to the amber one of your move")
+        page.js("moveAs({}); 0")
+        self.assertIsNone(page.js(row), "a session on it: the state's own, amber findings and \"waits for API-12\"")
+        page.js("moveAs(null, {review: {findings: []}, ci: {state: 'red', failing: [{name: 'build', required: true}]}}, true, {kind: 'behind'}); 0")
+        self.assertIsNone(page.js(row), "a state with a word of its own keeps it")
         self.assertEqual(page.errors(), [])
 
     def test_the_strip_says_where_a_pr_of_yours_stands(self):

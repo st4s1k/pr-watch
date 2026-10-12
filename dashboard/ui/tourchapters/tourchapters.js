@@ -157,7 +157,7 @@ const TOUR = (() => {
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
       {at: `${openCard} > .top`, or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
-        text: "Its state and what it waits for. Click the row to open or fold it.", example: mine("you have no open PR right now.")},
+        text: "Whose move it is, and what waits. Click the row to open or fold it.", example: mine("you have no open PR right now.")},
       {at: `${openCard} > .mmove`, title: "Whose move.", text: "Who acts next, and the one thing to do. The name switches the session.",
         example: opened},
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Review, Fix, Push, Merge: green is done, a halo is now, hollow is ahead.",

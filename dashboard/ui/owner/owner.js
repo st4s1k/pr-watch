@@ -81,11 +81,12 @@ const ownerUi = (() => {
   const check = (pr, c, view) => (c.rerun ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);
   const STUCK = ["stuck", "review stuck"];
   const stuckIds = pr => (Object.values((pr.thread || {}).owners || {}).find(o => o.acts === "stuck") || {}).ids || [];   // a switch sends them
+  const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (also ui/minemove/)
   function over(pr, s, view) {                          // s: the card's state; an item stuck: red, "2 findings · stuck 22 min"
     const late = Object.values((pr.thread || {}).owners || {}).filter(o => STUCK.includes(o.kind));
     if (!late.length) return s;
     const v = view || PAGE(), longest = Math.max(...late.map(o => minutes(v, o.since)));
-    const word = s.kind === "findings" ? `${s.word.split(" · ")[0]} · stuck ${longest} min` : s.word;
+    const word = s.kind === "findings" ? stuckWord(s.word.split(" · ")[0], longest) : s.word;
     return Object.assign({}, s, {word, colour: "red", needs: true, rank: Math.min(s.rank, 1)});
   }
 
@@ -126,5 +127,5 @@ const ownerUi = (() => {
       name: null, others: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, over, candidates, stuckIds, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, isCheck, bind, over, candidates, stuckIds, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

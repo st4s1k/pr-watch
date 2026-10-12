@@ -30,8 +30,10 @@ row, its name after its switch; every phone keeps the row.
   itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**. The mark: an amber dot needs you, a red
   diamond is yours to fix, a blue dot is reviewing, a still blue dot is a check that runs, a hollow ring waits.
 - A failing check gets its own line in the opened card's **Checks**: *"test failed · required · 19:42"*, its name
-  opening the run on GitHub. Red when GitHub requires the check: the card's mark and word go red (the review's word stays, *"Nothing
-  found"*) and it opens with the ones that need you. Amber when it does not: a green or grey card goes amber. A check
+  opening the run on GitHub. When GitHub requires the check and no session has it, it is your move: the row says
+  **Your move · 1 failing check** in amber, and the card opens with the ones that need you. When a session has it,
+  the card's mark and word go red (the review's word stays, *"Nothing found"*). One GitHub does not require turns a
+  green or grey card amber. A check
   green again leaves at the next check. The Stale main check keeps its own line.
 - A check GitHub requires that still runs, on a card with nothing else open: the row says **Waits for test** (two or
   more: **Waits for 2 checks**) with a still blue dot, *"running since 17:24"* under it, then *"then Merge merges
@@ -46,8 +48,12 @@ row, its name after its switch; every phone keeps the row.
   is on top. A click on the row opens or folds it, and its **›** turns (with the keys: Tab to the row, then
   Enter); it stays so until the card's word changes.
 - Under the row's state words, what it waits for and on whom: *"waits for API-12"* (the session told about it),
-  *"waits for you"* (nothing is told, or it needs your call), *"waits for an approval"*, *"approved"*, or the
+  *"waits for you"* (nothing is told), *"waits for an approval"*, *"approved"*, or the
   required check that failed (*"test failed"*).
+- The row says whose move it is, as the opened card's sentence does. A session stuck: red **4 findings · stuck 49
+  min**, *"waits for API-12"* under it (*"waits for the review"* when the review is stuck). Your move: amber **Your
+  move · 1 failing check** (or your calls, an approval, the open items), with who is on the rest under it (*"API-7 on
+  2 items"*), else why (*"test failed"*, *"pick a session"*).
 - While its private review runs, the step it is at is written large under the row, over one bar of the stages
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.

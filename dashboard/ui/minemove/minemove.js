@@ -15,6 +15,11 @@
 // (ui/autofix/) and how a session claims a PR (ui/telling/) under it (slot()); mount() draws the sentence. The
 // page's esc, openTerminal and mineState; a view gives {when, seconds, span, local}, the page's own unless given
 // (ownerUi.view()). sessionTone() is the session's own state in the sentence's tone, for the strip (ui/minestrip/).
+// row() is the closed row's word, colour and line, as the sentence says them (the maintainer, 2026-10-13: the
+// accepted picture's #194 row "Your move · 1 failing check", "API-7 on 2 items" under it, where it said "2 findings"
+// in red, "waits for API-7"): a session stuck red, "4 findings · stuck 49 min", "waits for API-12"; a move of yours
+// amber, "Your move · " and what is yours, under it who is on the rest, else why. A session on it keeps the state's
+// own (amber findings, "waits for API-12"), and so do the states whose word is their own (reviewing, behind, …).
 const mineMove = (() => {
   const {html, render} = htmPreact;
   const count = mineSay.count;
@@ -33,50 +38,58 @@ const mineMove = (() => {
   const what = list => count(list.length, list.every(([id]) => /^f\d/.test(id)) ? "finding" : "item");
   const longest = (c, list) => Math.max(...list.map(([, o]) => ownerUi.minutes(c.view, o.since)));
   const since = c => (on => on.length ? ` for ${c.view.span(c.view.seconds(on[0][1].since))}` : "")(c.of(["on it"]));
-  const busy = (c, n) => c.t && n > 0 && (tellingUi.onIt(c.t) || c.t.state === "started")   // "API-12 is on the other 2"
-    ? `${c.name} is on the other ${n === 1 ? "one" : n}` : "";
-  const checkYours = c => {                             // a required check fails and no session has it
-    const first = ciUi.first(c.pr), o = first && ((c.pr.thread || {}).owners || {})[ownerUi.checkId(first)];
-    return (c.pr.ci || {}).state === "red" && !!first && (!o || o.kind === "waits");
-  };
+  const onOthers = (c, n) => !!c.t && n > 0 && (tellingUi.onIt(c.t) || c.t.state === "started");   // the session told is on the rest
+  const busy = (c, n) => onOthers(c, n) ? `${c.name} is on the other ${n === 1 ? "one" : n}` : "";   // "API-12 is on the other 2"
+  const busyRow = (c, n) => onOthers(c, n) ? `${c.name} on ${count(n, c.word)}` : "";   // the row's: "API-12 on 2 items"
+  const nobodys = (c, check) => (o => !o || o.kind === "waits")(((c.pr.thread || {}).owners || {})[ownerUi.checkId(check)]);
+  const checkYours = c => (c.pr.ci || {}).state === "red" && !!ciUi.first(c.pr) && nobodys(c, ciUi.first(c.pr));   // a required one, nobody on it
+  const yourChecks = c => ciUi.failing(c.pr).filter(check => check.required && nobodys(c, check)).length;
 
+  // row: {what, line}, the closed row's words (row()); a move of yours says its open items unless it names its own
+  const yourOpen = (c, line) => ({what: c.open ? count(c.open, c.word) : "", line});
   const own = c => c.t.ticket ? [{pick: c.t.ticket}, "'s session"] : [{pick: "this PR's session"}];
-  const untold = c => ({tone: "amber", yours: true, words: [who(c), ` did not get the findings: ${tellingUi.status(c.t)}.`]});   // Tell again: its menu
+  const untold = c => ({tone: "amber", yours: true, words: [who(c), ` did not get the findings: ${tellingUi.status(c.t)}.`],   // Tell again: its menu
+    row: yourOpen(c, `${c.name} did not get the findings`)});
   const SESSION = {                                     // the session told (bin/devtell.py's state), with open items
     telling: c => tellingUi.untold(c.t) ? untold(c)
       : tellingUi.onIt(c.t) ? {tone: "blue", words: [who(c), ` is on ${count(c.open, c.word)}${since(c)}.`]}
       : c.t.told ? {tone: "blue", words: [who(c), ` was told ${count(c.open, c.word)} at ${c.view.when(c.t.told.at)}.`], timed: true}
       : {tone: "blue", words: [who(c), ` gets ${count(c.open, c.word)} next.`]},
     "no messaging": c => ({tone: "blue", words: [who(c), ` gets ${count(c.open, c.word)} at its next prompt on ${c.t.branch}.`]}),
-    "not mine": c => ({tone: "amber", yours: true, words: [who(c), " says this PR is not its own."]}),
-    stopped: c => ({tone: "amber", yours: true, words: ["you stopped telling ", who(c), "."]}),
-    none: c => ({tone: "amber", yours: true, words: [`${count(c.open, c.word)} ${c.open === 1 ? "waits" : "wait"} for `, {pick: "a session"}, "."]}),
+    "not mine": c => ({tone: "amber", yours: true, words: [who(c), " says this PR is not its own."], row: yourOpen(c, `${c.name} says the PR is not its own`)}),
+    stopped: c => ({tone: "amber", yours: true, words: ["you stopped telling ", who(c), "."], row: yourOpen(c, `you stopped telling ${c.name}`)}),
+    none: c => ({tone: "amber", yours: true, words: [`${count(c.open, c.word)} ${c.open === 1 ? "waits" : "wait"} for `, {pick: "a session"}, "."],
+      row: yourOpen(c, "pick a session")}),
     ended: c => ({tone: "amber", yours: true, words: [`${c.t.ended.name} ended: pick `, {pick: "the next session"},
-      ownerUi.candidates(c.t).length ? "." : ` once you open one on ${tellingUi.about(c.t)}.`]}),
+      ownerUi.candidates(c.t).length ? "." : ` once you open one on ${tellingUi.about(c.t)}.`], row: yourOpen(c, `${c.t.ended.name} ended`)}),
     off: c => tellingUi.untold(c.t) ? untold(c)
-      : {tone: "amber", yours: true, words: ["Auto-fix is off, so nothing goes to ", c.t.name ? who(c) : {pick: "a session"}, " by itself."]},
+      : {tone: "amber", yours: true, words: ["Auto-fix is off, so nothing goes to ", c.t.name ? who(c) : {pick: "a session"}, " by itself."],
+        row: yourOpen(c, "Auto-fix is off")},
     starting: c => ({tone: "blue", words: ["Auto-fix is starting ", ...own(c), "."]}),
     started: c => tellingUi.untold(c.t) ? untold(c) : c.t.because
       ? {tone: "blue", words: [{pick: "PR Watch's own session"}, ` fixes this: ${c.t.because}.`], act: TERM}
       : {tone: "blue", words: [...own(c), (c.t.ids || []).length ? ` is fixing ${c.t.ids.join(", ")}.` : " is on it."], act: TERM},
-    "start failed": c => ({tone: "amber", yours: true, words: ["Auto-fix could not start ", ...own(c), `: ${c.t.why}.`]}),
+    "start failed": c => ({tone: "amber", yours: true, words: ["Auto-fix could not start ", ...own(c), `: ${c.t.why}.`],
+      row: yourOpen(c, "Auto-fix could not start the session")}),
   };
 
-  const stuckBy = c => {                                // the session stuck: its name, its menu while one is told
-    const said = late(c, "stuck")[0][1].who;           // as its owner lines say it
-    return c.t ? {pick: c.t.name ? c.name : said} : said;
-  };
+  const stuckName = c => (said => c.t && c.t.name ? c.name : said)(late(c, "stuck")[0][1].who);   // as its owner lines say it
+  const stuckBy = c => c.t ? {pick: stuckName(c)} : stuckName(c);   // the session stuck: its menu while one is told
+  function stuckMove(c, kind, who, by) {                // red: who has not answered what, for how long; the row's "waits for" by
+    const n = what(late(c, kind)), min = longest(c, late(c, kind));
+    return {tone: "red", words: [who, ` has not answered ${n} for ${min} min.`], row: {what: ownerUi.stuckWord(n, min), line: `waits for ${by}`}};
+  }
   const MOVES = [                                       // [holds(c), its sentence(c)]: the first that holds speaks
-    [c => late(c, "stuck").length, c => ({tone: "red", words: [stuckBy(c), ` has not answered ${what(late(c, "stuck"))} for ${
-      longest(c, late(c, "stuck"))} min.`], act: c.t && ownerUi.started(c.t) && TERM})],
-    [c => late(c, "review stuck").length, c => ({tone: "red", words: [`The review has not answered ${what(late(c, "review stuck"))} for ${
-      longest(c, late(c, "review stuck"))} min.`]})],
+    [c => late(c, "stuck").length, c => Object.assign(stuckMove(c, "stuck", stuckBy(c), stuckName(c)), {act: c.t && ownerUi.started(c.t) && TERM})],
+    [c => late(c, "review stuck").length, c => stuckMove(c, "review stuck", "The review", "the review")],
     [c => c.t && (c.of(["approval"]).length || (c.t.told || {}).status === "held"), c => ({tone: "amber", yours: true,
-      words: [who(c), " waits for your approval in its window."], act: ownerUi.started(c.t) && TERM})],   // its call too: this first
+      words: [who(c), " waits for your approval in its window."], act: ownerUi.started(c.t) && TERM,
+      row: {what: "an approval", line: `in ${c.name}'s window`}})],   // its call too: this first
     [c => c.t && c.t.state === "start failed", c => SESSION["start failed"](c)],   // the same
     [c => c.calls, c => ({yours: true, words: [`${count(c.calls, "item")} ${c.calls === 1 ? "needs" : "need"} your call.`],
-      aside: busy(c, c.open - c.calls)})],
-    [checkYours, c => ({yours: true, words: [`the check ${ciUi.first(c.pr).name} failed.`], aside: busy(c, c.open)})],
+      aside: busy(c, c.open - c.calls), row: {what: count(c.calls, "item"), line: busyRow(c, c.open - c.calls)}})],
+    [checkYours, c => ({yours: true, words: [`the check ${ciUi.first(c.pr).name} failed.`], aside: busy(c, c.open),
+      row: {what: count(yourChecks(c), "failing check"), line: busyRow(c, c.open) || `${ciUi.first(c.pr).name} failed`}})],
     [c => c.t && SESSION[c.t.state] && (c.open || STARTS.includes(c.t.state)), c => SESSION[c.t.state](c)],
   ];
   function sessionTone(pr, view = ownerUi.view()) {     // "blue" while the session told is on the open items
@@ -86,6 +99,13 @@ const mineMove = (() => {
   function move(pr, s, view = ownerUi.view()) {        // {tone, yours, words: [text | {pick}], act, aside, timed}
     const c = context(pr, view), found = MOVES.find(([holds]) => holds(c));
     return found ? found[1](c) : {words: [mineSay.sentence(pr, s)]};   // nobody's move: the state's words
+  }
+  const COUNTED = ["findings", "clean", "checks", "unreviewed"];   // the states whose word the move may say; the rest keep theirs
+  function row(pr, s, view = ownerUi.view()) {         // the closed row's state, its line (HTML) as s.line; null: the state's own
+    const said = COUNTED.includes(s.kind) && move(pr, s, view), r = said && said.row;   // a red move or one of yours
+    if (!r) return null;
+    const word = said.yours ? ["Your move", r.what].filter(Boolean).join(" · ") : r.what;
+    return Object.assign({}, s, {word: esc(word), colour: said.yours ? "amber" : "red", mark: "", line: esc(r.line)});
   }
 
   const opened = new Set();                             // the folds of the others you opened: a redraw keeps them open
@@ -142,5 +162,5 @@ const mineMove = (() => {
     "nobody claimed it": card({tell: tell({state: "none", name: null, session: null, told: null, waits: 4})}),
     "others on the ticket": card({tell: tell({also: [{session: "s3", name: "API-7-api"}, {session: "s4", name: "API-7-web"}]})}),
     "Auto-fix started it": card({tell: tell({state: "started", name: "ABC-123 · Auto-fix", ids: ["f1", "f2"], claimed: null})}),
-  }}), {sessionTone, picks, slot, mount, draw});
+  }}), {sessionTone, picks, row, slot, mount, draw});
 })();

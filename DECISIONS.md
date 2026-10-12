@@ -1442,6 +1442,18 @@ shipped is in `CHANGELOG.md`.
   page's own state. The strip's Review fact is the count alone when a review has no time, with no stray dot. The
   page grows by 2 KB: tests/architecture.json's dashboard_bytes raised to 1056915.
   Why: specs/mycard-owners.md, part 5.
+  Then (2026-10-13) the closed row says whose move it is, as the opened card's sentence does (`mineMove.row()`): a
+  session or the review stuck, red, "4 findings · stuck 49 min" with the count the sentence names, "waits for
+  API-12" or "waits for the review" under it; a move of yours amber, "Your move · 1 failing check" (or "1 item" for
+  your calls, "an approval", the open items), who is on the rest under it ("API-7 on 2 items"), else why ("test
+  failed", "pick a session"). A session on it keeps the state's words (amber findings, "waits for API-12"), and so
+  do the states with a word of their own (reviewing, queued, behind, a story's wait). The menu-bar panel keeps the
+  state's words. A card you folded or opened stays so until the row's word changes, not its minutes stuck.
+  `ui/minesay/` loses the lines that whose move now says: your calls, your approval in a session's window, a session
+  that did not get the findings, said not mine or ended, and none told. The page grows by 2 KB: dashboard_bytes
+  raised to 1059398.
+  Why: the review of part 5 found #194's row "2 findings" in red, "waits for API-7", under the sentence "Your move:
+  the check build failed"; the accepted picture shows it amber, "Your move · 1 failing check", "API-7 on 2 items".
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in
@@ -1455,8 +1467,10 @@ shipped is in `CHANGELOG.md`.
   amber when not; a required one that runs names itself (the rule "A required check that still runs names itself
   on your PR's row"); the Stale main check keeps its own line. A required one makes the
   card's edge and word red (the review's word stays, "Nothing found" too) and the card needs you; only others make a
-  green or grey card amber. The panel's row says "test failed" unless a state that needs you, or Reviewing, shows
-  there. Nothing goes to GitHub. The check reads your PRs' checks with the others', in the same query
+  green or grey card amber. Since 2026-10-13 a required one nobody has is your move: the row amber, "Your move · 1
+  failing check" (the My PRs rule above); red stays while a session has it. The panel's row says "test failed"
+  unless a state that needs you, or Reviewing, shows there. Nothing goes to GitHub. The check reads your PRs' checks
+  with the others', in the same query
   (`bin/minechecks.py`), but only when the PR's head, updatedAt or checks as the PR list shows them moved (a check
   that ends or runs again moves neither of the first two; the list carries no "required"); else the card keeps the
   last check's. The page grows by about 3 KB for it (the line and its colours, its gallery states, the tour's words):

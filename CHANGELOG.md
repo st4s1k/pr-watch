@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.161.8 · 2026-10-12
 
 ### Fixed a failing test of what a switch turned off takes off the review queue
 - **Fixed** Nothing changes for you, only a test. `test_a_repo_s_auto_review_off_keeps_review_now_and_automatic_review_off_takes_all`

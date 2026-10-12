@@ -367,7 +367,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - **Review before the push.** Fix in your checkout and push once: when your session says *"fixed locally"* (or its
   Auto-fix had the fix staged), the review reads that work, against the head it reviewed, and answers per finding.
   It reads only the fix your session's reply names: `--folder <path>`, `--diff <file>`, or, for a reply that says
-  fixed with neither, the folder the reply runs in. That folder must be a clone or worktree of the repo on the PR's
+  fixed with neither, the folder the reply runs in. A teammate's comment your session says it fixed names its fix
+  the same way. That folder must be a clone or worktree of the repo on the PR's
   branch; else the reply is refused at once in your session: *"Say where the fix is: --folder <your worktree> or
   --diff <file>"*. It only reads there (`git status`, the commits since that head, `git diff`). Each finding it
   sees fixed is marked **Fixed locally**, each one still there is said open again; a new finding only on a line your

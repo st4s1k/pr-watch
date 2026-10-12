@@ -8,6 +8,7 @@ you, or a hold only you can clear, is a call: on the card, in the menu bar's cou
 maintainer: "auto-push follows dev session convention on pushing", then, on the Post button: "why doesn't it auto
 reply? do we need another toggle?". No sandbox: temporary folders, git clones of our own and a bare repo for GitHub,
 the clock given, GitHub's answer faked."""
+import io
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest import mock
@@ -29,6 +31,7 @@ import cardread  # noqa: E402
 import commentreport  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+import fixplace  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import postreplies  # noqa: E402
@@ -604,6 +607,116 @@ class Comments(Base):
                           if one["to"] == thread.REVIEW and one["text"] != "fixed locally, staged"], [],
                          "nothing for the review to read but f1's fix")
 
+    def worktree(self):
+        """The PR's worktree, your checkout on main: c5's fix staged there."""
+        tree = os.path.join(self.tmp, "api-199")
+        git(self.clone, "checkout", "-q", "main")
+        git(self.clone, "worktree", "add", "-q", tree, BRANCH)
+        with open(os.path.join(tree, "src", "db.py"), "w") as out:
+            out.write(DB.replace("db line 9\n", "with connect() as db:\n"))
+        git(tree, "add", "src")
+        return tree
+
+    def command(self, *args):
+        """The comment command as your session runs it: (its exit code, what it printed)."""
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["commentreport.py", *args]), \
+                mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": ""}), \
+                mock.patch.object(commentreport.prwatch, "load", return_value=self.config), \
+                mock.patch.object(commentreport.caller, "who", return_value=None), \
+                mock.patch.object(commentreport.threadcarry, "spawn"), redirect_stdout(out), \
+                self.assertRaises(SystemExit) as done:
+            commentreport.main()
+        return done.exception.code, out.getvalue()
+
+    def asked(self):
+        """The messages to the review."""
+        return [one for one in thread.of(self.config["state_dir"], "api", 199).get("log") or []
+                if one["to"] == thread.REVIEW]
+
+    def test_a_comment_fixed_in_a_worktree_with_no_finding_reply_is_read_there(self):
+        """Item: "A teammate's comment your session fixed says where the fix is, as a finding's reply does." No reply
+        on a finding names a place: the comment's word does, run in the PR's worktree, and the review reads that."""
+        tree = self.worktree()
+        later = datetime.now(timezone.utc) + timedelta(hours=1)   # after the private review
+        code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closes the connection",
+                                          now=later, here=tree)
+        self.assertEqual(code, 0, said)
+        [asked] = self.asked()
+        self.assertTrue(asked["text"].startswith("fixed locally c5, lena's comment"), asked["text"])
+        self.assertEqual(asked["folder"], os.path.realpath(tree), "the review's message carries where the fix is")
+        with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
+            code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn(f"the local work in {os.path.realpath(tree)} (branch {BRANCH})", text)
+        staged = localreview.git(tree, *localreview.DIFF, self.head, "--")[1]
+        local = self.record()["local"]
+        self.assertEqual((local["folder"], local["patch"], local["lines"]),
+                         (os.path.realpath(tree), localreview.patch_id(tree, staged), {"src/db.py": [[9, 9]]}))
+        self.assertTrue(local["patch"])
+
+    def test_the_command_run_in_the_prs_worktree_names_it(self):
+        tree = self.worktree()
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(os.path.join(tree, "src"))               # a subfolder of the worktree names it
+        self.assertEqual(self.command("api", "199", "c5", "fixed", "closes the connection", "--diff",
+                                      os.path.join(self.tmp, "gone.diff")),
+                         (1, f"the diff does not read: {os.path.join(self.tmp, 'gone.diff')}\n"))
+        code, said = self.command("api", "199", "c5", "fixed", "closes the connection", "--reply", "Closed it.")
+        self.assertEqual(code, 0, said)
+        [asked] = self.asked()
+        self.assertEqual(asked["folder"], os.path.realpath(tree), "the folder the command ran in")
+        os.chdir(self.clone)                               # on main
+        code, said = self.command("api", "199", "c5", "fixed", "closes the connection", "--folder", tree)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(teamcomments.words(self.config["state_dir"])["api#199"]["T5"]["folder"],
+                         os.path.realpath(tree), "--folder names it from elsewhere")
+        code, said = self.command("api", "199", "c5", "fixed", "closes the connection")
+        self.assertEqual((code, said.strip()), (1, f"api #199: nothing sent: {os.path.realpath(self.clone)} is on "
+                                                   f"main, not on the PR's {BRANCH}; its {BRANCH} is at "
+                                                   f"{self.head[:7]}, the head reviewed. {fixplace.WHERE}"))
+
+    def test_a_comment_fixed_with_its_diff_is_read_from_that_diff_and_the_card_gets_no_diff(self):
+        self.write("src/db.py", DB.replace("db line 9\n", "with connect() as db:\n"))
+        staged = localreview.git(self.clone, *localreview.DIFF, self.head, "--")[1]
+        git(self.clone, "checkout", "-q", "--", "src")    # the fix only in the diff sent
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closes the connection",
+                                          now=later, diff=staged, here=self.tmp)
+        self.assertEqual(code, 0, said)
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertEqual(shown["said"]["state"], "fixed")
+        self.assertNotIn("diff", shown["said"], "the diff is the review's, not the card's")
+        [asked] = self.asked()
+        self.assertEqual(asked["diff"], staged.strip("\n"), "the review's message carries the diff")
+        self.assertNotIn("diff", teamcomments.words(self.config["state_dir"])["api#199"]["T5"], "not kept once asked")
+        with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
+            code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        local = self.record()["local"]
+        self.assertEqual((local["folder"], local["patch"]),
+                         (localreview.SENT, localreview.patch_id(self.clone, staged)))
+
+    def test_a_comment_fixed_from_a_folder_on_another_branch_is_refused_and_nothing_is_kept(self):
+        git(self.clone, "checkout", "-q", "main")
+        code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closes the connection",
+                                          here=self.clone)
+        self.assertEqual((code, said), (1, f"api #199: nothing sent: {os.path.realpath(self.clone)} is on main, not on "
+                                           f"the PR's {BRANCH}; its {BRANCH} is at {self.head[:7]}, the head "
+                                           f"reviewed. {fixplace.WHERE}"))
+        code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closes the connection",
+                                          folder=self.tmp)
+        self.assertEqual((code, said), (1, f"api #199: nothing sent: {self.tmp} is not a clone of api. "
+                                           f"{fixplace.WHERE}"))
+        self.assertEqual(commentreport.report(self.config, "api", 199, "c5", "fixed", "closes the connection",
+                                              diff="  \n"), (1, fixplace.EMPTY))
+        self.assertEqual(teamcomments.words(self.config["state_dir"]), {}, "no word kept")
+        self.assertNotIn("log", thread.of(self.config["state_dir"], "api", 199), "nothing reaches the review")
+        code, said = commentreport.report(self.config, "api", 199, "c5", "not changed", "the pool closes it",
+                                          here=self.clone)
+        self.assertEqual(code, 0, "a word that names no fix needs no folder")
+
     def test_the_command_refuses_what_it_does_not_know(self):
         for args, why in ((("c9", "fixed", "x"), "api #199: no teammate's comment c9; its comments: c5"),
                           (("c5", "done", "x"), "say 'fixed', 'your call', 'not changed', not 'done'"),
@@ -618,6 +731,9 @@ class Comments(Base):
         done = run("commentreport.py", "api", "199", "c5", "fixed", "why", "--reply")
         self.assertEqual(done.returncode, 1)
         self.assertIn("commentreport.py <repo> <pr> <c-id>", done.stderr, "--reply with no text: the usage")
+        done = run("commentreport.py", "api", "199", "c5", "fixed", "why", "--folder", self.tmp, "--diff", "-")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("[--folder <path> | --diff <file>|-]", done.stderr, "a fix has one place: the usage")
         done = run("commentreport.py", "api", "199", "c5", "fixed", "why", PR_WATCH_BACKGROUND="1")
         self.assertEqual((done.returncode, done.stderr.strip()), (1, "pr-watch: the word on a teammate's comment is the "
                                                                      "session's on the PR's branch, not the review's"))

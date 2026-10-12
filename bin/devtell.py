@@ -65,9 +65,11 @@ COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
             "asks in this checkout, run the repo's tests and stage what you changed (git add); {ends} Then say what "
             "you did with each comment, one command each: {command} <c-id> fixed|\"your call\"|\"not changed\" "
-            "\"<why, one line>\" [--reply \"<your reply to the teammate>\"]. fixed: changed and staged; your call: "
-            "only your user can decide it (say why); not changed: say why. A --reply shows under the comment on the My "
-            "PRs card, with Post, until a reply of yours is on GitHub. {threads}{post}")
+            "\"<why, one line>\" [--reply \"<your reply to the teammate>\"]. fixed: changed and staged; say where it "
+            "is with --folder <your worktree> or --diff <file> (with neither: the folder the command runs in), the "
+            "only place the review reads; your call: only your user can decide it (say why); not changed: say why. A "
+            "--reply shows under the comment on the My PRs card, with Post, until a reply of yours is on GitHub. "
+            "{threads}{post}")
 # the replies you drafted; True: the PR's Auto-push on, pr-watch says when to post a fix's after your session's push
 POSTS = {False: "",
          True: " Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it fixed."}

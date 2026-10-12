@@ -152,8 +152,8 @@ export type Shares = { runner: number; bugs: number; tools: number; others: numb
 
 // The week hour by hour (usage.py --series): each point's x in % of the week's time from its start (Monday to Monday)
 // and y in % of the week used, the last one now; where the pace line starts (a refill, else 0) and the week's last
-// 12 h, in the same %; each day's name from the start
-export type WeekSeries = { points: [number, number][]; from: number; opens: number; days: string[] }
+// 12 h, in the same %; each day's name from the start; when the week started (ISO), for the Day view's hours
+export type WeekSeries = { points: [number, number][]; from: number; opens: number; days: string[]; start?: string }
 
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
 export type Pause = { by: string; since: string; waiting_for: string[] }

@@ -10,6 +10,7 @@
 // then Sessions and the log, and at the very bottom the tools in one fold.
 // Narrower, one column: the same two lanes (each Watch under its In flight card), then the Tests job, Usage, Released
 // and Waiting. Every line fits its width (cut with …, never wrapped).
+import type { Chart } from '../dayview.ts'
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey, Picks, QueueKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
@@ -38,10 +39,10 @@ import { Watch } from './Watch.tsx'
 export const WIDE = 110
 
 // Which folds are open, each list's first row, the list a click selected, how many items each queue card shows, the
-// notifications kept, Claude Code's own model list (/config's model row), for the runners' model dropdowns, and the
-// version the board just updated to
+// Usage card's chart (the week or the day), the notifications kept, Claude Code's own model list (/config's model row),
+// for the runners' model dropdowns, and the version the board just updated to
 export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
-  models: string[]; updated?: string }
+  chart: Chart; models: string[]; updated?: string }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -54,6 +55,7 @@ export type BoardActions = {
   end: (s: RunnerSession) => void
   scroll: (list: ListKey, dir: -1 | 1) => void
   rows: (list: QueueKey, pick: string) => void   // a queue card's dropdown: how many items it shows
+  chart: (pick: Chart) => void            // the Usage card's dropdown: the week or the day
   suiteLog: (tag: string) => void         // a release's suite log, in its own pane
   setting: (lane: Lane, part: Part, value?: string) => void   // a runner's model or effort picked, workflows switched
 }
@@ -66,6 +68,9 @@ const list = (key: ListKey, { view, on }: Parts) =>
 
 // A queue card's: its list's, and its dropdown's pick
 const queue = (key: QueueKey, p: Parts) => ({ ...list(key, p), pick: p.view.picks[key], onPick: (pick: string) => p.on.rows(key, pick) })
+
+// The Usage card's: its chart's pick
+const usage = ({ view, on }: Parts) => ({ chart: view.chart, onChart: on.chart })
 
 const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.tests_job.tag)
 
@@ -92,7 +97,7 @@ function wideRows(p: Parts) {
   const left = Math.floor(((cols - 1) * 2) / 3)
   const right = cols - 1 - left
   const main = <Stack key="main" width={left}>{MAIN_LANES.flatMap((l) => placed(l, p, left, true))}</Stack>
-  const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} />]
+  const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} {...usage(p)} />]
   return [
     <Beside key="row-top" gap={1}>
       {main}
@@ -112,7 +117,7 @@ function narrowColumn(p: Parts) {
   return [
     ...MAIN_LANES.flatMap((l) => placed(l, p, cols, false)),
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
-    ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
+    ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} {...usage(p)} />]),
     <Released data={d} width={cols} {...list('released', p)} />,
     <Waiting data={d} width={cols} />,
   ]

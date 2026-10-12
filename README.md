@@ -118,9 +118,11 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`, `hooks/terminal.ts`) the bars are block
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
-  `state/.progress-series`; `specs/board-ghostty.md`); every other terminal keeps the box-drawing bars and the one-row
-  week. Links open on ⌘Click (`hooks/links.ts`): a release's version its GitHub
-  page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
+  `state/.progress-series`; `specs/board-ghostty.md`), its "Week ▾" a dropdown (kept across reloads) whose Day draws
+  today hour by hour, from the reset's hour, with the last 3 h's pace dotted up to the pause line and under it when
+  builds pause at that pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`); every other
+  terminal keeps the box-drawing bars and the one-row week. Links open on ⌘Click (`hooks/links.ts`): a release's
+  version its GitHub page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
   message its record's link. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
   not apply (its queue.log line, the last day's) or a new Stuck row. Reads the runners' files itself every 5 s while
@@ -416,4 +418,5 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   the first two share `runner/queuefile.py`'s insert and remove with the runner's apply, and `ship.py --remove` its
   remove (the item from the Bugs, the Queue or Waiting for the maintainer).
 - `usage/usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
-  (`usage/usage-anchor.json`), else from the calibration; `--series` the week hour by hour for the board's chart.
+  (`usage/usage-anchor.json`), else from the calibration; `--series` the week hour by hour for the board's chart,
+  with when the week started (the Day view's hours).

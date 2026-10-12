@@ -6,7 +6,9 @@
 // where builds pause and the gate's box, then when builds go again. A line that does not fit drops its last part;
 // the box always stays. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
 // gate, its box by its label (the maintainer: "I don't like the placement of the on-off button"). In Ghostty the week's
-// bar is a chart with the days under it (WeekChart.tsx)
+// bar is a chart with the days under it (WeekChart.tsx), and the week's name a dropdown: "Week ▾" picks the week or
+// the day that holds now (DayChart.tsx; the maintainer, 2026-10-12)
+import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
 import { aheadOf, behindOf, gateOf, gateParts } from '../gate.ts'
 import { WIDTH } from '../gatebox.tsx'
@@ -14,10 +16,11 @@ import { fitParts, pad, segsWidth, width as textWidth, type Seg, type TextSeg } 
 import { weekTone } from '../usagebar.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
+import { Dropdown, face } from '../ui/Dropdown.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
-import { weekRows } from './WeekChart.tsx'
+import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 
@@ -53,8 +56,18 @@ const head = (u: Week, name: string, n: number, col: number): Seg[] => [grey(pad
 const windowParts = (u: Week, col: number): Seg[][] =>
   [head(u, '5-hour window', u.window, col), u.window_resets && u.window_resets !== 'none open' ? [grey('resets ' + u.window_resets)] : []]
 
-// "Week            44 % · 16 % ahead", the pace in the week's tone
-const weekParts = (u: Week, col: number): Seg[][] => [head(u, 'Week', u.week, col), u.pace ? [{ t: weekPace(u), c: weekTone(u) }] : []]
+// "Week            44 % · 16 % ahead", the pace in the week's tone; `name` in place of the grey "Week"
+const weekParts = (u: Week, col: number, name: Seg[]): Seg[][] =>
+  [name.length ? [...name, { t: percent(u, u.week), b: true }] : head(u, 'Week', u.week, col), u.pace ? [{ t: weekPace(u), c: weekTone(u) }] : []]
+
+// Where the card draws a chart, the week's name is the dropdown that picks it: "Week ▾" (Week, Day), then spaces to
+// the % column; elsewhere none
+function chartName(shown: Chart | null, col: number, onChart?: (pick: Chart) => void): Seg[] {
+  if (!shown) return []
+  const shut = { options: CHARTS, value: shown }
+  const w = textWidth(face(shut))
+  return [{ element: <Dropdown key="u-chart" {...shut} onPick={(v) => onChart?.(chartOf(v))} />, columns: w }, grey(' '.repeat(Math.max(1, col - w)))]
+}
 
 // "┃ calendar 28 % · resets Mon 07:59": the week's reset by its weekday and time, no date ("Mon 12 07:59")
 const calendarParts = (u: Week): Seg[][] => [u.calendar != null ? [{ t: '┃ ', b: true }, grey('calendar ' + u.calendar + ' %')] : [],
@@ -88,7 +101,9 @@ function freeParts(u: Week, w: number): Seg[][] {
 // Calm: not ahead of the calendar, and not within two points of where builds pause
 export const calm = (u: Week) => aheadOf(u) <= 0 && (u.calendar == null || u.week < u.calendar + u.gate_points - 2)
 
-export function Usage({ usage: u, width }: { usage?: Week | null; width: number }) {
+type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void }
+
+export function Usage({ usage: u, width, chart = 'week', onChart }: UsageProps) {
   const iw = inside(width)
   if (!u) {
     return (
@@ -99,6 +114,7 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
     )
   }
   const col = nameWidth(u, iw)
+  const shown = shownChart(u, chart)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
   return (
     <BoardCard key="usage" width={width}>
@@ -107,8 +123,8 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
       <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />
       <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />
       <Gap key="u-gap-win" />
-      <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col), iw)} />
-      {weekRows(u, iw)}
+      <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />
+      {weekRows(u, iw, chart)}
       <Gap key="u-gap-week" />
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}

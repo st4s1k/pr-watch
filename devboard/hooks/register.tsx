@@ -32,7 +32,8 @@ import { registerSuitePane } from './suitepane.tsx'
 import { forgetLaid, laidFor } from './laid.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
-import { board, letGo, look, moveList, openDropdown, PANE, paths, pickRows, select, shown, statusText, SUITE, toggle, view } from './state.ts'
+import { board, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickRows, select, shown, statusText, SUITE, toggle, view }
+  from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -178,6 +179,13 @@ async function dismiss($: EngineInterface, key: string) {
   $.ui.invalidate('ui.render')
 }
 
+// A dropdown's pick, shown at once (listsio.ts keeps it); like any button it lets a selected list go
+function picked($: EngineInterface, pick: () => void) {
+  letGo()
+  pick()
+  $.ui.invalidate('ui.render')
+}
+
 // What the board's buttons do. A button lets a selected list go, but ▲ ▼ select their own list and move it
 function actions($: EngineInterface): BoardActions {
   return {
@@ -207,11 +215,8 @@ function actions($: EngineInterface): BoardActions {
       if (letGo()) $.ui.invalidate('ui.render')
       return openSuiteLog($, tag)
     },
-    rows: (list, pick) => {                  // shown at once; listsio.ts keeps it
-      letGo()
-      pickRows(list, pick)
-      $.ui.invalidate('ui.render')
-    },
+    rows: (list, pick) => picked($, () => pickRows(list, pick)),
+    chart: (pick) => picked($, () => pickChart(pick)),
     scroll: async (list, dir) => {
       select(list, await $.clock.now())
       moveList(list, dir * shown()[list].rows)
@@ -285,7 +290,7 @@ export function register(on: On) {
     const width = cols - 2 * PAD.x
     const laid = laidFor(width, context, () => drawWith(context, () => <Board data={board.data} width={width} problem={board.problem}
       on={actions($)} view={{ folds: view.folds, tops: view.tops, selected: view.selected, picks: view.picks, notes: board.notes,
-        models: look.models, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
+        chart: view.chart, models: look.models, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
     look.moving = laid.moving
     look.pulsing = laid.pulsing
     return drawWith(context, () => <Pane board={laid.board} width={cols} offset={view.paneOffset} list={laid.list}

@@ -76,7 +76,8 @@ Layout:
   under In flight, Bugs under Bugs in flight; each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
-  commits that name a part; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
+  commits that name a part; every list (Queue, Bugs, the tools' Queue, Released, their Done) is drawn by one list
+  card, `hooks/ui/List.tsx`, with the same title line and border; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
   8, 10 or all, 4 at first (the board's own dropdown, as every dropdown on it: a click opens its list over the card,
   nothing moves, a click on an option picks it, a click elsewhere or Escape shuts it, ↑ ↓ and Enter work, near the
   bottom it opens upward: `hooks/ui/Dropdown.tsx`, `hooks/dropdown.ts`, `hooks/dropdownio.ts`); ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
@@ -88,7 +89,7 @@ Layout:
   cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
   stopped, off or paused by you takes none; Resume gives it its turns again):
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
-  left column, never fewer than 3: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
+  left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
   flaky tests, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
@@ -96,9 +97,9 @@ Layout:
   its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
   restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
   work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
-  gone live, newest first, each its time and commit, 4 at a time, scrolling like Released, and "3 done today" in the
+  gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
   fold's head: the tools' main's "work.md: <title> done (<sha>)" commits, `hooks/reader/toolsdone.ts`). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
-  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a queue card has one
+  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
   ends at the card's bottom and what lies below takes its own clicks: hooks/ui/scrolled.ts; a scroll alone keeps the

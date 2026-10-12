@@ -165,6 +165,9 @@ export async function pick(ui: Ui, key: string, value: string) {
 }
 // What a button says as the terminal draws it: "[ Show ]", a plain one (a dropdown's face, "4 ▾") its label alone
 export const face = (b: Node) => (b.props?.plain ? String(b.props?.label) : '[ ' + b.props?.label + ' ]')
+// A list's title line as the terminal lays it: its parts one column apart, the words padded to their room
+export const titleLine = (head: Node) =>
+  inFlow(head).map((k) => (k.type === 'Button' ? face(k) : said(k).padEnd(Number(k.props?.width)))).join(' ')
 export const drawn = async (ui: Ui, key: string) => (await ui.find({ key }))?.text || ''
 export const edge = async (ui: Ui, key: string) => (await ui.find({ key }))?.props.borderColor
 
@@ -188,7 +191,7 @@ const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, t
   end: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, suiteLog: () => {}, setting: () => {} }
 
 export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
-  & { picks?: Partial<Picks>; open?: string; pictures?: boolean }   // `pictures`: drawn in a terminal that draws them (Ghostty)
+  & { picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen'] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null }   // `list`: the open dropdown's, as its face drew it
 
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
@@ -199,7 +202,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     chart: ui.chart || 'week', models: ui.models || [], updated: ui.updated,
   }
-  const dropdowns: Dropdowns = { open: ui.open || null, onOpen: () => {}, list: null }
+  const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null }
   const tree = drawWith({ el: TABLE, terminal: true, pictures: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns }, () =>
     <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)
   return { tree: asNode(tree), moving, list: dropdowns.list }

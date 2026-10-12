@@ -5,10 +5,10 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
 import { drawnRows } from '../hooks/fit.ts'
-import { inFlow, place, type Node } from '../hooks/layout.ts'
-import { FIRST_PICKS, listOf, picksOf, rowsFor } from '../hooks/lists.ts'
+import { place, type Node } from '../hooks/layout.ts'
+import { FILL, FIRST_PICKS, listOf, picksOf, rowsFor } from '../hooks/lists.ts'
 import { BUGS_BUILDING, LONG, RUNNING, TOOLS_HELD } from './fixtures.ts'
-import { board, blocks, click, drawBoard, drawn, edge, face, find, fits, must, opened, pick, said, start, stubs } from './kit.tsx'
+import { board, blocks, click, drawBoard, drawn, edge, face, find, fits, must, opened, pick, start, stubs, titleLine as line } from './kit.tsx'
 
 const items = (n: number, word = 'Item'): QueueItem[] =>
   Array.from({ length: n }, (_, i) => ({ n: i + 1, title: word + ' ' + (i + 1), size: 'S', kind: 'polish', building: false }))
@@ -16,8 +16,6 @@ const TWENTY: BoardData = { ...LONG, queue: { ...LONG.queue!, next: items(20), c
 const toolsWith = (n: number): BoardData => ({ ...RUNNING, tools: { ...TOOLS_HELD, queue: { ...TOOLS_HELD.queue!, next: items(n, 'Tools item'), count: n } } })
 const rowsIn = (tree: Node, list: string) => blocks(must(tree, list + '-rows')).length
 const select = (tree: Node, list: string) => must(tree, 'rows-' + list)
-// A title line as the terminal lays it: its parts one column apart, the words padded to their room
-const line = (head: Node) => inFlow(head).map((k) => (k.type === 'Button' ? face(k) : said(k).padEnd(Number(k.props?.width)))).join(' ')
 
 test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6, 8, 10, all; the tools\' the same, no fit', () => {
   const b = board({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true })
@@ -31,7 +29,7 @@ test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6
     ['4', '6', '8', '10', 'all']])
   expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^QUEUE  3 waiting +4 ▾$/)   // nothing hidden: no ▲ ▼
   for (const cols of [60, 80, 95, 110, 140]) {
-    for (const picks of [{}, { queue: 'all', bugs: '10', tools: '6' }]) fits(board({ ...TWENTY, tools: toolsWith(9).tools }, cols, { tools: true, picks }), cols)
+    for (const picks of [{}, { queue: 'all', bugs: '10', tools: '6', released: 'all', done: '6' }]) fits(board({ ...TWENTY, tools: toolsWith(9).tools }, cols, { tools: true, picks }), cols)
   }
 })
 
@@ -99,10 +97,10 @@ test('a pick is kept in $.state at once, and read back as the board starts again
   const ui = await opened($, 140)
   await pick(ui, 'rows-queue', '8')
   await pick(ui, 'rows-bugs', 'all')
-  expect(kept).toEqual([{ queue: '8', bugs: '4', tools: '4' }, { queue: '8', bugs: 'all', tools: '4' }])
+  expect(kept).toEqual([{ ...FIRST_PICKS, queue: '8' }, { ...FIRST_PICKS, queue: '8', bugs: 'all' }])
   expect(await drawn(ui, 'queue')).toMatch(/ 8 +Item 8 +S · polish$/)
   await start($)                                                                    // a reload's session.start reads back what was kept
-  expect(read.at(-1)).toMatchObject({ value: { value: { queue: '8', bugs: 'all', tools: '4' } } })
+  expect(read.at(-1)).toMatchObject({ value: { value: { queue: '8', bugs: 'all', tools: '4', released: '', done: '4' } } })
   expect(await drawn(ui, 'queue')).toMatch(/ 8 +Item 8 +S · polish$/)
 })
 
@@ -118,8 +116,11 @@ test('a board started afresh (a reload) shows the picks kept in $.state', async 
 test('a pick\'s rows; a kept pick that is no choice of its card goes back to the first', () => {
   expect([rowsFor('4', 20), rowsFor('10', 3), rowsFor('all', 20), rowsFor('all', 0), rowsFor('fit', 20), rowsFor('x', 20)])
     .toEqual([4, 10, 20, 0, 4, 4])
-  expect(picksOf({ queue: '6', bugs: 'fit', tools: 'all' })).toEqual({ queue: '6', bugs: '4', tools: 'all' })
-  expect(picksOf({ queue: '8', tools: 'fit' })).toEqual({ queue: '8', bugs: '4', tools: '4' })    // "fit" kept from before: 4
+  expect([rowsFor(FILL, 40, 7), rowsFor('6', 40, 7), rowsFor('all', 40, 7)]).toEqual([7, 6, 40])   // Released's FILL: the rows it fills
+  expect(picksOf({ queue: '6', bugs: 'fit', tools: 'all' })).toEqual({ ...FIRST_PICKS, queue: '6', tools: 'all' })
+  expect(picksOf({ queue: '8', tools: 'fit' })).toEqual({ ...FIRST_PICKS, queue: '8' })    // "fit" kept from before: 4
+  expect(picksOf({ released: '6', done: 'all' })).toEqual({ ...FIRST_PICKS, released: '6', done: 'all' })
+  expect([FIRST_PICKS.released, picksOf({ released: '3' }).released]).toEqual([FILL, FILL])   // Released's own: it fills its room
   expect([picksOf(null), picksOf('8'), picksOf({ queue: 6 })]).toEqual([FIRST_PICKS, FIRST_PICKS, FIRST_PICKS])
   expect([listOf('queue'), listOf('tools-title'), listOf('bugs-edge'), listOf('released'), listOf('flight'), listOf('bg-main')])
     .toEqual(['queue', 'tools', 'bugs', 'released', null, null])

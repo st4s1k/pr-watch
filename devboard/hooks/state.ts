@@ -6,7 +6,7 @@ import { partOf } from './dropdown.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
-import { clampTop, FIRST_PICKS, lengths, type ListKey, type Picks, type QueueKey, type Rows } from './lists.ts'
+import { clampTop, FIRST_PICKS, lengths, type ListKey, type Picks, type Rows } from './lists.ts'
 import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
@@ -47,7 +47,7 @@ export const look = {
 }
 
 // What the person did with it: folds open, each list's first row, the list a click selected, the dropdown open, how
-// many items each queue card shows and the Usage card's chart (both kept across reloads: listsio.ts), where the pane
+// many items each list card shows and the Usage card's chart (both kept across reloads: listsio.ts), where the pane
 // scrolls
 export const view = {
   folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false, tools: false } as Record<Fold, boolean>,
@@ -125,8 +125,8 @@ export function closes(id: string, byPerson: boolean) {
   return true
 }
 
-// A queue card's dropdown picked how many items it shows
-export function pickRows(list: QueueKey, pick: string) {
+// A list card's dropdown picked how many items it shows
+export function pickRows(list: ListKey, pick: string) {
   view.picks = { ...view.picks, [list]: pick }
 }
 

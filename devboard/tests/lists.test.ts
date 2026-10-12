@@ -70,12 +70,12 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
   const ui = await opened($, 140)
   type Kid = { type: string; props: Record<string, unknown>; children: Kid[] }
   const kids = async (key: string) => (await ui.find({ key }))?.children as unknown as Kid[]
-  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'released', 'waiting', 'sessions', 'head', 'states']) {
+  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'waiting', 'sessions', 'head', 'states']) {
     const over = (await kids('w-' + key))[1]
     expect([key, over?.children[0]?.props.key]).toEqual([key, 'hit-' + key])
     expect(over?.props.position).toBe('absolute')
   }
-  for (const key of ['queue', 'bugs']) {               // a queue's card: one under it, one over its rows, one over its title's words
+  for (const key of ['queue', 'bugs', 'released']) {   // a list's card: one under it, one over its rows, one over its title's words
     expect([(await kids('w-' + key))[0]?.children[0]?.props.key, (await kids(key + '-rows')).at(-1)?.children[0]?.props.key,
       (await kids(key + '-words')).at(-1)?.children[0]?.props.key]).toEqual(['hit-' + key + '-edge', 'hit-' + key, 'hit-' + key + '-title'])
     const head = await kids(key + '-head')

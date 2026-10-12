@@ -15,12 +15,12 @@ import { STAGE_WORDS, TOOLS_LANE, type LaneDef } from '../lanes.ts'
 import { LISTS } from '../lists.ts'
 import { Card, inside } from '../ui/Card.tsx'
 import { BoardLine, Stack } from '../ui/layers.tsx'
-import type { ListProps } from './QueueList.tsx'
+import type { ListProps, PickProps } from '../ui/List.tsx'
 import { ToolsDone } from './ToolsDone.tsx'
 
-// `lane` places a lane `width` wide, as the board places its own (Board.tsx); `done` is their Done's scroll
+// `lane` places a lane `width` wide, as the board places its own (Board.tsx); `done` is their Done's scroll and pick
 type ToolsFoldProps = { data: BoardData; width: number; open: boolean; onFold: () => void; updated?: string
-  lane: (l: LaneDef, width: number) => RenderElement[]; done: Omit<ListProps, 'width'> }
+  lane: (l: LaneDef, width: number) => RenderElement[]; done: Omit<ListProps, 'width'> & PickProps }
 
 export function ToolsFold({ data: d, width, open, onFold, updated, lane, done }: ToolsFoldProps) {
   const f = d.tools?.flight

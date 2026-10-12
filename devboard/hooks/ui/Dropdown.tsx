@@ -10,15 +10,18 @@ import { optionKey, type OpenList, type Option } from '../dropdown.ts'
 import { pad, width as textWidth } from '../text.ts'
 import { drawing } from './context.ts'
 
-type Shut = { label?: string; options: Option[]; value: string }
+// `none`: what it says while its pick is none of its options (Released before a pick: the rows it fills, ui/List.tsx)
+type Shut = { label?: string; options: Option[]; value: string; none?: string }
 type DropdownProps = Shut & { key: string; onPick: (value: string) => void }
 
 const named = (o: Option) => o.label ?? o.value
 
-// What it says shut: "effort: default (xhigh) ▾" (its label, its pick's name, else the first option's); ▴ while open
-export function face({ label, options, value }: Shut, open = false) {
-  const on = options.find((o) => o.value === value) || options[0]
-  return (label ? label + ': ' : '') + (on ? named(on) : '') + (open ? ' ▴' : ' ▾')
+// What it says shut: "effort: default (xhigh) ▾" (its label, its pick's name, else `none`, else the first option's); ▴
+// while open
+export function face({ label, options, value, none }: Shut, open = false) {
+  const on = options.find((o) => o.value === value)
+  const name = on ? named(on) : none ?? (options[0] ? named(options[0]) : '')
+  return (label ? label + ': ' : '') + name + (open ? ' ▴' : ' ▾')
 }
 
 // The list's width: its longest option, a mark before it and a space each side; never narrower than its face
@@ -29,7 +32,8 @@ export function Dropdown(p: DropdownProps) {
   const menus = drawing().dropdowns                    // absent: a part drawn on its own, nothing opens
   const open = menus?.open === p.key
   if (open && menus) menus.list = { id: p.key, options: p.options, value: p.value, width: listWidth(p), onPick: p.onPick }
-  return <Button key={p.key} plain label={face(p, open)} onPress={() => menus?.onOpen(p.key, p.value)} />
+  const ring = p.options.some((o) => o.value === p.value) ? p.value : p.options[0]?.value ?? p.value   // a pick none of them: the first
+  return <Button key={p.key} plain label={face(p, open)} onPress={() => menus?.onOpen(p.key, ring)} />
 }
 
 // The open list: an option a row, the pick marked ✓, each a plain button as wide as the list

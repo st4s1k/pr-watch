@@ -1,4 +1,4 @@
-// The board's dropdown picks, kept in $.state so a reload of the board keeps them: how many items each queue card shows
+// The board's dropdown picks, kept in $.state so a reload of the board keeps them: how many items each list card shows
 // (lists.ts) and the Usage card's chart, the week or the day (dayview.ts). Read as the session starts, written after
 // each pick (its option's press, register.tsx, then this hook)
 import { atom, read, update } from 'claude-code'

@@ -15,10 +15,11 @@ import { fitBefore } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Gap, Line, type Press } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
+import type { ListProps, PickProps } from '../ui/List.tsx'
 import { drawing } from '../ui/context.ts'
 import { NOT_READ } from '../ui/segs.ts'
 import { After, Journey, meta, OwnPause, pauseButton, StageCard, StageLine, Unstuck } from './Flight.tsx'
-import { LaneQueue, type ListProps, type PickProps } from './QueueList.tsx'
+import { LaneQueue } from './QueueList.tsx'
 import { Watch } from './Watch.tsx'
 
 type FlightProps = { lane: LaneDef; data: BoardData; width: number; wide: boolean; watching: boolean; onWatch: () => void; onPause: () => void }

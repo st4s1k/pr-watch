@@ -5,7 +5,7 @@ declare module 'claude-code' {
       told: string[]
       // The notifications the toasts made, kept until dismissed
       notes: { key: string; text: string; at: number }[]
-      // How many items each queue card shows, by list ("4", "6", "8", "10", "all")
+      // How many items each list card shows, by list ("4", "6", "8", "10", "all"; Released's "" fills its room)
       rows: Record<string, string>
       // The Usage card's chart: "week" or "day"
       chart: string

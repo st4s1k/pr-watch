@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.154.2 · 2026-10-12
 
 ### The lock on GitHub opens with one line of words and a row of six steps
 - **Changed** The review's lock on a PR now opens with one line of plain words, such as "Reviewing · step 3 of 6 ·

@@ -54,6 +54,14 @@ test("the triage's task names the runner's folders and asks for one last line", 
   assert.match(task, /End with exactly one last line: READY triage, or FAILED triage · <why>\.\n/)
 })
 
+test("the triage's task looks for a fix that shipped already, and queues one that came back through --back", () => {
+  const task = triagePrompt('/t', '/r', '[]')
+  assert.match(task, /git -C \/r show origin\/main:CHANGELOG\.md: each "### <title>" under its "## vX\.Y\.Z"/)
+  assert.match(task, /its commit \(the one that added its note: git -C \/r log origin\/main --format=%H -1 -S "### <its title>" -- CHANGELOG\.md\)/)
+  assert.match(task, /run \/t\/runner\/errorwatch\.py --back <id> \/t\/sessions\/error-<id>\.item <its vX\.Y\.Z> <its commit> "<its title>"/)
+  assert.match(task, /when it says "not back" \(the record is from before the fix\), nothing is queued: record kind already or known/)
+})
+
 test('a triage that did not finish gives the batch back, with its result line or none', async () => {
   for (const [result, why] of [['FAILED triage · no network', 'FAILED triage · no network'], ['', 'no result line']]) {
     const w = world({ result })

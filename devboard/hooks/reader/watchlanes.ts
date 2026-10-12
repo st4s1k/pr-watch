@@ -2,6 +2,7 @@
 // a rule"): the three runners, the tests job, the errors loop and the health loop, each with its tmux session and its
 // own lines in queue.log, as the dev board splits them (lanes.ts and testsjob.ts). One table for the watchdog
 // (runner/ts/watchdog.ts) and the board (doctors.ts).
+import type { BoardData } from '../model.ts'
 import { NOT_A_LANE } from './hang.ts'
 import { lanes as split, tagged } from './lanes.ts'
 import { parse } from './testsjob.ts'
@@ -32,6 +33,8 @@ export type Lane = {
 export const PAUSE_LANES = ['queue', 'bugs', 'tools'] as const
 export type PauseLane = typeof PAUSE_LANES[number]
 export const pauseFile = (lane: string) => `PAUSED-${lane}`   // in state/: that runner paused by you, since when
+// That runner paused by you: every runner by the top line's Pause (state/PAUSED), or this one by its own
+export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: PauseLane) => d.pause?.by === 'you' || !!d.lane_pauses?.[lane]
 
 export const LANES: Lane[] = [
   { key: 'runner', name: 'the runner', tmux: QUEUE, runner: true, pause: 'queue' },

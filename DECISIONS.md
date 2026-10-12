@@ -2571,3 +2571,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-09, when a rule's author list showed as narrow as its field ("bayv", "Dani"): "how
   about we create a plugin or component whatever for the dropdown ... this way we have more control and don't rely
   on macos", then "makes it a feature, and removes the bug fix".
+
+- **A session is live while its process runs, is the one its file names, and is not on its way out; two of one name
+  show their folder.** Live: kill -0 answers, ps's start matches the file's, and ps's state has no E and does not
+  start with Z, all read in one `ps -o pid=,lstart=,stat=` call. One row per session id, the one updated last. Where
+  two live sessions share a name, every list and line that names them adds the folder's last part ("API-12 ·
+  api-2"); in the same folder, when each opened too ("opened 02:17"). Stored records keep the plain name.
+  Why: on 2026-10-10 cards named one session three times "on this ticket too", from closed IntelliJ tabs whose Claude
+  stayed exiting, never reaped. The maintainer: "how do I know which session to choose? there are duplicates and old
+  session names, why?". The rule was agreed with the ticket board's session that day.

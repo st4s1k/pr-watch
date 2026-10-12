@@ -1,11 +1,13 @@
 """Which Claude Code sessions run on this Mac, from Claude Code's own list: one file per session,
 ~/.claude/sessions/<pid>.json (its name, folder, session id, busy or idle, its tmux pane), which every Claude Code
 session writes (2.1.28x on). A file whose pid is dead, or now another process (its start differs), is a session that
-ended. No such folder (another Claude Code version): sessions() is None and nobody shows a presence.
+ended; so is one whose process is on its way out (ending()). No such folder (another Claude Code version): sessions()
+is None and nobody shows a presence.
 One id may run in two processes (a resumed session, its old window still open): sessions() keeps only the one updated
 last (fresher()), so its name is the one a rename gave it and its socket is where a message goes (newest()). Before,
 the file read last won: an old window still named "API-12" hid the session renamed "API-12-web" in a newer one, and
-nothing reached it (2026-10-08). of_pid(): the session a process runs (bin/caller.py: who runs a command).
+nothing reached it (2026-10-08). of_pid(): the session a process runs (bin/caller.py: who runs a command). Two live
+sessions of one name are told apart (told_apart(), label()): every list and line names each with its folder.
 
 The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. transcript(): the log
 Claude Code keeps of a session; claude_dir(): the folder it keeps them in.
@@ -17,11 +19,11 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.clock import STAMP  # noqa: E402
-from core import commands  # noqa: E402
+from core import clock, commands  # noqa: E402
 
 Session = Dict[str, Any]                               # one row of sessions(): its keys in sessions()' docstring
 FOLDER = os.path.join("~", ".claude", "sessions")
@@ -29,20 +31,42 @@ TMUX_PREFIX = "pr-watch-"                              # every tmux session pr-w
 LOGS: Dict[tuple, str] = {}                            # {(config folder, session id): its log}: found once
 
 
-def started(pids: List[int]) -> Dict[int, str]:
-    """{pid: its start as ps says it ("Sat Oct  3 16:49:30 2026", spaces folded)} in one ps call; {} when ps fails."""
+def processes(pids: List[int]) -> Optional[Dict[int, Tuple[str, str]]]:
+    """{pid: (its start as ps says it ("Sat Oct  3 16:49:30 2026", spaces folded), its state ("Ss", "?Es", "Z"))} of
+    those that run, in one ps call; None when ps fails."""
     if not pids:
         return {}
-    shown = commands.outside(["ps", "-o", "pid=,lstart=", "-p", ",".join(str(pid) for pid in pids)], timeout=5,
+    shown = commands.outside(["ps", "-o", "pid=,lstart=,stat=", "-p", ",".join(str(pid) for pid in pids)], timeout=5,
                              env=dict(os.environ, LC_ALL="C"))
     if shown.returncode not in (0, 1):                 # 1: none of them runs any more
-        return {}
+        return None
     found = {}
     for line in shown.stdout.splitlines():
         words = line.split()
-        if len(words) > 1 and words[0].isdigit():
-            found[int(words[0])] = " ".join(words[1:])
+        if len(words) > 2 and words[0].isdigit():
+            found[int(words[0])] = (" ".join(words[1:-1]), words[-1])
     return found
+
+
+def ending(state: str) -> bool:
+    """True for a process on its way out, by its ps state: exiting (an E in it) or a zombie (it starts with Z). Seen
+    2026-10-10: the Claude Code of a closed IntelliJ terminal tab stays "?Es" for days, its parent never reaps it, its
+    socket refuses; kill -0 still answers, so cards named four such sessions "on this ticket too"."""
+    return "E" in state or state.startswith("Z")
+
+
+def alive(data: Dict[str, Any], shown: Optional[Dict[int, Tuple[str, str]]]) -> bool:
+    """True when a session file's process (one kill -0 found) is that session, live: ps shows it, not on its way out
+    (ending()), and the start the file keeps (procStart) is its start. shown: processes(); None (ps failed): it runs."""
+    if shown is None:
+        return True
+    if data["pid"] not in shown:                       # it ended since
+        return False
+    start, state = shown[data["pid"]]
+    if ending(state):
+        return False
+    kept, now = moment(data.get("procStart")), moment(start)
+    return not kept or bool(now and same_start(kept, now))   # else the pid is another process now
 
 
 def moment(text: object) -> Optional[datetime]:
@@ -105,24 +129,23 @@ def one_each(rows: Iterable[Session]) -> List[Session]:
 
 
 def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
-    """[{pid, session, name, cwd, busy, waiting, tmux, pr_watch, headless, messaging, socket, started, updated, since}]
-    of the sessions that run now, one row per session id (one_each()) (busy: anything but idle; waiting: what it waits
-    on in its window ("permission prompt"), "" when it waits on nothing; tmux: its tmux session's name;
-    pr_watch: one pr-watch started; headless: a `claude -p` run, the queue runner's builds and pr-watch's own
-    messenger; messaging: it takes Claude Code's session messages, at `socket`; started: when its process started,
-    updated: when its file last changed, both ms since 1970; since: when it last went busy or idle), or None with no
-    list on this Mac."""
+    """[{pid, session, name, cwd, busy, waiting, tmux, pr_watch, headless, messaging, socket, started, updated, since,
+    apart}] of the sessions that run now (alive()), one row per session id (one_each()) (busy: anything but idle;
+    waiting: what it waits on in its window ("permission prompt"), "" when it waits on nothing; tmux: its tmux
+    session's name; pr_watch: one pr-watch started; headless: a `claude -p` run, the queue runner's builds and
+    pr-watch's own messenger; messaging: it takes Claude Code's session messages, at `socket`; started: when its
+    process started, updated: when its file last changed, both ms since 1970; since: when it last went busy or idle;
+    apart: what tells it from another of its name, told_apart()), or None with no list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
         entries = sorted(name for name in os.listdir(path) if name.endswith(".json"))
     except OSError:
         return None
     files = [data for data in (read(os.path.join(path, name)) for name in entries) if data and running(data["pid"])]
-    starts = started([data["pid"] for data in files if moment(data.get("procStart"))])
+    shown = processes([data["pid"] for data in files])
     found = []
     for data in files:
-        kept, now = moment(data.get("procStart")), moment(starts.get(data["pid"]))
-        if kept and starts and not (now and same_start(kept, now)):   # the pid is another process now
+        if not alive(data, shown):
             continue
         tmux = str(data.get("tmux") or "").split(":")[0]
         found.append({"pid": data["pid"], "session": data.get("sessionId"), "name": str(data.get("name") or ""),
@@ -132,7 +155,31 @@ def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
                       "messaging": takes_messages(data), "socket": str(data.get("messagingSocketPath") or ""),
                       "started": data.get("startedAt") or 0, "updated": data.get("updatedAt") or 0,
                       "since": since(data.get("statusUpdatedAt") or data.get("updatedAt"))})
-    return one_each(found)
+    return told_apart(one_each(found))
+
+
+def folder_of(row: Session) -> str:
+    """The last part of a session's folder: "api-2" for /work/api-2."""
+    return os.path.basename(row["cwd"].rstrip("/")) or row["cwd"]
+
+
+def told_apart(rows: List[Session]) -> List[Session]:
+    """The rows, each with "apart": what tells it from the other live sessions of its name, "" when no other has it:
+    its folder's last part ("api-2"), and when it opened too where that folder is theirs as well ("api-2 · opened
+    02:17"). The maintainer, 2026-10-10, on a card naming one session three times and a menu offering one name twice:
+    "how do I know which session to choose?"."""
+    for row in rows:
+        twins = [one for one in rows if one is not row and one["name"] == row["name"]]
+        opened = since(row["started"]) if any(folder_of(one) == folder_of(row) for one in twins) else None
+        words = [folder_of(row)] + ([f"opened {clock.when(opened)}"] if opened else [])
+        row["apart"] = " · ".join(words) if twins else ""
+    return rows
+
+
+def label(one: Session, unnamed: str = "an unnamed session") -> str:
+    """A session's name as every list and line says it: its name (`unnamed` when it has none), then what tells it
+    from another live session of that name (told_apart()): "API-12 · api-2"."""
+    return " · ".join(part for part in (str(one.get("name") or unnamed), str(one.get("apart") or "")) if part)
 
 
 def once(found: Optional[List[Session]] = None) -> Callable[[], Optional[List[Session]]]:

@@ -142,8 +142,9 @@ function seeNow(w: WatchWorld) {
   const table = w.table()
   const pid = w.read('.ship.lock/pid').trim()
   const holder = table.find((p) => p.pid === pid)?.command.split('\n')[0]!.slice(0, 160) ?? 'a process that is gone'
+  const note = w.read('.ship.lock/for').trim()       // who and what for (hold.ts): "the bug runner: release v1.154.3"
   return { log, own: laneLines(log), table, held: w.held(), now: new Date(w.seconds() * 1000), pid,
-    lock: pid ? `${pid} · ${holder}` : '', asleep: noteSleep(w) }
+    lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w) }
 }
 
 // A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>)

@@ -33,7 +33,9 @@ Nothing.
 - Old.
 """
 CHANGELOG = "# Changelog\n\n## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n\n- Old.\n"
-RELEASE = '#!/bin/bash\necho "$1" >> "$RELEASED"\neval "$RELEASE_TESTS"\n'   # its tests: that its head is the one cut
+# Its tests: that its head is the one cut; what the ship lock says while it runs, in $RELEASED.for
+RELEASE = ('#!/bin/bash\necho "$1" >> "$RELEASED"\ncat "$TOOLS/state/.ship.lock/for" >> "$RELEASED.for" 2>/dev/null\n'
+           'eval "$RELEASE_TESTS"\n')
 
 # The fake claude: one step of $PLAN a call, done in ../pr-watch-fix ("fixparse": bad.py fixed and amended; "fixdocs":
 # README.md cut to one line and amended; "noop": the commit as it is; "settle": each conflict keeps both sides, the
@@ -158,6 +160,8 @@ class Shipping(ShipHome):
         self.assertRegex(log, SAID + r"  released v1\.3\.0\n")
         self.assertEqual(self.sessions(), [])
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".ship.lock")))
+        with open(self.env["RELEASED"] + ".for") as f:                  # who holds the lock and what for, as it cuts
+            self.assertEqual(f.read(), "the runner: release v1.3.0\n")
 
     def test_a_build_with_a_700_kb_script_parses_and_ships(self):
         sha = self.commit({"big.py": 'x = "some words here"\n' * 32000, "big.sh": 'echo "some words here"\n' * 32000})

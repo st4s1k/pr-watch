@@ -12,12 +12,13 @@ import { exited, fileStamp, python, readText } from './world.mjs'
 
 // claude <args> in <dir>, its stream into live.py <answer> <label> (both children of this node, as the board's Watch
 // finds them: live.py names the session), its stderr added to <answer>.err, its pid in <answer>.pid while it runs (the
-// dev board's Pause and Stop end it by that pid)
+// dev board's Pause and Stop end it by that pid); WHO: who a lock its commands hold names (a doctor's push)
 async function runClaude(f, dir, answer, label, args) {
   const live = spawn('/usr/bin/python3', [join(f.t, 'runner', 'live.py'), answer, label],
     { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
   const err = openSync(answer + '.err', 'a')
-  const claude = spawn('claude', args, { cwd: dir, stdio: ['inherit', live.stdin, err] })
+  const env = { ...process.env, WHO: f.who }
+  const claude = spawn('claude', args, { cwd: dir, stdio: ['inherit', live.stdin, err], env })
   closeSync(err)
   live.stdin.destroy()                              // claude has its own end of the pipe: live.py reads to its end
   claude.once('error', (e) => appendFileSync(answer + '.err', `claude: ${e.message}\n`))

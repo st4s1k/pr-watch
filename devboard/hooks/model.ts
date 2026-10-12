@@ -67,6 +67,9 @@ export type Releasing = { version: string; minutes: number; seconds: number }
 
 export type Stopped = { item?: string; why?: string; said?: string; time?: string }
 export type GatePause = { until?: string; next_look: string }
+// What a runner waits for at the ship lock (reader/lockwait.ts): whose step ("the bug runner's release v1.154.3"), what
+// it does then ("pushes the queue change"), since when ("13:25")
+export type LockWait = { holder: string; then: string; since: string }
 
 export type Runner = {
   running: boolean
@@ -76,6 +79,7 @@ export type Runner = {
   stopping?: boolean
   restarting?: boolean
   unstuck?: string                                 // "unstuck at 02:31 (Check ran 4 h)", for an hour after the watchdog
+  waits?: LockWait | null                          // it waits for the ship lock now
 }
 
 // The bug runner's state: building, shipping, running, waiting, paused, stopping, stopped, off

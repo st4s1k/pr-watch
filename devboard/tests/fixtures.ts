@@ -201,6 +201,12 @@ export const WITH_SHARES: BoardData = { ...OWN_PAUSES, lane_pauses: {}, usage: {
   shares: { runner: 62, bugs: 18, tools: 8, others: 12 }, bugs: { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, units: 1.2 } },
   tools: { ...TOOLS_RUNNER, flight: { ...TOOLS_RUNNER.flight!, units: 0.8, usual: 0.6 } } }
 
+// Both runners wait at the ship lock with nothing in flight (reader/lockwait.ts): the runner for the bug runner's
+// release, the bug runner for the runner's queue change
+export const LOCK = { holder: "the bug runner's release v1.154.3", then: 'pushes the queue change', since: '13:25' }
+export const LOCK_WAITS: BoardData = { ...RUNNING, flight: null, runner: { ...RUNNING.runner, waits: LOCK },
+  bugs: { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, state: 'running', waits: { ...LOCK, holder: "the runner's queue change" } } } }
+
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null }, IN_PARTS,
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
@@ -208,7 +214,7 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...STOPPED, tools: TOOLS_STOPPED }, OWN_PAUSES, TOOLS_PAUSED_IDLE,
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
-  FILLED, WITH_SHARES]
+  FILLED, WITH_SHARES, LOCK_WAITS]
 
 // PR Watch's error records the runner's triage took (progress.py's errors), newest first: one being looked at, a
 // bug it queued being built, a network drop, a bug fixed

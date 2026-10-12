@@ -15,19 +15,21 @@ The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open t
 yours, "PR Watch's own session fixes this: no session of yours answered in 10 min". A start that cannot be made
 (no clone of the repo, AT_ONCE of them running or starting, the branch gone, Claude Code not logged in, the pr-fix
 skill not installed, a session that ends at once) is a call (bin/needsyou.py): an amber "needs your call" with the
-reason, tried again AGAIN later. A start that finds a session of yours on the ticket by then (or Auto-fix off) stops
-quietly. A session that ends later is said once (actions.log); the ticket then asks which session is next, and
-nothing starts again by itself. Its worktree stays while the PR is open (a next start takes it up, staged work and
-all) and goes once the PR is merged or closed.
+reason, tried again AGAIN later. While your own checkout has work not on GitHub on the branch of a PR of the ticket,
+the start is held (bin/fixhold.py): a call that says why, and the next turn after it is cleared starts it. A start
+that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. How a session it started ends
+(its window gone, or its work done: its push seen and its replies posted, or the PR given back to you) is
+bin/devend.py's. Its worktree stays while the PR is open (a next start takes it up, staged work and all) and goes once
+the PR is merged or closed.
 
-- due(): the turn (bin/threadcarry.py's): a PR that wants a session gets a start, claimed once per ticket, in a
-  process of its own (a fetch and a worktree take seconds to minutes); a started session whose window ended is said.
+- due(): the turn (bin/threadcarry.py's): the ends (bin/devend.py), then a PR that wants a session gets a start,
+  claimed once per ticket, in a process of its own (a fetch and a worktree take seconds to minutes).
 - run(): the start (bin/devhands.py: its git, tmux and login steps); card(): the telling line's words;
   call(): the needs-your-call; window(): Open terminal's; drop(): merged or closed.
 
 Kept in <state_dir>/devstarts.json: {ticket: {"pr": "<repo>#<PR>", "ticket", "state": "starting" | "started" |
-"failed" | "ended", "at", "why", "because": why it took the PR from yours, "tmux", "session", "name", "where", "ids":
-what it told, "gone": PR merged/closed}}.
+"failed" | "held" | "ended", "at", "why", "because": why it took the PR from yours, "tmux", "session", "name", "where",
+"ids": what it told, "gone": PR merged/closed, "done": {"why", "at"}: its work done (bin/devend.py)}}.
 
     devstart.py run <repo> <pr> <state folder>
 
@@ -48,6 +50,7 @@ from myprs import api as myprs  # noqa: E402
 import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devtell  # noqa: E402
+import fixhold  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
@@ -61,8 +64,9 @@ SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "devstarts.json"                                # in the state folder
 AT_ONCE = 3                                            # sessions Auto-fix started that run at once
 AGAIN = timedelta(minutes=10)                          # a start that failed is tried again
+CALLS = {"failed": "Auto-fix could not start {label}'s session: {why}",   # call()'s words, by the start's state
+         "held": fixhold.START}
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
-QUICK = timedelta(minutes=2)                           # a session that ends this soon after its start failed
 INTRO = ("pr-watch started this session for {label}: Auto-fix is on for {repo} #{pr} and {why}. "
          "You work in a worktree of {branch} made for you ({where}), never the person's own checkout; they may watch "
          "here (Open terminal on the PR's My PRs card). From now on you are {label}'s dev session: pr-watch tells you "
@@ -107,15 +111,19 @@ def session_name(config, ticket, label):
 
 # ---------- the turn ----------
 
-def claim(config, ticket, pr_key, label, now, need):
+def claim(config, ticket, pr_key, label, now, need, held=None):
     """The ticket's start, claimed once: "claimed" when none of it runs, starts (one STARTING old is over) or ended
     (unless it takes the PR from yours: need["takes"]), its last failure is AGAIN old and fewer than AT_ONCE others run
-    or start; "full" when that many do (the caller keeps it as a failed start: tried again AGAIN later); else None."""
+    or start; "full" when that many do (the caller keeps it as a failed start: tried again AGAIN later); "held" when it
+    would be claimed but your checkout holds a PR of the ticket (`held`: why, bin/fixhold.py), kept as a held start (a
+    call; the next turn looks again), the first time for that why; else None."""
     with files.locked(path(config)):
         data = read(config)
         kept = data.get(ticket) or {}
         if kept.get("state") == "started" or kept.get("state") == "ended" and not need["takes"] or waits(kept, now):
             return None
+        if held:
+            return hold(config, data, ticket, pr_key, label, held, now)
         if sum(one.get("state") == "started" or waits(one, now) and one.get("state") == "starting"
                for other, one in data.items() if other != ticket) >= AT_ONCE:
             return "full"
@@ -123,6 +131,16 @@ def claim(config, ticket, pr_key, label, now, need):
                                                          "at": stamp(now), **({"because": need["why"], "said": need[
                                                              "said"]} if need["takes"] else {})}})
     return "claimed"
+
+
+def hold(config, data, ticket, pr_key, label, why, now):
+    """claim()'s held start, under its lock (data: the records read), written only when its why is new. Returns "held"
+    then (the caller logs it and notifies its call), else None."""
+    if (data.get(ticket) or {}).get("state") == "held" and data[ticket].get("why") == why:
+        return None
+    files.write_json(path(config), {**data, ticket: {"pr": pr_key, "ticket": label, "state": "held",
+                                                     "at": stamp(now), "why": why}})
+    return "held"
 
 
 def waits(kept, now):
@@ -136,8 +154,9 @@ def due(config, now, found, look=None, start=None):
     process of its own (start(repo, pr), else spawn()); a call that no longer stands goes. found(): Claude Code's
     session list (None: no list on this Mac, nothing starts). Returns what to log; a failure is one warning, never the
     turn's."""
+    import devend                                         # here: it imports this module
     try:
-        return ended(config, now) + starts(config, now, found, look, start)
+        return devend.due(config, now, found) + starts(config, now, found, look, start)
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"Auto-fix could not start the dev sessions it owes: "
                        f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
@@ -147,7 +166,7 @@ def due(config, now, found, look=None, start=None):
 
 def starts(config, now, found, look, start):
     """due()'s starts, the PRs whose Auto-fix is on in turn. Returns what to log."""
-    said = []
+    said, holds = [], {}
     for key in sorted(myprs.auto_fixes(config)):
         repo_name, number = thread.pr_of(key)
         listed = found() if repo_name and myprs.auto_fix_on(config, repo_name, number) else None
@@ -165,8 +184,16 @@ def starts(config, now, found, look, start):
             claimwait.clear(config, ticket["key"])
         if need and need["wait"] and not claimwait.ready(config, ticket["key"], now):   # one may claim it first
             continue
-        claimed = claim(config, ticket["key"], key, label, now, need) if need else forgive(config, ticket["key"], key)
-        if claimed == "full":
+        if need and ticket["key"] not in holds:          # your work not on GitHub: once per ticket a turn
+            holds[ticket["key"]] = fixhold.first(config, takeover.prs_of(config, ticket["key"]))
+        held = need and holds[ticket["key"]]
+        claimed = claim(config, ticket["key"], key, label, now, need, held) if need else \
+            forgive(config, ticket["key"], key)
+        if claimed == "held":
+            said.append(f"{repo_name} #{number}: Auto-fix holds {label}'s session: {held}")
+            import needsyou                               # here: it reads this module
+            needsyou.announce(config, repo_name, number)
+        elif claimed == "full":
             failed(config, ticket["key"], key, label, f"{AT_ONCE} sessions Auto-fix started run already: end one, or "
                    f"open one yourself on {label}", now, repo_name, number)
         elif claimed:
@@ -176,47 +203,11 @@ def starts(config, now, found, look, start):
 
 
 def forgive(config, ticket, pr_key):
-    """A failed start of this PR's that no longer stands (a session came, Auto-fix went off, nothing left open)
-    goes: its call with it."""
+    """A failed or held start of this PR's that no longer stands (a session came, Auto-fix went off, nothing left
+    open) goes: its call with it."""
     kept = read(config).get(ticket) or {}
-    if kept.get("state") == "failed" and kept.get("pr") == pr_key:
+    if kept.get("state") in CALLS and kept.get("pr") == pr_key:
         change(config, ticket, None)
-
-
-def ended(config, now):
-    """Each started session whose Claude Code ended or whose window is gone: said once (actions.log). One that ended
-    within QUICK of its start, before the ticket kept any session (bin/ticketsession.py) or before it was first seen
-    holding the ticket (bin/takeover.py), is a failed start, with how it ended: the findings it carried are untold,
-    the ticket keeps no session of it (else the card would ask which is next instead), and its call is notified. Its
-    window, kept for its last screen, closes, and the worktrees it was given after its launch are no longer its
-    (bin/devcheckouts.py); its worktree goes when its PR is gone. Returns what to log."""
-    import background                                     # here: its import is heavy, and the card needs none of it
-    said = []
-    for ticket, kept in read(config).items():
-        if kept.get("state") != "started":
-            continue
-        server = background.server_of(kept["tmux"])
-        how = background.dead(kept["tmux"], server) if server else "its window is gone"
-        if not how:
-            continue
-        background.kill(kept["tmux"])
-        devhands.drop_grants(config, kept["session"])
-        own = ticketsession.read(config).get(ticket) or {}       # no session kept: it was never seen running
-        quick = now < prwatch.parse_stamp(kept["at"]) + QUICK or not own.get("session") or own["session"] == \
-            kept["session"] and own.get("claimed") == ticketsession.STARTED and not own.get("pid")   # never seen
-        if kept.get("gone"):
-            devhands.drop_worktree(config, *thread.pr_of(kept["pr"]))
-            change(config, ticket, None)
-        elif quick:
-            untell(config, *thread.pr_of(kept["pr"]), kept["session"], kept.get("ids") or [])
-            if own.get("session") == kept["session"]:
-                ticketsession.change(config, ticket, None)
-            failed(config, ticket, kept["pr"], kept["ticket"], f"its session ended at once ({how})", now,
-                   *thread.pr_of(kept["pr"]))
-        else:
-            change(config, ticket, dict(kept, state="ended", at=stamp(now), why=how))
-        said.append(f"{kept['pr']}: the session Auto-fix started for {kept['ticket']} ended ({how})")
-    return said
 
 
 def spawn(config, repo_name, number):
@@ -349,13 +340,13 @@ def card(config, repo_name, number, review, tell, ids):
 
 
 def call(config, repo_name, number):
-    """[{"key", "id", "text"}]: the call of a start that failed for this PR, while its Auto-fix is on."""
+    """[{"key", "id", "text"}]: the call of a start that failed or is held for this PR, while its Auto-fix is on."""
     if not myprs.auto_fix_on(config, repo_name, number):
         return []
     key = thread.key_of(repo_name, number)
-    return [{"key": f"start:{ticket}:{kept.get('why')}", "id": "",
-             "text": f"Auto-fix could not start {kept.get('ticket')}'s session: {kept.get('why')}"}
-            for ticket, kept in read(config).items() if kept.get("pr") == key and kept.get("state") == "failed"]
+    return [{"key": f"start:{ticket}:{kept.get('why')}", "id": "", "text": CALLS[kept["state"]].format(
+        label=kept.get("ticket"), why=kept.get("why"))}
+            for ticket, kept in read(config).items() if kept.get("pr") == key and kept.get("state") in CALLS]
 
 
 def window(config, repo_name, number):
@@ -372,7 +363,7 @@ def window(config, repo_name, number):
 
 def drop(config, keys):
     """The starts and worktrees of PRs merged or closed ("<repo>#<PR>") go; a session that still runs is the ticket's
-    (its other PRs): it stays, and its worktree goes once it ends (ended())."""
+    (its other PRs): it stays, and its worktree goes once it ends (bin/devend.py)."""
     starts_of = {kept.get("pr"): (ticket, kept) for ticket, kept in read(config).items()}
     for key in keys:
         ticket, kept = starts_of.get(key, (None, {}))

@@ -7,7 +7,9 @@ it drafted to them, with one command (bin/postreplies.py), then to settle the th
 (fixpush.THREADS). Each of those threads is read again on GitHub first: one your session already replied to (it may
 reply between its push and this message) is not named, and the card shows it answered. A "not changed" reply is never
 in it: a no to a teammate goes out only on your Post. A push pr-watch did not ask for (Auto-push off, or before
-everything was settled) or one made after a switch of it went off moves the review alone, as before."""
+everything was settled) or one made after a switch of it went off moves the review alone, as before. A push PR Watch's
+own session made is kept as its (its session id: "own"): a session of yours that opens on the branch later is told to
+pull it (bin/pullnote.py), and the session ends once its replies are posted (bin/devend.py)."""
 import os
 import sys
 import traceback
@@ -34,6 +36,7 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
     read, at its "head"); done, the findings the push made done. True when it was the push your session was told to
     make; never raises (the watcher and the card go on)."""
     import pushfixes                                      # here: it imports localreview, which calls this
+    import takeover
     host, state_dir, local = host or prwatch.HOST, config["state_dir"], record.get("local") or {}
     try:
         if not pushfixes.active(config, repo_name, number) \
@@ -42,9 +45,11 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
         now = now or prwatch.clock()
         comments = teamcomments.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
         labels = [one for one in comments["fixed"] if one not in comments["unread"]]
-        ids = [*done, *labels]
+        ids, own = [*done, *labels], takeover.fixing(config, repo_name, number)
         fixpush.change(state_dir, repo_name, number, {"pushed": {"sha": head, "ids": ids, "from": record["head"],
-                                                                 "at": fixpush.stamp(now)}, "held": None})
+                                                                 "at": fixpush.stamp(now),
+                                                                 **({"own": own["session"]} if own else {})},
+                                                      "held": None})
         teamcomments.pushed(state_dir, repo_name, number, labels, head)
         waiting = teamcomments.replies(state_dir, repo_name, number)
         still = teamcomments.unanswered(host, state_dir, config, thread.key_of(repo_name, number), waiting)
@@ -55,7 +60,8 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
         there = [teamcomments.label(one) for one in waiting if one not in still]
         posts = (f"; it is told to post its replies to {', '.join(drafted)}" if drafted else "") \
             + (f"; nothing to post to {', '.join(there)}, as GitHub has them now" if there else "")
-        prwatch.log_action(state_dir, f"{repo_name} PR {number}: your session pushed {head[:7]} as Auto-push told it: "
+        who = "PR Watch's own session" if own else "your session"
+        prwatch.log_action(state_dir, f"{repo_name} PR {number}: {who} pushed {head[:7]} as Auto-push told it: "
                                       f"fixes {', '.join(ids) or 'none named'}{posts}")
         return True
     except Exception as failure:

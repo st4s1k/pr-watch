@@ -70,6 +70,8 @@ It hooks no point: the top calls its api. Each name is typed. The functions that
 | `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
 | `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |
+| `local_problem(repo, where, branch, head)` | (why, words) when your own checkout (the repo's Local folder) forbids a push of the branch, else None | `bin/fixhold.py` |
+| `local_folder(repo)`, `local_tip(folder, branch)` | your own checkout's folder, and your branch's tip there, or None | `bin/fixhold.py` |
 | `range_diff(git, where, …)`, `holds_merges(git, where, base, head)` | git range-diff's verdict on a PR's patches and the files whose patches changed; a merge commit in a range | `bin/watch-prs.py` (the pass after an update) |
 | `RANGE_PAIRED` | git range-diff's flag that pairs each commit with its old self, however much its patch changed | `bin/selfrecheck.py` (a recheck's range line) |
 | `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |

@@ -2678,7 +2678,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   stopped.filter(row => !drawn.has(row.dataset.repo.toLowerCase())).forEach(row => $("repoRows").append(row));
   wireRepos();
   wireRules();
-  reviewModels.wire($("cfgForm"), {week: () => tryCloseSettings().then(() => $("settings").classList.contains("open") || logSheet.open("activity"))});
+  reviewModels.wire($("cfgForm"));
   drawRefs();
   drawTeams();
   cfgEdited();

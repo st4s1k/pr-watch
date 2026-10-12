@@ -89,6 +89,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
+7. **The runners' states at the top of the board stand one per line, their dots, states and shares in columns.** *(S · polish)*
+   The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
+   make a quick visual evaluation", then "yes" to the mockup. Today devboard/hooks/components/Banner.tsx states()
+   packs "● runner: restarts after this item · 13 %   ● bug runner: building · 9 %   ● tools runner: building · 4 %
+   others < 1 %" onto as few lines as fit, so nothing lines up. Expected, one line each, in this order: "● runner
+   restarts after this item   13 %", "● bug runner    building                    9 %", "● tools runner  building
+   4 %", "  others                                  < 1 %", then the watchdog's line as now ("● watchdog on ·
+   doctors 0 of 3 in 12 h"). The names padded to the longest one shown, the states in one column, the shares right-
+   aligned in the last column ("< 1 %" lines up on its "%"); the dots keep their colours and the by-you words. On a
+   narrow board the state is cut with …, never the name or the share. With no shares read yet: the same columns
+   without the last. A runner the board does not show (no bug runner) leaves no line. Tests (devboard/tests): at 120
+   and at 60 columns each runner is on its own line, the states start at one x and the shares end at one x; at 60 a
+   long state is cut and its share whole; with no shares the lines have no share column.
+   Confirmed: the maintainer, 2026-10-13: "yes" (to the mockup: one runner a line, names, states and shares in
+   columns, others under them, the watchdog last).
+
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by

@@ -91,6 +91,13 @@ class Components(unittest.TestCase):
         assert installed.returncode == 0, installed.stdout + installed.stderr
         _, cls.base, cls.token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
 
+    # opens the row of the Open part (ui/mineopen/) that holds what q finds, and the settled fold around it
+    OPEN_ROW = ("(q => { const e = document.querySelector(q), f = e && e.closest('.mofold'), i = e && e.closest('.moitem');"
+                " if (f) f.open = true; if (i && i.querySelector(':scope > .mobody').hidden) i.querySelector(':scope > .morow > .moopen').click();"
+                " return 0; })")
+    # a teammate's comments, opened from their rows of the Open part (ui/mineopen/), in the order of their threads
+    TEAM = "(p => [...document.querySelectorAll('.minecard .finding[id^=team-]')].sort((a, b) => p.indexOf(a.id) - p.indexOf(b.id)))(state.myPrs[0].fromReviewers.threads.map(t => 'team-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-' + t.id))"
+
     def page(self, path, ready, **window):               # window: the Browser's width and height
         page = browser.Browser(self.box, **window)
         self.addCleanup(page.close)
@@ -744,6 +751,7 @@ class Components(unittest.TestCase):
                          [True, True], "near the window's bottom it opens upward")
         key("document.activeElement", "Escape")
         page.js("setMine(); 0")
+        page.js(f"{self.OPEN_ROW}('.minecard details.ffold > summary')")
         page.click(".minecard details.ffold > summary")   # the finding's fold: its fix and its row
         page.wait("document.querySelector('.minecard details.ffold').open")
         row = f"{card}.querySelector('#fside-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-f1')"
@@ -1233,7 +1241,7 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"setMine(), [{line}(2), {line}(3)].map(l => l.slice(0, 2))"),
                          [["behind", "Conflicts with feature/x."], ["behind", "Behind main (a0a0a0a): 2 commits of main are not in this branch."]])
         colours = """(() => { mineFold['api#1'] = {kind: 'basemoved Base moved', open: true}; setMine();
-            const c = n => getComputedStyle(document.querySelector('#mine-api-' + n + ' .mpart[data-part=branch] .behind')).color;
+            const c = n => getComputedStyle(document.querySelector('#mine-api-' + n + ' .behind')).color;   // a conflict's: in its Open row
             const muted = (e => { e.style.color = 'var(--muted)'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })(document.createElement('i'));
             delete mineFold['api#1']; return [c(1) === muted, c(3) === muted, c(2) === c(3)]; })()"""
         self.assertEqual(page.js(colours), [True, False, True], "opened, the Base moved line is muted; the others red")
@@ -1317,11 +1325,11 @@ class Components(unittest.TestCase):
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
         team = {"fromReviewers": {"threads": [lena, answered], "changesRequested": []}}
         card = ("(c => [c.className.replace('card minecard ', ''), c.querySelector('.state').textContent,"
-                " c.querySelector('.findings.fromreviewers .ffile').textContent,"
-                " [...c.querySelectorAll('.findings.fromreviewers .finding')].map(f => [f.classList.contains('marked'),"
+                " c.querySelector('.mpart[data-part=open] > .mpname').textContent,"
+                f" {self.TEAM}.map(f => [f.classList.contains('marked'),"
                 " f.querySelector('.ftext').textContent, f.querySelector('.fline').href, f.querySelectorAll('.thread > .tline').length,"
                 " (f.querySelector('.tmore summary') || {}).textContent || null])])(document.querySelector('.minecard'))")
-        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {card}"), ["s-amber open", "2 findings", "From reviewers", [
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {card}"), ["s-amber open", "2 findings", "Open 2", [
             [False, "src/db.py:42from lenaoutdated", lena["url"], 3, "2 earlier"],
             [True, "src/db.py:7from lenaanswered, waits for sam", lena["url"], 2, None]]],
             "the private one and lena's; the answered one muted, not counted")
@@ -1367,8 +1375,7 @@ class Components(unittest.TestCase):
                 since: new Date(Date.now() - 180000).toISOString().replace(/\\.\\d+Z$/, 'Z'), comment: true},
                 c2: {kind: 'not mine', who: 'API-7', at: '2026-10-07T14:10:00Z', why: "#1 is API-12's PR", comment: true}}}}, more)];
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
-        lines = page.js(f"setMine({json.dumps(team)}), [...document.querySelectorAll('.minecard .findings.fromreviewers"
-                        " .finding')].map(f => (f.querySelector('.ownerline') || {}).textContent || null)")
+        lines = page.js(f"setMine({json.dumps(team)}), {self.TEAM}.map(f => (f.querySelector('.ownerline') || {{}}).textContent || null)")
         self.assertEqual(len(lines), 3)
         self.assertTrue(lines[0].startswith("API-12 is on it · "), lines[0])
         self.assertTrue(lines[1].startswith("API-7 says not mine, ") and lines[1].endswith(': "#1 is API-12\'s PR"'),
@@ -1399,7 +1406,7 @@ class Components(unittest.TestCase):
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py', line: 1, problem: 'P.', mark: 'done'}]}}, more)];
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
         team = {"fromReviewers": {"threads": [fixed, call], "changesRequested": []}}
-        rows = ("[...document.querySelectorAll('.minecard .findings.fromreviewers .finding')].map(f => [(f.querySelector('.fsettle') || {}).className,"
+        rows = ("(p => [...document.querySelectorAll('.minecard .finding[id^=team-]')].sort((a, b) => p.indexOf(a.id) - p.indexOf(b.id)))(state.myPrs[0].fromReviewers.threads.map(t => 'team-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-' + t.id)).map(f => [(f.querySelector('.fsettle') || {}).className,"
                 " (f.querySelector('.fsettle') || {}).textContent, (f.querySelector('.tdtext') || {}).textContent || null,"
                 " (f.querySelector('[data-teampost]') || {}).textContent || null])")
         self.assertEqual(page.js(f"setMine({json.dumps(team)}), {rows}"), [
@@ -1414,6 +1421,7 @@ class Components(unittest.TestCase):
         page.js("window.realPost = api.post; window.posted = []; api.post = async (path, body) => (posted.push([path, body]),"
                 " {ok: true, message: 'posted'}); 0")
         self.addCleanup(lambda: page.js("api.post = realPost; 0"))
+        page.js(f"{self.OPEN_ROW}('.minecard [data-teampost]')")
         page.click(".minecard [data-teampost]")
         page.wait("posted.length === 1")
         number = page.js("state.myPrs[0].number")
@@ -1466,7 +1474,7 @@ class Components(unittest.TestCase):
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
         team = {"fromReviewers": {"threads": [resolved, replied, waiting], "changesRequested": []}}
-        rows = ("[...document.querySelectorAll('.minecard .findings.fromreviewers .finding')].map(f => [f.classList.contains('marked'),"
+        rows = ("(p => [...document.querySelectorAll('.minecard .finding[id^=team-]')].sort((a, b) => p.indexOf(a.id) - p.indexOf(b.id)))(state.myPrs[0].fromReviewers.threads.map(t => 'team-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-' + t.id)).map(f => [f.classList.contains('marked'),"
                 " (f.querySelector('.tanswered') || {}).textContent || null, !!f.querySelector('.tdraft'),"
                 " !!f.querySelector('[data-teampost]')])")
         self.assertEqual(page.js(f"setMine({json.dumps(team)}), {rows}"), [
@@ -1502,7 +1510,7 @@ class Components(unittest.TestCase):
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
         team = {"fromReviewers": {"threads": [talk, reviewed, answered], "changesRequested": []}}
-        rows = ("[...document.querySelectorAll('.minecard .findings.fromreviewers .finding')].map(f =>"
+        rows = ("(p => [...document.querySelectorAll('.minecard .finding[id^=team-]')].sort((a, b) => p.indexOf(a.id) - p.indexOf(b.id)))(state.myPrs[0].fromReviewers.threads.map(t => 'team-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-' + t.id)).map(f =>"
                 " [f.querySelector('.fline').textContent, f.querySelector('.fline').getAttribute('href'),"
                 " f.querySelector('.fline').title, (f.querySelector('.tanswered') || {}).textContent || null])")
         self.assertEqual(page.js(f"setMine({json.dumps(team)}), {rows}"), [
@@ -1548,7 +1556,7 @@ class Components(unittest.TestCase):
                   {"id": "f1", "file": "tests/upload/RetryTest.py", "line": 48, "problem": "The test never checks it.",
                    "fix": "assert calls == 1", "severity": "critical", "link": "https://github.com/acme/api/blob/9000000/tests/upload/RetryTest.py#L48"},
                   {"id": "f3", "file": "src/a.py", "line": 3, "problem": "Two fixes.", "severity": "minor"}]}}
-        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.open({json.dumps(pr)});"
+        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)});"
                         f" return [findingsUi.left({json.dumps(pr)}), [...d.querySelectorAll('.finding')].map(f =>"
                         " [f.querySelector('.fwhere').textContent, f.querySelector('.fsev').className, f.querySelector('.fline').title,"
                         " [...f.children].map(e => e.className.split(' ')[0]),"
@@ -1560,14 +1568,14 @@ class Components(unittest.TestCase):
             ["minor · a.py :3", "fsev s-minor", "src/a.py, line 3, on GitHub at the head reviewed", ["fwhere", "ftext", "ffold"], "The finding", True, True]]],
             "critical first; its severity and where on its first line, what is wrong under it, then its fold"
             " (mockups/cardparts); each fold says what it opens to; your call: open, its box in view")
-        redraw = f"(fd.innerHTML = findingsUi.open({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelector('.ffold').open)"
+        redraw = f"(fd.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelector('.ffold').open)"
         settle = "new Promise(done => setTimeout(() => done(0), 50))"   # its toggle event comes after the click's task
-        page.js(f"window.fd = document.createElement('div'); document.body.append(fd); fd.innerHTML = findingsUi.open({json.dumps(pr)});"
+        page.js(f"window.fd = document.createElement('div'); document.body.append(fd); fd.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)});"
                 f" findingsUi.bind(fd); fd.querySelector('.ffold').open = true; {settle}")
         self.assertTrue(page.js(redraw), "opened, it stays open through a redraw (each status read draws the cards again)")
         page.js(f"fd.querySelector('.ffold').open = false; {settle}")
         self.assertFalse(page.js(redraw), "folded again, it stays folded")
-        call = f"(fd.innerHTML = findingsUi.open({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelectorAll('.ffold')[2].open)"
+        call = f"(fd.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelectorAll('.ffold')[2].open)"
         page.js(f"fd.querySelectorAll('.ffold')[2].open = false; {settle}")
         self.assertFalse(page.js(call), "one waiting for your call, folded by you, stays folded")
         page.js("fd.remove(); 0")
@@ -1814,7 +1822,7 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"(c => [c.textContent, getComputedStyle(c).color === (e => {{ e.style.color = 'var(--green)'; document.body.append(e);"
                                  f" const v = getComputedStyle(e).color; e.remove(); return v; }})(document.createElement('i'))])"
                                  f"({card}.querySelector('.mpart[data-part=checks] .cipass'))"),
-                         ["all 9 checks passed", True], "all green: how many passed, in green")
+                         ["✓ all 9 passed", True], "all green: how many passed, in green")
         lines = (f"[...{card}.querySelectorAll('*')].filter(e => e.getClientRects().length && !e.closest('button, .switch')"
                  " && ['Top', 'Bottom'].some(side => (s => parseFloat(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none')"
                  "(getComputedStyle(e)))).map(e => e.className)")
@@ -1965,8 +1973,8 @@ class Components(unittest.TestCase):
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the
-        table folds under the findings ("AC 6 of 7 met · 1 partly"), each row with where the code meets it and its
-        test; a review with only a table still shows it."""
+        table is in the Review part's fold, its words on the line ("AC 6 of 7 met · 1 partly"), each row with where the
+        code meets it and its test; a review with only a table still shows it."""
         page = self.dashboard()
         self.assertEqual(page.js("[findingsUi.word([{severity: 'critical'}, {severity: 'minor'}]), findingsUi.word([{}])]"),
                          ["2 findings · 1 critical", "1 finding"])
@@ -1986,24 +1994,24 @@ class Components(unittest.TestCase):
             "acs": [{"ac": "1", "says": "Retries three times", "verdict": "met", "file": "src/a.py", "line": 4,
                      "link": "https://github.com/acme/api/blob/1990000/src/a.py#L4", "test": "test_three_tries"},
                     {"ac": "2", "says": "Drops old messages", "verdict": "partly"}]}}
-        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.open({json.dumps(pr)})"
+        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)})"
                         f" + findingsUi.review({json.dumps(pr)});"
                         " return [[...d.querySelectorAll('.finding .fproblem')].map(e => e.textContent),"
                         " [...d.querySelectorAll('.finding .fsev.s-critical')].map(e => e.closest('.finding').id),"
-                        " d.querySelector('.aclist summary').textContent, d.querySelector('.aclist').open,"
+                        f" criteriaUi.words({json.dumps(pr)}), d.querySelectorAll('.aclist summary').length,"
                         " [...d.querySelectorAll('.aclist .acrow')].map(e => e.textContent)]; })()")
         self.assertEqual(drawn, [["max_age is never compared.", "Names a field oddly."], ["finding-api-199-f2"],
-                                 "AC 1 of 2 met · 1 partly", False,
+                                 "AC <b>1</b> of 2 met · 1 partly", 0,
                                  ["1Retries three timessrc/a.py:4test_three_triesmet", "2Drops old messagesno testpartly"]])
         only = dict(pr, review={"head": "1990000", "findings": [], "acs": pr["review"]["acs"]})
         self.assertIn('class="aclist"', page.js(f"findingsUi.review({json.dumps(only)})"), "nothing found, the table stays")
-        self.assertEqual(page.js(f"findingsUi.open({json.dumps(only)})"), "", "nothing found: no Open part")
+        self.assertEqual(page.js(f"(p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(only)})"), "", "nothing found: no Open part")
 
     def test_a_cards_criteria_are_named_as_the_ticket_names_them_and_none_is_said(self):
         """Item: "The card calls the ticket's criteria what the ticket calls them, and says when it has none"
         (specs/acs-kinds-accepted.png): numbered ones keep the ticket's numbers, unnumbered ones show bullets, another
-        heading is the fold's name, the fold ends with where they came from, and a ticket with none says so with no
-        fold. A review from before ("acs_from" unknown): "AC" and its numbers, no source line."""
+        heading names them on the Review part's line, the rows end with where they came from, and a ticket with none
+        says so, with no words on the line. A review from before ("acs_from" unknown): "AC" and its numbers, no source line."""
         page = self.dashboard()
         link = "https://github.com/acme/api/blob/1990000/src/a.py#L4"
         rows = [{"ac": "1", "says": "Retries three times.", "verdict": "met", "file": "src/a.py", "line": 4, "link": link,
@@ -2020,10 +2028,10 @@ class Components(unittest.TestCase):
                                                               {"ac": "2", "says": "The admin page.", "verdict": "out of scope"}])}
         drawn = page.js("(kinds => Object.fromEntries(Object.entries(kinds).map(([kind, review]) => {"
                         " const d = document.createElement('div');"
-                        " d.innerHTML = findingsUi.review({repo: 'api', number: 199, review: Object.assign({head: '1990000',"
-                        " findings: [], summary: 'No problem found.'}, review)});"
+                        " const pr = {repo: 'api', number: 199, review: Object.assign({head: '1990000',"
+                        " findings: [], summary: 'No problem found.'}, review)}; d.innerHTML = findingsUi.review(pr);"
                         " const all = q => [...d.querySelectorAll(q)].map(e => e.textContent);"
-                        " return [kind, {summary: all('.aclist > summary'), numbers: all('.acrow .acn'),"
+                        " return [kind, {summary: (w => w ? [w.replace(/<\\/?b>/g, '')] : [])(criteriaUi.words(pr)), numbers: all('.acrow .acn'),"
                         " verdicts: all('.acrow .acv'), under: all('.acrow .acwhere'), red: all('.ac-partly .acn, .ac-missed .acn'),"
                         " links: [...d.querySelectorAll('.acwhere a')].map(a => a.getAttribute('href')),"
                         " source: all('.aclist .acsrc'), none: all('.acnone'), bold: all('.acsrc b, .acnone b')}];"
@@ -2588,7 +2596,7 @@ class Components(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     MOVE = """window.told = []; window.el = document.createElement('div'); document.body.append(el);
-      window.moveAs = (tell, more = {}, local = true, s = {kind: 'findings'}) => mineMove.draw(el, {s,
+      window.moveAs = (tell, more = {}, local = true, s = {kind: 'findings'}) => mineMove.draw(el, window.drawnWith = {s,
         view: {when: () => '00:22', seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => '3 min', local},
         onTell: (what, one) => told.push([what, one.session]), onTerm: () => told.push(['term']),
         pr: Object.assign({repo: 'api', number: 74, current: true, calls: [], ci: null,
@@ -2598,6 +2606,7 @@ class Components(unittest.TestCase):
             claimed: {by: 'session', at: 'x'}, also: [{session: 's2', name: 'API-7', busy: false, since: null, asked: 'amend the limit'}]},
             tell)}}, more)});
       window.said = () => [el.querySelector('.mmsay').textContent, (el.querySelector(':scope > .mmfacts') || {}).textContent || ''];
+      window.grouped = () => (mineOwners.groups(drawnWith.pr, drawnWith.view).find(g => g.told) || {facts: []}).facts.join(' · ');
       0"""
     PICK = "el.querySelector('[data-dd][data-tell-do=change]')"
 
@@ -2605,23 +2614,20 @@ class Components(unittest.TestCase):
         """Item: "My PRs' opened card says whose move it is", part 1 (specs/mycard-owners-accepted.png). One sentence under
         the row names the session told, its name its menu (ui/dropdown/; the maintainer, 2026-10-10: "y" to the name
         being the dropdown): "API-12 ⌄ is on 2 findings." while it claimed the PR or you gave it on a card, "was told 2
-        findings at 00:22" while PR Watch only proposes it; under it, small, how it got the PR and when it was told; the
-        others on the ticket behind a blue fold with words, never a choice (the maintainer, on two round buttons that
-        changed who got the findings with one click: "this is error prone"). The menu: "Switch to:", the ticket's other
-        sessions, then Stop telling. Nobody on it: "Your move: 2 findings wait for a session ⌄." Nothing open: the
+        findings at 00:22" while PR Watch only proposes it; how it got the PR, when it was told and the others on the
+        ticket (behind a blue fold with words, never a choice: the maintainer, on two round buttons that changed who got
+        the findings with one click: "this is error prone") head its owner group (part 2), else sit under it. The
+        menu: "Switch to:", the ticket's other sessions, then Stop telling. Nobody on it: "Your move: 2 findings wait for a session ⌄." Nothing open: the
         state's words, no name."""
         page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
         page.js(self.MOVE)
         page.js("moveAs({}); 0")
-        self.assertEqual(page.js("said()"), ["API-12 is on 2 findings.", "claimed #74 at 00:22 · told 00:22"],
-                         "who is on it, then how it got the PR and when it was told")
+        self.assertEqual(page.js("said()"), ["API-12 is on 2 findings.", ""],
+                         "who is on it; how it got the PR and when it was told head its owner group (ui/mineopen/)")
         pick = self.PICK
         self.assertEqual(page.js(f"[{pick}.textContent, {pick}.title, {pick}.parentElement.tagName, {pick}.parentElement.className]"),
                          ["API-12", 'Last asked: "fix the retry"', "B", "mmwho blue"], "the name itself is the menu, bold, its hover kept")
-        self.assertEqual(page.js("[el.querySelector('.mmalso > summary').textContent, el.querySelector('.mmalso').open,"
-                                 " el.querySelector('.mmalso > .mmfacts').textContent]"),
-                         ["1 other on this ticket gets nothing", False, "API-7 is on this ticket too: it is told nothing about this PR."],
-                         "the others behind a fold with words")
+        self.assertEqual(page.js("el.querySelectorAll('.mmalso').length"), 0, "the others: in its owner group too")
         self.assertEqual(page.js("el.querySelectorAll('input, [role=radio], [role=radiogroup], [role=menu], .linkbtn').length"), 0,
                          "no choice in the sentence but the name's menu: no Stop telling button")
         page.js("[...el.querySelectorAll('*')].filter(e => !e.closest('[data-dd]')).forEach(e => e.click()); 0")
@@ -2635,10 +2641,16 @@ class Components(unittest.TestCase):
         page.js(f"(s => {{ s.value = 'do:stop'; s.dispatchEvent(new Event('change')); }})({pick}); 0")
         self.assertEqual(page.js("told[1]"), ["stop", "s1"])
         page.js("moveAs({claimed: null}); 0")
-        self.assertEqual(page.js("said()"), ["API-12 was told 2 findings at 00:22.", "picked by PR Watch"],
+        self.assertEqual(page.js("said()"), ["API-12 was told 2 findings at 00:22.", ""],
                          "PR Watch only proposes it; the time once, in the sentence")
         page.js("moveAs({claimed: {by: 'card', at: 'x'}}); 0")
-        self.assertEqual(page.js("said()"), ["API-12 is on 2 findings.", "given #74 at 00:22 · told 00:22"])
+        self.assertEqual(page.js("said()"), ["API-12 is on 2 findings.", ""])
+        page.js("moveAs({state: 'starting'}, {review: {findings: []}}); 0")
+        self.assertEqual(page.js("[said(), el.querySelector('.mmalso > summary').textContent, el.querySelector('.mmalso').open,"
+                                 " el.querySelector('.mmalso > .mmfacts').textContent]"),
+                         [["Auto-fix is starting ABC-123's session.", "told 00:22"], "1 other on this ticket gets nothing", False,
+                          "API-7 is on this ticket too: it is told nothing about this PR."],
+                         "nothing open, so no owner group: its facts and the others' fold stay under the sentence")
         page.js("moveAs({name: 'API-12-api'}); 0")
         self.assertEqual(page.js(f"[said()[0], {pick}.getAttribute('aria-label')]"),
                          ["API-12 is on 2 findings.", "The session every PR of ABC-123 tells: API-12-api"],
@@ -2664,21 +2676,23 @@ class Components(unittest.TestCase):
     def test_a_message_that_did_not_reach_its_session_says_so_in_plain_words(self):
         """#74's card (2026-10-08) printed Claude Code's refusal word for word, the session id and a folder path in it.
         A message that did not reach its session makes it your move: "API-12-web did not get the findings: API-12 no
-        longer runs"; the reason is said under it, and the name's menu offers Tell again or another session. One held
+        longer runs"; the reason heads the session's owner group, and the name's menu offers Tell again or another session. One held
         by a prompt in its window waits for your approval there."""
         page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
         page.js(self.MOVE)
         page.js("moveAs({name: 'API-12-web', also: [], told: {at: 'x', what: 'f1', status: 'not reached', name: 'API-12',"
                 " notice: 'the session is gone'}}); 0")
-        self.assertEqual(page.js("said()"), ["Your move: API-12-web did not get the findings: API-12 no longer runs.",
-                                             "claimed #74 at 00:22 · the session is gone"], "not reached: never \"is on it\"")
+        self.assertEqual(page.js("[said(), grouped()]"), [["Your move: API-12-web did not get the findings: API-12 no longer runs.", ""],
+                                                         "API-12 no longer runs · claimed #74 at 00:22 · the session is gone"],
+                         "not reached: never \"is on it\"; the reason heads the session's owner group (part 2)")
         self.assertEqual(page.js("el.querySelector('.mmwho').className"), "mmwho amber")
         self.assertIn("do:again", page.js(f"dropdown.choices({self.PICK}).map(o => o.value)"))
         page.js("moveAs({also: [], told: {at: 'x', what: 'f1', status: 'not delivered'}}); 0")
-        self.assertEqual(page.js("said()"), ["Your move: API-12 did not get the findings: not delivered.", "claimed #74 at 00:22"])
+        self.assertEqual(page.js("[said()[0], grouped()]"), ["Your move: API-12 did not get the findings: not delivered.",
+                                                            "not delivered · claimed #74 at 00:22"])
         page.js("moveAs({also: [], told: {at: 'x', what: 'f1', status: 'held'}}); 0")
-        self.assertEqual(page.js("said()"), ["Your move: API-12 waits for your approval in its window.", "claimed #74 at 00:22"],
-                         "held: not on it yet")
+        self.assertEqual(page.js("[said()[0], grouped()]"), ["Your move: API-12 waits for your approval in its window.",
+                                                            "told 00:22 · claimed #74 at 00:22"], "held: not on it yet")
         self.assertIn("do:stop", page.js(f"dropdown.choices({self.PICK}).map(o => o.value)"),
                       "held: it waits for your approval there, Stop telling still stops it")
         self.assertEqual(page.errors(), [])
@@ -2860,6 +2874,124 @@ class Components(unittest.TestCase):
                         "(document.createElement('i'))")
         self.assertEqual(page.js(f"[{line}(0), {line}(1), getComputedStyle({strip}.children[3], '::after').content]"),
                          [[green, 2], ["dashed", 2], "none"], "solid green after a done stage, dashed after the others, none after Merge")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_open_part_lists_every_open_item_grouped_by_its_owner(self):
+        """Item: "My PRs' opened card says whose move it is", part 2 (specs/mycard-owners-accepted.png: #195, #194).
+        Every open item one row: its mark, its ref, the severity word, "new", its title, where, its own clock when it
+        differs from its group's, the caret. Grouped by owner, each group under its name and state with a coloured edge:
+        a session stuck red ("told 23:10 · no answer"), on it blue, You amber; red first, then amber (You first), then
+        blue. The session told is a menu there only when the sentence is not; its group says how it got the PR and when
+        it was told, and the others behind a fold with words. Settled ones fold into one line that names each. On a
+        phone, where goes under the title."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        state = "(n => document.querySelector(`.gstate[data-state=\"${n}\"]`))"
+        shown = (f"(f => [...f.querySelectorAll('.mogroup')].map(g => [g.className, g.dataset.group, g.querySelector('.mogh').textContent,"
+                 " !!g.querySelector('.mogh .mmwho [data-dd]'), (g.querySelector(':scope > .mofold > summary') || {}).textContent || null,"
+                 " [...g.querySelectorAll('.moitem')].map(i => [i.querySelector('.momk').className, i.querySelector('.moref').textContent,"
+                 " i.querySelector('.motext').textContent, i.querySelector('.mowhere').textContent,"
+                 f" (i.querySelector('.moclock') || {{}}).textContent || null])]))({state}")
+        self.assertEqual(page.js(f"{shown}('one owner, stuck'))"), [["mogroup red", "s:API-12", "API-12 · told 23:10 · no answer", False,
+            "2 others on this ticket get nothing", [
+                ["momk crit", "f1", "criticalAC 3 is not met: an empty limit is still refused.", "Limits.java:25", None],
+                ["momk crit", "f2", "criticalAC 5 is partly met: the log line lacks its code.", "OrderHandler.java:57", None],
+                ["momk minor", "f3", "minornewThe description says nothing of AC 5.", "description", None],
+                ["momk minor", "f4", "minornew“The refusal names the limit” holds only sometimes.", "description", "stuck 22 min"]]]],
+            "#195: one owner, stuck, plain (the sentence holds its menu); its first sentence for a title; a row's own clock")
+        self.assertEqual(page.js(f"{state}('one owner, stuck').querySelector('.mogroup > .mofold .mogfacts').textContent"),
+                         "API-7-api and API-9-api are on this ticket too: they are told nothing about this PR.")
+        self.assertEqual(page.js(f"(f => [f.querySelector('.mpbody > .mofold > summary').textContent, f.querySelector('.mpbody > .mofold').open,"
+                                 f" [...f.querySelectorAll('.mpbody > .mofold .moitem.settled .moclock')].map(e => e.textContent)])({state}('one owner, stuck'))"),
+                         ["2 settled: f5 fixed, f6 not relevant", False, ["fixed", "not relevant"]], "one line names each settled one")
+        self.assertEqual(page.js(f"{shown}('three owners'))"), [
+            ["mogroup amber", "you", "You", False, None, [["momk check", "check", "build (ubuntu-latest) failed", "required", None]]],
+            ["mogroup blue", "s:API-7", "API-7 · on it 3 min · claimed #194 at 23:10 · told 23:10", True, None, [
+                ["momk major", "f2", "majorAssignments that start tomorrow are not counted.", "TierUsage.java:41", None],
+                ["momk comment", "c14701", "lena: “Why not reuse the existing window query?”", "UsageQuery.java:88", None]]]],
+            "#194: you first, then the session on it, its name the menu as the sentence names nobody")
+        self.assertEqual(page.js(f"{shown}('a conflict, a check, nobody told'))"), [["mogroup amber", "you", "You", False, None, [
+            ["momk major", "f1", "majorThe timeout is not passed on.", "Client.java:12", None],
+            ["momk check-soft", "check", "lint failed", "not required", None],
+            ["momk conflict", "main", "Conflicts with main", "2 files", None]]]], "nobody told: every item yours")
+        page.js("""window.view = {when: () => '23:10', seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => '3 min', local: true};
+          window.ago = m => new Date(Date.now() - m * 60000).toISOString(); 0""")
+        groups = page.js("""mineOwners.groups({repo: 'api', number: 9, current: true, review: {findings: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6']
+            .map(id => ({id, problem: id + '.'}))}, settle: {findings: {f3: {kind: 'call', text: 'your call'}}},
+            thread: {owners: {f1: {kind: 'on it', who: 'API-7', since: ago(3)}, f2: {kind: 'stuck', who: 'API-12', since: ago(30)},
+              f4: {kind: 'not mine', who: 'API-9', at: ago(5)}, f5: {kind: 'review stuck', since: ago(21)}, f6: {kind: 'waits'}}}}, view)
+            .map(g => [g.key, g.who, g.tone, g.facts, g.items.map(i => i.id)])""")
+        self.assertEqual(groups, [["s:API-12", "API-12", "red", ["told 23:10 · no answer"], ["f2"]],
+                                  ["review", "The review", "red", ["asked 23:10 · no answer"], ["f5"]],
+                                  ["you", "You", "amber", [], ["f3"]],
+                                  ["s:API-9", "API-9", "amber", ["says not mine, 23:10"], ["f4"]],
+                                  ["nobody", "Nobody yet", "amber", ["waits for a session"], ["f6"]],
+                                  ["s:API-7", "API-7", "blue", ["on it 3 min"], ["f1"]]],
+                         "red first, then amber with You first, then blue; your call is yours whoever else had it")
+        row = f"{state}('three owners').querySelector('.moitem')"
+        page.js(f"{row}.querySelector('.motext').click(); 0")
+        self.assertEqual(page.js(f"(i => [i.querySelector('.mobody').hidden, i.querySelector('.moopen').getAttribute('aria-expanded'),"
+                                 f" i.querySelector('.moopen > .fcaret').className])({row})"), [False, "true", "fcaret on"],
+                         "a click on the row opens it under itself; the caret turns down")
+        redraw = "(d => (d.innerHTML = mineGroups.html(parts.mineopen.states['three owners'], {view, bodies: {}}), d.querySelector('.moitem .mobody').hidden))(document.createElement('div'))"
+        self.assertFalse(page.js(redraw), "opened, it stays open through a redraw")
+        page.js(f"{row}.querySelector('.moopen').click(); 0")
+        self.assertEqual(page.js(f"[{row}.querySelector('.mobody').hidden, {redraw}]"), [True, True], "its caret folds it again, and it stays folded")
+        call = page.js("""(d => (d.innerHTML = mineGroups.html({repo: 'api', number: 7, current: true, thread: null, review: {findings: [{id: 'f1',
+            severity: 'minor', problem: 'A.'}]}, settle: {findings: {f1: {kind: 'call', text: 'your call'}}}}, {view, bodies: {finding: () => '<i>all of it</i>'}}),
+            [d.querySelector('.mogroup').dataset.group, d.querySelector('.mobody').hidden, d.querySelector('.mobody').innerHTML]))(document.createElement('div'))""")
+        self.assertEqual(call, ["you", False, "<i>all of it</i>"], "one that waits for your call starts open, under You, to all of it")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.js(f"{state}('one owner, stuck').style.width = '360px'; 0")
+        self.assertEqual(page.js(f"(f => [...f.querySelectorAll('.morow > *')].filter(e => e.getBoundingClientRect().right"
+                                 f" > f.getBoundingClientRect().right + 0.5).map(e => e.className))({state}('one owner, stuck'))"), [],
+                         "a phone: nothing runs past the card")
+        self.assertTrue(page.js(f"(r => r.querySelector('.mowhere').getBoundingClientRect().top >= r.querySelector('.motext')"
+                                f".getBoundingClientRect().bottom - 0.5)({state}('one owner, stuck').querySelector('.morow'))"),
+                        "a phone: where goes under the title")
+        self.assertEqual(page.errors(), [])
+
+    def test_checks_and_review_say_it_in_one_line_and_a_conflict_is_an_open_item(self):
+        """Item: "My PRs' opened card says whose move it is", part 2. Checks in one line: "✕ 1 failed · 9 of 10 passed"
+        (red when required, amber when not), "✓ 1 passed"; the failing check is an open row, its line inside. Review in
+        one line: the criteria's words, then a fold with words, "The review: summary, criteria, what it did", closed
+        until you open it, the criteria unfolded inside. A conflict with main leaves Branch for an Open row of yours."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; 0")               # no more reads: the PRs stay as set here
+        page.js("""window.setCard = more => { const one = state.myPrs[0], at = '2026-10-09T10:00:00Z';
+            state.myPrs = [Object.assign({}, one, {number: 1, current: true, queued: null, background: null, behindMain: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, calls: [], autoFix: {on: false}, merge: null,
+              thread: null, past: null, ci: {state: 'red', passed: 9, failing: [{name: 'build', required: true, url: '#', at}]},
+              review: {head: one.head, reviewedAt: at, fixed: [], summary: 'A timeout can pay twice.',
+                acs: [{ac: '1', says: 'Retries', verdict: 'met'}, {ac: '2', says: 'Drops old', verdict: 'partly'}],
+                findings: [{id: 'f1', severity: 'major', file: 'src/pay.py', line: 88, problem: 'The export has no key.'}]}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; setCard({})""")
+        card, part = "document.querySelector('.minecard.open')", "(k => document.querySelector(`.minecard.open .mpart[data-part=${k}]`))"
+        self.assertEqual(page.js(f"[{part}('checks').querySelector('.mpbody').textContent, {part}('checks').querySelector('.cibad').className,"
+                                 f" {part}('checks').querySelectorAll('.cifail').length, {part}('open').querySelector('.mpname').textContent,"
+                                 f" !!{part}('open').querySelector('.moitem[data-moitem$=\"check:build\"] > .mobody > .cifail')]"),
+                         ["✕ 1 failed · 9 of 10 passed", "cibad red", 0, "Open 2", True], "one line; the check's own line in its open row")
+        page.js("setCard({ci: {state: 'amber', passed: 3, failing: [{name: 'lint', required: false}]}}); 0")
+        self.assertEqual(page.js(f"[{part}('checks').querySelector('.mpbody').textContent, {part}('checks').querySelector('.cibad').className]"),
+                         ["✕ 1 failed · 3 of 4 passed", "cibad amber"], "not required: amber")
+        page.js("setCard({ci: {state: 'green', passed: 1, failing: []}}); 0")
+        self.assertEqual(page.js(f"{part}('checks').querySelector('.mpbody').textContent"), "✓ 1 passed")
+        fold = f"{part}('review').querySelector(':scope > .mpbody > details.mrfold')"
+        self.assertEqual(page.js(f"(d => [d.querySelector('summary').textContent, d.querySelector('.mrac b').textContent, d.open,"
+                                 " d.querySelectorAll('.aclist .acrow').length, d.querySelectorAll('.aclist > summary').length,"
+                                 f" d.querySelector('.fhead').textContent])({fold})"),
+                         ["AC 1 of 2 met · 1 partlyThe review: summary, criteria, what it did", "1", False, 2, 0, "A timeout can pay twice."],
+                         "the criteria's words, then the review's fold, closed; inside, its summary and the criteria unfolded")
+        page.js(f"{fold}.open = true; new Promise(done => setTimeout(() => done(0), 50))")
+        page.js("setCard({ci: {state: 'green', passed: 1, failing: []}}); 0")
+        self.assertTrue(page.js(f"{fold}.open"), "opened, it stays open through a redraw")
+        page.js("setCard({behindMain: {branch: 'main', main: 'a0a0a0a', behind: 2, conflicts: true, pr: null, forked: null},"
+                " conflict: {files: ['src/a.py']}}); 0")
+        self.assertEqual(page.js(f"[!!({part}('branch') || document.createElement('i')).querySelector('.behind'),"
+                                 f" (r => [r.closest('.mogroup').dataset.group, r.querySelector('.moref').textContent, r.querySelector('.motext').textContent,"
+                                 " r.querySelector('.mowhere').textContent, !!r.querySelector('.mobody .behind')])"
+                                 f"({part}('open').querySelector('.moitem[data-moitem$=\" conflict\"]'))]"),
+                         [False, ["you", "main", "Conflicts with main", "a.py", True]], "a conflict: an open row of yours, its line inside")
         self.assertEqual(page.errors(), [])
 
     def test_every_box_and_menu_opens_our_own_list(self):

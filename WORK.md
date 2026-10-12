@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: My PRs' opened card says whose move it is, shows where the PR stands, and lists the open items by owner, part 2: one list of open items, grouped by owner
+Next: My PRs' opened card says whose move it is, shows where the PR stands, and lists the open items by owner, part 3: an opened row
 Next bug: test_pages.Pages.test_ocean_stays_light_on_a_dark_mac_with_a_blue_header fails on v1.151.2.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -33,6 +33,9 @@ Next bug: test_pages.Pages.test_ocean_stays_light_on_a_dark_mac_with_a_blue_head
 
 ## Waiting for the maintainer
 
+- **Re-run and Solve on the card's rows.** The accepted card picture shows Re-run on a failing check and Solve on a
+  conflict. Neither exists yet: Re-run would run the check's failed jobs again on GitHub, and Solve has no set
+  meaning. Should Re-run be queued as its own item, and what should Solve do? (2026-10-12)
 - **Saved configs still say Full review.** Settings and setup saved the old default into almost every config, so the
   Comments only default changes nothing there; What's new tells how to change it. Should the update also move a
   saved Full review to Comments only, once? It cannot tell a saved default from a chosen one. (2026-10-12)
@@ -63,7 +66,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **My PRs' opened card says whose move it is, shows where the PR stands, and lists the open items by owner.** *(L · feature)* The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little structure". Today #195's card is about 1,000 px of text: four full findings, each with its own stuck line, a five-line Session part. Expected (specs/mycard-owners-accepted.png): one sentence with the owner's name as its picker and the one action; a stage strip Review → Fix → Push → Merge; one list of open items (findings, teammates' comments, failing checks, conflicts), one row each, grouped by owner with their state; settled items in one named fold; Checks, Merge and Review one line each; a row opens to its full text, thread, status menu and fix; the review writes a short title per finding. Built in 5 parts, one per build, in the spec's order. Part 1 built 2026-10-12: the sentence and the stage strip.
+1. **My PRs' opened card says whose move it is, shows where the PR stands, and lists the open items by owner.** *(L · feature)* The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little structure". Today #195's card is about 1,000 px of text: four full findings, each with its own stuck line, a five-line Session part. Expected (specs/mycard-owners-accepted.png): one sentence with the owner's name as its picker and the one action; a stage strip Review → Fix → Push → Merge; one list of open items (findings, teammates' comments, failing checks, conflicts), one row each, grouped by owner with their state; settled items in one named fold; Checks, Merge and Review one line each; a row opens to its full text, thread, status menu and fix; the review writes a short title per finding. Built in 5 parts, one per build, in the spec's order. Part 1 built 2026-10-12: the sentence and the stage strip. Part 2 built 2026-10-12: one list of open items, grouped by owner.
    Confirmed: the maintainer, 2026-10-10: "yeah have a combat", then "now looks better" to the redrawn picture.
    Spec: specs/mycard-owners.md
 2. **Move-outs, wave 2: My PRs (parts 2 to 4) and cards, built in parallel.** *(L · feature)* Replaces "Move-out: my PRs into a plugin." (part 1 built 2026-10-09) and "Move-out: cards into a plugin." (their texts: `git show 16641e97:WORK.md`, Queue items 7 and 9; spec ~/Workspace/pr-watch-tools/specs/plugin-architecture.md). How, as wave 1: from origin/main in ../pr-watch-dev, three agents in one message, in the foreground (run_in_background false), each with isolation "worktree": My PRs part 2 (the private review's record), My PRs part 3 (its passes), and cards (the host's card point among it). When all three are back, merge them one by one, each its own commit, resolving what they share (the host's hook points, callers' imports, ARCHITECTURE.md, the README and docs lists, the architecture test's counts). Then one agent builds My PRs part 4 (the My PRs card) on the card point cards gave. Then one reviewer per move-out, in the foreground, all in one message; fix; READY with the last commit. One that fails or conflicts past repair is left out, said in your note, and goes back in the queue as its own item.

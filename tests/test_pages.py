@@ -876,6 +876,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(f"document.querySelector('{at}').title") for at in ('[data-copy-id=\"f2\"]', ".cardbar [data-copy]")],
                          ["The finding as text, to paste into a session open in this repo",
                           "The open findings as text, to paste into a session open in this repo"], "the hover says what is copied")
+        page.js(f"{self.OPEN_ROW}('[data-copy-id=f2]')")
         page.click('[data-copy-id="f2"]')
         self.assertEqual(page.wait("copied.length && copied[0]"),
                          "Review finding\n\nsrc/retry.py:42\nThe retry never stops.\n\nSuggested fix:\n"
@@ -1139,6 +1140,7 @@ class Pages(unittest.TestCase):
         own(lambda pr: pr.update(mergeable="CONFLICTING", baseRefName="release"))
         reread()
         self.assertEqual(page.wait(f"{line}"), ["Conflicts with release.", None], "the PR's own base, by name")
+        page.js(f"{self.OPEN_ROW}('#mine-api-199 .behind [data-rebase]')")   # a conflict: its line in its Open row
         page.click("#mine-api-199 .behind [data-rebase]")
         self.assertEqual(page.wait("copied.length > 2 && copied[2]"), "Branch behind release.\nConflicts with release.",
                          "another base: no sha of the default branch")
@@ -1450,6 +1452,7 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         send = "#fside-api-199-f2 [data-thread-send]"
         self.assertEqual(page.js(f"document.querySelector('{send}').textContent"), "Send to my session")
+        page.js(f"{self.OPEN_ROW}('{send}')")
         page.click(send)
         page.wait("$('toastText').textContent === 'api #199: f2 to your session; no Claude session on its branch to tell'")
         box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # and the PR's own: f2 told by itself, no answer
@@ -1527,12 +1530,12 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
         self.assertIn("Auto-fix is on: for each finding, take the review's fix", sent)
         self.assertIn("do not commit or push yet", sent, "Auto-push is on by default")
-        page.wait("/(^| · )told \\d\\d:\\d\\d$/.test("
-                  "(document.querySelector('.minecard .mmove .mmfacts') || {}).textContent || '')")
+        page.wait("/(^|· )told \\d\\d:\\d\\d( ·|$)/.test("   # in the session's owner group (ui/mineopen/)
+                  "(document.querySelector('.minecard .mogh .mogfacts') || {}).textContent || '')")
         self.assertTrue(page.js(f"{switch}.checked"))
         self.assertTrue(page.js(f"(s => s.textContent.startsWith('API-12') && s.getBoundingClientRect().bottom <= "
                                 f"{switch}.closest('.switch').getBoundingClientRect().top)(document.querySelector('.minecard .mmsay'))"),
-                        "the sentence names the session told, when under it, above the buttons")
+                        "the sentence names the session told, above the buttons")
         self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
                       box.state_file("settings.log"))
         self.assertEqual(json.loads(box.state_file("autofix.json")), {"api#199": True}, "kept in the state folder")
@@ -1623,6 +1626,7 @@ class Pages(unittest.TestCase):
                                  ".minecard code').length"), 0, "no channel box, no Open channel, no join line")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fsettle')].map(e => e.textContent)"),
                          ["agreed: not a problem (IDE formatting wins)"], "the why under a finding the review marked")
+        page.js(f"{self.OPEN_ROW}('#finding-api-199-f2')")   # settled: its row in the settled fold
         # a reply reads as written (the maintainer, on a staged diff pasted in one: "this doesn't even fit in my screen")
         self.assertEqual(page.js("[...document.querySelectorAll('#finding-api-199-f2 .thread > .tline')]"
                                  ".map(e => e.querySelector('.ttext').textContent)"),
@@ -1694,6 +1698,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"[{place}.textContent, {place}.title.split(',')[0]]"), ["DoubleChargeGuardService.java :222", path],
                          "where, at the line's right: the file's name and line, its whole path on hover")
         page.js("document.querySelectorAll('.minecard details.ffold').forEach(d => d.open = true); 0")   # each finding's fix in view
+        page.js(self.OPEN_ALL)                            # in its open row (ui/mineopen/), the review's fold too
         overlaps = """(() => { const boxes = [...document.querySelectorAll('.finding')].map(f => f.getBoundingClientRect()), bad = [];
             for (let i = 1; i < boxes.length; i++) if (boxes[i].top < boxes[i - 1].bottom - 0.5 && boxes[i].left < boxes[i - 1].right) bad.push(i);
             return bad; })()"""
@@ -5073,10 +5078,18 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
         self.assertEqual(phone.errors(), [])
 
+    # the Open part's rows (ui/mineopen/) start closed: OPEN_ROW opens the one that holds what q finds, and the settled
+    # fold around it; OPEN_ALL opens every row and fold of the opened cards, the review's too
+    OPEN_ROW = ("(q => { const e = document.querySelector(q), f = e && e.closest('.mofold'), i = e && e.closest('.moitem');"
+                " if (f) f.open = true; if (i && i.querySelector(':scope > .mobody').hidden) i.querySelector(':scope > .morow > .moopen').click();"
+                " return 0; })")
+    OPEN_ALL = ("document.querySelectorAll('.minecard .mofold, .minecard details.mrfold').forEach(d => d.open = true);"
+                " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
+
     MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.",
-                  "Checks.", "Review.", "What it did.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Checks.", "Review.", "What it did.",
-                  "Auto-fix.", "Review now.", "More actions."]
+                  "Checks.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Checks.", "Review.",
+                  "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
           required: true, url: '#', since: '2026-10-07T10:00:00Z'}]}, behindMain: null, current: true, queued: null, background: null,

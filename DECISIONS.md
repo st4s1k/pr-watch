@@ -1403,6 +1403,18 @@ shipped is in `CHANGELOG.md`.
   grow the page by 16 KB: tests/architecture.json's dashboard_bytes raised to 1022982.
   Why: the maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
   structure", then "now looks better" to the picture.
+  Then (2026-10-12, part 2) the Open part lists every open item, one row each: the review's findings, the teammates'
+  comments, the failing checks and a conflict with main (`ui/mineitems/`). The rows are grouped by who has them
+  (`ui/mineowners/`, `ui/mineopen/`): a session by its name, The review, Nobody yet, You. Red groups come first, then
+  amber with You first, then blue. The session's facts move from under the sentence to the head of its group. Its
+  name is a menu there only when the sentence holds none: one menu per card. Until part 3, a row opens to the whole
+  item as it was; one that waits for your call, or holds Start a new one, starts open. On a phone, where goes under
+  the title, as part 3 has it, so nothing runs past the card. A conflict leaves Branch for a row of yours. Checks
+  and Review are one line each. The review's summary, its criteria (no longer a fold of their own) and its steps sit
+  in one fold, so the tour's "What it did" stop is gone. The picture's Re-run and Solve are not built: both would act
+  on GitHub, so they wait for the maintainer. The three parts, their gallery states and the tour's words grow the
+  page by 28 KB: tests/architecture.json's dashboard_bytes raised to 1050839.
+  Why: the same picture.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in

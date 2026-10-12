@@ -60,7 +60,8 @@ row, its name after its switch; every phone keeps the row.
   nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"after the fixes"*, *"an approval"*). Green is done; the stage now has
-  a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead.
+  a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead. On a
+  phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
 - The parts, each only when it has something to say:
   - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
   - **Branch**: behind main, in red, with **Copy as prompt**; more than one commit; what a rebase did.
@@ -87,9 +88,12 @@ row, its name after its switch; every phone keeps the row.
   differs from its group's says its own at its end (*"stuck 22 min"*).
 - The session told heads its group with how it got the PR and when it was told; behind a fold, the other sessions
   on the ticket, which get nothing. Its name there is the session's menu when the sentence does not hold it.
-- A click on a row, or its caret, opens it under itself: the finding as it was, its severity and where, what is
-  wrong, who is on it, the fold with its fix, its mark and **Copy as prompt**, and the thread. It stays open or
-  folded as you left it; one that waits for your call opens by itself.
+- A click on a row opens it under itself; with the keys, Tab to its caret and press Enter. Opened: what is wrong in
+  full, who is on it, the newest 3 replies (older ones behind *"2 earlier replies"*), then one row: where (a link to
+  the line on GitHub) and **Send to my session** at the left, its mark and **Copy as prompt** at the right. Its fix
+  comes last, behind **› The fix** (*"The suggested words"* for the PR's description). It stays open or folded as
+  you left it; one that waits for your call opens by itself, its fix open.
+- On a phone where goes under the title, as a muted second line.
 - Settled items fold into one line that names each: **› 2 settled: f5 fixed, f6 not relevant**.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
@@ -150,8 +154,8 @@ row, its name after its switch; every phone keeps the row.
 
 ## Findings
 
-- Each: what is wrong, where (a link to the line on GitHub), a small fix in its fold. A long fix folds; **Show all**
-  opens it.
+- Each: what is wrong, where (a link to the line on GitHub), a small fix in its fold **› The fix**. A long fix
+  folds; **Show all** opens it.
 - The critical ones come first, each with the word **critical**.
 - Under them, folded, the ticket's criteria, named as the ticket names them: *"AC 6 of 7 met · 1 partly"*, or
   *"Definition of done: 2 of 2 met"* for another heading. Each row is in the ticket's own words, with its verdict
@@ -176,9 +180,9 @@ row, its name after its switch; every phone keeps the row.
   *"sent to API-12 at 20:58"*, muted, in place of Send, until your session answers it; a press meanwhile sends nothing
   (*"Already with your session since 20:58"*), and **Send all to my session** is gone while every open finding waits
   so. Only on the Mac itself.
-- In each finding's fold, what your session and the review said about it, one plain line each: *"API-12 · 22:31 ·
+- Under each finding, what your session and the review said about it, one plain line each: *"API-12 · 22:31 ·
   fixed locally"*, *"review · 22:33 · read it: f1 fixed locally against 6bc7a0c"*, newest last; past 3 the older ones fold
-  (*"2 earlier"*).
+  (*"2 earlier replies"*).
 - While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
   on your Mac is one it cannot see. With the PR's Auto-fix on and no session on its ticket, the note of what waits
@@ -187,10 +191,11 @@ row, its name after its switch; every phone keeps the row.
 ## Your teammates' comments
 
 - Each review thread a teammate started on a PR of yours is a finding of its own group, **From
-  reviewers**, under the private review's: *"from lena"*, its place (*"src/db.py:42"*) opening the thread on GitHub,
-  *"outdated"* when GitHub says so, its comments (the last 3; older ones fold, *"2 earlier"*), **Copy as prompt** and
-  a status menu (**Open**, **Done**, **Not relevant**, **Left as is**) that marks it here only: nothing changes on
-  GitHub. One you started yourself does not show.
+  reviewers**, under the private review's. Opened: its first comment in full (*"lena · 14:05 · …"*), *"outdated"*
+  when GitHub says so, its replies (the newest 3; older ones fold, *"2 earlier replies"*), then one row: its place
+  (*"src/db.py:42"*) opening the thread on GitHub, a status menu (**Open**, **Done**, **Not relevant**, **Left as
+  is**) that marks it here only (nothing changes on GitHub) and **Copy as prompt**. One you started yourself does
+  not show.
 - A teammate's comment in the PR's conversation shows the same way, and so does a review's own text when it says more
   than a few words. In place of the line it says *"in the conversation"* or *"in a review"*, and its link opens the
   comment. Its text shows whole; past 6 lines it folds. GitHub cannot resolve one, so **Done** or **Not relevant**

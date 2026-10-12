@@ -1,12 +1,12 @@
 // ---------- My PRs: a private review's findings on its card, critical first ----------
-// An opened card's Open part lists each as a row (ui/mineopen/); the row opens to it (one()): its severity and
-// where on its first line (a file and line, or the PR's description), what is wrong
-// under it, its owner under that (ui/owner/: who is on it and since when), then a blue › with words saying what it
-// opens to ("The finding, its fix and 2 replies"): the fix, Send to my session, its mark and Copy as prompt, where its
-// debate stands (pr.settle), its thread (threadUi). Each stays as you left it; one that waits for your call starts
-// open: its box is the control that settles it. The Review part's fold takes the review's summary, the ticket's criteria
-// (criteriaUi) and what the head fixed, per file; a long fix folds (foldUi). The page's esc, when, ICON, threadUi,
-// LOCAL_PAGE and fixedShown.
+// An opened card's Open part lists each as a row (ui/mineopen/: its severity, title and where); the row opens to it
+// (one(), specs/mycard-owners.md, part 3): what is wrong in full and where its debate stands (pr.settle), its owner
+// (ui/owner/: who is on it and since when), its thread's newest 3 replies (threadUi), then one row: where (the file
+// and line on GitHub), Send to my session, its mark and Copy as prompt; last the fix, or the suggested words for the
+// PR's description, behind a blue › with words. Each fold stays as you left it; the fix of one that waits for your
+// call starts open: its box settles it with either side's fix. The Review part's fold takes the review's summary, the
+// ticket's criteria (criteriaUi) and what the head fixed, per file; a long fix folds (foldUi). The page's esc, when,
+// ICON, threadUi, LOCAL_PAGE and fixedShown.
 const findingsUi = (() => {
   const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
   const critical = f => f.severity === "critical";
@@ -34,30 +34,29 @@ const findingsUi = (() => {
   const fallbackText = f => f.fallback ? `\n\nFallback, which leaves open ${f.stays || ""}:\n${f.fallback.trimEnd()}` : "";   // Copy as prompt's
 
   const chosen = new Map();                             // "api#199 <head> f1" → open: your click, kept through a redraw
-  const replies = (pr, f) => (((pr.thread || {}).threads || {})[f.id] || []).length;
-  function foldWords(pr, f) {                           // what the fold opens to: "The finding, its fix and 2 replies"
-    const n = replies(pr, f), parts = ["The finding", f.fix && (f.where ? "the suggested words" : "its fix"),
-      n && `${n} repl${n === 1 ? "y" : "ies"}`].filter(Boolean);
-    return parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-  }
-  function place(pr, f) {                               // where, after its severity: "retry.py :48", "description"
+  const foldWords = f => f.where ? "The suggested words" : "The fix";   // what its fold opens to
+  function place(pr, f) {                               // where in full: "src/retry.py:48", "description", on GitHub
     if (f.where || !f.file) return `<a class="fline" href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">${esc(f.where || "the PR")}</a>`;
-    const name = f.file.slice(f.file.lastIndexOf("/") + 1), at = f.line ? ` :${f.line}` : "";
     return `<a class="fline" href="${esc(f.link || pr.url)}" target="_blank" rel="noopener" title="${esc(f.file)}${f.line
-      ? `, line ${f.line}, on GitHub at the head reviewed` : ""}">${esc(name)}${at}</a>`;
+      ? `, line ${f.line}, on GitHub at the head reviewed` : ""}">${esc(f.file)}${f.line ? `:${f.line}` : ""}</a>`;
+  }
+  // an opened item's row (a teammate's comment's too): where and Send at the left, its menu and Copy at the right
+  const side = (where, send, menu, copy, id = "") => `<div class="fside"${id ? ` id="${esc(id)}"` : ""}>${where}${send}<span class="fend">${menu}${copy}</span></div>`;
+  function fix(pr, f, fold) {                           // the fix and its fallback, behind their fold; none: no fold
+    if (!f.fix && !f.fallback) return "";
+    return `<details class="ffold" data-ffold="${esc(fold)}"${(chosen.has(fold) ? chosen.get(fold) : isCall(pr, f)) ? " open" : ""}><summary>${
+      foldWords(f)}</summary>${f.fix ? foldUi.box("pre", "", esc(f.fix), fold) : ""}${f.fallback
+      ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}</details>`;
   }
 
-  function finding(pr, f) {                             // its severity and where, what is wrong, its owner, its fold
-    const r = pr.review, key = `${pr.repo}#${pr.number}`, fold = `${key} ${r.head} ${f.id}`, call = isCall(pr, f);
-    const sev = f.severity ? `<span class="fsev s-${esc(f.severity)}">${esc(f.severity)}</span><span class="fdot"> · </span>` : "";
+  function finding(pr, f) {                             // what is wrong, its owner, its replies, its row, its fix
+    const key = `${pr.repo}#${pr.number}`, call = isCall(pr, f);
     return `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
-      <div class="fwhere">${sev}${place(pr, f)}</div><div class="ftext">${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${
-        esc(f.problem)}</span>${settleLine(pr, f)}</div>${ownerUi.html(pr, f.id)}
-      <details class="ffold" data-ffold="${esc(fold)}"${(chosen.has(fold) ? chosen.get(fold) : call) ? " open" : ""}><summary>${esc(foldWords(pr, f))}</summary>${f.fix
-        ? foldUi.box("pre", "", esc(f.fix), fold) : ""}${f.fallback
-        ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}
-        <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">${call ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}
-          ${dropdown.box(dropdown.pairs(marks(pr, f)), f.mark || "", `data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding"`, "mark")}<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button></div>${threadUi.thread(pr.thread, f.id, when, key)}</details></div>`;
+      <div class="ftext"><span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>${ownerUi.html(pr, f.id)}${threadUi.thread(pr.thread, f.id, when, key)}
+      ${side(place(pr, f), call ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE), dropdown.box(dropdown.pairs(marks(pr, f)), f.mark || "",
+        `data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding"`, "mark"), `<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${
+        esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>`,
+        `fside-${pr.repo}-${pr.number}-${f.id}`)}${fix(pr, f, `${key} ${pr.review.head} ${f.id}`)}</div>`;
   }
 
   const left = pr => (pr.review.findings || []).filter(f => !f.mark).length;   // the open ones
@@ -94,5 +93,5 @@ const findingsUi = (() => {
     });
   }
 
-  return {one: finding, ordered, isCall, left, review, bind, word, top, settles, fallbackText};
+  return {one: finding, side, ordered, isCall, left, review, bind, word, top, settles, fallbackText};
 })();

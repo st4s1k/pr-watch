@@ -2,7 +2,6 @@
    app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .findings.fromreviewers .ffile { font-size: 13.5px; font-weight: 650; }   /* the group's name, as a file's */
-  .finding .tfrom { font-weight: 600; margin-right: 6px; }
   .finding .tout { font-size: 11px; font-weight: 700; color: var(--muted); margin-right: 6px; }
   .finding .tanswered { display: block; color: var(--muted); }
   .finding .tdraft { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--line); }   /* the reply drafted */

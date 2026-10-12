@@ -1,10 +1,11 @@
 // ---------- Thread: the replies on a finding, under it on its My PRs card ----------
 // Per reply "<who> · <time> · " and its text as written (dashboard/replytext.py): its lines, its lists, its code as
 // code blocks, a diff as one line "staged diff · 2 files, +6 −0 · Show"; one past 6 lines folds with Show all
-// (foldUi). Newest last; past 3 the older ones fold. A finding whose last word is your session's question says
-// "waiting for the review's answer since 22:27", and why once late (dashboard/threadcard.py). Send to my session on
-// a finding's row, and Send all in the card's bar, tell the Claude session on the PR's branch (dashboard/minethread.py);
-// one told by itself and not answered has no Send: its owner line (ui/owner/) says when it went. The page's esc, when and act; the gallery gives its own time.
+// (foldUi). Newest last; past 3 the older ones fold behind words: "2 earlier replies". A finding whose last word is
+// your session's question says "waiting for the review's answer since 22:27", and why once late
+// (dashboard/threadcard.py). Send to my session on a finding's row, and Send all in the card's bar, tell the Claude
+// session on the PR's branch (dashboard/minethread.py); one told by itself and not answered has no Send: its owner
+// line (ui/owner/) says when it went. The page's esc, when and act; the gallery gives its own time.
 const threadUi = (() => {
   const SHOWN = 3;                                      // the newest lines shown; the older ones fold
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -16,15 +17,20 @@ const threadUi = (() => {
     code: part => `<pre>${esc(part.text)}</pre>`,
     diff: (part, key) => foldUi.hidden(esc(part.line), `<pre>${esc(part.text)}</pre>`, key),
   };
-  function thread(shown, id, at, place = "") {          // shown: the card's (pr.thread), id: the finding's, at: a time in words, place: its card's key
-    const said = ((shown || {}).threads || {})[id] || [], wait = ((shown || {}).waiting || {})[id];
-    if (!said.length && !wait) return "";
-    const line = (m, n) => foldUi.box("div", "tline", `${esc(m.who)} · ${esc(at(m.at))} · ${(m.parts || [])
-      .map((part, p) => (PARTS[part.kind] || (() => ""))(part, `${place} ${id} ${n} ${p}`)).join("")}`, `${place} ${id} ${n}`);
-    const lines = said.map(line), older = lines.slice(0, -SHOWN), newest = lines.slice(-SHOWN);
-    return `<div class="thread">${older.length ? `<details class="tmore"><summary>${older.length} earlier</summary>${older.join("")}</details>` : ""}${
+  const saidOf = (shown, id) => ((shown || {}).threads || {})[id] || [];
+  const line = (m, n, id, at, place) => foldUi.box("div", "tline", `${esc(m.who)} · ${esc(at(m.at))} · ${(m.parts || [])
+    .map((part, p) => (PARTS[part.kind] || (() => ""))(part, `${place} ${id} ${n} ${p}`)).join("")}`, `${place} ${id} ${n}`);
+  const replies = n => `${n} earlier repl${n === 1 ? "y" : "ies"}`;   // the older ones' fold, in words
+  // shown: the card's (pr.thread), id: the finding's, at: a time in words, place: its card's key, from: the lines
+  // shown elsewhere (a teammate's comment: its first is the item's full text, first())
+  function thread(shown, id, at, place = "", from = 0) {
+    const wait = ((shown || {}).waiting || {})[id], lines = saidOf(shown, id).map((m, n) => line(m, n, id, at, place)).slice(from);
+    if (!lines.length && !wait) return "";
+    const older = lines.slice(0, -SHOWN), newest = lines.slice(-SHOWN);
+    return `<div class="thread">${older.length ? `<details class="tmore"><summary>${replies(older.length)}</summary>${older.join("")}</details>` : ""}${
       newest.join("")}${wait ? `<div class="twait">waiting for the review's answer since ${esc(at(wait.since))}${wait.why ? ` · ${esc(wait.why)}` : ""}</div>` : ""}</div>`;
   }
+  const first = (shown, id, at, place = "") => (m => m ? `<div class="thread tfirst">${line(m, 0, id, at, place)}</div>` : "")(saidOf(shown, id)[0]);
 
   const toldAt = (pr, f) => ((pr.thread || {}).told || {})[f.id];   // told by itself, no answer yet (Auto-fix on)
   const sessionName = pr => ((pr.thread || {}).tell || {}).name || "your session";
@@ -66,5 +72,5 @@ const threadUi = (() => {
       {kind: "diff", line: "staged diff · 1 file, +2 −0", text: DIFF})]}}), id: "f1"},
     "long, folded": {shown: sample({threads: {f1: [said("API-12", "2026-10-06T22:27:00Z",
       Array.from({length: 10}, (_, i) => `line ${i + 1} of what the session said`).join("\n"))]}}), id: "f1"},
-  }}), {thread, sendButton, sendAllButton, bind, sessionName});
+  }}), {thread, first, sendButton, sendAllButton, bind, sessionName});
 })();

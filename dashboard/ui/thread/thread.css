@@ -1,5 +1,5 @@
-/* Thread: the replies under a finding, and your session's word under a failing check (ui/thread/thread.js). Flat
-   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* Thread: the replies under a finding, a teammate's comment in full, and your session's word under a failing check
+   (ui/thread/thread.js). Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   :is(.finding, .card) .thread {
     margin-top: 4px; font-size: var(--text-s); color: var(--muted); overflow-wrap: anywhere;
@@ -14,4 +14,8 @@
   :is(.finding, .card) .thread ul, :is(.finding, .card) .thread ol { margin: 2px 0 0; padding-left: 18px; }
   :is(.finding, .card) .thread pre { color: var(--text); }
   :is(.finding, .card) .thread .twait { margin-top: 2px; color: var(--amber); }
+  :is(.finding, .card) .thread .tmore > summary { font-size: 13px; }   /* "2 earlier replies", as the item's other folds */
+  .finding .thread.tfirst { margin-top: 0; font-size: inherit; line-height: 1.45; color: var(--text); }   /* first(): the item's full text */
+  .finding.marked .thread.tfirst { opacity: .55; }     /* settled, as a finding's text */
+  .finding.marked .thread.tfirst :is(.ttext, li) { text-decoration: line-through; }
 }

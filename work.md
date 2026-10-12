@@ -10,23 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships now".** *(S · bug)*
-   The maintainer, 2026-10-12, on the In flight card reading "Nothing builds or ships now. Last release v1.154.2 ·
-   13:25": "would be nice to know why". At 13:25 the build runner restarted, queued an item and waited for the ship
-   lock to push that queue change (runner/ts/push.ts pushQueueChange → hold()), while the bug runner held the lock to
-   release v1.154.3 (release.sh's screenshots, 3 min and more). queue.log said nothing for the wait, and BUILD_LANE in
-   devboard/hooks/lanes.ts shows "Nothing builds or ships now." whenever its own flight is empty. Expected: the lock
-   keeps who holds it and for what beside its pid ("bug runner: release v1.154.3"; a doctor's, a queue change);
-   hold() says once in queue.log what it waits for ("waits for the bug runner's release v1.154.3, then pushes the
-   queue change") and nothing more until it gets the lock. The build lane's card shows the runner's latest wait in
-   place of "Nothing builds or ships now.": that lock wait, paused by you, the usage gate (with when it looks again,
-   as the bug lane's card does), the health check red, or stopped and why. "Nothing builds or ships now." stays only
-   when the runner has nothing to do. The bug lane's card shows its lock waits the same way.
-   Tests: hold() says the holder and its step once, not again while it waits; the card's line for each wait; no wait
-   gives today's line.
-   Confirmed: the maintainer, 2026-10-12: "yes queue the runner message fixes".
-
-2. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
+1. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
    The maintainer, 2026-10-12, on the Queue card's line "builds pause here for the week's pace · no pause from Sun
    19:59" under item 9 of 10: "really 10 items for the whole week?". limits() in devboard/hooks/forecast.ts counts the
    week's room as the pause point now less what is used (28 % − 10 % = 18 %, shared by the three queues in turn), but
@@ -39,7 +23,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: the go-on time from fixed costs, usage and calendar; the week line only past 100 %; no week line when all
    fits; the window's line unchanged.
    Confirmed: the maintainer, 2026-10-12: "yes" (to: the line says when builds go on, a week line only at 100 %).
-3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+2. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -56,7 +40,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
-4. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+3. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
    way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
    the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
@@ -75,7 +59,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    three wordings; the dropdown's choice kept.
    Confirmed: the maintainer, 2026-10-12: "yes queue it" (to the mockup specs/usage-day-accepted.png).
 
-5. **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S · feature)*
+4. **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S · feature)*
    The maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner". Two items went live that hour
    (8a170fe, fe251d2), but the Dev tools card (devboard/hooks/components/ToolsFold.tsx) shows only what builds, what
    parked and what waits; PR Watch's lanes have "Last release v1.154.2 · 13:25" and the released list. Expected: under
@@ -710,3 +694,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   empty space on each side; the tests job's bar is the same. Every lane's In flight card (build, bugs, tools) has a
   blank line between the facts line and the "now" line (or the bar, when nothing runs) and one under the bar, before the
   stages, wide and narrow. The board reloads by itself (version 1.21.1); nothing waits.
+- **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships
+  now".** *(S · bug)* 5f87349: The ship lock now keeps who holds it and for what beside its pid ("the bug runner:
+  release v1.154.3", "a doctor: push and release of abc1234", "the runner: queue change"). A runner that waits for it
+  says so once in queue.log ("waits for the bug runner's release v1.154.3, then pushes the queue change"), again only if
+  another takes the lock meanwhile. A doctor's wait names the doctor, so no runner's card shows it. With nothing in
+  flight, the runner's In flight card now says what it waits for instead of "Nothing builds or ships now.": the lock
+  ("Waits for the bug runner's release v1.154.3." over "Since 13:25. Then it pushes the queue change."), stopped and
+  why, paused by you, the health check red, or the usage gate with when it looks again. "Nothing builds or ships now."
+  stays only when the runner has nothing to do. The bug runner's card shows its lock waits the same way, and no longer
+  says "waiting for a bug" while it waits for the lock. The doctor's prompt names what the lock's holder does. The board
+  reloads by itself; the queue.log line and the lock's note are live at the runners' restart.

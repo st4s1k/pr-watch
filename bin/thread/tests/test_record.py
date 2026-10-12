@@ -88,6 +88,18 @@ class Record(unittest.TestCase):
         self.assertEqual((thread.of(self.state, "api", 200), self.entry()["raised"]["f1"]), ({}, later),
                          "no thread started for a PR with no reply, and a finding still there is no new one")
 
+    def test_a_word_on_a_check_waits_for_nobody_and_a_new_failure_starts_its_thread_empty(self):
+        """2026-10-12, trading #198: your session's word on a failing check goes to no review; a later failure of the
+        check is a new one, as a finding raised again is."""
+        thread.say(self.state, "api", 199, thread.YOU, thread.PR_WATCH, ["check:labeler"], "is it needed?", self.now)
+        self.assertEqual(thread.waiting(self.entry()), {}, "no review answers a check")
+        self.assertEqual(thread.due(self.entry(), thread.REVIEW)[0], [])
+        self.assertEqual([one["text"] for one in thread.threads(self.entry())["check:labeler"]], ["is it needed?"])
+        thread.anew(self.state, "api", 199, ["check:labeler", "check:test"], self.now + timedelta(minutes=5))
+        self.assertNotIn("check:labeler", thread.threads(self.entry()), "the word was about the earlier failure")
+        self.assertEqual(sorted(self.entry()["raised"]), ["check:labeler"], "check:test had no word")
+        self.assertEqual([thread.is_check(one) for one in ("check:labeler", "f1", "c14701")], [True, False, False])
+
     def test_the_questions_behind_an_answer_owed_are_your_sessions_since_the_reviews_last_answer(self):
         self.say(thread.YOU, ["f1"], "why?")
         self.say(thread.REVIEW, ["f1"], "because", 1)

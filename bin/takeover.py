@@ -178,7 +178,7 @@ def handover(config, ticket, row, because, now):
             if not review or ticketsession.of_pr(config, repo_name, number, review)["key"] != ticket:
                 continue
             checks = [one for one in thread.owed(thread.of(config["state_dir"], repo_name, number))
-                      if one.startswith(thread.check_id(""))]
+                      if thread.is_check(one)]
             if checks:
                 checktell.resend(config, repo_name, number, checks, now)
             teamcomments.retell(config["state_dir"], repo_name, number,

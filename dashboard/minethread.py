@@ -179,7 +179,7 @@ def give(config, name, number, request):
     if ok and devtell.stopped_for(devtell.of(config, name, number), request.get("session")):
         tellcard.press(config, name, number, "again", request["session"], request.get("name"))
     ids = [str(one) for one in request.get("ids") or []]
-    findings = [one for one in ids if not one.startswith(thread.check_id(""))]
+    findings = [one for one in ids if not thread.is_check(one)]
     if ok and findings:
         tellcard.owe(config, name, number, findings)
     if ok and len(findings) < len(ids):

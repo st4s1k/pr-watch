@@ -1220,6 +1220,13 @@ shipped is in `CHANGELOG.md`.
   Why: on #74 (2026-10-08) a pass called a p99 of 5.09 s against 2 s flaky, said main's run was "still queued" after
   two failed attempts, and suggested taking the timing tests out of the required job, while the number had climbed
   since a merged PR; the maintainer: "yes" to "slower since <commit> (850 → 5090 ms)".
+  **Your session may say its word on a check: it shows under the check and goes to no review.** A message that carries
+  only failing checks ends with the protocol and the check's own answer, never "Answer each finding"; `reply <repo> <pr>
+  check:<name> "<text>"`, for a check failing now, is kept under it on the card (a finding's thread's look), waits for
+  nobody, and the ack and the owner stay; a new failure of the check shows none of the words on the earlier one. A check
+  not failing is refused, the failing ones listed. The page grows by 1121 bytes for it: tests/architecture.json's
+  dashboard_bytes raised. Why: on trading #198 (2026-10-12) the session acked the labeler check, found it needed no
+  change, and could not say so: reply refused "check:labeler", and the card kept it "on it" until the check passed.
 - **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
   whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
   request (GitHub's updated time does not count a resolve), one GraphQL read of its review threads and its last

@@ -7,7 +7,8 @@
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
 // yours is yours to fix, whoever broke it: no "the choice is yours"), and Copy as prompt; nothing of it goes to
 // GitHub. Under its line its owner (ui/owner/): PR Watch's re-run when judged flaky,
-// else the session it went to. The page's esc, state and copyText; when and the prompt's icon are props.
+// else the session it went to; then your session's word on it (`reply … check:<name>`), as a finding's thread
+// (ui/thread/). The page's esc, state and copyText; when and the prompt's icon are props.
 const ciUi = (() => {
   const failing = pr => (pr.ci || {}).failing || [];
   const first = pr => failing(pr).find(c => c.required) || failing(pr)[0];   // the one to name: a required one first
@@ -19,7 +20,11 @@ const ciUi = (() => {
     : `<span class="nm">${esc(c.name)}</span>`;
   function lines(pr, when, icon = "") {                 // the card's lines, required first (bin/cardread.py's order)
     return failing(pr).map(c => `<div class="cifail ${c.required ? "red" : "amber"}">${name(c)} failed${c.required ? " · required" : ""}${
-      c.at ? ` · ${esc(when(c.at))}` : ""}</div>${ownerUi.check(pr, c)}${found(pr, c, when, icon)}`).join("");
+      c.at ? ` · ${esc(when(c.at))}` : ""}</div>${ownerUi.check(pr, c)}${word(pr, c, when)}${
+      found(pr, c, when, icon)}`).join("");
+  }
+  function word(pr, c, when) {                          // your session's word on it, as a finding's thread
+    return threadUi.thread(pr.thread, ownerUi.checkId(c), when, keyOf(pr));
   }
   function passed(pr) {                                 // every check green: how many, in green; else ""
     const ci = pr.ci || {}, n = ci.passed || 0;
@@ -53,7 +58,9 @@ const ciUi = (() => {
     return failing(pr).length && (s.colour === "green" || s.colour === "grey") ? Object.assign({}, s, {colour: "amber"}) : s;
   }
 
-  function draw(el, {pr, when}) { el.innerHTML = `<div class="card">${lines(pr, when)}</div>`; }
+  function draw(el, {pr, when}) {                       // a word's folds measured once the gallery shows it
+    el.innerHTML = `<div class="card">${lines(pr, when)}</div>`; queueMicrotask(() => foldUi.bind(el));
+  }
   const check = (name, required, more = {}) => Object.assign({name, required, url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`,
     at: "2026-10-06T19:42:00Z"}, more);
   const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: () => "19:42"});
@@ -61,11 +68,18 @@ const ciUi = (() => {
     details: "- What failed: CreateBrandIntegrationTest never ran: Container startup failed for image apache/kafka-native.\n"
       + "- Why it is not the PR: the PR changes only the chart; main hit the same crash in run 370194.\n"
       + "- Suggestion: nothing to change here. Re-run the failed job.", at: "2026-10-06T19:50:00Z"};
+  const said = (shown, name, text) => {                 // your session's word on the check
+    const one = {who: "API-12", at: "2026-10-06T19:48:00Z", parts: [{kind: "text", text}]};
+    shown.pr.thread = {threads: {[ownerUi.checkId({name})]: [one]}};
+    return shown;
+  };
   return Object.assign(part("ci", {draw, frame: "panel ci-frame", states: {
     "a required check": of(check("test", true)),
     "only one not required": of(check("PR Size Labeler", false)),
     "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null}),
       check("labeler", false, {at: null})),
     "a required check a pass read": of(check("test", true, {found: reading})),
+    "your session's word on one": said(of(check("labeler", false)), "labeler",
+      "noted, no change: not required, it only labels the size"),
   }}), {lines, passed, name, over, first, prompt, bind, buttons});
 })();

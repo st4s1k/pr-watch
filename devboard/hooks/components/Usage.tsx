@@ -33,11 +33,11 @@ export function gateWords(u: Week, room = 99) {
   return ways.find((w) => textWidth(w) <= room) || ''
 }
 
-// The calm line's pace: "2 % ahead", "on pace" or "on pace · 20 % behind"
-const paceWords = (u: Week) => (aheadOf(u) > 0 ? aheadOf(u) + ' % ahead' : 'on pace' + (behindOf(u) ? ' · ' + behindOf(u) + ' % behind' : ''))
+// The pace, on the calm line and the card alike: "2 % ahead", "on pace" or "20 % behind"
+const paceWords = (u: Week) => (aheadOf(u) > 0 ? aheadOf(u) + ' % ahead' : behindOf(u) > 0 ? behindOf(u) + ' % behind' : 'on pace')
 
-// The card's: "16 % ahead", "on pace" or "3 % behind"; '' with no pace line
-const weekPace = (u: Week) => (!u.pace ? '' : behindOf(u) > 0 ? behindOf(u) + ' % behind' : paceWords(u))
+// The card's: the pace; '' with no pace line
+const weekPace = (u: Week) => (!u.pace ? '' : paceWords(u))
 
 const percent = (u: Week, n: number) => (u.estimated ? '≈ ' : '') + n + ' %'
 

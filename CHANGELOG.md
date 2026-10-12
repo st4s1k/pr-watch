@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.157.0 · 2026-10-12
 
 ### A story can wait for someone: its PRs turn amber and Merge holds them
 - **Added** You can mark a story that waits for an answer outside GitHub. Every PR of the story turns amber on

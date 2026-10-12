@@ -259,6 +259,10 @@ When a pass cannot start:
   in": it says **did not answer its login check**, with no login fix, and the PRs are tried again at each check. A
   good answer is kept 10 min, so the starts after it do not wait for the check again.
 - A repo whose folder, clone or fetch fails holds back only its own PRs.
+- A PR whose own start fails (tmux's *"command too long"*) holds back only itself: the next PR starts in the same
+  check, and it is tried again at each check. The header says **Review can't start: api #220**, its hover says why,
+  and so do its card and, in amber, the Health row. When a second PR fails the same way in that check, the cause is
+  not the PR (no tmux): no pass starts until the next check, as when Claude Code is logged out.
 - The first session in a new folder may ask whether you trust the folder. A pass with no claim 3 min after its start
   says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `tmux
   attach`) and answer, or **Stop** it.

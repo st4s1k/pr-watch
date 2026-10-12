@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review that cannot start holds back only its own PR
+- **Fixed** When one PR's review cannot start, only that PR waits. The other PRs start in the same check.
+  Before, one failed start stopped them all: on 2026-10-09 one PR held back another all night.
+- **Changed** The header says which PR waits, such as "Review can't start: api #220", and its hover says why.
+  The PR's card and the Health row say it too.
+- **Changed** When a second PR fails the same way in one check, no PR starts until the next check, as before.
+  A failed Claude Code login check stops every PR at once.
+
 ## v1.154.0 · 2026-10-12
 
 ### A dot shows main's CI before each repo, and the pulse page is gone

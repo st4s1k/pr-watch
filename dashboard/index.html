@@ -860,12 +860,10 @@ function renderHeader() {
   if (state.title) { $("title").textContent = state.title; document.title = state.title; }
   renderChip();
   const o = state.watchOwner, bg = state.background || {};   // the one session that follows the events: live = a heartbeat in the last 3 min
-  if (bg.active && bg.failing) {                        // e.g. Claude Code logged out: the PRs wait, the setup's Check says why
-    $("owner").innerHTML = `<a href="/setup${Q}">Background reviews not starting</a>`;
-    $("owner").title = `${bg.failing.why} (since ${when(bg.failing.since)}). The PRs wait and are tried again at each check; Re-run setup (Check) shows what is missing`;
-  } else if (bg.active) {                               // the watcher starts the review sessions itself: nobody needs to watch
-    $("owner").textContent = "Reviews run in the background";
-    $("owner").title = "The watcher starts a Claude Code session in tmux for each PR to review, one at a time (tmux -L pr-watch ls lists them)";
+  const said = bgLine.line(bg, {when, setup: `/setup${Q}`});   // the watcher starts the sessions: nobody needs to watch
+  if (said) {
+    if (said.html) $("owner").innerHTML = said.html; else $("owner").textContent = said.text;
+    $("owner").title = said.title;
   } else if (!(o && o.live) && bg.wanted && /not installed/.test(bg.why || "")) {   // the fix is on the setup page
     $("owner").innerHTML = `<a href="/setup${Q}">Background reviews need ${esc(bg.why.replace(/ is not installed$/, ""))}</a>`;
     $("owner").title = `${bg.why}: install it in Re-run setup (${/skill/.test(bg.why) ? "Extras: Install the review skills" : "Check"}), then reviews run in the background`;
@@ -1129,12 +1127,12 @@ const LEVEL_TEXT = {comments: "Comments only", none: "Not reviewed"};
 function queuedHtml(pr) {                               // Review now's answer, on its card at once: when its pass starts
   const bg = state.background || {}, q = pr.queued, queue = q.private ? "mine" : "prs";   // its own queue's passes
   const running = ((bg.runs || {})[queue] || bg.running || []).map(k => k.replace("#", " #"));
-  const manual = Number((state.watcher || {}).interval) === 0, free = queueStart.free(state, queue);
+  const manual = Number((state.watcher || {}).interval) === 0, free = queueStart.free(state, queue), stuck = bgLine.why(bg, pr, running.length);
   const place = (q.front ? "you sent it to the front · " : "") + (q.place > 1 ? `${ordinal(q.place)} · ` : "");
   const ahead = (q.place || 1) <= free ? [] : q.place > 1 ? allPrs().filter(p => p.queued && !p.queued.private && p.queued.place === q.place - 1)
     .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
   const text = q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
-    : bg.failing && !running.length ? `Review queued · can't start yet: ${bg.failing.why}`
+    : stuck ? `Review queued · can't start yet: ${stuck}`
     : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}${atOnceNote(queue)}`
     : q.place > free ? `Review queued · ${place}starts after the one before it${atOnceNote(queue)}` : "";
   return `<div class="bgline queued"><span class="meta">${text ? esc(text) : ICON.spinner + "Review starting…"}</span></div>`;

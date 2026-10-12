@@ -28,7 +28,24 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "ok" (to: each item's expected start, the line only where use is still
    above it then, its time when that item really starts).
 
-2. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)* The
+
+2. **The Errors card says "bug queued: <title>" for ever when that item was dropped and queued again under a new
+   title.** *(S · bug)* The maintainer, 2026-10-13: "says bugs queued but I can't find them in the bug queue", a
+   screenshot of two errors (trading #196's): "→ bug queued: The review reads your session's fix in a worktree …"
+   and "→ bug queued: A long message from your session still reaches the …". Both items were dropped and queued
+   again rewritten (queue.log 2026-10-12 10:29 and 12:21, "[bugs] WORK.md: queued dropped …";
+   inbox/bugs/done/remove-tmux-long.txt with 02-tmux-long.item, remove-worktree-read.txt with 08-fix-sent.item), and
+   both shipped under their new titles: "A review or a message from your session starts even when its text is long
+   …" in v1.152.2, "The review reads only the fix your session's reply names …" in v1.160.2.
+   devboard/hooks/reader/errors.ts follow() knows an item by its title only and reads no drop, so the old title
+   stays "queued". Expected: follow() reads the drops in the "[bugs] WORK.md: queued …" lines; a dropped title whose
+   removal came with an item in the same apply (the same file name, remove-<name>.txt and NN-<name>.item, in
+   inbox/bugs/done) follows that item from then on, and its line says the new title ("→ bug queued: <new title> ·
+   fixed in v1.152.2"); one with no such item says "dropped" and counts as done (× clears it). errorwatch.py --list
+   says the same (the reader's comment: a change to one goes to the other). Tests: a drop and its same-named item
+   follow to the new title's release; a drop alone gives "dropped", done; an item never dropped is followed as now.
+
+3. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)* The
    maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's

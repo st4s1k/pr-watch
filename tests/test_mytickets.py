@@ -1,7 +1,8 @@
 """My tickets in headless Chrome (the dashboard at #my-tickets; bin/tickets/ reads Jira, dashboard/ui/mytickets/ draws
 it, bin/ticketfacts.py says what is on each ticket), against a stand-in Jira on this Mac (tests/test_jira.py's:
 127.0.0.1, its own port, nothing leaves the Mac). The tab after My PRs, across both columns; its part is not in the
-page until the tab opens; the rows under their sprint's heading, Later folded; your PR that names a key says so with a
+page until the tab opens; the rows under their sprint's heading, then a fold per future and past sprint and the
+backlog, closed, one opened staying open as the tab draws again; your PR that names a key says so with a
 link to its card; the flow at the top turns Plan, Build and Ready; a phone keeps key, title and what happens now; no
 login asks you to connect Jira; Jira down keeps the last read, greyed. And what is on each ticket from the dashboard's side, alone. Skipped without Google Chrome."""
 import http.server
@@ -35,17 +36,18 @@ S43 = {"id": 43, "name": "Sprint 43", "state": "future"}
 S41 = {"id": 41, "name": "Sprint 41", "state": "closed"}
 
 
-def issue(key, title, status, sprints, points, priority):
-    return {"key": key, "fields": {"summary": title, "status": {"name": status, "statusCategory": {"key": "new"}},
+def issue(key, title, status, sprints, points, priority, category="new"):
+    return {"key": key, "fields": {"summary": title, "status": {"name": status, "statusCategory": {"key": category}},
                                    "issuetype": {"name": "Story"}, "priority": {"name": priority}, "issuelinks": [],
                                    "parent": {"key": "API-1", "fields": {"summary": "Payouts"}},
                                    SPRINT: sprints, POINTS: points}}
 
 
 ISSUES = [issue("API-8", "Name the export by date", "To Do", [S42], 2, "Medium"),
-          issue("API-7", "Retry the payment call", "In Progress", [S41, S42], 3, "High"),
+          issue("API-7", "Retry the payment call", "In Progress", [S41, S42], 3, "High", category="indeterminate"),
           issue("API-9", "Audit log for limits", "To Do", [S43], 5, "Low"),
-          issue("API-10", "Clean the old flags", "In Review", [S41], None, "Medium")]
+          issue("API-10", "Clean the old flags", "In Review", [S41], None, "Medium", category="indeterminate"),
+          issue("API-6", "Name the old export", "Done", [S41], 1, "Low", category="done")]
 ANSWERS = {"/rest/api/3/field": FIELDS, "/rest/api/3/search/jql": {"issues": ISSUES, "isLast": True}}
 READY = "document.querySelectorAll('.band.tickets .tkrow').length > 0"
 ROWS = "[...document.querySelectorAll('.band.tickets .tkrow')].map(row => row.dataset.key)"
@@ -103,13 +105,15 @@ class MyTickets(unittest.TestCase):
                                  " getComputedStyle(document.querySelector('.side')).display !== 'none']"), [False, True])
         self.assertEqual(page.errors(), [])
 
-    def test_rows_under_their_sprint_your_pr_first_later_folded(self):
+    def test_rows_under_their_sprint_your_pr_first_the_others_folded(self):
         page = self.page(self.url + "#my-tickets")
         self.assertEqual(page.js("document.querySelector('.band.tickets > h2').textContent"), "My tickets 4")
         self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"), r"^from Jira at \d\d:\d\d$")
         self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => [g.tagName, g.textContent])"),
-                         [["DIV", f"Sprint 42 · ends {clock.day(END)} · 2"], ["BUTTON", "Later · Sprint 43 and backlog · 2"]])
-        self.assertEqual(page.js(ROWS), ["API-7", "API-8"], "your PR first, then Jira's rank; Later folded")
+                         [["DIV", f"Sprint 42 · ends {clock.day(END)} · 2"], ["DIV", "Started, no sprint · 1"],
+                          ["BUTTON", "Sprint 43 · 1"], ["BUTTON", "Sprint 41 · 1"]])
+        self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10"],
+                         "your PR first, then Jira's rank; In Review in no active sprint: Started; the others folded")
         first = "document.querySelector('.tkrow[data-key=\"API-7\"]')"
         self.assertEqual(page.js(f"(r => [...r.children].map(c => c.textContent.trim()))({first})"),
                          ["API-7", "Retry the payment call", "In Progress", "3 pts", "High", "PR #199 · on My PRs"])
@@ -118,9 +122,19 @@ class MyTickets(unittest.TestCase):
                                  f" r.querySelector('.why a').getAttribute('href')])({first})"),
                          ["API-1: Payouts · Story", f"http://127.0.0.1:{self.jira.server_address[1]}/browse/API-7",
                           "tst prog", "High", "#my-prs/api/199"])
-        page.click(".tgroup.later")
-        self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-9", "API-10"], "a closed sprint counts as none: Later")
-        self.assertEqual(page.js("document.querySelector('.tgroup.later').getAttribute('aria-expanded')"), "true")
+        for at in range(2):
+            page.js(f"document.querySelectorAll('.tgroup.fold')[{at}].click()")
+        self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10", "API-9", "API-6"],
+                         "a closed sprint counts as none for a ticket not done; a Done one shows under it")
+        self.assertEqual(page.js("[...document.querySelectorAll('.tgroup.fold')].map(f => f.getAttribute('aria-expanded'))"),
+                         ["true", "true"])
+        self.assertEqual(page.js("document.querySelector('.tkrow[data-key=\"API-6\"] .tstate').textContent"), "",
+                         "a Done row: no Start")
+        page.click('[data-tab="all"]')
+        page.click('[data-tab=":tickets"]')
+        page.wait(READY)
+        self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10", "API-9", "API-6"],
+                         "the folds you opened stay open when the tab draws again")
         page.click('.tkrow[data-key="API-7"] .why a')
         page.wait("tab === ':mine'")
         self.assertEqual(page.js("location.hash"), "#my-prs/api/199", "the PR's card on My PRs")
@@ -307,7 +321,7 @@ class MyTickets(unittest.TestCase):
         page = self.page(self.url + "#my-tickets", ready="!!document.querySelector('.band.tickets.stale')")
         self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"),
                          r"^Jira did not answer at \d\d:\d\d$")
-        self.assertEqual(page.js(ROWS), ["API-7", "API-8"], "the last read stays")
+        self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10"], "the last read stays")
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.tkrow')).opacity"), "0.55")
 
 

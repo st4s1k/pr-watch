@@ -1,7 +1,10 @@
 """My tickets' words (view.py) from a kept read: a heading per active sprint, two for two teams, the one that ends first
-first; a closed sprint does not count; the Later fold for future sprints and the backlog; no sprint field, one list;
-in a group a PR first, then Jira's rank; a row's status tone, points, priority and hover; what happens now; the line
-under the title for each state, its time said right on another day. Plain data: no kit, no Chrome."""
+first, its Done tickets in a fold under it; a closed sprint does not count; Started holds what began outside an
+active sprint, never Backlog; a fold per future sprint, the soonest first; Backlog; a fold per past sprint for the
+Done tickets, the newest first; Done with no sprint last; a Done row has no Start and no PR Watch session; no sprint field, one list
+and the Done fold; in a group a PR first, then Jira's rank; a row's status tone, points, priority and hover; what
+happens now; the line under the title for each state, its time said right on another day. Plain data: no kit, no
+Chrome."""
 import os
 import sys
 import time
@@ -18,19 +21,26 @@ NOW = datetime(2026, 10, 9, 12, 41, tzinfo=timezone.utc)
 UTC = mock.patch.dict(os.environ, {"TZ": "UTC"})     # the words' local times: the tests' in UTC
 
 
-def sprint(name, state, end=None, number=None):
-    return {"id": number or int(name.split()[-1]), "name": name, "state": state, "end": end}
+def sprint(name, state, end=None, number=None, start=None):
+    return {"id": number or int(name.split()[-1]), "name": name, "state": state, "start": start, "end": end}
 
 
 S42 = sprint("Sprint 42", "active", "2026-10-14T15:00:00.000Z")
 S7 = sprint("Owls 7", "active", "2026-10-13T15:00:00.000Z")
 S43 = sprint("Sprint 43", "future")
+S18 = sprint("Sprint 18", "closed", "2026-09-14T15:00:00.000Z")
+S19 = sprint("Sprint 19", "closed", "2026-09-28T15:00:00.000Z")
 
 
-def row(key, sprint_of=None, status="To Do", points=None, priority="Medium", parent=None, kind="Story"):
+def row(key, sprint_of=None, status="To Do", points=None, priority="Medium", parent=None, kind="Story",
+        category="new", past=None):
     return {"key": key, "title": f"Ticket {key}", "url": f"https://acme.atlassian.net/browse/{key}", "status": status,
-            "category": "new", "type": kind, "priority": priority, "parent": parent, "points": points,
-            "sprint": sprint_of, "blockedBy": []}
+            "category": category, "type": kind, "priority": priority, "parent": parent, "points": points,
+            "sprint": sprint_of, "past": past, "blockedBy": []}
+
+
+def done(key, sprint_of=None, past=None):
+    return row(key, sprint_of, "Done", category="done", past=past)
 
 
 def kept(*rows, sprints=True, points=True, **more):
@@ -52,28 +62,90 @@ class View(unittest.TestCase):
     def keys(self, group):
         return [one["key"] for one in group["rows"]]
 
+    def shown(self, found):
+        """[(title, note, fold, keys)] of the answer's groups, top to bottom."""
+        return [(g["title"], g["note"], g["fold"], self.keys(g)) for g in found["groups"]]
+
     def test_a_heading_per_active_sprint_the_one_that_ends_first_first(self):
         found = self.answer(kept(row("A-1", S42), row("O-1", S7), row("A-2", S42)))
         self.assertEqual([(g["title"], g["note"], self.keys(g)) for g in found["groups"]],
                          [("Owls 7", "ends Tue 13 Oct · 1", ["O-1"]), ("Sprint 42", "ends Wed 14 Oct · 2", ["A-1", "A-2"])])
-        self.assertEqual((found["later"], found["count"]), (None, 3))
+        self.assertEqual((len(found["groups"]), found["count"]), (2, 3))
 
-    def test_later_holds_future_sprints_and_the_backlog_folded(self):
-        found = self.answer(kept(row("A-1", S42), row("A-2", S43), row("A-3"), row("A-4", sprint("Sprint 44", "future"))))
-        self.assertEqual(found["later"], {"note": "Sprint 43, Sprint 44 and backlog · 3", "rows": found["later"]["rows"]})
-        self.assertEqual(self.keys(found["later"]), ["A-2", "A-3", "A-4"])
-        only = self.answer(kept(row("A-2", S43)))
-        self.assertEqual((only["groups"], only["later"]["note"]), ([], "Sprint 43 · 1"), "no active sprint: Later only")
-        self.assertEqual(self.answer(kept(row("A-3")))["later"]["note"], "backlog · 1")
+    def test_every_group_top_to_bottom_the_open_ones_first(self):
+        found = self.answer(kept(done("D-1", past=S19), row("B-1"), row("F-1", S43), done("A-2", S42),
+                                 row("S-1", status="In Progress", category="indeterminate"), row("A-1", S42), done("D-2")))
+        self.assertEqual(self.shown(found), [("Sprint 42", "ends Wed 14 Oct · 1", False, ["A-1"]),
+                                             ("Done", "1", True, ["A-2"]),
+                                             ("Started, no sprint", "1", False, ["S-1"]),
+                                             ("Sprint 43", "1", True, ["F-1"]),
+                                             ("Backlog", "1", True, ["B-1"]),
+                                             ("Sprint 19", "ended Mon 28 Sept · 1", True, ["D-1"]),
+                                             ("Done, no sprint", "1", True, ["D-2"])])
+        self.assertEqual([g["id"] for g in found["groups"]],
+                         ["active:42", "done:42", "started", "future:43", "backlog", "past:19", "done"])
+        self.assertEqual(found["count"], 4, "the tickets not done")
+
+    def test_a_started_ticket_with_no_sprint_goes_to_started_not_backlog(self):
+        found = self.answer(kept(row("A-1", status="In Review", category="indeterminate", past=S19), row("A-2")))
+        self.assertEqual(self.shown(found), [("Started, no sprint", "1", False, ["A-1"]), ("Backlog", "1", True, ["A-2"])])
+        future = self.answer(kept(row("A-3", S43, "In Progress", category="indeterminate")))
+        self.assertEqual(self.shown(future), [("Started, no sprint", "1", False, ["A-3"])], "never in a closed fold")
+
+    def test_an_open_ticket_with_your_work_on_it_goes_to_started(self):
+        on = {"A-1": {"session": "a-1-fix"}, "A-2": {"work": "A-2"}, "A-3": {"pr": {"repo": "api", "number": 194}},
+              "A-4": {"teammate": {"repo": "api", "number": 195, "author": "mia"}},
+              "A-5": {"branch": [{"repo": "api", "branch": "a-5"}]}}
+        found = self.answer(kept(*(row(f"A-{n}") for n in range(1, 6))), on)
+        self.assertEqual(self.shown(found), [("Started, no sprint", "3", False, ["A-3", "A-1", "A-2"]),
+                                             ("Backlog", "2", True, ["A-4", "A-5"])])
+        mine = view.view(kept(row("A-6")), True, {}, NOW, {"A-6": {"kind": "running", "text": "Planning · the plan"}})
+        self.assertEqual(self.shown(mine), [("Started, no sprint", "1", False, ["A-6"])], "PR Watch's session on it")
+
+    def test_two_future_sprints_two_folds_the_soonest_first(self):
+        s44 = sprint("Sprint 44", "future", start="2026-10-19T08:00:00.000Z")
+        s45 = sprint("Sprint 45", "future", start="2026-10-26T08:00:00.000Z")
+        found = self.answer(kept(row("A-1", s45), row("A-2", S43), row("A-3", s44), row("A-4", s45)))
+        self.assertEqual(self.shown(found), [("Sprint 44", "starts Mon 19 Oct · 1", True, ["A-3"]),
+                                             ("Sprint 45", "starts Mon 26 Oct · 2", True, ["A-1", "A-4"]),
+                                             ("Sprint 43", "1", True, ["A-2"])], "no start: after the dated ones")
+
+    def test_a_done_ticket_shows_only_under_its_last_sprint_the_newest_first(self):
+        found = self.answer(kept(done("A-1", past=S18), done("A-2", past=S19), row("A-3", past=S19)))
+        self.assertEqual(self.shown(found), [("Backlog", "1", True, ["A-3"]),
+                                             ("Sprint 19", "ended Mon 28 Sept · 1", True, ["A-2"]),
+                                             ("Sprint 18", "ended Mon 14 Sept · 1", True, ["A-1"])])
+        self.assertEqual(found["note"], "from Jira at 12:41")
+        only = self.answer(kept(done("A-1", past=S18)))
+        self.assertEqual((only["count"], only["note"]), (0, "No open ticket of yours, from Jira at 12:41"))
+        future = self.answer(kept(done("A-4", S43)))
+        self.assertEqual(self.shown(future), [("Done, no sprint", "1", True, ["A-4"])], "in no closed sprint")
+
+    def test_the_active_sprint_s_done_fold_under_its_rows(self):
+        found = self.answer(kept(done("A-1", S42, past=S19), row("A-2", S42), done("A-3", S42)))
+        self.assertEqual(self.shown(found), [("Sprint 42", "ends Wed 14 Oct · 1", False, ["A-2"]),
+                                             ("Done", "2", True, ["A-1", "A-3"])])
+        alldone = self.answer(kept(done("A-1", S42)))
+        self.assertEqual(self.shown(alldone), [("Sprint 42", "ends Wed 14 Oct · 0", False, []), ("Done", "1", True, ["A-1"])])
+
+    def test_no_start_and_no_session_of_pr_watch_s_on_a_done_row(self):
+        mine = {key: {"kind": "stopped", "text": "Its session ended", "button": {"label": "Resume", "act": "start"},
+                      "card": {"steps": []}} for key in ("A-1", "A-3")}
+        on = {"A-1": {"pr": {"repo": "api", "number": 194}}}
+        found = view.view(kept(done("A-1", S42), row("A-2", S42), done("A-3", S42)), True, on, NOW, mine)
+        lines = {one["key"]: one for g in found["groups"] for one in g["rows"]}
+        self.assertEqual((lines["A-1"]["button"], lines["A-1"]["card"], lines["A-1"]["now"]["text"]),
+                         (None, None, "PR #194 · on My PRs"), "its work is over: your PR on it, nothing to press")
+        self.assertEqual((lines["A-3"]["button"], lines["A-3"]["card"], lines["A-3"]["now"]), (None, None, None))
+        self.assertEqual(lines["A-2"]["button"]["label"], "Start")
 
     def test_a_sprint_without_an_end_says_only_its_count(self):
         found = self.answer(kept(row("A-1", sprint("Sprint 42", "active"))))
         self.assertEqual(found["groups"][0]["note"], "1")
 
-    def test_no_sprint_field_one_list_with_no_heading(self):
-        found = self.answer(kept(row("A-2"), row("A-1"), sprints=False))
-        self.assertEqual([(g["title"], self.keys(g)) for g in found["groups"]], [("", ["A-2", "A-1"])])
-        self.assertIsNone(found["later"])
+    def test_no_sprint_field_one_list_with_no_heading_then_the_done_fold(self):
+        found = self.answer(kept(row("A-2"), done("A-3"), row("A-1"), sprints=False))
+        self.assertEqual(self.shown(found), [("", "", False, ["A-2", "A-1"]), ("Done", "1", True, ["A-3"])])
 
     def test_in_a_group_a_pr_first_then_jiras_rank(self):
         on = {"A-3": {"pr": {"repo": "api", "number": 194}}, "A-1": {"session": "a-1-fix"}}

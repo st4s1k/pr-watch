@@ -406,8 +406,8 @@ class Pages(unittest.TestCase):
         menu, never the page's other things. The gallery's rows, the presses caught."""
         page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
         page.js("window.done = []; myTickets.draw(document.querySelector('.tickets-frame'), {answer: {login: true,"
-                " note: '', stale: false, refused: false, count: 1, points: true, flow: {}, later: null, groups: [{"
-                " title: '', note: '', rows: [{key: 'API-9', title: 'T', url: '#', status: 'To Do', tone: 'todo',"
+                " note: '', stale: false, refused: false, count: 1, points: true, flow: {}, groups: [{"
+                " id: 'open', title: '', note: '', fold: false, rows: [{key: 'API-9', title: 'T', url: '#', status: 'To Do', tone: 'todo',"
                 " points: '1 pt', priority: 'Low', high: false, hover: '', now: null, button: null,"
                 " menu: [{label: 'Start in my session', act: 'mine'}]}]}]}, local: true,"
                 " onAct: async (key, act) => { done.push([key, act]); return {ok: true}; },"

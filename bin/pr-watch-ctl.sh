@@ -44,11 +44,13 @@
 #                                        noticed, for a terminal, a script or any session (bin/errorsctl.py): one
 #                                        warning in the Errors panel, "reported by" the session that runs it (else
 #                                        "a terminal"), never a notification by itself; prints the record's id
-#                   reply <repo> <pr> <id>[,<id>...]|all "<text>" [--diff <file>|-]   what a Claude session says
-#                                        about findings of a private review (bin/threadreply.py): your session's goes
-#                                        to the review, the review's to your session; shown under each finding on its
-#                                        My PRs card, a diff (a file, "-": stdin) as one line that opens to it; the
-#                                        review may also answer about a teammate's comment it read (c<id>)
+#                   reply <repo> <pr> <id>[,<id>...]|all "<text>" [--diff <file>|- | --folder <path>]   what a
+#                                        Claude session says about findings of a private review (bin/threadreply.py):
+#                                        your session's goes to the review, the review's to your session; shown under
+#                                        each finding on its My PRs card, a diff (a file, "-": stdin) as one line that
+#                                        opens to it; a fix's folder (--folder, else where a reply that says fixed
+#                                        runs) checked now, the only one the review reads; the review may also answer
+#                                        about a teammate's comment it read (c<id>)
 #                   comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"]   your
 #                                        session's word on a teammate's comment (bin/commentreport.py), shown under it
 #                                        on its My PRs card, with the reply it drafted for your Post there
@@ -260,7 +262,7 @@ case "$1" in
                echo "       $me queue-order <repo> <pr> ... | reset   your own order of the review queue"
                echo "       $me errors [--all] [--json] | errors-ack <id>... | --all   list or acknowledge the errors"
                echo "       $me report \"<what went wrong>\" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem"
-               echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|-]   about a private review's findings"
+               echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|- | --folder <path>]   about a private review's findings"
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"]   about a teammate's comment"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"

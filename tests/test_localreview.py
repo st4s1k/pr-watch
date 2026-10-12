@@ -1,6 +1,8 @@
 """Review before the push (bin/localreview.py): the review that answers your session reads the fixes in your
 checkout, read only, marks them fixed locally, and a push of exactly that change needs no new pass. The maintainer:
-"fix locally until the reviewer is satisfied". No sandbox: temporary folders, git clones of our own, the clock given."""
+"fix locally until the reviewer is satisfied". It reads only the fix your session's reply names (bin/fixplace.py): the
+maintainer, 2026-10-12, "the real cause and a real fix". No sandbox: temporary folders, git clones of our own, the clock
+given."""
 import hashlib
 import os
 import shutil
@@ -26,6 +28,7 @@ import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 import settlefinding  # noqa: E402
 import threadhint  # noqa: E402
+import threadreply  # noqa: E402
 import threadreview  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -91,6 +94,13 @@ class Base(unittest.TestCase):
         self.write("src/db.py", DB.replace("db line 3\n", "db line 3\nimport contextlib\nimport db\n"))
         git(self.clone, "add", "src")
 
+    def name_the_fix(self, here=None, text="fixed locally, staged", **where):
+        """Your session's reply on f1 that says where its fix is, as the reply command keeps it: the folder it runs in
+        (here: your clone unless said), or where's folder= (--folder) or diff= (--diff)."""
+        code, said = threadreply.reply(self.config, "api", 199, "f1", text, thread.YOU, here=here or self.clone,
+                                       **where)
+        self.assertEqual(code, 0, said)
+
     def state_of_the_folder(self):
         """What a read must leave as it was: the index's bytes, the status, the head."""
         with open(os.path.join(self.clone, ".git", "index"), "rb") as source:
@@ -105,6 +115,9 @@ class ReadsTheLocalWork(Base):
         self.assertFalse(ok, "not before the review read the local work")
         self.assertIn("localreview.py read api 199", said)
         self.fix_locally()
+        self.name_the_fix()
+        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["log"][-1]["folder"],
+                         os.path.realpath(self.clone), "the folder the reply ran in, kept with it")
         before = self.state_of_the_folder()
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
@@ -129,6 +142,7 @@ class ReadsTheLocalWork(Base):
 
     def test_the_read_runs_as_the_session_runs_it_a_command_not_python3(self):
         self.fix_locally()                     # without its run bit it does not start (a session gets exit 126)
+        self.name_the_fix()
         path = os.path.join(self.tmp, "config.json")
         prwatch.write_json(path, self.config)
         done = subprocess.run([os.path.join(REPO, "bin", "localreview.py"), "read", "api", "199"], capture_output=True,
@@ -137,32 +151,76 @@ class ReadsTheLocalWork(Base):
         self.assertIn("lines changed: src/db.py 4-5; src/retry.py 42", done.stdout)
         self.assertEqual(self.record()["local"]["head"], self.head)
 
-    def test_no_read_in_a_folder_on_another_branch_or_not_a_clone(self):
+    def test_a_reply_that_says_fixed_from_a_folder_on_another_branch_is_refused_and_nothing_goes(self):
         git(self.clone, "checkout", "-q", "main")
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed locally, staged", thread.YOU,
+                                       here=self.clone)
+        self.assertEqual((code, said), (1, f"api #199: nothing sent: {os.path.realpath(self.clone)} is on main, not on "
+                                           f"the PR's feature/retry; its feature/retry is at {self.head[:7]}, the head "
+                                           "reviewed. Say where the fix is: --folder <your worktree> or --diff <file>"))
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed", thread.YOU, folder=self.tmp)
+        self.assertEqual((code, said), (1, f"api #199: nothing sent: {self.tmp} is not a clone of api. Say where the "
+                                           "fix is: --folder <your worktree> or --diff <file>"))
+        self.assertNotIn("log", thread.of(self.config["state_dir"], "api", 199), "nothing reaches the review")
+        for text in ("why is this a problem?", "Can f1 be fixed in a follow-up PR?", "f1 isn't fixed: your call",
+                     "cannot be fixed here, not yet fixed upstream"):
+            with self.subTest(text=text):
+                self.assertEqual(threadreply.reply(self.config, "api", 199, "f1", text, thread.YOU, here=self.clone)[0],
+                                 0, "a reply that names no fix needs no folder")
+                self.assertNotIn("folder", thread.of(self.config["state_dir"], "api", 199)["log"][-1])
         code, text = localreview.read(self.config, "api", 199)
-        self.assertEqual(code, 1)
-        self.assertIn("is on main, not on the PR's feature/retry", text)
+        self.assertEqual((code, text), (1, "api #199: the local work was not read: no reply of your session since the "
+                                           f"review names where its fix is. {localreview.ASK}"))
         self.assertNotIn("local", self.record())
-        git(self.clone, "checkout", "-q", "feature/retry")
-        self.repo["folder"] = self.tmp
-        self.assertIn("is not a clone of api", localreview.read(self.config, "api", 199)[1])
 
-    def test_the_folder_of_a_session_the_hook_told_is_read_first(self):
+    def test_a_worktree_named_with_folder_is_read_with_its_staged_change_and_its_patch_id(self):
+        tree = os.path.join(self.tmp, "api-199")
+        git(self.clone, "checkout", "-q", "main")
+        git(self.clone, "worktree", "add", "-q", tree, "feature/retry")
+        with open(os.path.join(tree, "src", "retry.py"), "w") as out:
+            out.write(RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n"))
+        git(tree, "add", "src")
+        self.name_the_fix(here=self.tmp, folder=tree)   # run from elsewhere: --folder names it
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn(f"the local work in {os.path.realpath(tree)} (branch feature/retry)", text)
+        local = self.record()["local"]
+        staged = localreview.git(tree, *localreview.DIFF, self.head, "--")[1]
+        self.assertEqual((local["folder"], local["patch"], local["lines"]),
+                         (os.path.realpath(tree), localreview.patch_id(tree, staged), {"src/retry.py": [[42, 42]]}))
+        self.assertTrue(local["patch"])
+
+    def test_a_review_that_names_no_branch_takes_only_a_diff(self):
+        record = self.record()
+        record.pop("branch", None)
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed", thread.YOU, here=self.clone)
+        self.assertEqual((code, said), (1, f"api #199: nothing sent: the review of api names no branch to read in "
+                                           f"{os.path.realpath(self.clone)}: only a diff can carry the fix. Say where "
+                                           "the fix is: --folder <your worktree> or --diff <file>"))
+
+    def test_the_read_never_looks_at_a_folder_no_reply_named(self):
         tree = os.path.join(self.tmp, "api-retry")
         git(self.clone, "checkout", "-q", "main")
         git(self.clone, "worktree", "add", "-q", tree, "feature/retry")
         self.config["auto_fix"] = {"on": True}            # the hook speaks only with Auto-fix on, and the PR's own
         myprs.put_auto_fix(self.config, "api", 199, True, "test")
         self.assertTrue(threadhint.line(self.config, "s-1", tree, T0))
-        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["folders"], [tree])
+        self.assertNotIn("folders", thread.of(self.config["state_dir"], "api", 199), "no folder kept to guess from")
         with open(os.path.join(tree, "src", "retry.py"), "w") as out:
-            out.write(RETRY)
+            out.write(RETRY)                              # a change in the folder pr-watch told: no reply names it
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 1, text)
+        self.assertIn("no reply of your session since the review names where its fix is", text)
+        self.name_the_fix(here=os.path.join(tree, "src"))   # a subfolder of the worktree names it
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         self.assertIn(f"the local work in {os.path.realpath(tree)} (branch feature/retry)", text)
+        self.assertEqual(self.record()["local"]["folder"], os.path.realpath(tree))
 
     def test_a_new_finding_goes_only_on_a_line_the_local_work_changed(self):
         self.fix_locally()
+        self.name_the_fix(text="the work is in this folder", folder=self.clone)   # asks nothing: no wait on f1
         self.assertIn("read the local work first", localreview.add(self.config, "api", 199, "src/db.py", 5, "Unused.")[1])
         localreview.read(self.config, "api", 199)
         ok, said = localreview.add(self.config, "api", 199, "src/db.py", 12, "Unused import.")
@@ -182,6 +240,7 @@ class ReadsTheLocalWork(Base):
 
     def test_nothing_left_but_fixed_locally_says_ready_to_push(self):
         self.fix_locally()
+        self.name_the_fix()
         localreview.read(self.config, "api", 199)
         selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
         self.assertEqual(sessionend.nothing_open(self.record()), "", "f2 is still open")
@@ -193,22 +252,21 @@ class ReadsTheLocalWork(Base):
 
 class ReadsTheBranchNotCheckedOut(Base):
     """Seen 2026-10-08: your session amended its fix on the PR's branch in your clone, then checked out another branch;
-    the read dropped that clone and read PR Watch's own checkout, still at the head reviewed: "no change"."""
+    the read dropped that clone and read PR Watch's own checkout, still at the head reviewed: "no change". Now the
+    reply names the clone, and its copy of the PR's branch is read."""
 
     def setUp(self):
         super().setUp()
         self.dev = os.path.join(self.tmp, "dev-api-199")  # a clean checkout at the head reviewed, as pr-watch's own
         git(self.tmp, "clone", "-q", "-b", "feature/retry", self.clone, self.dev)
         git(self.dev, "remote", "set-url", "origin", "https://github.com/acme/api.git")
-        state = self.config["state_dir"]
-        thread.seen_in(state, "api", 199, self.clone)
-        thread.seen_in(state, "api", 199, self.dev)       # newest first: the clean one is looked at first
 
-    def test_the_amended_branch_in_a_clone_on_another_branch_is_read_before_a_clean_checkout(self):
+    def test_the_amended_branch_in_a_clone_on_another_branch_is_read_when_the_reply_names_it(self):
         self.fix_locally()
         git(self.clone, "commit", "-q", "--amend", "--no-edit")
         amended = git(self.clone, "rev-parse", "HEAD")
         git(self.clone, "checkout", "-q", "-b", "feature/other", "main")
+        self.name_the_fix(here=self.dev, text="fixed locally, amended", folder=self.clone)   # --folder wins
         before = self.state_of_the_folder()
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
@@ -226,51 +284,40 @@ class ReadsTheBranchNotCheckedOut(Base):
                          "the patch id of the amended commit: its push needs no new review")
         self.assertTrue(local["patch"])
 
-    def test_only_a_clean_checkout_at_the_head_says_no_change_and_names_each_folder(self):
-        git(self.clone, "checkout", "-q", "main")
+    def test_a_named_clean_checkout_at_the_head_says_no_change_and_where_its_branch_sits(self):
+        self.fix_locally()                                # in your clone, which no reply names
+        self.name_the_fix(here=self.dev)
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         self.assertIn(f"no change against the head reviewed: nothing to mark fixed locally. Looked at: "
-                      f"{os.path.realpath(self.dev)} is on feature/retry at {self.head[:7]}, the head reviewed; "
-                      f"{os.path.realpath(self.clone)} is on main, not on the PR's feature/retry; its feature/retry "
-                      f"is at {self.head[:7]}, the head reviewed", text)
+                      f"{os.path.realpath(self.dev)} is on feature/retry at {self.head[:7]}, the head reviewed", text)
         self.assertEqual(self.record()["local"]["folder"], os.path.realpath(self.dev))
 
-    def test_an_older_copy_of_the_branch_that_never_sat_at_the_head_is_not_the_work(self):
-        git(self.clone, "checkout", "-q", "main")         # the head reviewed was amended in another clone: here the
-        git(self.clone, "branch", "-q", "-D", "feature/retry")   # branch holds the copy before, its reflog no head
-        git(self.clone, "checkout", "-q", "-b", "feature/retry", "main")
-        self.write("src/retry.py", RETRY.replace("retry line 42\n", "while retry(): pass\n"))
-        git(self.clone, "commit", "-q", "-am", "the PR, before its amend")
-        older = git(self.clone, "rev-parse", "HEAD")
-        for checked in ("main", "feature/retry"):        # not checked out, then checked out: neither is read
-            with self.subTest(checked=checked):
-                git(self.clone, "checkout", "-q", checked)
-                code, text = localreview.read(self.config, "api", 199)
-                self.assertEqual(code, 0, text)
-                self.assertIn(f"no change against the head reviewed: nothing to mark fixed locally. Looked at: "
-                              f"{os.path.realpath(self.dev)} is on feature/retry at {self.head[:7]}, the head reviewed",
-                              text)
-                self.assertIn(f"its feature/retry is at {older[:7]}, an older copy" if checked == "main" else
-                              f"is on feature/retry at {older[:7]}, an older copy", text)
-                self.assertEqual(self.record()["local"]["folder"], os.path.realpath(self.dev))
+    def test_a_folder_on_another_branch_whose_copy_sits_at_the_head_is_refused(self):
+        git(self.clone, "checkout", "-q", "main")
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "see there", thread.YOU, folder=self.clone)
+        self.assertEqual(code, 1)
+        self.assertIn(f"its feature/retry is at {self.head[:7]}, the head reviewed. Say where the fix is", said)
 
-    def test_a_prs_branch_behind_the_head_reviewed_is_not_the_work(self):
-        shutil.rmtree(self.dev)
+    def test_a_prs_branch_behind_the_head_reviewed_is_refused(self):
         git(self.clone, "checkout", "-q", "main")
         git(self.clone, "branch", "-q", "-f", "feature/retry", "main")   # an old copy of the branch, never pulled
-        code, text = localreview.read(self.config, "api", 199)
-        self.assertEqual(code, 1, text)
         base = git(self.clone, "rev-parse", "main")
-        self.assertIn(f"its feature/retry is at {base[:7]}, behind the head reviewed", text)
-        self.assertNotIn("local", self.record())
+        for checked in ("main", "feature/retry"):        # not checked out, then checked out: neither holds the fix
+            with self.subTest(checked=checked):
+                git(self.clone, "checkout", "-q", checked)
+                code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed", thread.YOU, here=self.clone)
+                self.assertEqual(code, 1, said)
+                self.assertIn(f"at {base[:7]}, behind the head reviewed (a git pull there brings it). Say where the "
+                              "fix is", said)
+        self.assertNotIn("log", thread.of(self.config["state_dir"], "api", 199))
 
 
 class ReadsTheDiffSentWithTheReply(Base):
     """Seen 2026-10-09: your session fixed the PR in a clone of its own scratchpad, pr-watch knows no such folder, and
     sent the fix with `reply … --diff`; the read looked only in folders, found nothing, and could mark nothing fixed
-    locally. A told worktree removed since was named "not a clone". Here GitHub is a bare repo of ours, the clock is
-    given: the review ends at REVIEWED."""
+    locally. Now the diff a reply sends is what is read, and the newest reply's place wins. Here GitHub is a bare repo
+    of ours, the clock is given: the review ends at REVIEWED."""
 
     def setUp(self):
         self.at(REVIEWED)
@@ -314,14 +361,12 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.at(REVIEWED + timedelta(minutes=2))
         return git(self.copy, "rev-parse", "HEAD")
 
-    def test_with_no_folder_holding_the_work_the_diff_sent_is_read(self):
+    def test_the_diff_a_reply_sent_is_read_as_sent(self):
         self.send_the_fix()
         text = self.read_and_answer()
-        self.assertIn("api #199: no folder holds the local work, so this is the diff sent with the reply by API-12 "
-                      "at 2026-10-09T22:04:00Z (branch feature/retry), against "
-                      f"{self.head[:7]}, the head reviewed. Read only.", text)
-        self.assertIn(f"folders looked at: {os.path.realpath(self.clone)} is on main, not on the PR's feature/retry; "
-                      f"its feature/retry is at {self.head[:7]}, the head reviewed", text)
+        self.assertIn("api #199: the local work is the diff sent with the reply by API-12 at 2026-10-09T22:04:00Z "
+                      f"(branch feature/retry), against {self.head[:7]}, the head reviewed. Read only.", text)
+        self.assertNotIn(os.path.realpath(self.clone), text, "no folder looked at")
         self.assertIn("+for _ in range(3): retry()", text)
         self.assertIn("lines changed: src/db.py 4-5; src/retry.py 42", text)
         local = self.record()["local"]
@@ -342,15 +387,6 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertEqual(read, localreview.patch_id(self.own, pushed),
                          "the patch id of the diff sent is the push's, whitespace and the last newline too")
         self.assertEqual(git(self.clone, "rev-parse", "feature/retry"), self.head, "your clone is left as it was")
-
-    def test_a_folder_of_yours_that_holds_the_push_is_read_with_no_fetch(self):
-        self.send_the_fix()
-        self.read_and_answer()
-        new = self.push()
-        git(self.clone, "fetch", "-q", self.github, "feature/retry")   # your clone fetched it
-        with mock.patch.object(localreview.rebase, "clone_holding", side_effect=AssertionError("no fetch")):
-            self.assertIsNone(localreview.news(self.config, self.repo, 199, new))
-        self.assertEqual(self.record()["head"], new)
 
     def test_the_pages_read_never_fetches_and_keeps_the_read_for_the_watcher(self):
         self.send_the_fix()
@@ -397,25 +433,23 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertEqual(self.record()["head"], self.head)
         self.assertNotIn("local", self.record(), "a read counts for one push")
 
-    def test_a_folder_with_work_off_the_head_comes_before_the_diff_sent(self):
-        self.send_the_fix()
+    def test_the_newest_reply_names_what_is_read_a_folder_or_a_diff(self):
         git(self.clone, "checkout", "-q", "feature/retry")
         self.write("src/retry.py", RETRY.replace("retry line 42\n", "for _ in range(5): retry()\n"))
+        self.name_the_fix()                               # your clone, with its change
+        self.send_the_fix()                               # then the diff, newer
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn("the local work is the diff sent with the reply", text)
+        self.assertNotIn("range(5)", text, "the folder an older reply named is not read")
+        self.assertEqual(self.record()["local"]["folder"], localreview.SENT)
+        self.at(REVIEWED + timedelta(minutes=2))
+        self.name_the_fix(folder=self.clone)              # the newest reply names the folder again
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         self.assertIn(f"the local work in {os.path.realpath(self.clone)} (branch feature/retry)", text)
-        self.assertNotIn("no folder holds the local work", text)
+        self.assertIn("+for _ in range(5): retry()", text)
         self.assertEqual(self.record()["local"]["folder"], os.path.realpath(self.clone))
-
-    def test_a_folder_at_the_head_with_no_change_does_not_hide_the_diff_sent(self):
-        self.send_the_fix()
-        git(self.clone, "checkout", "-q", "feature/retry")   # checked out, nothing changed: "no change" before
-        code, text = localreview.read(self.config, "api", 199)
-        self.assertEqual(code, 0, text)
-        self.assertIn("no folder holds the local work, so this is the diff sent with the reply", text)
-        self.assertIn(f"folders looked at: {os.path.realpath(self.clone)} is on feature/retry at {self.head[:7]}, the "
-                      "head reviewed", text)
-        self.assertEqual(self.record()["local"]["folder"], localreview.SENT)
 
     def test_a_diff_sent_before_the_review_is_not_the_work(self):
         self.send_the_fix(at=T0)                          # an earlier round's fix, reviewed since
@@ -424,18 +458,20 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertIn("api #199: the local work was not read: ", text)
         self.assertNotIn("local", self.record())
 
-    def test_a_told_folder_removed_since_is_named_gone_not_not_a_clone(self):
+    def test_a_named_folder_removed_since_is_named_gone_not_not_a_clone(self):
         gone = os.path.join(self.tmp, "api-193")
-        git(self.clone, "worktree", "add", "-q", "-b", "feature/193", gone)
-        thread.seen_in(self.config["state_dir"], "api", 199, gone)
+        git(self.clone, "worktree", "add", "-q", gone, "feature/retry")
+        self.name_the_fix(here=gone)
         git(self.clone, "worktree", "remove", gone)
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 1, text)
-        self.assertIn(f"the local work was not read: {gone} is gone; {os.path.realpath(self.clone)} is on main", text)
+        self.assertIn(f"the local work was not read: {os.path.realpath(gone)} is gone. {localreview.ASK}", text)
         self.assertNotIn("not a clone", text)
 
-    def test_the_reviews_rules_name_the_diff_sent_with_the_reply(self):
-        self.assertIn("its work in the folder it sits in, else the diff it sent with its reply", threadreview.RULES)
+    def test_the_reviews_rules_name_the_fix_the_reply_names(self):
+        self.assertIn("only the fix its newest reply names, the folder it said or the diff it sent",
+                      threadreview.RULES)
+        self.assertIn("ask it in your reply where its fix is", threadreview.RULES)
 
 
 class ThePush(Base):
@@ -443,6 +479,7 @@ class ThePush(Base):
     def setUp(self):
         super().setUp()
         self.fix_locally()
+        self.name_the_fix()
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
@@ -530,6 +567,7 @@ class AnsweredAfterTheRead(Base):
     def setUp(self):
         super().setUp()
         self.fix_locally()
+        self.name_the_fix()
 
     def push(self):
         git(self.clone, "commit", "-q", "-m", "the fixes")

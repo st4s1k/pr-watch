@@ -41,6 +41,7 @@ import selfreview  # noqa: E402
 import settlefinding  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
+import threadreply  # noqa: E402
 from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -116,11 +117,18 @@ class Base(unittest.TestCase):
     def record(self):
         return selfreview.read(self.config, "api", 199)
 
+    def name_the_fix(self):
+        """Your session's reply on f1 run in your checkout: the folder of its fix, the only one the review reads."""
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed locally, staged", thread.YOU,
+                                       here=self.clone)
+        self.assertEqual(code, 0, said)
+
     def settle_all(self):
         """Your session fixed f1 and staged it, the review read it and marked it, and agreed f2 is not a problem."""
         settle.settle(self.config["state_dir"], "api", 199, "f1", "agreed", ["at most 3 tries"], T0)
         self.write("src/retry.py", RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n"))
         git(self.clone, "add", "src")
+        self.name_the_fix()
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         ok, message = selfmark.mark(self.config, "api", 199, "f1", selfreview.LOCALLY, "bounded")
@@ -322,6 +330,7 @@ class ThePush(Base):
         settle.settle(self.config["state_dir"], "api", 199, "f1", "agreed", ["at most 3 tries"], T0)
         self.write("src/retry.py", RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n"))
         git(self.clone, "add", "src")
+        self.name_the_fix()
         localreview.read(self.config, "api", 199)
         selfmark.mark(self.config, "api", 199, "f1", selfreview.LOCALLY)
         code, said, _ = settlefinding.record_verdict(self.config, "api", 199, "f2", "repeated",
@@ -592,7 +601,8 @@ class Comments(Base):
         self.assertEqual(self.notified(), ["api #199 needs your call: c5 from lena: it asks for a new pool"])
         self.assertEqual(needsyou.count(self.config), 1, "the menu bar's count")
         self.assertEqual([one for one in thread.of(self.config["state_dir"], "api", 199).get("log") or []
-                          if one["to"] == thread.REVIEW], [], "nothing for the review to read")
+                          if one["to"] == thread.REVIEW and one["text"] != "fixed locally, staged"], [],
+                         "nothing for the review to read but f1's fix")
 
     def test_the_command_refuses_what_it_does_not_know(self):
         for args, why in ((("c9", "fixed", "x"), "api #199: no teammate's comment c9; its comments: c5"),
@@ -691,6 +701,7 @@ class TheOffer(Base):
         settle.settle(self.config["state_dir"], "api", 199, "f1", "agreed", ["at most 3 tries"], T0)
         self.write("src/retry.py", RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n"))
         git(self.clone, "add", "src")
+        self.name_the_fix()
         localreview.read(self.config, "api", 199)
         selfmark.mark(self.config, "api", 199, "f1", selfreview.LOCALLY)
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "f2 is still open")

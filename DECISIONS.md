@@ -890,17 +890,16 @@ shipped is in `CHANGELOG.md`.
   a gallery state): dashboard_bytes raised by that.
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
-  the commits since the head it reviewed and the diff against it, in the folder your session sits in (one pr-watch told
-  on that branch, newest first, else the repo's folder), only a clone of that repo on the PR's branch with that
-  head, with no optional locks (nothing written, not even the index). A clone with another branch checked out counts
-  when its copy of the PR's branch moved off that head, on top of it or amended there (its reflog shows it sat at
-  that head): its commits are read (`git diff <head> refs/heads/<branch>`). A copy behind that head, or an older copy
-  that never sat there, is not the work, checked out or not. A folder whose branch moved comes before one still at the
-  head, and "no change" names each folder looked at and where its branch sits. A told folder that was removed shows
-  as "gone". When no folder holds work off that head, it reads the newest diff your session sent with a reply
-  since the review (`reply … --diff`), and says so. Its push is compared in pr-watch's own clone when no folder
-  has it. One pr-watch command on the review's list, not `git -C` rules: the list is fixed when the session
-  starts, the folder may be told after. It keeps the diff's patch id (`git patch-id --verbatim`, the prefixes
+  the commits since the head it reviewed and the diff against it, in the folder or the diff your session's reply names
+  (its newest since the review), only a clone or worktree of that repo with that head, with no optional locks
+  (nothing written, not even the index). A clone with another branch checked out counts when its copy of the PR's
+  branch moved off that head: its commits are read (`git diff <head> refs/heads/<branch>`). The reply names it:
+  `--diff <file>`, `--folder <path>`, or, for a reply that says fixed with neither, the folder it runs in. That folder
+  is checked as the reply is sent; one that cannot hold the fix is refused at once in your session, "Say where the
+  fix is: --folder <your worktree> or --diff <file>", and nothing reaches the review. The review never reads a folder
+  no reply named: with none named, it asks your session. A diff's push is compared in pr-watch's own clone. One
+  pr-watch command on the review's list, not `git -C` rules: the list is fixed when the session starts, the folder
+  is named after. It keeps the diff's patch id (`git patch-id --verbatim`, the prefixes
   fixed: spacing counts); only then may it mark a finding
   "fixed locally" (done comes with the push), and a new finding goes only on a line that work changed
   (`localreview.py add`). Nothing
@@ -921,6 +920,10 @@ shipped is in `CHANGELOG.md`.
   skipped that clone, read PR Watch's own checkout at the head and said "no change".
   2026-10-09: a session fixed a PR in a clone in its own scratchpad and sent the fix with `--diff`. The read found
   no folder and marked nothing fixed locally. It named a removed worktree "not a clone".
+  Then (2026-10-12): "The review cannot find your session's local fix" came 6 times in 4 days, each time from a new
+  place: another branch, a scratch `git clone --local`, a worktree the session made, a diff only. Each place was one
+  more patch to the guessing. The maintainer asked for "the real cause and a real fix", then "yes queue it" to this:
+  the session that made the fix says where it is.
 - **Send to my session on a My PRs finding tells the PR's ticket's session; a finding told has an owner and a
   clock.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
   by id, in the words of Copy as prompt, with the commands that answer them, go to the PR's ticket's session (the

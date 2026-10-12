@@ -200,10 +200,12 @@ class Threads(unittest.TestCase):
         path = os.path.join(self.tmp, "f1.diff")
         with open(path, "w") as out:
             out.write(DIFF + "\n")
-        self.assertEqual(threadreply.split_diff(["api", "199", "f1", "fixed", "--diff", path]),
+        self.assertEqual(threadreply.split_option(["api", "199", "f1", "fixed", "--diff", path], "--diff"),
                          (["api", "199", "f1", "fixed"], path))
-        self.assertEqual(threadreply.split_diff(["api", "199", "f1", "fixed"]), (["api", "199", "f1", "fixed"], None))
-        self.assertEqual(threadreply.split_diff(["api", "199", "f1", "fixed", "--diff"])[1], "", "named with no file")
+        self.assertEqual(threadreply.split_option(["api", "199", "f1", "fixed"], "--diff"),
+                         (["api", "199", "f1", "fixed"], None))
+        self.assertEqual(threadreply.split_option(["api", "199", "f1", "fixed", "--diff"], "--diff")[1], "",
+                         "named with no file")
         self.assertIsNone(threadreply.read_diff(os.path.join(self.tmp, "gone.diff")))
         with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(DIFF.encode() + b"\n+caf\xe9"))):
             self.assertEqual(threadreply.read_diff("-"), DIFF + "\n+caf\ufffd", "a byte no UTF-8 has still reads")
@@ -215,6 +217,25 @@ class Threads(unittest.TestCase):
         self.assertEqual(self.reply("f1", "staged", diff=" \n"),
                          (1, "the diff is empty: stage the change first, or leave --diff out"))
         self.assertIn("--diff <file>", devtell.answer("api", 199), "your session is told how")
+
+    def test_the_command_takes_one_place_for_the_fix_a_folder_or_a_diff(self):
+        """The maintainer, 2026-10-12: the review reads only the fix your session's reply names (bin/fixplace.py)."""
+        path = os.path.join(self.tmp, "f1.diff")
+        with open(path, "w") as out:
+            out.write(DIFF + "\n")
+        for args in (("--folder", self.tmp, "--diff", path), ("--folder",)):
+            with self.subTest(args=args):
+                self.assertEqual(self.main("api", "199", "f1", "fixed locally", *args)[0], threadreply.__doc__)
+        with mock.patch.object(threadreply.fixplace.localreview, "check",
+                               return_value=("/work/api-199", "HEAD", "/work/api-199 is on feature/retry")) as check:
+            code, said, _ = self.main("api", "199", "f1", "fixed locally", "--folder", "~/api-199")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(check.call_args[0][1], os.path.expanduser("~/api-199"), "the folder said, made whole")
+        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["log"][-1]["folder"], "/work/api-199")
+        self.assertIn("--folder <your worktree> or --diff <file>", devtell.answer("api", 199), "your session is told")
+        with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md")) as source:
+            self.assertIn('reply $REPO $PR <id> "<text>" --folder "$PWD"', source.read(),
+                          "Auto-fix's session names its worktree by itself")
 
     # ---------- a reply as written ----------
 

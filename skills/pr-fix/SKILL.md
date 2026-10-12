@@ -57,8 +57,9 @@ it: the desktop app's folder has a space).
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
 6. **Test.** Write a test that fails without the fix: break the fix on purpose once and see it fail. Then run the
    repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
-7. **Stage and answer.** `git add` what you changed. Then one reply per item, with the staged diff (the commands are
-   in the table below). Three rounds with no agreement go to your user: PR Watch shows them on the card.
+7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
+   with `--folder` (the commands are in the table below). Three rounds with no agreement go to your user: PR Watch
+   shows them on the card.
 
 ## The push, on PR Watch's word
 
@@ -83,7 +84,7 @@ Nothing else is written anywhere.
 
 | Part | You read | You write | How |
 |---|---|---|---|
-| The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, with the staged diff | `git diff --staged \| $CTL reply $REPO $PR <id> "<text>" --diff -` |
+| The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, naming the folder of the fix | `$CTL reply $REPO $PR <id> "<text>" --folder "$PWD"`, in the PR's worktree |
 | Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft; nothing posted or resolved before the push | `$CTL comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>"` |
 | After the push | which comments the push fixed (PR Watch says) | the drafted replies go up; fixed threads resolved, the others kept open with a reply saying why | `$CTL post-replies $REPO $PR`, then `gh` for the threads |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). A flaky check is PR Watch's: it runs it again | `$CTL ack $REPO $PR check:<name>`, `$CTL not-mine $REPO $PR "<why>" check:<name>`, or `$CTL reply $REPO $PR check:<name> "noted, no change: <why>"` |
@@ -112,6 +113,8 @@ Nothing else is written anywhere.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `refs.py`, never with
   Read, Grep or cat.
 - **A test that passes before the fix proves nothing.** Break the fix once and see the test fail.
+- **The review reads only the fix your reply names.** A reply that says fixed, run outside the PR's worktree with no
+  `--folder`, is refused: "Say where the fix is". Why: PR Watch guessed where a fix was, and six times it missed.
 - **The folder you started in is your first PR's.** A message about another PR names that PR's worktree: work there,
   or you read and change the wrong branch. Why: a session told about three more PRs of its story kept reading the
   first one, the only one it had a folder of.

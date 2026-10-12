@@ -365,9 +365,11 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   · 2** (a click opens the first), the menu-bar panel and the icon's count show it too, and each new one notifies
   you once.
 - **Review before the push.** Fix in your checkout and push once: when your session says *"fixed locally"* (or its
-  Auto-fix had the fix staged), the review reads that work in your folder, against the head it reviewed, and answers
-  per finding. It only reads there (`git status`, the commits since that head, `git diff`), and only in a clone of the
-  repo on the PR's branch: the folder of a session pr-watch told, or the repo's folder from Settings. Each finding it
+  Auto-fix had the fix staged), the review reads that work, against the head it reviewed, and answers per finding.
+  It reads only the fix your session's reply names: `--folder <path>`, `--diff <file>`, or, for a reply that says
+  fixed with neither, the folder the reply runs in. That folder must be a clone or worktree of the repo on the PR's
+  branch; else the reply is refused at once in your session: *"Say where the fix is: --folder <your worktree> or
+  --diff <file>"*. It only reads there (`git status`, the commits since that head, `git diff`). Each finding it
   sees fixed is marked **Fixed locally**, each one still there is said open again; a new finding only on a line your
   work changed. Once nothing is left open it says *"ready to push"*, and the card says **all agreed · ready to push**.
   A push of exactly that change needs no new review: the review moves to the new head (*"reviewed before the push"*,

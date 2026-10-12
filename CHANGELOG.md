@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review reads only the fix your session's reply names
+
+- **Changed** The review reads your session's fix before the push only where its reply says. A reply names the fix
+  with `--folder <path>` or `--diff <file>`. A reply that says fixed with neither names the folder it runs in.
+- **Changed** Your session's reply is refused at once if its folder cannot hold the fix, and nothing reaches the
+  review. Such a folder is not a clone or worktree of the PR's repo, is on another branch, or is behind the head
+  reviewed. Your session sees "Say where the fix is: --folder <your worktree> or --diff <file>".
+- **Fixed** "The review cannot find your session's local fix" came 6 times since 2026-10-08. Each time the fix sat in
+  a new place, and PR Watch guessed the folder and missed. PR Watch no longer guesses, because the session that made
+  the fix says where it is.
+- **Changed** The `pr-fix` skill names the PR's worktree with `--folder` in each reply.
+
 ## v1.160.1 · 2026-10-12
 
 ### Reviews leave comments only by default

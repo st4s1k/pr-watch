@@ -44,8 +44,10 @@ FAILED = "Tell again on its My PRs card sends the open findings once more; Copy 
 HEAD = "pr-watch, {repo} #{pr} ({branch})"
 ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>\" (several: f1,f3). pr-watch types "
           "it into the review's window and brings its answer here. A question, or \"fixed locally\", waits for the "
-          "review's answer; \"noted\" asks nothing. A diff never goes in the text: add --diff <file> (--diff -: "
-          "from stdin, as in git diff --staged | … --diff -); its card folds it to one line.")
+          "review's answer; \"noted\" asks nothing. A fix not pushed yet: say where it is, add --folder <your "
+          "worktree> or --diff <file> (--diff -: from stdin, as in git diff --staged | … --diff -). The review reads "
+          "only that; a reply that says fixed with neither names the folder it runs in. A diff never goes in the "
+          "text: its card folds it to one line.")
 FINDINGS = "findings"                                  # a message's topic (topics()) but a comment or a check
 # a failing check's word (bin/checktell.py): kept under the check on the card, never typed into a review's window
 CHECK_ANSWER = ("Say your word on each failing check with one command: {command} check:<name> \"<what you say>\", "
@@ -298,16 +300,14 @@ def size(session):
 
 
 def remember(config, repo_name, number, target, now, what, status, notice=None, log=None, ids=(), pressed=False):
-    """What was told, on the card: the findings it carried (`ids`) wait for an answer, and its folder, a clone of the
-    PR's repo, is where the review may read your fixes. pressed: it carried a Send press (owed again if it missed)."""
+    """What was told, on the card: the findings it carried (`ids`) wait for an answer. pressed: it carried a Send press
+    (owed again if it missed)."""
     change(config, repo_name, number, {"told": {"session": target["session"], "name": target["name"],
                                                 "pid": target.get("pid"), "at": now.strftime(prwatch.STAMP),
                                                 "what": what, "status": status, "notice": notice or None, "log": log,
                                                 "ids": list(ids) or None, "pressed": pressed or None}})
     if status in TOOK:
         thread.told(config["state_dir"], repo_name, number, ids, now)
-        if target.get("cwd") and target.get("repo", repo_name) == repo_name:   # a ticket's PRs span repos
-            thread.seen_in(config["state_dir"], repo_name, number, target["cwd"])
 
 
 def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=(), pressed=False):

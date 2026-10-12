@@ -4,7 +4,6 @@ dcdc3ca0d14e (2026-10-08): a review was refused `unzip -p <jar in ~/.m2/reposito
 its point. Both reviews' lists run the command, no rule runs unzip, and the command reads only a jar under
 ~/.m2/repository. No sandbox: a temporary HOME with a jar built here, and the lists matched as the other list tests
 match a rule (fnmatch). Its row on the lock, in fixed words: bin/reviews/tests/test_actions.py."""
-import fnmatch
 import os
 import shlex
 import shutil
@@ -18,7 +17,9 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
+sys.path.insert(0, TESTS)
 import background  # noqa: E402
+from permrules import matches  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
@@ -33,11 +34,6 @@ CLASS = "com/acme/events/EventsAutoConfiguration.class"
 SEEN = (f"'{APP}/jarentry.py' /Users/me/.m2/repository/{LIBRARY} {IMPORTS}",   # the call the review needed
         f'"{APP}/jarentry.py" /Users/me/.m2/repository/{LIBRARY}',
         f"'{APP}/jarentry.py' ~/.m2/repository/{LIBRARY} META-INF/")
-
-
-def matches(command, rules):
-    """True when `command` matches one of the Bash(...) rules."""
-    return any(fnmatch.fnmatchcase(command, rule[5:-1]) for rule in rules if rule.startswith("Bash("))
 
 
 def make_jar(path, entries):

@@ -752,9 +752,9 @@ shipped is in `CHANGELOG.md`.
   your checkout or repos[].folder), in a
   window of its own on PR Watch's tmux server, named so it is no review's (`pr-watch+dev-<repo>-<PR>`), the open
   findings in its first prompt. It follows PR Watch's own fix skill, `pr-fix`, never your own skills (the rule
-  "Auto-push needs no dev session"); without it installed nothing starts, a call. It runs as a session you open (your
-  settings and permission rules, edits in its worktree without asking; PR Watch's guard on top, the rule "PR Watch's
-  own sessions run under a guard") and, from its launch, has the ticket: it
+  "Auto-push needs no dev session"); without it installed nothing starts, a call. It runs in don't-ask mode with a
+  list fixed at its launch (the rule "Auto-push needs no dev session", its Then of 2026-10-12; PR Watch's guard on
+  top, the rule "PR Watch's own sessions run under a guard") and, from its launch, has the ticket: it
   debates, fixes and pushes per Auto-fix's rules. One start per ticket, in a process of its own; at most 3 of them
   run or start at once;
   one that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. The card says "Auto-fix:
@@ -888,6 +888,22 @@ shipped is in `CHANGELOG.md`.
   never taken from, and one that ended is not started again by itself. The card: "PR Watch's own session fixes this:
   no session of yours answered in 10 min" (or "API-12 ended"). The page grows by 343 bytes for it (the line's words,
   a gallery state): dashboard_bytes raised by that.
+  Then (2026-10-12) its command list is fixed at its launch, as a review pass's is (bin/fixtools.py). It runs in
+  don't-ask mode: what is not on the list is refused, and nothing waits for you. On it: the build and test commands
+  of the repos it may work in, read from their build files (bin/buildcommands.py). Never a step that deploys,
+  publishes or releases. Then git's reads, `git add`, `git commit --amend`, and `git push
+  --force-with-lease=<branch>:<old head> origin HEAD:<branch>`. Then gh's reads of the PR and its runs, and its
+  description and push note from a file. Then PR Watch's own command and reads, its threads listed and resolved
+  through `watch-prs.py`, and the ticket printed by its fetch. Only the skills pr-fix, check-reference and
+  writing-std load: a skill's own allowed-tools go without asking, and jira-ticket's run `curl` and `python3`. It
+  writes only in PR Watch's dev worktrees and the temp folders. The guard stays on top: the push goes only to its own
+  branches, also the ones given later. Allow rules in your settings and in the repo's own Claude settings still add
+  to the list, as for a review pass. The build and test commands run the repo's own code, which no list or guard
+  sees inside. A command it needs and is refused, it reports in Errors. The session on a ticket (pr-implement) still
+  runs as a session you open.
+  Why: the spec the maintainer said yes to (2026-10-09). "Its command list is fixed at start, like a review pass's:
+  the repo's build and test commands, git add, commit --amend, push --force-with-lease to that branch only. Nothing
+  else pushes."
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder or the diff your session's reply names

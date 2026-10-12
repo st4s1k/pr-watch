@@ -98,8 +98,9 @@ class DevCheckouts(devstart_tests.Setup):
         grown = guard.grown(limits)
         self.assertIn(self.other, grown["folders"], "given: it writes there")
         self.assertEqual(guard.check(push, grown), "", "and pushes to #200's branch")
-        self.assertEqual(self.hands.launched[0]["flags"], ["--add-dir", os.path.dirname(self.where)],
-                         "Claude Code takes its edits in PR Watch's dev worktrees without asking")
+        rules, dev = self.hands.launched[0]["rules"], os.path.dirname(self.where)
+        self.assertEqual(rules[rules.index("--add-dir") + 1], dev, "PR Watch's dev worktrees are folders of its own")
+        self.assertIn(f"Edit(/{dev}/**)", rules, "Claude Code takes its edits there without asking")
 
     def test_its_own_pr_names_the_folder_it_started_in_and_makes_nothing(self):
         self.save(199)                                              # a new review result for #199: f1, f2 again

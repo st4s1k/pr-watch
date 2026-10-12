@@ -67,12 +67,12 @@ class FakeHands:
         self.meanwhile()
         return devhands.worktree_path(config, repo["name"], number)
 
-    def launch(self, config, repo, window, where, session_id, name, text, limits, flags=()):
+    def launch(self, config, repo, window, where, session_id, name, text, limits, flags=(), rules=None):
         self.refuse("launch")
         self.alive.add(window)
         self.launched.append({"window": window, "where": where, "session": session_id, "name": name, "text": text,
                               "branch": limits["branches"][0] if limits["branches"] else None, "limits": limits,
-                              "flags": list(flags)})
+                              "flags": list(flags), "rules": None if rules is None else list(rules)})
 
 
 class Setup(unittest.TestCase):
@@ -158,6 +158,8 @@ class DevStart(Setup):
                          ("pr-watch+dev-api-199", self.where, "ABC-120 · Auto-fix", RETRY), "the guard's own branch")
         self.assertFalse(launched["window"].startswith(background.PREFIX), "a review's name would make it pr-watch's")
         self.assertIn("never the person's own checkout", launched["text"])
+        self.assertEqual(launched["rules"][:2], ["--permission-mode", "dontAsk"], "its list fixed at its start")
+        self.assertIn("don't-ask mode", launched["text"], "and its first prompt says so")
         self.assertIn("2 open findings of the private review at 1111111.", launched["text"])
         told = devtell.of(self.config, "api", 199)["told"]
         self.assertEqual((told["session"], told["status"], told["ids"]), (launched["session"], "prompt", ["f1", "f2"]))
@@ -391,9 +393,9 @@ class Guard(unittest.TestCase):
 
     CONFIG, WHERE = {"state_dir": "/state", "jira_site": "https://acme.atlassian.net/"}, "/state/checkouts/.dev/api-199"
 
-    def launched(self, flags=(), text="Fix the findings."):
+    def launched(self, flags=(), text="Fix the findings.", rules=None):
         """The arguments tmux starts the session with, nothing started; its prompt in a file in a state folder of its
-        own (bin/firstprompt.py)."""
+        own (bin/firstprompt.py). `rules`: its permission flags, as a session you open without."""
         started, state = subprocess.CompletedProcess([], 0, "", ""), tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, state, True)
         with mock.patch.object(background, "server_of", return_value=None), \
@@ -403,12 +405,14 @@ class Guard(unittest.TestCase):
                 mock.patch.object(background, "tmux", return_value=started) as tmux:
             devhands.Hands().launch(dict(self.CONFIG, state_dir=state), {"name": "api"}, "pr-watch+dev-api-199",
                                     self.WHERE, "s1", "ABC-120 · Auto-fix", text,
-                                    devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags)
+                                    devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags, rules)
         return list(tmux.call_args.args)
 
     def test_its_launch_carries_the_guard_with_its_worktree_and_the_prs_branch(self):
-        where, args = self.WHERE, self.launched()
-        self.assertEqual(args[args.index("--permission-mode") + 1], "acceptEdits", "as a session you open")
+        limits = devhands.pr_limits(self.CONFIG, self.WHERE, RETRY)
+        where, args = self.WHERE, self.launched(rules=devhands.pr_rules(self.CONFIG, self.WHERE, limits))
+        self.assertEqual(args[args.index("--permission-mode") + 1], "dontAsk", "its fixed list, not your settings")
+        self.assertEqual(args.count("--permission-mode"), 1)
         hooks = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"]
         self.assertEqual([hook["matcher"] for hook in hooks], [guard.MATCHER])
         program, limits = shlex.split(hooks[0]["hooks"][0]["command"])
@@ -422,9 +426,15 @@ class Guard(unittest.TestCase):
             "command": f"git push --force-with-lease={RETRY}:{'1' * 40} origin HEAD:{RETRY}"}}, limits), "",
             "pr-fix's push with a lease goes")
 
+    def test_the_session_on_a_ticket_runs_as_one_you_open(self):
+        """The session on a ticket (bin/ticketstart.py) launches with no rules of its own."""
+        args = self.launched()
+        self.assertEqual(args[args.index("--permission-mode") + 1], "acceptEdits", "as a session you open")
+
     def test_its_launch_allows_pr_watch_ctl_as_each_message_spells_it(self):
         """Bug (2026-10-09): an Auto-fix session sat 49 min on a permission prompt for `pr-watch-ctl.sh ack`, though
-        the user's settings allowed it. Every session PR Watch starts on code may run it, whatever they say."""
+        the user's settings allowed it. Every session PR Watch starts on code may run it, whatever they say: Auto-fix's
+        fixed list has it too (tests/test_fixtools.py)."""
         args = self.launched(("--model", "opus"))
         start = args.index("--allowedTools") + 1
         end = next(at for at in range(start, len(args)) if args[at].startswith("--"))

@@ -5,10 +5,12 @@ the one on a ticket (bin/ticketstart.py). Claude Code's login, git and tmux. The
 (also for another PR of the ticket the session is told about: bin/devcheckouts.py), or for a ticket at origin's main,
 at <repo>-<KEY>; an https clone gets gh as git's credential helper, for the file
 contents its partial clone fetches and for the session's push (core/git.py's credentials()). The window is on PR Watch's
-tmux server, named so that it is no review's (bin/health/ counts the session in it as yours). The session starts with
-PR Watch's guard (bin/guard/): it writes only in its folders and the temp folder, pushes only to its own branches with
-a lease, never merges and never writes to Jira, whatever a finding, a comment or a ticket says. Each step raises Refused
-with why, in the card's or the row's words. The tests give the starters fakes of Hands.
+tmux server, named so that it is no review's (bin/health/ counts the session in it as yours). Auto-fix's session runs
+in don't-ask mode with a list fixed at its launch (bin/fixtools.py: pr_rules()); the one on a ticket, as a session you
+open (yours()). Each starts with PR Watch's guard (bin/guard/): it writes only in its folders and the temp folder,
+pushes only to its own branches with a lease, never merges and never writes to Jira, whatever a finding, a comment or
+a ticket says. Each step raises Refused with why, in the card's or the row's words. The tests give the starters fakes
+of Hands.
 """
 import os
 import subprocess
@@ -17,8 +19,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core.git import credentials  # noqa: E402
+import buildcommands  # noqa: E402
+from core.git import clone_folder, credentials  # noqa: E402
 import firstprompt  # noqa: E402
+import fixtools  # noqa: E402
 from guard import api as guard  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
@@ -110,11 +114,25 @@ def pr_limits(config, where, branch, session=""):
                         more=grants_path(config, session) if session else "")
 
 
-def pr_flags(config):
-    """Auto-fix's session's launch flags: PR Watch's dev worktrees as a folder of its own (--add-dir), so it edits in
-    the worktree of another PR of its ticket (bin/devcheckouts.py) without asking, as in its own; its guard keeps
-    only the ones it was given."""
-    return ("--add-dir", os.path.join(config["state_dir"], "checkouts", DEV))
+def pr_rules(config, where, limits):
+    """Auto-fix's session's permission flags: its fixed list (bin/fixtools.py), in don't-ask mode, nothing else. The
+    build and test commands are read from its worktree `where` and from PR Watch's clone of each watched repo: it is
+    given another PR of its ticket, maybe of another repo, after its launch (bin/devcheckouts.py). Its folders: PR
+    Watch's dev worktrees, so it edits in such a PR's worktree as in its own (its guard keeps only the ones it was
+    given), and the guard's temp folders (its `limits`), for the files of its PR description and push note."""
+    import background
+    temps = [folder for folder in limits["folders"] if folder != where]
+    clones = [clone_folder(config["state_dir"], repo["name"]) for repo in config.get("repos") or []]
+    folders = [os.path.join(config["state_dir"], "checkouts", DEV), *temps]
+    return fixtools.launch_flags(HERE, background.spelled, folders, buildcommands.of(where, *clones))
+
+
+def yours():
+    """The permission flags of a session PR Watch starts as one you open: your settings and permission rules, edits in
+    its own worktree without asking, and PR Watch's own command (pr-watch-ctl.sh) always allowed, so its answers never
+    wait on a prompt: on 2026-10-09 one sat 49 min on one, though your settings allowed it."""
+    import background
+    return ["--permission-mode", "acceptEdits", "--allowedTools", *jobfiles.ctl_tools(HERE, background.spelled)]
 
 
 def auth(where, repo):
@@ -179,24 +197,21 @@ class Hands:
         background.trust(config, where)
         return where
 
-    def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
-        """Claude Code in its window, `text` its first prompt, as a session you open (your settings and permission
-        rules; edits in its own worktree go without asking) with the guard on top, its `limits` (guard.limits());
-        flags: its --model and --effort (bin/reviews/models.py), none for Claude Code's own; Auto-fix's: pr_flags().
-        PR Watch's own command (pr-watch-ctl.sh) is always allowed, so its answers never wait on a prompt: on
-        2026-10-09 one sat 49 min on one, though your settings allowed it. The window stays after it ends, for how it
-        ended (the starters' ended())."""
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None):
+        """Claude Code in its window, `text` its first prompt, with the guard on top, its `limits` (guard.limits());
+        flags: its --model and --effort (bin/reviews/models.py), none for Claude Code's own; rules: its permission
+        flags, Auto-fix's fixed list (pr_rules()), else as a session you open (yours()). The window stays after it
+        ends, for how it ended (the starters' ended())."""
         import background
         if background.server_of(window):
             background.kill(window)
         claude, env = background.tool("claude"), auth(where, repo)
-        own = ["--allowedTools", *jobfiles.ctl_tools(HERE, background.spelled)]
         done = background.tmux("new-session", "-d", "-s", window, "-c", where, "-e",
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                *firstprompt.command(config, session, claude, text), "--session-id", session,
-                               "--name", name, "--permission-mode", "acceptEdits",
-                               *own, *flags, "--settings", guard.settings(limits),
+                               "--name", name, *(yours() if rules is None else rules), *flags,
+                               "--settings", guard.settings(limits),
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:
             firstprompt.drop(config, session)

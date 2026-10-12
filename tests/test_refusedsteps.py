@@ -17,7 +17,6 @@ Code 2.1.291:
 git grep stays off a private review's list: its -O<pager> runs a command, also bundled (-nO<pager>) or abbreviated
 (--op=<pager>), and no denied rule can catch the bundle. No sandbox: the lists, matched as the other list tests match
 a rule (fnmatch), and the prompts."""
-import fnmatch
 import json
 import os
 import shlex
@@ -34,6 +33,8 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
 import launches  # noqa: E402
+import permrules  # noqa: E402
+from permrules import matches  # noqa: E402
 import refusals  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
@@ -43,11 +44,6 @@ STATE = "/Users/me/Library/Application Support/PR Watch/state"
 API = {"name": "api", "repo": "acme/api", "host": "github.com"}
 SESSION = "b1b2b3b4-0000-4000-8000-000000000199"
 SHA = "0123456789abcdef0123456789abcdef01234567"
-
-
-def matches(command, rules):
-    """True when `command` matches one of the Bash(...) rules."""
-    return any(fnmatch.fnmatchcase(command, rule[5:-1]) for rule in rules if rule.startswith("Bash("))
 
 
 def refused_log(folder, steps):
@@ -81,7 +77,7 @@ class PrivateReview(unittest.TestCase):
         self.denied = selfreview.denied_tools(background.spelled)
 
     def runs(self, command):
-        return matches(command, self.rules) and not matches(command, self.denied)
+        return permrules.runs(command, self.rules, self.denied)
 
     def test_its_reading_steps_seen_refused_now_run(self):
         for command in ("git ls-tree --name-only HEAD src/", "git ls-tree HEAD",
@@ -189,7 +185,7 @@ class FullReview(unittest.TestCase):
     def runs(self, command):
         rules = reviewtools.allowed_tools({"tickets_dir": "/Users/me/tickets"}, f"{STATE}/background/pr-watch-api-215",
                                           APP, background.spelled)
-        return matches(command, rules) and not matches(command, reviewtools.denied_tools())
+        return permrules.runs(command, rules, reviewtools.denied_tools())
 
     def test_no_step_opens_a_page_in_your_browser(self):
         """Found by the review of "A private pass may open a page in your browser" (2026-10-09): the full review's list

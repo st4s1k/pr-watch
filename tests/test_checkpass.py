@@ -4,7 +4,6 @@ look queues one pass per (head, check) from the cards' read; on others' PRs the 
 note (one comment while there is none), gone when the checks turn green; yours stay on the card. No sandbox: plain
 functions, gh answered here (nothing reaches GitHub)."""
 import contextlib
-import fnmatch
 import importlib.util
 import io
 import os
@@ -26,6 +25,7 @@ import conflictpass  # noqa: E402
 import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import launches  # noqa: E402
+import permrules  # noqa: E402
 import prwatch  # noqa: E402
 import shortcommands  # noqa: E402
 import shortpass  # noqa: E402
@@ -622,11 +622,8 @@ class Reads(unittest.TestCase):
 
 def allowed(command):
     """True when the failing-check pass's list lets `command` through and its launch does not refuse it."""
-    tools = [tool[5:-1] for tool in checkpass.allowed_tools("/s/own", background.spelled, "/h")
-             if tool.startswith("Bash(")]
-    denied = [rule[5:-1] for rule in checkpass.denied_tools(background.spelled)]
-    return any(fnmatch.fnmatchcase(command, tool) for tool in tools) \
-        and not any(fnmatch.fnmatchcase(command, rule) for rule in denied)
+    return permrules.runs(command, checkpass.allowed_tools("/s/own", background.spelled, "/h"),
+                          checkpass.denied_tools(background.spelled))
 
 
 class Session(unittest.TestCase):
@@ -645,7 +642,7 @@ class Session(unittest.TestCase):
         refused gets a pr-watch command, checks-end, which prints the section; the prompt says so."""
         tools = checkpass.allowed_tools("/s/own", background.spelled, "/h")
         refused = 'gh pr view 84 --repo acme/api --json comments --jq ".comments[-1].body"'
-        self.assertFalse(any(fnmatch.fnmatchcase(refused, tool[5:-1]) for tool in tools if tool.startswith("Bash(")))
+        self.assertFalse(permrules.matches(refused, tools))
         text = checkpass.prompt({"state_dir": "/s"}, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
         self.assertIn("and prints them as posted; do not read the PR's comments with gh, they are not on your list",
                       text)
@@ -654,15 +651,14 @@ class Session(unittest.TestCase):
         """Errors, 2026-10-07: a failing-check pass on a red stale-main check was refused `gh pr view 74 --repo …
         --json baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup`, to see which base branch the
         check looked up. That exact read is on its list and in its prompt; the PR's comments stay off."""
-        tools = [tool[5:-1] for tool in checkpass.allowed_tools("/s/own", background.spelled, "/h")
-                 if tool.startswith("Bash(")]
+        tools = checkpass.allowed_tools("/s/own", background.spelled, "/h")
         fields = "baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup"
         for read in (f"gh pr view 74 --repo github.com/acme/api --json {fields}",
                      f"gh pr view 74 --repo acme/api --json {fields}", f"gh pr view 74 -R acme/api --json {fields}"):
-            self.assertTrue(any(fnmatch.fnmatchcase(read, tool) for tool in tools), read)
+            self.assertTrue(permrules.matches(read, tools), read)
         for other in ("gh pr view 74 --repo acme/api --json comments", "gh pr view 74 --repo acme/api",
                       f"gh pr view 74 --repo acme/api --json {fields} --web"):
-            self.assertFalse(any(fnmatch.fnmatchcase(other, tool) for tool in tools), other)
+            self.assertFalse(permrules.matches(other, tools), other)
         for private in (False, True):
             text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
                                     "/h")

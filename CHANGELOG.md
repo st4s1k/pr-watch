@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### With no dev session, PR Watch's own session fixes and pushes, part 3: it runs only a list of commands fixed at its start
+- **Changed** The session Auto-fix starts on a PR never stops on a permission prompt now. It runs in don't-ask
+  mode with a list fixed at its start, as a review does.
+- **Changed** On the list: the build and test commands of its repos, read from their build files. For example
+  `./mvnw`, `mvn`, `./gradlew`, `npm test` or `make`. A step that deploys, publishes or releases stays refused.
+- **Changed** Also on it: git's reads, `git add`, `git commit --amend`, and the push with a lease to its own
+  branch. Also gh's reads of the PR, and its description and push note from a file.
+- **Changed** It reads and resolves the PR's threads with `watch-prs.py threads` and `resolve`. It prints the
+  ticket with the jira-ticket fetch. Only the pr-fix, check-reference and writing-std skills load.
+- **Changed** A command it needs and is refused, it reports in Errors. Allow rules in your settings still add to
+  its list. The session on a ticket still runs as a session you open.
+
 ## v1.160.3 · 2026-10-12
 
 ### A review keeps the approval you gave before it

@@ -3,7 +3,6 @@
 itself (bin/background.py, with the fake tmux and claude). A sandbox with the fake gh; PR_WATCH_NOW is the clock (a
 stamp, or a file the running loops read), PR_WATCH_BEAT their short beat."""
 import fcntl
-import fnmatch
 import json
 import os
 import re
@@ -25,6 +24,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import launches  # noqa: E402
+import permrules  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
@@ -4852,8 +4852,7 @@ class SelfReviewRecord(unittest.TestCase):
         import selfreview
         state = "/Users/me/Library/Application Support/PR Watch/state"
         rules = selfreview.allowed_tools({"state_dir": state}, "api", background.spelled, "/x/bin")
-        bash = [rule[5:-1] for rule in rules if rule.startswith("Bash(")]
-        allowed = lambda command: any(fnmatch.fnmatchcase(command, rule) for rule in bash)
+        allowed = lambda command: permrules.matches(command, rules)
         for command in ("gh pr view 199 -R acme/api", "gh pr diff 199 -R acme/api", "gh pr checks 199 -R acme/api",
                         "git diff origin/main...HEAD", "git log --oneline -5", "git status"):
             self.assertTrue(allowed(command), command)
@@ -4861,9 +4860,9 @@ class SelfReviewRecord(unittest.TestCase):
                         "git push origin HEAD", "git commit -m x", "git reset --hard", "rm -rf /",
                         "git grep -Ogh x", "git fetch --upload-pack=gh .", "git fetch origin --upload-pack=gh"):
             self.assertFalse(allowed(command), command)
-        denied = [rule[5:-1] for rule in selfreview.denied_tools(background.spelled)]
+        denied = selfreview.denied_tools(background.spelled)
         for command in ("git diff --output=/Users/me/.zshrc", "git log -p --output /tmp/x", "git show --ext-diff HEAD"):
-            self.assertTrue(allowed(command) and any(fnmatch.fnmatchcase(command, rule) for rule in denied), command)
+            self.assertTrue(allowed(command) and permrules.matches(command, denied), command)
         self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)"],
                          "its findings only")
         self.assertTrue(allowed(f"{os.path.join(REPO, 'bin', 'threadreply.py')} api 199 f1 'fixed: read it'"),
@@ -5372,8 +5371,7 @@ class SessionSteps(unittest.TestCase):
         config = {"tickets_dir": "/Users/me/tickets", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
         prompt = background.prompt_of(config, {"name": "api", "repo": "acme/api", "host": "github.com"}, 215,
                                       "b1b2b3b4-0000-4000-8000-000000000215", own, app)
-        rules = [tool[5:-1] for tool in reviewtools.allowed_tools(config, own, app, background.spelled)
-                 if tool.startswith("Bash(")]
+        rules = reviewtools.allowed_tools(config, own, app, background.spelled)
         given = {f"<{name}>": f"'{app}/{name}'" for name in ("watch-prs.py", "review-status.py", "refs.py")}
         given["<status-file>"] = f"'{own}'/status"
         for key, path in given.items():
@@ -5382,7 +5380,7 @@ class SessionSteps(unittest.TestCase):
             for key, path in given.items():
                 command = command.replace(key, path)
             with self.subTest(command=command):
-                self.assertTrue([rule for rule in rules if fnmatch.fnmatchcase(command, rule)], rules)
+                self.assertTrue(permrules.matches(command, rules), rules)
 
 
 if __name__ == "__main__":

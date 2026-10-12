@@ -2667,7 +2667,7 @@ class Components(unittest.TestCase):
         session that was not on it: "there's no tell another session"; then (2026-10-10) "y" to the session's name
         being the dropdown. Every line's session name is its menu, also with nobody else on the ticket or nobody told
         ("a session"); it lists the ticket's other sessions, the repo's, then the rest of yours, then Stop telling or
-        Tell again. The lines in words keep only Open terminal beside it."""
+        Tell again, each with its old button's hover. The lines in words keep only Open terminal beside it."""
         page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.told = []; window.tl = document.createElement('div'); tl.className = 'tellline'; document.body.append(tl);
           window.drawn = (state, more) => tellingUi.draw(tl, {when: () => '00:22', local: true,
@@ -2702,7 +2702,8 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("tl.querySelectorAll('.tellalso').length"), 0, "nobody else on the ticket: no amber line")
         self.assertEqual(page.js(f"dropdown.choices({select}).map(o => [o.value, o.label, o.title || ''])"),
                          [["", "Switch to:", ""], ["s9", "WEB-3", 'Last asked: "tidy the login"'], ["s8", "API-9", ""],
-                          ["do:stop", "Stop telling", ""]], "a session of another ticket and folder")
+                          ["do:stop", "Stop telling", "pr-watch tells this session nothing more about this PR, and says so to it"]],
+                         "a session of another ticket and folder; Stop telling keeps its button's hover")
         page.js(f"(s => {{ s.value = 's9'; s.dispatchEvent(new Event('change')); }})({select}); 0")
         self.assertEqual(page.js(f"[told, {select}.value]"), [[["switch", "s9"]], ""],
                          "picking it makes it the ticket's session")

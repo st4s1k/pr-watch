@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the session name's menu
+
+- **Fixed** Nothing changes for you, only a test.
+  `test_the_session_name_is_a_menu_on_every_telling_line_and_lists_all_your_sessions` failed since v1.151.1. It
+  expected no hover on Stop telling in the menu. That row keeps its old button's hover on purpose, so the test now
+  expects it.
+
 ## v1.164.6 · 2026-10-12
 
 ### Fixed a failing test of the Activity tab's colours

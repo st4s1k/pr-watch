@@ -2,7 +2,7 @@
 script (fonts.css, common.css; theme.js, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
 guard (startguard.js, its own script before every other: a page that cannot start says so) and the
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
-policy runs inline code only). A plugin's own parts (LATER) are not in the page: the page asks for them the first
+policy runs inline code only); the setup page only the few it uses (SETUP_UI). A plugin's own parts (LATER) are not in the page: the page asks for them the first
 time they show (GET /api/later?name=…, later()); the gallery has them all. Then the saved theme, so the page paints in it, the words of each switch's "?"
 and a rule's switch words (bin/settings/), and the title."""
 import json
@@ -27,7 +27,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/caret/caret.js", "ui/fol
          "ui/telling/telling.js",
          "ui/autofix/autofix.js",
          "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
-         "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js", "ui/dropdown/dropopen.js",
+         "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js", "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",
          "ui/rulerepo/rulerepo.js", "ui/textwidth/textwidth.js", "ui/wordpick/wordpick.js", "ui/rules/rules.js", "ui/rulebuiltin/rulebuiltin.js",
          "ui/ruledrag/ruledrag.js", "ui/rulegrid/rulegrid.js", "ui/rulegroups/rulegroups.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
          "ui/queuestart/queuestart.js", "ui/queuerow/queuerow.js",
@@ -46,7 +46,7 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/shutdown/shutdown.css", "ui/fold/fold.css",
           "ui/thread/thread.css",
-          "ui/telling/telling.css", "ui/owner/owner.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/dropdown/dropdown.css", "ui/wordpick/wordpick.css",
+          "ui/telling/telling.css", "ui/owner/owner.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/dropdown/dropdown.css", "ui/timefield/timefield.css", "ui/wordpick/wordpick.css",
           "ui/rules/rules.css", "ui/rulegrid/rulegrid.css", "ui/rulegroups/rulegroups.css", "ui/criteria/criteria.css",
           "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/didpanel/didpanel.css", "ui/sessionline/sessionline.css",
           "ui/prrow/prrow.css", "ui/bandfold/bandfold.css", "ui/reviewrail/reviewrail.css", "ui/pager/pager.css", "ui/logrow/logrow.css",
@@ -59,6 +59,9 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
                        "ui/ticketmenu/ticketmenu.css", "ui/ticketcard/ticketcard.js",   # first, then a row's card
                        "ui/ticketmenu/ticketmenu.js", "ui/mytickets/mytickets.js")}   # and its ⋯ menu, the tab
+SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
+                          "ui/dropdown/dropopen.js", "ui/timefield/timefield.js")   # components: its lists and time field
+SETUP_UI_CSS = ("ui/dropdown/dropdown.css", "ui/timefield/timefield.css")
 ALL_LATER = tuple(name for names in LATER.values() for name in names)   # the gallery shows them all
 COMMON_CSS = ("fonts.css", "common.css", "native.css")   # every page: its fonts, the shared look, the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints
@@ -102,6 +105,8 @@ def page(name, ui, title):
                        ("/*{{COMMON_JS}}*/", lambda: joined(COMMON_JS)),
                        ("/*{{UI_CSS}}*/", lambda: joined(UI_CSS)),
                        ("/*{{UI_JS}}*/", lambda: joined(VENDORED + UI_JS)),
+                       ("/*{{SETUP_UI_CSS}}*/", lambda: joined(SETUP_UI_CSS)),
+                       ("/*{{SETUP_UI_JS}}*/", lambda: joined(SETUP_UI_JS)),
                        ("/*{{LATER_CSS}}*/", lambda: joined(of_kind(ALL_LATER, ".css"))),
                        ("/*{{LATER_JS}}*/", lambda: joined(of_kind(ALL_LATER, ".js")))):
         if mark in html:

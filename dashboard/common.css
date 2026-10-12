@@ -228,9 +228,3 @@ dl.coffee-details button { padding: 4px 12px; }
 .presets button.on, .presets button.on:hover { background: var(--hl-bg); color: var(--hl); }
 .presets svg { width: 13px; height: 13px; vertical-align: -2px; }   /* Manual's hand, as tall as the text next to it */
 .presets.busy { opacity: .5; pointer-events: none; }
-/* a time field (Check PRs every, Look for updates every): its presets, "or", a number and its unit (min / h) */
-.timefield { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.timefield .or { color: var(--muted); font-size: 12.5px; }
-.timefield input.tnum[type=number] { width: 80px; }
-.timefield select.tunit { width: auto; min-width: 0; }
-.timefield select.tpick { width: auto; min-width: 120px; flex: none; }

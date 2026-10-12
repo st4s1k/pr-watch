@@ -115,7 +115,7 @@ const bandFold = (() => {
     root.querySelectorAll(".band.lines > :not(.onerow) .prow > .caret").forEach(button => {
       const prow = button.parentElement, card = prow.closest(".band > *"), [, repo, number] = card.id.match(/^pr-(.+)-(\d+)$/) || [];
       if (repo) prow.onclick = e => {
-        if (!e.target.closest("a, button:not(.caret), input, select, textarea") && !prRow.selecting(prow)) show(`${repo}#${number}`, card.id, false, e, redraw);
+        if (!e.target.closest("a, button:not(.caret), input, textarea") && !prRow.selecting(prow)) show(`${repo}#${number}`, card.id, false, e, redraw);
       };
     });
   }

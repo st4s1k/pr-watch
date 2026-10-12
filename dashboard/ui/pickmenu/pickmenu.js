@@ -28,7 +28,7 @@ const pickMenu = (() => {
 
   // a time as the fields take it (24 h text): a refused one, or Escape, puts back the one in force. Keyed by its value,
   // so a saved change draws it anew and a read meanwhile never replaces what is typed
-  const timeField = (id, label, value, onSave) => html`<input class="pm-time" id=${id} key=${value} aria-label=${label} inputmode="numeric"
+  const clockField = (id, label, value, onSave) => html`<input class="pm-time" id=${id} key=${value} aria-label=${label} inputmode="numeric"
     maxlength="5" autocomplete="off" spellcheck="false" defaultValue=${value}
     onClick=${e => pick(e.target)} onKeyDown=${e => keys(e, value)} onBlur=${e => commit(e.target)}
     onChange=${async e => {
@@ -45,8 +45,8 @@ const pickMenu = (() => {
       <label class="switch small">
         <input type="checkbox" id="pmHoursOn" aria-label="Working hours" checked=${hours.on} onChange=${e => save({on: e.target.checked}, true)}/><span class="track"></span></label>
       ${hours.on ? html`<span class="pm-times">
-          ${timeField("pmFrom", "Working hours from (24 h)", hours.from, from => save({from}))}<span aria-hidden="true">–</span>
-          ${timeField("pmTo", "Working hours to (24 h)", hours.to, to => save({to}))}</span>` : null}
+          ${clockField("pmFrom", "Working hours from (24 h)", hours.from, from => save({from}))}<span aria-hidden="true">–</span>
+          ${clockField("pmTo", "Working hours to (24 h)", hours.to, to => save({to}))}</span>` : null}
     </div>${hours.on ? null : html`<div class="pm-off">off: the same at any hour</div>`}`;
   };
 

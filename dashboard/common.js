@@ -84,8 +84,7 @@ function shortName(full, taken) {
   return name;
 }
 
-// ---------- a time field: presets like the header's, then "or" a number in min or h; config.json keeps seconds ----------
-// (Settings' Check PRs every, Outside the hours, Look for updates every and Merged PRs stay for, the setup's interval, the preset editor's)
+// ---------- a time field's presets and words: the header's, ui/timefield/'s; config.json keeps seconds ----------
 const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
   + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
   + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>';
@@ -129,51 +128,6 @@ function timeText(seconds) {                            // 30 s, 1.5 min, 5 min,
   const t = timeShown(seconds);
   return `${t.number} ${t.unit === 3600 ? "h" : "min"}`;
 }
-// o: {id, key (Settings' data-key), kind ("check" / "after" / "update" / "wait" / "merged"), value (seconds; "" or null: empty), fallback (the seconds
-// an empty field means, chosen; null: none), label, escape, described (aria-describedby of its number)}
-// A compact dropdown of the presets (no pill row), "or", a number and its unit; another value: the dropdown says Other
-function timeField(o) {
-  const escape = o.escape, value = o.value === "" || o.value == null ? "" : o.value === "?" ? "?" : Number(o.value);   // "?": not a number
-  const presets = TIME_PRESETS[o.kind], lit = value === "" ? o.fallback : value;
-  const at = presets.findIndex(([s]) => s === lit);
-  const shown = value !== "" && at < 0 && Number.isFinite(value) ? timeShown(value) : null;
-  const options = (o.fallback == null ? [["", "Not set", "Not set: yours stays"]] : []).concat(presets)
-    .map(([s, name, title]) => `<option value="${s}" title="${escape(title)}"${s === lit || (s === "" && lit == null && !shown) ? " selected" : ""}>${escape(name)}</option>`).join("")
-    + `<option value="other" hidden disabled${at < 0 && (shown || value === "?") ? " selected" : ""}>Other</option>`;
-  return `<div class="timefield" id="${o.id}"${o.key ? ` data-key="${o.key}"` : ""} data-value="${escape(String(value))}" data-fallback="${o.fallback ?? ""}">`
-    + `<select class="tpick" id="${o.id}_p" aria-label="${escape(o.label)}">${options}</select><span class="or">or</span>`
-    + `<input type="number" class="tnum" id="${o.id}_n" min="0" step="any" aria-label="${escape(o.label)}, a number"`
-    + `${o.described ? ` aria-describedby="${o.described}"` : ""} value="${shown ? shown.number : ""}"${shown && !shown.exact ? ` title="${value} seconds"` : ""}>`
-    + `<select class="tunit" id="${o.id}_u" aria-label="${escape(o.label)}, unit"><option value="60">min</option>`
-    + `<option value="3600"${shown && shown.unit === 3600 ? " selected" : ""}>h</option></select></div>`;
-}
-function timeSeconds(box) {                             // the field's seconds: a number, "" (empty: its default) or "?" (not a number)
-  const value = box.dataset.value;
-  return value === "" || value === "?" ? value : Number(value);
-}
-function timeLight(box) {                               // the dropdown on the value in force (no preset: Other; nothing: Not set)
-  const value = timeSeconds(box), lit = value === "" ? (box.dataset.fallback === "" ? null : Number(box.dataset.fallback)) : value;
-  const pick = box.querySelector(".tpick"), match = [...pick.options].find(op => op.value !== "" && op.value !== "other" && Number(op.value) === lit);
-  pick.value = match ? match.value : lit == null ? "" : "other";
-}
-try {
-  document.addEventListener("input", e => {             // a preset, the number or its unit; captured, so the page reads the new seconds
-    const box = e.target.closest && e.target.closest(".timefield");
-    if (!box || e.target === box) return;
-    const number = box.querySelector(".tnum"), text = number.value.trim();
-    if (e.target.classList.contains("tpick")) {         // a preset: its seconds, the number emptied
-      if (e.target.value === "other") { timeLight(box); return; }
-      box.dataset.value = e.target.value; number.value = ""; number.removeAttribute("title");
-      box.querySelector(".tunit").value = "60";
-      timeLight(box); return;
-    }
-    if (e.target !== number && text === "" && !number.validity.badInput) return;   // a unit with no number: the preset stays
-    number.removeAttribute("title");
-    box.dataset.value = number.validity.badInput ? "?" : text === "" ? ""
-      : String(Math.round(Number(text) * Number(box.querySelector(".tunit").value)));
-    timeLight(box);
-  }, true);
-} catch (e) { /* no DOM */ }
 
 // ---------- Uninstall PR Watch…: one dialog, from Settings (the app's menu opens it there) and the setup page ----------
 // Uses the page's ask(), post() and esc(): what it stops and removes, then Keep my settings. `button` says "Uninstalling…" while it runs; busy(true) as it starts, busy(false) when it failed,

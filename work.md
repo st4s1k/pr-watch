@@ -10,20 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
-   The maintainer, 2026-10-12, on the Queue card's line "builds pause here for the week's pace · no pause from Sun
-   19:59" under item 9 of 10: "really 10 items for the whole week?". limits() in devboard/hooks/forecast.ts counts the
-   week's room as the pause point now less what is used (28 % − 10 % = 18 %, shared by the three queues in turn), but
-   the pause point is the calendar plus the gate's points: it climbs about 14 % a day, to 100 % by the week's end, so
-   about 90 % is left and an item under the line waits hours, not a week. Expected: the pause line's words say when
-   builds go on, from the hours the calendar needs to lift the pause point over what the items above it cost
-   ("builds pause here · go on ≈ Tue 09:00"; "· no pause from Sun 19:59" kept when that comes first). A second week
-   line, "the week runs out here · resets Mon 07:59", only over the first item that 100 % of the week does not reach;
-   none when the whole queue fits. The window's line stays as it is; the faint items under each line stay as today.
-   Tests: the go-on time from fixed costs, usage and calendar; the week line only past 100 %; no week line when all
-   fits; the window's line unchanged.
-   Confirmed: the maintainer, 2026-10-12: "yes" (to: the line says when builds go on, a week line only at 100 %).
-2. **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S · feature)*
+1. **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S · feature)*
    The maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner". Two items went live that hour
    (8a170fe, fe251d2), but the Dev tools card (devboard/hooks/components/ToolsFold.tsx) shows only what builds, what
    parked and what waits; PR Watch's lanes have "Last release v1.154.2 · 13:25" and the released list. Expected: under
@@ -34,7 +21,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: the line from fixed commits; the Done view's order and its times; nothing done today gives no line and an
    empty view that says so.
    Confirmed: the maintainer, 2026-10-12: "yes" (to: a "Last done" line, a Done view of today's items).
-3. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
+2. **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M · feature)*
    The maintainer, 2026-10-12, on the board's Errors card: "seems like there's always errors to be processed from the
    app, I hope they're new errors, in a sense we are improving, and not fixing the same thing over and over again".
    Today the triage (runner/ts/errorsloop.ts, errorwatch.py --outcome) gives each error bug, already, network, known
@@ -51,7 +38,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    version; the same error on an older version is not; the card's line and the heading's count.
    Confirmed: the maintainer, 2026-10-12: "yes queue it".
 
-4. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
+3. **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M · feature)*
    The maintainer, 2026-10-12, on Ghostty's week chart: "can this chart have another view for the week - day, this
    way I could estimate visually when my usage runs out and the segments would be more granular with hours". Today
    the chart (devboard/hooks/weekchart.ts) draws Monday to Monday, so a day is one narrow column and today's use is a
@@ -705,3 +692,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   stays only when the runner has nothing to do. The bug runner's card shows its lock waits the same way, and no longer
   says "waiting for a bug" while it waits for the lock. The doctor's prompt names what the lock's holder does. The board
   reloads by itself; the queue.log line and the lock's note are live at the runners' restart.
+- **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
+  fabd493: With the gate on, the line in each queue where builds pause now says when they go on, for example "builds
+  pause here · go on ≈ Tue 09:00": the time the calendar, climbing about 14 % a day, lifts the pause point over what the
+  items above it cost, each queue its own time, to the nearest 10 minutes. It still says "no pause from Sun 20:00" when
+  the week's last 12 h come first. A second line, "the week runs out here · resets Mon 08:00", shows only over the first
+  item the whole week does not reach, and none when everything fits. The pause line now uses the exact calendar, as the
+  gate itself does, so it no longer shows a pause the gate would not make. The window's line and the faint items stay as
+  they were. The board reloads by itself.

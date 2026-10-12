@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A criterion named by a word on a My PRs card keeps its word whole
+- **Fixed** A criterion the ticket names by a word, such as "Metric" or "WARN log", now stays on one line.
+  It broke letter by letter before, as "M / et / ric".
+- **Changed** The criteria in a card's fold share one label column, as wide as the widest label. Their texts
+  start at the same place. A fold of numbers looks as before.
+
 ## v1.167.4 · 2026-10-13
 
 ### A new install runs every session on Claude Code's own model and effort

@@ -2,6 +2,7 @@
 // $.
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release } from './model.ts'
+import { heldByYou } from './reader/watchlanes.ts'
 
 export type ListKey = 'queue' | 'bugs' | 'tools' | 'released'
 export type QueueKey = Exclude<ListKey, 'released'>
@@ -53,11 +54,13 @@ export function picksOf(kept: unknown): Picks {
 // The rows a list showed as the board last drew it (fit.ts); a list not drawn shows its LISTS rows
 export type Rows = Partial<Record<ListKey, number>>
 
-// The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped
-// or off takes no turn, and its list gets no line
+// The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped,
+// off or paused by you takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on two
+// runners, there should be more faded in one runner")
 export function queueCuts(d: BoardData | null): Cuts {
-  const takes = { queue: !!d?.runner?.running, bugs: !!d?.bugs?.runner?.running, tools: !!d?.tools?.runner?.running }
-  return cuts(Object.fromEntries(QUEUES.map((k) => [k, takes[k] ? LISTS[k].items(d) : []])) as Record<QueueKey, QueueItem[]>, d?.usage)
+  const running = { queue: d?.runner?.running, bugs: d?.bugs?.runner?.running, tools: d?.tools?.runner?.running }
+  const takes = (k: QueueKey) => !!d && !!running[k] && !heldByYou(d, k)
+  return cuts(Object.fromEntries(QUEUES.map((k) => [k, takes(k) ? LISTS[k].items(d) : []])) as Record<QueueKey, QueueItem[]>, d?.usage)
 }
 
 // Each list's length and window: what the wheel and the keys move within (a queue's lines are rows of it)

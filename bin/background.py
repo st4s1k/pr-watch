@@ -1955,7 +1955,7 @@ def progress(config, name):
 
 
 def listing(config):
-    """{"active", "asks" (a Review now runs: Only when you ask), "why", "failing": {why, since} while no PR can start
+    """{"active", "asks" (a Review now runs: Only when you ask), "why", "failing": {why, since, pr} while none can start
     (not logged in, tmux; setupFixes: True when the setup fixes it: startfail.none_starts()) else None, "held": {"web#77": {why, since}}, each PR whose own start fails, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt (None while it owes: owes True, sessionend.pass_closing()),
     asking (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), reviewed
     (an ended pass's steps: only then), begun (a running private review's self-start: only then)}}, "queue":

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review that cannot start names the real cause in its Fix
+
+- **Fixed** A review whose start command is too long for tmux now has its own Fix in the Errors panel and
+  the Health row. It names the PR and says this is a fault in PR Watch, so you have nothing to fix.
+- **Fixed** Before, the Fix said "Check that tmux starts a session" while tmux worked. Other tmux errors
+  keep that Fix.
+
 ## v1.154.3 · 2026-10-12
 
 ### "Background reviews not starting" opens Errors when Setup cannot fix the cause

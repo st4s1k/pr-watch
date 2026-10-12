@@ -49,15 +49,18 @@ class Round:
 def not_started(config, failing, repo, entry, failure, now, key=None):
     """A start that failed: the PR stays in line for the next cycle. In errors.log at each try; said once per reason
     (failing[key]; key: the repo's name (None) for its folder, clone or fetch; "web#77" (pr_key()) for its session's
-    start alone; "" for a start that fails for every PR: not logged in, tmux)."""
+    start alone; "" for a start that fails for every PR: not logged in, tmux; its "pr" names the PR it failed on, for
+    the Health row's Fix)."""
     tag, short = f"{repo['name']} PR {entry['pr']}", f"{repo['name']} #{entry['pr']}"
     why, key = prwatch.one_line(failure, 200), repo["name"] if key is None else key
     prwatch.report(SOURCE, "warning" if key else "error", start_failure(key, why), detail=f"{tag}: {failure}",
-                   fix_hint=start_hint(config, repo, why, key), link=prwatch.pr_url(repo, int(entry["pr"])),
+                   fix_hint=start_hint(config, repo, why, key, pr=short), link=prwatch.pr_url(repo, int(entry["pr"])),
                    state_dir=config["state_dir"], repo=repo_named(key), recovers=True)
+    named = {} if key else {"pr": short}
     if (failing.get(key) or {}).get("why") == why:
+        failing[key] = dict(failing[key], **named)       # a new dict: the caller compares failing with its copy
         return []
-    failing[key] = {"why": why, "since": now.strftime(prwatch.STAMP)}
+    failing[key] = {"why": why, "since": now.strftime(prwatch.STAMP), **named}
     return [(f"{tag}: background review not started: {why}; it waits, tried again at each check",
              f"{short}: review not started: {why}" if key else None)]   # an error: report() announced it
 
@@ -77,17 +80,23 @@ def repo_named(key):
     return key.partition("#")[0] or None
 
 
+def pr_label(key):
+    """How the page names the PR of a one-PR key (pr_key()): "web #77" for "web#77"."""
+    return key.replace("#", " #")
+
+
 def start_failure(key, why):
     """The Errors panel's message for a start that failed: of one PR (key "web#77"), of one repo (key: its name), or
     of every PR (key "")."""
     if one_pr(key):
-        return f"{key.replace('#', ' #')}: background review not started: {why}"
+        return f"{pr_label(key)}: background review not started: {why}"
     return f"{key}: background reviews not started: {why}" if key else f"Background reviews not started: {why}"
 
 
-def start_hint(config, repo, why, key):
+def start_hint(config, repo, why, key, pr=""):
     """What to do about a start that failed, for the Errors panel and the Health row: of one PR (key "web#77"), of
-    every PR (key ""), or of one repo's PRs (key: its name; repo: its config entry)."""
+    every PR (key ""), or of one repo's PRs (key: its name; repo: its config entry). pr: the PR it failed on ("web
+    #77"), when known; a one-PR key names its own. Its cause's hint (CAUSES), then what happens to the PRs."""
     if key and not one_pr(key):
         waits = "The PRs wait and are tried again at each check."
         if repo.get("folder") and not os.path.isdir(repo["folder"]):
@@ -97,11 +106,9 @@ def start_hint(config, repo, why, key):
         return f"Check that gh can read {repo['repo']} and that git fetch origin works in {where}. {waits}"
     waits = ("This PR waits and is tried again at each check; the others start." if key
              else "The PRs wait and are tried again at each check.")
-    if setup_fixes(why):
-        return f"Log Claude Code in: claude auth login in a terminal (⚙ Settings → Re-run setup → Check). {waits}"
-    if why.startswith("tmux"):
-        return f"Check that tmux starts a session: tmux new-session in a terminal says why. {waits}"
-    return waits
+    pr = pr or (pr_label(key) if key else "")
+    to_do = next((hint(pr) for names, hint in CAUSES if names(why or "")), "")
+    return f"{to_do} {waits}" if to_do else waits
 
 
 def setup_fixes(why):
@@ -110,9 +117,33 @@ def setup_fixes(why):
     return "not logged in" in (why or "")
 
 
+def too_long_for_tmux(why):
+    """True for tmux's refusal of a start command over about 16 KB (bin/firstprompt.py keeps the first prompt off it):
+    the PR's own start, not tmux, is at fault."""
+    return why.startswith("tmux") and "command too long" in why
+
+
+def too_long_hint(pr):
+    """The Fix for a start command too long for tmux: PR Watch's fault, nothing for you to fix (the maintainer saw
+    "Check that tmux starts a session" for it on 2026-10-10, while tmux worked)."""
+    review = f"The review of {pr}" if pr else "A review"
+    return (f"{review} cannot start because its start command is too long for tmux. This is a fault in PR Watch, so "
+            f"you have nothing to fix.")
+
+
+# What to do about a start that failed, by its cause: (names(why), hint(pr)), the first that names it.
+CAUSES = (
+    (setup_fixes,
+     lambda pr: "Log Claude Code in: claude auth login in a terminal (⚙ Settings → Re-run setup → Check)."),
+    (too_long_for_tmux, too_long_hint),
+    (lambda why: why.startswith("tmux"),
+     lambda pr: "Check that tmux starts a session: tmux new-session in a terminal says why."),
+)
+
+
 def none_starts(failing):
-    """failing.json's start that fails for every PR (key ""), for the page: {why, since, setupFixes (setup_fixes())};
-    None while there is none."""
+    """failing.json's start that fails for every PR (key ""), for the page: {why, since, pr (the PR it failed on),
+    setupFixes (setup_fixes())}; None while there is none."""
     found = failing.get("")
     return dict(found, setupFixes=setup_fixes(found.get("why"))) if found else None
 
@@ -141,10 +172,11 @@ def health_row(config, found):
     why", each PR with its own; the others start). None while none fails."""
     if found["failing"]:
         why = found["failing"].get("why") or ""
-        return "red", f"none started{since_of(found['failing'])}: {why}", start_hint(config, None, why, "")
+        return ("red", f"none started{since_of(found['failing'])}: {why}",
+                start_hint(config, None, why, "", pr=found["failing"].get("pr") or ""))
     if found["held"]:
         held = sorted(found["held"].items())
-        text = "; ".join(f"{key.replace('#', ' #')} not started{since_of(failed)}: {failed.get('why') or ''}"
+        text = "; ".join(f"{pr_label(key)} not started{since_of(failed)}: {failed.get('why') or ''}"
                          for key, failed in held)
         return "amber", text, start_hint(config, None, held[0][1].get("why") or "", held[0][0])
     return None

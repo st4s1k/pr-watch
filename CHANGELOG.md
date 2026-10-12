@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a long author name in a rule on a narrow window
+
+- **Fixed** A rule's author name now stays inside its row on a narrow window, and a longer name scrolls in its
+  field. Before, a long name ran past the right edge of Settings, so the page scrolled sideways.
+- **Fixed** A rule's problem now shows on a line under the rule. Before, it sat beside the rule and squeezed it.
+- **Fixed** `test_a_rules_words_open_our_own_list_as_wide_as_its_widest_choice` failed on v1.151.2. The
+  test was right, so it stays, with two more checks.
+
 ## v1.165.0 · 2026-10-12
 
 ### My PRs' opened card says whose move it is and where the PR stands

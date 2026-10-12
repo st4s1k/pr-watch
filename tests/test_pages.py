@@ -4138,7 +4138,9 @@ class Pages(unittest.TestCase):
         "Dani"). Now a rule's words and a group's "+ add a GitHub login" open one list of ours (ui/dropdown/): as wide as
         its widest choice, never past the window, under its word or above it where there is no room, about 10 rows
         before it scrolls; ↑ ↓ Enter Esc, typing narrows it, Tab goes on; a listbox for a screen reader, the field keeping
-        the focus. No select and no datalist is left in Rules. On a phone a rule's settings wrap inside its row."""
+        the focus. No select and no datalist is left in Rules. On a phone a rule's settings wrap inside its row, and a
+        name wider than the row scrolls inside its word (the typed word used to follow its text past the row); a rule's
+        problem goes on a line under its sentence."""
         box = Sandbox()
         self.addCleanup(box.close)
         name, long = "backend-release-owners", "everyone-who-reviews-the-mobile-apps-each-week"   # a group's, as a login's
@@ -4249,12 +4251,20 @@ class Pages(unittest.TestCase):
         inside = ("[...document.querySelectorAll('.rulesf .rr-row')].every(row => [...row.querySelectorAll('.rr-s *')]"
                   ".every(e => e.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1))")
         self.assertTrue(page.js(inside), "on a phone, every rule's settings wrap inside its row")
+        self.assertEqual(page.js(f"[{who}.value, {who}.scrollWidth > {who}.clientWidth]"), [long, True],
+                         "a name wider than the row keeps whole and scrolls inside its word")
         page.js(f"dropdown.list('ruleAuthors', [{json.dumps(long)}]); {who}.focus(); dropOpen.show({who}, '', -1); 0")
         listed = page.js(f"{rect}(document.getElementById('ddList'))")
         self.assertGreaterEqual(listed[0], 8, "the window caps it")
         self.assertLessEqual(listed[2], 312)
         self.assertTrue(page.js("(o => o.scrollWidth <= o.clientWidth)(document.querySelector('#ddList [role=option]'))"),
                         "a name wider than a phone wraps, never cut")
+        page.js(f"dropOpen.close(); (el => {{ el.focus(); el.select(); }})({who}); 0")
+        page.call("Input.insertText", {"text": "b@d"})
+        self.assertEqual(page.js(f"(row => [!row.querySelector(':scope > .err').hidden, row.querySelector(':scope > .err')"
+                                 f".getBoundingClientRect().top >= row.querySelector('.rr-s').getBoundingClientRect().bottom,"
+                                 f" {who}.clientWidth > 0])({who}.closest('.ruleline'))"), [True, True, True],
+                         "a rule's problem goes on a line under it, the sentence keeps its width")
         self.assertEqual(page.errors(), [])
 
     def test_settings_check_as_you_type_says_what_save_says(self):

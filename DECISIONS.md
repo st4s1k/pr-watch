@@ -1126,6 +1126,22 @@ shipped is in `CHANGELOG.md`.
   branch", and "lgtm" to PR Watch merging by itself: GitHub's own auto-merge is off in the team's repos. Current
   with main (2026-10-08, "queue 123"): a PR that removed a method broke main with no conflict, since a PR merged
   just before it still called that method.
+- **A story can wait for someone outside GitHub: one mark per story, amber on each of its PRs, and Merge holds
+  them.** A mark, *"Waits for Lena: which markets count as void?"* (who, what, a link if any), is kept per
+  ticket: the PR's story, as one dev session per ticket keys it; a PR with no ticket is its own
+  (`<state_dir>/waits.json`, bin/waits/, bin/waitmark.py). Any session or tool sets it with `pr-watch-ctl.sh wait
+  <repo> <pr> "<who>" "<what>" [--link <url>]` and clears it with `unwait <repo> <pr>`. On the card, the ⋯ menu's
+  Waits for someone… opens a small form (the Mac only), and the mark's line in the card's Waits part has Clear (the
+  phone too). Each change is one line in actions.log. While it is set, every PR of the story is amber "Waits for
+  Lena" with what for and the link's name under it; the opened card's first sentence and the panel's word say it
+  too. Merge never merges them: "held: waits for Lena", before any other wait. Review, Fix and Push go on. The mark
+  goes when it is cleared, or once no open PR of yours is on its story. While Jira is still asked for a subtask's
+  story, wait and unwait are refused and the card offers no form: a mark kept under the subtask would hold that PR
+  alone. PR Watch's messages to sessions name both commands. The page grows 7.5 KB (the component, its form and its words):
+  `dashboard_bytes` raised to 994083.
+  Why: the maintainer (2026-10-12), on three PRs of one story green "Nothing open · waits for an approval" with
+  Merge on, while a question on Slack was open: "we are waiting on something to be clarified, but the UI shows
+  green and ready for approvals, how shall we handle this case to be more visible?", then "queue the mark".
 - **A private review never turns "this works once another service ships" into "Do not merge".** It says it once,
   as a heads-up in its summary: which service must ship what. Never as a finding: an open finding holds Merge. "Do
   not merge" stays for what the merge itself breaks: the build, data, a contract. A rule in the pr-review skill's

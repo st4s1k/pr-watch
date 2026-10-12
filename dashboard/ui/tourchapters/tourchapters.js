@@ -56,6 +56,7 @@ const TOUR = (() => {
     review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
       {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."}]},
+    wait: {ticket: "PAY-12", mark: null},              // its ⋯ menu's Waits for someone… (ui/waitmark/)
     thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
     past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: [],
@@ -155,8 +156,8 @@ const TOUR = (() => {
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
       {at: [`${openCard} > .top`, `${openCard} > .msay`], or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
         text: "Its state, what it waits for, and a › that opens or folds it.", example: mine("you have no open PR right now.")},
-      {at: ["branch", "open", "session", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
-        text: "Each part starts with its name: Branch, Open, Session, Checks, Merge and Review.", example: opened},
+      {at: ["waits", "branch", "open", "session", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
+        text: "Each part starts with its name: Waits, Branch, Open, Session, Checks, Merge and Review.", example: opened},
       {at: partOf("open"), title: "Open.", text: "Each open problem, where it is, and who is on it.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "Its checks on GitHub. A check's name opens its page there.", example: opened},
       {at: partOf("review"), title: "Review.", text: "The review's summary and criteria, then one line on how it went.",
@@ -167,6 +168,8 @@ const TOUR = (() => {
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},
+      {at: `${openCard} > .cardbar .cbmorebtn`, title: "More actions.", text: "Waits for someone… marks this story's PRs amber and holds Merge until you clear it.",
+        example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // its Waits for someone…: on the Mac only
       {at: `${mineBand} > .mergedlist .mhead`, title: "Your merged PRs.", text: "Yours merged lately, newest first. × or Clear all takes them off this page.",
         example: {say: "nothing of yours merged lately.", in: mineBand, draw: () => mergedList.sample({byYou: true}),
           put: el => document.querySelector(mineBand).append(el)}},

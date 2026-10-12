@@ -56,6 +56,7 @@ row, its name after its switch; every phone keeps the row.
   API-12. Checks green."*), with the only line in the card under it; then its parts, each with its name in a muted
   column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
 - The parts, each only when it has something to say:
+  - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
   - **Branch**: behind main or in conflict, in red, with **Copy as prompt**; more than one commit; what a rebase did.
   - **Open 2**: each open finding, and your teammates' open comments under **From reviewers**.
   - **Session**: the session that works on it (*"**API-12 ▾** is on it"*: its name is a menu), what Auto-fix
@@ -470,6 +471,22 @@ while it runs, then what it did or why not; a line under the title sums the run 
 conflicts with main in a.txt (api #147)"). Not for a PR whose private review runs now, a fork's branch or another
 base. Only one Rebase now runs at a time; the automatic one waits for it.
 
+## Waits for someone
+
+When a story waits for an answer from someone outside GitHub, such as a question on Slack, mark it. Every PR of
+yours on the story turns amber: *"Waits for Lena"*, with what for and the link under it (*"which markets count as
+void? · Slack ↗"*). The opened card says it first and has a **Waits** part with **Clear**. The menu-bar panel says
+*"waits for Lena"*. Merge never merges these PRs while the mark is set (*"held: waits for Lena"*). Review, Fix and
+Push go on.
+
+- **On the card**: its **⋯** menu, **Waits for someone…**, opens a small form: who, what, and a link (optional). The
+  form is on the Mac only; **Clear** works from the phone too.
+- **From a session or a tool**: `pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>]`, and
+  `pr-watch-ctl.sh unwait <repo> <pr>`. PR Watch's messages to your session name both commands. Each one is a line
+  in Activity.
+- **The story** is the PR's ticket, the same one a dev session takes. A PR with no ticket is its own.
+- **It goes** when you clear it, or once no open PR of yours is on the story.
+
 ## Merge
 
 **Merge**, the flow's last step (off by default; `auto_merge.on`, each flip a line in Activity), merges a PR of yours
@@ -494,6 +511,8 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a
   compare with main"* (no Stale main check, and PR Watch could not compare it with main yet), *"waits for GitHub
   to check it merges"*.
+- **Held.** While its story waits for someone ([above](#waits-for-someone)), the card says *"held: waits for
+  Lena"*, in amber, before anything else.
 - **Refused.** A merge GitHub refuses says why on the card, in amber (*"not merged: … · tried again at the next
   check"*), and is tried again at the next check, once; then it waits for a push.
 - **Merged.** One line in Activity (*"merged #73 · squash"*) and one notification; the PR moves to **Merged**.

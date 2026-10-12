@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.164.2 · 2026-10-12
 
 ### The time fields and the setup page open PR Watch's own list
 - **Changed** Every time field, such as "Check PRs every", now opens PR Watch's own list for its presets and its

@@ -11,7 +11,10 @@ and never start anything with run_in_background.
    your base, and look in ~/Workspace/tickets/.pr-watch/skill-edits/ for kept folders newer than
    ~/Workspace/pr-watch-tools/state/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
    release's text): bring it into the repo's skill, made neutral (no personal or company names; "the maintainer"),
-   keeping its "Why"; commit it on its own ("Skills: edits from other sessions"), then `touch
+   keeping its "Why"; then, in your build folder, `bin/skilltaken.py record ~/Workspace/tickets/.pr-watch <skill>...`
+   (each skill you brought an edit in from: it writes the installed files' hashes to skills/.taken.json, so the next
+   update replaces them quietly instead of "kept both versions"); commit the skill and skills/.taken.json together on
+   their own ("Skills: edits from other sessions"), then `touch
    ~/Workspace/pr-watch-tools/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
 1. Read WORK.md's Resume here, In progress, Waiting for the maintainer and Rules for building, and your item's own

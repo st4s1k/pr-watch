@@ -24,15 +24,15 @@ def path(state_dir):
 
 def untold(record, marked, ids):
     """[comment] to tell of one PR's record: in each thread not resolved, answered or marked, the comments not yours
-    and not told yet, each with its thread's place ("path", "line", "outdated"), its "label" (read.label(): your
-    session's word names it) and "opens" (it opened the thread)."""
+    and not told yet, each with its thread's place ("path", "line", "outdated", "kind": a comment on no line), its
+    "label" (read.label(): your session's word names it) and "opens" (it opened the thread)."""
     found = []
     for thread in (record or {}).get("threads") or []:
         if not read.unresolved(thread) or thread.get("answered") or marked.get(thread["id"]):
             continue
         for at, comment in enumerate(thread.get("comments") or []):
             if not comment.get("mine") and comment.get("id") not in ids:
-                found.append(dict(comment, path=thread.get("path"), line=thread.get("line"),
+                found.append(dict(comment, path=thread.get("path"), line=thread.get("line"), kind=thread.get("kind"),
                                   outdated=thread.get("outdated"), label=read.label(thread), opens=at == 0))
     return found
 

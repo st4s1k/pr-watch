@@ -1315,6 +1315,17 @@ shipped is in `CHANGELOG.md`.
   guard, answered at once); the line reads "fixed, pushed 4a1b2c3 · replied". A "not changed" reply keeps Post: a no
   to a teammate goes out only on your click. Off: Post as before. pr-watch never resolves a thread; your session
   follows its own rules ("A PR of yours keeps one commit", below).
+  A teammate's comment in the PR's conversation, and a review's own text past 4 words (an approval's past 8: its thanks
+  run longer), are each a finding the same
+  way (bin/teamcomments/conversation.py; the same read takes the conversation's last 100 comments and each review's
+  text): "in the conversation" or "in a review" where a line comment has path:line, its text whole (folded past 6
+  lines), its label `c<id>`. GitHub cannot resolve one: Done or Not relevant closes it here. A comment of yours after it
+  in the conversation answers it, and Post puts its reply there. Left out: yours, a bot's, one hidden on GitHub, PR
+  Watch's own posts (core/reviewbody.py is_own(): triage notes, the failing checks' and conflicts' comments, a rebase's
+  comment, a pass's verdict review, locks), a review pending or dismissed, and a short review text ("check comments",
+  "LGTM"). A comment on no line alone is no reason to read a quiet PR again: a new comment moves its updated time; a
+  PR with a Post that may have landed is read at each check until a read settles it. The page grows by about 2 KB for
+  its words and its gallery state: tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knew only its
   private review's findings), then "and yes queue comment fixing" to these three lines: a teammate's open comment on
   your PR shows on its My PRs card as a finding; with Auto-fix on, a new comment is sent to the session on your branch,
@@ -1327,6 +1338,9 @@ shipped is in `CHANGELOG.md`.
   GitHub. Then "ok" to: each comment takes the settle flow of a finding; Auto-push counts comments, then each drafted
   reply shows under its comment with a Post button (one click posts it in your name; nothing is posted without it);
   the stage line's Result counts them.
+  2026-10-12: "my pr doesn't see the comment posted", on a PR whose teammate wrote three numbered points in one comment
+  in the conversation and a review saying only "check comments": the card showed nothing and Auto-fix told nothing.
+  Then "yes queue it" to the comment on no line as a finding.
 - **A PR of yours keeps one commit, and your session replies to and resolves review comments by its own rules.**
   Every pr-watch message that speaks of a push says a fix is folded into the PR's one commit and force-pushed with a
   lease on the old head, not added as a second commit (bin/fixpush/words.py ONE_COMMIT: the findings' message, a

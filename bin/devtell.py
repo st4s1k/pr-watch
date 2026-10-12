@@ -62,6 +62,7 @@ PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking i
             "story: Merge holds them until {unwait}.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
+NO_LINE = "on no line of the diff"                   # COMMENT's what: a comment in the conversation, a review's text
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
             "asks in this checkout, run the repo's tests and stage what you changed (git add); {ends} Then say what "
             "you did with each comment, one command each: {command} <c-id> fixed|\"your call\"|\"not changed\" "
@@ -244,12 +245,13 @@ def carried(repo_name, number, branch, messages, auto, push=False, intro=""):
 
 def comment(found):
     """A teammate's comment (bin/teamcomments/ told.untold()) as a message of its thread: (who, text): "<login> on
-    GitHub", and its label (c<id>: your session's word names it), where, whether it opens a thread, its URL, then
-    what it says."""
+    GitHub", and its label (c<id>: your session's word names it), where, whether it opens a thread (or is on no line:
+    in the conversation, in a review), its URL, then what it says."""
     return f"{found.get('by') or 'someone'} on GitHub", COMMENT.format(
         label=found.get("label") or "", place=teamcomments.place(found),
         outdated=" (outdated)" if found.get("outdated") else "", url=found.get("url") or "",
-        what="a new thread" if found.get("opens") else "a reply in its thread", text=found.get("text") or "")
+        what=NO_LINE if found.get("kind") else "a new thread" if found.get("opens") else "a reply in its thread",
+        text=found.get("text") or "")
 
 
 def stopped(repo_name, number, branch):

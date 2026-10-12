@@ -165,7 +165,7 @@ import selfreview  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: `reviews` here is a PR's reviews on GitHub)
 import selfstart  # noqa: E402
 import shortcommands  # noqa: E402
-from core import git  # noqa: E402
+from core import git, reviewbody  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
 from reviewthreads import my_threads, open_comments, thread_marks  # noqa: E402
@@ -729,13 +729,9 @@ def verdict_refused(config, repo, number, verdict, note=None):
 
 def comment_verdict(repo, number, head, level):
     """The COMMENT review a pass ends with when it may not approve: (body, ready). ready: nothing outstanding at a
-    Full review, the approval left to the person."""
-    opened = thread_marks(my_threads(repo, number))["open"]
-    if opened:
-        return f"Reviewed: {opened} comment{'s' if opened > 1 else ''}, nothing blocking from me.", False
-    if level != "full":                               # Comments only (or a rule changed during the pass)
-        return "Reviewed: nothing to add.", False
-    return "Reviewed: nothing outstanding, ready for approval.", True
+    Full review, the approval left to the person. Its words are core/reviewbody.py's: a teammate's My PRs leaves them
+    out."""
+    return reviewbody.verdict(thread_marks(my_threads(repo, number))["open"], level == "full")
 
 
 def withdraw_lock(config, repo, number, pr):
@@ -955,7 +951,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     failed(f"no verdict: its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}")
                 else:
                     body, ready = comment_verdict(repo, number, head, level)
-                    clean = ready or body == "Reviewed: nothing to add."
+                    clean = ready or body == reviewbody.NOTHING
                     if ready and update and not back:     # no "ready for approval": the update comes first
                         hold, ready = update, False
                         print(f"no verdict review: the branch must be updated first ({update}); the triage note "

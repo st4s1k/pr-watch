@@ -72,8 +72,9 @@ def calls(state_dir, repo_name, number):
 
 
 def fixes(state_dir, repo_name, number):
-    """{label: its few words for the commit}: "lena at src/db.py:42: <why>", for each comment said fixed."""
-    return {read.label(thread): f"{thread.get('by')} at {read.place(thread)}: {word.get('why') or 'fixed'}"
+    """{label: its few words for the commit}: "lena at src/db.py:42: <why>" ("lena in the conversation: <why>"), for
+    each comment said fixed."""
+    return {read.label(thread): f"{thread.get('by')} {read.where_is(thread)}: {word.get('why') or 'fixed'}"
             for thread, _, word in threads(state_dir, repo_name, number) if word.get("state") == said.FIXED}
 
 

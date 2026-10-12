@@ -54,14 +54,14 @@ class TeamCarry(unittest.TestCase):
         self.addCleanup(sending.stop)
         self.read([comment(1, "lena", "Wrap it in a transaction.")])
 
-    def read(self, comments, answered=False):
-        """The check's read of PR #199: one open thread on src/db.py:42."""
+    def read(self, comments, answered=False, **more):
+        """The check's read of PR #199: one open thread on src/db.py:42 (more: in its place, a comment on no line)."""
         folder = os.path.join(self.config["state_dir"], "team-comments")
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "read.json"), "w") as out:
             json.dump({"api#199": {"updatedAt": "2026-10-07T08:00:00Z", "changesRequested": [], "threads": [
-                {"id": "T1", "path": "src/db.py", "line": 42, "outdated": False, "url": f"{URL}1", "by": "lena",
-                 "answered": answered, "comments": comments}]}}, out)
+                dict({"id": "T1", "path": "src/db.py", "line": 42, "outdated": False, "url": f"{URL}1", "by": "lena",
+                      "answered": answered, "comments": comments}, **more)]}}, out)
 
     def send(self, config, target, text):
         self.sent.append((target["name"], text))
@@ -102,6 +102,19 @@ class TeamCarry(unittest.TestCase):
         self.assertEqual(len(self.sent), 2)
         self.assertIn("src/db.py:42 · a reply in its thread", self.sent[1][1])
         self.assertNotIn("Wrap it", self.sent[1][1], "only what is new")
+
+    def test_a_comment_in_the_conversation_is_told_once_as_on_no_line(self):
+        """Item: "A teammate's comment in your PR's conversation, and a review's own text, show under From reviewers
+        like a line comment": with Auto-fix on, it goes to the session once, its id c<number> for the word."""
+        talk = "https://github.com/acme/api/pull/199#issuecomment-7"
+        self.read([dict(comment(7, "lena", "1. Rename the flag.\n2. Add a test for it."), url=talk)], id="IC_7",
+                  kind="conversation", path=None, line=None, url=talk, resolved=False)
+        self.turn()
+        self.turn(T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.sent), 1, "told once")
+        self.assertIn(f"lena on GitHub: c7 · in the conversation · on no line of the diff · {talk}\n"
+                      "1. Rename the flag.\n2. Add a test for it.", self.sent[0][1])
+        self.assertIn("comment api 199 <c-id> fixed|", self.sent[0][1], "its word as a line comment's")
 
     def test_nothing_is_told_for_your_own_comment_or_a_thread_you_answered(self):
         self.read([comment(1, "lena", "Why?"), comment(2, "me", "Because of the retry.", mine=True)], answered=True)

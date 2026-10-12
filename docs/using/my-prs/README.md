@@ -178,6 +178,11 @@ row, its name after its switch; every phone keeps the row.
   *"outdated"* when GitHub says so, its comments (the last 3; older ones fold, *"2 earlier"*), **Copy as prompt** and
   a status menu (**Open**, **Done**, **Not relevant**, **Left as is**) that marks it here only: nothing changes on
   GitHub. One you started yourself does not show.
+- A teammate's comment in the PR's conversation shows the same way, and so does a review's own text when it says more
+  than a few words. In place of the line it says *"in the conversation"* or *"in a review"*, and its link opens the
+  comment. Its text shows whole; past 6 lines it folds. GitHub cannot resolve one, so **Done** or **Not relevant**
+  closes it here. A comment of yours after it answers it, and **Post** puts its reply in the conversation. Bots,
+  hidden comments, PR Watch's own notes and a review that says only *"LGTM"* do not show.
 - Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
   GitHub: *"resolved"* within 10 minutes, muted, not counted.
 - The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks

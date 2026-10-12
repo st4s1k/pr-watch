@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A teammate's comment in your PR's conversation shows under From reviewers
+- **Fixed** A teammate's comment in your PR's conversation now shows on its My PRs card under **From reviewers**, like
+  a comment on a line. So does a review's own text, unless it says only a few words, such as "LGTM".
+- **Changed** Such a comment says "in the conversation" or "in a review" in place of a file and line. Its text shows
+  whole and folds past 6 lines.
+- **Changed** GitHub cannot resolve it, so **Done** or **Not relevant** in its menu closes it here. A comment of yours
+  after it answers it, and **Post** puts its reply in the conversation.
+- **Changed** With **Auto-fix** on, your session is told each new one once. Bots, hidden comments and PR Watch's own
+  notes stay out.
+
 ## v1.161.0 · 2026-10-12
 
 ### With no dev session, PR Watch's own session fixes and pushes, part 4: it waits for your work, tells you to pull, and ends

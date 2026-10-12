@@ -9,6 +9,15 @@ amber, "Changes requested by <login>", until that reviewer approves or dismisses
 comment goes to the session on the PR's ticket once one can take it (`bin/teamcarry.py`), named by its label (`c812`:
 the id of the comment that opened the thread).
 
+A teammate's comment in the PR's conversation, and a review's own text past a few words, show the same way, each a
+finding of its own (`conversation.py`): "in the conversation" or "in a review" where a line comment has path:line, its
+link opening it on GitHub, its text whole (past 6 lines it folds). GitHub cannot resolve one: Done or Not relevant
+closes it here. A comment of yours after it in the conversation answers it, "answered, waits for <login>"; Post puts
+its reply there. Left out: your own, a bot's, one hidden on GitHub, PR Watch's own posts (`core.reviewbody.is_own()`:
+triage notes, the failing checks' and conflicts' comments, a rebase's comment, a pass's verdict, review locks), and a
+review that says only a few words ("check comments", "LGTM"; an approval up to 8 words: "Looks good to me, thanks!").
+A PR with a Post that may have landed is read at each check until a read settles it. Its label is `c` and the comment's or the review's id.
+
 Each comment then takes a finding's settle flow. The session says what it did with one command per comment,
 `pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"] [--folder <path>
 | --diff <file>|-]` (`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green;
@@ -35,7 +44,7 @@ more (told.py's WORDS). pr-watch never resolves a thread; your session follows i
 - From core: `core.files` (written whole, one writer at a time; `keep_only` drops what the read no longer has),
   `core.clock` (stamps), `core.github` (`failure_kind`; `transient` and `NEVER_SENT`: whether a failed post may have
   landed), `core.log` (`one_line`), `core.reviewbody` (a pr-review lock or the old guard's hold is no change
-  request).
+  request; PR Watch's own posts are no teammate's comment).
 - From the host: `check` (after each check of the watcher: the read, what is gone dropped, a timed-out post settled),
   `routes` (the status menu, Post), `github.gh` (one GraphQL read per PR that moved; before each post, one GraphQL read
   of its thread, then Post's one GraphQL write), `config` (Post's repo and its host), `clock`, `log` (a post in
@@ -56,7 +65,8 @@ more (told.py's WORDS). pr-watch never resolves a thread; your session follows i
 | `MARK`, `MARKS` | the status menu's address, `POST /api/teamcomments/mark` `{"repo", "pr", "id", "mark"}`, and its words |
 | `POST` | Post's address, `POST /api/teamcomments/post` `{"repo", "pr", "id"}`: the draft posted once (post.py) |
 | `found`, `marked`, `words` | the read, your marks and your session's words, read once for every card |
-| `label`, `place`, `named` | a thread's short name (`c812`), its place (`src/db.py:42`), the thread a label names |
+| `label`, `place`, `named` | a thread's short name (`c812`), its place (`src/db.py:42`, `in the conversation`), the thread a label names |
+| `where_is` | its place after a name: `at src/db.py:42`, `in the conversation`, `in a review` |
 | `labels` | a PR's labels as the commands list them (`c812, c901 (resolved)`): the comment and reply commands |
 | `unresolved` | GitHub has the thread open |
 | `STATES`, `FIXED`, `CALL`, `UNCHANGED`, `say(state_dir, key, thread id, state, why, reply, at, head)` | your session's words; its word kept, with the PR's head (said.py) |
@@ -73,8 +83,9 @@ more (told.py's WORDS). pr-watch never resolves a thread; your session follows i
 - `<state_dir>/team-comments/read.json` (and its `.lock`): the check's read, written whole (a thread read again just
   before a post replaces its own, and the check's write keeps it for a PR it did not read now): `{"<repo>#<n>":
   {updatedAt, readAt, changesRequested, threads: [{id, path, line, outdated, url, by, answered, resolved, comments:
-  [{id, by, at, text, url, mine}]}]}}`. Only threads whose first comment is not yours, resolved ones too; a PR of yours
-  no longer open goes.
+  [{id, by, at, text, url, mine}]}]}}`, then the comments on no line (`kind`: `conversation` or `review`, no path,
+  never resolved, `answered` by a comment of yours after it, which follows it in `comments`). Only threads whose first
+  comment is not yours, resolved ones too; a PR of yours no longer open goes.
 - `<state_dir>/team-comments/marks.json` (and its `.lock`): `{"<repo>#<n>": {thread id: mark}}`, written by the
   dashboard; a thread or PR no longer read loses its marks at the next check.
 - `<state_dir>/team-comments/told.json` (and its `.lock`): `{"<repo>#<n>": {"ids": [comment ids told], "words": 2}}`.
@@ -87,8 +98,10 @@ more (told.py's WORDS). pr-watch never resolves a thread; your session follows i
 ## How it reads GitHub
 
 After each check, for each PR of yours whose `updatedAt` moved since its last read (or never read), and every 10 min
-for one with a thread not resolved or a change request (GitHub's `updatedAt` does not count a resolve): one GraphQL read of
-its last 100 reviews and its review threads (100 per page, 10 pages at most), each thread's first 50 comments. A
+for one with a thread not resolved or a change request (GitHub's `updatedAt` does not count a resolve; it counts a new
+comment or review, so a comment on no line left open is no reason to read again): one GraphQL read of its last 100
+reviews with their text, its last 100 comments in the conversation, and its review threads (100 per page, 10 pages at
+most), each thread's first 50 comments. A
 reviewer asks for changes while their last approval, change request or dismissal is a change request; a pr-review
 lock or the old guard's hold says nothing. A repo the check did not read well keeps its PRs as last read; a read that
 fails keeps the PR's last read and is tried again at the next check, one record in the Errors panel unless the
@@ -100,6 +113,8 @@ check's own chip says it.
 |---|---|
 | `api.py` | the names others may use, `register` |
 | `read.py` | the read and its file |
+| `conversation.py` | a comment in the conversation and a review's own text, each as a thread |
+| `authors.py` | who wrote a comment (you, a bot), and one comment in the read's shape |
 | `marks.py` | the status menu's marks |
 | `said.py` | your session's word on each comment and its drafted reply |
 | `settled.py` | where each comment stands: settled, your call, waiting, its fix read |

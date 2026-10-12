@@ -1,8 +1,10 @@
 // ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
 // (bin/teamcomments/: the check reads a PR of yours when it moved, one with something open every 10 min.) Under the
 // private review's findings, the group "From reviewers": per thread you did not open, its path:line (the thread on
-// GitHub), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), then one row: the
-// status menu, which marks it here only, and Copy as prompt. Your reply last: "answered, waits for <login>"; resolved on GitHub:
+// GitHub; a comment in the PR's conversation or a review's own text: "in the conversation", "in a review", its
+// comment on GitHub; GitHub cannot resolve one, so Done or Not relevant closes it here, and Post replies in the
+// conversation), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), then one
+// row: the status menu, which marks it here only, and Copy as prompt. Your reply last: "answered, waits for <login>"; resolved on GitHub:
 // "resolved"; either muted and not counted, its draft and Post gone (replied: your reply is on GitHub). The card's
 // word counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
 // requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
@@ -18,7 +20,8 @@ const teamUi = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const threads = pr => (pr.fromReviewers || {}).threads || [];
   const open = pr => threads(pr).filter(t => !t.mark && !t.answered);
-  const placeOf = t => `${t.path || "the PR"}${t.line ? ":" + t.line : ""}`;
+  const ON_NO_LINE = {conversation: "in the conversation", review: "in a review"};   // by its kind: conversation.py
+  const placeOf = t => ON_NO_LINE[t.kind] || `${t.path || "the PR"}${t.line ? ":" + t.line : ""}`;
   const waitsFor = t => ([...t.comments].reverse().find(c => !c.mine) || {by: t.by}).by;   // the one you answered
   const SAID = {"fixed": "fixed", "your call": "call", "not changed": "unchanged"};   // a word's kind: findings.css's fs-*
   const staged = (pr, w) => w.state === "fixed" && !w.pushed && !(w.head && pr.head && w.head !== pr.head);   // not on GitHub yet
@@ -32,7 +35,7 @@ const teamUi = (() => {
     if (!w.reply || t.replied || t.resolved) return "";
     const head = w.posted ? `<span class="tdhead">your reply, posted ${esc(when(w.posted))}</span>`
       : staged(pr, w) ? `<span class="tdhead">reply to post once the fix is pushed</span>`
-      : `<span class="tdhead">reply to post</span><button class="linkbtn" data-teampost="${esc(keyOf(pr))}" data-thread="${esc(t.id)}" title="Posts this reply on GitHub in your name, in this comment's thread">Post</button>`;
+      : `<span class="tdhead">reply to post</span><button class="linkbtn" data-teampost="${esc(keyOf(pr))}" data-thread="${esc(t.id)}" title="Posts this reply on GitHub in your name, ${t.kind ? "in the PR's conversation" : "in this comment's thread"}">Post</button>`;
     return `<div class="tdraft">${head}<div class="tdtext">${esc(w.reply)}</div></div>`;
   }
 
@@ -53,14 +56,14 @@ const teamUi = (() => {
     if (!threads(pr).length) return "";
     const key = keyOf(pr);
     return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}">
-      <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="This thread on GitHub">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
+      <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="${t.kind ? "This comment on GitHub" : "This thread on GitHub"}">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
         t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>${comments(pr, t, when)}${ownerUi.html(pr, t.label, view)}
       <div class="fside">${dropdown.box(dropdown.pairs(MARKS), t.mark || "", `data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub"`, "mark")}<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button></div>${draft(pr, t, when)}</div>`).join("")}</div>`;
   }
 
   function prompted(pr) {                               // each thread as the page's Copy as prompt takes a finding (promptOf)
     return threads(pr).map(t => ({id: t.id, file: t.path || "", line: t.line, mark: t.mark || (t.resolved ? "resolved" : t.answered ? "answered" : ""),
-      problem: `A teammate's comment, from ${t.by} on GitHub (${t.url})${t.outdated ? ", on an outdated line" : ""}:\n`
+      problem: `A teammate's comment${t.kind ? " " + placeOf(t) : ""}, from ${t.by} on GitHub (${t.url})${t.outdated ? ", on an outdated line" : ""}:\n`
         + t.comments.map(c => `${c.by}: ${c.text}`).join("\n")}));
   }
   function bind(root) {                                 // the status menu: here only, kept by the server; Post
@@ -95,6 +98,10 @@ const teamUi = (() => {
     "answered by you, outdated": {list: [thread({outdated: true, answered: true, replied: true, comments: [thread().comments[0], said(2, "me", "Moved it inside, see 4a1b2c3.", "15", true)]})]},
     "resolved on GitHub": {list: [thread({answered: true, resolved: true, said: {state: "fixed", why: "the save runs in the transaction now",
       reply: "Good catch: the save is inside the transaction now.", at: at("15", "10"), pushed: "4a1b2c3d"}})]},
+    "in the conversation, long, folded": {list: [thread({id: "IC_7", label: "c7", kind: "conversation", path: null, line: null,
+      url: "https://github.com/acme/api/pull/12#issuecomment-7", comments: [said(7, "lena", ["1. OrderError builds its message by joining strings: use String.format.",
+        "   Where: OrderError.java:18.", "2. Limits has a public constructor: make it private and add of().", "   Where: Limits.java:9.",
+        "3. The reason codes are bare strings: make them an enum.", "   Where: Reasons.java:4.", "Fix all three before the merge."].join("\n"))]})]},
     "a long thread, older folded": {list: [thread({path: "README.md", line: null, comments: [1, 2, 3, 4, 5].map(n => said(n, n % 2 ? "lena" : "sam", `Comment ${n} of the thread.`, String(10 + n)))})]},
     "marked done": {list: [thread({mark: "done"})]},
     "fixed, staged, its reply waits for the push": {list: [thread({said: {state: "fixed", why: "the save runs in the transaction now",

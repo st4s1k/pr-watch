@@ -185,9 +185,9 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {},
-  end: () => {}, scroll: () => {}, rows: () => {}, suiteLog: () => {}, setting: () => {} }
+  end: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, suiteLog: () => {}, setting: () => {} }
 
-export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
+export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
   & { picks?: Partial<Picks>; open?: string; pictures?: boolean }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null }   // `list`: the open dropdown's, as its face drew it
 
@@ -197,7 +197,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs,
       tools: !!ui.tools },
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
-    models: ui.models || [], updated: ui.updated,
+    chart: ui.chart || 'week', models: ui.models || [], updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: () => {}, list: null }
   const tree = drawWith({ el: TABLE, terminal: true, pictures: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns }, () =>

@@ -1,5 +1,6 @@
-// A small RGBA canvas the board draws its pictures on (the week's chart, weekchart.ts): a line, a dashed line, the area
-// under a line, a dot. Clear where nothing is drawn, so the terminal's background shows through. Pure, no $.
+// A small RGBA canvas the board draws its pictures on (the Usage card's week and day, weekchart.ts, daychart.ts): a
+// line, a dashed line, an upright line, the area under a line, a dot, a ring. Clear where nothing is drawn, so the
+// terminal's background shows through. Pure, no $.
 import type { Rgb } from './palette.ts'
 
 export type Canvas = { width: number; height: number; px: Uint8Array }
@@ -56,3 +57,20 @@ export function area(cv: Canvas, points: Point[], floor: number, c: Rgb, alpha: 
 
 // A filled dot `r` pixels round
 export const dot = (cv: Canvas, [x, y]: Point, r: number, c: Rgb) => spot(cv, x, y, r, c)
+
+// A ring `r` pixels round, its edge `thick` pixels wide
+export function ring(cv: Canvas, [x, y]: Point, r: number, thick: number, c: Rgb) {
+  const [inner, outer] = [r - thick / 2, r + thick / 2]
+  for (let dy = -Math.ceil(outer); dy <= Math.ceil(outer); dy++) {
+    for (let dx = -Math.ceil(outer); dx <= Math.ceil(outer); dx++) {
+      const d = Math.hypot(dx, dy)
+      if (d >= inner && d <= outer) plot(cv, x + dx, y + dy, c)
+    }
+  }
+}
+
+// An upright line at `x` from `top` down to `foot`, one pixel wide, `alpha` of `c`; dotted, `dash` pixels drawn then
+// as many left out
+export function upright(cv: Canvas, x: number, top: number, foot: number, c: Rgb, alpha = 1, dash = 0) {
+  for (let y = Math.round(top); y <= Math.round(foot); y++) if (!dash || Math.floor((y - Math.round(top)) / dash) % 2 === 0) plot(cv, x, y, c, alpha)
+}

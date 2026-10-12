@@ -1,0 +1,67 @@
+// The Usage card's Day view under its "Day ▾" line, where the terminal draws pictures (WeekChart.tsx picks it): the
+// day's chart (daychart.ts), the hours every 3 h under it, a blank line, then one line on the last 3 h's pace (the
+// maintainer, 2026-10-12, to specs/usage-day-accepted.png: "yes queue it").
+import { HOUR, HOUR_MS, type Day } from '../dayview.ts'
+import { CHART_ROWS } from '../chart.ts'
+import { dayPicture } from '../daychart.ts'
+import type { Tone, Usage } from '../model.ts'
+import { hm } from '../reader/clock.ts'
+import { width as textWidth, type Seg } from '../text.ts'
+import { weekTone } from '../usagebar.ts'
+import { drawing } from '../ui/context.ts'
+import { Gap, Line } from '../ui/Line.tsx'
+
+type Mark = { at: number; t: string; c?: Tone; b?: boolean }
+
+// "08    11    14    17   20:45    23    02    05": the hour every 3 h where it starts; the time the pace meets the
+// line centred under where it meets it, in the week's tone, in place of the hours it covers
+export function hoursRow(day: Day, width: number, tone: Tone): Seg[] {
+  const col = (x: number) => Math.round(((x - day.from) / (day.to - day.from)) * width)
+  const hours: Mark[] = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => ({ at: col(day.from + h * HOUR), t: hm(new Date(day.start + h * HOUR_MS)).slice(0, 2) }))
+  const met: Mark[] = day.cross && day.at != null
+    ? [{ at: Math.max(0, Math.min(width - 5, col(day.cross[0]) - 2)), t: hm(new Date(day.at)), c: tone, b: true }] : []
+  const clear = (m: Mark) => met.every((x) => m.at + textWidth(m.t) < x.at || m.at > x.at + textWidth(x.t))
+  const marks = [...hours.filter(clear), ...met].sort((a, b) => a.at - b.at)
+  const segs: Seg[] = []
+  let used = 0
+  for (const m of marks) {
+    if (m.at < used || m.at + textWidth(m.t) > width) continue
+    segs.push({ t: ' '.repeat(m.at - used), c: 'inactive' }, { t: m.t, c: m.c || 'inactive', ...(m.b ? { b: true } : {}) })
+    used = m.at + textWidth(m.t)
+  }
+  return [...segs, { t: ' '.repeat(width - used) }]
+}
+
+// What the pace says, from the longest way to the shortest; # is the time
+const SAYS = {
+  pause: ["At the last 3 h's pace, builds pause at about #.", 'At this pace, builds pause at about #.', 'Builds pause at about #.'],
+  out: ["At the last 3 h's pace, the week runs out at about #.", 'At this pace, the week runs out at about #.', 'The week runs out at about #.'],
+  stays: ["At the last 3 h's pace, builds do not pause before #.", 'At this pace, no pause before #.', 'No pause before #.'],
+  lasts: ["At the last 3 h's pace, the week does not run out before #.", 'At this pace, the week lasts past #.', 'The week lasts past #.'],
+  waits: ['Builds wait now: the week is past the pause line.', 'Builds wait now.'],
+  gone: ['The week has run out.'],
+}
+
+// The pace's line, the longest way that fits `room`: when it meets where builds pause ("At the last 3 h's pace, builds
+// pause at about 20:45.", the time in the week's tone), with the gate off when the week runs out, not within the day
+// that nothing happens before its end ("… builds do not pause before 08:00."); past the line already, that builds wait
+export function paceSays(day: Day, room: number, tone: Tone): Seg[] {
+  const kind = day.over ? (day.pause ? 'waits' : 'gone') : day.cross ? (day.pause ? 'pause' : 'out') : day.pause ? 'stays' : 'lasts'
+  const time = hm(new Date(day.at ?? day.start + 24 * HOUR_MS))
+  const said = SAYS[kind].find((w) => textWidth(w.replace('#', time)) <= room) || SAYS[kind][SAYS[kind].length - 1]!
+  if (!said.includes('#')) return [{ t: said, c: 'inactive' }]
+  const [before = '', after = ''] = said.split('#')
+  return [{ t: before, c: 'inactive' }, day.cross ? { t: time, c: tone, b: true } : { t: time, c: 'inactive' }, { t: after, c: 'inactive' }]
+}
+
+export function dayRows(u: Usage, day: Day, width: number) {
+  const { el, palette } = drawing()
+  const tone = weekTone(u)
+  return [
+    <el.Image key="day-chart" source={dayPicture(day, palette[tone], palette, width, CHART_ROWS)} columns={width} rows={CHART_ROWS}
+      alt={'Today: ' + u.week + ' % of the week used'} />,
+    <Line key="u-hours" width={width} segs={hoursRow(day, width, tone)} />,
+    <Gap key="u-gap-day" />,
+    <Line key="u-day-pace" width={width} segs={paceSays(day, width, tone)} />,
+  ]
+}

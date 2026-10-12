@@ -192,6 +192,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(got["points"][-1], [50.0, 40.0])                # now: the week's 40 %
         self.assertEqual([got["from"], got["opens"]], [0.0, round(156 / 168 * 100, 2)])
         self.assertEqual(got["days"], [f"{(reset - 7 * DAY + d * DAY).astimezone():%a}" for d in range(7)])
+        self.assertEqual(datetime.fromisoformat(got["start"]), reset - 7 * DAY)   # the Day view's hours count from it
         write(os.path.join(self.state, "usage-refill.json"), {"at": (self.now - DAY).isoformat(), "week_reset": reset.isoformat()})
         got = json.loads(self.run_usage("--series").stdout)
         self.assertEqual(got["from"], round(60 / 168 * 100, 2))         # after a refill: from it, the replies since

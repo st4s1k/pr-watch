@@ -287,8 +287,8 @@ def series(now):
     """The week hour by hour, for the dev board's chart in Ghostty (specs/board-ghostty.md): {"points": [[x, y], ...]
     with x in % of the week's time from its start (Monday to Monday) and y in % of the week used, an hour apart from
     where the pace line starts and the last one now, ending at the % the board shows; "from": where the pace line
-    starts (a refill, else 0); "opens": where the week's last 12 h start; "days": each day's name from the start}.
-    None with no numbers."""
+    starts (a refill, else 0); "opens": where the week's last 12 h start; "days": each day's name from the start;
+    "start": when the week started (ISO), for the Day view's hours}. None with no numbers."""
     week = week_now(now)
     if not week:
         return None
@@ -309,7 +309,7 @@ def series(now):
         at += timedelta(hours=1)
     points.append([x(now), round(used, 2)])
     return {"points": points, "from": x(begin), "opens": x(week_reset - timedelta(hours=FREE_HOURS)),
-            "days": [f"{(start + timedelta(days=d)).astimezone():%a}" for d in range(7)]}
+            "days": [f"{(start + timedelta(days=d)).astimezone():%a}" for d in range(7)], "start": start.isoformat()}
 
 
 def main(argv):

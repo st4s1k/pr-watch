@@ -40,7 +40,32 @@ left today, middle block bars, right block bars and the chart. Build the right o
   are a terminal text row under it, in the board's font; the % stays on the Week line above it.
 - The calendar and gate lines under the card stay as they are, with their marks.
 
+## The day as a chart (Ghostty)
+The maintainer, 2026-10-12, on the week chart: "can this chart have another view for the week - day, this way I could
+estimate visually when my usage runs out and the segments would be more granular with hours"; then "yes queue it" to
+`usage-day-accepted.png`.
+- The card's "Week" becomes a dropdown, "Week ▾": Week, Day (`ui/Dropdown.tsx`), the pick kept across reloads in
+  $.state (`hooks/listsio.ts`). Only where the week is a chart; elsewhere the card stays as it is.
+- Day draws the week's day that holds now, from the reset's hour to the same hour next day (08:00 to 08:00 for a reset
+  at 07:59): a faint line at every hour, a stronger one every 3 h, the hours under it every 3 h ("08 11 14 …"). Its
+  height runs from the day's first value (down to 10 %) to the pause line at the day's end (up to 10 %; 100 % where
+  there is none). Lines that leave that height are cut where they leave it, their slope kept. The week's lines in
+  it: used so far with its area and the dot at now, the calendar, the pause line.
+- The last 3 h's pace (from the series' hourly points) is a dotted line from now up to where it meets the pause line,
+  or 100 % where there is none (the gate off, the week's last 12 h, a pause point past 100 % on the week's last
+  days), a ring there with a dotted drop under it, and that time, to the quarter hour, centred under the ring in the
+  hours row in the week's tone, in place of the hours it covers. Under the chart one line, the longest way that fits:
+  "At the last 3 h's pace, builds pause at about 20:45."; against 100 %, "… the week runs out at about …"; not within
+  the day, "… builds do not pause before 08:00." (the gate off: "… the week does not run out before 08:00."); past the
+  line already, "Builds wait now: the week is past the pause line." (at 100 %: "The week has run out.")
+- The numbers are `hooks/dayview.ts`, the picture `hooks/daychart.ts`, the rows `components/DayChart.tsx`; the hours
+  count from the week's start, which `usage.py --series` now gives ("start"). A series kept from before it shows the
+  week until the next read.
+
 ## Tests
 The terminal check (ghostty, others), the bar glyphs per terminal, the half-cell end, the series from a fixed cache,
 the chart's pixels at a few points (the calendar line's ends, the dot), one row and no Image outside Ghostty, the
-picture drawn again only when the numbers change.
+picture drawn again only when the numbers change. The day (`tests/dayview.test.ts`): its window across the reset hour,
+the height's range, the crossing time from fixed points (past the pause line's end too, and after a refill), the
+line's wordings, the hours row, a line cut to the height, the pick kept. Not checked here: that the dropdown's open
+list shows over the chart in Ghostty (a real window); the maintainer sees it at the first pick.

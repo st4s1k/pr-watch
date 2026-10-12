@@ -3,18 +3,13 @@
 // builds pause (the calendar plus the gate's points) as an amber dashed line up to the week's last 12 h, a dot at now.
 // No words in it: the days' names are a text row under it. Pure, no $.
 import type { ImageSource } from 'claude-code'
+import { keeper, scale, sizeOf, type At } from './chart.ts'
 import { gateOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { mix, type Palette } from './palette.ts'
 import { base64 } from './base64.ts'
-import { area, canvas, dot, line, polyline, type Point } from './pixels.ts'
+import { area, canvas, dot, line, polyline } from './pixels.ts'
 import { weekTone } from './usagebar.ts'
-
-export const CELL = { x: 16, y: 32 }                   // a cell's pixels: twice a cell of 8 by 16, for a sharp line
-const MOST = 2048                                      // the widest picture an Image takes
-const EDGE = 6                                         // room at the edges for the dot
-
-type At = [number, number]                             // x and y in % (of the week's time, of the week used)
 
 // Where builds pause, from where the pace line starts up to the week's last 12 h (nothing pauses there) or to 100 %;
 // null with the gate off
@@ -27,11 +22,9 @@ export function pauseLine(s: WeekSeries, u: Usage): [At, At] | null {
 
 // The chart's pixels, `columns` by `rows` cells
 export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number) {
-  const width = Math.min(MOST, columns * CELL.x)
-  const height = rows * CELL.y
+  const { width, height } = sizeOf(columns, rows)
   const cv = canvas(width, height)
-  const within = (n: number) => Math.max(0, Math.min(100, n)) / 100
-  const at = ([x, y]: At): Point => [EDGE + within(x) * (width - 1 - 2 * EDGE), height - 1 - EDGE - within(y) * (height - 1 - 2 * EDGE)]
+  const at = scale(width, height, [0, 100], [0, 100])
   const tone = p[weekTone(u)]
   for (let d = 1; d < 7; d++) line(cv, at([(d / 7) * 100, 0]), at([(d / 7) * 100, 100]), p.track)   // where each day starts
   const used = s.points.map(at)
@@ -45,12 +38,8 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
   return { rgba: base64(cv.px), width, height }
 }
 
-let last: { key: string; source: ImageSource } | null = null
+const kept = keeper()
 
-// The chart as an Image's source, drawn again only when a number in it changed: a redraw of the pane gives the same
-// source, which sends the terminal nothing
-export function weekPicture(s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number): ImageSource {
-  const key = JSON.stringify([s, weekTone(u), pauseLine(s, u), p, columns, rows])
-  if (last?.key !== key) last = { key, source: weekPixels(s, u, p, columns, rows) }
-  return last.source
-}
+// The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
+export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number): ImageSource =>
+  kept([s, weekTone(u), pauseLine(s, u), p, columns, rows], () => weekPixels(s, u, p, columns, rows))

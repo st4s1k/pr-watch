@@ -217,7 +217,8 @@ since <commit>", the first commit it climbed at, with the numbers (850 → 5090 
 the runner, the network or a service failed. Never suggest moving a failing test out of the required job.
 3. Write {file} with the Write tool: for each check checks-start names a line "## <check name>", then one line \
 "Verdict: {verdict}", then three or four bullets: "- What failed: \
-..." (the test, the assertion, the first error line), "- Why ...", "- Suggestion: ..." with a small code snippet when \
+`<the failing test, as Class.method>` ..." (the test first, in backticks: the step that failed when no test did; then \
+the assertion and the first error line), "- Why ...", "- Suggestion: ..." with a small code snippet when \
 the fix is in the code (the author decides). Never suggest splitting the PR, whatever the check fails on. Plain words; \
 no other text.
 4. Run {watch} checks-end {repo} {pr} {session} ({where}).
@@ -358,14 +359,14 @@ def posted_text(config, repo_name, number):
 
 def card(config, repo_name, pr):
     """Your PR's card's "ci" (bin/minechecks.py), each failing check with what a pass found ("found": {verdict,
-    details, at}) when one read it at this head, and PR Watch's re-run of it when judged flaky ("rerun": {at, ok,
-    why}: bin/checktell.py)."""
+    details, failingTest, at}: failingchecks' parse()) when one read it at this head, and PR Watch's re-run of it when
+    judged flaky ("rerun": {at, ok, why}: bin/checktell.py)."""
     kept, ci = failingchecks.of(config["state_dir"], repo_name, pr["number"]), pr.get("ci")
     if not kept or not isinstance(ci, dict) or kept.get("head") != str(pr.get("head") or "")[:7]:
         return ci
     read = {name for name, *_ in failingchecks.shown(kept)}
     found = kept.get("found") or {}
-    said = lambda name: {key: found[name].get(key) for key in ("verdict", "details", "at")}   # noqa: E731
+    said = lambda name: {key: found[name].get(key) for key in ("verdict", "details", "failingTest", "at")}   # noqa: E731
     again = lambda name: {key: value for key, value in (checktell.rerun_of(kept, name, kept["head"]) or {}).items()
                           if key in ("at", "ok", "why")} or None   # noqa: E731
     return dict(ci, failing=[dict(check, found=said(check["name"]), rerun=again(check["name"]))

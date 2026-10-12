@@ -128,8 +128,9 @@ user is leaving themselves comments".
 
 ```json
 {"head": "<the head self-start printed>", "summary": "<one line>",
- "findings": [{"file": "src/app.py", "line": 42, "problem": "<plain words, one problem>",
-               "fix": "<a small snippet>", "earlier": "<id of the earlier finding, when it is still there>",
+ "findings": [{"file": "src/app.py", "line": 42, "title": "<its point, at most 8 words>",
+               "problem": "<plain words, one problem>", "fix": "<a small snippet>",
+               "earlier": "<id of the earlier finding, when it is still there>",
                "severity": "critical", "ac": "<the criterion it is about, when it is about one>"}],
  "fixed": ["<ids of the earlier findings this head fixed>"],
  "acs": [{"ac": "3", "says": "<the ticket's own words>", "verdict": "met", "file": "src/app.py", "line": 40,
@@ -145,6 +146,11 @@ user is leaving themselves comments".
   the text to put there; the page shows it under "The PR description".
   Why: a finding about the description anchored on a code line was shown under a file, and its fix (an edit of the
   description, no push) was never seen as one.
+- **Each finding has a `title`:** its point in at most 8 words, the point first: "AC 3 not met: empty cap still
+  refused", "The retry never stops on a 400". The My PRs card lists each finding by it; a finding named again with
+  none keeps its earlier title.
+  Why: the maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
+  structure". A row showed the problem's first line, cut mid-word with "…".
 - **End:** `watch-prs.py self-end <repo> <pr> <session>`. It reads the file into the record the page shows; when
   it says the file does not read, fix the file and run it again. An early stop: `self-end ... --none`.
 
@@ -1151,7 +1157,8 @@ mutation once and confirm it now goes red.
 ## Scope           PR, author, branch, base, what the ticket asked for; which sub-task owns what;
                   the reference repos' commits read, and any fetch that failed
 ## Ticket vs PR    | AC | Ticket says | PR does | Verdict |   met / partly / missed / out of scope
-## Findings        numbered, one problem each, what was posted; UNVERIFIED labelled, never posted;
+## Findings        numbered, one problem each, its title (its point in at most 8 words) first, what was posted;
+                  UNVERIFIED labelled, never posted;
                   one on the PR's description or title marked "(description)" or "(title)"
 ## Checked and clean   what was suspected and disproved, with the evidence
 ## Todo            what is left, and who has to answer

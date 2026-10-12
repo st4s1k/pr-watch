@@ -1,7 +1,8 @@
 """The file a failing-check pass writes in its own folder (FILE_NAME), read: one "## <check name>" per check the
 pass was given, its first line "Verdict: <one sentence>" (the fold's summary: the PR, flaky or infra, and what to
-do), then the details (what failed, why, the suggested fix). Your PR's red required check: its verdict names the
-fix, never only a re-run (dodges())."""
+do), then the details (what failed, why, the suggested fix). Its "- What failed:" bullet names the failing test
+first, in backticks (no test failed: the step that did): the test its row on the My PRs card names after the check
+(failing_test()). Your PR's red required check: its verdict names the fix, never only a re-run (dodges())."""
 import os
 import re
 
@@ -12,17 +13,25 @@ DODGE = re.compile(r"\bre-?run|\bretr(?:y|ies)\b|\b(?:not (?:caused by )?|unrela
                    re.I)                               # only waits: re-run, retry, not this PR
 FIX = re.compile(r"\bfix(?:es|ed|ing)?\b", re.I)     # names a fix
 NO_FIX = re.compile(r"\bno (?:code )?(?:fix|change)|\bnothing to fix\b", re.I)   # says there is none
+FAILED = re.compile(r"^\s*-\s*what failed\s*:\s*`([^`\n]+)`", re.I | re.M)   # the failing test, first in its bullet
+
+
+def failing_test(details):
+    """The failing test the details name first in their "- What failed:" bullet, in backticks; none named: ""."""
+    named = FAILED.search(str(details or ""))
+    return named.group(1).strip()[:200] if named else ""
 
 
 def parse(text, names):
-    """({check name: {"verdict", "details"}}, problem): the reading of each check of `names`; problem: what is wrong
-    with the file, None when every one reads."""
+    """({check name: {"verdict", "details", "failingTest" (failing_test())}}, problem): the reading of each check of
+    `names`; problem: what is wrong with the file, None when every one reads."""
     parts, found = HEADING.split(str(text or "")), {}
     for name, body in zip(parts[1::2], parts[2::2]):
         lines = body.strip().splitlines()
         verdict = VERDICT.match(lines[0]) if lines else None
-        found[name.strip().strip("`")] = {"verdict": verdict.group(1).strip() if verdict else "",
-                                          "details": "\n".join(lines[1:]).strip()}
+        details = "\n".join(lines[1:]).strip()
+        found[name.strip().strip("`")] = {"verdict": verdict.group(1).strip() if verdict else "", "details": details,
+                                          "failingTest": failing_test(details)}
     for name in names:
         if name not in found:
             return {}, f"no \"## {name}\" section"

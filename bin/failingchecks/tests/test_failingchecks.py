@@ -60,8 +60,19 @@ class Findings(unittest.TestCase):
         text = "## test\nVerdict: flaky, not this PR.\n\n- What failed: x\n\n## `trivy`\nverdict : main's poms.\n- y\n"
         found, problem = failingchecks.parse_findings(text, ["test", "trivy"])
         self.assertIsNone(problem)
-        self.assertEqual(found, {"test": {"verdict": "flaky, not this PR.", "details": "- What failed: x"},
-                                 "trivy": {"verdict": "main's poms.", "details": "- y"}})
+        self.assertEqual(found, {"test": {"verdict": "flaky, not this PR.", "details": "- What failed: x",
+                                          "failingTest": ""},
+                                 "trivy": {"verdict": "main's poms.", "details": "- y", "failingTest": ""}})
+
+    def test_the_failing_test_is_the_one_its_what_failed_bullet_names_first_in_backticks(self):
+        """Item: "My PRs' opened card ... lists the open items by owner", part 4: a failing check's row says the
+        check's name and the failing test."""
+        text = ("## build\nVerdict: the PR: the new test asserts the wrong value.\n"
+                "- Why: `limit` is 10.\n- What failed: `OrderServiceTest.cancelsOrder` expected 200, was 500 "
+                "(`status`)\n## lint\nVerdict: the PR.\n- What failed: the import order\n")
+        found, _ = failingchecks.parse_findings(text, ["build", "lint"])
+        self.assertEqual(found["build"]["failingTest"], "OrderServiceTest.cancelsOrder", "the What failed bullet's, first")
+        self.assertEqual(found["lint"]["failingTest"], "", "none in backticks: none named")
 
     def test_a_missing_check_a_missing_verdict_or_nothing_under_it_is_refused_with_why(self):
         self.assertEqual(failingchecks.parse_findings("## test\nVerdict: x\n- y\n", ["test", "lint"])[1],
@@ -95,7 +106,7 @@ class Findings(unittest.TestCase):
         with open(os.path.join(own, failingchecks.FILE_NAME), "w") as out:
             out.write("## test\nVerdict: the PR.\n- Suggestion: x\n")
         self.assertEqual(failingchecks.read_findings(own, ["test"]),
-                         ({"test": {"verdict": "the PR.", "details": "- Suggestion: x"}}, None))
+                         ({"test": {"verdict": "the PR.", "details": "- Suggestion: x", "failingTest": ""}}, None))
 
 
 class Record(unittest.TestCase):

@@ -7,8 +7,8 @@
               "tried": {check name: its failure's at}: the failure each queued pass was for (your PR: a later one,
               a new attempt or run on the same head, is due again),
               "reading": {head, names, failed: {name: at}}: what the pass running now was given (checks-start),
-              "found": {check name: {verdict, details, head, at, failed}}: what a pass found, at the head and the
-              failure it read,
+              "found": {check name: {verdict, details, failingTest, head, at, failed}}: what a pass found (the test
+              its "What failed" names first: findings.failing_test()), at the head and the failure it read,
               "posted": {where: "note" | "comment", id, block}: where its section is on GitHub, and its text,
               "reruns": {check name: {head, at, run, ok, why}}: your PR's check judged flaky, re-run once per head
               (bin/checktell.py)}}

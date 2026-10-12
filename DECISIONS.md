@@ -1426,6 +1426,13 @@ shipped is in `CHANGELOG.md`.
   opened row, so it follows the spec's words. A teammate's comment gets no Send to my session: the server sends
   only findings. The page grows by 1 KB: dashboard_bytes raised to 1052162.
   Why: the same picture; specs/mycard-owners.md, part 3.
+  Then (2026-10-12, part 4) a finding's row shows the title the review wrote, asked for in at most 8 words and kept
+  as written: the accepted picture's own titles have up to 10, so a longer one is not refused. One with none (an
+  older finding, one added on your local work) shows its problem's first sentence; a comment its first line; a
+  check its name and the failing test the check pass names first in backticks in "What failed" ("failingTest").
+  A long title wraps under itself, never cut with "…"; the mark, name, where and caret stay on its first line. The
+  gallery's longer problems grow the page by 2 KB: dashboard_bytes raised to 1054643.
+  Why: specs/mycard-owners.md, part 4; the maintainer's "hard to read, a lot of text".
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in

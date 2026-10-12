@@ -7,6 +7,7 @@ import type { Elements, On, RenderElement } from 'claude-code'
 import type { Engine, Mounted, Plugin } from 'claude-code/testing'
 import type { BoardData } from '../hooks/model.ts'
 import { Board, type BoardActions, type BoardView } from '../hooks/components/Board.tsx'
+import { optionKey, type Dropdowns, type OpenList } from '../hooks/dropdown.ts'
 import type { SessionRecord } from '../hooks/sessionname.ts'
 import { asNode, frame, inFlow, isRow, natural, textOf, type Node } from '../hooks/layout.ts'
 import { FIRST_PICKS, type Picks } from '../hooks/lists.ts'
@@ -150,6 +151,13 @@ export type Ui = Awaited<ReturnType<typeof opened>>
 
 export const has = async (ui: Pick<Mounted, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 export const click = (ui: Ui, key: string) => ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + key })
+// A dropdown's pick, as the person makes it: a click on its face opens its list, a click on the option picks it
+export async function pick(ui: Ui, key: string, value: string) {
+  await ui.press({ key })
+  await ui.press({ key: optionKey(key, value) })
+}
+// What a button says as the terminal draws it: "[ Show ]", a plain one (a dropdown's face, "4 ▾") its label alone
+export const face = (b: Node) => (b.props?.plain ? String(b.props?.label) : '[ ' + b.props?.label + ' ]')
 export const drawn = async (ui: Ui, key: string) => (await ui.find({ key }))?.text || ''
 export const edge = async (ui: Ui, key: string) => (await ui.find({ key }))?.props.borderColor
 
@@ -173,8 +181,8 @@ const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, t
   end: () => {}, scroll: () => {}, rows: () => {}, suiteLog: () => {}, setting: () => {} }
 
 export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
-  & { picks?: Partial<Picks> }
-export type Drawn = { tree: Node; moving: Moving[] }
+  & { picks?: Partial<Picks>; open?: string }
+export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null }   // `list`: the open dropdown's, as its face drew it
 
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
   const moving: Moving[] = []
@@ -184,9 +192,10 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     models: ui.models || [], updated: ui.updated,
   }
-  const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false }, () =>
+  const dropdowns: Dropdowns = { open: ui.open || null, onOpen: () => {}, list: null }
+  const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns }, () =>
     <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)
-  return { tree: asNode(tree), moving }
+  return { tree: asNode(tree), moving, list: dropdowns.list }
 }
 export const board = (d: BoardData | null, cols: number, ui: View = {}) => drawBoard(d, cols, ui).tree
 

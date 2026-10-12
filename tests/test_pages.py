@@ -550,17 +550,17 @@ class Pages(unittest.TestCase):
                          [False, ["Shut down, let it finish", "Shut down and stop it", "Cancelesc"]])
         self.assertEqual(page.errors() + panel.errors(), [])
 
-    ANSWER = ("window.sent = []; post = (path, body) => { sent.push(body.action);"   # the server's answer: the change made
-              " if (/^auto-review-(on|off)$/.test(body.action)) state.autoReview.enabled = body.action.endsWith('on');"
-              " if (/^notify-(on|off)$/.test(body.action)) state.watcher.notify = body.action.endsWith('on');"
-              " return Promise.resolve({ok: true, message: body.action, status: state}); }; 0")
+    SWITCH_ANSWER = ("window.sent = []; post = (path, body) => { sent.push(body.action);"   # the server's answer: the change made
+                     " if (/^auto-review-(on|off)$/.test(body.action)) state.autoReview.enabled = body.action.endsWith('on');"
+                     " if (/^notify-(on|off)$/.test(body.action)) state.watcher.notify = body.action.endsWith('on');"
+                     " return Promise.resolve({ok: true, message: body.action, status: state}); }; 0")
 
     def test_the_bell_turns_notifications_off_and_on_at_once(self):
         """The maintainer: "move notifications to the button in the header", "make the notification button round". A
         round bell between the theme button and Settings, exactly their size: a bell when on, a bell with a slash when
         off; a click switches at once and posts what the switch did; its hover says what a click does."""
         page = self.page()
-        page.js(self.ANSWER)
+        page.js(self.SWITCH_ANSWER)
         page.js("state.watcher.notify = true; renderHeader(); 0")
         self.assertEqual(page.js("(b => [b.previousElementSibling, b, b.nextElementSibling].map(e => e.id || e.className))"
                                  "($('bellBox'))"),
@@ -616,16 +616,18 @@ class Pages(unittest.TestCase):
         all repos and gives today's count. Off: each repo's switch greyed and disabled, keeping its own position, its
         hover says why; on again: as they were."""
         page = self.page()
-        page.js(self.ANSWER)
+        page.js(self.SWITCH_ANSWER)
         page.js("state.autoReview = Object.assign({}, state.autoReview, {enabled: true, maxPerDay: 20, today: 3});"
                 " state.repos[1].autoReview = false; render(); 0")
         place = ("(() => { const head = $('autoSw').querySelector('.track').getBoundingClientRect(),"
                  " tracks = [...document.querySelectorAll('#repoList .switch .track')].map(t => t.getBoundingClientRect());"
-                 " return [$('autoSw').closest('h2').firstElementChild.textContent, $('autoSw').querySelector('.swname').textContent,"
+                 " return [$('autoSw').closest('h2').firstElementChild.firstChild.textContent.trim(),"   # its words, not its count
+                 " $('autoSw').querySelector('.swname').textContent,"
                  " tracks.length > 1, tracks.every(t => Math.abs(t.left - head.left) <= 1),"
                  " tracks.every(t => Math.round(t.width) === Math.round(head.width) && Math.round(t.height) === Math.round(head.height)),"
                  " $('autoSw').className]; })()")
-        self.assertEqual(page.js(place), ["Repos", "Auto review", True, True, True, "switch small"])
+        self.assertEqual(page.js(place), ["Repos", "Auto review", True, True, True, "switch small wordsfirst"],
+                         "on the heading, its words then its switch, as each repo's")
         self.assertTrue(page.js("$('autoSw').title.startsWith('Automatic review, for all repos: on · 3 of 20 today')"), page.js("$('autoSw').title"))
         repos = ("Object.fromEntries([...document.querySelectorAll('#repoList .switch')].map(s => [s.querySelector('input').dataset.autoRepo,"
                  " [s.classList.contains('dim'), s.querySelector('input').disabled, s.querySelector('input').checked, s.title]]))")

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.155.2 · 2026-10-12
 
 ### An update covers the page only right before its swap
 - **Fixed** The page is no longer hidden behind "Updating to …" while an update downloads, checks the download or

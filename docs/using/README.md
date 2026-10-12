@@ -22,8 +22,10 @@ A notification link like `#api/209` opens that card; `#my-prs/api/199` opens you
 
 **My tickets** (`#my-tickets`) lists your Jira tickets, done ones too, one line each: key, title, status, points,
 priority, and who is on it. That is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder. It
-can also be a teammate's PR, or a branch on origin with the key. It takes both columns. Each active sprint has a
-heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its Done tickets in a fold under it. Then *"Started, no
+can also be a teammate's PR, or a branch on origin with the key. It takes both columns. A dot before the status shows
+its kind: grey to do, blue started, purple in review, red blocked, green done. The priority has Jira's arrow, red for
+Highest and amber for High. Each active sprint has a heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its
+Done tickets in a fold under it. Then *"Started, no
 sprint"*: the tickets outside an active sprint whose work began. Then, each in a closed fold: the next sprints, soonest
 first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A story's subtasks sit
 under it, indented, behind the caret before its title: open in an active sprint, folded elsewhere. A story or a subtask

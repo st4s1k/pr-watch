@@ -6,7 +6,8 @@
 // groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, no sprint"), or a fold,
 // closed until you open it and open after a reload once you did (a sprint's Done, each future and past sprint,
 // Backlog, "Done, no sprint"). A row:
-// key, title (its hover: the parent and the type), status, points, priority, what happens now and its one button. A
+// key, title (its hover: the parent and the type), status (a dot, both in its kind's colour; a Done ticket's title
+// muted), points, priority (Jira's arrow; red, amber, plain or grey), what happens now and its one button. A
 // story's row has a caret before its title: its subtasks show under it, indented, open at first in an active sprint,
 // folded elsewhere; one you open or fold stays so while the page stays loaded. A row someone else's (a story of your
 // subtasks, its other subtasks) is grey and says whose it is. Start and Resume are on a story's row, never a
@@ -70,7 +71,8 @@ const myTickets = (() => {
   };
   const fold = (r, t) => r.subtasks && html`<button class="tcar" aria-expanded=${shows(r) ? "true" : "false"}
     aria-label=${`${shows(r) ? "Fold" : "Show"} the subtasks of ${r.key}`} onClick=${() => t.flipStory(r.key)}>${caret(shows(r))}</button>`;
-  const cls = (r, open, sub) => "tkrow" + (open ? " open" : "") + (sub ? " sub" : "") + (r.theirs ? " theirs" : "");
+  const cls = (r, open, sub) => "tkrow" + (open ? " open" : "") + (sub ? " sub" : "") + (r.theirs ? " theirs" : "")
+    + (r.tone === "done" ? " done" : "");             // a Done ticket's title muted
   const rowLine = (r, t, open, click, keys, sub) => html`<div class=${cls(r, open, sub)} key=${r.key} data-key=${r.key}
     onClick=${click} tabIndex=${keys ? 0 : undefined} onKeyDown=${keys || undefined}>
     <span class="tkey">${r.key}</span>
@@ -78,7 +80,7 @@ const myTickets = (() => {
       title=${r.hover || undefined}>${r.title}</a></span>
     <span class=${"tst" + (r.tone ? " " + r.tone : "")}>${r.status}</span>
     ${t.points && html`<span class="tm num">${r.points}</span>`}
-    <span class=${"tm" + (r.high ? " high" : "")}>${r.priority}</span>
+    <span class=${"tm" + (r.ptone ? " " + r.ptone : "")}>${r.priority}</span>
     <div class="tstate">${said(r)}${button(r, t.onAct, t.redraw)}${menu(r, t)}</div>
   </div>`;
   const titled = g => html`${g.title} <span>· ${g.note}</span>`;
@@ -117,10 +119,13 @@ const myTickets = (() => {
       onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened}/>`, el);
 
   // the gallery's states: the design's rows and every group, a story with its subtasks and one of someone else's,
-  // cards opened, a read that failed, no login, no sprint field, no active sprint, only Done tickets
+  // cards opened, every status and priority colour, a read that failed, no login, no sprint field, no active sprint,
+  // only Done tickets
+  const priorities = {Highest: ["⇈", "highest"], High: ["↑", "high"], Medium: ["=", "medium"], Low: ["↓", ""],
+    Lowest: ["⇊", ""]};                                 // view.py's PRIORITIES, for the samples
   const line = (key, title, status, tone, points, priority, more = {}) => Object.assign({key, title, url: "#", status, tone,
-    points, priority, high: ["High", "Highest"].includes(priority), hover: "API-100: Payments · Story", now: null,
-    button: null, menu: []}, more);
+    points, priority: priorities[priority][0] + " " + priority, ptone: priorities[priority][1],
+    hover: "API-100: Payments · Story", now: null, button: null, menu: []}, more);
   const mine = [{label: "Start in my session", act: "mine"}], again = [{label: "Open terminal", act: "term"}];
   const pr = {kind: "pr", text: "PR #194 · on My PRs", href: "#my-prs/api/194"};
   const yourSession = {kind: "session", text: "Your session is on it", title: "API-205 · ticket-workflow"};
@@ -154,7 +159,7 @@ const myTickets = (() => {
     line("API-205", "Export: name the file by its date", "In Progress", "prog", "2 pts", "Medium", {now: yourSession, menu: again}),
     line("API-207", "Export: retry when the bank times out", "In Progress", "prog", "2 pts", "Medium",
       {now: ended, button: {label: "Resume", act: "start", primary: false}, card: cards.ended}),
-    line("API-198", "Export: a header line for the file", "Code Review", "", "1 pt", "Low"),
+    line("API-198", "Export: a header line for the file", "Code Review", "rev", "1 pt", "Low"),
     line("API-209", "Limits: audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine}),
     line("API-212", "Payouts: pay back a voided bet", "In Progress", "prog", "8 pts", "High", {open: true, subtasks: [
       line("API-213", "Payouts: find the voided bets", "In Progress", "prog", "3 pts", "High", {now: building,
@@ -173,7 +178,13 @@ const myTickets = (() => {
     line("API-171", "Export: a file per bank", "To Do", "todo", "2 pts", "Low", {now: yourSession, menu: again})];
   const future = [line("API-211", "Limits: a cap per day", "To Do", "todo", "3 pts", "Medium", {button: start, menu: mine})];
   const done = (...keys) => keys.map((key, at) => line(key, ["Payments: void a settled bet", "Export: a file per day"][at % 2],
-    "Done", "", at % 2 ? "1 pt" : "3 pts", at % 2 ? "Low" : "Medium"));
+    "Done", "done", at % 2 ? "1 pt" : "3 pts", at % 2 ? "Low" : "Medium"));
+  const colours = [line("API-101", "Settle a void bet", "To Do", "todo", "3 pts", "Highest"),   // mockups/ticket-colors
+    line("API-102", "Risk tier limits", "In Progress", "prog", "5 pts", "High"),
+    line("API-103", "Seed stake controls", "In Review", "rev", "2 pts", "Medium"),
+    line("API-104", "Outbox retries", "Blocked", "block", "3 pts", "Medium"),
+    line("API-105", "Brand provisioning", "Verified on Dev", "prog", "1 pt", "Low"),
+    line("API-106", "Error codes", "Closed", "done", "2 pts", "Lowest")];
   const groups = [{id: "active:42", title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint, fold: false},
     {id: "done:42", title: "Done", note: "2", rows: done("API-180", "API-181"), fold: true},
     {id: "started", title: "Started, no sprint", note: "2", rows: started, fold: false},
@@ -189,6 +200,8 @@ const myTickets = (() => {
     "a story's subtasks under it, one story folded": read({groups: [groups[0], Object.assign({}, groups[4], {fold: false})]}),
     "a card opened: it asks you": read({}, ["API-191"]),
     "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
+    "every status and priority colour": read({count: 5, groups: [{id: "open", title: "", note: "", rows: colours,
+      fold: false}]}),
     "Jira did not answer": read({note: "Jira did not answer at 14:46", stale: true}),
     "no Jira login": read({login: false, note: "Connect Jira to see your tickets.", count: 0, groups: []}),
     "no sprint or points field": read({points: false, count: sprint.length,

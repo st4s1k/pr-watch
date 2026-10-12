@@ -2,8 +2,8 @@
 // the word with a dotted underline, no box. The word is a button that opens our own list under it (ui/dropdown/), so
 // the list is as wide as its widest choice, never the system's (Tab reaches the word, Space opens it); its value is
 // the choice in force and the word shows it. An empty value reads muted ("default (manual)"), or muted and italic
-// ("any repo"). text(): the same look for a word you type (a login or a group), its width following what it holds,
-// the same list under it. esc: common.js ----------
+// ("any repo"). text(): the same look for a word you type (a login or a group), its width following what it holds
+// up to its line, the same list under it. esc: common.js ----------
 const wordPick = (() => {
   // choices: [[value, label, word?]]: word, what the sentence shows for it where that is not its label in the list
   // ("only when you ask" for "Only when you ask"); empty: the look of the value "" ("dflt" muted, "any" muted and
@@ -18,7 +18,7 @@ const wordPick = (() => {
   }
 
   // a typed word: placeholder its muted, italic word when empty ("anyone"); list: the name of its choices
-  // (dropdown.list()). An unseen copy of its text gives the word its width; the field lies over it
+  // (dropdown.list()). An unseen copy of its text gives the word its width, up to its line; the field lies over it
   function text({q, value, placeholder, label, list}) {
     return `<span class="wp wp-t" data-empty="any"><span class="wp-w" aria-hidden="true">${esc(value || placeholder)}</span>`
       + `<input type="text" data-q="${esc(q)}" value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-label="${esc(label)}"`

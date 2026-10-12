@@ -37,7 +37,7 @@ def waiting(config, repo_name, number, found=None):
     row = health.newest(told["session"], rows)
     if not row or not row.get("waiting"):
         return None
-    return {"session": row["session"], "name": row.get("name") or told.get("name") or "", "since": row.get("since")}
+    return {"session": row["session"], "name": health.label(row, told.get("name") or ""), "since": row.get("since")}
 
 
 def held(entry, still):

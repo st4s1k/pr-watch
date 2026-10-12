@@ -57,9 +57,9 @@ def recent(one):
 
 
 def row(one):
-    """A session as the telling takes it: {session, name, pid, cwd, busy, since, messaging, socket, tmux}."""
+    """A session as the telling takes it: {session, name, pid, cwd, busy, since, messaging, socket, tmux, apart}."""
     return {key: one.get(key) for key in ("session", "name", "pid", "cwd", "busy", "since", "messaging", "socket",
-                                          "tmux")}
+                                          "tmux", "apart")}
 
 
 def by_id(found):
@@ -77,7 +77,7 @@ def elsewhere(config, repo_name, branch, found, look=None):
         repo, at = look(one["cwd"])
         if repo == repo_name and at != branch:
             there.append(dict(one, branch=at))
-    return [{"session": one["session"], "name": one["name"] or "an unnamed session",
+    return [{"session": one["session"], "name": health.label(one),
              "branch": one["branch"] or "no branch"} for one in sorted(there, key=recent, reverse=True)]
 
 

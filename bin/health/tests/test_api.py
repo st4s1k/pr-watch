@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from health import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["claude_dir", "failing", "files_of", "messaging", "named", "newest", "of_pid", "ready", "sessions",
+GIVES = ["claude_dir", "failing", "files_of", "label", "messaging", "named", "newest", "of_pid", "ready", "sessions",
          "setup_line", "transcript"]
 
 

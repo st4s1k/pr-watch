@@ -53,7 +53,7 @@ def sessions(config, found=None, look=None):
     """{key: {"session": its name}} of your Claude sessions: found, health.sessions(); look(folder): (repo, branch)."""
     look, on = look or (lambda folder: devsession.place(config, folder)), {}
     for one in devsession.yours(health.sessions() if found is None else found):
-        name = one.get("name") or "a session of yours"
+        name = health.label(one, "a session of yours")
         for key in named("branch", look(one["cwd"])[1]) + named("title", one.get("name")):
             on.setdefault(key, {"session": name})
     return on

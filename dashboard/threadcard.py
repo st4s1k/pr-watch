@@ -21,6 +21,7 @@ import devsession  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+from health import api as health  # noqa: E402
 import messenger  # noqa: E402
 import owners  # noqa: E402
 import promptwait  # noqa: E402
@@ -92,7 +93,7 @@ def of(config, repo_name, number, review, listed, now=None):
         branch, found = (review or {}).get("branch"), listed()
         chosen = ticketsession.chosen(config, repo_name, number, review, found)
         ids = [str(item.get("id")) for item in findingwords.open_findings(settle.work(review, settled))]
-        near = [{"session": one["session"], "name": one["name"] or "an unnamed session", "branch": "this ticket"}
+        near = [{"session": one["session"], "name": health.label(one), "branch": "this ticket"}
                 for one in chosen["near"]]                # on the ticket, every one said no to the PR
         tell = tellcard.card(config, repo_name, number, branch, chosen["sessions"],
                              near + devsession.elsewhere(config, repo_name, branch, found), len(ids + labels),

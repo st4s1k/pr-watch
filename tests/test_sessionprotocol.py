@@ -128,6 +128,10 @@ class Setup(unittest.TestCase):
 
 class Protocol(Setup):
 
+    def test_an_owner_line_names_a_session_without_its_repo_and_with_what_tells_it_from_a_twin(self):
+        self.assertEqual([owners.short(name, "web") for name in ("API-12-web", "API-12-web · web-2", "", "web")],
+                         ["API-12", "API-12 · web-2", "your session", "web"])
+
     # ---------- claim ----------
 
     def test_a_claim_ties_the_pr_by_session_id_and_wins_over_pr_watchs_pick(self):

@@ -254,6 +254,19 @@ class TicketSession(Fixture, unittest.TestCase):
                          "another folder, another ticket: the most recent first")
         self.assertEqual(set(card["rest"][0]), {"session", "name", "busy", "since", "asked"}, "the shape of `also`'s")
 
+    def test_two_sessions_of_one_name_show_their_folders_on_the_card_and_in_its_menu(self):
+        """The maintainer, 2026-10-10, on cards naming one session three times "on this ticket too" and a menu
+        offering one name twice: "how do I know which session to choose?"."""
+        self.found += [session("API-7", "/work/api-3", session="id-API-7-other"), session("WEB-3", "/work/web"),
+                       session("WEB-3", "/work/web-2", session="id-WEB-3-other")]
+        sessionlist.told_apart(self.found)                # as the list gives them
+        self.run_once(199)
+        card = self.card(199)
+        self.assertEqual((card["name"], [one["name"] for one in card["also"]]), ("API-12", ["API-7 · api-2"]),
+                         "a name of its own stays as it is")
+        self.assertEqual(sorted(one["name"] for one in card["rest"]),
+                         ["API-7 · api-3", "WEB-3 · web", "WEB-3 · web-2"], "the menu: each with its folder")
+
     def test_with_no_other_session_on_the_ticket_one_of_another_ticket_and_folder_can_be_picked(self):
         self.found = [self.found[0], session("WEB-3", "/work/web")]
         self.run_once(199)

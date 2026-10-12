@@ -34,7 +34,7 @@ const mineGroups = (() => {
     const end = i.clock ? `<span class="moclock ${i.clock.tone}">${esc(i.clock.text)}</span>` : i.word ? `<span class="moclock">${esc(i.word)}</span>` : "";
     return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow"><span class="momk ${i.mark}" aria-hidden="true"></span>`
       + `<span class="moref">${esc(i.ref)}</span><span class="motext">${i.severity ? `<span class="mosev">${esc(i.severity)}</span>` : ""}${
-        i.fresh ? '<span class="monew">new</span>' : ""}${esc(i.title)}</span><span class="mowhere">${esc(i.where)}</span>${end}`
+        i.fresh ? '<span class="monew">new</span>' : ""}<span class="motitle">${esc(i.title)}</span></span><span class="mowhere">${esc(i.where)}</span>${end}`
       + `<button type="button" class="moopen" aria-expanded="${open}" aria-label="${esc(`${i.ref} ${i.title}`)}">${caretUi.html(open)}</button></div>`
       + `<div class="mobody"${open ? "" : " hidden"}>${body ? body(pr, i, v) : ""}</div></div>`;
   }
@@ -89,16 +89,21 @@ const mineGroups = (() => {
   const stuck = since => ({kind: "stuck", who: "API-12", since: ago(since)});
   const one = {repo: "api", number: 195, current: true, ci: {state: "green", passed: 10, failing: []}, review: {previousHead: "4b7baf4",
     findings: [f("f1", "critical", "AC 3 is not met: an empty limit is still refused. More words.", "src/Limits.java", 25),
-      f("f2", "critical", "AC 5 is partly met: the log line lacks its code.", "src/OrderHandler.java", 57),
-      f("f3", "minor", "The description says nothing of AC 5.", null, null, {where: "description", since: "new"}),
-      f("f4", "minor", "“The refusal names the limit” holds only sometimes.", null, null, {where: "description", since: "new"}),
+      f("f2", "critical", "AC 5 is partly met. A bad default skips the sport, but its log line lacks the code.", "src/OrderHandler.java", 57,
+        {title: "AC 5 partly met: the log lacks its code"}),
+      f("f3", "minor", "The text marks AC 3 as not in this PR but says nothing of AC 5.", null, null,
+        {where: "description", since: "new", title: "The description says nothing of AC 5"}),
+      f("f4", "minor", "Item 2 says the refusal names the limit. That holds only when one rule fails.", null, null,
+        {where: "description", since: "new", title: "“The refusal names the limit” holds only sometimes"}),
       f("f5", "major", "The retry never stops.", "src/Retry.java", 9, {mark: "fixed"}),
       f("f6", "minor", "A name is unclear.", "src/Name.java", 3, {mark: "not relevant"})]},
     thread: {tell: tell({state: "started", also: [{session: "s3", name: "API-7-api"}, {session: "s4", name: "API-9-api"}]}),
       owners: {f1: stuck(49), f2: stuck(49), f3: stuck(49), f4: stuck(22)}}};
-  const three = {repo: "api", number: 194, current: true, ci: {state: "red", passed: 9, failing: [{name: "build (ubuntu-latest)", required: true}]},
+  const three = {repo: "api", number: 194, current: true, ci: {state: "red", passed: 9, failing: [{name: "build (ubuntu-latest)", required: true,
+      found: {verdict: "Flaky: fix the test's wait.", details: "- What failed: `TierUsageIT` timed out", failingTest: "TierUsageIT"}}]},
     review: {findings: [f("f1", "major", "Assignments that end today are dropped.", "src/TierUsage.java", 30, {mark: "fixed"}),
-      f("f2", "major", "Assignments that start tomorrow are not counted.", "src/TierUsage.java", 41)]},
+      f("f2", "major", "Assignments that start tomorrow are not counted: the window query stops at the end of today, so a tier's usage misses them.",
+        "src/TierUsage.java", 41, {title: "Assignments that start tomorrow are not counted"})]},
     fromReviewers: {threads: [{id: "PRRT_1", label: "c14701", path: "src/UsageQuery.java", line: 88, by: "lena", url: "#",
       comments: [{by: "lena", text: "Why not reuse the existing window query?", at: ago(30)}]}], changesRequested: []},
     thread: {tell: tell({number: 194, name: "API-7-api", told: {at: ago(3), status: "delivered"}}),

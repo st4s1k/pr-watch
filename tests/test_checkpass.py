@@ -356,6 +356,16 @@ class Yours(Base):
         moved = checkpass.card(self.config, "api", {"number": 12, "head": NEXT, "ci": {"failing": [check()]}})
         self.assertNotIn("found", moved["failing"][0], "a push: the reading was of the old head")
 
+    def test_the_card_names_the_failing_test_the_pass_named_first(self):
+        """Item: "My PRs' opened card ... lists the open items by owner", part 4: the row says the check's name and
+        the failing test (dashboard/ui/mineitems/)."""
+        self.look(cards(mine=True, author="me"))
+        self.look(cards(failing=[check()], mine=True, author="me"))
+        named = YOURS.replace("the Kafka container crashed.", "`OrderTopicIT.publishes` timed out after 30 s.")
+        self.assertEqual(checkpass.end(self.config, API, 12, self.read_by_a_pass(text=named), private=True)[0], 0)
+        card = checkpass.card(self.config, "api", {"number": 12, "head": HEAD, "ci": {"failing": [check()]}})
+        self.assertEqual(card["failing"][0]["found"]["failingTest"], "OrderTopicIT.publishes")
+
     def test_no_verdict_of_your_red_required_check_says_re_run_without_a_fix(self):
         """Item: "A red required check on your PR is yours to fix": checks-end refuses a verdict that says only
         "not this PR" or "re-run", names the check and keeps nothing; one not required may say so."""

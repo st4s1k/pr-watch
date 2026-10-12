@@ -3,11 +3,14 @@
 // structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Open part
 // lists (ui/mineopen/), whoever owns it (ui/mineowners/), each in one shape whatever its kind: {kind, id (its owner's
 // key in pr.thread.owners), ref (what its row calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
-// check, check-soft, conflict), severity, title, fresh (new since the last review), where, call (it waits for your
-// call), word (a settled one: what settled it), item (the finding, thread or check itself)}. KINDS lists them in the
-// card's order: the review's findings (critical first, ui/findings/) while no review runs, the teammates' comments
-// (ui/teamcomments/), the failing checks (ui/ci/, required first), a conflict with the base branch (pr.behindMain,
-// ui/rebase/). open() gives the open ones, settled() the rest; running() and inConflict() say why one is left out.
+// check, check-soft, conflict), severity, title (part 4: a finding's own, at most 8 words, pr-review writes one, else
+// its problem's first sentence; a comment's first line; a check's name and the failing test its pass named, as "build
+// failed: TierUsageIT"; the row wraps it, never cut with "…"), fresh (new since the last review), where, call (it
+// waits for your call), word (a settled one: what settled it), item (the finding, thread or check itself)}. KINDS lists
+// them in the card's order: the review's findings (critical first, ui/findings/) while no review runs, the teammates'
+// comments (ui/teamcomments/), the failing checks (ui/ci/, required first), a conflict with the base branch
+// (pr.behindMain, ui/rebase/). open() gives the open ones, settled() the rest; running() and inConflict() say why one
+// is left out.
 const mineItems = (() => {
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
   const listed = pr => !!pr.review && !running(pr);     // a review's findings show while none runs
@@ -28,7 +31,7 @@ const mineItems = (() => {
     call: !t.mark && !t.answered && (t.said || {}).state === "your call",
     word: t.mark || (t.answered ? t.resolved ? "resolved" : "answered" : ""), item: t});   // open as teamUi.open() counts it
   const check = c => ({kind: "check", id: ownerUi.checkId(c), ref: "check", mark: c.required ? "check" : "check-soft",
-    severity: "", title: `${c.name} failed`, fresh: false, where: c.required ? "required" : "not required", call: false, word: "", item: c});
+    severity: "", title: `${c.name} failed${(c.found || {}).failingTest ? `: ${c.found.failingTest}` : ""}`, fresh: false, where: c.required ? "required" : "not required", call: false, word: "", item: c});
   function conflict(pr) {                               // in conflict with its base: one item, yours
     const m = pr.behindMain, files = rebaseUi.conflictFiles(pr), branch = m.branch || "main";
     return {kind: "conflict", id: "conflict", ref: branch, mark: "conflict", severity: "", title: `Conflicts with ${branch}`,

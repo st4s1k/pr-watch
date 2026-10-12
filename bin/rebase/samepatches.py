@@ -27,24 +27,13 @@ def same_patches(host: Host, config: Dict[str, Any], repo: Dict[str, Any], numbe
     base = host.github.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "baseRefName",
                           timeout=60)["baseRefName"]
     where, tip = clone.prepare(host, config, repo, base)
-    if not fetched(where, old, head) or not git.run(where, "merge-base", "--is-ancestor", old, head)[0]:
+    if not clone.fetched(where, old, head) or not git.run(where, "merge-base", "--is-ancestor", old, head)[0]:
         return None                                    # gone, or a push that only adds commits: no rebase
     new_base = git.must(where, "merge-base", head, tip)
-    old_base = git.must(where, "merge-base", old, read_base if read_base and fetched(where, read_base)
+    old_base = git.must(where, "merge-base", old, read_base if read_base and clone.fetched(where, read_base)
                         else new_base)
     if rangediff.merges(git.run, where, old_base, old) is not False or \
             rangediff.merges(git.run, where, new_base, head) is not False:
         return None
     same, _ = rangediff.compare(git.run, where, old_base, old, new_base, head)
     return (where, base, new_base) if same else None
-
-
-def fetched(where, *shas):
-    """True when the clone has these commits, those it lacked fetched by their sha as refs.py fetches (one pushed
-    over since the clone's last fetch); False when origin no longer gives one."""
-    if not all(git.has(where, sha) for sha in shas):
-        try:
-            git.ask_origin(where, git.fetchable(where), *git.FETCH, *shas)
-        except RuntimeError:
-            return False
-    return all(git.has(where, sha) for sha in shas)

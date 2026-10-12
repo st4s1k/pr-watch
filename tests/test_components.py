@@ -455,7 +455,10 @@ class Components(unittest.TestCase):
                             ("cards 3 days old", f"{{fetchedAt: iso(259200), repos: {good}}}"),
                             ("a check that runs", f"{{fetchedAt: iso(180), repos: {good}, watcher: {{checking: true}}}}"),
                             ("no cards yet", "{loading: true, repos: [{name: 'a', error: 'HTTP 500'}]}"),
-                            ("one repo of two failed", "{repos: [{name: 'a'}, {name: 'b', error: 'HTTP 500'}]}")):
+                            ("one repo of two failed", "{repos: [{name: 'a'}, {name: 'b', error: 'HTTP 500'}]}"),
+                            ("an update that waits for reviews", "{fetchedAt: iso(20), repos: [{name: 'a'}], update:"
+                             " {behind: 1, app: true, autoWait: {release: 'v9.9.9', jobs: ['api #212']},"
+                             " installing: null}}")):
             with self.subTest(name):
                 self.assertIsNone(page.js(f"facts({state}, {{}})"))
         self.assertFalse(page.js("cover.readFailed({repos: [{name: 'a'}, {name: 'b', error: 'HTTP 500'}]})"))

@@ -96,7 +96,7 @@ const TOUR = (() => {
     {id: "main", name: "Main page", stops: [
       // the header, left to right
       {at: ".titlebox", title: "The title.", text: "Its name. Under it: whether reviews run by themselves, or what stops them."},
-      {at: "#chip", title: "The status.", text: "It turns green after each check of GitHub. The ring counts down to the next."},
+      {at: "#chip", title: "The status.", text: "The last check's result and age. The ring counts down; Manual shows a hand."},
       {at: "#runBtn", title: "Check now.", text: "It reads GitHub right away and draws fresh cards."},
       {at: "#everyBtn", title: "How often it checks.", text: "Pick every minute up to every hour, or manual. Its menu also sets working hours."},
       {at: "#pulseLink", title: "Pulse page.", text: "A live, view-only page for a second screen. ‹ Dashboard brings you back."},

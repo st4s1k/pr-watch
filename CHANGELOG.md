@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check pass lists a scan report's findings without python3
+
+- **Fixed** A failing-check pass no longer tries `python3` to read a scan report, so Errors stops asking you to allow
+  it. `python3` stays off the pass's list, because inline code can do anything.
+- **Changed** `checks-artifact` now lists each finding of a Trivy report it downloads, one line each. A line gives the
+  severity, ID, package, versions and target, and the highest severity comes first. Any other file still shows only
+  its path and size.
+
 ## v1.156.1 · 2026-10-12
 
 ### A review's history search no longer breaks when git tidies PR Watch's clone

@@ -2345,15 +2345,15 @@ class Pages(unittest.TestCase):
     def test_every_span_reads_s_min_h_d_then_weeks(self):
         """Weeks are the largest unit, never months: the maintainer, on "CI red · 126 d": "more than 24h 1d, 7d - 1w,
         max in weeks, months are variable". As setup.py's span() (test_decisions.Spans); a card 126 days old says
-        "18 w"."""
+        "18 w", alone in the row's time column (ui/prrow/, no "·" before it since PRs became rows)."""
         page = self.page()
         self.assertEqual(page.js("[59, 150, 59 * 60, 3570, 23 * 3600, 84600, 6 * 86400, 561600, 7 * 86400, 126 * 86400,"
                                  " 400 * 86400].map(span)"),
                          ["59 s", "3 min", "59 min", "1 h", "23 h", "1 d", "6 d", "1 w", "1 w", "18 w", "57 w"])
         since = (datetime.now(timezone.utc) - timedelta(days=126)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.assertEqual(page.js(f"""(() => {{ state.repos.find(r => r.name === 'api').prs.find(p => p.number === 209).activeAt = '{since}';
-            render(); return [...document.querySelectorAll('.age[data-age="{since}"]')].map(e => e.textContent); }})()"""),
-                         ["· 18 w"])
+            render(); return [...document.querySelectorAll('.ptime .age[data-age="{since}"]')].map(e => e.textContent); }})()"""),
+                         ["18 w"])
         self.assertEqual(page.errors(), [])
 
     def test_manual_and_off_keep_their_real_time_in_the_chip_also_on_an_old_page(self):

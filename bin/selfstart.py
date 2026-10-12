@@ -16,6 +16,7 @@ import localreview  # noqa: E402
 import passfolder  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+from rebase.api import RANGE_PAIRED  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
@@ -31,8 +32,8 @@ def after_rebase(old, head):
              f"{str(done['main'])[:7]}, reviewed at {done['from'][:7]}")
     if done.get("patches") is False and done.get("oldBase"):
         return (f"{moved}; git range-diff finds its patches changed. Read only what changed: git range-diff "
-                f"{done['oldBase']}..{done['from']} {done['main']}..{head} (a bad revision: git fetch origin first); "
-                "the rest is as reviewed, so keep each earlier finding the rebase did not touch"), True
+                f"{RANGE_PAIRED} {done['oldBase']}..{done['from']} {done['main']}..{head} (a bad revision: git fetch "
+                "origin first); the rest is as reviewed, so keep each earlier finding the rebase did not touch"), True
     return f"{moved}; git range-diff could not compare them: a full review", False
 
 

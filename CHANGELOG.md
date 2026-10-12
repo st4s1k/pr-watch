@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A recheck after a rewritten push measures the change and shows its diff
+- **Fixed** A push that rewrites your PR now gets a full review when 40 % or more of its lines changed since
+  its last full review. Before, a rewrite was "not measured" and always stayed a recheck.
+- **Fixed** The recheck's range line now runs `git range-diff --creation-factor=100`, so a commit whose patch
+  changed a lot is paired with its old self. Before, git paired nothing and the pass saw no patch diff.
+- **Changed** The pass line of a rewrite gives its share, for example "39 % of the PR's lines differ from its
+  diff then". The line after PR Watch's own rebase pairs its commits the same way.
+
 ## v1.156.2 · 2026-10-12
 
 ### A failing-check pass lists a scan report's findings without python3

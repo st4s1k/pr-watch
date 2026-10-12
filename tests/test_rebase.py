@@ -320,7 +320,7 @@ class KeepsReview(unittest.TestCase):
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
         self.assertIn(f"after the rebase: pr-watch's Auto-rebase moved the PR from {old[:7]} onto main {main[:7]}, "
                       f"reviewed at {old[:7]}; git range-diff finds its patches changed. Read only what changed: git "
-                      f"range-diff {result['oldBase']}..{old} {main}..{new}", started.stdout)
+                      f"range-diff --creation-factor=100 {result['oldBase']}..{old} {main}..{new}", started.stdout)
         self.box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py"), "self-end", "api", "199",
                       "session-a", "--none"])
         self.cycle()

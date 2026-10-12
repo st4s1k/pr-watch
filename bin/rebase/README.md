@@ -71,6 +71,7 @@ It hooks no point: the top calls its api. Each name is typed. The functions that
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
 | `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |
 | `range_diff(git, where, …)`, `holds_merges(git, where, base, head)` | git range-diff's verdict on a PR's patches and the files whose patches changed; a merge commit in a range | `bin/watch-prs.py` (the pass after an update) |
+| `RANGE_PAIRED` | git range-diff's flag that pairs each commit with its old self, however much its patch changed | `bin/selfrecheck.py` (a recheck's range line) |
 | `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |
 | `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |
 | `look_conflicts(host, config, repo, prs, background_on, pass_, posts, forget, log)` | the conflict check of one repo at the watcher's check; its `actions.log` lines | `bin/conflictpass.py` |

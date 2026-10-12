@@ -79,12 +79,14 @@ user is leaving themselves comments".
   the review steps in the UI"; a private review has no status on GitHub, so its card had none.
 - **Recheck:** after the first private review, a pass's prompt starts it with `--recheck`, as a recheck of others'
   PRs: self-start's `pass:` line says a recheck since the reviewed head, and its `range:` line what changed since
-  (`git diff <old>..<new>`, or `git range-diff origin/<base> <old> <new>` after a rebase). Read the range and the code
+  (`git diff <old>..<new>`, or `git range-diff --creation-factor=100 origin/<base> <old> <new>` after a rebase or a
+  rewrite: each commit paired with its old self, however much its patch changed). Read the range and the code
   those lines call and that calls them (a fix that breaks its neighbour is found); check each earlier finding: fixed,
   still there, or no longer true; one marked done or not relevant is settled, never raised again. A new finding
   outside the changed lines only for a real defect (wrong behaviour, data loss, a race, security), wherever it is;
   anything minor only in the changed lines. The `pass:` line says a full review instead when the PR changed a lot
-  since its last full review (40 % of its lines or more) or a merge commit came since the last review: review it
+  since its last full review (40 % of its lines or more; after a rebase or a rewrite, the lines that differ between
+  its diff then and now) or a merge commit came since the last review: review it
   all as a first review. Review now on the card always starts a full review, also at a head reviewed before (no
   `--recheck`): findings marked done or not relevant stay settled. Why: the maintainer, "how come in
   github it is easy to reach the nothing outstanding stage from the pr watch, but for my prs after I fix something

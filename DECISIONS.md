@@ -1868,6 +1868,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-12), on Effective settings showing "anyone else: Full review" in every repo:
   "approves are a privilege, a conscious decision, may be even risky, I want to be able to specify that by default
   repos get comments only without approves", then "queue the Comments only default".
+- **A pass puts back the approval its lock took away; it never adds one.** Your approval at the head a pass read,
+  given before its lock, counts again once end-pass takes the lock off: GitHub counts only a reviewer's latest
+  approval, change request or dismissal. This holds for Comments only, for no verdict, and while the branch must be
+  updated first. A pass whose findings stand (`--verdict request`) puts nothing back. An approval of an older commit
+  stays gone.
+  Why: Errors record 974fdf82e2be (2026-10-12): a Comments-only pass dropped the approval that stood at its head,
+  and the person had to approve again.
 - **A finding about the PR's description or title alone never holds the approval.** On others' PRs it is said in the
   triage note (its first line "One ask on the description.") and the review record, never as a thread; with nothing
   else open the pass ends as with nothing outstanding: an approval with Approve by itself on, else "ready for

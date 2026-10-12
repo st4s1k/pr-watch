@@ -156,10 +156,10 @@ import commentfooter  # noqa: E402
 import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
+import passapproval  # noqa: E402
 import passfolder  # noqa: E402
 import passverdict  # noqa: E402
 import selfreview  # noqa: E402
-import reviewdecision  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: `reviews` here is a PR's reviews on GitHub)
 import selfstart  # noqa: E402
 import shortcommands  # noqa: E402
@@ -762,7 +762,6 @@ def full_head(saved, given, current):
     return given
 
 
-ALREADY = "already approved at this head"
 STATUS_HINT = "Nothing blocks: only the lock's last status (what the review did) is not shown on the PR."
 VERDICT_HINT = ("The review's comments are on the PR; only its verdict is missing. Read them on the PR (the link) "
                 "and approve or answer there.")
@@ -770,17 +769,6 @@ APPROVE_HINT = "Nothing outstanding: approve it on its card, under Ready for you
 NOTE_HINT = ("The review's comments are on the PR; only its triage note is missing. The next pass on it (after a "
              "push or a reply) posts a new one.")
 MARK_HINT = "Nothing to do: the next check may start another pass on this head by itself."
-
-
-def approval_problem(repo, number, pr, head):
-    """Why no approval may go up now, or None: its head moved since the pass read it, or ours is already there and
-    counts (end-pass run again; not when the pass's own lock was dismissed after it: bin/reviewdecision.py)."""
-    if pr["headRefOid"] != head:
-        return f"its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}: review the push first"
-    mine = reviewdecision.decisive_of(cardread.reviews_of(repo, number), repo["me"])
-    if mine and mine[-1]["state"] == "APPROVED" and mine[-1].get("commit_id") == head:
-        return ALREADY
-    return None
 
 
 def post_note(repo, number, text, path, posted=lambda new: None):
@@ -937,8 +925,9 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     kept shown, the verdict, the triage note (the last thing on the PR), the mark, the release (which folds older
     finished locks away). Each step is tried; the release always comes. Each step that failed is one record in the
     Errors panel (report_end). Returns the exit code.
-    No approval (nor "ready for approval") while the branch must be updated first (update_first: conflicts, the
-    pass's own too, or Stale main red): the triage note says it waits for the update, never a change request."""
+    No new approval (nor "ready for approval") while the branch must be updated first (update_first: conflicts, the
+    pass's own too, or Stale main red): the triage note says it waits for the update, never a change request. Ours
+    from before the pass, which its lock took out of the count, goes back (bin/passapproval.py)."""
     what = f"{repo['name']} PR {number}"
     folder = prwatch.claims_dir(config)
     with locked(folder):
@@ -1023,35 +1012,34 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             pr = {"state": f"not read ({prwatch.one_line(failure, 160)})", "headRefOid": ""}
         head = full_head(saved.get("head"), head, pr["headRefOid"])
         update = update_first(pr, conflicts) if pr["state"] == "OPEN" else None
+        back = ""                                         # the approval the lock dropped, back: approve posts its
+        try:                                              # own, but not while held; a request's findings stand: none
+            if verdict in ("comment", "none") or verdict == "approve" and update:
+                back = passapproval.put_back(repo, number, pr, head, taken)
+        except passapproval.NotPutBack as failure:
+            failed(str(failure), "approval", failure.hint)
+        if back:
+            print(back)
         if pr["state"] != "OPEN" and (verdict in ("approve", "comment") or note):
             failed(f"no verdict and no note: the PR is {pr['state']}",
                    None if pr["state"] in ("MERGED", "CLOSED") else "verdict", VERDICT_HINT)
         elif verdict == "approve":
             try:
-                why = approval_problem(repo, number, pr, head)
-                if why == ALREADY:
+                why = passapproval.problem(repo, number, pr, head)
+                if why == passapproval.ALREADY:
                     print(f"{why}: nothing more posted")
                 elif why:
                     failed(f"not approved: {why}")
-                elif update:
+                elif update:                              # ours from before the pass went back above
                     hold = update
                     print(f"not approved: the branch must be updated first ({update}); the push that updates it "
                           "would dismiss an approval. The triage note says the approval waits for it")
                 else:
-                    prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews", "-f",
-                               "event=APPROVE", "-f", f"commit_id={head}", timeout=60)
-                    print(f"approved {what} at {head[:7]}")
-            except Exception as failure:
-                try:                                      # sent before its answer was lost: it may have landed
-                    landed = approval_problem(repo, number, pr, head) == ALREADY
-                except Exception:
-                    landed = False
-                if landed:
-                    print(f"approved {what} at {head[:7]} (its answer was lost)")
-                else:                                     # the card waits under Ready for your approval
-                    ready = pr["headRefOid"] == head
-                    failed(f"not approved: {prwatch.one_line(failure)}", "verdict",
-                           APPROVE_HINT if ready else VERDICT_HINT)
+                    answered = passapproval.post(repo, number, pr, head)
+                    print(f"approved {what} at {head[:7]}" + ("" if answered else " (its answer was lost)"))
+            except Exception as failure:                  # the card waits under Ready for your approval
+                ready = pr["headRefOid"] == head
+                failed(f"not approved: {prwatch.one_line(failure)}", "verdict", APPROVE_HINT if ready else VERDICT_HINT)
         elif verdict == "request":
             print("verdict: the findings stand, no approval")
         elif verdict == "comment":
@@ -1062,7 +1050,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 else:
                     body, ready = comment_verdict(repo, number, head, level)
                     clean = ready or body == "Reviewed: nothing to add."
-                    if ready and update:                  # no "ready for approval": the update comes first
+                    if ready and update and not back:     # no "ready for approval": the update comes first
                         hold, ready = update, False
                         print(f"no verdict review: the branch must be updated first ({update}); the triage note "
                               "says the approval waits for it")

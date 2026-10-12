@@ -9,7 +9,7 @@
     "bin/pr-watchd.py": 659,
     "bin/prwatch.py": 1881,
     "bin/setup.py": 1387,
-    "bin/watch-prs.py": 1246,
+    "bin/watch-prs.py": 1234,
     "dashboard/index.html": 3759,
     "dashboard/server.py": 3118,
     "dashboard/setup.html": 780

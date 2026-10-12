@@ -27,5 +27,30 @@ class Decisive(unittest.TestCase):
         self.assertEqual([found["id"] for found in reviewdecision.decisive_of(reviews, "octo")], [5, 6])
 
 
+def on(head, number, state, **kw):
+    """A review at the commit `head`."""
+    return dict(review(number, state, **kw), commit_id=head)
+
+
+class Dropped(unittest.TestCase):
+    """The approval a pass's lock took out of the count: what end-pass puts back (bin/passapproval.py)."""
+
+    def test_the_approval_just_before_the_lock_at_its_head_is_the_one_dropped(self):
+        reviews = [on("2150000", 1, "APPROVED"), review(5, "COMMENTED", minute=1), review(2, "DISMISSED", minute=2)]
+        self.assertEqual(reviewdecision.dropped_by(reviews, "octo", 2, "2150000")["id"], 1,
+                         "a comment between counts for nothing")
+        self.assertEqual(reviewdecision.dropped_by(reviews, "octo", "2", "2150000")["id"], 1,
+                         "the lock's id as a file keeps it")
+
+    def test_nothing_was_dropped_with_no_approval_one_at_an_older_head_or_one_after_the_lock(self):
+        lock, approved = review(2, "DISMISSED", minute=2), on("2150000", 1, "APPROVED")
+        for reviews, why in (([lock], "no approval before the lock"),
+                             ([on("1111111", 1, "APPROVED"), lock], "an approval at an older head"),
+                             ([on("2150000", 1, "CHANGES_REQUESTED"), lock], "a change request before the lock"),
+                             ([approved, lock, on("2150000", 3, "APPROVED", minute=3)], "approved again after it"),
+                             ([approved, review(2, "DISMISSED", login="lena", minute=2)], "the lock is not ours")):
+            self.assertIsNone(reviewdecision.dropped_by(reviews, "octo", 2, "2150000"), why)
+
+
 if __name__ == "__main__":
     unittest.main()

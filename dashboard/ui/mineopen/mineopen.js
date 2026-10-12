@@ -8,9 +8,11 @@
 // each group under its name and state with a coloured left edge: "API-12 · told 23:10 · no answer" (red), "API-7 ⌄ ·
 // on it 3 min" (blue), "You" (amber). The session told is a menu there (ui/telling/) unless the card's sentence
 // already is (mineMove.picks(): one menu a card); its group also says how it got the PR and, behind a fold with
-// words, the others on the ticket. A row opens under itself to the whole item as it was (BODIES: ui/findings/,
-// ui/teamcomments/, ui/ci/, ui/rebase/), kept as you left it; one that waits for your call starts open, as does one
-// whose owner line holds Start a new one. Its name mineGroups: the page's mineOpen() says whether a card is open. Settled items
+// words, the others on the ticket. A row opens under itself (a click, or Enter on its caret: a button with
+// aria-expanded) to the item in full (BODIES: ui/findings/: its text, owner, newest 3 replies, then where, Send to my
+// session, its status menu and Copy as prompt, its fix behind a fold; ui/teamcomments/ the same, no Send; ui/ci/,
+// ui/rebase/), kept as you left it; one that waits for your call starts open, as does one whose owner line holds
+// Start a new one. Its name mineGroups: the page's mineOpen() says whether a card is open. Settled items
 // fold into one line that names each: "2 settled: f5 fixed, f6 not relevant". mount() draws the session's menu
 // after the cards are drawn, bind() the rows and folds. The page's esc, ICON, mineState and htmPreact; a view gives
 // {when, seconds, span, local}, the page's own unless given (ownerUi.view()).

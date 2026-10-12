@@ -806,15 +806,15 @@ class Pages(unittest.TestCase):
         self.assertRegex(page.js("document.querySelector('.minecard .mwhen').textContent"), r"^[^#\s]",
                          "under the state's words; the number is under the title")
         places = "[...document.querySelectorAll('.finding .fline')].map(a => [a.textContent, a.title.split(',')[0], a.href])"
-        self.assertEqual(page.js(places)[:2], [["retry.py :42", "src/retry.py", link], ["retry.py :50", "src/retry.py", link[:-2] + "50"]],
-                         "where, on each finding's first line: the file's name and line, its path on hover")
-        self.assertEqual(page.js(places)[2][:2], ["test_retry.py", "tests/test_retry.py"], "no line: the file alone")
+        self.assertEqual(page.js(places)[:2], [["src/retry.py:42", "src/retry.py", link], ["src/retry.py:50", "src/retry.py", link[:-2] + "50"]],
+                         "where, first in each finding's row: the file's path and line, as the comments' (its row: the name alone)")
+        self.assertEqual(page.js(places)[2][:2], ["tests/test_retry.py", "tests/test_retry.py"], "no line: the file alone")
         self.assertEqual(page.js("[document.querySelector('.minecard .mpart[data-part=open] > .mpname').textContent,"
                                  " [...document.querySelectorAll('.finding > .ffold > summary')].map(e => e.textContent)]"),
-                         ["Open 2", ["The finding and its fix", "The finding and its fix", "The finding"]],
-                         "the part's name, \"Open\" and the count; each finding's blue › says what it opens to")
+                         ["Open 2", ["The fix", "The fix"]],
+                         "the part's name, \"Open\" and the count; each fix behind a blue › with words; no fix, no fold")
         self.assertEqual(page.js("[...document.querySelectorAll('.finding')].map(f => [f.classList.contains('marked'),"
-                                 " !!f.querySelector('.fnew'), f.querySelector('[data-mark]').value])"),
+                                 " !!f.closest('.moitem').querySelector('.monew'), f.querySelector('[data-mark]').value])"),
                          [[False, False, ""], [False, True, ""], [True, False, "not relevant"]])
         self.assertIn("Fixed since 1111111: 1", page.js("document.querySelector('.mpart[data-part=review] .freview > details.fixedlist').textContent"))
         self.assertEqual(page.js("document.querySelectorAll('.minecard [data-revmine]').length"), 0, "its head is reviewed")
@@ -1596,7 +1596,7 @@ class Pages(unittest.TestCase):
                                                     f"review · {at(4)} · read it: f1 fixed locally",
                                                     f"API-12 · {at(5)} · noted, ready to push"], "the newest 3, newest last")
         self.assertEqual(page.js("document.querySelector('#finding-api-199-f1 .thread .tmore summary').textContent"),
-                         "2 earlier", "the older ones fold")
+                         "2 earlier replies", "the older ones fold behind words")
         self.assertEqual(page.js("document.querySelectorAll('#finding-api-199-f1 .twait').length"), 0,
                          "\"noted, ready to push\" asks nothing: nobody waits")
         self.assertEqual(page.js("document.querySelector('#finding-api-199-f3 .twait').textContent"),
@@ -1695,8 +1695,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
                          ["My PRs 2Auto-rebase?", "2 need you · private, nothing goes to GitHub"])
         place = "document.querySelector('#finding-api-199-f1 .fline')"
-        self.assertEqual(page.js(f"[{place}.textContent, {place}.title.split(',')[0]]"), ["DoubleChargeGuardService.java :222", path],
-                         "where, at the line's right: the file's name and line, its whole path on hover")
+        self.assertEqual(page.js(f"[{place}.textContent, {place}.title.split(',')[0]]"), [f"{path}:222", path],
+                         "where, first in the opened row: the file's whole path and line, wrapping anywhere")
         page.js("document.querySelectorAll('.minecard details.ffold').forEach(d => d.open = true); 0")   # each finding's fix in view
         page.js(self.OPEN_ALL)                            # in its open row (ui/mineopen/), the review's fold too
         overlaps = """(() => { const boxes = [...document.querySelectorAll('.finding')].map(f => f.getBoundingClientRect()), bad = [];

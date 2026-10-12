@@ -680,8 +680,9 @@ class Components(unittest.TestCase):
         row's last line. A My PRs card's buttons are in one bar under its findings and status lines: none on its
         title line, in a status line or at its foot. ⋯ holds the rare ones (Reopen terminal, Export); its menu floats
         over the card (its height stays), opens upward near the window's bottom, stays open across a redraw, closes on
-        Escape and on a click outside, and the arrows move in it. Each finding: its text first, then in its fold its
-        fix and one row: who was told on the left, its mark and Copy as prompt on the right."""
+        Escape and on a click outside, and the arrows move in it. Each finding opened: its text first, then one row:
+        where and Send to my session on the left, its mark and Copy as prompt on the right; its fix last, in its fold
+        (part 3 of "My PRs' opened card says whose move it is")."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("""window.setMine = () => { const one = state.myPrs[0];
@@ -751,18 +752,18 @@ class Components(unittest.TestCase):
                          [True, True], "near the window's bottom it opens upward")
         key("document.activeElement", "Escape")
         page.js("setMine(); 0")
-        page.js(f"{self.OPEN_ROW}('.minecard details.ffold > summary')")
-        page.click(".minecard details.ffold > summary")   # the finding's fold: its fix and its row
-        page.wait("document.querySelector('.minecard details.ffold').open")
+        page.js(f"{self.OPEN_ROW}('.minecard .fside')")   # the finding's row of the Open part, opened
         row = f"{card}.querySelector('#fside-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-f1')"
-        self.assertEqual(page.js(f"(r => [[...r.children].map(e => e.tagName.toLowerCase() + (e.dataset.copyId ? ':copy' : e.dataset.mark ? ':mark' : '')),"
+        tags = "(e => [...e.children].map(c => c.tagName.toLowerCase() + (c.dataset.copyId ? ':copy' : c.dataset.mark ? ':mark' : c.dataset.threadSend ? ':send' : '')))"
+        self.assertEqual(page.js(f"(r => [{tags}(r), {tags}(r.querySelector('.fend')),"
                                  f" !!(r.closest('.finding').querySelector('.ftext').compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING),"
-                                 f" !!(r.closest('.finding').querySelector('pre').compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)])({row})"),
-                         [["button", "button:mark", "button:copy"], True, True], "its text and fix first, then the row")
-        self.assertEqual(page.js(f"(r => {{ const [told, mark, copy] = [...r.children].map(e => e.getBoundingClientRect()), box = r.getBoundingClientRect();"
-                                 f" return [Math.abs(mark.top + mark.height / 2 - (copy.top + copy.height / 2)) < 4, told.left - box.left < 4,"
+                                 f" !!(r.compareDocumentPosition(r.closest('.finding').querySelector('.ffold')) & Node.DOCUMENT_POSITION_FOLLOWING)])({row})"),
+                         [["a", "button:send", "span"], ["button:mark", "button:copy"], True, True], "its text first, then the row, its fix last")
+        self.assertEqual(page.js(f"(r => {{ const [where, told] = [...r.children].map(e => e.getBoundingClientRect()), box = r.getBoundingClientRect(),"
+                                 f" [mark, copy] = [...r.querySelector('.fend').children].map(e => e.getBoundingClientRect());"
+                                 f" return [Math.abs(mark.top + mark.height / 2 - (copy.top + copy.height / 2)) < 4, where.left - box.left < 4, told.left > where.right,"
                                  f" box.right - copy.right < 4, mark.left > told.right, r.closest('.finding').querySelector('.ftext').getBoundingClientRect().bottom <= box.top]; }})({row})"),
-                         [True, True, True, True, True], "Send to my session left; the mark and Copy as prompt on one row at the right, under the text")
+                         [True, True, True, True, True, True], "where, then Send to my session, on the left; the mark and Copy as prompt on one row at the right, under the text")
         theirs = ("(() => { const d = document.createElement('div'); d.innerHTML = cardOf(Object.assign(tourPr(), {turn: 'ready', past:"
                   " {session: 's-2', head: 'abc1234', at: '2026-10-07T10:00:00Z'}})); const c = d.firstElementChild;"
                   " return [c.querySelectorAll('.top button').length, c.querySelectorAll('.bgline button').length,"
@@ -1307,8 +1308,9 @@ class Components(unittest.TestCase):
 
     def test_a_teammates_open_comment_shows_on_your_card_as_a_finding_and_a_change_request_turns_it_amber(self):
         """Item: "A teammate's open comment on your PR shows on its My PRs card as a finding". Its group "From
-        reviewers" under the private review's: "from <login>", path:line opening the thread, its comments (the last 3,
-        older folded), "outdated"; your reply last: "answered, waits for <login>", muted and not counted. The card's
+        reviewers" under the private review's: its first comment in full, "outdated", its replies (the newest 3, older
+        behind "1 earlier reply"), path:line opening the thread in its row (part 3 of "My PRs' opened card says whose
+        move it is"); your reply last: "answered, waits for <login>", muted and not counted. The card's
         word counts the open ones with the private review's; a change request outranks it: amber "Changes requested by
         <login>". Copy all as prompt takes the open ones with their URL and path:line."""
         page = self.dashboard()
@@ -1330,8 +1332,8 @@ class Components(unittest.TestCase):
                 " f.querySelector('.ftext').textContent, f.querySelector('.fline').href, f.querySelectorAll('.thread > .tline').length,"
                 " (f.querySelector('.tmore summary') || {}).textContent || null])])(document.querySelector('.minecard'))")
         self.assertEqual(page.js(f"setMine({json.dumps(team)}), {card}"), ["s-amber open", "2 findings", "Open 2", [
-            [False, "src/db.py:42from lenaoutdated", lena["url"], 3, "2 earlier"],
-            [True, "src/db.py:7from lenaanswered, waits for sam", lena["url"], 2, None]]],
+            [False, "outdated", lena["url"], 4, "1 earlier reply"],
+            [True, "answered, waits for sam", lena["url"], 2, None]]],
             "the private one and lena's; the answered one muted, not counted")
         asks = {"fromReviewers": {"threads": [lena], "changesRequested": ["sam"]}}
         self.assertEqual(page.js(f"setMine({json.dumps(asks)}), (s => [s.word, s.colour, s.needs])(mineState(state.myPrs[0]))"),
@@ -1526,9 +1528,10 @@ class Components(unittest.TestCase):
         """Item: "One look across the app", part 3 (mockups/redesign-rows; the opened row: mockups/card-structure; the
         maintainer, 2026-10-08, on a card: "invisible spoilers, a lot of information, no structure"). A PR of yours is
         a row: its title, the repo, number and size under it (yours: no author), a mark by its state's colour with
-        the words under the state's, the time; its › is the row itself. Each finding is one line: its severity, what
-        is wrong, where; a blue › with words opens its fix, its row and its thread, and stays as you left it; one
-        that waits for your call is open, its box in view."""
+        the words under the state's, the time; its › is the row itself. A finding opened (part 3 of "My PRs' opened
+        card says whose move it is"): what is wrong, its replies, then its row (where, its mark, Copy as prompt), its
+        fix last behind a blue › with words ("The fix", "The suggested words"), which stays as you left it; one that
+        waits for your call has its fix open; one with no fix has no fold."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         top = ("(s => { const d = document.createElement('div'); d.innerHTML = mineRowUi.top(Object.assign({}, state.myPrs[0],"
@@ -1555,19 +1558,21 @@ class Components(unittest.TestCase):
                   {"id": "f2", "where": "description", "problem": "The target is per upload.", "fix": "Per batch.", "severity": "minor"},
                   {"id": "f1", "file": "tests/upload/RetryTest.py", "line": 48, "problem": "The test never checks it.",
                    "fix": "assert calls == 1", "severity": "critical", "link": "https://github.com/acme/api/blob/9000000/tests/upload/RetryTest.py#L48"},
-                  {"id": "f3", "file": "src/a.py", "line": 3, "problem": "Two fixes.", "severity": "minor"}]}}
+                  {"id": "f3", "file": "src/a.py", "line": 3, "problem": "Two fixes.", "fix": "Pick one.", "severity": "minor"},
+                  {"id": "f4", "file": "src/b.py", "problem": "No fix.", "severity": "minor"}]}}
         drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)});"
                         f" return [findingsUi.left({json.dumps(pr)}), [...d.querySelectorAll('.finding')].map(f =>"
-                        " [f.querySelector('.fwhere').textContent, f.querySelector('.fsev').className, f.querySelector('.fline').title,"
-                        " [...f.children].map(e => e.className.split(' ')[0]),"
-                        " f.querySelector('.ffold > summary').textContent, f.querySelector('.ffold').open, !!f.querySelector('.ffold .fside')])]; })()")
-        self.assertEqual(drawn, [3, [
-            ["critical · RetryTest.py :48", "fsev s-critical", "tests/upload/RetryTest.py, line 48, on GitHub at the head reviewed",
-             ["fwhere", "ftext", "ffold"], "The finding, its fix and 2 replies", False, True],
-            ["minor · description", "fsev s-minor", "The PR on GitHub", ["fwhere", "ftext", "ffold"], "The finding and the suggested words", False, True],
-            ["minor · a.py :3", "fsev s-minor", "src/a.py, line 3, on GitHub at the head reviewed", ["fwhere", "ftext", "ffold"], "The finding", True, True]]],
-            "critical first; its severity and where on its first line, what is wrong under it, then its fold"
-            " (mockups/cardparts); each fold says what it opens to; your call: open, its box in view")
+                        " [f.querySelector('.fside > .fline').textContent, f.querySelector('.fline').title,"
+                        " [...f.children].map(e => e.className.split(' ')[0]), (f.querySelector('.ffold > summary') || {}).textContent || null,"
+                        " !!(f.querySelector('.ffold') || {}).open, !!f.querySelector('.fside > .fend > [data-mark] + [data-copy]')])]; })()")
+        self.assertEqual(drawn, [4, [
+            ["tests/upload/RetryTest.py:48", "tests/upload/RetryTest.py, line 48, on GitHub at the head reviewed",
+             ["ftext", "thread", "fside", "ffold"], "The fix", False, True],
+            ["description", "The PR on GitHub", ["ftext", "fside", "ffold"], "The suggested words", False, True],
+            ["src/a.py:3", "src/a.py, line 3, on GitHub at the head reviewed", ["ftext", "fside", "ffold"], "The fix", True, True],
+            ["src/b.py", "src/b.py", ["ftext", "fside"], None, False, True]]],
+            "critical first; what is wrong, its replies, its row (where in full first, its mark and Copy as prompt together), its"
+            " fix last behind words; your call: its fix open; no fix: no fold (its severity and where are on its row)")
         redraw = f"(fd.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelector('.ffold').open)"
         settle = "new Promise(done => setTimeout(() => done(0), 50))"   # its toggle event comes after the click's task
         page.js(f"window.fd = document.createElement('div'); document.body.append(fd); fd.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)});"
@@ -1997,10 +2002,10 @@ class Components(unittest.TestCase):
         drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = (p => findingsUi.ordered(p.review.findings || []).map(f => findingsUi.one(p, f)).join(''))({json.dumps(pr)})"
                         f" + findingsUi.review({json.dumps(pr)});"
                         " return [[...d.querySelectorAll('.finding .fproblem')].map(e => e.textContent),"
-                        " [...d.querySelectorAll('.finding .fsev.s-critical')].map(e => e.closest('.finding').id),"
+                        " [...d.querySelectorAll('.finding')].map(e => e.id),"
                         f" criteriaUi.words({json.dumps(pr)}), d.querySelectorAll('.aclist summary').length,"
                         " [...d.querySelectorAll('.aclist .acrow')].map(e => e.textContent)]; })()")
-        self.assertEqual(drawn, [["max_age is never compared.", "Names a field oddly."], ["finding-api-199-f2"],
+        self.assertEqual(drawn, [["max_age is never compared.", "Names a field oddly."], ["finding-api-199-f2", "finding-api-199-f1"],
                                  "AC <b>1</b> of 2 met · 1 partly", 0,
                                  ["1Retries three timessrc/a.py:4test_three_triesmet", "2Drops old messagesno testpartly"]])
         only = dict(pr, review={"head": "1990000", "findings": [], "acs": pr["review"]["acs"]})
@@ -2814,7 +2819,7 @@ class Components(unittest.TestCase):
     def test_the_strip_says_where_a_pr_of_yours_stands(self):
         """Item: "My PRs' opened card says whose move it is", part 1 (specs/mycard-owners-accepted.png). Review, Fix,
         Push and Merge in four equal columns: done green, the stage now red when stuck, blue while someone else is on
-        it, amber when it is yours; ahead hollow with its name muted; one fact under each."""
+        it, amber when it is yours; ahead hollow with its name muted; one fact under each, on a phone one word (part 3)."""
         page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.at = new Date(Date.now() - 3600000).toISOString();
           window.view = {when: () => '17:23', seconds: x => (Date.now() - Date.parse(x)) / 1000, span: () => '3 min'};
@@ -2865,7 +2870,7 @@ class Components(unittest.TestCase):
         cols = page.js(f"[...{strip}.children].map(c => Math.round(c.getBoundingClientRect().width))")
         self.assertEqual(len(set(cols)), 1, "four equal columns")
         self.assertEqual(page.js(f"[...{strip}.children].map(c => [c.className, c.getAttribute('aria-label')])"),
-                         [["mstage done", "Review: done, 17:23 · 2 found"], ["mstage run", "Fix: under way, 1 of 2 · on it 3 min"],
+                         [["mstage done", "Review: done, 17:23 · 2 found"], ["mstage run", "Fix: running, 1 of 2 · on it 3 min"],
                           ["mstage wait", "Push: ahead, after the fixes"], ["mstage wait", "Merge: ahead, an approval"]],
                          "each stage says its state in words, not by colour alone")
         line = (f"(i => (s => [s.backgroundImage === 'none' ? s.backgroundColor : 'dashed', Math.round(parseFloat(s.height))])"
@@ -2874,6 +2879,14 @@ class Components(unittest.TestCase):
                         "(document.createElement('i'))")
         self.assertEqual(page.js(f"[{line}(0), {line}(1), getComputedStyle({strip}.children[3], '::after').content]"),
                          [[green, 2], ["dashed", 2], "none"], "solid green after a done stage, dashed after the others, none after Merge")
+        shown = (f"[...{strip}.children].map(c => [getComputedStyle(c.querySelector('.mfact')).display, c.querySelector('.mword').textContent,"
+                 " getComputedStyle(c.querySelector('.mword')).display, Math.round(c.getBoundingClientRect().width)])")
+        self.assertEqual([[row[0] != "none", row[2]] for row in page.js(shown)], [[True, "none"]] * 4, "a wide window: the facts, no word")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        phone = page.js(shown)
+        self.assertEqual([row[:3] for row in phone], [["none", "done", "block"], ["none", "running", "block"], ["none", "ahead", "block"],
+                                                     ["none", "ahead", "block"]], "a phone: each fact is one word, its state (part 3)")
+        self.assertEqual(len({row[3] for row in phone}), 1, "a phone: the four equal columns stay")
         self.assertEqual(page.errors(), [])
 
     def test_the_open_part_lists_every_open_item_grouped_by_its_owner(self):
@@ -2992,6 +3005,56 @@ class Components(unittest.TestCase):
                                  " r.querySelector('.mowhere').textContent, !!r.querySelector('.mobody .behind')])"
                                  f"({part}('open').querySelector('.moitem[data-moitem$=\" conflict\"]'))]"),
                          [False, ["you", "main", "Conflicts with main", "a.py", True]], "a conflict: an open row of yours, its line inside")
+        self.assertEqual(page.errors(), [])
+
+    def test_an_opened_row_shows_the_item_in_full_its_owner_its_replies_its_row_and_its_fix(self):
+        """Item: "My PRs' opened card says whose move it is", part 3 (specs/mycard-owners.md). A row opens under itself
+        on a click, or on Enter (its caret is a button with aria-expanded): what is wrong in full, its owner line, the
+        newest 3 replies of its thread (older behind "2 earlier replies"), one row (where, Send to my session, the
+        status menu, Copy as prompt), its fix last behind a blue fold with words. A teammate's comment the same way:
+        its first comment in full, then the newest 3 replies."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; 0")               # no more reads: the PR stays as set here
+        page.js("""(() => { const one = state.myPrs[0], at = m => new Date(Date.now() - m * 60000).toISOString();
+            const said = (who, m, text) => ({who, at: at(m), parts: [{kind: 'text', text}]});
+            state.myPrs = [Object.assign({}, one, {number: 1, current: true, queued: null, background: null, behindMain: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, calls: [], autoFix: {on: false}, merge: null,
+              past: null, ci: {state: 'green', passed: 3, failing: []},
+              review: {head: one.head, reviewedAt: at(60), fixed: [], summary: '', findings: [{id: 'f1', severity: 'critical',
+                file: 'src/limits/Limits.java', line: 25, link: one.url, problem: 'An empty cap is refused. The check reads it too early.',
+                fix: 'if (cap == null) return allow();'}]},
+              fromReviewers: {threads: [{id: 'PRRT_1', label: 'c7', path: 'src/Query.java', line: 8, by: 'lena', url: one.url,
+                answered: false, mark: null, outdated: false, comments: [1, 2, 3, 4, 5].map(n => ({by: n % 2 ? 'lena' : 'sam',
+                text: `Comment ${n}.`, at: at(50 - n)}))}], changesRequested: []},
+              thread: {tell: {state: 'started', name: 'API-12-api', session: 's1', told: {at: at(9), status: 'delivered'}, also: [], others: []},
+                owners: {f1: {kind: 'on it', who: 'API-12', since: at(3)}},
+                threads: {f1: ['one', 'two', 'three', 'four', 'five'].map((text, i) => said(i % 2 ? 'review' : 'API-12', 20 - i, text))}}})];
+            tab = MINE_TAB; renderPrs();
+            if (!document.querySelector('.minecard.open')) document.querySelector('.minecard > .top').click();
+            return 0; })()""")
+        item = "(id => document.querySelector(`.minecard.open .moitem[data-moitem$=\" ${id}\"]`))"
+        opened = "(i => [i.querySelector('.moopen').getAttribute('aria-expanded'), i.querySelector(':scope > .mobody').hidden])"
+        self.assertEqual(page.js(f"{opened}({item}('f1'))"), ["false", True], "folded at first: nobody waits for you on it")
+        page.js(f"{item}('f1').querySelector('.moopen').focus(); 0")
+        page.key("Enter", 13)
+        self.assertEqual(page.js(f"{opened}({item}('f1'))"), ["true", False], "Enter on its caret opens it under itself")
+        self.assertEqual(page.js(f"""(f => [[...f.children].map(e => e.className.split(' ')[0]), f.querySelector('.fproblem').textContent,
+            f.querySelector('.ownerline').textContent.startsWith('API-12 is on it'), f.querySelector('.tmore > summary').textContent,
+            [...f.querySelectorAll('.thread > .tline')].map(e => e.textContent.split(' · ').pop()),
+            [...f.querySelectorAll('.fside > a, .fside > button, .fside > .fend > button')].map(e => e.dataset.mark ? 'mark' : e.textContent),
+            f.querySelector('.ffold > summary').textContent, f.querySelector('.ffold').open])({item}('f1').querySelector('.mobody > .finding'))"""),
+            [["ftext", "ownerline", "thread", "fside", "ffold"], "An empty cap is refused. The check reads it too early.", True,
+             "2 earlier replies", ["three", "four", "five"], ["src/limits/Limits.java:25", "Send to my session", "mark", "Copy as prompt"], "The fix", False],
+            "what is wrong in full, its owner, its newest 3 replies, its row, its fix last behind words")
+        page.key("Enter", 13)
+        self.assertEqual(page.js(f"{opened}({item}('f1'))"), ["false", True], "Enter again folds it")
+        page.js(f"{item}('c7').querySelector('.motext').click(); 0")
+        self.assertEqual(page.js(f"""(f => [[...f.children].map(e => e.className), [...f.querySelectorAll('.thread > .tline')]
+            .map(e => e.textContent.split(' · ').pop()), f.querySelector('.tmore > summary').textContent, f.querySelector('.fside > .fline').textContent,
+            getComputedStyle(f.querySelector('.tfirst')).color === getComputedStyle(f).color])({item}('c7').querySelector('.mobody > .finding'))"""),
+            [["thread tfirst", "thread", "fside"], ["Comment 1.", "Comment 3.", "Comment 4.", "Comment 5."], "1 earlier reply",
+             "src/Query.java:8", True], "a comment: its first in full, in the text's colour, then its newest 3 replies; where in its row")
         self.assertEqual(page.errors(), [])
 
     def test_every_box_and_menu_opens_our_own_list(self):

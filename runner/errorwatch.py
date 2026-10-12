@@ -3,9 +3,15 @@
 errors; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ... orchestrator"), and what became of
 each, for the dev board's Errors card (runner/errorstore.py, state/errors.json).
 
-  errorwatch.py --take                  the records to triage now, as JSON, marked told and kept; [] when none yet
+  errorwatch.py --take                  the records to triage now, as JSON, marked told and kept, each with the PR
+                                        Watch version it happened on (runner/cameback.py); [] when none yet
   errorwatch.py --outcome ID KIND TEXT  the triage's word on one: KIND bug, already, network, known or other; for bug
                                         and already TEXT is the item's exact bold title
+  errorwatch.py --back ID ITEM VERSION COMMIT FIX
+                                        one that came back after its fix shipped: when it happened on VERSION (the
+                                        fix's) or later, ITEM opens with the fix (FIX, its title; COMMIT, its commit),
+                                        is queued (queue-add.py --force error-ID) and kind back is recorded; else it
+                                        says "not back" and changes nothing
   errorwatch.py --settle ID…            after a triage that ended READY: those with an outcome acknowledged in PR Watch
                                         (as --ack), those without given back (as --untake); prints the batch in words
   errorwatch.py --ack ID…               acknowledged in PR Watch's own Errors; prints how many, 0 while it has no command
@@ -28,15 +34,19 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cameback  # noqa: E402
 import errorstore  # noqa: E402
 import paths  # noqa: E402
+import queuefile  # noqa: E402
 
 CTL = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh"
 STATE = paths.state(".errors-told.json")
 HEALTH = paths.HEALTH
 EVERY = 600                                             # s: at most one batch per 10 min
 SEVERE = ("warning", "error", "critical")
-WORDS = {"bug": "bug queued", "already": "already queued", "network": "network", "known": "known", "other": "other"}
+WORDS = {"bug": "bug queued", "already": "already queued", "back": "came back", "network": "network", "known": "known",
+         "other": "other"}
+QUEUE_ADD = os.path.join(paths.ROOT, "runner", "queue-add.py")
 
 
 def ctl(*args):
@@ -111,7 +121,8 @@ def take(now):
         state["told"][r["id"]] = r.get("failingSince") or r.get("firstSeen")
     state["sent"] = now.isoformat(timespec="seconds")
     save(state)
-    taken = [shown(r) for r in new]
+    found_updates = cameback.updates()
+    taken = [dict(shown(r), version=cameback.version_of(r, found_updates)) for r in new]
     errorstore.remember(kept, taken, now)
     errorstore.save(kept)
     return taken
@@ -138,12 +149,42 @@ def untake(ids, now):
 
 
 def outcome(i, kind, text, now):
-    if kind not in errorstore.KINDS:
-        sys.exit(f"errorwatch.py --outcome: the kind is one of {', '.join(errorstore.KINDS)}, not {kind!r}")
+    if kind not in errorstore.KINDS or kind == "back":
+        kinds = ", ".join(k for k in errorstore.KINDS if k != "back")
+        sys.exit(f"errorwatch.py --outcome: the kind is one of {kinds}, not {kind!r} (one that came back: --back)")
     kept = errorstore.load()
     if not errorstore.decide(kept, i, kind, " ".join(text.split())[:300], now):
         sys.exit(f"errorwatch.py --outcome: no record {i} was taken")
     errorstore.save(kept)
+
+
+def queue_add(name, item):
+    """queue-add.py --force: (exit code, what it said)."""
+    r = subprocess.run([sys.executable, QUEUE_ADD, "--force", name, item], capture_output=True, text=True)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def back(i, item, fix, commit, fix_title, now):
+    """Record <i> came back after the fix that shipped in <fix>: the item opens with that fix, is queued, and kind back
+    is recorded with the item's title. Not on <fix> or later (or no version known): "not back", nothing changed."""
+    kept = errorstore.load()
+    e = errorstore.newest(kept, i)
+    if e is None:
+        sys.exit(f"errorwatch.py --back: no record {i} was taken")
+    if not cameback.holds(e.get("version"), fix):
+        on = f"on {e['version']}" if e.get("version") else "on a version nothing tells"
+        sys.exit(f"not back: record {i} happened {on}, not on {fix} or later; record it already or known")
+    with open(item) as f:
+        text = cameback.opened(f.read(), cameback.opening(fix_title, fix, commit))
+    with open(item, "w") as f:
+        f.write(text)
+    code, said = queue_add(f"error-{i}", item)
+    if code:
+        sys.exit(f"errorwatch.py --back: not queued: {said}")
+    title = " ".join(queuefile.title(queuefile.block_of(text.strip())).split())[:300]   # as --outcome keeps it
+    errorstore.decide(kept, i, "back", title, now, fix=" ".join(fix_title.split()), fixedIn=fix, commit=commit)
+    errorstore.save(kept)
+    print(said)
 
 
 def settle(ids, now):
@@ -180,6 +221,8 @@ def main(argv, now=None):
             print(json.dumps(take(now)))
         elif cmd == "--outcome" and len(args) >= 3:
             outcome(args[0], args[1], " ".join(args[2:]), now)
+        elif cmd == "--back" and len(args) >= 5:
+            back(args[0], args[1], args[2], args[3], " ".join(args[4:]), now)
         elif cmd == "--settle":
             print(settle(args, now))
         elif cmd == "--ack":

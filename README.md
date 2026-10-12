@@ -6,7 +6,7 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
-  rebase-resolve, changelog-merge, live, health, errorwatch and errorstore), `ship.py` (build sessions run it by its
+  rebase-resolve, changelog-merge, live, health, errorwatch, errorstore and cameback), `ship.py` (build sessions run it by its
   path, so it is executable in git, as is every script with a #! line: `test_bypath.py`; it refuses release notes
   with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
   and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
@@ -111,9 +111,10 @@ Layout:
   Watch on each In flight card (a card of its own: its runner's Claude session, what it runs on, the last 12 steps, read
   only; live.py keeps each session's steps in <answer>.live; wide, under the two top columns across the full width,
   both open side by side; narrow, under its In flight card), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
-  line, "3 handled today · 1 in progress"; open, newest first, each "HH:MM  severity  message" and under it what the
+  line, "3 handled today · 1 in progress", first "1 came back this week" when an error came back after its fix shipped
+  in the last 7 days; open, newest first, each "HH:MM  severity  message" and under it what the
   triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
-  "… · fixed in v1.88.1 · done"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
+  "… · fixed in v1.88.1 · done", in red "→ came back after v1.156.3: <title> · queued"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`, `hooks/terminal.ts`) the bars are block
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
@@ -126,7 +127,7 @@ Layout:
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py
   at most once a minute). `/progress` says the same read in named sections, one line per thing, with no Claude turn
   (`specs/progress-format.txt`: the time; what was released today, the last three in columns; Running now, a row each
-  for Build, Tests, Tools and Bugs; Needs your answer, the groom's asks and every parked item, each its question; Usage
+  for Build, Tests, Tools and Bugs, and Errors when an error came back after its fix shipped this week; Needs your answer, the groom's asks and every parked item, each its question; Usage
   in one line; a section with nothing in it left out; a line at most 100 columns). Only where the board runs; it remembers the time of the look,
   `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as progress.py took them (with `--all` or `--since`,
   Released counts from then). Only in
@@ -269,6 +270,12 @@ failing again, open, at most a batch per 10 min). A batch gets one short `triage
 so Pause, a network drop and the cost line work as for the others): a PR Watch defect becomes an S · bug item
 (`queue-add.py --force`, unless the Bugs list or inbox/bugs has it: "already"), a network drop or a known passing thing
 queues nothing, and each outcome goes to `errorwatch.py --outcome` (`state/errors.json`, `runner/errorstore.py`).
+An error whose fix shipped already is "back" (the maintainer, 2026-10-12: "not fixing the same thing over and over
+again"): the triage finds the fix in CHANGELOG.md's release notes, by title and cause, and `errorwatch.py --back`
+checks that the error happened on that version or later (`runner/cameback.py`: the record's version, else the one
+PR Watch's actions.log says was installed then), opens the item with "Came back after <fix's title> (vX.Y.Z), commit
+<sha>", queues it and records kind back; an error from before the fix stays "already" or "known". /progress says
+them in one line under Running now, "Errors  1 came back this week, after v1.156.3: <title>".
 After READY the records are acknowledged in PR Watch (`errorwatch.py --settle`, through `errors-ack`; one with no
 outcome comes again); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
 board's Errors card shows each record, what the triage decided and, for a bug, where it is (queued, building,

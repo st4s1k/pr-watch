@@ -226,15 +226,19 @@ export type Release = { tag: string; time?: string; when: string; titles: string
 export type StuckRow = { key: string; tone: Tone; what: string; since: string; minutes: number | null }
 
 // One of PR Watch's error records the runner's errors loop took (runner/errorstore.py), what its triage decided
-// (kind: bug, already, network, known, other, or gone: closed in PR Watch first; for bug and already, text is the
-// item's title) and where it is now: being looked at, again in the next batch, done, or for a bug queued, building,
-// shipping, pushed, fixed in vX.Y.Z or parked. `done`: finished, × may clear it
-export type ErrorOutcome = { kind: string; text: string; title?: string | null; at: string }
+// (kind: bug, already, back, network, known, other, or gone: closed in PR Watch first; for bug, already and back, text
+// is the item's title; back: it came back after a fix shipped, the fix's title, version and commit) and where it is
+// now: being looked at, again in the next batch, done, or for a bug or a back queued, building, shipping, pushed, fixed
+// in vX.Y.Z or parked. `done`: finished, × may clear it
+export type ErrorOutcome = {
+  kind: string; text: string; title?: string | null; at: string; fix?: string | null; fixedIn?: string | null; commit?: string | null
+}
 export type ErrorRow = {
   id: string; time: string; severity: string; source: string; message: string; link?: string | null
   outcome: ErrorOutcome | null; status: string; done: boolean
 }
-export type ErrorCounts = { handled_today: number; in_progress: number; done: number }
+// came_back: how many came back after their fix shipped, decided in the last 7 days
+export type ErrorCounts = { handled_today: number; in_progress: number; done: number; came_back: number }
 
 // The tools' own queue (work.md) and the item in flight there (state/tools-flight.json, which whoever builds writes
 // with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12

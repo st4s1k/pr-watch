@@ -8,7 +8,7 @@ import { itemsIn } from '../hooks/reader/parked.ts'
 import { read } from '../hooks/reader/progress.ts'
 import { LINE } from '../hooks/reader/text.ts'
 import { text } from '../hooks/reader/words.ts'
-import { JOB_OFF, JOB_RUNNING, STOPPED } from './fixtures.ts'
+import { BACK_ROW, JOB_OFF, JOB_RUNNING, STOPPED } from './fixtures.ts'
 import { fakeIo, STATE } from './world.ts'
 
 const TODAY = 'today'
@@ -61,6 +61,19 @@ test('the sections in their order, as the accepted look has them', () => {
     'Usage',
     '  96 % of the week · calendar 33 % · 63 points ahead · gate off',
   ])
+})
+
+test('an error that came back after its fix shipped is one line under Running now, none when none did', async () => {
+  const counts = (n: number) => ({ handled_today: 1, in_progress: 1, done: 0, came_back: n })
+  const one = text({ ...SPEC, errors: [BACK_ROW], errors_counts: counts(1) }, TODAY)
+  expect(one[one.indexOf('          11 in its list, 9 more in the inbox') + 1])
+    .toBe('  Errors  1 came back this week, after v1.156.3: Background reviews still run git log')
+  const store = [{ id: 'e5', taken: '2026-10-07T09:00:00', outcome: { ...BACK_ROW.outcome, at: '2026-10-07T09:01:00' } }]
+  const io = fakeIo({ files: { [STATE + '/errors.json']: JSON.stringify(store) }, now: new Date(2026, 9, 7, 10, 0) })
+  expect((await read(io, { json: false, peek: true })).data.errors_counts?.came_back).toBe(1)   // /progress reads it too
+  const two = text({ ...SPEC, errors: [BACK_ROW], errors_counts: counts(2) }, TODAY)
+  expect(two).toContain('  Errors  2 came back this week, the last after v1.156.3: Background reviews still run git log')
+  expect(text({ ...SPEC, errors: [BACK_ROW], errors_counts: counts(0) }, TODAY).some((l) => l.startsWith('  Errors'))).toBe(false)
 })
 
 test('a section with nothing in it is left out', () => {

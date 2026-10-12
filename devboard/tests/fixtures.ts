@@ -239,4 +239,12 @@ export const ERROR_ROWS: ErrorRow[] = [
   { id: 'e1', time: '19:30', severity: 'critical', source: 'watcher', message: 'The watcher did not reload', link: null, status: 'fixed in v1.88.1',
     done: true, outcome: { kind: 'bug', text: 'A failed watcher reload is critical.', title: 'A failed watcher reload is critical.', at: AT } },
 ]
-export const WITH_ERRORS: BoardData = { ...SHIPPING, errors: ERROR_ROWS, errors_counts: { handled_today: 3, in_progress: 2, done: 2 } }
+export const WITH_ERRORS: BoardData = { ...SHIPPING, errors: ERROR_ROWS,
+  errors_counts: { handled_today: 3, in_progress: 2, done: 2, came_back: 0 } }
+// One that came back after its fix shipped in v1.156.3, the item it queued again waiting in the Bugs list
+export const BACK_ROW: ErrorRow = { id: 'e5', time: '21:50', severity: 'error', source: 'background reviews',
+  message: 'Background review of x #3: a step was refused: git log', link: null, status: 'queued', done: false,
+  outcome: { kind: 'back', text: 'Background reviews still run git log.', title: 'Background reviews still run git log.', at: AT,
+    fix: 'Background reviews may run git log', fixedIn: 'v1.156.3', commit: 'abcdef1234' } }
+export const WITH_BACK: BoardData = { ...SHIPPING, errors: [BACK_ROW, ...ERROR_ROWS],
+  errors_counts: { handled_today: 4, in_progress: 3, done: 2, came_back: 1 } }

@@ -9,10 +9,12 @@ import { asRecord, readJson, str, type Io } from './io.ts'
 import { plain } from './text.ts'
 
 type Entry = Record<string, unknown>
+const QUEUED = ['bug', 'back']                       // the kinds that queued an item, followed in queue.log
+const WEEK_MS = 7 * 24 * 3600 * 1000                 // "came back this week": the last 7 days
 const key = (title: unknown) => plain(str(title).trim()).trim()
 const outcomeOf = (e: Entry) => (e.outcome && typeof e.outcome === 'object' ? (e.outcome as Record<string, unknown>) : null)
 
-// Each bug a triage queued, where it is: queued, building, shipping, pushed, fixed in vX.Y.Z or parked; only the bug
+// Each item a triage queued (a bug, or one that came back), where it is: queued, building, shipping, pushed, fixed in vX.Y.Z or parked; only the bug
 // runner's lines after the record was taken count
 function follow(entries: Entry[], log: string[]) {
   const want = new Map<string, number>()
@@ -21,7 +23,7 @@ function follow(entries: Entry[], log: string[]) {
     const taken = iso(e.taken)
     if (!taken) continue
     taken.setSeconds(0, 0)
-    if (o.kind === 'bug' && str(o.title)) {
+    if (QUEUED.includes(str(o.kind)) && str(o.title)) {
       const k = key(o.title)
       want.set(k, Math.min(taken.getTime(), want.get(k) ?? taken.getTime()))
     }
@@ -82,7 +84,7 @@ function follow(entries: Entry[], log: string[]) {
 function status(e: Entry, followed: Map<string, string>): [string, boolean] {
   const o = outcomeOf(e)
   if (!o) return [e.untaken ? 'again in the next batch' : 'being looked at', false]
-  if (o.kind !== 'bug') return ['done', true]
+  if (!QUEUED.includes(str(o.kind))) return ['done', true]
   const s = followed.get(key(o.title)) ?? 'queued'
   return [s, s.startsWith('fixed') || s === 'parked']
 }
@@ -110,7 +112,10 @@ export async function errors(io: Io, path: string, log: string[]): Promise<[Erro
     severity: str(e.severity), source: str(e.source), message: str(e.message), link: (e.link as string | null | undefined) ?? null,
     outcome: outcomeOf(e) as ErrorOutcome | null, status: s, done }))
   const today = ymd(io.now)
-  const counts = { handled_today: rows.filter((r) => str(asRecord(outcomeOf(r.e)).at).startsWith(today)).length,
-    in_progress: rows.filter((r) => !r.done).length, done: rows.filter((r) => r.done).length }
+  const decidedAt = (e: Entry) => str(asRecord(outcomeOf(e)).at)
+  const week = (e: Entry) => io.now.getTime() - (iso(decidedAt(e))?.getTime() ?? 0) < WEEK_MS
+  const counts = { handled_today: rows.filter((r) => decidedAt(r.e).startsWith(today)).length,
+    in_progress: rows.filter((r) => !r.done).length, done: rows.filter((r) => r.done).length,
+    came_back: rows.filter((r) => outcomeOf(r.e)?.kind === 'back' && week(r.e)).length }
   return [shown, counts]
 }

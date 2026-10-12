@@ -4,9 +4,10 @@ acked in devboard and the status of their processing, and I want to be able to p
 processed"). errorwatch.py writes it, under its lock; the dev board reads it (devboard/hooks/reader/errors.ts, the
 same follow() and status() in TypeScript: a change here goes there too).
 
-Each entry: the record as taken (id, severity, source, message, detail, link, failingSince), when (taken), when it
-was given back (untaken: the triage did not finish), and what the triage decided (outcome: {kind, text, title, at};
-null until then). A record that fails again is a new entry.
+Each entry: the record as taken (id, severity, source, message, detail, link, failingSince, and the PR Watch version
+it happened on: runner/cameback.py), when (taken), when it was given back (untaken: the triage did not finish), and
+what the triage decided (outcome: {kind, text, title, at}, for "back" also the fix that did not hold: {fix, fixedIn,
+commit}; null until then). A record that fails again is a new entry.
 """
 import datetime
 import json
@@ -16,7 +17,8 @@ import re
 import paths
 
 STORE = paths.ERRORS
-KINDS = ("bug", "already", "network", "known", "other")   # the triage's; "gone": PR Watch closed it before the triage
+KINDS = ("bug", "already", "back", "network", "known", "other")   # the triage's; "gone": PR Watch closed it first
+QUEUED = ("bug", "back")                                   # the kinds that queued an item, followed in queue.log
 KEEP = 200                                                 # entries kept, the newest
 
 
@@ -47,7 +49,7 @@ def remember(entries, records, now):
         if e is None:
             e = {"id": r["id"]}
             entries.append(e)
-        e.update({k: r.get(k) for k in ("severity", "source", "message", "detail", "link")},
+        e.update({k: r.get(k) for k in ("severity", "source", "message", "detail", "link", "version")},
                  failingSince=since(r), taken=at, untaken=None, outcome=None)
 
 
@@ -55,13 +57,13 @@ def newest(entries, i):
     return next((e for e in reversed(entries) if e["id"] == i), None)
 
 
-def decide(entries, i, kind, text, now):
-    """The triage's word on record <i>: False when no entry has that id."""
+def decide(entries, i, kind, text, now, **more):
+    """The triage's word on record <i> (<more>: a "back"'s fix): False when no entry has that id."""
     e = newest(entries, i)
     if e is None:
         return False
-    e["outcome"] = {"kind": kind, "text": text, "title": text if kind in ("bug", "already") else None,
-                    "at": now.isoformat(timespec="seconds")}
+    e["outcome"] = {"kind": kind, "text": text, "title": text if kind in QUEUED + ("already",) else None,
+                    "at": now.isoformat(timespec="seconds"), **more}
     e["untaken"] = None
     return True
 
@@ -102,8 +104,9 @@ def key(title):
 
 
 def follow(entries, log):
-    """{title: status} for each bug a triage queued, in one pass over queue.log: queued, building, shipping, pushed
-    (in the next release), fixed in vX.Y.Z or parked; only the bug runner's lines after the record was taken count."""
+    """{title: status} for each item a triage queued (a bug, or one that came back), in one pass over queue.log:
+    queued, building, shipping, pushed (in the next release), fixed in vX.Y.Z or parked; only the bug runner's lines
+    after the record was taken count."""
     want = {}
     for e in entries:
         o = e.get("outcome") or {}
@@ -111,7 +114,7 @@ def follow(entries, log):
             taken = datetime.datetime.fromisoformat(e.get("taken") or "").replace(second=0, microsecond=0)
         except ValueError:
             continue
-        if o.get("kind") == "bug" and o.get("title"):
+        if o.get("kind") in QUEUED and o.get("title"):
             want[key(o["title"])] = min(taken, want.get(key(o["title"]), taken))
     state = {t: "queued" for t in want}
     if not want:
@@ -163,7 +166,7 @@ def status(e, followed):
     o = e.get("outcome")
     if not o:
         return ("again in the next batch" if e.get("untaken") else "being looked at"), False
-    if o["kind"] != "bug":
+    if o["kind"] not in QUEUED:
         return "done", True
     s = followed.get(key(o.get("title")), "queued")
     return s, s.startswith("fixed") or s == "parked"

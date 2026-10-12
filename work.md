@@ -10,30 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Every list on the board is drawn by one list parent: the same title line, rows dropdown, ▲ ▼ and border.** *(M · polish)*
-   The maintainer, 2026-10-12, on the Dev tools card's Queue ("all ▾", no ▲ ▼) over its new Done ("[ ▲ ] [ ▼ ]", no
-   dropdown): "why different style lists", "should inherit same parent". Today three components draw lists, each its
-   own way: QueueList (devboard/hooks/components/QueueList.tsx: ListCard, a head with the title's hit layer, counts,
-   the rows dropdown of lists.ts's CHOICES and ▲ ▼ only when rows are hidden) for Queue, Bugs and the tools' Queue;
-   Released.tsx and ToolsDone.tsx (37e634f copied Released) on BoardCard and Eyebrow, with a fixed number of rows and
-   no dropdown. Expected: one list component (ui/List.tsx or QueueList made general) owns the card, the title line
-   (title, its counts or extra words, the rows dropdown, ▲ ▼ only when rows are hidden, the click that selects it),
-   the paging and the empty line; each list gives only its items, its row drawing and its words: queue items with their
-   number, title and kind; Released with its version, time, cost and titles (two lines an item); Done with its time,
-   title and commit. Released and Done get the rows dropdown (their pick kept like the queues'); Released's first pick
-   is its own: as many as fill the side column (fit.ts), until one is picked. ListKey's lists all go through it; no
-   list draws its own head.
-   Tests: each of the five lists has the same head parts (dropdown, ▲ ▼ only when hidden, selected border); a pick on
-   Released and on Done is kept and shows that many; Released fills the side column before a pick; each list's rows as
-   today.
-   Confirmed: the maintainer, 2026-10-12: "yes" (to: one list parent for all five lists, Released and Done get the
-   dropdown, Released fills its column until a pick).
-   Then: "the parent component should display arrows conditionally when there are more items in the list than
-   shown": the ▲ ▼ are the parent's, drawn only when the list holds more than it shows, never by a list itself.
-
-
-
-
 ## Waiting for the maintainer
 
 - **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by
@@ -708,3 +684,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   before the day ends. Other terminals keep today's card. usage.py's hourly series now also gives the week's start, so
   the board shows the Week view until its next read after the runners' restart. The board reloads by itself. Not checked
   here, since it needs a real window: that the open dropdown list shows over the chart in Ghostty.
+- **Every list on the board is drawn by one list parent: the same title line, rows dropdown, ▲ ▼ and border.** *(M ·
+  polish)* 777a3cd: Queue, Bugs, the tools' Queue, Released and the tools' Done are now all drawn by one list card: the
+  same title line with its words, the same rows dropdown (4, 6, 8, 10, all), ▲ ▼ only when the list holds more than it
+  shows, and the same blue border once selected. Released and Done get the dropdown, and their pick is kept across
+  reloads like the queues'. Before a pick, Released still fills the side column, and its dropdown says how many rows
+  that is ("16 ▾"); after a pick it shows that many. Released has no way back to filling once picked, as the item asked.
+  Live at the board's next reload, which happens by itself; nothing waits for the runners' restart.

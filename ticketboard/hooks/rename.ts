@@ -42,7 +42,7 @@ export function registerRename(on: On) {
   // The prompt's own answer sets the name at once, as /rename would after the turn; the pick that follows names it no more
   on('classic.UserPromptSubmit', async ($, e, next) => {
     const r = await next(e)
-    const name = board.away ? '' : typedName(e.prompt, board.data)     // away: the session keeps its own name
+    const name = typedName(e.prompt, board.data)
     if (!name || name === board.named || r.sessionTitle || (e.source && e.source !== 'user')) return r
     board.named = name
     if (board.nameDue === name) board.nameDue = ''
@@ -53,7 +53,7 @@ export function registerRename(on: On) {
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     $.clock.every(TICK_MS, async () => {
       const d = board.data
-      if (d && d.me && d.repo && !board.away && !board.nameDue && oldNames(d).includes(d.me.name)) {
+      if (d && d.me && d.repo && !board.nameDue && oldNames(d).includes(d.me.name)) {
         const name = sessionName(d.me.name, d)
         if (board.named !== name) board.nameDue = board.named = name                     // still the old name
       }

@@ -89,7 +89,7 @@ async function spinFrame($: EngineInterface) {
 
 // The pick: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a resume; names the session
 async function keepPick($: EngineInterface) {
-  const name = board.data && board.data.ok && !board.away ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
+  const name = board.data && board.data.ok ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
   if (name && name !== board.named) board.nameDue = board.named = name
   if (!sessionOf()) return
   try {
@@ -191,7 +191,7 @@ export const register: Register = (on) => {
     const found = await probe(facts, e.cwd, board.tickets).catch(() => null)
     if (!found || !found.service) return next(e)
     board.service = found.service
-    board.away = found.away                  // the architecture repo, say: /ticketboard KEY shows a story, nothing more
+    board.away = found.away                  // the architecture repo, say: /ticketboard KEY shows a story and names the session
     board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
     board.known = Boolean(found.key)

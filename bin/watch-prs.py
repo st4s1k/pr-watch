@@ -145,7 +145,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -154,6 +154,8 @@ import cardread  # noqa: E402
 import checkpass  # noqa: E402
 import commentfooter  # noqa: E402
 import fullreview  # noqa: E402
+import locksleft  # noqa: E402
+from locksleft import LOCK_LEFT_HINT, LOCK_OFF, PASSES, lock_group  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
 import passapproval  # noqa: E402
@@ -567,7 +569,6 @@ def release_pass(config, repo, number, session):
 
 # ---------- a review pass's bookkeeping, one call at each end: start-pass and end-pass ----------
 # Each action of a pass is a model turn (tokens and time); about 20 of one pass's were pr-watch's own steps.
-LOCK_OFF = "Lock off: this review no longer holds the merge."
 PR_FIELDS = "number,title,body,state,isDraft,author,headRefOid,headRefName,baseRefName,additions,deletions,changedFiles,url"
 
 
@@ -656,7 +657,7 @@ def start_pass(config, repo, number, session, whole=False):
                             "-f", f"commit_id={head}", "-f", "body=reviewing: starting.", "--jq", "{id: .id}",
                             timeout=60)["id"]
     except Exception as failure:                          # nothing may leave the claim behind
-        left = withdraw_lock(repo, number, head) if "posting" in locals() else ""
+        left = withdraw_lock(config, repo, number, pr) if "posting" in locals() else ""
         release(config, repo, number, session)
         print(f"not started: {prwatch.one_line(failure)}; claim released{left}")
         return 1
@@ -737,9 +738,11 @@ def comment_verdict(repo, number, head, level):
     return "Reviewed: nothing outstanding, ready for approval.", True
 
 
-def withdraw_lock(repo, number, head):
-    """After a lock POST whose answer was lost: a lock of ours that landed anyway comes off (it would hold the merge
-    with no pass behind it). Returns a note for the output."""
+def withdraw_lock(config, repo, number, pr):
+    """After a lock POST whose answer was lost: a lock of ours that landed anyway at the head of `pr` comes off (it
+    would hold the merge with no pass behind it), and our approval it dropped goes back. Returns a note for the
+    output."""
+    head = pr["headRefOid"]
     try:
         landed = [review for review in cardread.reviews_of(repo, number) if review["user"]["login"] == repo["me"]
                   and review["state"] == "CHANGES_REQUESTED" and (review.get("body") or "") == "reviewing: starting."
@@ -750,7 +753,11 @@ def withdraw_lock(repo, number, head):
         return f"; a lock may have landed on the PR: {prwatch.one_line(failure, 160)}"
     if failures:
         return f"; a lock that landed is still on the PR: {prwatch.one_line(failures[0], 160)}"
-    return "; the lock that landed was taken off" if landed else ""
+    if not landed:
+        return ""
+    back = passapproval.after_lock_off(config, repo, number, landed[-1]["id"], PASSES,
+                                       lock_group(repo, number, "approval"), pr)
+    return "; the lock that landed was taken off" + (f"; {back}" if back else "")
 
 
 def full_head(saved, given, current):
@@ -817,107 +824,6 @@ def read_mergeable(repo, number, pr):
     except Exception:
         return pr
     return dict(pr, mergeable=again.get("mergeable"))
-
-
-PASSES = "review passes"                              # in the Errors panel
-RETRY_AFTER = timedelta(minutes=2)                     # a lock left on: its one more try, once a blip is likely over
-LOCK_LEFT_HINT = ("It may block the merge. A check from 2 min on tries once more to take it off (in Manual: Check "
-                  "now); if it stays, dismiss that review on the PR (the link), as {me}.")
-
-
-def locks_left_path(config):
-    """<state_dir>/locks-left.json: {"<repo>#<pr>": {"review": the lock's id or None, "at": when}}, the locks an
-    end-pass could not take off, each tried once more at a check of its repo RETRY_AFTER later."""
-    return os.path.join(config["state_dir"], "locks-left.json")
-
-
-def lock_group(repo, number, step):
-    """One record per PR and step of end-pass (error_key drops numbers: two PRs' locks would be one record)."""
-    return f"end-pass:{repo['name']}#{int(number)}:{step}"
-
-
-def lock_left(config, repo, number, review=None, keep=False, only=None):
-    """Keeps (keep) or forgets a lock end-pass left on a PR. Forgets it only when its id is `only`: a later pass's
-    clean end must not forget an older lock still on (one whose id was never read: retry_locks looks for it).
-    Returns True when it forgot one."""
-    path = locks_left_path(config)
-    with locked(path):
-        left = load(path)
-        key = f"{repo['name']}#{int(number)}"
-        if keep:
-            left[key] = {"review": review, "at": prwatch.clock().strftime(prwatch.STAMP)}
-        elif not only or not isinstance(left.get(key), dict) or left[key].get("review") != only:
-            return False
-        else:
-            del left[key]
-        save(path, left)
-        return not keep
-
-
-def retry_locks(config, repo):
-    """The one more try of each lock end-pass left on this repo's PRs, RETRY_AFTER after it: taken off the list
-    first (once only; a try that cannot reach GitHub is not one), then dismissed if it still holds the merge of an
-    open PR. A lock whose id end-pass never read
-    waits while a pass of this Mac holds the PR (the lock on it is that pass's). Prints nothing (the check's output
-    is its events); says what it did in actions.log and the Errors panel. Never raises."""
-    path, now, due = locks_left_path(config), prwatch.clock(), {}
-    try:
-        with locked(path):
-            left = load(path)
-            size = len(left)
-            for key, entry in list(left.items()):
-                name, _, number = key.rpartition("#")
-                if name != repo["name"]:
-                    continue
-                if not (isinstance(entry, dict) and number.isdigit()):
-                    del left[key]                         # not one of ours: dropped, never a broken check
-                    continue
-                try:
-                    waited = now - prwatch.parse_stamp(entry.get("at"))
-                except Exception:
-                    waited = RETRY_AFTER
-                if waited < RETRY_AFTER or not entry.get("review") and \
-                        prwatch.live_claims(config).get((repo["name"], int(number))):
-                    continue
-                due[int(number)] = entry.get("review")
-                del left[key]
-            if len(left) != size:
-                save(path, left)
-    except Exception:
-        return
-    for number, review in due.items():
-        what, group = f"{repo['name']} PR {number}", lock_group(repo, number, "lock")
-        try:
-            problem = prwatch.login_problem(repo["host"], repo["me"], "dismissed")
-            if problem:
-                raise RuntimeError(problem)
-            state = (prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state",
-                                timeout=60) or {}).get("state")
-            if state != "OPEN":
-                locks = []                                # merged or closed: it blocks nothing
-            elif review:
-                found = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews/{review}",
-                                   timeout=60) or {}
-                locks = [found] if found.get("state") == "CHANGES_REQUESTED" else []
-            else:
-                locks = [found for found in cardread.reviews_of(repo, number) if found["user"]["login"] == repo["me"]
-                         and found["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(found)]
-            failures = prwatch.dismiss_reviews(repo, number, locks, LOCK_OFF)
-            if failures:
-                raise RuntimeError(failures[0])
-        except Exception as failure:
-            if prwatch.out_of_reach(failure):            # the Mac is offline: not a try (the network's record says it)
-                lock_left(config, repo, number, review, keep=True)
-                continue
-            prwatch.report(PASSES, "critical", f"{what}: reviewing lock still on after one more try: "
-                           f"{prwatch.one_line(failure, 160)}",
-                           fix_hint=f"It blocks the merge: dismiss that review on the PR (the link), as {repo['me']}.",
-                           link=prwatch.pr_url(repo, number), state_dir=config["state_dir"], group=group)
-            prwatch.log_action(config["state_dir"], f"{what}: the lock end-pass left is still on after one more try")
-            continue
-        prwatch.recovered(PASSES, "", state_dir=config["state_dir"], group=group)
-        prwatch.log_action(config["state_dir"], f"{what}: the lock end-pass left was taken off at a later check"
-                           if locks else f"{what}: the lock end-pass left holds nothing any more")
 
 
 def end_pass(config, repo, number, session, head, verdict="none", note=None, do_mark=True, conflicts=None):
@@ -1084,7 +990,8 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             released = True                               # its claim runs out by itself: not another session's
             print(f"not released: {prwatch.one_line(failure)}")
         try:
-            report_end(config, repo, number, problems, left, taken, pr.get("state") in ("MERGED", "CLOSED"))
+            report_end(config, repo, number, problems, left, taken, pr.get("state") in ("MERGED", "CLOSED"),
+                       verdict != "request")
         except Exception as failure:
             print(f"not recorded in the Errors panel: {prwatch.one_line(failure)}")
     if not released:
@@ -1092,9 +999,10 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     return 1 if problems else 0
 
 
-def report_end(config, repo, number, problems, left, taken, closed):
+def report_end(config, repo, number, problems, left, taken, closed, back):
     """end-pass's failed steps in the Errors panel, one record per PR and step; the lock left on an open PR kept
-    for one more try (retry_locks). A lock this end took off (or found off) closes its record from before."""
+    for one more try (bin/locksleft.py), back: with the approval it dropped put back then (the findings did not
+    stand). A lock this end took off (or found off) closes its record from before."""
     what, link, state_dir = f"{repo['name']} PR {number}", prwatch.pr_url(repo, number), config["state_dir"]
     for text, step, hint, severity in problems:
         if step == "lock" and closed:
@@ -1103,8 +1011,8 @@ def report_end(config, repo, number, problems, left, taken, closed):
             prwatch.report(PASSES, severity, f"{what}: {text}", fix_hint=hint, link=link, state_dir=state_dir,
                            group=lock_group(repo, number, step))
     if left and not closed:
-        lock_left(config, repo, number, left["review"], keep=True)
-    elif lock_left(config, repo, number, only=taken):
+        locksleft.keep(config, repo, number, left["review"], back)
+    elif locksleft.forget(config, repo, number, taken):
         prwatch.recovered(PASSES, "", state_dir=state_dir, group=lock_group(repo, number, "lock"))
 
 
@@ -1195,7 +1103,7 @@ def main():
             sys.exit("usage: watch-prs.py check [<repo> [<pr>]]")
         for repo in [prwatch.find_repo(config, sys.argv[2])] if len(sys.argv) == 3 else \
                 config["repos"] if len(sys.argv) == 2 else []:
-            retry_locks(config, repo)                     # a lock an end-pass left: one more try
+            locksleft.retry(config, repo)                 # a lock an end-pass left: one more try
         if len(sys.argv) > 2:
             lines, count, mine, listed, theirs, reviewed = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
                                                                         sys.argv[3] if len(sys.argv) > 3 else None)

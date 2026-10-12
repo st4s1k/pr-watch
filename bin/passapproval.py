@@ -1,5 +1,5 @@
 """A pass's approval on GitHub, for bin/watch-prs.py end-pass: whether one may go up, posting it, and putting back
-the approval of ours that the pass's own lock took out of the count.
+the approval of ours that the pass's own lock took out of the count, also where a lock comes off outside end-pass.
 
 Why: Errors record 974fdf82e2be (2026-10-12): a Comments-only pass dropped the approval that stood at its head. Its
 lock came after the approval, so dismissing the lock left no approval that counted, and only --verdict approve
@@ -77,3 +77,28 @@ def put_back(repo, number, pr, head, lock):
     except Exception as failure:
         raise NotPutBack(f"approval not put back: {prwatch.one_line(failure, 160)}", BACK_HINT) from failure
     return f"your approval at {head[:7]} put back: dismissing the lock had dropped it"
+
+
+def after_lock_off(config, repo, number, lock, source, group, pr=None):
+    """put_back for a lock taken off outside end-pass: Stop review or a session that died (bin/stoppedlock.py), the
+    one more try of a lock end-pass left (bin/locksleft.py) and a lock that landed after a lost answer (start-pass in
+    bin/watch-prs.py). At the PR's head now: `pr` (its state and headRefOid) is read here unless given. A failure is
+    one record in the Errors panel with its hint, under `source` and `group`. Returns what it did or why not, or ""
+    when nothing was dropped.
+
+    Why: the review of the build that made end-pass put it back (2026-10-12): a Stop took the lock off as well, and
+    the PR asked for a review again."""
+    if not lock:
+        return ""
+    if pr is None:
+        try:
+            pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
+                            "state,headRefOid", timeout=60) or {}
+        except Exception:
+            pr = {}                                   # put_back says the PR was not read
+    try:
+        return put_back(repo, number, pr, pr.get("headRefOid") or "", lock)
+    except NotPutBack as failure:
+        prwatch.report(source, "error", f"{repo['name']} PR {number}: {failure}", fix_hint=failure.hint,
+                       link=prwatch.pr_url(repo, number), state_dir=config["state_dir"], group=group)
+        return str(failure)

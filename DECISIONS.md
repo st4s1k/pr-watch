@@ -1891,9 +1891,11 @@ shipped is in `CHANGELOG.md`.
   given before its lock, counts again once end-pass takes the lock off: GitHub counts only a reviewer's latest
   approval, change request or dismissal. This holds for Comments only, for no verdict, and while the branch must be
   updated first. A pass whose findings stand (`--verdict request`) puts nothing back. An approval of an older commit
-  stays gone.
+  stays gone. Every other place that takes a pass's lock off puts it back the same way: Stop review, a session that
+  died, the one more try of a lock end-pass left (not after `--verdict request`), and a lock that landed after a
+  lost answer.
   Why: Errors record 974fdf82e2be (2026-10-12): a Comments-only pass dropped the approval that stood at its head,
-  and the person had to approve again.
+  and the person had to approve again. Then the review of that fix (2026-10-12): a Stop dropped it the same way.
 - **A finding about the PR's description or title alone never holds the approval.** On others' PRs it is said in the
   triage note (its first line "One ask on the description.") and the review record, never as a thread; with nothing
   else open the pass ends as with nothing outstanding: an approval with Approve by itself on, else "ready for

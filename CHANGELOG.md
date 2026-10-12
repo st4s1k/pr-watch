@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A stopped review no longer drops your earlier approval
+- **Fixed** Your approval at the PR's head counts again after you stop a review. Before, Stop took the review's
+  lock off, and the PR asked for a review again.
+- **Fixed** The same holds for a review session that died or ran out of time.
+- **Fixed** It also holds when a later check takes off a lock that the review's end could not. A review whose
+  findings stand still puts nothing back.
+- **Fixed** It also holds when a review could not start but its lock still landed on the PR.
+- **Changed** When your approval cannot go back, the Errors panel says so and asks you to approve the PR again.
+
 ## v1.160.6 · 2026-10-12
 
 ### The README fits on one screen; its table of tasks is a How do I… page

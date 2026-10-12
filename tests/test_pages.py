@@ -1983,7 +1983,7 @@ class Pages(unittest.TestCase):
                          "update_check_interval 0: no look by itself")
         self.assertEqual(page.js("[$('runBtn').disabled, $('runBtn').className]"), [False, "primary"], "Check now works in Manual")
         setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        said = setup.js("step = 2; render(); [document.querySelector('#interval .tpick').selectedOptions[0].textContent, buildConfig().check_interval]")
+        said = setup.js("step = 2; render(); [document.querySelector('#interval .tpick').textContent, buildConfig().check_interval]")
         self.assertEqual(said, ["Manual", 0], "opened in Manual: Save and reinstall keeps it")
         said = setup.js("step = 4; render(); document.getElementById('step').textContent")
         self.assertIn("manual checks", said)
@@ -2997,7 +2997,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(dim), [True, True, True])
         self.assertEqual(page.js("presetFromConfig(cfgLoaded).hours"), {"from": "", "to": ""},
                          "a preset made from it carries no hours, so applying it leaves theirs")
-        self.assertEqual(page.js("[...$('f_after_hours_interval_p').options].filter(o => !o.hidden).map(o => o.value)"),
+        self.assertEqual(page.js("dropdown.choices($('f_after_hours_interval_p')).map(c => c.value)"),
                          ["0", "60", "300", "900", "1800", "3600"], "the same values as the check interval")
         page.click("#f_working_hours_on")
         self.assertEqual(page.js(dim), [False, False, False])
@@ -3151,7 +3151,7 @@ class Pages(unittest.TestCase):
             return tuple(config[key] for key in keys)
         page.click("#gearBtn")
         page.wait(f"cfgLoaded && !!{field}")
-        self.assertEqual(page.js(f"[{field}.dataset.value, {field}.querySelector('.tpick').selectedOptions[0].textContent, {field}.querySelector('.tnum').value]"),
+        self.assertEqual(page.js(f"[{field}.dataset.value, {field}.querySelector('.tpick').textContent, {field}.querySelector('.tnum').value]"),
                          ["", "6 h", ""], "the value in force: its preset chosen")
         self.assertFalse(page.js("!!document.getElementById('f_approval_skip_checks')"), "the review waits for no check")
         page.click("#f_auto_update")
@@ -3175,7 +3175,7 @@ class Pages(unittest.TestCase):
         setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options shows them the same way
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[document.getElementById('title').placeholder, document.querySelector('#interval .tpick').selectedOptions[0].textContent]"),
+        self.assertEqual(setup.js("[document.getElementById('title').placeholder, document.querySelector('#interval .tpick').textContent]"),
                          ["PR watch", "1 min"])
         setup.js("step = 4; render()")
         self.assertIn("checks PRs every 1 min", setup.js("document.querySelector('.summary').textContent"))
@@ -3191,8 +3191,8 @@ class Pages(unittest.TestCase):
         box.edit_config(lambda c: c.update(check_interval=90, update_check_interval=7200))
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
-        shown = ("(id => (f => [f.querySelector('.tpick').selectedOptions[0].textContent, f.querySelector('.tnum').value,"
-                 " f.querySelector('.tunit').selectedOptions[0].textContent])(document.getElementById(id)))")
+        shown = ("(id => (f => [f.querySelector('.tpick').textContent, f.querySelector('.tnum').value,"
+                 " f.querySelector('.tunit').textContent])(document.getElementById(id)))")
         opened = "cfgDrawn && !!document.getElementById('f_check_interval')"
         closed = "!document.getElementById('settings').classList.contains('open')"
 
@@ -3206,11 +3206,12 @@ class Pages(unittest.TestCase):
                          [["Other", "1.5", "min"], ["Other", "2", "h"]], "no preset: Other; each in the unit that makes it whole")
         self.assertEqual(page.js("document.querySelectorAll('#cfgForm .timefield [role=radio], #cfgForm .timefield .presets').length"), 0, "no pill row")
         self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "opened as saved: no change")
-        presets = "(id => [...document.getElementById(id).options].filter(o => !o.hidden).map(o => o.textContent + '=' + o.value))"
+        presets = "(id => dropdown.choices(document.getElementById(id)).map(c => c.label + '=' + c.value))"
         self.assertEqual(page.js(f"{presets}('f_update_check_interval_p')"),
-                         ["Off=0", "5 min=300", "30 min=1800", "1 h=3600", "6 h=21600", "1 day=86400"])
+                         ["Off=0", "5 min=300", "30 min=1800", "1 h=3600", "6 h=21600", "1 day=86400", "Other=other"],
+                         "Other in its list while it is in force")
         self.assertEqual(page.js(f"{presets}('f_check_interval_p')"),
-                         ["Manual=0", "1 min=60", "5 min=300", "15 min=900", "30 min=1800", "1 h=3600"])
+                         ["Manual=0", "1 min=60", "5 min=300", "15 min=900", "30 min=1800", "1 h=3600", "Other=other"])
         for check, update in ((60, 0), (300, 300), (900, 1800), (1800, 3600), (3600, 21600), (60, 86400)):
             self.choose(page, "f_check_interval", check)
             self.choose(page, "f_update_check_interval", update)
@@ -3225,7 +3226,7 @@ class Pages(unittest.TestCase):
                              [{0: "Manual", 60: "1 min", 300: "5 min", 900: "15 min", 1800: "30 min", 3600: "1 h"}[check],
                               {0: "Off", 300: "5 min", 1800: "30 min", 3600: "1 h", 21600: "6 h", 86400: "1 day"}[update]])
         self.assertEqual(page.js("document.getElementById('f_update_check_interval_u').value"), "60", "a preset: back to min")
-        page.js("document.getElementById('f_update_check_interval_u').value = '3600'")   # a unit, then a number: 2 h
+        self.pick_box(page, "f_update_check_interval_u", "3600")   # a unit, then a number: 2 h
         self.type_in(page, "f_update_check_interval_n", "2")
         self.type_in(page, "f_check_interval_n", "5")         # 5 min: the 5 min preset is chosen, the number stays
         self.assertEqual(page.js(f"{shown}('f_check_interval')"), ["5 min", "5", "min"])
@@ -3237,12 +3238,12 @@ class Pages(unittest.TestCase):
         setup = self.page(f"{base}/setup?t={token}", box=box,
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[document.querySelector('#step .form label').textContent, document.querySelector('#interval .tpick').selectedOptions[0].textContent]"),
+        self.assertEqual(setup.js("[document.querySelector('#step .form label').textContent, document.querySelector('#interval .tpick').textContent]"),
                          ["Check PRs every", "15 min"], "first in Options, named for what it checks")
         self.type_in(setup, "interval_n", "0.25")         # 15 s: the rule says so as you type
         self.assertEqual(setup.js("[document.getElementById('intervalErr').textContent, buildConfig().check_interval]"),
                          ["at least 30 seconds, or Manual", 15])
-        setup.js("document.getElementById('interval_u').value = '3600'")
+        self.pick_box(setup, "interval_u", "3600")
         self.type_in(setup, "interval_n", "1.5")
         self.assertEqual(setup.js("[document.getElementById('intervalErr').hidden, buildConfig().check_interval]"), [True, 5400])
         self.type_in(setup, "interval_n", "90e")
@@ -3286,10 +3287,16 @@ class Pages(unittest.TestCase):
 
     @staticmethod
     def choose(page, field, seconds):
-        """A time field's dropdown: a preset chosen, as a person picks it."""
-        page.js(f"(p => {{ if (p.closest('[hidden]')) throw new Error('chose in a hidden field'); p.value = '{seconds}';"
-                f" p.dispatchEvent(new Event('input', {{bubbles: true}})); p.dispatchEvent(new Event('change', {{bubbles: true}})); }})"
-                f"(document.getElementById('{field}_p')); 0")
+        """A time field's presets: one picked in its list, as a person picks it."""
+        Pages.pick_box(page, f"{field}_p", seconds)
+
+    @staticmethod
+    def pick_box(page, box, value):
+        """A box of ours (ui/dropdown/): a press opens its list, a press on the row with that value picks it."""
+        page.js(f"(p => {{ if (p.closest('[hidden]')) throw new Error('chose in a hidden field'); p.click();"
+                f" const at = dropdown.choices(p).findIndex(c => c.value === '{value}');"
+                f" if (at < 0) throw new Error('no such choice: {value}'); document.getElementById('ddList-' + at).click(); }})"
+                f"(document.getElementById('{box}')); 0")
 
     @staticmethod
     def section(page, field):
@@ -4137,15 +4144,8 @@ class Pages(unittest.TestCase):
                          0, "no list of the system's is left in Rules")
         who = "document.querySelector('#ruleRows .ruleline [data-q=who]')"
         level = "document.querySelector('#ruleRows .ruleline [data-q=review_level]')"
-        shown = "[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"
-        lit = "(l => l ? l.textContent : null)(document.querySelector('#ddList [role=option].at'))"
-        opened = "!!document.getElementById('ddList')"
-        rect = "(el => (r => [r.left, r.top, r.right, r.bottom, r.width].map(Math.round))(el.getBoundingClientRect()))"
+        shown, lit, opened, rect, laid = self.DD_SHOWN, self.DD_LIT, self.DD_OPENED, self.DD_RECT, self.DD_LAID
         settings = "document.getElementById('settings').classList.contains('open')"
-        # a name laid out in the list's own font, in it and unseen: how wide the list must be to show it whole
-        laid = ("(text => { const s = document.createElement('span'), list = document.getElementById('ddList');"
-                " s.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'; s.textContent = text;"
-                " list.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })")
 
         page.js(f"(el => {{ el.focus(); el.select(); }})({who}); 0")
         self.assertFalse(page.js(opened), "the focus alone opens nothing")
@@ -5621,14 +5621,14 @@ class Pages(unittest.TestCase):
                           " You can still change every repo after."])
         self.assertTrue(page.js("document.getElementById('teamBox').compareDocumentPosition(document.getElementById('picker'))"
                                 " & Node.DOCUMENT_POSITION_FOLLOWING"), "the box comes before the repo list")
-        page.js("const h = document.getElementById('host'); h.value = 'ghe.example.com'; h.dispatchEvent(new Event('change'));"
-                " const me = document.getElementById('me'); me.value = 'octo-ghe'; me.dispatchEvent(new Event('input'))")
+        self.pick_box(page, "host", "ghe.example.com")
+        page.js("const me = document.getElementById('me'); me.value = 'octo-ghe'; me.dispatchEvent(new Event('input'))")
         page.wait("!!document.querySelector('[data-pick=\"corp/one\"]')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#teamPick option')].map(o => o.textContent)"),
+        self.assertEqual(page.js("dropdown.choices(document.getElementById('teamPick')).map(c => c.label)"),
                          ["Rockets: acme/api, acme/web, acme/jobs · on github.com", "Moons: acme/tools · on github.com"])
         page.click("#next")                               # no repo yet
         self.assertEqual(page.wait(toast.format("'Use'")), "Use your team, or choose at least one repo")
-        page.js("{ const t = document.getElementById('teamPick'); t.value = '1'; t.dispatchEvent(new Event('change')) }")
+        self.pick_box(page, "teamPick", "1")
         page.js("{ const b = document.getElementById('teamUse'); b.click(); b.click() }")   # Moons, pressed twice: used once
         self.assertEqual(page.wait(line), "Moons applied: 1 repo ticked, GitHub host github.com.Undo")   # its host becomes yours
         self.assertEqual(page.js("teamUsed.length"), 1)
@@ -5645,7 +5645,7 @@ class Pages(unittest.TestCase):
         page.wait("!!document.querySelector('[data-pick=\"acme/api\"]') && answers.repos.length === 1")
         page.js("document.getElementById('addName').value = 'acme/mine'"); page.click("#addBtn")   # a tick of your own
         page.js("answers.jiraTeam = 'ACME-Mine'")          # a Jira team already set stays
-        page.js("{ const t = document.getElementById('teamPick'); t.value = '0'; t.dispatchEvent(new Event('change')) }")
+        self.pick_box(page, "teamPick", "0")
         page.click("#teamUse")
         self.assertEqual(page.wait(f"{line} && {line}.startsWith('Rockets') && {line}"),
                          "Rockets applied on top of Moons: 3 repos ticked, working hours 09:00–17:00, checks PRs every 5 min.Undo")
@@ -5673,7 +5673,7 @@ class Pages(unittest.TestCase):
         page.js("document.getElementById('addName').value = 'acme/jobs'"); page.click("#addBtn")
         self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕", "acme/apiRockets✕", "acme/webRockets✕", "acme/jobs✕"])
         page.js("step = at(stepOptions); render()")
-        self.assertEqual(page.js("[document.getElementById('interval').dataset.value, document.querySelector('#interval .tpick').selectedOptions[0].textContent, document.getElementById('hoursFrom').value]"), ["300", "5 min", "09:00"])
+        self.assertEqual(page.js("[document.getElementById('interval').dataset.value, document.querySelector('#interval .tpick').textContent, document.getElementById('hoursFrom').value]"), ["300", "5 min", "09:00"])
         page.js("step = at(stepInstall); render()")
         self.assertEqual(page.js("document.querySelector('#step h2').textContent"), "5 · Install")
         self.assertIn("acme/tools, acme/mine, acme/api, acme/web, acme/jobs", page.js("document.querySelector('.summary').textContent"))
@@ -5878,7 +5878,7 @@ class Pages(unittest.TestCase):
         setup = self.page(f"{base}/setup?t={token}", box=box,
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = at(stepRepos); render()")
-        self.assertEqual(setup.js("[...document.querySelectorAll('#teamPick option')].map(o => o.textContent.split(':')[0])"),
+        self.assertEqual(setup.js("dropdown.choices(document.getElementById('teamPick')).map(c => c.label.split(':')[0])"),
                          ["Suns", "Rockets", "Moons"])
         with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
             self.assertEqual(source.read(), built_in, "the built-in file never changes")
@@ -6220,6 +6220,31 @@ class Pages(unittest.TestCase):
     ROWS = ("[...document.querySelectorAll('#errList > .eitem')].map(e => [e.querySelector('.pill').textContent,"
             " e.querySelector('.tag').textContent, e.querySelector('.emsg').textContent])")
 
+    # our list (ui/dropdown/) while open: its rows' words, the lit row's, whether it is open; a box's edges and width;
+    # a text laid out in the list's own font, in it and unseen: how wide the list must be to show it whole
+    DD_SHOWN = "[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"
+    DD_LIT = "(l => l ? l.textContent : null)(document.querySelector('#ddList [role=option].at'))"
+    DD_OPENED = "!!document.getElementById('ddList')"
+    DD_RECT = "(el => (r => [r.left, r.top, r.right, r.bottom, r.width].map(Math.round))(el.getBoundingClientRect()))"
+    DD_LAID = ("(text => { const s = document.createElement('span'), list = document.getElementById('ddList');"
+               " s.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'; s.textContent = text;"
+               " list.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })")
+
+    def opens(self, page, name):
+        """A click on a box of ours: our list at the box, every choice in it, the one in force lit, its widest choice
+        whole; the box keeps the focus. Its choices' words."""
+        page.js(f"$('{name}').click(); 0")
+        labels = page.js(f"dropdown.choices($('{name}')).map(c => c.label)")
+        self.assertEqual(page.js(self.DD_SHOWN), labels, name)
+        self.assertEqual(page.js(self.DD_LIT), page.js(f"dropdown.chosen($('{name}')).label"), f"{name}: the one in force lit")
+        listed, at = page.js(f"[{self.DD_RECT}($('ddList')), {self.DD_RECT}($('{name}'))]")
+        widest = max(page.js(f"{self.DD_LAID}({json.dumps(label)})") for label in labels)
+        self.assertGreaterEqual(listed[4] + 1, widest + 16, f"{name}: its widest choice shows whole")
+        self.assertTrue(listed[1] >= at[3] or listed[3] <= at[1], f"{name}: under its box, or over it")
+        self.assertEqual(page.js(f"[$('{name}').getAttribute('role'), $('{name}').getAttribute('aria-expanded'),"
+                                 f" document.activeElement === $('{name}')]"), ["combobox", "true", True], name)
+        return labels
+
     def test_the_pages_lists_are_ours_as_wide_as_their_widest_choice(self):
         """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
         have more control and don't rely on macos", then "one dropdown of our own replaces all 11". The Errors sheet's,
@@ -6228,35 +6253,16 @@ class Pages(unittest.TestCase):
         choice; ↓ and Enter pick, the box shows the pick and the page follows; typing narrows the list; Esc closes the
         list, not the sheet."""
         page, box = self.errors_page("#errors", ready="errorsOpen() && document.querySelectorAll('#errList .eitem').length > 0")
-        shown = "[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"
-        lit = "(l => l ? l.textContent : null)(document.querySelector('#ddList [role=option].at'))"
-        opened = "!!document.getElementById('ddList')"
-        rect = "(el => (r => [r.left, r.top, r.right, r.bottom, r.width].map(Math.round))(el.getBoundingClientRect()))"
-        laid = ("(text => { const s = document.createElement('span'), list = document.getElementById('ddList');"
-                " s.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'; s.textContent = text;"
-                " list.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })")
+        shown, lit, opened = self.DD_SHOWN, self.DD_LIT, self.DD_OPENED
 
-        def opens(name):                                    # a click: our list at the box, every choice, the widest whole
-            page.js(f"$('{name}').click(); 0")
-            labels = page.js(f"dropdown.choices($('{name}')).map(c => c.label)")
-            self.assertEqual(page.js(shown), labels, name)
-            self.assertEqual(page.js(lit), page.js(f"dropdown.chosen($('{name}')).label"), f"{name}: the one in force lit")
-            listed, at = page.js(f"[{rect}($('ddList')), {rect}($('{name}'))]")
-            widest = max(page.js(f"{laid}({json.dumps(label)})") for label in labels)
-            self.assertGreaterEqual(listed[4] + 1, widest + 16, f"{name}: its widest choice shows whole")
-            self.assertTrue(listed[1] >= at[3] or listed[3] <= at[1], f"{name}: under its box, or over it")
-            self.assertEqual(page.js(f"[$('{name}').getAttribute('role'), $('{name}').getAttribute('aria-expanded'),"
-                                     f" document.activeElement === $('{name}')]"), ["combobox", "true", True], name)
-            return labels
-
-        self.assertEqual(opens("errSeverity"), ["All", "Critical", "Error", "Warning", "Info"])
+        self.assertEqual(self.opens(page, "errSeverity"), ["All", "Critical", "Error", "Warning", "Info"])
         page.key("ArrowDown", 40)
         page.key("Enter", 13)
         self.assertEqual(page.js(f"[$('errSeverity').value, $('errSeverity').textContent, {opened}]"), ["critical", "Critical", False],
                          "↓ Enter pick; the box shows the pick")
         self.assertEqual(page.js(self.ROWS), [["Critical", "watcher", "web block failed: gh is logged in as other-user, not octo-reviewer"]],
                          "the sheet follows")
-        self.assertEqual(opens("errSource"), ["All", "reference repos", "updates", "watcher"])
+        self.assertEqual(self.opens(page, "errSource"), ["All", "reference repos", "updates", "watcher"])
         page.key("Escape", 27)
         self.assertEqual(page.js(f"[{opened}, errorsOpen(), $('errSource').value]"), [False, True, ""],
                          "Esc closes the list, not the sheet, and picks nothing")
@@ -6271,7 +6277,7 @@ class Pages(unittest.TestCase):
                           ("actKind", "activity"), ("actRepo", "activity")):
             page.js(f"logSheet.open('{tab}'); 0")
             page.wait(f"logSheet.tab() === '{tab}' && ('{tab}' !== 'activity' || !!activityTab.data())")
-            self.assertEqual(opens(name)[0], "All", name)
+            self.assertEqual(self.opens(page, name)[0], "All", name)
             page.key("Escape", 27)
             self.assertEqual(page.js(f"[{opened}, logSheet.shown()]"), [False, True], f"{name}: Esc closes the list, not the Logs")
         page.js("logSheet.close(); 0")
@@ -6279,7 +6285,7 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!$('f_review_level') && !!$('f_auto_review_models_full_model')")
         for name in ("f_review_level", "f_auto_review_models_full_model", "f_auto_review_models_full_effort"):
             self.section(page, name)
-            labels = opens(name)
+            labels = self.opens(page, name)
             page.key("Escape", 27)
             self.assertTrue(page.js("$('settings').classList.contains('open')"), f"{name}: Esc closes the list, not Settings")
         page.key("ArrowDown", 40)                            # the keyboard opens it too; the pick goes into the form
@@ -6289,9 +6295,76 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("$('f_auto_review_models_full_effort').textContent"),
                          labels[[c["value"] for c in page.js("dropdown.choices($('f_auto_review_models_full_effort'))")].index(picked)])
         self.assertEqual(page.js("getKey(readForm(), 'auto_review.models.full.effort')"), picked)
-        self.assertEqual(page.js("document.querySelectorAll('select:not(.tpick):not(.tunit), datalist, [list]').length"), 0,
-                         "none of the system's lists but the time fields', which move last")
+        self.assertEqual(page.js("document.querySelectorAll('select, datalist, [list]').length"), 0, "none of the system's lists")
         self.assertEqual(page.errors(), [])
+
+    def test_the_time_fields_and_the_setup_pages_lists_are_ours(self):
+        """The item's last part (the maintainer, 2026-10-09: "one dropdown of our own replaces all 11"): a time field's
+        presets and its unit, and the setup page's GitHub host and team are boxes of ours (ui/dropdown/), the setup page
+        loading the component. A click opens our list, the one in force lit, as wide as its widest choice; Other is in a
+        time field's list only while it is in force; the keys pick and the seconds follow; Esc closes the list, not Settings or the setup; no list of
+        the system's is left on either page."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.presets()
+        box.hosts(lambda hosts: hosts.update({"ghe.example.com": dict(hosts["github.com"], login="octo-ghe", extra_repos=[])}))
+        box.edit_config(lambda c: c.update(check_interval=90))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        lit, opened = self.DD_LIT, self.DD_OPENED
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!$('f_check_interval')")
+        self.section(page, "f_check_interval")
+        self.assertEqual([self.opens(page, "f_check_interval_p"), page.js(lit)],
+                         [["Manual", "1 min", "5 min", "15 min", "30 min", "1 h", "Other"], "Other"], "90 s: Other, in force and lit")
+        page.key("ArrowUp", 38)
+        page.key("Enter", 13)
+        self.assertEqual(page.js(f"[{opened}, $('f_check_interval').dataset.value, $('f_check_interval_p').textContent,"
+                                 " $('f_check_interval_n').value, $('cfgSave').hidden]"), [False, "3600", "1 h", "", False],
+                         "↑ Enter pick a preset: its seconds, the number emptied, a change to save")
+        self.assertEqual([self.opens(page, "f_check_interval_p"), page.js(lit)], [["Manual", "1 min", "5 min", "15 min", "30 min", "1 h"], "1 h"],
+                         "a preset in force: no Other")
+        page.key("Escape", 27)
+        self.assertEqual(page.js(f"[{opened}, $('settings').classList.contains('open')]"), [False, True], "Esc closes the list, not Settings")
+        self.assertEqual([self.opens(page, "f_check_interval_u"), page.js(lit)], [["min", "h"], "min"])
+        page.key("ArrowDown", 40)
+        page.key("Enter", 13)
+        self.assertEqual(page.js("[$('f_check_interval').dataset.value, $('f_check_interval_u').textContent]"), ["3600", "h"],
+                         "a unit with no number: the preset stays")
+        self.type_in(page, "f_check_interval_n", "2")
+        self.assertEqual(page.js("[$('f_check_interval').dataset.value, $('f_check_interval_p').textContent, getKey(readForm(), 'check_interval')]"),
+                         ["7200", "Other", 7200], "then a number: 2 h, no preset")
+        self.assertEqual(page.js("document.querySelectorAll('select, datalist, [list]').length"), 0)
+
+        setup = self.page(f"{base}/setup?t={token}", box=box,
+                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
+        setup.js("step = at(stepRepos); render()")
+        self.assertEqual(setup.js("[getComputedStyle($('host')).paddingRight, getComputedStyle($('host'), '::after').content,"
+                                  " Math.round($('host').getBoundingClientRect().width) === Math.round($('me').getBoundingClientRect().width)]"),
+                         ["26px", '""', True], "the setup page loads the component: its chevron, as wide as the login field")
+        hosts = self.opens(setup, "host")
+        self.assertEqual([hosts[-1], sorted(hosts[:-1]), setup.js(lit)], ["Other…", ["ghe.example.com", "github.com"], "github.com"],
+                         "the hosts gh knows, then Other…; the one in force lit")
+        setup.key("Escape", 27)
+        self.assertEqual(setup.js(f"[{opened}, left, !!$('host')]"), [False, False, True], "Esc closes the list, not the setup")
+        self.pick_box(setup, "host", "ghe.example.com")
+        self.assertEqual(setup.wait("answers.host === 'ghe.example.com' && [$('host').textContent, $('host').value]"),
+                         ["ghe.example.com", "ghe.example.com"], "a pick sets the host; the page draws it again")
+        setup.js("window.prompt = () => 'git.example.org'; 0")
+        self.pick_box(setup, "host", "__other")
+        self.assertEqual(setup.wait("answers.host === 'git.example.org' && $('host').textContent"), "git.example.org", "Other…: a host of your own")
+        self.assertEqual([row.split(":")[0] for row in self.opens(setup, "teamPick")] + [setup.js(lit).split(":")[0]], ["Rockets", "Moons", "Rockets"])
+        setup.key("ArrowDown", 40)
+        setup.key("Enter", 13)
+        self.assertEqual(setup.js("[window.teamChoice, $('teamPick').textContent.split(':')[0]]"), [1, "Moons"])
+        setup.js("step = at(stepOptions); render()")
+        self.opens(setup, "interval_p")
+        self.assertEqual(setup.js(lit), "Other", "90 s")
+        setup.key("ArrowUp", 38)
+        setup.key("Enter", 13)
+        self.assertEqual(setup.js("[buildConfig().check_interval, $('interval_p').textContent]"), [3600, "1 h"])
+        self.assertEqual(setup.js("document.querySelectorAll('select, datalist, [list]').length"), 0)
+        self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_the_errors_panel_lists_filters_acknowledges_and_copies(self):
         page, box = self.errors_page()

@@ -6,6 +6,7 @@
 <title>Set up {{TITLE}}</title>
 <style>
 /*{{TOKENS_CSS}}*/
+@layer base {                                            /* the page's own CSS: a component's (SETUP_UI_CSS) wins over it */
 /*{{COMMON_CSS}}*/
 .wrap { max-width: 860px; }
 .stepper { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0; padding: 4px; background: var(--panel);
@@ -34,14 +35,13 @@
 .form { display: grid; grid-template-columns: 170px 1fr; gap: 10px 14px; align-items: center; margin: 6px 0 4px; }
 @media (max-width: 620px) { .form { grid-template-columns: 1fr; } }
 .form > label { font-weight: 600; }
-.form .help { grid-column: 2; color: var(--muted); font-size: 12.5px; margin-top: -6px; }
-.form .err { grid-column: 2; margin-top: -6px; }
+.form .help, .form .err { grid-column: 2; margin-top: -6px; } .form .help { color: var(--muted); font-size: 12.5px; }
 .form.bad .tnum { border-color: var(--red); }
 @media (max-width: 620px) { .form .help, .form .err { grid-column: 1; } }
-input[type=text], input[type=number], input[type=password], input[type=search], select {
+input[type=text], input[type=number], input[type=password], input[type=search] {
   width: 100%; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
-.err { color: var(--red); font-size: 12.5px; font-weight: 600; }
-.ok { color: var(--green); font-size: 12.5px; font-weight: 600; }
+button.ddbox { --dd-py: 7px; --dd-px: 10px; --dd-r: 9px; } .form > .ddbox { width: 100%; }   /* a list of ours (ui/dropdown/), as the fields */
+.err, .ok { font-size: 12.5px; font-weight: 600; } .err { color: var(--red); } .ok { color: var(--green); }
 .picker { border: 1px solid var(--line); border-radius: 12px; max-height: 340px; overflow-y: auto; margin-top: 8px; }
 .owner { padding: 8px 12px 2px; font-weight: 700; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
   position: sticky; top: 0; background: var(--panel); }
@@ -83,7 +83,7 @@ input[type=text], input[type=number], input[type=password], input[type=search], 
 .teambox > b { display: block; }
 .teambox .hint { display: block; color: var(--muted); font-size: 12.5px; margin: 2px 0 8px; }
 .teambox .err { margin: 0 0 8px; }
-.teampick { display: flex; gap: 8px; } .teampick select { flex: 1; min-width: 0; } .teampick button { flex: none; }
+.teampick { display: flex; gap: 8px; } .teampick button { flex: none; } .teampick .ddbox { flex: 1; min-width: 0; }
 .teambox .warnbox { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-bottom: 0; }
 .teambox .warnbox .linkbtn { flex: none; color: inherit; text-decoration: underline; }
 .teamtag { background: var(--blue-bg); color: var(--blue); cursor: help; }
@@ -93,8 +93,10 @@ details.raw pre { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; w
   background: var(--grey-bg); border-radius: 10px; padding: 10px 12px; margin: 4px 0 0; max-height: 260px; overflow-y: auto; }
 .coffee-line { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .coffee-line svg { width: 15px; height: 15px; color: var(--amber); flex: none; }
+}
+/*{{SETUP_UI_CSS}}*/
 </style>
-<script>/*{{COMMON_JS}}*/</script>
+<script>/*{{COMMON_JS}}*/</script><script>/*{{SETUP_UI_JS}}*/</script>
 </head>
 <body>
 <div class="wrap" id="page">
@@ -381,7 +383,7 @@ function stepRepos() {
       + (flow && flow.code && !flow.done ? loginBox(flow) : "");
   $("step").innerHTML = `<h2>2 · You and your repos</h2><p class="lead">${TEAMS.presets.length ? "Start from your team, or pick the repos whose PRs you review." : "Pick the repos whose PRs you review."}</p>
     <div class="form">
-      <label for="host">GitHub host</label><select id="host">${hosts.map(h => `<option ${h === a.host ? "selected" : ""}>${esc(h)}</option>`).join("")}<option value="__other">Other…</option></select>
+      <label for="host">GitHub host</label>${dropdown.box(dropdown.pairs([...hosts.map(h => [h, h]), ["__other", "Other…"]]), a.host, 'id="host"')}
       <label for="me">Your login</label><input id="me" type="text" value="${esc(a.me)}" autocomplete="off">
       <div class="help">${whoNote || "The account gh is logged in as on this host."}</div>
     </div>
@@ -395,10 +397,9 @@ function stepRepos() {
       const kind = st === undefined ? "" : st === null ? "green" : "red";
       return `<span class="pill ${kind}" title="${esc(st || (st === null ? "readable" : "checking…"))}">${st === null ? ICON.check : st ? ICON.cross : ICON.dot}${esc(r.repo + (r.host && r.host !== a.host ? " · " + r.host : ""))}${teamTag(r.repo)}<button data-drop="${esc(r.repo)}" aria-label="Remove ${esc(r.repo)}">✕</button></span>`;
     }).join("")}</div>`;
-  $("host").onchange = async e => {
-    let h = e.target.value;
-    if (h === "__other") { h = prompt("GitHub host (e.g. github.example.com)") || a.host; }
-    a.host = h.trim(); owners = {}; loadRepos(); render();
+  $("host").onchange = e => {                           // Other…: a host of your own
+    a.host = (e.target.value === "__other" ? prompt("GitHub host (e.g. github.example.com)") || a.host : e.target.value).trim();
+    owners = {}; loadRepos(); render();
   };
   $("me").oninput = e => { a.me = e.target.value.trim(); };
   $("me").onchange = () => render();
@@ -450,12 +451,11 @@ async function loadRepos() {
 function teamBox() {                                    // no presets: no box; a wrong presets file: it says why
   if (!TEAMS.presets.length && !TEAMS.error) return "";
   const a = answers, last = teamUsed[teamUsed.length - 1], choice = window.teamChoice || 0;
-  const options = TEAMS.presets.map((p, i) => `<option value="${i}" ${i === choice ? "selected" : ""}>${esc(p.title)}: `
-    + `${esc(p.repos.map(r => r.repo).join(", "))}${p.host.toLowerCase() === a.host.toLowerCase() ? "" : ` · on ${esc(p.host)}`}</option>`).join("");
+  const teams = TEAMS.presets.map((p, i) => [String(i), `${p.title}: ${p.repos.map(r => r.repo).join(", ")}${p.host.toLowerCase() === a.host.toLowerCase() ? "" : ` · on ${p.host}`}`]);
   return `<div class="teambox" id="teamBox"><b>Your team (optional)</b>
     ${TEAMS.presets.length ? '<span class="hint">Ticks your team\'s repos below with their switches, and fills its hours and interval. You can still change every repo after.</span>' : ""}
     ${TEAMS.error ? `<p class="err" id="teamsError">Team presets not shown: ${esc(TEAMS.error)}</p>` : ""}
-    ${TEAMS.presets.length ? `<div class="teampick"><select id="teamPick" aria-label="Your team">${options}</select><button id="teamUse">Use it</button></div>` : ""}
+    ${TEAMS.presets.length ? `<div class="teampick">${dropdown.box(dropdown.pairs(teams), String(choice), 'id="teamPick" aria-label="Your team"')}<button id="teamUse">Use it</button></div>` : ""}
     ${last ? `<div class="warnbox good" id="teamDone"><span>${esc(last.line)}</span><button class="linkbtn" id="teamUndo">Undo</button></div>` : ""}
   </div>`;
 }
@@ -520,8 +520,8 @@ function sw(id, on, label, hint, detail) {             // detail: what it needs,
 function stepOptions() {
   const a = answers;
   $("step").innerHTML = `<h2>${at(stepOptions) + 1} · Options</h2><p class="lead">You can change all of these later in ⚙ Settings.</p>
-    <div class="form"><label for="interval_n">Check PRs every</label>${timeField({id: "interval", kind: "check", value: a.interval, fallback: S.defaults.check_interval,
-      label: "Check PRs every", escape: esc, described: "intervalErr"})}
+    <div class="form"><label for="interval_n">Check PRs every</label>${timeField.markup({id: "interval", kind: "check", value: a.interval, fallback: S.defaults.check_interval,
+      label: "Check PRs every", described: "intervalErr"})}
       <div class="err" id="intervalErr" hidden></div>
       <div class="help">How often the watcher looks at your PRs on GitHub: new events, your turn. Manual: only when you press Check now on the dashboard.</div></div>
     <div class="form"><label for="title">Name</label><input id="title" type="text" placeholder="${esc(S.defaults.title)}" value="${esc(a.title)}">
@@ -544,7 +544,7 @@ function stepOptions() {
   $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = skillsFor(a.autoReview); };
   $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
   $("oApprove").onchange = e => a.autoApprove = e.target.checked;
-  $("interval").oninput = () => { a.interval = timeSeconds($("interval")); intervalRule(); };
+  $("interval").oninput = () => { a.interval = timeField.seconds($("interval")); intervalRule(); };
   intervalRule();
   $("maxLines").oninput = e => a.maxLines = e.target.value;
   $("maxPerDay").oninput = e => a.maxPerDay = e.target.value;

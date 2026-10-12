@@ -1655,7 +1655,7 @@ function toastNotices() {                               // one announced since: 
 }
 
 // ---------- keyboard: an open dialog or Settings keeps the focus inside, and gives it back on close ----------
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 function topLayer() {                                  // Team presets… opens over Settings
   return tourShown() ? $("tour") : $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
     : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel")
@@ -2622,9 +2622,9 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       const listed = (cfgRules[key] || {}).choices || [], named = (listed.find(([v]) => v === fallback) || [])[1], choices = [["", named ? `Default (${named})` : "Default"], ...listed];
       if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);   // a hand-written one: shown, and red
       input = dropdown.box(dropdown.pairs(choices), value, `id="${id}" data-key="${key}" ${told}`);   // ui/dropdown/
-    } else if (kind === "time") {                       // presets, or a number in min / h (common.js); the value in seconds
-      input = timeField({id, key, kind: {check_interval: "check", after_hours_interval: "after", "auto_review.max_wait": "wait", merged_keep: "merged"}[key] || "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
-        label, escape: esc, described: `e_${id}`});
+    } else if (kind === "time") {                       // presets, or a number in min / h (ui/timefield/); the value in seconds
+      input = timeField.markup({id, key, kind: {check_interval: "check", after_hours_interval: "after", "auto_review.max_wait": "wait", merged_keep: "merged"}[key] || "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
+        label, described: `e_${id}`});
     } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
     else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
     const refs = key === "reference_repos" ? '<div class="refs" id="refState" aria-live="polite"></div>' : "";
@@ -2895,7 +2895,7 @@ function cfgEdited() {
 function broken(el) {                                   // the rule the field's value breaks, or ""
   const rule = cfgRules[el.dataset.key];
   if (!rule) return "";
-  const given = el.classList.contains("timefield") ? String(timeSeconds(el)) : el.validity.badInput ? "?" : el.value.trim();
+  const given = el.classList.contains("timefield") ? String(timeField.seconds(el)) : el.validity.badInput ? "?" : el.value.trim();
   const text = given || String(getKey(cfgDefaults, el.dataset.key) ?? "");
   if (!text) return rule.required ? rule.rule : "";      // empty: its default, which is checked instead
   if (rule.match) return new RegExp(rule.match).test(text) ? "" : rule.rule;
@@ -3098,8 +3098,8 @@ function drawPresetEditor(p, errors) {                  // Settings' fields and 
     + presetField("jira_team", "Jira team", text("jira_team", p.jira_team), 'The team\'s value in the Jira "Team" field. Applying fills yours only when yours is empty. Optional.', errors)
     + presetField("hours", "Working hours", `<div class="hourpair">${text("hours", hours.from, "from", "Working hours from (24 h)")}<span aria-hidden="true">–</span>`
       + `${text("hours_to", hours.to, "to", "Working hours to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying turns your working hours on with these; empty: yours stay as they are.", errors)
-    + presetField("check_interval", "Check PRs every", timeField({id: "p_check_interval", kind: "check", value: p.check_interval ?? "", fallback: null,
-        label: "Check PRs every", escape: esc}), "How often the watcher looks at the PRs: Manual, or at least 30 seconds. Applying sets yours to it; none chosen: yours stays.", errors, "p_check_interval_n")
+    + presetField("check_interval", "Check PRs every", timeField.markup({id: "p_check_interval", kind: "check", value: p.check_interval ?? "", fallback: null,
+        label: "Check PRs every"}), "How often the watcher looks at the PRs: Manual, or at least 30 seconds. Applying sets yours to it; none chosen: yours stays.", errors, "p_check_interval_n")
     + `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo with its switches, and under it why the repo is the team's (optional). Host empty = the preset's host.</div>
       ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
     <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>auto review</span><span></span></div>
@@ -3115,7 +3115,7 @@ function drawPresetEditor(p, errors) {                  // Settings' fields and 
 function readPreset() {                                 // the editor as the server takes it (preset_from_form tidies it)
   const value = id => $(id).value.trim();
   return {title: value("p_title"), host: value("p_host"), jira_team: value("p_jira_team"),
-    hours: {from: value("p_hours"), to: value("p_hours_to")}, check_interval: String(timeSeconds($("p_check_interval"))),
+    hours: {from: value("p_hours"), to: value("p_hours_to")}, check_interval: String(timeField.seconds($("p_check_interval"))),
     repos: [...$("preRows").querySelectorAll(".repo-row")].map(row => {
       const get = k => row.querySelector(`[data-r="${k}"]`);
       return {repo: get("repo").value.trim(), name: get("name").value.trim(), host: get("host").value.trim(),
@@ -3347,7 +3347,7 @@ function readForm() {
     const key = el.dataset.key;
     let value;
     if (el.type === "checkbox") value = el.checked;
-    else if (el.classList.contains("timefield")) value = timeSeconds(el) === "" ? null : timeSeconds(el);   // seconds; "?" breaks its rule
+    else if (el.classList.contains("timefield")) value = timeField.seconds(el) === "" ? null : timeField.seconds(el);   // seconds; "?" breaks its rule
     else if (el.type === "number")                      // "90e" reads as empty: "?", which breaks its rule
       value = el.validity.badInput ? "?" : el.value.trim() === "" ? null : Number(el.value);
     else if (el.tagName === "TEXTAREA") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);   // a list, one per line

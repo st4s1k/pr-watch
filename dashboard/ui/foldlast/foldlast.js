@@ -6,7 +6,7 @@
 // band) stays, for when it shows again. escape(e): the page's Escape when nothing else closes, nor took it (a tip's
 // Escape: e.defaultPrevented); true when a card folded.
 const foldLast = (() => {
-  const FIELD = "input, textarea, select, [contenteditable]:not([contenteditable=false])";
+  const FIELD = "input, textarea, [contenteditable]:not([contenteditable=false])";
   let order = [];                                       // [{key, fold}], the last opened last
 
   const folded = key => { order = order.filter(o => o.key !== key); };

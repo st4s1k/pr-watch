@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The time fields and the setup page open PR Watch's own list
+- **Changed** Every time field, such as "Check PRs every", now opens PR Watch's own list for its presets and its
+  unit. It no longer opens the system's list.
+- **Changed** A time field's list shows "Other" only while you use a number that no preset has.
+- **Changed** The setup page's "GitHub host" and "Your team" open the same list. Up, Down and Enter pick, and Esc
+  closes the list but not the setup.
+- **Changed** No list on the dashboard or the setup page is the system's any more. The menu bar's own menu stays
+  as it is.
+
 ## v1.164.1 · 2026-10-12
 
 ### Fixed a failing test of a card's age in weeks

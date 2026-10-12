@@ -8,10 +8,11 @@ Usage:
                                               (Review now: it answers at once).
                                               Without: every configured repo, lines prefixed with its name.
     watch-prs.py waiting                      the list a session reads: "PRs waiting for a review pass ...:" and
-                                              then `check` over every repo; nothing when none waits. A repo that
-                                              fails is left out. Outside automatic review's working hours the
-                                              first line says the list is for reference only. session-start.sh
-                                              prints it, and so does watch-events.sh when a session takes the watch.
+                                              then `check` over every repo, side by side, in the config's order;
+                                              nothing when none waits. A repo that fails is left out. Outside
+                                              automatic review's working hours the first line says the list is for
+                                              reference only. session-start.sh prints it, and so does
+                                              watch-events.sh when a session takes the watch.
     watch-prs.py mark <repo> <pr> <head>      record that a pass on <pr> at that head finished, and which of
                                               the reviewer's review threads are resolved at that moment.
                                               Give the head the pass read, not the current one: a push
@@ -333,13 +334,18 @@ PAUSED = ("PRs waiting for a review pass, for reference only: automatic review {
 
 
 def waiting(config):
-    """`check` over every repo, each line prefixed with the repo's name; a repo that fails is left out."""
-    lines = []
-    for repo in config["repos"]:
+    """`check` over every repo, side by side (one after another, a session's start waited 25 s for 8 repos), each
+    line prefixed with the repo's name, in the config's repo order; a repo that fails is left out."""
+    def lines_of(repo):
         try:
-            lines += [f"{repo['name']} {line}" for line in check(config, repo)]
+            return [f"{repo['name']} {line}" for line in check(config, repo)], None
         except Exception as failure:                      # gh down for one repo must not hide the others
+            return [], failure
+    repos, lines = config["repos"], []
+    for repo, (found, failure) in zip(repos, sidebyside.answers(lines_of, repos, max(len(repos), 1))):
+        if failure is not None:
             print(f"{repo['name']}: {failure}", file=sys.stderr)
+        lines += found
     return lines
 
 

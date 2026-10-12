@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A Claude session in a watched repo starts in a few seconds
+- **Fixed** A Claude session you open in a watched repo starts in a few seconds, not after about 28 s. To list
+  the PRs waiting for a review, its start read your repos one after another. It now reads them all at once, beside
+  its other steps. On a slow network the session no longer starts without the list.
+
 ## v1.161.1 · 2026-10-12
 
 ### A teammate's comment in your PR's conversation shows under From reviewers

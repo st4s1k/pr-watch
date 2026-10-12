@@ -30,7 +30,7 @@ const modelWeek = (() => {
     if (fold) fold.ontoggle = () => folded = !fold.open;
   }
   return part("modelweek", {draw, frame: "panel mweek-frame", states: {
-    "the trial": {lines: [line({kind: "full", label: "Full review of others' PRs", model: "Opus", passes: 9, found: null, missed: null, units: 2100000, share: 61}),
+    "three kinds": {lines: [line({kind: "full", label: "Full review of others' PRs", model: "Opus", passes: 9, found: null, missed: null, units: 2100000, share: 61}),
       line({kind: "mine_first", label: "Your first private review", model: "Opus · high effort", passes: 3, found: 2.3, missed: 0, units: 1500000, share: 21}),
       line()]},
     "no logs yet": {lines: [line({found: null, missed: null, units: null, share: null, passes: 1})]},

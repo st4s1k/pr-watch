@@ -70,7 +70,7 @@ class Client:
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 KINDS = ("full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel",
          "implementing")                       # Model per review
-MODELS_BY_DEFAULT = {kind: {"model": "sonnet" if kind == "mine_recheck" else "opus", "effort": "default"} for kind in KINDS}
+MODELS_BY_DEFAULT = {kind: {"model": "default", "effort": "default"} for kind in KINDS}   # Claude Code's own
 
 
 def stamp(moment):
@@ -346,7 +346,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(rules["update_check_interval"], {"least": 300, "off": True, "rule": "at least 5 min, or Off"})
         self.assertEqual(saved["errors"], {}, "nothing wrong in config.json now: nothing red when Settings opens")
         self.assertEqual(saved["defaults"]["auto_review"]["models"], MODELS_BY_DEFAULT,
-                         "Model per review: Opus, Sonnet for your private recheck (the trial)")
+                         "Model per review: Claude Code's own model and effort for every kind")
         self.assertEqual(rules["auto_review.models.mine_recheck.model"]["label"], "Your private recheck")
 
         def config(values):

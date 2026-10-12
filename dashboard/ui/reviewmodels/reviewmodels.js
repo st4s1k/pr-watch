@@ -1,15 +1,13 @@
 // ---------- Settings → Reviews, "Model per review": a row per kind of session, its model and its effort ----------
 // The rows are the rules GET /api/config sends (bin/reviews/models.py rules(): auto_review.models.<kind>.model
-// carries the row's label, the trial's says "trial"; "Default (Opus 5.5)" names Claude Code's own), so the page keeps
-// no list of its own. Each list is a field as any other (data-key, its red line), so Save, the checks as you type and
-// the red mark work unchanged, on the list at fault only; a value written by hand that is no choice shows, red. The
-// effort's Default says the effort the row's model gets (Claude Code keeps one per model: the rule's byModel), and
-// follows the model list. The trial's row says so under it while on Sonnet, with a link to Activity's week. esc:
-// common.js.
+// carries the row's label; "Default (Opus 5.5)" names Claude Code's own), so the page keeps no list of its own. Each
+// list is a field as any other (data-key, its red line), so Save, the checks as you type and the red mark work
+// unchanged, on the list at fault only; a value written by hand that is no choice shows, red. The effort's Default
+// says the effort the row's model gets (Claude Code keeps one per model: the rule's byModel), and follows the model
+// list. esc: common.js.
 const reviewModels = (() => {
   const PREFIX = "auto_review.models.";
   const id = key => "f_" + key.replace(/\./g, "_");
-  const TRIAL = "Trial: Sonnet here, where a miss is cheap and the next pass reads that code again.";
 
   // the choices (ui/dropdown/); one written by hand: shown, the check makes it red
   const listed = (choices, value) => value && !choices.some(([v]) => v === value) ? [...choices, [value, value]] : choices;
@@ -25,12 +23,9 @@ const reviewModels = (() => {
   function row(kind, rules, value) {
     const model = PREFIX + kind + ".model", effort = PREFIX + kind + ".effort", rule = rules[model];
     const {byModel, choices} = rules[effort], follows = byModel ? ` data-by-model="${esc(JSON.stringify(byModel))}"` : "";
-    const trial = rule.trial ? `<div class="help mtrial"${value(model) === "sonnet" ? "" : " hidden"}>${TRIAL} `
-      + `<a href="#activity" data-models-week>The week's numbers</a></div>` : "";
     return `<div class="mrow" data-kind="${esc(kind)}"><label class="name" for="${id(model)}">${esc(rule.label)}</label>`
       + `<div class="mpick">${boxField(model, rule.choices, value(model), `${rule.label} · model`)}`
-      + `${boxField(effort, efforts(byModel, value(model)) || choices, value(effort), `${rule.label} · effort`, follows)}</div>`
-      + `${trial}</div>`;
+      + `${boxField(effort, efforts(byModel, value(model)) || choices, value(effort), `${rule.label} · effort`, follows)}</div></div>`;
   }
 
   // rules: setup.RULES as sent; value(key): the value in force (the page's inForce); help: the page's helpHtml
@@ -43,7 +38,7 @@ const reviewModels = (() => {
       + kinds.map(kind => row(kind, rules, value)).join("") + "</div>";
   }
 
-  function wire(root, {week}) {                         // the effort's Default and the trial's line follow the model; its link opens Activity
+  function wire(root) {                                 // the effort's Default follows the model
     root.querySelectorAll(".mrow [data-by-model]").forEach(pick => {
       const model = pick.closest(".mrow").querySelector('[data-key$=".model"]');
       model.addEventListener("change", () => {
@@ -51,26 +46,21 @@ const reviewModels = (() => {
         if (choices) dropdown.setChoices(pick, dropdown.pairs(listed(choices, pick.value)));
       });
     });
-    root.querySelectorAll(".mrow .mtrial").forEach(line => {
-      const pick = line.closest(".mrow").querySelector('[data-key$=".model"]');
-      pick.addEventListener("change", () => line.hidden = pick.value !== "sonnet");
-      line.querySelector("[data-models-week]").onclick = e => { e.preventDefault(); week(); };
-    });
   }
 
   const EFFORTS = said => [["default", `Default (${said})`], ["low", "Low"], ["high", "High"], ["xhigh", "Extra high"]];
   const BY_MODEL = {opus: EFFORTS("Extra high"), sonnet: EFFORTS("High"), default: EFFORTS("Extra high")};
-  const RULES = {                                       // the gallery's: two kinds, the trial's on Sonnet
+  const RULES = {                                       // the gallery's: two kinds
     "auto_review.models.full.model": {choices: [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]], label: "Full review of others' PRs"},
     "auto_review.models.full.effort": {choices: BY_MODEL.default, byModel: BY_MODEL},
-    "auto_review.models.mine_recheck.model": {choices: [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]], label: "Your private recheck", trial: true},
+    "auto_review.models.mine_recheck.model": {choices: [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]], label: "Your private recheck"},
     "auto_review.models.mine_recheck.effort": {choices: BY_MODEL.default, byModel: BY_MODEL},
   };
-  const IN_FORCE = {"auto_review.models.full.model": "opus", "auto_review.models.full.effort": "default",
-    "auto_review.models.mine_recheck.model": "sonnet", "auto_review.models.mine_recheck.effort": "default"};
+  const IN_FORCE = {"auto_review.models.full.model": "default", "auto_review.models.full.effort": "default",
+    "auto_review.models.mine_recheck.model": "default", "auto_review.models.mine_recheck.effort": "default"};
   const draw = (el, {values}) => { el.innerHTML = field({rules: RULES, value: key => values[key], help: text => esc(text)}); };
   return Object.assign(part("reviewmodels", {draw, frame: "panel models-frame", states: {
     "the defaults": {values: IN_FORCE},
-    "the trial off, a hand-written value": {values: Object.assign({}, IN_FORCE, {"auto_review.models.mine_recheck.model": "opus", "auto_review.models.full.effort": "extreme"})},
+    "Sonnet chosen, a hand-written value": {values: Object.assign({}, IN_FORCE, {"auto_review.models.mine_recheck.model": "sonnet", "auto_review.models.full.effort": "extreme"})},
   }}), {field, wire});
 })();

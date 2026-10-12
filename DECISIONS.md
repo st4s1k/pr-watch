@@ -1566,13 +1566,12 @@ shipped is in `CHANGELOG.md`.
   reason. The page grows 16 bytes for that: `dashboard_bytes` raised.
   Why: the maintainer: "I want to keep track / log of all sessions, to see if there are any rogue ones active and
   which ones have been closed and what was their job and so on".
-- **Each kind of session has its own model and effort; Opus by default, your private recheck on Sonnet as a trial,
-  judged by Activity's numbers of the week.** Settings → Reviews → Model per review: a row per kind (full review of
-  others' PRs, their recheck, your first private review, your private recheck, description-only, conflict,
-  answering your session: key `channel`), each a model (Opus, Sonnet, Claude Code's default) and an effort (Claude
-  Code's default, Low to Max):
+- **Each kind of session has its own model and effort; Claude Code's own by default, for every kind.** Settings →
+  Reviews → Model per review: a row per kind (full review of others' PRs, their recheck, your first private review,
+  your private recheck, description-only, conflict, answering your session: key `channel`), each a model (Opus,
+  Sonnet, Claude Code's default) and an effort (Claude Code's default, Low to Max):
   `auto_review.models.<kind>` (bin/reviews/models.py, the one table: Settings' rows and rules come from it). Save keeps
-  each kind's value, as every field keeps its default once saved: the trial ends by its list, not by a new default.
+  each kind's value, as every field keeps its default once saved: a config saved before keeps what it holds.
   The old single `auto_review.model` and `effort`, no longer shown, are every kind's default until then; one that is
   none of their choices is dropped on Save, never refused (nothing in Settings could fix it). The kind is decided as
   the session starts (someone else's PR is a recheck once a pass of this Mac read it to its end; a recheck self-start
@@ -1587,13 +1586,14 @@ shipped is in `CHANGELOG.md`.
   and units weigh tokens as the plan does, so the shares compare. The failing-check pass has its row in the
   table (`checks`).
   Why: the maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
-  risks?", then "yes and I want it configurable in settings": Sonnet only where a miss is cheap and visible, Opus
-  everywhere else, measured for a week.
+  risks?", then "yes and I want it configurable in settings". Claude Code's own by default (2026-10-13, which ended
+  Opus by default and the Sonnet trial of the private recheck): "we settled on that for ME, doesn't mean it should be
+  for everyone": a plan whose Claude Code runs Sonnet would spend its limit on Opus.
 - **A Default choice in Settings says what it is: "Default (Opus 5.5)", "Default (high)", "Default (Full review)".**
   Claude Code's own model and effort are read, never written, as Claude Code picks them: the env first
   (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, from settings.json's "env" or the process), then `model` and
   `effortLevel` in its settings.json; the model else from a background session's transcript: one run on Claude
-  Code's own model, else one on Opus, never one on Sonnet (the trial's says nothing of the default). None known:
+  Code's own model, else one on Opus, never one on Sonnet (it says nothing of the default). None known:
   "Default (Claude Code's)" (bin/claudedefaults.py; GET /api/config reads it, dashboard/settingsread.py).
   Why: the maintainer (2026-10-06): "I want to see next to default in parenthesis what is the default".
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact

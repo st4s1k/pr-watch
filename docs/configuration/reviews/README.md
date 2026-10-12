@@ -179,15 +179,15 @@ else `effortLevel`; it changes with the row's model), "Default (Claude Code's)" 
 Settings opens. Opus or a higher effort finds more in large or tricky code; Sonnet or a lower effort
 uses less of your plan.
 
-- Defaults: Opus everywhere, Claude Code's effort; **your private recheck on Sonnet**, a trial: a miss there is cheap
-  and visible (the next pass reads that code again). Its row says so, with a link to Activity's numbers of the week.
+- Defaults: **Default for every kind**, model and effort. Each session runs as one you open in Claude Code would.
+  Choose Opus or Sonnet per kind to change it.
 - A recheck that self-start turns into a full review (most of the PR changed, a merge commit) keeps the recheck's
   model: the kind is decided as the session starts.
 - Each session's model shows on its card and in Sessions; Activity has a line per kind and model for the week.
 
 Key `auto_review.models.<kind>` = `{"model", "effort"}`, kinds `full`, `recheck`, `mine_first`, `mine_recheck`,
 `description`, `conflict`, `checks` (the failing-check pass), `channel` (the session that answers yours; its key kept from when it answered on a
-channel), `implementing` (PR Watch's own session on a ticket); default Opus (Sonnet for `mine_recheck`) and Claude Code's effort. Rules: model
+channel), `implementing` (PR Watch's own session on a ticket); default Claude Code's own model and effort (`default`). Rules: model
 opus, sonnet or default; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
 each kind's value, as every setting keeps its default once saved.
 

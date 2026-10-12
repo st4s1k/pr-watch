@@ -18,7 +18,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 review), from the sessions of the last 7 days: its passes, new findings a pass (your private reviews only: a review of
 someone else's PR posts its findings on GitHub), how many findings later passes raised on code it had read (missed:
 a new finding on a file the PR did not change since), and its use in units, a pass and its share of these sessions'
-use. It is how the trial of Sonnet for your private rechecks is judged against Opus. PR Watch cannot read your plan's
+use. It is how a cheaper model on a kind is judged against another. PR Watch cannot read your plan's
 5-hour window: units weigh tokens as the plan does, so the shares compare.
 
 Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR, ⚙ Settings

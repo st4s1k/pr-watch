@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A new install runs every session on Claude Code's own model and effort
+- **Changed** A new install no longer puts every session on Opus. Each kind of session starts on Default: the model
+  and effort your Claude Code uses when you open it.
+- **Changed** A config never saved since Model per review came moves to Default too. A config you saved keeps the
+  models it holds.
+- **Changed** Settings → Reviews → Model per review shows Default on every row, with what it is, such as
+  "Default (Opus 5.5)".
+- **Changed** The Sonnet trial of your private recheck ends, and its line under that row goes. If you saved Settings
+  before, that row stays on Sonnet until you change it.
+- **Changed** The old `auto_review.model` and `auto_review.effort` still count where set. Activity's Models this week
+  stays.
+
 ## v1.167.3 · 2026-10-13
 
 ### A teammate's comment made before an update now shows on your PR's card

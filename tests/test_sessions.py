@@ -3502,7 +3502,7 @@ class Background(unittest.TestCase):
         self.assertEqual(run[run.index("--model"):run.index("--model") + 4], ["--model", "sonnet", "--effort", "low"])
         self.assertLess(run.index("--effort"), run.index("--allowedTools"), "not taken as an allowed tool")
 
-    def test_an_older_config_without_the_new_keys_runs_opus_with_claude_code_s_effort_and_waits_5_min(self):
+    def test_an_older_config_without_the_new_keys_runs_claude_code_s_own_model_and_effort_and_waits_5_min(self):
         self.box.edit_config(lambda c: [c["auto_review"].pop(key, None) for key in ("quiet_minutes", "model", "effort",
                                                                                      "models")])
         self.working()
@@ -3511,8 +3511,7 @@ class Background(unittest.TestCase):
         self.set_clock(minutes=5)
         self.cycle()
         [run] = self.args()
-        self.assertEqual(run[run.index("--model"):run.index("--model") + 2], ["--model", "opus"],
-                         "a full review of someone else's PR: Opus by default (Model per review)")
+        self.assertNotIn("--model", run, "a full review of someone else's PR: Claude Code's own model by default")
         self.assertNotIn("--effort", run, "Claude Code's own effort")
 
     def test_each_kind_of_review_takes_its_own_model_over_the_old_single_keys(self):
@@ -3669,6 +3668,8 @@ class PrivateReview(unittest.TestCase):
         one is new, and a finding still there keeps its id and your mark."""
         findings = [{"file": "src/app.py", "line": 3, "problem": "The retry never stops.", "fix": "x"},
                     {"file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": "with conn:"}]
+        self.box.edit_config(lambda c: c["auto_review"].update(models={"mine_first": {"model": "opus"},
+                                                                       "mine_recheck": {"model": "sonnet"}}))
         self.review_mine(FAKE_FINDINGS=json.dumps(findings))
         self.assertTrue(self.reviewed(MINE))
         self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
@@ -3691,7 +3692,7 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual(record["previousHead"], MINE)
         first, second = [args[0] for args in self.claude_args()[-2:]]
         self.assertEqual([args[args.index("--model") + 1] for args in self.claude_args()[-2:]], ["opus", "sonnet"],
-                         "Model per review: your first private review on Opus, your private recheck on Sonnet (the trial)")
+                         "Model per review: each private pass runs with its own kind's model")
         self.assertTrue(first.startswith("Review your own PR 199 ") and "--recheck" not in first, first)
         self.assertTrue(second.startswith("Recheck your own PR 199 "), "after the first review a push is a recheck")
         self.assertIn(f"/watch-prs.py self-start api 199 {self.sessions()['pr-watch-api-199']['session']} --recheck "
@@ -5063,6 +5064,7 @@ class Reopen(unittest.TestCase):
                               input=json.dumps(call), env=env)
 
     def test_the_session_is_kept_closed_and_reopened_with_its_memory_in_its_folder_made_again(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(models={"full": {"model": "opus"}}))
         self.cycle()                                      # claim, lock, mark, release
         name = "pr-watch-api-215"
         self.assertTrue(self.box.wait_for(lambda: self.state("sessions.json", {}).get(name, {}).get("passEndedAt"),

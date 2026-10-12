@@ -12,8 +12,6 @@
   .field.models .mhead { margin-left: 194px; color: var(--muted); font-size: 12px; }
   .field.models .mhead span, .field.models .mpick .ddbox { width: 200px; }   /* "Default (Claude Code's)" whole */
   .field.models .mrow:last-child { padding-bottom: 0; }
-  .field.models .mtrial a { white-space: nowrap; }
-  @container (max-width: 620px) { .field.models .mhead { display: none; } .field.models .mrow { grid-template-columns: 1fr; }
-    .field.models .mrow > .help { grid-column: 1; } }
+  @container (max-width: 620px) { .field.models .mhead { display: none; } .field.models .mrow { grid-template-columns: 1fr; } }
   .models-frame { padding: var(--space-s) var(--space-m); max-width: 720px; }   /* the gallery's frame */
 }

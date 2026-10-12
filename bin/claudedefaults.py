@@ -7,8 +7,8 @@ Each as Claude Code picks it: its env variable first (settings.json's "env", the
 The model: ANTHROPIC_MODEL, else `model`, else the one a background session of PR Watch ran with (sessions.log,
 bin/reviews/history.py; the "model" of its transcript's answers, bin/health/ transcript()), the latest of TOLD_BY's
 first kind that has one, trying LATEST of each: a session on Claude Code's own model ran on the default itself; one on
-Opus, PR Watch's choice for every kind but the trial, runs the Opus this Claude Code has; one on Sonnet, the trial's,
-says nothing of it. The effort, for each model a row of Settings can pick: CLAUDE_CODE_EFFORT_LEVEL, else that model's
+Opus, where Settings names it for a kind, runs the Opus this Claude Code has; one on Sonnet says nothing of it. The
+effort, for each model a row of Settings can pick: CLAUDE_CODE_EFFORT_LEVEL, else that model's
 own `modelSettings.<its id>.effortLevel` (Claude Code keeps an effort per model, and it wins for that model), else
 `effortLevel`. The id of Claude Code's own model is the one above, for an alias ("opus", as /model writes it) the one
 a session on it ran as (as_id()); of Opus and Sonnet, the one the latest session PR Watch started on it ran with, else

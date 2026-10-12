@@ -1,21 +1,20 @@
 """Which Claude model and effort each kind of session PR Watch starts runs with: Settings → Reviews, "Model per
 review", auto_review.models.<kind> = {"model", "effort"}. A kind left out, or a value left empty, takes its default:
-the old single auto_review.model and auto_review.effort when set (for every kind, as before), else DEFAULTS: Opus
-everywhere, Sonnet for your private recheck (the trial: a miss there is cheap and visible, the next pass of your PR
-reads that code again; Activity's numbers of the week judge it, dashboard/modelweek.py). OWN is Claude Code's own: no
---model or --effort, so the session runs with what Claude Code uses when you open it; Settings says what that is,
-"Default (Opus 5.5)", "Default (Extra high)" (own_name(), bin/claudedefaults.py); the effort is what the row's model
-gets, as Claude Code keeps an effort per model (rules()' byModel). Save keeps each kind's value, as every field of
-Settings keeps its default once saved: from then on the old keys and DEFAULTS no longer reach it, and the trial ends
-by its list. No field shows the old keys any more: Save keeps one only while it is one of OLD's
-choices, and drops one written by hand that is not (nothing in Settings could fix it).
+the old single auto_review.model and auto_review.effort when set (for every kind, as before), else DEFAULTS: Claude
+Code's own model and effort for every kind (OWN), so a new install spends what its user's Claude Code would, not Opus
+on a plan whose Claude Code runs Sonnet. OWN is Claude Code's own: no --model or --effort, so the session runs with
+what Claude Code uses when you open it; Settings says what that is, "Default (Opus 5.5)", "Default (Extra high)"
+(own_name(), bin/claudedefaults.py); the effort is what the row's model gets, as Claude Code keeps an effort per model
+(rules()' byModel). Save keeps each kind's value, as every field of Settings keeps its default once saved: from then
+on the old keys and DEFAULTS no longer reach it. No field shows the old keys any more: Save keeps one only while it is
+one of OLD's choices, and drops one written by hand that is not (nothing in Settings could fix it).
 
 A session's kind is decided as it starts (kind_of()), from what the start knows: a recheck that self-start turns into
 a full review (bin/selfrecheck.py decide()) keeps the recheck's model. The kind, model and effort go into the
 session's record and its line in sessions.log (history.py), for its card, the Sessions sheet and Activity.
 
 The short passes (bin/shortpass.py) have a row each: the conflict pass and the failing-check pass. So does PR Watch's
-own session on a ticket (Start on My tickets, bin/ticketstart.py: IMPLEMENTING), Opus by default.
+own session on a ticket (Start on My tickets, bin/ticketstart.py: IMPLEMENTING).
 """
 from __future__ import annotations
 
@@ -39,7 +38,6 @@ KINDS = (                                              # (key, its row in Settin
     (IMPLEMENTING, "Implementing a ticket"),
 )
 LABELS = dict(KINDS)
-TRIAL = "mine_recheck"                                 # Sonnet by default, the trial (its line in Settings says so)
 EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]]
 OLD = {"model": ["sonnet", "opus"], "effort": [value for value, _ in EFFORTS]}   # the single keys': "" Claude Code's
 UNKNOWN = "Claude Code's"                              # OWN's words when PR Watch cannot tell what it is
@@ -55,7 +53,7 @@ def own_name(said: Optional[str] = "") -> str:
 CHOICES = {"model": [["opus", "Opus"], ["sonnet", "Sonnet"], [OWN, own_name()]],
            "effort": [[OWN, own_name()], *EFFORTS]}
 NAMED = [value for value, _ in CHOICES["model"] if value != OWN]   # the models a row names: claude's --model
-DEFAULTS = {kind: {"model": "sonnet" if kind == TRIAL else "opus", "effort": OWN} for kind, _ in KINDS}
+DEFAULTS = {kind: {"model": OWN, "effort": OWN} for kind, _ in KINDS}   # Claude Code's own: no flag
 PRIVATE = {"full": "mine_first", "recheck": "mine_recheck", "description": "description"}   # selfrecheck.kind()'s
 
 
@@ -87,11 +85,11 @@ def owned(choices: Choices, own: Optional[str]) -> List[List[str]]:
 
 def rules(match: Callable[[Choices], str], own: Optional[Mapping[str, Any]] = None) -> Dict[str, Dict[str, Any]]:
     """Settings' rules (bin/setup.py RULES) of each kind's two lists; a kind's model rule also carries its row's
-    label, and the trial's says so ("trial"). match(choices): the pattern a list's value matches (Settings' own,
-    bin/settings/ one_of()). own: what Claude Code's own is (bin/claudedefaults.py own()): {"model": in words,
-    "effort": {a model list's value: the effort level it runs at}}, shown in OWN's choice: "Default (Opus 5.5)",
-    "Default (Extra high)". The effort rule's byModel: its choices for each model the row can pick, the list the page
-    shows while the row is on it; its choices are Claude Code's own model's."""
+    label. match(choices): the pattern a list's value matches (Settings' own, bin/settings/ one_of()). own: what
+    Claude Code's own is (bin/claudedefaults.py own()): {"model": in words, "effort": {a model list's value: the
+    effort level it runs at}}, shown in OWN's choice: "Default (Opus 5.5)", "Default (Extra high)". The effort rule's
+    byModel: its choices for each model the row can pick, the list the page shows while the row is on it; its choices
+    are Claude Code's own model's."""
     own = own or {}
     levels: Mapping[str, Any] = own["effort"] if isinstance(own.get("effort"), dict) else {}
     by_model = {value: owned(CHOICES["effort"], level_name(str(levels.get(value) or "")))
@@ -102,8 +100,7 @@ def rules(match: Callable[[Choices], str], own: Optional[Mapping[str, Any]] = No
         for field, choices in lists.items():
             found[f"auto_review.models.{kind}.{field}"] = dict(
                 {"match": match(choices), "choices": choices, "rule": said(choices)},
-                **({"label": label} if field == "model" else {"byModel": by_model}),
-                **({"trial": True} if kind == TRIAL else {}))
+                **({"label": label} if field == "model" else {"byModel": by_model}))
     return found
 
 

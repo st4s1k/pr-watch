@@ -7,9 +7,12 @@
 // runner stopped, off or paused by you takes none (lists.ts). With the gate on, a line where builds pause (the calendar
 // plus its points), saying when they go on: the calendar climbs, about 14 % a day, so an item under it waits hours, not
 // the week (the maintainer, 2026-10-12: "really 10 items for the whole week?"). The gate looks before a build starts,
-// so a build started under it runs to its end. A second line where the week really runs out, as with the gate off.
-// Pure, no $.
-import { calendarOf, gateOf, goOn } from './gate.ts'
+// so a build started under it runs to its end. Each item starts when the items before it in its own runner are built
+// (their usual build time, reader/buildtime.ts), and the line climbs meanwhile: an item is under it only when the use
+// before it (what the items that start before it cost, in any runner) is still above the line at its start (the
+// maintainer, 2026-10-13: "ok" to each item's expected start, the line only where use is still above it then, its time
+// when that item really starts). A second line where the week really runs out, as with the gate off. Pure, no $.
+import { calendarOf, gateOf, goOn, pauseAt } from './gate.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
 import { dayHm } from './reader/clock.ts'
@@ -18,9 +21,13 @@ import { dayHm } from './reader/clock.ts'
 // wait for: the window (dim) or the week (fainter)
 export type Cut = { at: number; words: string; faint: 'window' | 'week' }
 export type Cuts = Record<QueueKey, Cut[]>
-// gate: what it stops is a build's start (the gate), not a build midway (the window, the week's end); words: the
-// line's over an item that starts with <before> M units used before it
-type Limit = { left: number; words: (before: number) => string; faint: Cut['faint']; gate?: boolean }
+// room: what is left, M units, for an item that starts <start> minutes from now (the pause line climbs, the window's
+// and the week's end stay); gate: what it stops is a build's start (the gate), not a build midway (the window, the
+// week's end); words: the line's over an item that starts then with <before> M units used before it
+type Limit = { room: (start: number) => number; words: (before: number, start?: number) => string; faint: Cut['faint']; gate?: boolean }
+// An item's turn: its runner and place, the M units used before it and after it in turn, when it starts (minutes from
+// now), and what the items that start before it cost, in any runner (`begun`, the use the gate sees then)
+type Turn = { lane: QueueKey; at: number; before: number; after: number; start: number; building: boolean; begun: number }
 
 const TURNS: QueueKey[] = ['queue', 'bugs', 'tools']   // the runners, in the order their turns are counted
 const NONE = (): Cuts => ({ queue: [], bugs: [], tools: [] })
@@ -29,9 +36,18 @@ const NONE = (): Cuts => ({ queue: [], bugs: [], tools: [] })
 // what it spent (at least a quarter of its cost), and the parts after it
 export function need(i: QueueItem) {
   const cost = i.cost || 0
-  const parts = i.parts ? Math.max(1, i.parts.total - i.parts.shipped) : 1
-  return (i.building ? Math.max(cost - (i.spent || 0), cost / 4) : cost) + (parts - 1) * cost
+  return (i.building ? Math.max(cost - (i.spent || 0), cost / 4) : cost) + (partsLeft(i) - 1) * cost
 }
+
+// How long an item still takes to build, minutes: a waiting one its usual time for each part left; the one being built
+// its time left (none once past it), and the parts after it
+export function takes(i: QueueItem) {
+  const minutes = i.minutes || 0
+  return (i.building ? Math.max(0, minutes - (i.ran || 0)) : minutes) + (partsLeft(i) - 1) * minutes
+}
+
+// How many builds an item still needs: one, or one for each part left
+const partsLeft = (i: QueueItem) => (i.parts ? Math.max(1, i.parts.total - i.parts.shipped) : 1)
 
 // "Mon 12 08:00" as "Mon 08:00"
 const day = (resets: string) => resets.replace(/^(\w+) \d+ /, '$1 ')
@@ -44,53 +60,76 @@ export function limits(u: Usage | null | undefined): Limit[] {
   if (u.window_unit) {
     const left = Math.max(0, Math.round(100 - u.window))
     const resets = /^\d\d:\d\d$/.test(u.window_resets) ? 'window resets ' + u.window_resets : 'the window runs out here'   // "none open"
-    found.push({ left: (100 - u.window) * u.window_unit, faint: 'window', words: () => resets + ' · ≈ ' + left + ' % left' })
+    found.push(steady((100 - u.window) * u.window_unit, 'window', () => resets + ' · ≈ ' + left + ' % left'))
   }
   if (u.week_unit) {
     const unit = u.week_unit
     const g = gateOf({ ...u, calendar: calendarOf(u) })   // the exact calendar, as usage.py's gate looks
     if (g.pauses && g.pause! < 100) {
-      found.push({ left: (g.pause! - u.week) * unit, faint: 'week', gate: true, words: (before) => paused(u, u.week + before / unit) })
+      const room = (start: number) => {
+        const pause = pauseAt(u, start)
+        return pause === null ? Infinity : (pause - u.week) * unit   // the week's last 12 h: no pause
+      }
+      const words = (before: number, start = 0) => paused(u, u.week + before / unit, start)
+      found.push({ room, faint: 'week', gate: true, words })
     }
     const resets = u.week_resets ? ' · resets ' + day(u.week_resets) : ''
-    found.push({ left: (100 - u.week) * unit, faint: 'week', words: () => 'the week runs out here' + resets })
+    found.push(steady((100 - u.week) * unit, 'week', () => 'the week runs out here' + resets))
   }
   return found
 }
 
-// The pause line's words over an item that starts with <used> % of the week used: when builds go on, or "no pause
-// from Sun 20:00" when the week's last 12 h come first (or no pace line was read)
-function paused(u: Usage, used: number) {
-  const at = goOn(u, used)
+// A limit whose room stays the same whenever an item starts: the window's, the week's end
+const steady = (left: number, faint: Cut['faint'], words: () => string): Limit => ({ room: () => left, faint, words })
+
+// The pause line's words over an item that starts <start> minutes from now with <used> % of the week used: when builds
+// go on, never before that start, or "no pause from Sun 20:00" when the week's last 12 h come first (or no pace line
+// was read)
+function paused(u: Usage, used: number, start: number) {
+  const at = goOn(u, used, start)
   return 'builds pause here' + (at ? ' · go on ≈ ' + dayHm(at) : u.gate_opens ? ' · no pause from ' + u.gate_opens : '')
 }
 
 // Each queue's lines: the window's over the first item it does not reach, the pause's over the first that would start
-// past it, the week's over the first the week does not reach; a line left out when a later one of these comes first
-// or on the same item. None when everything fits, or with no cost known
+// above it (the line where it is at that item's start), the week's over the first the week does not reach; a line
+// left out when a later one of these comes first or on the same item. None when everything fits, or with no cost known
 export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | undefined): Cuts {
   const found = NONE()
-  const turns: { lane: QueueKey; at: number; before: number; after: number; building: boolean }[] = []
+  const turns: Turn[] = []
   const most = Math.max(...TURNS.map((l) => lists[l].length))
+  const clock: Record<QueueKey, number> = { queue: 0, bugs: 0, tools: 0 }   // when each runner's next item starts
   let sum = 0
   for (let at = 0; at < most; at++) {
     for (const lane of TURNS) {
       const i = lists[lane][at]
-      if (i) turns.push({ lane, at, before: sum, after: (sum += need(i)), building: i.building })
+      if (!i) continue
+      turns.push({ lane, at, before: sum, after: (sum += need(i)), start: clock[lane], building: i.building, begun: 0 })
+      clock[lane] += takes(i)
     }
   }
   if (!sum) return found
+  begunBefore(turns)
   for (const limit of limits(u)) {
-    const stops = (t: (typeof turns)[number]) => (limit.gate ? !t.building && t.before > limit.left : t.after > limit.left)
-    const from = turns.findIndex(stops)
-    if (from < 0) continue
+    const stops = (t: Turn) => (limit.gate ? !t.building && t.begun > limit.room(t.start) : t.after > limit.room(t.start))
     for (const lane of TURNS) {
-      const first = turns.slice(from).find((t) => t.lane === lane && stops(t))
-      if (first) found[lane].push({ at: first.at, words: limit.words(first.before), faint: limit.faint })
+      const first = turns.find((t) => t.lane === lane && stops(t))
+      if (!first) continue
+      const before = limit.gate ? first.begun : first.before
+      found[lane].push({ at: first.at, words: limit.words(before, first.start), faint: limit.faint })
     }
   }
   for (const lane of TURNS) found[lane] = found[lane].filter((c, n, all) => !all.slice(n + 1).some((later) => later.at <= c.at))
   return found
+}
+
+// Each turn's `begun`: what the items that start before it cost, in any runner: by start, the builds in flight first,
+// then in turn (with no build time known, all start now)
+function begunBefore(turns: Turn[]) {
+  let used = 0
+  for (const t of [...turns].sort((a, b) => a.start - b.start || Number(b.building) - Number(a.building))) {
+    t.begun = used
+    used += t.after - t.before
+  }
 }
 
 // How faint the item at <at> is: under the week's line, the window's, or neither

@@ -27,6 +27,9 @@ export function buildMinutes(log: string[]) {
   return took.length ? round(median(took.slice(-10))) : null
 }
 
+// The bug runner's usual build: its own builds', else the feature runner's
+export const bugBuildMinutes = (bugLines: string[], items: string[]) => buildMinutes(bugLines) || buildMinutes(items)
+
 // An item's size and kind in a WORK.md text
 export function tagOf(text: string, item: string) {
   const m = new RegExp('\\*\\*' + escape(plain(item)) + '\\.?\\*\\* \\*\\((\\w+) · (\\w+)\\)\\*').exec(text)

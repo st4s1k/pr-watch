@@ -146,9 +146,15 @@ could choose which runners to leave going overnight"). One block each:
    it dim; where it passes what is left of the week, "── the week runs out here · resets Mon 08:00 ──", the items
    under it dim grey. With the gate on, a line where builds pause, over the first item that would start past the
    pause (the gate looks before a build starts; one started under it runs to its end, and a build in flight goes on).
-   It says when builds go on: "── builds pause here · go on ≈ Tue 09:00 ──", when the pause point (the calendar plus
-   the points, about 14 % a day) climbs over what the items above it cost, to the nearest 10 minutes; each queue its
-   own time; the calendar exact from the pace line (where it starts and ends), as usage.py's gate looks, not the
+   The pause point climbs while the items before an item build: each item starts when the items before it in its own
+   runner are built, each in its runner's usual build time (the In flight card's "of ~N min", the middle of its last
+   10 builds; once for each part left; the item being built its time left), and is under the line only when the use
+   before it (what the items that start before it cost, in any runner, the builds in flight first) is still above the
+   pause point at that start; none that starts in the week's last 12 h (the maintainer,
+   2026-10-13: "ok" to each item's expected start, the line only where use is still above it then, its time when that
+   item really starts). It says when builds go on: "── builds pause here · go on ≈ Tue 09:00 ──", when the pause
+   point (the calendar plus the points, about 14 % a day) climbs over what the items above it cost, to the nearest 10
+   minutes, never before that item's start; each queue its own time; the calendar exact from the pace line (where it starts and ends), as usage.py's gate looks, not the
    whole % it prints. "· no pause from Sun 20:00" instead when the week's last 12 h come first, or with no calibration (the
    maintainer, 2026-10-12: "really 10 items for the whole week?"). The week's line stays, only over the first item
    100 % of the week does not reach. A line is left out when a later one (window, pause, the week's end) falls on the

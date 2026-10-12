@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A DMG that will not open is never released, and the app no longer blames the disk for one
+- **Fixed** A release can no longer carry a DMG that will not open. `bin/build-app.sh` now checks the DMG with
+  `hdiutil verify` after its last change. A broken one stops the build, so `bin/release.sh` and the release
+  workflow attach nothing.
+- **Fixed** When an update's DMG will not open, the Errors panel now says the release's file is broken. It no
+  longer tells you to check the free disk space. The DMG of `v1.152.2` was broken this way, and the releases
+  after it replace it.
+
 ## v1.155.2 · 2026-10-12
 
 ### An update covers the page only right before its swap

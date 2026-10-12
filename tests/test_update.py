@@ -1938,6 +1938,23 @@ class Release(Copies):
         self.assertEqual((len(self.created()), self.uploaded()), (1, []))
         self.assertNotIn("--draft", self.created()[0]["args"], "published at once: the workflow attaches the DMG")
 
+    def test_a_dmg_that_does_not_open_is_never_released(self):
+        """bin/build-app.sh checks the DMG it made, after its last change (hdiutil verify, failing here as
+        v1.152.2's would have): it stops with no DMG and no .sha256, so release.sh (and the workflow, which runs
+        it too) has nothing to attach."""
+        broken = {"FAKE_HDIUTIL_FAIL": "verify: corrupt image"}
+        out = os.path.join(self.box.home, "dist")
+        built = self.box.run([os.path.join(self.src, "bin", "build-app.sh"), "--version", "v1.1.0", "--out", out],
+                             cwd=self.src, env=broken)
+        self.assertNotEqual(built.returncode, 0, built.stdout)
+        self.assertIn("hdiutil: verify failed - corrupt image", built.stderr)
+        self.assertIn("✗ the DMG is broken (hdiutil verify, the lines above): no app could open it", built.stderr)
+        self.assertEqual(os.listdir(out), ["PR Watch.app"], "no DMG and no .sha256 to upload")
+        self.nothing_released(self.release("v1.1.0", **broken), "the desktop app did not build")
+        [record] = map(json.loads, self.box.state_file("errors.log").splitlines())
+        self.assertIn("the DMG is broken", record["detail"])
+        self.assertEqual(self.uploaded(), [])
+
     def test_a_beta_is_published_as_a_pre_release_and_promoted_once_its_tests_passed(self):
         """--prerelease: only installs with Beta updates on take it; --promote vX.Y.Z: a full release, and GitHub's
         latest, in one call, with no other check (the tests job ran the tests at that tag)."""

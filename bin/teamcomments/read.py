@@ -1,19 +1,21 @@
-"""The read of GitHub: each open PR of yours, its teammates' open review threads and who asks for changes, after each
-check of the watcher, written whole to <state_dir>/team-comments/read.json under its lock (a thread read again just
-before a post replaces its own: keep(); the check's write keeps that for a PR it did not read now):
+"""The read of GitHub: each open PR of yours, its teammates' open review threads, their comments in its conversation
+and their reviews' own text (conversation.py), and who asks for changes, after each check of the watcher, written
+whole to <state_dir>/team-comments/read.json under its lock (a thread read again just before a post replaces its own:
+keep(); the check's write keeps that for a PR it did not read now):
 
     {"<repo name>#<number>": {"updatedAt": the PR's updated time as read (read again only once it moves), "readAt",
                               "changesRequested": [the logins whose last say on it is a change request],
-                              "threads": [thread, …] in GitHub's order}}
+                              "threads": [thread, …] in GitHub's order, then the comments on no line, oldest first}}
 
     thread:  {"id" (GitHub's node id), "path", "line", "outdated", "url" (its first comment), "by" (who opened it),
               "answered" (your reply is its last), "resolved" (GitHub has it resolved), "comments": [{"id", "by",
-              "at", "text", "url", "mine"}, …]}
+              "at", "text", "url", "mine"}, …]}; a comment on no line has its "kind" too (conversation.py)
 
 Your PRs and their updated time come from the cards the check read (<state_dir>/dashboard-cards.json,
 bin/cardread.py): a PR whose time did not move costs no read, unless it has something open (a thread, a change
-request), read again every AGAIN s (GitHub's updated time does not count a resolve or a dismissal). Only threads whose
-first comment is not yours; a resolved one stays, marked resolved (its card shows it so, and nothing waits on it). A
+request), read again every AGAIN s (GitHub's updated time does not count a resolve or a dismissal; it does count a new
+comment or review, so a comment on no line alone is no reason to read again). Only threads whose first comment is not
+yours; a resolved one stays, marked resolved (its card shows it so, and nothing waits on it). A
 pr-review lock or the old Stale-main guard's hold
 (core.reviewbody) is no change request. A repo the check did not read well keeps its PRs as last read; a PR of yours
 no longer open goes. A read that fails keeps what was read before (read again at the next check); the failure is one
@@ -24,16 +26,18 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files, github, log, reviewbody  # noqa: E402
+from teamcomments import authors, conversation  # noqa: E402
 
 FOLDER = "team-comments"
 CARDS = "dashboard-cards.json"                         # the cards the check read (bin/cardread.py's FILE)
 PAGES = 10                                             # of 100 threads: a PR's 1000 threads at most
-TEXT = 4000                                            # characters kept of a comment
+TEXT = authors.TEXT                                    # characters kept of a comment in a thread
 THREAD = """id isResolved isOutdated path line originalLine
         comments(first: 50) { nodes { databaseId url createdAt body author { login } } }"""   # thread()'s fields
 QUERY = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    reviews(last: 100) { nodes { state body author { login } } }
+    reviews(last: 100) { nodes { """ + conversation.REVIEW + """ } }
+    """ + conversation.COMMENTS + """
     reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
       nodes { """ + THREAD + """ } } } } }"""
 SAYS = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the reviews that change what a reviewer asks
@@ -59,34 +63,21 @@ def yours(state_dir):
             .items() if isinstance(cards, dict)}
 
 
-def same(login, me):
-    return bool(login) and str(login).lower() == str(me or "").lower()
-
-
-def login_of(node):
-    return ((node or {}).get("author") or {}).get("login") or "ghost"
-
-
 def changes_requested(reviews, me):
     """The logins (not yours) whose last approval, change request or dismissal on the PR is a change request; a
     pr-review lock or the old guard's hold says nothing."""
     last = {}
     for review in reviews:
-        login = login_of(review)
-        if review.get("state") in SAYS and not same(login, me) \
+        login = authors.login_of(review)
+        if review.get("state") in SAYS and not authors.same(login, me) \
                 and not (reviewbody.is_lock(review) or reviewbody.is_guard_ask(review)):
             last[login] = review["state"]
     return sorted(login for login, state in last.items() if state == "CHANGES_REQUESTED")
 
 
-def comment(node, me):
-    return {"id": node.get("databaseId"), "by": login_of(node), "at": node.get("createdAt"), "url": node.get("url"),
-            "text": str(node.get("body") or "").strip()[:TEXT], "mine": same(login_of(node), me)}
-
-
 def thread(node, me):
     """One review thread as the card shows it, or None: empty, or opened by you."""
-    comments = [comment(one, me) for one in ((node.get("comments") or {}).get("nodes") or []) if one]
+    comments = [authors.comment(one, me) for one in ((node.get("comments") or {}).get("nodes") or []) if one]
     if not comments or comments[0]["mine"]:
         return None
     return {"id": node.get("id"), "path": node.get("path"), "line": node.get("line") or node.get("originalLine"),
@@ -126,8 +117,20 @@ def named(record, name):
 
 
 def place(thread):
-    """Where a thread is: "src/db.py:42", or "the PR"."""
-    return (thread.get("path") or "the PR") + (f":{thread['line']}" if thread.get("line") else "")
+    """Where a thread is: "src/db.py:42", or "the PR"; a comment on no line: "in the conversation", "in a review"."""
+    return conversation.KINDS.get(thread.get("kind")) \
+        or (thread.get("path") or "the PR") + (f":{thread['line']}" if thread.get("line") else "")
+
+
+def where_is(thread):
+    """Where a thread is, said after a name: "at src/db.py:42", "in the conversation"."""
+    return conversation.KINDS.get(thread.get("kind")) or f"at {place(thread)}"
+
+
+def resolvable(thread):
+    """True while GitHub has the thread open and could resolve it with the PR's updated time unmoved: a review
+    thread (a comment on no line is never resolved, and a reply to it moves that time)."""
+    return unresolved(thread) and not thread.get("kind")
 
 
 def keep(state_dir, key, thread):
@@ -161,29 +164,31 @@ def thread_ids(found):
 def one(host, repo, pr, at):
     """A PR of yours read now: its record (module docstring). Raises what gh raised."""
     owner, name = repo["repo"].split("/", 1)
-    threads, reviews, after = [], None, None
+    threads, pull, after = [], None, None
     for _ in range(PAGES):
         found = host.github.gh(repo["host"], "api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}",
                                "-f", f"name={name}", "-F", f"number={pr['number']}",
                                *(["-f", f"after={after}"] if after else []), timeout=TIMEOUT)
         node = (((found or {}).get("data") or {}).get("repository") or {}).get("pullRequest") or {}
-        reviews = reviews if reviews is not None else (node.get("reviews") or {}).get("nodes") or []
+        pull = pull if pull is not None else node                # its reviews and conversation: the first page's
         page = node.get("reviewThreads") or {}
         threads += [shown for shown in (thread(one, repo["me"]) for one in page.get("nodes") or [] if one) if shown]
         info = page.get("pageInfo") or {}
         if not info.get("hasNextPage") or not info.get("endCursor"):
             break
         after = info["endCursor"]
-    return {"updatedAt": pr.get("updatedAt"), "readAt": at, "threads": threads,
-            "changesRequested": changes_requested(reviews or [], repo["me"])}
+    return {"updatedAt": pr.get("updatedAt"), "readAt": at,
+            "threads": threads + conversation.threads(pull, repo["me"]),
+            "changesRequested": changes_requested(conversation.nodes(pull, "reviews"), repo["me"])}
 
 
 def due(last, pr, at):
     """True when the PR is to be read: never read, its updated time moved (or the cards do not say it), or it has
-    something open (a thread not resolved, a change request) that was read AGAIN s ago or more."""
+    something open that its updated time would not show moving (a review thread not resolved: resolvable(), a change
+    request) and was read AGAIN s ago or more."""
     if not last or not pr.get("updatedAt") or last.get("updatedAt") != pr["updatedAt"]:
         return True
-    if not (any(unresolved(thread) for thread in last.get("threads") or []) or last.get("changesRequested")):
+    if not (any(resolvable(thread) for thread in last.get("threads") or []) or last.get("changesRequested")):
         return False
     try:
         return (clock.parse_stamp(at) - clock.parse_stamp(last["readAt"])).total_seconds() >= AGAIN
@@ -191,8 +196,9 @@ def due(last, pr, at):
         return True
 
 
-def refresh(host, config, state_dir, at):
-    """The check's turn (the host's check point): your PRs that are due (due()) read again, the file written whole.
+def refresh(host, config, state_dir, at, again=frozenset()):
+    """The check's turn (the host's check point): your PRs that are due (due()) read again, and those of `again`
+    ("<repo>#<number>": a post there may have landed, said.unsure(): the read settles it), the file written whole.
     Never raises."""
     try:
         before, cards, found, failures, read_now = read(state_dir), yours(state_dir), {}, [], set()
@@ -203,7 +209,7 @@ def refresh(host, config, state_dir, at):
                 continue
             for pr in shown.get("mine") or []:
                 key = f"{repo['name']}#{pr['number']}"
-                if not due(before.get(key), pr, at):
+                if key not in again and not due(before.get(key), pr, at):
                     found[key] = before[key]
                     continue
                 try:

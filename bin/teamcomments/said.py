@@ -87,6 +87,13 @@ def unclaim(state_dir, key, thread_id, unsure=False):
            else {one: value for one, value in last.items() if one not in ("posted", "unsure")})
 
 
+def unsure(state_dir):
+    """The PRs ("<repo>#<number>") with a post that may have landed: the check reads each until a read settles it
+    (landed()), its updated time moved or not (a quiet PR with only comments on no line is read no other way)."""
+    return {key for key, words in of(state_dir).items()
+            if any(isinstance(word, dict) and word.get("unsure") for word in words.values())}
+
+
 def landed(state_dir, found):
     """The check's turn: each post that may not have landed, read since it was sent, is settled by that read. Your
     reply with its text in the thread: posted; none: it did not land, and Post is back. found: read.read()."""

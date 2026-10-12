@@ -9,8 +9,12 @@ the title."). With no thread of the reviewer's open, nothing else is: end-pass r
 maintainer, after a pass held a PR for a description that did not name a new migration: "the reviewer session
 didn't approve cause of the PR description, it's not that critical should be a blocker"."""
 import re
+import sys
 
-TRIAGE = re.compile(r"\s*\*\*Triage\b")               # our notes start so: one note per PR, the latest
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import reviewbody  # noqa: E402
+
+TRIAGE = reviewbody.NOTE                               # our notes start so: one note per PR, the latest
 HEAD = re.compile(r"Triage\W*head\s+`?[0-9a-fA-F]{7,40}`?\s*\.?")   # bold marks off: Triage — head `abc1234`.
 TEXT = r"(?:the )?(?:PR(?:'s)? )?(?:description|title)"
 ON_TEXT = re.compile(rf"(?:one|two|three|four|five|\d+) asks? on {TEXT}(?: and (?:on )?{TEXT})?(?:\.|:\s.*)?",

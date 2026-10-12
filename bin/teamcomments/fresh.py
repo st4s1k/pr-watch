@@ -1,16 +1,22 @@
 """A teammate's thread read again from GitHub just before a reply goes to it (post.py), and before your session is
 told to post its replies (bin/pushseen.py). The check's read may be minutes old, and your session replies on GitHub
-by its own rules, so a reply of yours may be there already: then nothing is posted. One GraphQL read of the thread;
-when it gives a reason to post nothing, the thread read replaces the one read before (read.keep()), so the card shows
-it at once."""
+by its own rules, so a reply of yours may be there already: then nothing is posted. One GraphQL read of the thread (a
+comment on no line: of it and the PR's conversation, conversation.py); when it gives a reason to post nothing, the
+thread read replaces the one read before (read.keep()), so the card shows it at once."""
 import re
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from teamcomments import read, said  # noqa: E402
+from teamcomments import conversation, read, said  # noqa: E402
 
-QUERY = """query($thread: ID!) { node(id: $thread) { ... on PullRequestReviewThread {
-  """ + read.THREAD + """ } } }"""
+# each type's name for its PR, its conversation in it (a reply of yours after it): GitHub has one pullRequest nullable,
+# the other not, and one name for both would not merge
+ON = {"IssueComment": "commentOn", "PullRequestReview": "reviewOn"}
+AFTER = {kind: f" {name}: pullRequest {{ {conversation.COMMENTS} }}" for kind, name in ON.items()}
+QUERY = """query($thread: ID!) { node(id: $thread) { __typename
+  ... on PullRequestReviewThread { """ + read.THREAD + """ }
+  ... on IssueComment { """ + conversation.COMMENT + AFTER["IssueComment"] + """ }
+  ... on PullRequestReview { """ + conversation.REVIEW + AFTER["PullRequestReview"] + """ } } }"""
 NO_NODE = re.compile(r"Could not resolve to a node")   # GitHub's answer for a thread deleted there
 GONE = "it is no longer on GitHub"
 
@@ -49,7 +55,10 @@ def thread(host, repo, thread_id):
             return None
         raise
     node = ((found or {}).get("data") or {}).get("node")
-    return read.thread(node, repo["me"]) if node else None
+    if not node:
+        return None
+    kind = node.get("__typename")
+    return conversation.again(node, node.get(ON[kind]), repo["me"]) if kind in ON else read.thread(node, repo["me"])
 
 
 def refused(host, state_dir, repo, key, thread_id, seen):

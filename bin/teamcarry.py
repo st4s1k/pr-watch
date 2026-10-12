@@ -18,7 +18,7 @@ from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 
-READ_IT = ("fixed locally {label}, {by}'s comment on GitHub at {place} (not one of your findings): {why}. It is "
+READ_IT = ("fixed locally {label}, {by}'s comment on GitHub {where} (not one of your findings): {why}. It is "
            "staged with the rest: read the local work again before the push.")
 
 
@@ -31,7 +31,7 @@ def ask_review(config, repo_name, number, now):
     asks = teamcomments.unasked(config["state_dir"], repo_name, number, review.get("head")) if review else []
     for found, word in asks:
         thread.say(config["state_dir"], repo_name, number, thread.YOU, thread.REVIEW, [], READ_IT.format(
-            label=teamcomments.label(found), by=found.get("by"), place=teamcomments.place(found),
+            label=teamcomments.label(found), by=found.get("by"), where=teamcomments.where_is(found),
             why=word.get("why") or "fixed"), now, who=devtell.who(config, repo_name, number),
             diff=word.get("diff") or "", folder=word.get("folder") or "")
         teamcomments.asked(config["state_dir"], key, found["id"], review["head"])

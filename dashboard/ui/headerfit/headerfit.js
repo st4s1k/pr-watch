@@ -8,9 +8,11 @@
 // words only with SPARE px to spare and never while a check runs, and words a check took (its chip's words longer for
 // a while) wait for the next resize, so the chip's countdown and Check now move no button. With all of them gone and
 // the row still too narrow, the header is two rows: the whole status, the buttons' icons alone; back to one row only
-// with ROWS_SPARE px to spare, never while a check runs.
+// with ROWS_SPARE px to spare, never while a check runs: the room a check's shorter words leave stays after the
+// status, so the row is as wide as when last measured two rows.
 const headerFit = (() => {
   const SHORT = "short";                               // the header's class that hides the status's tail
+  const ROOM = "--status-room";                        // the header's property: the room kept after the status (headerfit.css)
   const STEPS = ["cup", "updicon"];                    // the header's classes, each takes one button's words
   const SPARE = 32;                                    // px: about four of the chip's characters
   const TAIL_SPARE = 8;                                // px: about one of them
@@ -40,13 +42,19 @@ const headerFit = (() => {
 
   // busy(): a check runs, its words shorter or longer for a while
   function mount(header, {busy}) {
-    let width = -1, frame = 0, taken = 0, twoRows = false;   // taken: how many buttons' words a check took
+    // taken: how many buttons' words a check took; held: the status's width when last measured two rows
+    let width = -1, frame = 0, taken = 0, twoRows = false, held = 0;
+    const status = () => header.querySelector(".chip").getBoundingClientRect().width;
     const run = () => {
       cancelAnimationFrame(frame); frame = 0;
       const resized = header.clientWidth !== width, was = shown(header);
       width = header.clientWidth;
+      header.style.removeProperty(ROOM);
       if (resized) taken = 0;
-      else if (twoRows && busy()) return;              // a check's shorter words give no room back: two rows stay
+      else if (twoRows && busy()) {                    // a check's shorter words give no room back: two rows stay
+        header.style.setProperty(ROOM, Math.max(0, held - status()) + "px");
+        return;
+      }
       const list = looks(taken), now = list.findIndex(([short, steps]) => short === was[0] && steps === was[1]);
       let at = resized ? 0 : twoRows ? list.length - 1 : Math.max(0, now), fit;
       // the status's tail comes back with TAIL_SPARE px to spare, a button's words with SPARE, never while a check runs
@@ -58,6 +66,7 @@ const headerFit = (() => {
       if (!resized && busy() && look[1] > was[1]) taken = look[1];
       twoRows = !fit;
       show(header, look);
+      if (twoRows) held = status();
     };
     // a change inside the header is fitted before the frame paints; the header's own class and style are run's
     new MutationObserver(records => { if (records.some(r => r.target !== header)) run(); })

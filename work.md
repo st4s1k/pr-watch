@@ -10,8 +10,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queue's "builds pause here · go on ≈" line ignores the time the builds before it take.** *(S · bug)* The
-   maintainer, 2026-10-13 00:50, a board screenshot: the Queue said "builds pause here · go on ≈ Tue 01:00" over
+1. **The queue's "builds pause here · go on ≈" line ignores the time the builds before it take.** *(S · bug)*
+   The maintainer, 2026-10-13 00:50, a board screenshot: the Queue said "builds pause here · go on ≈ Tue 01:00" over
    item 3, while Usage said "At the last 3 h's pace, builds pause at about 03:00" ("why times don't match", "both
    say builds pause here"). devboard/hooks/forecast.ts cuts() adds the items' costs in the runners' turns and
    compares each start with the room under the pause line now (limits(): (gate.pause - week) × unit); goOn() then
@@ -28,53 +28,49 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "ok" (to: each item's expected start, the line only where use is still
    above it then, its time when that item really starts).
 
+2. **The Errors card says "bug queued: <title>" for ever when that item was dropped and queued again under a new title.** *(S · bug)*
+   The maintainer, 2026-10-13: "says bugs queued but I can't find them in the bug queue", a screenshot of two errors
+   (trading #196's): "→ bug queued: The review reads your session's fix in a worktree …" and "→ bug queued: A long
+   message from your session still reaches the …". Both items were dropped and queued again rewritten (queue.log
+   2026-10-12 10:29 and 12:21, "[bugs] WORK.md: queued dropped …"; inbox/bugs/done/remove-tmux-long.txt with
+   02-tmux-long.item, remove-worktree-read.txt with 08-fix-sent.item), and both shipped under their new titles: "A
+   review or a message from your session starts even when its text is long …" in v1.152.2, "The review reads only
+   the fix your session's reply names …" in v1.160.2. devboard/hooks/reader/errors.ts follow() knows an item by its
+   title only and reads no drop, so the old title stays "queued". Expected: follow() reads the drops in the "[bugs]
+   WORK.md: queued …" lines; a dropped title whose removal came with an item in the same apply (the same file name,
+   remove-<name>.txt and NN-<name>.item, in inbox/bugs/done) follows that item from then on, and its line says the
+   new title ("→ bug queued: <new title> · fixed in v1.152.2"); one with no such item says "dropped" and counts as
+   done (× clears it). errorwatch.py --list says the same (the reader's comment: a change to one goes to the other).
+   Tests: a drop and its same-named item follow to the new title's release; a drop alone gives "dropped", done; an
+   item never dropped is followed as now.
 
-
-2. **The Errors card says "bug queued: <title>" for ever when that item was dropped and queued again under a new
-   title.** *(S · bug)* The maintainer, 2026-10-13: "says bugs queued but I can't find them in the bug queue", a
-   screenshot of two errors (trading #196's): "→ bug queued: The review reads your session's fix in a worktree …"
-   and "→ bug queued: A long message from your session still reaches the …". Both items were dropped and queued
-   again rewritten (queue.log 2026-10-12 10:29 and 12:21, "[bugs] WORK.md: queued dropped …";
-   inbox/bugs/done/remove-tmux-long.txt with 02-tmux-long.item, remove-worktree-read.txt with 08-fix-sent.item), and
-   both shipped under their new titles: "A review or a message from your session starts even when its text is long
-   …" in v1.152.2, "The review reads only the fix your session's reply names …" in v1.160.2.
-   devboard/hooks/reader/errors.ts follow() knows an item by its title only and reads no drop, so the old title
-   stays "queued". Expected: follow() reads the drops in the "[bugs] WORK.md: queued …" lines; a dropped title whose
-   removal came with an item in the same apply (the same file name, remove-<name>.txt and NN-<name>.item, in
-   inbox/bugs/done) follows that item from then on, and its line says the new title ("→ bug queued: <new title> ·
-   fixed in v1.152.2"); one with no such item says "dropped" and counts as done (× clears it). errorwatch.py --list
-   says the same (the reader's comment: a change to one goes to the other). Tests: a drop and its same-named item
-   follow to the new title's release; a drop alone gives "dropped", done; an item never dropped is followed as now.
-
-
-3. **Usage's "builds pause at about 03:00" can be 30 min off either way: the week's % it starts from is a whole
-   number.** *(S · bug)* The maintainer, 2026-10-13: "can the extrapolated pause line time be more accurate?", then
-   "queue the pause-time". At 00:51 Anthropic's live week was 37 % (usage-live.json: "week": 37.0); the last 3 h's
-   pace 32.5 → 37 %, 1.5 % an hour, against the pause line's 0.6; the gap 2.0 points, so they meet in about 2.2 h:
-   03:00. The true week is anywhere from 36.5 to 37.5 %, which alone moves that from about 02:30 to 03:35. Expected:
-   usage.py's week gets tenths from what this Mac used since the live % last went up: it keeps when the live whole %
-   changed (e.g. 36 → 37 at 23:40, in usage-live.json's kept readings) and adds the units of the replies since then
-   over the calibration's week_per_pct, held below the next whole % (37.0 to 37.9); the % the board shows stays
-   whole; series() ends at that figure and the Day view's pace and its meeting point use it. With no change of the
-   whole % seen yet this week, or no calibration, it stays as now. The meeting time rounds to the nearest 10 min
+3. **Usage's "builds pause at about 03:00" can be 30 min off either way: the week's % it starts from is a whole number.** *(S · bug)*
+   The maintainer, 2026-10-13: "can the extrapolated pause line time be more accurate?", then "queue the pause-
+   time". At 00:51 Anthropic's live week was 37 % (usage-live.json: "week": 37.0); the last 3 h's pace 32.5 → 37 %,
+   1.5 % an hour, against the pause line's 0.6; the gap 2.0 points, so they meet in about 2.2 h: 03:00. The true
+   week is anywhere from 36.5 to 37.5 %, which alone moves that from about 02:30 to 03:35. Expected: usage.py's week
+   gets tenths from what this Mac used since the live % last went up: it keeps when the live whole % changed (e.g.
+   36 → 37 at 23:40, in usage-live.json's kept readings) and adds the units of the replies since then over the
+   calibration's week_per_pct, held below the next whole % (37.0 to 37.9); the % the board shows stays whole;
+   series() ends at that figure and the Day view's pace and its meeting point use it. With no change of the whole %
+   seen yet this week, or no calibration, it stays as now. The meeting time rounds to the nearest 10 min
    (devboard/hooks/dayview.ts STEP_MS, as gate.ts's go-on time). Tests (usage's and devboard/tests): a live 37 %
    that was 36 % an hour ago plus 0.4 %'s units since gives 37.4 and a meeting time 20–40 min earlier than from
    37.0; units past a whole % stop at x.9; with no change seen, the whole % as now; the time is on a 10 min step.
    Confirmed: the maintainer, 2026-10-13: "queue the pause-time" (to: tenths from the replies since the live % last
    went up, the time to the nearest 10 min).
 
-4. **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".**
-   *(S · bug)* The maintainer, 2026-10-13: "can't see what's written when lines are long", a screenshot of the
-   Notifications card: the costly note (toasts.ts: who + the item cut at 60 + " has cost N M, twice a usual build (U
-   M)") is cut again at the line's end by ui/Line.tsx (one line, cut with …), so "has cost …" is lost. Expected: in
-   the opened card each note shows whole: its text wraps onto as many lines as it needs, under the text (not under
-   the time), the × on its first line; the folded card stays one line. A note's text keeps its point whole: the
-   costly note no longer cuts the item's title at 60 (the wrap shows it all). Tests (devboard/tests): a
-   200-character note at 80 columns opens on 3 lines whose words add up to the whole text, the × on line one; the
-   folded card is one line.
+4. **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S · bug)*
+   The maintainer, 2026-10-13: "can't see what's written when lines are long", a screenshot of the Notifications
+   card: the costly note (toasts.ts: who + the item cut at 60 + " has cost N M, twice a usual build (U M)") is cut
+   again at the line's end by ui/Line.tsx (one line, cut with …), so "has cost …" is lost. Expected: in the opened
+   card each note shows whole: its text wraps onto as many lines as it needs, under the text (not under the time),
+   the × on its first line; the folded card stays one line. A note's text keeps its point whole: the costly note no
+   longer cuts the item's title at 60 (the wrap shows it all). Tests (devboard/tests): a 200-character note at 80
+   columns opens on 3 lines whose words add up to the whole text, the × on line one; the folded card is one line.
 
-5. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)* The
-   maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
+5. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+   The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
    cut, its rule and its words, in the theme's warning colour (TextSeg c: 'warning', the same as Usage's ┇ mark):

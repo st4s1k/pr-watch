@@ -5,7 +5,8 @@
 // edge (Ghostty) joins into one bar (the maintainer, 2026-10-09: "I think we need a space here"). Under the week's bar, grey lines led by the mark each names: ┃ the calendar and when the week resets, ┇
 // where builds pause and the gate's box, then when builds go again. A line that does not fit drops its last part;
 // the box always stays. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
-// gate, its box by its label (the maintainer: "I don't like the placement of the on-off button")
+// gate, its box by its label (the maintainer: "I don't like the placement of the on-off button"). In Ghostty the week's
+// bar is a chart with the days under it (WeekChart.tsx)
 import type { Usage as Week } from '../model.ts'
 import { aheadOf, behindOf, gateOf, gateParts } from '../gate.ts'
 import { WIDTH } from '../gatebox.tsx'
@@ -16,6 +17,7 @@ import { drawing } from '../ui/context.ts'
 import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
+import { weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 
@@ -105,7 +107,7 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
       <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />
       <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />
       <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col), iw)} />
-      <Painted key="week" columns={iw} draw={{ kind: 'usage', usage: u, thin: true }} />
+      {weekRows(u, iw)}
       <Gap key="u-gap-week" />
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}

@@ -105,7 +105,10 @@ Layout:
   triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
   "… · fixed in v1.88.1 · done"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
-  a stage per line and a calm week in one line. Links open on ⌘Click (`hooks/links.ts`): a release's version its GitHub
+  a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`, `hooks/terminal.ts`) the bars are block
+  glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
+  `state/.progress-series`; `specs/board-ghostty.md`); every other terminal keeps the box-drawing bars and the one-row
+  week. Links open on ⌘Click (`hooks/links.ts`): a release's version its GitHub
   page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
   message its record's link. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
@@ -394,4 +397,4 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   the first two share `runner/queuefile.py`'s insert and remove with the runner's apply, and `ship.py --remove` its
   remove (the item from the Bugs, the Queue or Waiting for the maintainer).
 - `usage/usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
-  (`usage/usage-anchor.json`), else from the calibration.
+  (`usage/usage-anchor.json`), else from the calibration; `--series` the week hour by hour for the board's chart.

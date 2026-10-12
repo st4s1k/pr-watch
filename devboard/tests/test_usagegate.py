@@ -1,6 +1,7 @@
 """The usage gate keeps the week on pace (usage/usage.py --gate): a build starts only while the week used is at or under
 the pace line plus gate.json's points (0 by default), never waits in the last 12 h before the weekly reset, waits at a
-high % mid-week too, and after a refill (the week's % drops, the same reset) the line starts again from it. A copy of
+high % mid-week too, and after a refill (the week's % drops, the same reset) the line starts again from it; --series
+gives the week hour by hour for the dev board's chart in Ghostty. A copy of
 usage.py in a temp folder, its reading written beside it (no keychain, no network: a made-up `security` on PATH), a
 temp HOME: never the live state/.
 
@@ -178,6 +179,23 @@ class Gate(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertNotIn("On pace again", said)
         self.assertIn(f"(7 % ahead). No pause from {hm(reset - timedelta(hours=12))}.", said)
+
+    def test_the_series_hour_by_hour_ends_at_the_week_as_the_board_shows_it(self):
+        reset = self.now + 3.5 * DAY                                      # the week started 84 h ago
+        self.assertEqual(json.loads(self.run_usage("--series").stdout), {})   # no numbers: nothing to draw
+        self.reading(40, reset)
+        self.replies((self.now - 2 * DAY, 100000), (self.now - timedelta(hours=1.5), 300000))
+        got = json.loads(self.run_usage("--series").stdout)
+        at = dict((x, y) for x, y in got["points"][:-1])                  # by % of the week's time, an hour apart
+        self.assertEqual([at[0.0], at[round(35 / 168 * 100, 2)], at[round(36 / 168 * 100, 2)]], [0, 0, 10])
+        self.assertEqual([at[round(82 / 168 * 100, 2)], at[round(83 / 168 * 100, 2)]], [10, 40])
+        self.assertEqual(got["points"][-1], [50.0, 40.0])                # now: the week's 40 %
+        self.assertEqual([got["from"], got["opens"]], [0.0, round(156 / 168 * 100, 2)])
+        self.assertEqual(got["days"], [f"{(reset - 7 * DAY + d * DAY).astimezone():%a}" for d in range(7)])
+        write(os.path.join(self.state, "usage-refill.json"), {"at": (self.now - DAY).isoformat(), "week_reset": reset.isoformat()})
+        got = json.loads(self.run_usage("--series").stdout)
+        self.assertEqual(got["from"], round(60 / 168 * 100, 2))         # after a refill: from it, the replies since
+        self.assertEqual([got["points"][0], got["points"][-1]], [[got["from"], 0], [50.0, 40.0]])
 
 
 if __name__ == "__main__":

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings says the effort Claude Code really runs at
+- **Fixed** Model per review now says the effort Claude Code uses. With Opus 5.5 at Extra high, the effort said
+  "Default (high)". It now says "Default (Extra high)".
+- **Fixed** Each row's Default effort follows the model picked on that row. Claude Code keeps an effort per model in
+  `modelSettings` in its `settings.json`, and that one wins for its model.
+- **Fixed** A model name such as `opus` in Claude Code's `settings.json` now finds that model's own effort.
+- **Fixed** Undo last save names a Default effort as its row says it.
+- **Changed** The Default effort uses the list's words, so "Default (high)" is now "Default (High)".
+
 ## v1.167.0 · 2026-10-13
 
 ### The tour shows who has each item on your PR's card

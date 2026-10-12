@@ -54,8 +54,6 @@ Next bug: none: the Bugs list is empty.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Settings says "Default (high)" for the effort, while Claude Code runs Opus 5.5 at Extra high.** *(S · bug)* The maintainer, 2026-10-13: "why is the default effort high, not xhigh, like in my claude sessions?" ~/.claude/settings.json has `"effortLevel": "high"` at the top and `"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-opus-5": {"effortLevel": "xhigh"}, "claude-fable-5-1": {"effortLevel": "high"}}`: Claude Code keeps an effort per model, and the per-model one wins for that model. bin/claudedefaults.py own() reads only CLAUDE_CODE_EFFORT_LEVEL and the top `effortLevel`, so every "Default" effort in Settings → Model per review reads "Default (high)". Expected: the effort is read as Claude Code picks it: the env first, then `modelSettings.<the default model's id>.effortLevel` (the id own()'s model step already finds, e.g. claude-opus-5-5 from a background session's transcript; an id with a date or a "[1m]" matches its plain key), then the top `effortLevel`. Here Settings then says "Default (Extra high)". A row whose model is Opus or Sonnet (not Default) says the effort that model gets: its own modelSettings entry when there is one. Tests: settings.json with both keys gives xhigh for claude-opus-5-5 and high for a model with no entry; the env still wins; an unreadable modelSettings falls back to the top key.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

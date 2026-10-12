@@ -4336,19 +4336,21 @@ class Pages(unittest.TestCase):
         (Opus; Sonnet for your private recheck, whose trial line links Activity while it is on Sonnet); a value
         config.json has by hand that is none of the choices shows, red under its own row only, and Save refuses it; a
         choice fixes it and Save keeps every kind's two values. Each Default choice says what it is: Claude Code's
-        effort from its settings.json, its model from a session that ran on it (bin/claudedefaults.py)."""
+        effort from its settings.json, its model from a session that ran on it (bin/claudedefaults.py); the effort's,
+        what the row's model gets (its own modelSettings entry), as the model list changes."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c["auto_review"].update(model="", effort="", models={"conflict": {"model": "gpt"}}))
         claude = os.path.join(box.home, ".claude")
         os.makedirs(os.path.join(claude, "projects", "-code"), exist_ok=True)
         with open(os.path.join(claude, "settings.json"), "w") as out:   # the sandbox's own Claude Code
-            json.dump({"effortLevel": "high"}, out)
-        with open(os.path.join(claude, "projects", "-code", "s1.jsonl"), "w") as out:
-            out.write(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5"}}) + "\n")
-        with open(os.path.join(box.state, "sessions.log"), "a") as out:
-            out.write(json.dumps({"at": prwatch.clock().strftime(prwatch.STAMP), "event": "start", "tmux": "pr-watch-s1",
-                                  "session": "s1", "model": "default"}) + "\n")
+            json.dump({"effortLevel": "high", "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}}}, out)
+        for session, model, ran_on in (("s1", "default", "claude-opus-5-5"), ("s2", "sonnet", "claude-sonnet-5-5")):
+            with open(os.path.join(claude, "projects", "-code", session + ".jsonl"), "w") as out:
+                out.write(json.dumps({"type": "assistant", "message": {"model": ran_on}}) + "\n")
+            with open(os.path.join(box.state, "sessions.log"), "a") as out:
+                out.write(json.dumps({"at": prwatch.clock().strftime(prwatch.STAMP), "event": "start",
+                                      "tmux": "pr-watch-" + session, "session": session, "model": model}) + "\n")
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
         page.click("#gearBtn")
@@ -4362,8 +4364,20 @@ class Pages(unittest.TestCase):
                                 ["Implementing a ticket", "opus", "default"]])
         self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_model')).map(o => o.value + '=' + o.label)"),
                          ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
-        self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_effort')).map(o => o.label)"),
-                         ["Default (high)", "Low", "Medium", "High", "Extra high", "Max"])
+        efforts = "dropdown.choices($('f_auto_review_models_KIND_effort')).map(o => o.label)"
+        self.assertEqual(page.js(efforts.replace("KIND", "full")),
+                         ["Default (Extra high)", "Low", "Medium", "High", "Extra high", "Max"],
+                         "Opus, Claude Code's own model here: its own modelSettings entry, not the top effortLevel")
+        self.assertEqual(page.js(efforts.replace("KIND", "mine_recheck"))[0], "Default (High)",
+                         "Sonnet 5.5 has no entry of its own")
+        pick = ("(() => { const f = document.getElementById('f_auto_review_models_mine_recheck_model'); f.value = 'MODEL';"
+                " ['input', 'change'].forEach(t => f.dispatchEvent(new Event(t, {bubbles: true}))); })()")
+        page.js(pick.replace("MODEL", "opus"))
+        self.assertEqual([page.js(efforts.replace("KIND", "mine_recheck"))[0],
+                          page.js("$('f_auto_review_models_mine_recheck_effort').textContent")],
+                         ["Default (Extra high)"] * 2, "the list and its box follow the row's model")
+        page.js(pick.replace("MODEL", "sonnet"))
+        self.assertEqual(page.js(efforts.replace("KIND", "mine_recheck"))[0], "Default (High)", "and back")
         self.assertEqual(page.js("dropdown.choices($('f_review_level'))[0].label"), "Default (Comments only)",
                          "a list of the sheet's own says its default too")
         self.assertEqual(page.js("[[...document.querySelectorAll('#cfgForm .field.bad')].map(f => f.querySelector('.name').textContent),"
@@ -4388,6 +4402,19 @@ class Pages(unittest.TestCase):
         self.assertEqual((models["conflict"], models["mine_recheck"], models["full"]),
                          ({"model": "sonnet", "effort": "low"}, {"model": "opus", "effort": "default"},
                           {"model": "opus", "effort": "default"}))
+        back = json.loads(open(box.config).read())       # Undo last save names a Default as its row says it
+        back["auto_review"]["models"]["conflict"]["effort"] = "default"
+        with open(box.config + ".bak", "w") as out:
+            json.dump(back, out)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn !== '' && !$('cfgUndo').disabled")
+        page.click("#cfgUndo")
+        rows = self.dialog(page, "Undo the last save?")[0]
+        effort = [row for row in rows if row.endswith(" auto_review.models.conflict.effort")]
+        self.assertEqual(len(effort), 1, rows)
+        self.assertTrue(effort[0].endswith("Conflict pass · effort: Low → Default (High) auto_review.models.conflict.effort"),
+                        "the row is on Sonnet: not Claude Code's own model's Extra high")
+        page.click("#dlgB0")
         self.assertEqual(page.errors(), [])
 
     def test_settings_repos_one_line_each(self):

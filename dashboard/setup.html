@@ -527,9 +527,9 @@ function stepOptions() {
     <div class="form"><label for="title">Name</label><input id="title" type="text" placeholder="${esc(S.defaults.title)}" value="${esc(a.title)}">
       <div class="help">On the dashboard, the notifications and the Desktop app.</div></div>
     ${sw("oNotify", a.notifications, "Notifications", "A macOS notification for each new PR event and each error. A critical error always notifies.")}
-    ${sw("oAuto", a.autoReview, "Automatic review", "Claude reviews a PR by itself when something new happens on it, one PR at a time, in the background. Off: you only get notified.",
+    ${sw("oAuto", a.autoReview, "Automatic review", "Claude reviews a PR by itself when something new happens on it, one PR at a time, in the background. It leaves comments only by default; ⚙ Settings → Rules gives Full review to a repo or a person. Off: you only get notified.",
       `Needs Claude Code and tmux (step ${at(stepCheck) + 1}) and the review skills (step ${at(stepExtras) + 1}).`)}
-    ${sw("oApprove", a.autoApprove, "Auto approve when nothing is outstanding", "Off (manual approve): you stay the one who signs off. A review that finds nothing outstanding says so, and its card waits under Ready for your approval with an Approve button. On: the review approves by itself.",
+    ${sw("oApprove", a.autoApprove, "Auto approve when nothing is outstanding", "Only for PRs a rule gives Full review: by default reviews leave comments only. Off (manual approve): you stay the one who signs off. A review that finds nothing outstanding says so, and its card waits under Ready for your approval with an Approve button. On: the review approves by itself.",
       a.rules.length ? "Rules from your team: " + a.rules.map(ruleSaid).join("; ") + ". ⚙ Settings → Rules changes them." : "")}
     ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}`;
   const hours = S.defaults.working_hours;

@@ -3915,6 +3915,11 @@ class Pages(unittest.TestCase):
                          "Everyone's Only when you ask: the switch in Reviews off")
         self.assertTrue(page.js("document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/web\"]').disabled"),
                         "off for all: the repos' words greyed, as their switches")
+        for answer in ("none", "ask"):                  # Not reviewed, then Only when you ask
+            page.js(f"(s => {{ s.value = '{answer}'; s.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})"
+                    "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
+        self.assertEqual(page.js("$('f_review_level').value"), "comments",
+                         "a review may then leave comments only: Full review is never picked for you")
         page.click("#cfgSave")
         page.wait("!document.getElementById('settings').classList.contains('open')")
         with open(box.config) as source:
@@ -3923,6 +3928,7 @@ class Pages(unittest.TestCase):
                                           {"repo": "api", "review_level": "comments"}])
         self.assertEqual({r["repo"]: r.get("auto_review", True) for r in saved["repos"]}, {"acme/api": False, "acme/web": False})
         self.assertFalse(saved["auto_review"]["enabled"])
+        self.assertEqual(saved["review_level"], "comments")
         self.assertEqual(page.errors(), [])
 
     def test_settings_a_right_hand_cell_of_the_grid_shows_its_tooltip_whole_inside_the_window(self):
@@ -4328,7 +4334,7 @@ class Pages(unittest.TestCase):
                          ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
         self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_effort')).map(o => o.label)"),
                          ["Default (high)", "Low", "Medium", "High", "Extra high", "Max"])
-        self.assertEqual(page.js("dropdown.choices($('f_review_level'))[0].label"), "Default (Full review)",
+        self.assertEqual(page.js("dropdown.choices($('f_review_level'))[0].label"), "Default (Comments only)",
                          "a list of the sheet's own says its default too")
         self.assertEqual(page.js("[[...document.querySelectorAll('#cfgForm .field.bad')].map(f => f.querySelector('.name').textContent),"
                                  " document.getElementById('e_f_auto_review_models_conflict_model').textContent]"),

@@ -22,6 +22,8 @@ RULE_KEYS = ("review_level", *RULE_SWITCHES)           # the per-PR settings a r
 AUTO = "auto_review"                                   # automatic review takes the PR by itself: from the answer
 PASS = "pass_level"                                    # the level a pass runs at: the answer, or a Review now's
 REVIEWED = ("full", "comments")                        # the answers automatic review starts by itself
+DEFAULT_LEVEL = "comments"                             # Everyone's answer when config.json never set one: an approval
+                                                       # needs a rule someone chose to write
 ASKED = ("off", "repo off", "rule")                    # auto_off()'s: Only when you ask, a Review now still runs
 SWITCH_WORDS = {"auto_approve": ("auto approve", "manual approve"),   # a rule's switch on, off: in a rule's line
                 "suggest_conflicts": ("suggest conflict fixes", "no conflict fixes"),
@@ -64,8 +66,8 @@ def everyone_on(config: Config) -> bool:
 
 
 def field_level(config: Config) -> str:
-    """What a review may do in Settings › Reviews."""
-    return config["review_level"] if config.get("review_level") in LEVEL_NAMES else "full"
+    """What a review may do in Settings › Reviews; never set: Comments only (DEFAULT_LEVEL)."""
+    return config["review_level"] if config.get("review_level") in LEVEL_NAMES else DEFAULT_LEVEL
 
 
 def global_values(config: Config) -> Dict[str, Any]:
@@ -93,11 +95,12 @@ def repo_values(config: Config, repo: Dict[str, Any]) -> Dict[str, Any]:
 
 def asked_level(config: Config, repo: Dict[str, Any], layer: Layer) -> str:
     """The level a Review now runs at where `layer` answers Only when you ask: a rule's, a Full review; a switch's, the
-    level it gives when on (the repo's own, else the one in Settings › Reviews), so Comments only stays Comments only."""
+    level it gives when on (the repo's own, else the one in Settings › Reviews, else the default), so Comments only
+    stays Comments only."""
     if isinstance(layer[3], int):
         return "full"
     own, field = valid(repo).get("review_level"), field_level(config)
-    return own if own in REVIEWED else field if field in REVIEWED else "full"
+    return own if own in REVIEWED else field if field in REVIEWED else DEFAULT_LEVEL
 
 
 def matching(config: Config, repo: Dict[str, Any], login: Optional[str],

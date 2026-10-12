@@ -5,6 +5,8 @@ import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { BUGS_LANE, BUILD_LANE, TOOLS_LANE, type LaneDef } from '../hooks/lanes.ts'
 import { filled } from '../hooks/stages.ts'
+import { journeyShape, nowAt } from '../hooks/journey.ts'
+import { inside } from '../hooks/ui/Card.tsx'
 import { lane, LaneFlight } from '../hooks/components/Lane.tsx'
 import { place, type Node } from '../hooks/layout.ts'
 import { Stack } from '../hooks/ui/layers.tsx'
@@ -29,9 +31,9 @@ test('the three lanes draw through one component: the board\'s cards are its dra
       const card = must(b, l.keys.card)
       const own = must(flight(l, ALL, Number(card.props?.width), wide), l.keys.card)
       expect([said(card), shapeOf(card, l)]).toEqual([said(own), shapeOf(own, l)])          // nothing else draws it
-      return shapeOf(card, l).slice(0, 5)
+      return shapeOf(card, l).slice(0, 7)
     })
-    expect(shapes).toEqual(LANES.map(() => ['h', 'title', 'meta', 'now', 'journey']))
+    expect(shapes).toEqual(LANES.map(() => ['h', 'title', 'meta', 'gap', 'now', 'journey', 'gap2']))   // a blank line around the bar
     const stages = LANES.map((l) => (wide ? blocks(must(b, l.keys.short + '-stages')) : blocks(must(b, l.keys.card)))
       .map(keyOf).filter((k) => k.startsWith('st-')).map((k) => k.replace('st-' + l.keys.stage, '')))
     expect(stages).toEqual(LANES.map((l) => l.stages.map((s) => s.name)))                     // the lane's stages, in its order
@@ -76,6 +78,20 @@ test('a made-up lane with three stages draws with no new component: three stage 
   const narrow = docs(80, false)
   expect(said(must(narrow, 'st-docs-Publish'))).toMatch(/^◌ Publish –\s+after the review$/)
   for (const [n, w] of [[wide, 92], [narrow, 80]] as const) fits(n, w)
+})
+
+test('the "now" word marks the fill\'s end on every lane\'s card; nothing running, the bar has its blank lines all the same', () => {
+  for (const l of LANES) {
+    const card = flight(l, ALL, 92, true)
+    const shape = journeyShape(filled(l.stages, l.read(ALL)!.flight!.stages), inside(92))
+    const at = nowAt(shape)!
+    expect([said(must(card, l.keys.short + '-now')).indexOf('now') + 1, shape[at]!.role, shape[at + 1]!.role]).toEqual([at, 'fill', 'track'])
+  }
+  const still: LaneDef = { ...DOCS, read: () => ({ flight: { item: 'The board\'s guide', stages: [
+    { name: 'Write', state: 'done', value: '20', unit: 'min', detail: 'written', weight: 3 }] }, word: 'between' }) }
+  for (const wide of [true, false]) {
+    expect(shapeOf(must(flight(still, RUNNING, 92, wide), 'docs-flight'), still).slice(0, 6)).toEqual(['h', 'title', 'meta', 'gap', 'journey', 'gap2'])
+  }
 })
 
 test('a stage the lane does not list is drawn after its own, never lost', () => {

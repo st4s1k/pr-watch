@@ -59,7 +59,7 @@ const dotCells = (p: Palette, frame: number, color: 'success'): Cell[] =>
 const barRow = (cells: Cell[]): Cell[] => cells.map(([ch, color, kind]) => (kind === 'gap' ? [' ', null] : [ch, color]))
 
 // Block bars (Ghostty): a row of lower half blocks, the fill's end half a cell, every mark a thin full-height line in
-// its own colour (the calendar and now in the text colour, the gate's in amber). No glyph ends at 1/8 of a half cell
+// its own colour (the calendar in the text colour, the gate's in amber). No glyph ends at 1/8 of a half cell
 const BLOCK: Record<string, string> = { '━': '▄', '─': '▄', '╸': '▖', '╴': '▖', '┃': '▏', '┇': '▏' }
 const blockRow = (cells: Cell[]): Cell[] => barRow(cells).map(([ch, color]) => [BLOCK[ch] || ch, color])
 const bar = (cells: Cell[], blocks: boolean) => (blocks ? blockRow(cells) : barRow(cells))
@@ -81,7 +81,7 @@ const ROLE: Record<string, TextSeg['c']> = { done: 'success', fill: 'permission'
 export function drawText(draw: Draw, columns: number): TextSeg[] {
   switch (draw.kind) {
     case 'shimmer': return [{ t: draw.text, c: 'permission', b: true }]
-    case 'journey': return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '━', c: ROLE[c.role], d: c.role === 'track' }))
+    case 'journey': return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : '━', c: ROLE[c.role], d: c.role === 'track' }))
     case 'usage': return usageText(draw.usage, columns)
     case 'spin': return [{ t: '◐', c: 'permission' }]
     case 'dot': return [{ t: '●', c: draw.color }]

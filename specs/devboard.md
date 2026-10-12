@@ -206,6 +206,12 @@ runner's notes, then the item, its kind and cost, a "now" over the journey bar, 
 a card each where wide (none stuck) and a line each where narrow; a stage its reader does not give waits, with its
 definition's words. A new lane or a new stage is a new entry, no new component.
 
+The journey bar is one unbroken bar with a blank line above and under it (2026-10-12, the maintainer: "the thick line
+has it's issues, lack of spacing around", "what is the now gap?"): the running stage's fill ends at now, with no
+cell or mark of its own, and the "now" word over that column marks it (a held stage: the word over its start). The
+blank lines: one between the facts line and the "now" (or the bar, when nothing runs), one between the bar and the
+stages. The same on every lane's card and in every terminal.
+
 Each In flight card's cost is its build session's own, its agents' too (2026-10-10, with the runners' shares): the
 running build's so far, else the build that answered READY with the item's commit or its title (a tools item has no
 commit: the tools runner's newest READY); a tools item built by hand has none. Said in % of the week as the Usage card counts it, against what a build of its size and kind

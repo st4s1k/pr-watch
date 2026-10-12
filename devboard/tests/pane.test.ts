@@ -62,9 +62,9 @@ test('the Raster colours follow the theme: light and dark', async ($, on) => {
   const journey = await ui.find({ key: 'journey' })
   expect(journey?.type).toBe('Raster')
   const cells = colours(String(journey?.props.cells))
-  expect(cells[0]).toEqual(['━', rgb(PALETTES.light.successLo)])                     // one row of ━, the marks on it
+  expect(cells[0]).toEqual(['━', rgb(PALETTES.light.successLo)])                     // one row of ━, no mark on it
   expect(journey?.props.rows).toBe(1)
-  expect(cells.find((c) => c[0] === '┃')?.[1]).toBe(rgb(PALETTES.light.tick))
+  expect([...new Set(cells.map((c) => c[0]))].sort()).toEqual([' ', '━'])
 })
 
 test('reads: every 30 s closed, every 5 s open; motion by blit only while something runs and the pane is open', { plugins: [CLOSER] }, async ($, on) => {

@@ -42,8 +42,8 @@ test('block bars in Ghostty: half blocks, the fill ending at half a cell, thin m
   expect(drawCells(mini, 3, P, 0, true)).toEqual([['▄', P.blue], ['▖', P.blue], ['▄', P.track]])
   expect(drawCells(mini, 3, P, 0)).toEqual([['─', P.blue], ['─', P.track], ['─', P.track]])
   const journey = { kind: 'journey', shape: journeyShape(JOURNEY, 40), live: true } as const
-  expect(chars(drawCells(journey, 40, P, 3, true))).toMatch(/^▄+ ▄+▏▄+ ▄+ ▄+$/)
-  expect(chars(drawCells(journey, 40, P, 3))).toMatch(/^━+ ━+┃━+ ━+ ━+$/)
+  expect(chars(drawCells(journey, 40, P, 3, true))).toMatch(/^▄+ ▄+ ▄+ ▄+$/)              // no thin line for now
+  expect(chars(drawCells(journey, 40, P, 3))).toMatch(/^━+ ━+ ━+ ━+$/)
 })
 
 test('in a Ghostty session the bars are blocks and the week a chart; in another terminal the board stays as it is', async ($, on) => {
@@ -59,7 +59,7 @@ test('in Ghostty the moving bars repaint in blocks too', async ($, on) => {
   const { calls, clock } = stubs(on, [SHIPPING], { term: 'ghostty' })
   await opened($, 140)
   await clock.advance(1000)
-  expect(colours(calls.painted.journey || '').map((c) => c[0]).join('')).toMatch(/^[▄▏ ]*▄[▄▏ ]*$/)
+  expect(colours(calls.painted.journey || '').map((c) => c[0]).join('')).toMatch(/^▄[▄ ]*$/)
 })
 
 test('Ghostty with the board in the desktop app: no picture there, the week in text', async ($, on) => {

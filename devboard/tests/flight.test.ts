@@ -8,7 +8,7 @@ import { BUGS_BUILDING, BUGS_OFF, BUGS_STOPPED, BUILDING_FLIGHT, FAILING, JOB, J
   SHIPPING, STOPPED } from './fixtures.ts'
 import { board, drawBoard, edgeOf, findAll, has, must, opened, rgb, runs, said, stubs, texts } from './kit.tsx'
 
-test('the journey: one segment per stage by its weight, done full, the running one to its fraction, a now tick', () => {
+test('the journey: one segment per stage by its weight, done full, the running one to its fraction, now its fill\'s end', () => {
   const shape = journeyShape(JOURNEY, 88)
   const lens = [0, 1, 2, 3].map((s) => shape.filter((c) => c.stage === s).length)
   expect(lens.reduce((a, b) => a + b, 0) + 3).toBe(88)
@@ -17,7 +17,9 @@ test('the journey: one segment per stage by its weight, done full, the running o
   expect(shape.filter((c) => c.stage === 0).every((c) => c.role === 'done')).toBe(true)
   const fill = shape.filter((c) => c.role === 'fill').length
   expect(fill).toBe(Math.round(0.28 * lens[1]!))
-  expect(nowAt(shape)).toBe(lens[0]! + 1 + fill)
+  expect(nowAt(shape)).toBe(lens[0]! + 1 + fill - 1)                                     // the fill ends where now is
+  expect([shape[nowAt(shape)!]!.role, shape[nowAt(shape)! + 1]!.role]).toEqual(['fill', 'track'])
+  expect([...new Set(shape.map((c) => c.role))].sort()).toEqual(['done', 'fill', 'gap', 'track'])   // no cell of its own
   expect(shape.filter((c) => (c.stage || 0) >= 2).every((c) => c.role === 'track')).toBe(true)
 })
 
@@ -29,7 +31,7 @@ test('the journey moves: frames change only the running fill, done stays still',
   const changed = a.map((c, i) => (c[1] && b[i]![1] && rgb(c[1]) !== rgb(b[i]![1]!) ? shape[i]!.role : null)).filter(Boolean)
   expect(changed.length).toBeGreaterThan(0)
   expect(new Set(changed)).toEqual(new Set(['fill']))
-  expect(a[nowAt(shape)!]!.slice(0, 2)).toEqual(['┃', p.tick])
+  expect(a.map((c) => c[0]).join('')).toMatch(/^━+ ━+ ━+ ━+$/)                            // unbroken: no mark cuts it
 })
 
 test('cost: the build so far against the usual build, amber at twice it; each release its cost', () => {

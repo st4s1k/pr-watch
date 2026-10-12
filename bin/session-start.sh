@@ -33,6 +33,9 @@ fi
 SESSION=${SESSION:-${PR_WATCH_SESSION:-pid-$PPID}}
 SESSION=$(printf '%s' "$SESSION" | LC_ALL=C tr -c 'A-Za-z0-9._-' '_' | cut -c 1-128)
 STATE=$("$PY" "$HERE/prwatch.py" get state_dir) || exit 0
+if [ -z "${PR_WATCH_BACKGROUND:-}" ]; then             # the waiting list reads GitHub (seconds): it starts now, beside
+  exec 3< <("$PY" "$HERE/watch-prs.py" waiting 2>/dev/null)   # the steps below, and is printed in its place
+fi
 TITLE=$("$PY" "$HERE/prwatch.py" get title)
 LABEL=$("$PY" "$HERE/prwatch.py" get label)
 echo "$TITLE runs as LaunchAgent $LABEL over the repos in $("$PY" "$HERE/prwatch.py" config-path)."
@@ -73,7 +76,8 @@ else
   echo "Automatic review is OFF: do NOT arm the monitor. No session wake-ups, zero usage."
   echo "Review only when the person asks; the list below is for reference."
 fi
-"$PY" "$HERE/watch-prs.py" waiting 2>/dev/null
+cat <&3
+exec 3<&-
 echo "Before a pass: $SHOWN/watch-prs.py claim <repo> <pr> <head> $SESSION (exit 3: another session has it, skip;"
 echo "any other failure: stop and tell the person)."
 echo "After a pass: $SHOWN/watch-prs.py mark <repo> <pr> <head the pass read>, then release <repo> <pr> $SESSION."

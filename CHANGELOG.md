@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.160.6 · 2026-10-12
 
 ### The README fits on one screen; its table of tasks is a How do I… page
 - **Changed** The README is now about 300 words: what PR Watch does, how to install it, and where the docs are.

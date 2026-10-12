@@ -52,15 +52,20 @@ row, its name after its switch; every phone keeps the row.
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
 - An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
-  row; one muted sentence that says what it waits for, on whom, and how its checks stand (*"2 open findings wait for
-  API-12. Checks green."*), with the only line in the card under it; then its parts, each with its name in a muted
+  row; one sentence that says whose move it is; where the PR stands; then its parts, each with its name in a muted
   column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
+- The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
+  min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
+  is a menu: pick another session there, or **Stop telling**. With nobody's move, it says the state: *"Approved,
+  nothing open."* Under it, small: how the session got the PR and when it was told; behind a fold, the other
+  sessions on the ticket, which get nothing; then what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
+- Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
+  (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"after the fixes"*, *"an approval"*). Green is done; the stage now has
+  a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead.
 - The parts, each only when it has something to say:
   - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
   - **Branch**: behind main or in conflict, in red, with **Copy as prompt**; more than one commit; what a rebase did.
   - **Open 2**: each open finding, and your teammates' open comments under **From reviewers**.
-  - **Session**: the session that works on it (*"**API-12 ▾** is on it"*: its name is a menu), what Auto-fix
-    sent (*"sent to API-12 at 12:41"*) and pushed (*"pushed 4a1b2c3 · fixes f1, f3"*).
   - **Checks**: the failing checks and the required ones that run, or *"all 9 checks passed"*.
   - **Merge**: what Merge waits for, while Merge is on.
   - **Review**: the review's summary, the ticket's criteria (**› AC 3 of 3 met**), what the last push fixed, then
@@ -231,8 +236,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   runs, or with nothing open, the next ones will), then each new review's result by itself; the session and the
   review settle each one together (below), and what both agree the session builds in your checkout, runs the repo's
   tests, stages (`git add`) and says so to the review with the staged diff. It does not commit or push yet:
-  **Auto-push** tells it to once everything is settled (below); turned off, both stay yours. The card's status
-  line says *"sent to API-12 at 12:41"*. Each
+  **Auto-push** tells it to once everything is settled (below); turned off, both stay yours. Under the card's
+  sentence, small: *"told 12:41"*. Each
   flip is a line in Activity. Fix off hides the switches and stops what they send; on again, each is as you left
   it.
 - **Which session: one per ticket.** Every PR of a ticket tells the same Claude session, chosen once, with nothing
@@ -248,14 +253,14 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   the PR, or one you gave it, stays. With the PR's Auto-fix on, it
   is told the open findings with no press, then each new review's result, a mark you set on the card, and each
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
-  name. One row on the card, under the review's steps, says *"API-12 · picked by PR Watch"*, the session's latest
-  request in its name's hover. Another session on the ticket gets nothing, and the card says so in amber: *"API-7 is
-  on this ticket too: it gets nothing"*. The session's name is its own menu, on every telling line (**API-12 ▾**,
-  **ABC-123 ▾**'s session, or **a session ▾** while nobody is told). Under **Switch to:** it lists all your running
+  name. The card's sentence names it, *"**API-12 ⌄** was told 2 findings at 22:32"* with *"picked by PR Watch"*
+  under it, the session's latest request in its name's hover. Another session on the ticket gets nothing, and the
+  card says so behind a fold under the sentence: *"1 other on this ticket gets nothing"*. The session's name is its
+  own menu (**API-12 ⌄**, **ABC-123 ⌄**'s session, or **a session ⌄** while nobody is told). Under **Switch to:** it lists all your running
   Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
   the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
   can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
-  PR of the ticket from now on (*"API-12 is on it"*, *"Given #199 at 14:52"* in its hover). The menu's last row is
+  PR of the ticket from now on (*"API-12 is on 2 findings"*, *"given #199 at 14:52"* under it). The menu's last row is
   **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to that session, not even
   **Send to my session**, until you pick it again. When the ticket's session ends, PR Watch says so once (in
   actions.log) and the card asks which one is next; nothing is told meanwhile, and one that comes back is the
@@ -264,8 +269,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   the same folder too, each also shows when it opened. A closed window's session, left exiting, is not listed. A
   session you rename or resume stays the ticket's, under its new name.
 - **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
-  `pr-watch-ctl.sh claim api 199` (`unclaim` lets it go): from then on the row says *"API-12 is on it"* (*"Claimed
-  #199 at 14:52"* in its hover), PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
+  `pr-watch-ctl.sh claim api 199` (`unclaim` lets it go): from then on the sentence says *"API-12 is on 2 findings"*
+  (*"claimed #199 at 14:52"* under it), PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
   command from its process, not from its folder, branch or name. Every message says how to claim and how to answer.
 - **The first message says why.** It tells the session why the PR is its own. It names the story, and says whether
   the session claimed the PR, you gave it, or PR Watch picked it. A session on another branch, or in another repo's
@@ -277,10 +282,11 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   settled keeps its answer. A teammate's comment told to it counts too, by its label (`c14701`), and its owner line
   shows under the comment; the clock below runs for findings and checks only. No answer in 10 min: one reminder,
   or, with the PR's Auto-fix on, PR Watch's own session takes the PR (below). In 20 min: the item says *"Stuck 22
-  min: API-12 has not answered · nudged at 15:02 · switch the session below"* in red, the card turns red (*"2
-  findings · stuck 22 min"*), and you get one notification, by your notification settings. Each item gets these
-  once; a finding marked or a check turned green owes nothing. A stuck check's line says *above*. The session's name
-  on the Session line is the one place to switch: pick another session there, and the stuck items go to it at once.
+  min: API-12 has not answered · nudged at 15:02 · switch the session above"* in red, the card turns red (*"2
+  findings · stuck 22 min"*), its sentence says *"**API-12 ⌄** has not answered 2 findings for 22 min"*, and you get
+  one notification, by your notification settings. Each item gets these once; a finding marked or a check turned
+  green owes nothing. The session's name in the card's sentence is the one place to switch: pick another session
+  there, and the stuck items go to it at once.
   **Open its window** shows a session PR Watch started. The same clock runs for the review: your session's question
   it has not answered.
 - **A session held by a prompt.** A session that waits at a prompt in its window gets no reminder, and PR Watch does
@@ -290,9 +296,9 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.
-- **Nobody claimed it.** The row says *"2 findings wait for a session ▾"*, each open finding *"Waits for a session"*,
-  and under the first one a list of your sessions, **Give #199 to it** and **Start a new one**. The note in **Session** gives
-  the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
+- **Nobody claimed it.** The card's sentence says *"Your move: 2 findings wait for a session ⌄"*, each open finding
+  *"Waits for a session"*, and under the first one a list of your sessions, **Give #199 to it** and **Start a new
+  one**. The note under the sentence gives the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
   story's label (`UPL-018 · Auto-fix`), else its key. It follows PR Watch's own fix skill, `pr-fix`, never your own
   skills or workflow; without that skill installed it does not start, and the card says why. Told about another PR
   of the story, it gets a worktree of that PR's branch first (`<state_dir>/checkouts/.dev/<repo>-<PR>`), and the
@@ -392,8 +398,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   a few words, and no commit message or git command. The switch is your yes: your session pushes without asking
   you, unless what is staged is not what the review read, or a test fails.
   PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
-  as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. In
-  **Session**: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
+  as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. Under
+  the card's sentence: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
   branch, or has changes the review did not read (put them away and your session is told). After the push, your
   session posts its replies to the comments it fixed and settles their threads by its own rules. Off: the fixes stay
   staged for your push, into the PR's one commit.

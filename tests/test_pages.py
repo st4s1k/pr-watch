@@ -987,8 +987,8 @@ class Pages(unittest.TestCase):
                                  f" !== {fill}(document.querySelector('.band.mine')), {fill}(document.getElementById('mine-api-1')) !== 'rgba(0, 0, 0, 0)']"),
                          ["rgba(0, 0, 0, 0)", True, True], "the opened card's fill differs from the band's; a closed row has none")
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
-                         ["top", "msay", "mparts", "cardbar"],
-                         "open: its sentence, its parts, the buttons last (mockups/cardparts)")
+                         ["top", "mmove", "mstrip", "mparts", "cardbar"],
+                         "open: whose move, where it stands, its parts, the buttons last (mockups/mycard-rival)")
         self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .mpart')].map(p => p.dataset.part)"), ["open", "review"])
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .rvline .pushhint').textContent"),
                          page.js("pushNext(state.myPrs[5], 'a push')"), "the review's line says what starts the next review, no button")
@@ -999,7 +999,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js(f"{click}('#mine-api-6 .pwhat .byline')"), "a click on the row opens a folded card")
         self.assertTrue(page.js("setMine(), document.getElementById('mine-api-6').classList.contains('open')"), "kept across renders")
         self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-6'))"),
-                         ["top", "msay", "mparts", "cardbar"])
+                         ["top", "mmove", "mstrip", "mparts", "cardbar"])
         self.assertEqual(page.js("document.querySelector('#mine-api-6 .mfacts').textContent"), "reviewed at "
                          + page.js("state.myPrs[0].head.slice(0, 7)") + ": nothing found")
         under = ("(fold => { state.merged = Object.assign({}, state.merged, {mine: []}); if (fold) mineFold['api#6'].open = false;"
@@ -1526,12 +1526,12 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
         self.assertIn("Auto-fix is on: for each finding, take the review's fix", sent)
         self.assertIn("do not commit or push yet", sent, "Auto-push is on by default")
-        page.wait("/^sent to API-12 at \\d\\d:\\d\\d$/.test("
-                  "(document.querySelector('.minecard .fixsent') || {}).textContent || '')")
+        page.wait("/(^| · )told \\d\\d:\\d\\d$/.test("
+                  "(document.querySelector('.minecard .mmove .mmfacts') || {}).textContent || '')")
         self.assertTrue(page.js(f"{switch}.checked"))
-        self.assertTrue(page.js(f"(s => !!s.closest('.mpart[data-part=session]') && s.getBoundingClientRect().bottom <= "
-                                f"{switch}.closest('.switch').getBoundingClientRect().top)(document.querySelector('.minecard .fixsent'))"),
-                        "what it sent: in the Session part, above the buttons")
+        self.assertTrue(page.js(f"(s => s.textContent.startsWith('API-12') && s.getBoundingClientRect().bottom <= "
+                                f"{switch}.closest('.switch').getBoundingClientRect().top)(document.querySelector('.minecard .mmsay'))"),
+                        "the sentence names the session told, when under it, above the buttons")
         self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
                       box.state_file("settings.log"))
         self.assertEqual(json.loads(box.state_file("autofix.json")), {"api#199": True}, "kept in the state folder")
@@ -1542,9 +1542,9 @@ class Pages(unittest.TestCase):
         """The maintainer: "yes queue it" to "no channel box, no Open channel, no join line; each finding's talk shows
         under it on the card". One line per message, "<who> · <time> · <text>", newest last, folded past 3; its text
         as written, its code a code block, a diff one line that opens to it, one past 6 lines folded with Show all; a
-        question waiting for the review's answer says so; one row says which session pr-watch tells, and with none on
-        the PR's ticket it says "2 findings wait for a session ▾", each open finding "Waits for a session", and the note in
-        place of what starts the next review gives the claim command (the maintainer, on "No Claude session on
+        question waiting for the review's answer says so; the card's sentence says which session pr-watch tells, and
+        with none on the PR's ticket "Your move: 2 findings wait for a session ⌄", each open finding "Waits for a
+        session", and the note under the sentence gives the claim command (the maintainer, on "No Claude session on
         <branch>": "why is nothing happening"; then "ok" to the mockup mockups/session-protocol)."""
         box = Sandbox()
         self.addCleanup(box.close)
@@ -1598,18 +1598,18 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#finding-api-199-f3 .twait').textContent"),
                          f"waiting for the review's answer since {at(6)} · the review's session ended: your session's "
                          "next message opens it again", "a question, late, says why")
-        self.assertEqual(page.js("document.querySelector('.minecard .mpart[data-part=session] .mpnote .waitnote').textContent"),
+        self.assertEqual(page.js("document.querySelector('.minecard > .mmnote .waitnote').textContent"),
                          "A session claims a PR with one command: pr-watch-ctl.sh claim api 199. With Auto-fix on and no "
                          "claim in 10 min, PR Watch starts one.",
-                         "none is on the PR's ticket in this sandbox: the note in the Session part says how to claim it")
-        self.assertEqual(page.js("[document.querySelector('.minecard .tellline .tellwho').textContent, "
+                         "none is on the PR's ticket in this sandbox: the note under the card's sentence says how to claim it")
+        self.assertEqual(page.js("[document.querySelector('.minecard .mmsay').textContent, "
                                  "document.querySelectorAll('.minecard .pushhint').length]"),
-                         ["2 findings wait for a session", 0], "the row says nobody has it; the note stands in place of "
-                         "the next review's")
+                         ["Your move: 2 findings wait for a session.", 0], "the sentence says nobody has it; the note "
+                         "stands in place of the next review's")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .finding .ownerline')].map(e => e.textContent)"),
                          ["Waits for a session", "Waits for a session"], "each open finding says it waits")
-        self.assertEqual(page.js("[...document.querySelector('.minecard .mpart[data-part=session] .mpnote:last-child').children].map(e => e.className)"),
-                         ["waitnote"], "its own line under who is on it, no button with it")
+        self.assertEqual(page.js("[...document.querySelector('.minecard > .mmnote').children].map(e => e.className)"),
+                         ["waitnote"], "its own line under whose move it is, no button with it")
         note = lambda tell: page.js(f"tellingUi.note({json.dumps({'repo': 'api', 'number': 199, 'thread': {'tell': tell}})})")  # noqa: E731
         none = {"state": "none", "number": 199, "branch": "feature/retry", "waits": 1, "others": []}
         self.assertEqual(note(none), '<span class="waitnote">A session claims a PR with one command: <code>pr-watch-ctl.sh '
@@ -5061,10 +5061,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
         self.assertEqual(phone.errors(), [])
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.",
-                  "What it did.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Its parts.", "Open.", "Checks.", "Review.", "What it did.", "Auto-fix.", "Review now.",
-                  "More actions."]
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.",
+                  "Checks.", "Review.", "What it did.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Checks.", "Review.", "What it did.",
+                  "Auto-fix.", "Review now.", "More actions."]
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
           required: true, url: '#', since: '2026-10-07T10:00:00Z'}]}, behindMain: null, current: true, queued: null, background: null,
@@ -5128,7 +5128,8 @@ class Pages(unittest.TestCase):
         self.assertEqual([s["title"] for s in stops], self.MINE_STOPS)
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "real data wins")
         parts = {s["title"]: s["parts"] for s in stops}
-        self.assertEqual(parts["A PR of yours."], ["top", "msay"], "its row and its sentence first")
+        self.assertEqual([parts[t] for t in ("A PR of yours.", "Whose move.", "Where it stands.")], [["top"], ["mmove"], ["mstrip"]],
+                         "its row, then whose move it is, then where it stands (ui/minemove/, ui/minestrip/)")
         self.assertEqual(parts["Its parts."], ["mpname"] * 3, "the names of the parts it has: Open, Checks, Review")
         self.assertEqual([parts[t] for t in ("Open.", "Checks.", "Review.")], [["mpart open"], ["mpart checks"], ["mpart review"]],
                          "then its parts, each by its name (ui/mineparts/)")
@@ -5160,7 +5161,7 @@ class Pages(unittest.TestCase):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
         page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR of yours.'); showTourStep(); 0")
         self.assertEqual(page.js("(c => [c.inert, c.querySelector('.extag').textContent, c.querySelectorAll('.finding').length,"
-                                 " c.querySelectorAll('.ownerline').length, !!c.querySelector('.msay'), !!c.querySelector('.csdone'),"
+                                 " c.querySelectorAll('.ownerline').length, !!c.querySelector('.mmove .mmsay'), !!c.querySelector('.csdone'),"
                                  " !!c.querySelector('.fixslot .switch'), !!c.querySelector('.revnow'),"
                                  " getComputedStyle(document.querySelector('#prs .band.mine > .clear')).display])"
                                  "(document.querySelector('#prs .band.mine > .minecard.open.tourex'))"),

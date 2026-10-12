@@ -1241,13 +1241,13 @@ function renderMine() {
   });
   mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); criteriaUi.bind(document); bindButtons(document); cardBar.bind(document);
   document.querySelectorAll("button[data-mark]").forEach(box => box.onchange = () => markFinding(box));
-  threadUi.bind(document); tellingUi.mount(document, state.myPrs || [], {when, local: LOCAL_PAGE}); ownerUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
+  threadUi.bind(document); mineMove.mount(document, state.myPrs || []); ownerUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers
   lightCard();
 }
-function mineCard(pr, s = mineState(pr)) {             // the row; opened: its sentence, its parts (ui/mineparts/), the buttons last
+function mineCard(pr, s = mineState(pr)) {             // the row; opened: whose move (ui/minemove/), where it stands (ui/minestrip/), its parts (ui/mineparts/), the buttons last
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued;
   const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil, open = mineOpen(pr, s);
   const fact = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
@@ -1261,7 +1261,7 @@ function mineCard(pr, s = mineState(pr)) {             // the row; opened: its s
     queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
   return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
     + mineRowUi.top(pr, s, {open, fact: esc(mineSay.waits(pr, s, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
-    + (open ? mineSay.html(pr, s) + mineParts.html(pr, s) + bar : "") + "</div>";
+    + (open ? mineMove.slot(pr) + mineStrip.html(pr) + mineParts.html(pr, s) + bar : "") + "</div>";
 }
 function mineButton(pr, s, onBar) {                    // its card's button: Review now, Go first or Stop (the panel's row too); on the card's bar its session's own Stop
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};

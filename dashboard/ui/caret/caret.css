@@ -1,0 +1,18 @@
+/* One caret for every fold (ui/caret/caret.js): column A of mockups/carets (extra.css: .ok-car; the maintainer
+   2026-10-12: "carret lgtm"). The chevron of My PRs' rows, 14 px in an 18 px column before its words, › folded,
+   turned down open, in its words' colour; a band's heading and a PR's row make it grey (ui/bandfold/, ui/prrow/,
+   ui/minerow/). A <details>' summary draws the same one before its words, never the browser's marker. First of the
+   components (pages.py UI_CSS): a part's own rule wins over it. Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  :root { --fold-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5'/%3E%3C/svg%3E"); }
+  .fcaret { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; color: inherit; }
+  .fcaret::before, summary::before { content: ""; width: 14px; height: 14px; flex: none; background: currentColor;
+    -webkit-mask: var(--fold-caret) center / 14px 14px no-repeat; mask: var(--fold-caret) center / 14px 14px no-repeat;
+    transition: transform .12s; }   /* a mask: only its shape counts, the colour is the words' */
+  .fcaret.on::before, details[open] > summary::before { transform: rotate(90deg); }
+
+  /* a summary: its words after the caret's 18 px column and the 6 px gap, on their line */
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { display: inline-block; margin: 0 8px 0 2px; vertical-align: middle; }
+}

@@ -987,7 +987,7 @@ class Pages(unittest.TestCase):
                          page.js("pushNext(state.myPrs[5], 'a push')"), "the review's line says what starts the next review, no button")
         self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .cardbar .acts > .linkbtn')].map(b => b.textContent)"),
                          ["Review now", "Copy all as prompt", "Send all to my session"])
-        # the first line folds and opens; the title link and the buttons do not
+        # the first line folds and opens, its title too; its "#N ↗" link and the buttons do not
         click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
         self.assertTrue(page.js(f"{click}('#mine-api-6 .pwhat .byline')"), "a click on the row opens a folded card")
         self.assertTrue(page.js("setMine(), document.getElementById('mine-api-6').classList.contains('open')"), "kept across renders")
@@ -1003,12 +1003,15 @@ class Pages(unittest.TestCase):
                          " bottom, the maintainer 2026-10-09: \"that missing padding at the bottom bothers me\")")
         self.assertEqual(page.js(f"{under}(true)"), ["mine-api-6", 0], "folded: the row ends the band, as before")
         page.js("mineFold['api#6'].open = true; 0")
-        self.assertFalse(page.js(f"{click}('#mine-api-1 .caret')"), "the › folds an open one")
+        self.assertFalse(page.js(f"{click}('#mine-api-1 .caret')"), "the row's button folds an open one")
         self.assertEqual(page.js("setMine(), document.querySelector('#mine-api-1 .caret').getAttribute('aria-expanded')"), "false")
-        page.js("setMine(); document.querySelector('#mine-api-2 .title').addEventListener('click', e => e.preventDefault()); 0")
-        self.assertTrue(page.js("document.querySelector('#mine-api-2 .title').click(), document.getElementById('mine-api-2').classList.contains('open')"),
-                        "the title opens the PR, never folds the card")
+        page.js("setMine(); document.querySelector('#mine-api-2 a.pnum').addEventListener('click', e => e.preventDefault()); 0")
+        self.assertTrue(page.js("document.querySelector('#mine-api-2 a.pnum').click(), document.getElementById('mine-api-2').classList.contains('open')"),
+                        "its \"#2 ↗\" opens the PR, never folds the card")
         self.assertEqual(page.js("Object.keys(mineFold).sort()"), ["api#1", "api#6"])
+        self.assertFalse(page.js("setMine(), document.querySelector('#mine-api-2 .title').click(), document.getElementById('mine-api-2').classList.contains('open')"),
+                         "a click on its title folds it: the title is plain words")
+        page.js("delete mineFold['api#2']; setMine(); 0")
         more = "{1: {review: Object.assign({}, state.myPrs[5].review, {findings: state.myPrs[5].review.findings.concat("\
                "[Object.assign({}, state.myPrs[5].review.findings[0], {id: 'f9'})])})}}"
         self.assertEqual(page.js(f"(m => (setMine(m), [document.querySelector('#mine-api-1 .state').textContent,"
@@ -2157,14 +2160,14 @@ class Pages(unittest.TestCase):
     def test_each_row_names_its_repo_and_author_under_the_title(self):
         """The maintainer: "I don't like how names are displayed ... github handles this better", then look A
         (mockups/redesign-rows: "I'd go with A"). A PR's row holds its title alone on the first line; a small line
-        under it says "web #81 by Lena Kim" (the repo first, the login when there is no name, the login on
-        hover), then its notes ("· review: auto"). Recent ends its time line with the name, unless its text names
+        under it says "web #81 ↗ by Lena Kim" (the repo first, the number its link to GitHub, the login when there
+        is no name, the login on hover), then its notes ("· review: auto"). Recent ends its time line with the name, unless its text names
         them already. A quiet row the same. At 390 px nothing runs off."""
         page = self.page()
         line = ("(c => [c.querySelector('.pwhat > .byline').textContent.split(' · ')[0], c.querySelector('.pwhat > .byline').title,"
                 " c.querySelector('.byline .repo').textContent])(document.getElementById('pr-{}'))")
         self.assertEqual([page.js(line.format("web-81")), page.js(line.format("api-214"))],
-                         [["web #81 by Lena Kim", "lena", "web"], ["api #214 by mia", "mia", "api"]])
+                         [["web #81 ↗ by Lena Kim", "lena", "web"], ["api #214 ↗ by mia", "mia", "api"]])
         self.assertEqual(page.js("[...document.querySelectorAll('.prow .title')].filter(t => /Lena|James|mia|#\\d|^(api|web)/.test(t.textContent)).length"), 0,
                          "the title line holds neither the author, the number nor the repo")
         self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat')].filter(w => w.querySelector('.title').nextElementSibling !== w.querySelector('.byline')).length"), 0,
@@ -2183,7 +2186,7 @@ class Pages(unittest.TestCase):
         page.js("bandFold.set('done', false); render(); 0")   # Quiet opened: approved and drafts, api #203 by mia, #212 by james
         self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row')].map(r => [r.querySelector('.title').textContent.includes('James') || r.querySelector('.title').textContent.includes('mia'),"
                                         " r.querySelector('.byline').textContent, r.querySelector('.byline').title])")),
-                         [[False, "api #203 by mia", "mia"], [False, "api #212 by James Okafor", "james"]], "a quiet row names its repo and author under its title too")
+                         [[False, "api #203 ↗ by mia", "mia"], [False, "api #212 ↗ by James Okafor", "james"]], "a quiet row names its repo and author under its title too")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 209) p.title = 'Move the footer under the fold and keep it there on every page'; })); render(); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat, .card .pstate')].filter(t => t.scrollWidth > t.clientWidth"
@@ -5119,7 +5122,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([parts[t] for t in ("Open.", "Checks.", "Review.")], [["mpart open"], ["mpart checks"], ["mpart review"]],
                          "then its parts, each by its name (ui/mineparts/)")
         self.assertEqual(page.js("TOUR.find(c => c.id === 'mine').stops.find(s => s.title === 'A PR of yours.').text"),
-                         "Its state, what it waits for, and a › that opens or folds it.", "the stop names the ›")
+                         "Its state and what it waits for. Click the row to open or fold it.", "the stop says the row folds")
         self.assertEqual(parts["Auto-fix."], ["fixslot"])
         self.assertIn("revnow", parts["Review now."][0])
         self.assertEqual(parts["More actions."], ["cbmorebtn"], "the card's ⋯: Waits for someone… is in it")

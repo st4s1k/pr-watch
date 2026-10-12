@@ -904,8 +904,10 @@ class Components(unittest.TestCase):
         """Item: "Long bands fold to one-line rows by themselves" (mockups/layouts-picked, panel 3). Reviewing now,
         Author's turn and Quiet show one line per PR (title, repo #, state, time) past 4 PRs or in a narrow column;
         Your turn and Ready keep their two-line rows, however many. The line says the card's own words with its mark;
-        it is one button, with no link in it. A click (or Enter) on a line opens its card in place, the keyboard on its
-        title, and it stays open through a redraw; a click on that card's row, off its links, makes it a line again."""
+        its button lies behind its words, its caret first, its one link the PR's "#200 ↗". A click (or Enter on its
+        button) on a line opens its card in place, the keyboard on that row's button, and it stays open through a
+        redraw; a click anywhere on that card's row, its title too, off its links, makes it a line again
+        (mockups/carets, column A)."""
         page = self.dashboard()
         page.js(self.LONG)
         self.assertEqual(page.js(f"setLong(), {self.KINDS}"), [["card"] * 6, ["line"] * 6],
@@ -913,24 +915,36 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"setLong(4, 4), {self.KINDS}"), [["card"] * 4, ["card"] * 4], "four: two lines each")
         line = page.js("setLong(), (r => [r.querySelector('.otitle').textContent, r.querySelector('.onum').textContent,"
                        " r.querySelector('.why').textContent, [...r.querySelector('.pstate').classList].find(c => c.startsWith('m-')),"
-                       " !!r.querySelector('.ptime .age[data-age]'), r.getAttribute('role'), r.tabIndex, !!r.querySelector('a'),"
+                       " !!r.querySelector('.ptime .age[data-age]'), r.getAttribute('role'),"
+                       " (b => [b.tagName, b.getAttribute('aria-expanded'), b.getAttribute('aria-label')])(r.querySelector(':scope > .caret')),"
+                       " [...r.querySelectorAll('a')].map(a => a.className + ' ' + a.getAttribute('href')), [...r.children].slice(0, 3).map(c => c.className),"
                        " getComputedStyle(r).gridTemplateColumns.split(' ').length, r.getBoundingClientRect().height < 40])"
                        "(document.getElementById('pr-web-200'))")
-        self.assertEqual(line, ["PR 200", "web#200", "Waiting on the author", "m-idle", True, "button", 0, False, 4, True])
+        url = page.js("state.repos.find(r => r.name === 'web').prs.find(p => p.number === 200).url")
+        self.assertEqual(line, ["PR 200", "web#200 ↗", "Waiting on the author", "m-idle", True, None, ["BUTTON", "false", "Open web #200"],
+                                [f"pnum {url}"], ["caret", "fcaret", "otitle"], 5, True])
         opened = page.js("setLong(), document.getElementById('pr-web-202').click(), (c => [c.classList.contains('card'),"
-                         " !!c.querySelector('.prow .byline'), document.activeElement === c.querySelector('.title'),"
-                         " document.querySelectorAll('#prs > .band.author > .onerow').length])(document.getElementById('pr-web-202'))")
-        self.assertEqual(opened, [True, True, True, 5], "a click opens its card in place, the keyboard on its title")
+                         " !!c.querySelector('.prow .byline'), document.activeElement === c.querySelector('.prow > .caret'),"
+                         " c.querySelector('.prow > .caret').getAttribute('aria-expanded'), c.querySelector('.pwhat > .fcaret.on') !== null,"
+                         " c.querySelector('.title').tagName, document.querySelectorAll('#prs > .band.author > .onerow').length])"
+                         "(document.getElementById('pr-web-202'))")
+        self.assertEqual(opened, [True, True, True, "true", True, "SPAN", 5],
+                         "a click opens its card in place, the keyboard on its row's button; its caret turned down, its title plain words")
         self.assertTrue(page.js("setLong(), document.getElementById('pr-web-202').classList.contains('card')"), "open through a redraw")
         self.assertEqual(page.js("setLong(), document.querySelector('#pr-web-202 .ptime').click(),"
-                                 " (r => [r.classList.contains('onerow'), document.activeElement === r])(document.getElementById('pr-web-202'))"),
-                         [True, True], "a click on its row: a line again, the keyboard on it")
+                                 " (r => [r.classList.contains('onerow'), document.activeElement === r.querySelector(':scope > .caret')])"
+                                 "(document.getElementById('pr-web-202'))"),
+                         [True, True], "a click on its row: a line again, the keyboard on its button")
         self.assertTrue(page.js("setLong(), document.querySelector('#pr-web-202 .otitle').click(),"
-                                " (a => (a.addEventListener('click', e => e.preventDefault()), a.click()))(document.querySelector('#pr-web-202 a.title')),"
+                                " (a => (a.addEventListener('click', e => e.preventDefault()), a.click()))(document.querySelector('#pr-web-202 a.pnum')),"
                                 " document.getElementById('pr-web-202').classList.contains('card')"),
-                        "a click on the open card's title (its link to GitHub) keeps it open")
-        self.assertTrue(page.js("setLong(), document.getElementById('pr-web-203').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})),"
-                                " document.getElementById('pr-web-203').classList.contains('card')"), "Enter opens it too")
+                        "a click on the open card's \"#202 ↗\" (its link to GitHub) keeps it open")
+        self.assertTrue(page.js("setLong(), document.querySelector('#pr-web-202 .title').click(),"
+                                " document.getElementById('pr-web-202').classList.contains('onerow')"),
+                        "a click on the open card's title folds it: a line again")
+        page.js("setLong(), document.querySelector('#pr-web-203 > .caret').focus(); 0")
+        page.key("Enter", 13)
+        self.assertTrue(page.js("setLong(), document.getElementById('pr-web-203').classList.contains('card')"), "Enter on its button opens it too")
         page.js("setLong(2, 2)")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True})
         self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride", {}))
@@ -976,7 +990,7 @@ class Components(unittest.TestCase):
     def test_a_folded_row_of_mine_lights_up_a_little_under_the_mouse_an_opened_one_does_not(self):
         """Item: "A folded row lights up a little under the mouse" (mockups/rowhover, look B; the maintainer 2026-10-09:
         "go with your pick"). Under the mouse a folded My PRs row gets a faint wash, the text at 5 %, 6 px in from the
-        surface's sides with 8 px corners; its › turns from grey to the text's colour; the faint lines over and under it
+        surface's sides with 8 px corners; its caret turns from grey to the text's colour; the faint lines over and under it
         fade. A row whose review runs keeps the line under its bar, and its bar under the mouse lights nothing. An
         opened card does not change, and a lit one (a link's) keeps its own look."""
         page = self.dashboard()
@@ -993,15 +1007,15 @@ class Components(unittest.TestCase):
                          "the one with a finding opened, the running one folded with its bar, the clean ones folded")
         wash, text, muted = page.js(self.WASH)
         opened, running, _, folded, last = page.js("[...document.querySelectorAll('.band.mine > .minecard')].map(c => c.id)")
-        row = ("(c => (t => [getComputedStyle(t.querySelector('.caret')).backgroundColor, getComputedStyle(t.querySelector('.mcar')).color,"
+        row = ("(c => (t => [getComputedStyle(t.querySelector('.caret')).backgroundColor, getComputedStyle(t.querySelector('.fcaret')).color,"
                " getComputedStyle(c, '::before').opacity, c.nextElementSibling ? getComputedStyle(c.nextElementSibling, '::before').opacity : null,"
                " getComputedStyle(t.querySelector('.caret')).left])(c.querySelector(':scope > .top')))(document.getElementById('{}'))")
         look = lambda card, fill, colour: f"(r => r[0] === {json.dumps(fill)} && r[1] === {json.dumps(colour)})({row.format(card)})"
-        self.assertEqual(page.js(row.format(folded)), [self.CLEAR, muted, "1", "1", "6px"], "no wash, a grey ›, every line before the mouse comes")
+        self.assertEqual(page.js(row.format(folded)), [self.CLEAR, muted, "1", "1", "6px"], "no wash, a grey caret, every line before the mouse comes")
         page.hover(f"#{folded} > .top")
         page.wait(look(folded, wash, text))
         self.assertEqual(page.js(row.format(folded)), [wash, text, "0", "0", "6px"],
-                         "the wash, the › in the text's colour, the lines over and under it gone")
+                         "the wash, the caret in the text's colour, the lines over and under it gone")
         self.assertEqual(page.js(f"(s => [s.top, s.right, s.bottom, s.borderTopLeftRadius])(getComputedStyle(document.querySelector('#{folded} .caret')))"),
                          ["1px", "6px", "1px", "8px"], "6 px in from the surface's sides, round")
         page.hover(f"#{running} > .top")
@@ -1041,9 +1055,9 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(head % "quiet"), ["Quiet", "2", "· nothing needs you", "Show 2", "false"], "Quiet starts folded")
         self.assertEqual(page.js("document.querySelectorAll('#prs > .band.quiet > :not(h2)').length"), 0, "nothing under a folded heading")
         self.assertEqual(page.js(head % "me"), ["Your turn", "2", "", "Fold", "true"])
-        self.assertEqual(page.js("(b => [getComputedStyle(b.querySelector('.bcaret')).color === getComputedStyle(b.querySelector('.bfw')).color,"
-                                 " getComputedStyle(b.querySelector('.bcaret')).transform !== 'none'])(document.querySelector('#prs > .band.me'))"),
-                         [True, True], "the caret and Fold in the same blue; the caret turned down while open")
+        self.assertEqual(page.js("(b => [getComputedStyle(b.querySelector('h2 > .bandfold > .fcaret')).color,"
+                                 " getComputedStyle(b.querySelector('.fcaret'), '::before').transform !== 'none'])(document.querySelector('#prs > .band.me'))"),
+                         [page.js(self.WASH)[2], True], "the caret grey; turned down while open (mockups/carets, column A)")
         self.assertTrue(page.js("document.querySelector('#prs [data-roundnext]').click(), document.querySelector('#prs > .band.me > h2 > .bandfold').click(),"
                                 " renderPrs(), document.querySelector('#prs > .band.me').classList.contains('shut')"),
                         "folded while Next's round is on one of its cards, it stays folded")
@@ -1517,7 +1531,7 @@ class Components(unittest.TestCase):
                " t.querySelector('.ptime').textContent]; })")
         repo = page.js("state.myPrs[0].repo")
         self.assertEqual(page.js(top + "({colour: 'amber', word: '2 findings'})"),
-                         ["top", "false", f"Open {repo} #90", "pstate m-you", f"{repo} #90 · 470 lines · draft", "2nd", "5 min"],
+                         ["top", "false", f"Open {repo} #90", "pstate m-you", f"{repo} #90 ↗ · 470 lines · draft", "2nd", "5 min"],
                          "yours: no author; what it waits for under the state's words, the time at the right")
         self.assertEqual([page.js(top + f"({{colour: '{c}', word: 'x'}})")[3] for c in ("red", "blue", "grey", "green")],
                          ["pstate m-fix", "pstate m-run", "pstate m-idle", "pstate m-idle"], "the mark by the state's colour")
@@ -1813,14 +1827,14 @@ class Components(unittest.TestCase):
                          " no \"review done\" beside \"Reviewed\"")
         self.assertEqual(page.js(f"[{card}.querySelectorAll('.mstatus').length, {card}.textContent.includes('Details on GitHub')]"), [0, False],
                          "no grey status line under the folds")
-        caret = "(c => [!!c.querySelector('.pwhat > .mcar svg'), getComputedStyle(c.querySelector('.mcar svg')).transform !== 'none'])"
+        caret = "(c => [!!c.querySelector('.pwhat > .fcaret'), getComputedStyle(c.querySelector('.fcaret'), '::before').transform !== 'none'])"
         self.assertEqual(page.js(f"[{caret}({card}), {caret}({closed})]"), [[True, True], [True, False]],
-                         "a › before each title: down on the opened card, right on a closed one")
-        self.assertEqual(page.js(f"(c => [c.querySelector('.mcar').getBoundingClientRect().right <= c.querySelector('.title').getBoundingClientRect().left,"
+                         "the caret before each title: down on the opened card, right on a closed one")
+        self.assertEqual(page.js(f"(c => [c.querySelector('.fcaret').getBoundingClientRect().right <= c.querySelector('.title').getBoundingClientRect().left,"
                                  f" c.querySelector('.byline').getBoundingClientRect().left === c.querySelector('.title').getBoundingClientRect().left])({closed})"),
-                         [True, True], "the repo line under the title's text, the › before it")
+                         [True, True], "the repo line under the title's text, the caret before it")
         page.js(f"{closed}.querySelector('.pwhat .byline').click(); 0")
-        self.assertEqual(page.js(f"[{closed}.classList.contains('open'), {caret}({closed})[1]]"), [True, True], "a click on the row opens it: its › turns down")
+        self.assertEqual(page.js(f"[{closed}.classList.contains('open'), {caret}({closed})[1]]"), [True, True], "a click on the row opens it: its caret turns down")
         page.js("delete mineFold['api#2']; setParts(); 0")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride", {}))

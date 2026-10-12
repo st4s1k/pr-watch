@@ -1,8 +1,8 @@
 // ---------- Telling: which Claude session pr-watch tells about a PR, one row on its My PRs card ----------
-// "API-12 ▾ is on it" (bin/devtell.py; mockups/card-structure): the PR's ticket's own session, the same for every PR
+// "API-12 ⌄ is on it" (bin/devtell.py; mockups/card-structure): the PR's ticket's own session, the same for every PR
 // of it (bin/ticketsession.py), its latest request in its name's hover. The name is its own menu (the maintainer,
 // 2026-10-10: "y" to the name being the dropdown): "Switch to:", all your running sessions, the ticket's first, then
-// the repo's, then the rest, and Stop telling or Tell again last; nobody told: "2 findings wait for a session ▾".
+// the repo's, then the rest, and Stop telling or Tell again last; nobody told: "2 findings wait for a session ⌄".
 // "is on it" when the session ran pr-watch-ctl.sh claim or you gave it on a card (how and when: its hover) and its
 // last message reached it ("· claimed #199 at 14:52 · not delivered" when not), "· picked by PR Watch" when PR Watch
 // only proposes it. Another session on the ticket gets "API-7 is on this ticket too: it gets nothing" (the
@@ -10,9 +10,9 @@
 // that said not mine keeps its name here in amber; with none on the ticket, the moves also sit under the first item
 // (ui/owner/). When the ticket's own ends, the line asks which one is next. Shown while the PR's Auto-fix is on or
 // something was told (dashboard/threadcard.py); the card leaves an empty .tellline with data-tell (slot()). With
-// Auto-fix on, PR Watch starts one after 10 min with no claim (bin/devstart.py): "Auto-fix: started ABC-123 ▾'s
+// Auto-fix on, PR Watch starts one after 10 min with no claim (bin/devstart.py): "Auto-fix: started ABC-123 ⌄'s
 // session · fixing f1, f2" with Open terminal, or in amber why it could not; one that took the PR from yours, "PR
-// Watch's own session ▾ fixes this: <why>" (bin/takeover.py). The who row's values: mockups/session-protocol and
+// Watch's own session ⌄ fixes this: <why>" (bin/takeover.py). The who row's values: mockups/session-protocol and
 // mockups/card-structure (.mk-who). The page's act, esc and openTerminal; ownerUi's candidates and stuckIds.
 const tellingUi = (() => {
   const {html, render} = htmPreact;

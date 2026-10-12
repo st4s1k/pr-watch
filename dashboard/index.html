@@ -1234,14 +1234,10 @@ function renderMine() {
     + '<div data-mineflow></div>'   // the header's look and the flow: ui/mineflow/
     + (prs.length ? shown.map(x => mineCard(x.pr, x.s)).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>')
     + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>";   // your merged ones last, their own list
-  document.querySelectorAll(".minecard > .top").forEach(top => top.onclick = e => {   // the whole first line folds it,
-    if (e.target.closest("a, button:not(.caret)")) return;   // but the title link and the buttons
-    const card = top.parentElement, pr = prs.find(p => `${p.repo}#${p.number}` === card.dataset.key);
-    if (!pr) return;
-    const s = mineState(pr), keys = document.activeElement === top.querySelector(".caret");
-    mineFold[card.dataset.key] = {kind: foldKind(s), open: !card.classList.contains("open")};
-    renderPrs();
-    if (keys) $(card.id).querySelector(".caret").focus();   // Enter or Space on ›: the focus stays on it
+  mineRowUi.bind(document, (key, open) => {             // a row opens or folds its card (ui/minerow/)
+    const pr = prs.find(p => `${p.repo}#${p.number}` === key);
+    if (pr) { mineFold[key] = {kind: foldKind(mineState(pr)), open}; renderPrs(); }
+    return !!pr;
   });
   mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); criteriaUi.bind(document); bindButtons(document); cardBar.bind(document);
   document.querySelectorAll("button[data-mark]").forEach(box => box.onchange = () => markFinding(box));
@@ -1769,7 +1765,7 @@ document.addEventListener("keydown", e => {
   }
   else if (errorsOpen()) closeErrors();
   else if (panelErrOpen) panelErrors(false);
-  else return;                                            // nothing to close: in the app's panel, it closes the panel
+  else if (!foldLast.escape(e)) return;                   // a card opened last folds (ui/foldlast/); nothing: the app's panel closes
   e.preventDefault();
 });
 

@@ -30,6 +30,7 @@ RUNNER = ("test_harness", "test_changed")
 SOURCES = ("bin/", "dashboard/", "tests/", "app/", "launchd/", "skills/", "install.sh", "uninstall.sh")
 PARTS = {                                              # files no import names: the tests that read them
     "dashboard/ui/": ("test_components",),
+    **{f"dashboard/ui/{part}/": ("test_carets",) for part in ("caret", "foldlast", "prrow", "bandfold", "minerow")},   # a fold's caret, a row's button
     "dashboard/index.html": ("test_pages",),
     "dashboard/setup.html": ("test_pages",),
     "app/": ("test_app",),

@@ -1,11 +1,14 @@
 // ---------- The PR bands: each folds at its heading; a long one shows one line per PR ----------
 // The maintainer (2026-10-08) picked it from the layouts investigation, then "yes" to panel 3 of the mockup
-// layouts-picked. A band's heading is one button: a blue caret, the band's name and count, Fold on the right; folded,
+// layouts-picked. A band's heading is one button: a grey caret (ui/caret/; mockups/carets, column A, the maintainer
+// 2026-10-12: "carret lgtm"), the band's name and count, Fold on the right; folded,
 // only the heading stays, with "· nothing needs you" where that is true and Show <n>. Each band stays as you left it,
 // also across reloads (kept in the browser, as the tab). Your turn and Ready keep two lines per PR; Author's turn,
 // Reviewing now, Quiet and Not reviewed show one line per PR (prRow.line) past MANY PRs or when the bands' column is
-// narrower than NARROW px (a phone, a window under about 650 px, or one under about 1050 px with the side column). A click on a line opens its card in place;
-// a click on that card's row, off its links and buttons, makes it a line again. The card a link or Next names opens,
+// narrower than NARROW px (a phone, a window under about 650 px, or one under about 1050 px with the side column). A
+// click on a line, its caret before its title, off its "#97 ↗", opens its card in place; a click anywhere on that
+// card's row, its title too, off its links and buttons, makes it a line again, and so does Escape, the last opened
+// first (ui/foldlast/). Each row's button lies behind its words (prRow.button()). The card a link or Next names opens,
 // with its band, once: fold it again and it stays folded; a band opened so is not kept for the next reload. No density
 // switch. The page's esc, prRow (ui/prrow/) and cardFocus (ui/cardfocus/).
 const bandFold = (() => {
@@ -56,7 +59,7 @@ const bandFold = (() => {
   function heading(name, n, folded) {                   // one button: the caret, the name, n PRs, Fold or Show <n>
     const {title, said} = BANDS[name], words = n ? said : CALM;
     return `<h2><button class="bandfold" data-bandfold="${name}" aria-expanded="${!folded}">`
-      + `<span class="bcaret" aria-hidden="true">›</span><span class="btitle">${esc(title)}</span><span class="n">${n || ""}</span>`
+      + `${caretUi.html(!folded)}<span class="btitle">${esc(title)}</span><span class="n">${n || ""}</span>`
       + (folded && words ? `<span class="bsaid">· ${esc(words)}</span>` : "")
       + `<span class="bfw">${folded ? `Show${n ? " " + n : ""}` : "Fold"}</span></button></h2>`;
   }
@@ -66,10 +69,10 @@ const bandFold = (() => {
       pending.delete(keyOf(pr)); opened.add(keyOf(pr)); if (shut(name)) shown.add(name);
     }
     const folded = shut(name), lines = oneLine && (list.length > MANY || drawnNarrow);
-    const card = rowOf[row], rows = folded ? "" : !list.length ? `<div class="clear">${empty}</div>`
-      : list.map(pr => lines && !opened.has(keyOf(pr)) ? prRow.line(pr, card(pr)) : card(pr)).join("");
-    const shape = lines ? (drawnNarrow ? " lines narrow" : " lines") : "";
-    return `<div class="band ${cls}${folded ? " shut" : ""}${shape}" data-band="${name}">${heading(name, list.length, folded)}${rows}</div>`;
+    const card = rowOf[row], shape = pr => !lines ? card(pr) : opened.has(keyOf(pr)) ? prRow.opened(pr, card(pr)) : prRow.line(pr, card(pr));
+    const rows = folded ? "" : !list.length ? `<div class="clear">${empty}</div>` : list.map(shape).join("");
+    const look = lines ? (drawnNarrow ? " lines narrow" : " lines") : "";
+    return `<div class="band ${cls}${folded ? " shut" : ""}${look}" data-band="${name}">${heading(name, list.length, folded)}${rows}</div>`;
   }
   // the tour's example of a band with no PR now (ui/tourchapters/): open, with the one row given; put: into its place
   // among the bands drawn in box, before the ones after it and what follows the bands
@@ -90,6 +93,14 @@ const bandFold = (() => {
     const el = e.detail === 0 && document.querySelector(selector);
     if (el) el.focus({preventScroll: true});
   }
+  // a line's card, opened or folded: drawn again, the keyboard on its row's button; the last opened folds again with
+  // Escape
+  function show(key, id, open, e, redraw) {
+    const cardButton = `#${CSS.escape(id)} .prow > .caret`, lineButton = `#${CSS.escape(id)} > .caret`;
+    if (open) { opened.add(key); foldLast.opened(id, () => foldLast.showing(cardButton) && (show(key, id, false, {detail: 0}, redraw), true)); }
+    else { opened.delete(key); foldLast.folded(id); }
+    redraw(); refocus(e, open ? cardButton : lineButton);
+  }
   // after each draw: a heading folds or opens its band; a line opens its card; that card's row makes it a line again;
   // a resize that takes the column across NARROW draws the bands again
   function bind(root, redraw) {
@@ -98,17 +109,13 @@ const bandFold = (() => {
       const name = button.dataset.bandfold;
       button.onclick = e => { set(name, !shut(name)); redraw(); refocus(e, `[data-bandfold="${name}"]`); };
     });
-    root.querySelectorAll("[data-oneline]").forEach(row => {
-      const open = e => { opened.add(row.dataset.oneline); redraw(); refocus(e, `#${CSS.escape(row.id)} .title`); };
-      row.onclick = open;
-      row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open({detail: 0}); } };
+    root.querySelectorAll("[data-oneline]").forEach(row => row.onclick = e => {   // its "#97 ↗" opens GitHub
+      if (!e.target.closest("a")) show(row.dataset.oneline, row.id, true, e, redraw);
     });
-    root.querySelectorAll(".band.lines > :not(.onerow) .prow").forEach(prow => {
-      prow.onclick = e => {
-        if (e.target.closest("a, button, input, select, textarea") || String(getSelection())) return;
-        const card = prow.closest(".band > *"), [, repo, number] = card.id.match(/^pr-(.+)-(\d+)$/) || [];
-        if (!repo) return;
-        opened.delete(`${repo}#${number}`); redraw(); refocus(e, `#${CSS.escape(card.id)}`);
+    root.querySelectorAll(".band.lines > :not(.onerow) .prow > .caret").forEach(button => {
+      const prow = button.parentElement, card = prow.closest(".band > *"), [, repo, number] = card.id.match(/^pr-(.+)-(\d+)$/) || [];
+      if (repo) prow.onclick = e => {
+        if (!e.target.closest("a, button:not(.caret), input, select, textarea") && !prRow.selecting(prow)) show(`${repo}#${number}`, card.id, false, e, redraw);
       };
     });
   }

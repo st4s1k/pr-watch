@@ -32,12 +32,10 @@
   .tkrow .otitle:hover { text-decoration: underline; }
   .tkrow .ttl { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .tkrow.sub .ttl { padding-left: 36px; }               /* a story's subtask: under the story's title, indented */
-  .tkrow .tcar { display: flex; align-items: center; flex: none; padding: 2px; margin: -2px 0 -2px -2px; border: 0;
-    border-radius: 4px; background: none; color: var(--muted); }
+  .tkrow .tcar { display: flex; align-items: center; flex: none; padding: 0; margin: 0; border: 0;
+    border-radius: 4px; background: none; color: var(--muted); }   /* the one caret, 14 px in its 18 px (ui/caret/) */
   .tkrow .tcar:hover { background: none; color: var(--text); } .tkrow .tcar:active { transform: none; }
   .tkrow .tcar:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
-  .tkrow .tcar .mcar { display: flex; } .tkrow .tcar svg { width: 12px; height: 12px; }
-  .tkrow .tcar[aria-expanded="true"] svg { transform: rotate(90deg); }
   .tkrow.theirs .otitle, .tkrow.theirs .tst, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
   .tst { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tst.prog { color: var(--blue); } .tst.rev { color: var(--green); }
@@ -57,9 +55,7 @@
     font-family: inherit; line-height: 1.4; }
   .tgroup.fold:hover { background: none; } .tgroup.fold:active { transform: none; }
   .tgroup.fold:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .tgroup .mcar { display: flex; align-items: center; color: var(--muted); }
-  .tgroup .mcar svg { width: 12px; height: 12px; }
-  .tgroup.fold[aria-expanded="true"] .mcar svg { transform: rotate(90deg); }
+  .tgroup > .fcaret { color: inherit; }               /* Later's caret in its words' colour (mockups/carets, column A) */
   .band.tickets.stale .tkrow, .band.tickets.stale .tgroup { opacity: .55; }   /* a read that failed: the last one, greyed */
   .tkrow[tabindex] { outline-offset: -2px; }
   .tkrow.open { background: color-mix(in srgb, var(--text) 4%, transparent); }   /* its card opened under it */

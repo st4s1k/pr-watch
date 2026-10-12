@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### One caret for every fold, and a click anywhere on a PR's row opens or folds its card
+- **Changed** Every fold now has the same caret before its words. It points right when folded and down when open.
+  This holds for the bands' headings, every PR row, the folds in a card, Merged, Errors, Commits, Log, Activity and
+  My tickets.
+- **Changed** A click anywhere on a long band's line, its opened card or a My PRs row opens or folds it. That
+  includes its title.
+- **Changed** A PR's title is now plain words. Its number with ↗ after the repo opens it on GitHub, as in
+  `api #97 ↗`.
+- **Added** Escape folds the card you opened last, unless you are typing in a field.
+
 ## v1.161.8 · 2026-10-12
 
 ### Fixed a failing test of what a switch turned off takes off the review queue

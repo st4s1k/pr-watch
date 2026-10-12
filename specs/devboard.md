@@ -106,8 +106,8 @@ could choose which runners to leave going overnight"). One block each:
    and bug build, but the tool build queue should occupy dev tools height + the same selector"): a dropdown in its
    title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
    first; no blank rows; ▲ ▼ only when items are hidden, and they, the wheel and the keys move by the rows shown. The
-   title line lies over no hit layer (one over its words only), so the dropdown opens where it is, as the settings
-   lines' do. The pick is kept across reloads ($.state, `hooks/listsio.ts`). Each queue (Queue, Bugs, the tools'
+   title line lies over no hit layer (one over its words only), so its buttons take their own clicks. The dropdown is
+   the board's own, as the settings lines' are (below). The pick is kept across reloads ($.state, `hooks/listsio.ts`). Each queue (Queue, Bugs, the tools'
    Queue) fades what the limits will not reach (2026-10-10; the maintainer: "I'd color the queued items with yellow
    that might not make it into the current claude session limits", "or just fading them", then "yes" to a divider):
    each item is expected to cost the middle own cost of the last 10 builds of its size and kind, else of its size,
@@ -194,14 +194,27 @@ a card each where wide (none stuck) and a line each where narrow; a stage its re
 definition's words. A new lane or a new stage is a new entry, no new component.
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions,
-the bug runner's and the tools runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default
-(xhigh) ▾", seen on 2.1.292; the model from Claude Code's own list, /config's model row, never typed in; the effort
-default, low, medium, high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)",
-`hooks/reader/defaultmodel.ts`), workflows a button, on and off; shown at once and written to `state/sessions.json` after the
-last of a run of picks. The dropdowns sit in the line, over no hit layer: a click opens one, its options under it (the
-board moves down till the pick), ↑ ↓ and Enter pick; one laid over the board lets the board's words show through its
-list. Narrow: the labels go, then the dropdowns take a line of their own. Watch's header says what the running session
+the bug runner's and the tools runner's: the model and the effort dropdowns (drawn shut as "effort: default (xhigh)
+▾"; the model from Claude Code's own list, /config's model row, never typed in; the effort default, low, medium,
+high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)", `hooks/reader/defaultmodel.ts`),
+workflows a button, on and off; shown at once and written to `state/sessions.json` after the last of a run of picks.
+Narrow: the labels go, then the dropdowns take a line of their own. Watch's header says what the running session
 runs on.
+
+Every dropdown on the board is the board's own (`hooks/ui/Dropdown.tsx`), never Claude Code's Select (2026-10-10, the
+maintainer, on the Select: "that dropdown is horrendous ... allows click on the closed dropdown, but requires enter
+for selected option ... plus it expands the card, instead of being displayed over as a normal dropdown"; confirmed
+"yes" to "click opens over the card, nothing moves; click an option picks it; the queue cards and the runners' model
+and effort pickers"). Shut, it is a plain button, "4 ▾"; open, "4 ▴". A click opens its list right under it, over
+the card and the lines below: nothing moves. The pane draws the list last, over every hit layer, so its options take
+their own clicks (`components/Pane.tsx`). Each option is a plain button padded to the list's width, on a background,
+the pick marked ✓, so no line below shows through. A click on an option picks it and shuts the list; a click
+anywhere else, another button, its face again or Escape shuts it with nothing picked (`hooks/dropdownio.ts`,
+`hooks/input.ts`, `hooks/state.ts`). As it opens, the focus ring goes to the pick: ↑ ↓ move between the options and
+Enter picks; the ring moved off the list shuts it. Near the window's bottom, with more room above, it opens upward;
+it never reaches past the board's right edge (`hooks/dropdown.ts`). Not yet tried with real clicks in a terminal: the
+build sessions may not start tmux, so how the list paints over the card and whether the ring takes ↑ ↓ wait for that
+check.
 
 The In flight cards' edges (2026-10-07; the maintainer: "I want a greeen pulsating border on the in flights that are
 actually working"): the runner's, the bug runner's and the tools' pulse green while that runner works (a Claude

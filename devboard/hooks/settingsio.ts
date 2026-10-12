@@ -1,6 +1,7 @@
-// The runners' session settings written: after the pick or press that set one (its Select's onSelect or its Button's
-// onPress, register.tsx, then these hooks), state/sessions.json is written SETTINGS_MS after the last of a run of them, one write at a time, the
-// latest last, whole (a temp file, then a rename). A write that fails says so; the next read shows what is on disk.
+// The runners' session settings written: after the press that set one (a dropdown's option or the workflows button,
+// register.tsx, then this hook), state/sessions.json is written SETTINGS_MS after the last of a run of them, one write
+// at a time, the latest last, whole (a temp file, then a rename). A write that fails says so; the next read shows what
+// is on disk.
 import type { EngineInterface, On, Timer } from 'claude-code'
 import { pending, SETTINGS_MS, settingsJson } from './settings.ts'
 import { board, PANE, paths } from './state.ts'
@@ -40,11 +41,6 @@ function later($: EngineInterface, e: { requestId?: string; element: string }) {
 
 export function registerSettings(on: On) {
   on('ui.press', async ($, e, next) => {
-    const done = await next(e)
-    later($, e)
-    return done
-  })
-  on('ui.select', async ($, e, next) => {
     const done = await next(e)
     later($, e)
     return done

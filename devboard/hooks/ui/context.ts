@@ -2,6 +2,7 @@
 // drawing() rather than pass it down through every part. Drawing is synchronous (JSX calls each component as it is
 // built), so one drawing never sees another's.
 import type { Elements } from 'claude-code'
+import type { Dropdowns } from '../dropdown.ts'
 import type { Draw } from '../paint.ts'
 import type { Palette } from '../palette.ts'
 
@@ -18,6 +19,7 @@ export type Drawing = {
   moves: boolean                      // motion is drawn: the terminal, without /config's reduced motion
   moving: Moving[]                    // filled as the board draws
   pulsing: boolean                    // a card's border pulses: the pane is drawn again a few times a second
+  dropdowns?: Dropdowns               // which dropdown is open, its list as its face drew it (absent: none opens)
 }
 
 let current: Drawing | null = null

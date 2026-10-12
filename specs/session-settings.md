@@ -9,8 +9,9 @@ triage).
 ## What you see
 
 One line under the board's top, per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
-[ workflows off ]", the model and the effort dropdowns (Claude Code's own Select; 2026-10-07, the maintainer: "I
-hoped the pickers for the model and effor would be dropdowns"), workflows a button. Model: Claude Code's own list,
+[ workflows off ]", the model and the effort dropdowns (the board's own since 2026-10-10, specs/devboard.md: a click
+opens the list over the board, a click on an option picks it; 2026-10-07, the maintainer: "I hoped the pickers for
+the model and effor would be dropdowns"), workflows a button. Model: Claude Code's own list,
 read live from its config row `model` (`$.config.list()`: default, opus, sonnet, haiku, fable, best, opusplan and the
 [1m] ones on 2026-10-06), never typed in. Effort: default, low, medium, high, xhigh, max (`claude --help`; "default":
 no --effort, Claude Code's own, "why isn't the effort showing default as well?"). "default" names which, known, not

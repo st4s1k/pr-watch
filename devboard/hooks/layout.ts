@@ -27,14 +27,6 @@ export function height(n: Node): number {
   return (isRow(n) ? Math.max(0, ...kids) : kids.reduce((a, b) => a + b, 0)) + 2 * frame(n).y
 }
 
-// What a Select draws while shut, as the terminal draws it: "effort: default (xhigh) ▾" (its label, the chosen
-// option's label, else its value; seen on Claude Code 2.1.292)
-export function selectFace(n: Node) {
-  const options = (n.props?.options || []) as { value: string; label?: string }[]
-  const on = options.find((o) => o.value === n.props?.value) || options[0]
-  return (n.props?.label ? n.props.label + ': ' : '') + (on ? on.label ?? on.value : '') + ' ▾'
-}
-
 // The words an element holds, those inside it too (a Text's Link)
 export const textOf = (n: Node): string => (n.children || []).map((c) => (typeof c === 'string' ? c : textOf(c))).join('')
 
@@ -43,8 +35,7 @@ export function natural(n: Node): number {
   if (typeof n.props?.width === 'number') return n.props.width
   if (n.type === 'Text') return textWidth(textOf(n))
   if (n.type === 'Raster') return num(n.props?.columns)
-  if (n.type === 'Button') return textWidth(String(n.props?.label || '')) + 4
-  if (n.type === 'Select') return textWidth(selectFace(n))
+  if (n.type === 'Button') return textWidth(String(n.props?.label || '')) + (n.props?.plain ? 0 : 4)   // "[ label ]", plain the label
   if (n.type !== 'Box') return 0
   const kids = inFlow(n).map(natural)
   const gaps = isRow(n) ? num(n.props?.columnGap) * Math.max(0, kids.length - 1) : 0

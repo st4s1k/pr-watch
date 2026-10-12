@@ -1,5 +1,6 @@
 // A lane's queue (lanes.ts: Queue, Bugs, the tools' Queue) as a list card: its counts in its title ("1 building · 29
-// waiting"), then how many items it shows, a dropdown ("4 ▾": 4, 6, 8, 10, all; lists.ts), its ▲ ▼ only when items are hidden
+// waiting"), then how many items it shows, a dropdown ("4 ▾": 4, 6, 8, 10, all; lists.ts; its list opens over the
+// card: ui/Dropdown.tsx), its ▲ ▼ only when items are hidden
 // (agreed, 2026-10-09: "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]"). It shows that many from `top`, no
 // blank rows; once a click selects it, the wheel and the keys move it by them, and so do its ▲ ▼. The item its runner
 // builds now is its first row: a spinner, its title in the running blue with a light along it, "building"; the rest
@@ -17,6 +18,7 @@ import { CHOICES, clampTop, LISTS, queueCuts, rowsFor, type ListKey, type QueueK
 import { buttonsWidth, cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
+import { Dropdown } from '../ui/Dropdown.tsx'
 import { Line, type Press } from '../ui/Line.tsx'
 import { HitLayer, ListCard } from '../ui/layers.tsx'
 import { kindSeg, spinner } from '../ui/segs.ts'
@@ -72,8 +74,8 @@ function cutLine(list: string, words: string, k: number, iw: number) {
 
 // Its title line: the words (a hit layer over them: a click selects the list), the dropdown, two spaces, the ▲ ▼
 function head(list: QueueKey, title: string, extra: string, iw: number, pick: PickProps, buttons: Press[]) {
-  const { Box, Button, Select } = drawing().el
-  const select = <Select key={'rows-' + list} options={CHOICES.map((value) => ({ value }))} value={pick.pick} onSelect={pick.onPick} />
+  const { Box, Button } = drawing().el
+  const select = <Dropdown key={'rows-' + list} options={CHOICES.map((value) => ({ value }))} value={pick.pick} onPick={pick.onPick} />
   const words = iw - natural(asNode(select)) - 1 - (buttons.length ? 1 + buttonsWidth(buttons.map((b) => b.label)) : 0)
   return (
     <Box key={list + '-head'} flexDirection="row" columnGap={1}>

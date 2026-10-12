@@ -5,10 +5,10 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
 import { drawnRows } from '../hooks/fit.ts'
-import { inFlow, place, selectFace, type Node } from '../hooks/layout.ts'
+import { inFlow, place, type Node } from '../hooks/layout.ts'
 import { FIRST_PICKS, listOf, picksOf, rowsFor } from '../hooks/lists.ts'
 import { BUGS_BUILDING, LONG, RUNNING, TOOLS_HELD } from './fixtures.ts'
-import { board, blocks, click, drawn, edge, find, fits, must, opened, said, start, stubs } from './kit.tsx'
+import { board, blocks, click, drawBoard, drawn, edge, face, find, fits, must, opened, pick, said, start, stubs } from './kit.tsx'
 
 const items = (n: number, word = 'Item'): QueueItem[] =>
   Array.from({ length: n }, (_, i) => ({ n: i + 1, title: word + ' ' + (i + 1), size: 'S', kind: 'polish', building: false }))
@@ -17,16 +17,16 @@ const toolsWith = (n: number): BoardData => ({ ...RUNNING, tools: { ...TOOLS_HEL
 const rowsIn = (tree: Node, list: string) => blocks(must(tree, list + '-rows')).length
 const select = (tree: Node, list: string) => must(tree, 'rows-' + list)
 // A title line as the terminal lays it: its parts one column apart, the words padded to their room
-const line = (head: Node) => inFlow(head).map((k) => (k.type === 'Select' ? selectFace(k) : k.type === 'Button' ? '[ ' + k.props?.label + ' ]'
-  : said(k).padEnd(Number(k.props?.width)))).join(' ')
+const line = (head: Node) => inFlow(head).map((k) => (k.type === 'Button' ? face(k) : said(k).padEnd(Number(k.props?.width)))).join(' ')
 
 test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6, 8, 10, all; the tools\' the same, no fit', () => {
   const b = board({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true })
   const head = must(b, 'queue-head')
   expect(line(head)).toMatch(/^QUEUE  20 waiting +4 ▾  \[ ▲ \] \[ ▼ \]$/)            // agreed: "...waiting   4 ▾  [ ▲ ] [ ▼ ]"
   expect(line(head).length).toBe(must(b, 'queue').props?.width as number - 4)
-  expect([selectFace(select(b, 'queue')), selectFace(select(b, 'bugs')), selectFace(select(b, 'tools'))]).toEqual(['4 ▾', '4 ▾', '4 ▾'])
-  const values = (list: string) => (select(b, list).props?.options as { value: string }[]).map((o) => o.value)
+  expect([face(select(b, 'queue')), face(select(b, 'bugs')), face(select(b, 'tools'))]).toEqual(['4 ▾', '4 ▾', '4 ▾'])
+  const values = (list: string) => drawBoard({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true, open: 'rows-' + list })
+    .list?.options.map((o) => o.value)
   expect([values('queue'), values('bugs'), values('tools')]).toEqual([['4', '6', '8', '10', 'all'], ['4', '6', '8', '10', 'all'],
     ['4', '6', '8', '10', 'all']])
   expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^QUEUE  3 waiting +4 ▾$/)   // nothing hidden: no ▲ ▼
@@ -53,7 +53,7 @@ test('6 on Queue shows 6 and scrolls by them; all shows every item and no ▲ �
   expect([rowsIn(all, 'queue'), !!find(all, 'q-down')]).toEqual([20, false])
   stubs(on, [TWENTY])
   const ui = await opened($, 140)
-  await ui.select({ plugin: 'devboard', key: 'rows-queue', value: '6' })
+  await pick(ui, 'rows-queue', '6')
   expect(await drawn(ui, 'queue')).toMatch(/ 1 +Item 1 .* 6 +Item 6 +S · polish$/)
   await ui.press({ key: 'q-down' })                                                 // a page: the 6 it shows
   expect(await drawn(ui, 'queue')).toMatch(/ 7 +Item 7 .*12 +Item 12 +S · polish$/)
@@ -97,8 +97,8 @@ test('a pick is kept in $.state at once, and read back as the board starts again
   })
   stubs(on, [TWENTY])
   const ui = await opened($, 140)
-  await ui.select({ plugin: 'devboard', key: 'rows-queue', value: '8' })
-  await ui.select({ plugin: 'devboard', key: 'rows-bugs', value: 'all' })
+  await pick(ui, 'rows-queue', '8')
+  await pick(ui, 'rows-bugs', 'all')
   expect(kept).toEqual([{ queue: '8', bugs: '4', tools: '4' }, { queue: '8', bugs: 'all', tools: '4' }])
   expect(await drawn(ui, 'queue')).toMatch(/ 8 +Item 8 +S · polish$/)
   await start($)                                                                    // a reload's session.start reads back what was kept
@@ -112,7 +112,7 @@ test('a board started afresh (a reload) shows the picks kept in $.state', async 
   const ui = await opened($, 140)
   expect(await drawn(ui, 'queue')).toMatch(/ 1 +Item 1 .* 6 +Item 6 +S · polish$/)
   const tree = (await ui.drawn()) as unknown as Node
-  expect([selectFace(must(tree, 'rows-queue')), selectFace(must(tree, 'rows-bugs'))]).toEqual(['6 ▾', '4 ▾'])   // no choice: the first
+  expect([face(must(tree, 'rows-queue')), face(must(tree, 'rows-bugs'))]).toEqual(['6 ▾', '4 ▾'])   // no choice: the first
 })
 
 test('a pick\'s rows; a kept pick that is no choice of its card goes back to the first', () => {

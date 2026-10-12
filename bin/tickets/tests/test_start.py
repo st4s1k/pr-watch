@@ -171,6 +171,14 @@ class Start(Setup):
         self.assertEqual(self.start(kit, "ABC-8", {"ABC-8": {"session": "mine"}})[1]["message"], "Your session is on it",
                          "a session of yours still counts")
 
+    def test_a_done_ticket_starts_nothing_not_even_a_resume(self):
+        kit = self.kit([row("ABC-8", "Done", "done")])
+        self.assertEqual(self.start(kit, "ABC-8"), (404, {"ok": False, "message": "ABC-8 is done"}))
+        self.assertEqual(self.start(kit, "ABC-9"), (404, {"ok": False, "message": "ABC-9 is not among your tickets"}))
+        files.write_json(starts.path(self.state), {"ABC-8": {"key": "ABC-8", "repo": "web", "state": "ended"}})
+        self.assertEqual(self.start(kit, "ABC-8")[0], 404, "the read holds Done tickets now: none resumes")
+        self.assertEqual(self.acts.launched, [])
+
     def test_start_again_after_a_failed_start_checks_everything_again(self):
         kit = self.kit([row("ABC-8", "In Review", "indeterminate")], answers={("api", "graphql"): refs("abc-8-fix")})
         files.write_json(starts.path(self.state), {"ABC-8": {"key": "ABC-8", "repo": "api", "state": "failed",

@@ -1,7 +1,7 @@
 """Before the push, whether the ticket is still yours: PR Watch's session on it pushes nothing for a ticket that left
 you since it started. Left: reassigned (or unassigned), moved to Done, or out of the active sprint it was in at its
 start (starts.py's "sprint"). Jira is asked then, the ticket and who you are: two reads. A Jira that does not answer,
-or no login: the kept read decides, so a ticket no longer among your open tickets is left. A ticket that left you
+or no login: the kept read decides, so a ticket it no longer has, or has Done, is left. A ticket that left you
 keeps why in its folder (work.stop()), the row says it, and actions.log has one line; its branch, worktree and plan
 stay."""
 from __future__ import annotations
@@ -31,6 +31,11 @@ def out_of(record: dict, sprint: dict | None) -> str:
     return ""
 
 
+def moved(status: str | None) -> str:
+    """"moved to Done", by the status's name."""
+    return f"moved to {status or 'Done'}"
+
+
 def said(issue: dict, me: str | None, sprint_id: str | None, record: dict) -> str:
     """Why the ticket left you, from Jira's fields of it (assignee, status, the sprint field) and your account id;
     "" while it is yours."""
@@ -39,7 +44,7 @@ def said(issue: dict, me: str | None, sprint_id: str | None, record: dict) -> st
         return f"reassigned to {assignee['displayName']}" if assignee.get("displayName") else \
             "reassigned" if assignee else "unassigned"
     if search.category(issue) == search.DONE:
-        return f"moved to {(issue.get('status') or {}).get('name') or 'Done'}"
+        return moved((issue.get("status") or {}).get("name"))
     return out_of(record, search.sprint(issue.get(sprint_id))) if sprint_id else ""
 
 
@@ -51,6 +56,8 @@ def from_kept(state_dir: str, key: str, record: dict) -> str:
     row = next((one for one in kept.get("rows") or [] if one.get("key") == key), None)
     if not row:
         return GONE
+    if search.done(row):
+        return moved(row.get("status"))
     return out_of(record, row.get("sprint")) if kept.get("sprints") else ""
 
 

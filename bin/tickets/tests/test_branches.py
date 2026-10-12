@@ -111,6 +111,17 @@ class Branches(unittest.TestCase):
         self.assertEqual((self.check(kit), kit.github.calls, kit.reported), ({}, [], []))
         self.assertFalse(os.path.exists(branches.path(kit.state_dir)))
 
+    def test_a_done_ticket_is_never_looked_for_and_its_branches_go(self):
+        kit = self.kit({asked("acme/api"): page("abc-7", "abc-8"), asked("acme/web"): page()})
+        self.jira_read(kit, "2026-10-06T09:55:00Z", "ABC-7", "ABC-8")
+        self.check(kit)
+        files.write_json(read.path(kit.state_dir), {"at": "2026-10-06T10:00:00Z", "rows": [
+            {"key": "ABC-7", "category": "done"}, {"key": "ABC-8"}]})
+        self.assertEqual(self.check(kit), {"ABC-8": [{"repo": "api", "branch": "abc-8"}]})
+        files.write_json(read.path(kit.state_dir), {"at": "2026-10-06T10:05:00Z", "rows": [
+            {"key": "ABC-7", "category": "done"}, {"key": "ABC-8", "category": "done"}]})
+        self.assertEqual((self.check(kit), len(kit.github.calls)), ({}, 4), "all Done: nothing asked, the old ones go")
+
     def test_a_repo_with_endless_pages_is_cut_at_its_limit(self):
         kit = self.kit({asked("acme/api"): page("abc-7", after="c1"), asked("acme/api", "c1"): page("abc-7", after="c1")},
                        repos=REPOS[:1])

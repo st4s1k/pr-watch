@@ -1,13 +1,14 @@
-/* My tickets (ui/mytickets/mytickets.js): one surface, the title and its count, the line under it, then each active
-   sprint's heading and one row per ticket, the Later fold last under a thin line. A row: key, title, status, points,
-   priority, what happens now and its one button (Start; Build it, primary, at the right); the line between two rows
-   as My PRs' (extra.css .tkrow + .tkrow::before). A row PR Watch's session holds opens its card under it
-   (ui/ticketcard/), and its background stays lit (.tkrow.open). A container query on the band: a phone or a narrow
-   window keeps key, title, what happens now and Start; Build it moves into the row's card. A read that failed greys
-   the rows. The flow under the line, with a Jira login: ui/mineflow/'s stepper. Look: specs/mytickets-design.png,
-   its values from mockups/mytickets2 (extra.css: .band.tickets, [data-mineflow], .tkrow, .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup,
-   .tgroup.later, .pstate.dim, .tkrow.open). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors:
-   the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* My tickets (ui/mytickets/mytickets.js): one surface, the title and its count, the line under it, then each group: a
+   heading and one row per ticket, or a fold under a thin line (bin/tickets/view.py makes them). A row: key, title,
+   status, points, priority, what happens now and its one button (Start; Build it, primary, at the right); the line
+   between two rows as My PRs' (extra.css .tkrow + .tkrow::before). A row PR Watch's session holds opens its card
+   under it (ui/ticketcard/), and its background stays lit (.tkrow.open). A container query on the band: a phone or a
+   narrow window keeps key, title, what happens now and Start; Build it moves into the row's card. A read that failed
+   greys the rows. The flow under the line, with a Jira login: ui/mineflow/'s stepper. Look:
+   specs/mytickets-design.png, its values from mockups/mytickets2 (extra.css: .band.tickets, [data-mineflow], .tkrow,
+   .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup, .tgroup.later, here .tgroup.fold, .pstate.dim,
+   .tkrow.open). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0)
+   has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.tickets { margin: 0 0 18px; background: var(--panel); border-radius: 12px; padding: 14px 0 6px;
     container-type: inline-size; }
@@ -40,14 +41,14 @@
   .tkrow .pstate.dim .why { color: var(--muted); font-weight: 500; }
   .tgroup { padding: 12px var(--pad) 4px; color: var(--title); font-weight: 650; font-size: 13px; }
   .tgroup span { color: var(--muted); font-weight: 500; }
-  .tgroup.later { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-top: 1px solid var(--line);
-    border-radius: 0; margin-top: 6px; padding-top: 12px; padding-bottom: 10px; background: none; text-align: left;
+  .tgroup.fold { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; border: 0;
+    border-top: 1px solid var(--line); border-radius: 0; margin-top: 6px; padding-top: 12px; padding-bottom: 10px; background: none; text-align: left;
     font-family: inherit; line-height: 1.4; }
-  .tgroup.later:hover { background: none; } .tgroup.later:active { transform: none; }
-  .tgroup.later:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .tgroup.fold:hover { background: none; } .tgroup.fold:active { transform: none; }
+  .tgroup.fold:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .tgroup .mcar { display: flex; align-items: center; color: var(--muted); }
   .tgroup .mcar svg { width: 12px; height: 12px; }
-  .tgroup.later[aria-expanded="true"] .mcar svg { transform: rotate(90deg); }
+  .tgroup.fold[aria-expanded="true"] .mcar svg { transform: rotate(90deg); }
   .band.tickets.stale .tkrow, .band.tickets.stale .tgroup { opacity: .55; }   /* a read that failed: the last one, greyed */
   .tkrow[tabindex] { outline-offset: -2px; }
   .tkrow.open { background: color-mix(in srgb, var(--text) 4%, transparent); }   /* its card opened under it */

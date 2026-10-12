@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets groups your tickets by where the work is
+- **Changed** My tickets shows every ticket of yours, Done ones too, grouped by where the work is. The Later fold is
+  gone, and a started ticket is never folded away.
+- **Added** Each active sprint folds its Done tickets under its rows, in "Done · 33". "Started, no sprint" lists the
+  tickets outside an active sprint that you or PR Watch began.
+- **Added** Each future sprint and each past sprint has its own fold, and so do "Backlog" and "Done, no sprint". A fold
+  you open stays open while the page stays loaded.
+- **Changed** A Done row has no **Start**, no **⋯** menu and no line from PR Watch's session. Plan, Build and Start
+  still take only the tickets not done.
+
 ## v1.154.4 · 2026-10-12
 
 ### A review that cannot start names the real cause in its Fix

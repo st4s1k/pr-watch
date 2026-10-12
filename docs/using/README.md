@@ -20,10 +20,12 @@ From the top:
 
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
 
-**My tickets** (`#my-tickets`) lists your Jira tickets that are not done, one line each: key, title, status, points,
+**My tickets** (`#my-tickets`) lists your Jira tickets, done ones too, one line each: key, title, status, points,
 priority, and who is on it. That is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder. It
 can also be a teammate's PR, or a branch on origin with the key. It takes both columns. Each active sprint has a
-heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*; the next sprints and the backlog fold under **Later**. A click on
+heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its Done tickets in a fold under it. Then *"Started, no
+sprint"*: the tickets outside an active sprint whose work began. Then, each in a closed fold: the next sprints, soonest
+first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A click on
 a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens that PR's card. PR Watch reads Jira after a check, at
 most every 5 minutes, and when you open the tab. It needs the Jira login of Settings, **Jira & references**; without it
 the tab says *"Connect Jira to see your tickets."* The check after each read looks for branches with the tickets' keys.

@@ -43,7 +43,7 @@ def busy(state_dir: str) -> int:
 def failed(state_dir: str, kept: dict) -> tuple:
     """(story, record) of a session Plan started that could not start, on a ticket still among your open ones in the
     Jira read `kept`; ("", {}) for none."""
-    keys = {row["key"] for row in kept.get("rows") or []}
+    keys = {row["key"] for row in search.not_done(kept.get("rows") or [])}
     return next(((story, record) for story, record in starts.kept(state_dir).items() if record.get("auto") == AUTO
                  and record.get("state") == "failed" and record.get("key") in keys), ("", {}))
 
@@ -68,7 +68,7 @@ def place(state_dir: str, row: dict, held: dict, open_keys: set) -> bool | None:
 def candidates(state_dir: str, kept: dict, found: dict) -> list:
     """[(key, waits)] of the tickets Plan may start, in the rows' order. kept: the Jira read (read.kept()); found:
     who.facts(). waits: a subtask whose story PR Watch's session holds on another ticket (it takes no session)."""
-    rows, held = kept.get("rows") or [], starts.kept(state_dir)
+    rows, held = search.not_done(kept.get("rows") or []), starts.kept(state_dir)
     left, open_keys = taken(state_dir, held), {row["key"] for row in rows}
     stories = {search.story(row) for row in rows} - {None}
     listed = []

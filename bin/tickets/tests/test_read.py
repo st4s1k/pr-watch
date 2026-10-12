@@ -1,7 +1,8 @@
 """My tickets' read of Jira, on the test kit with its fake Jira: the field ids found by their schema and kept a day,
-every page of the search in rank order, a ticket's sprint (active first, a closed one not counted), its points, its
-blockers; at most once every 5 minutes, only with a login; Jira down or the login refused keeps the last rows and
-goes to the Errors panel, a read that works again says so. Seconds: no install, no dashboard, no Chrome."""
+every page of the search in rank order, Done tickets too, a ticket's sprint (active first, a closed one not counted)
+with its dates, its last closed sprint, its points, its blockers; at most once every 5 minutes, only with a login;
+Jira down or the login refused keeps the last rows and goes to the Errors panel, a read that works again says so.
+Seconds: no install, no dashboard, no Chrome."""
 import os
 import sys
 import unittest
@@ -71,7 +72,7 @@ class Read(unittest.TestCase):
         self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH, search.SEARCH])
         bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH]
         self.assertEqual([body.get("nextPageToken") for body in bodies], [None, "p1"])
-        self.assertEqual(bodies[0]["jql"], "assignee = currentUser() AND statusCategory != Done ORDER BY Rank ASC")
+        self.assertEqual(bodies[0]["jql"], "assignee = currentUser() ORDER BY Rank ASC", "Done tickets too")
         self.assertTrue({SPRINT, POINTS, NUMBER, "summary", "status", "priority", "parent", "issuelinks"} <= set(bodies[0]["fields"]))
         self.assertEqual((kept["site"], kept["at"], kept["sprints"], kept["points"]), (SITE, kit.clock.stamp(), True, True))
         self.assertEqual(kept["rows"][0]["url"], SITE + "/browse/API-3")
@@ -116,11 +117,26 @@ class Read(unittest.TestCase):
         kit = self.kit([issue("API-1", sprints=[CLOSED, ACTIVE], points=3), issue("API-2", sprints=[CLOSED]),
                         issue("API-3", sprints=[FUTURE], **{NUMBER: 2.5}), issue("API-4", sprints=None, points=None)])
         rows = {row["key"]: row for row in self.check(kit)["rows"]}
-        self.assertEqual(rows["API-1"]["sprint"], {"id": 42, "name": "Sprint 42", "state": "active",
+        self.assertEqual(rows["API-1"]["sprint"], {"id": 42, "name": "Sprint 42", "state": "active", "start": None,
                                                    "end": "2026-10-14T15:00:00.000Z"})
         self.assertIsNone(rows["API-2"]["sprint"], "a closed sprint does not count")
-        self.assertEqual(rows["API-3"]["sprint"]["state"], "future")
+        self.assertEqual(rows["API-2"]["past"], {"id": 41, "name": "Sprint 41", "state": "closed", "start": None,
+                                                 "end": "2026-09-30T15:00:00.000Z"}, "its last closed sprint")
+        self.assertEqual((rows["API-3"]["sprint"]["state"], rows["API-3"]["sprint"]["start"]),
+                         ("future", "2026-10-15T08:00:00.000Z"), "a future sprint keeps its start")
+        self.assertEqual((rows["API-3"]["past"], rows["API-4"]["past"]), (None, None))
         self.assertEqual([rows[key]["points"] for key in ("API-1", "API-3", "API-4")], [3, 2.5, None])
+
+    def test_a_done_ticket_counts_in_its_last_closed_sprint(self):
+        s18 = {"id": 18, "name": "Sprint 18", "state": "closed", "endDate": "2026-09-14T15:00:00.000Z",
+               "completeDate": "2026-09-14T16:00:00.000Z"}
+        s19 = {"id": 19, "name": "Sprint 19", "state": "closed", "endDate": "2026-09-28T15:00:00.000Z",
+               "completeDate": "2026-09-29T09:00:00.000Z"}
+        kit = self.kit([issue("API-1", status="Done", category="done", sprints=[s19, s18])])
+        found = self.check(kit)["rows"][0]
+        self.assertEqual((found["category"], found["sprint"]), ("done", None))
+        self.assertEqual((found["past"]["name"], found["past"]["end"]), ("Sprint 19", "2026-09-29T09:00:00.000Z"),
+                         "the last one, ended when it was completed")
 
     def test_no_points_field_hides_the_column(self):
         kit = self.kit([issue("API-1", points=5)], listed=FIELDS[:3])

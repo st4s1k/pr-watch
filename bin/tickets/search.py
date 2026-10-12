@@ -1,6 +1,7 @@
-"""Your Jira tickets: the issues assigned to you and not done, in Jira's rank, read through /rest/api/3/search/jql (the
+"""Your Jira tickets: every issue assigned to you, done or not, in Jira's rank, read through /rest/api/3/search/jql (the
 old /search is retired) page by page with its nextPageToken: every one, cut only at a hard limit of PAGES pages. Each
-issue becomes one row of facts (row()); the tab's words are view.py's."""
+issue becomes one row of facts (row()); the tab's words are view.py's. What acts on a ticket (Plan, Build, Start)
+takes the ones not done (not_done())."""
 from __future__ import annotations
 
 import sys
@@ -9,18 +10,20 @@ from datetime import datetime, timezone
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 
-JQL = "assignee = currentUser() AND statusCategory != Done ORDER BY Rank ASC"
+JQL = "assignee = currentUser() ORDER BY Rank ASC"
 SEARCH = "/rest/api/3/search/jql"
 PAGE = 100                                             # issues per page: Jira's most
-PAGES = 50                                             # 5,000 tickets: a hard limit, never one person's work
+PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
 BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks")
 BLOCKED_BY = "is blocked by"                           # Jira's Blocks link, read from the blocked ticket
 DONE = "done"                                          # a status category: the work is over
+CLOSED = "closed"                                      # a sprint's state: over
 TODO = "new"                                           # a status category: not started (To Do)
+PROGRESS = "indeterminate"                             # a status category: started (In Progress, In Review)
 
 
 def issues(host: Host, site: str, ids: dict) -> list:
-    """Every issue of yours not done, in rank order, with the fields a row needs. Raises core/jira.py's Failed."""
+    """Every issue of yours, in rank order, with the fields a row needs. Raises core/jira.py's Failed."""
     wanted = list(BASE) + ([ids["sprint"]] if ids.get("sprint") else []) + list(ids.get("points") or [])
     found, token = [], None
     for _ in range(PAGES):
@@ -53,16 +56,34 @@ def soonest(one: dict, by: str) -> tuple:
     return moment(one.get(by)) or datetime.max.replace(tzinfo=timezone.utc), one.get("id") or 0
 
 
+def ended(one: dict) -> tuple:
+    """A closed sprint's place: by when it ended, "end" (none: first), then its id; the last one ended is the most."""
+    return moment(one.get("end")) or datetime.min.replace(tzinfo=timezone.utc), one.get("id") or 0
+
+
+def shaped(one: dict, state: str) -> dict:
+    """One of Jira's sprints as a row keeps it: {"id", "name", "state", "start", "end"}; a closed one ended when it
+    was completed."""
+    end = (one.get("completeDate") or one.get("endDate")) if state == CLOSED else one.get("endDate")
+    return {"id": one.get("id"), "name": one.get("name") or "", "state": state, "start": one.get("startDate"),
+            "end": end}
+
+
 def sprint(values: list | None) -> dict | None:
     """The sprint a ticket counts in: an active one (the one that ends first), else the next future one; a closed one
-    does not count, so a ticket only in closed sprints has none. {"id", "name", "state", "end"} or None."""
+    does not count, so a ticket only in closed sprints has none (past() names its last). shaped() or None."""
     listed = [one for one in values or [] if isinstance(one, dict)]
     for state, by in (("active", "endDate"), ("future", "startDate")):
         found = sorted((one for one in listed if one.get("state") == state), key=lambda one: soonest(one, by))
         if found:
-            return {"id": found[0].get("id"), "name": found[0].get("name") or "", "state": state,
-                    "end": found[0].get("endDate")}
+            return shaped(found[0], state)
     return None
+
+
+def past(values: list | None) -> dict | None:
+    """The last closed sprint a ticket was in (where its Done shows), shaped(); None for none."""
+    closed = [shaped(one, CLOSED) for one in values or [] if isinstance(one, dict) and one.get("state") == CLOSED]
+    return max(closed, key=ended, default=None)
 
 
 def category(fields: dict) -> str:
@@ -78,9 +99,9 @@ def blocked_by(links: list) -> list:
 
 
 def row(issue: dict, site: str, ids: dict) -> dict:
-    """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate), type,
+    """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate, done), type,
     subtask (its type is a subtask's), priority, parent ({key, title} or None), points (or None), sprint (sprint()),
-    blockedBy}."""
+    past (past()), blockedBy}."""
     fields, key = issue.get("fields") or {}, issue["key"]
     status, parent = fields.get("status") or {}, fields.get("parent")
     return {"key": key, "title": fields.get("summary") or "", "url": f"{site}/browse/{key}",
@@ -92,9 +113,25 @@ def row(issue: dict, site: str, ids: dict) -> dict:
             if parent else None,
             "points": points(fields, ids.get("points") or []),
             "sprint": sprint(fields.get(ids["sprint"])) if ids.get("sprint") else None,
+            "past": past(fields.get(ids["sprint"])) if ids.get("sprint") else None,
             "blockedBy": blocked_by(fields.get("issuelinks") or [])}
 
 
 def story(row: dict) -> str | None:
     """The key of a subtask's story (its parent), else None: a story's parent is its epic, no story."""
     return (row.get("parent") or {}).get("key") or None if row.get("subtask") else None
+
+
+def done(row: dict) -> bool:
+    """True for a ticket whose work is over: Jira's Done category."""
+    return row.get("category") == DONE
+
+
+def not_done(rows: list) -> list:
+    """The rows of the tickets not done, in their order: the ones anything may act on."""
+    return [row for row in rows if not done(row)]
+
+
+def split(rows: list) -> tuple:
+    """(the rows of the tickets not done, those of the Done ones), each in their order."""
+    return not_done(rows), [row for row in rows if done(row)]

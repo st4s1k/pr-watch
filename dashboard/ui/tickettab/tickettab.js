@@ -1,5 +1,5 @@
 // ---------- My tickets' tab: its key and address, and its part, fetched the first time the tab opens ----------
-// The tab after My PRs (never in the menu-bar panel) shows your Jira tickets that are not done (bin/tickets/), across
+// The tab after My PRs (never in the menu-bar panel) shows your Jira tickets by sprint (bin/tickets/), across
 // both columns of the page: a ticket's line needs the room. Its part (ui/mytickets/) is not in the page, so the page
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
 // and adds them, as a terminal adds xterm.js. Each open asks for the tickets with a read of Jira when the kept one is

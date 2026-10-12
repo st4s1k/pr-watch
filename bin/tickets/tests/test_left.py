@@ -81,6 +81,13 @@ class KeptRead(Setup):
         files.write_json(read.path(self.state), {"at": "x", "site": SITE, "failedAt": "y", "rows": []})
         self.assertEqual(self.why(kit), "", "a read that failed tells nothing: it goes on")
 
+    def test_a_done_ticket_in_the_kept_read_left_you(self):
+        kit = self.kit(jira.Failed(502, "bad gateway"), {"sprint": "Sprint 42"})
+        files.write_json(read.path(self.state), {"at": "x", "site": SITE, "sprints": True, "rows": [
+            {"key": "ABC-8", "status": "Closed", "category": "done",
+             "sprint": {"name": "Sprint 42", "state": "active"}}]})
+        self.assertEqual(self.why(kit), "moved to Closed", "the read holds Done tickets: one is left, not yours")
+
 
 class BeforePush(Setup):
 

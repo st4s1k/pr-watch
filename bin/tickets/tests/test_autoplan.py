@@ -130,6 +130,21 @@ class Plan(Setup):
         self.plan()
         self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
 
+    def test_a_done_ticket_in_the_read_counts_as_over(self):
+        self.rows(sub("ABC-11", status="Done", category="done"), sub("ABC-12"))
+        self.flow()
+        self.hold(running("ABC-11", story="ABC-1", state="ended", byYou=True, error="You stopped it"))
+        work.step(self.state, "ABC-11", "plan", self.kit_.clock())
+        self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")], "the read holds Done tickets: ABC-11 is over")
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
+
+    def test_a_story_whose_subtask_of_yours_is_done_is_planned_as_itself(self):
+        self.rows(dict(inside("ABC-1")), sub("ABC-12", status="Done", category="done"))
+        self.flow()
+        self.plan()
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-1")
+
     def test_a_start_of_its_that_failed_holds_it_and_is_tried_again_an_hour_later(self):
         self.flow()
         failed = {"ABC-8": dict(running("ABC-8")["ABC-8"], state="failed", error="no clone of api here",

@@ -14,7 +14,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files, github, jirakey, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import fields, read  # noqa: E402
+from tickets import fields, read, search  # noqa: E402
 
 FILE = "branches.json"
 PAGE, PAGES = 100, 20                                  # branch names per call, calls per repo at most
@@ -89,12 +89,18 @@ def one(host: Host, config: dict, state_dir: str, key: str) -> list:
 
 
 def fresh(host: Host, config: dict, state_dir: str) -> dict:
-    """Looks again when the kept Jira read is newer than the last look and has rows; the branches kept after. Never
-    raises: a check goes on."""
+    """Looks again when the kept Jira read is newer than the last look and has tickets not done (a Done one's branches
+    are never looked for); the branches kept after. Never raises: a check goes on."""
     jira = read.kept(state_dir)
-    keys = [row["key"] for row in jira.get("rows") or []]
+    keys = [row["key"] for row in search.not_done(jira.get("rows") or [])]
     before = files.read_json(path(state_dir))
     repos = config.get("repos") or []
+    if not keys and jira.get("at") and before.get("keys"):   # every ticket Done now: their branches go
+        try:
+            files.write_json(path(state_dir), {"read": jira["at"], "keys": {}})
+        except OSError:                                   # a full disk: the next read tries again
+            pass
+        return {}
     if not keys or not repos or not jira.get("at") or before.get("read") == jira["at"]:
         return before.get("keys") or {}
     found, failures, had = {}, [], before.get("keys") or {}

@@ -121,6 +121,15 @@ class Menus(Setup):
         self.pick()
         self.assertEqual(self.menus(), {"ABC-8": MENU, "ABC-11": MENU})
 
+    def test_a_done_ticket_has_no_menu_and_opens_nothing(self):
+        finished = dict(row("ABC-9"), status="Done", category="done")
+        files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE,
+                                                 "rows": [row("ABC-8"), finished]})
+        self.pick()
+        self.assertEqual(self.menus(), {"ABC-8": MENU})
+        self.assertEqual(self.start("ABC-9"), (404, {"ok": False, "message": "ABC-9 is done"}))
+        self.assertEqual((self.acts.opened, claims.kept(self.state)), ([], {}))
+
     def test_a_session_on_the_ticket_or_its_story_has_no_start(self):
         self.pick()
         self.assertEqual(self.menus({"ABC-8": {"session": "notes"}, "ABC-1": {"session": "story"}}), {})

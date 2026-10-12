@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.167.5 · 2026-10-13
 
 ### A criterion named by a word on a My PRs card keeps its word whole
 - **Fixed** A criterion the ticket names by a word, such as "Metric" or "WARN log", now stays on one line.

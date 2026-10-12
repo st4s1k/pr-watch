@@ -2550,7 +2550,8 @@ class BackgroundSessions(unittest.TestCase):
         with open(os.path.join(self.box.state, "background", "failing.json"), "w") as out:   # e.g. Claude Code logged out
             json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended}}, out)
         self.assertEqual(self.api.call("/api/status")[1]["background"]["failing"],
-                         {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended})
+                         {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended,
+                          "setupFixes": True})
         too_long = {"why": "tmux: command too long", "since": self.ended}   # one PR's own start: the others start
         with open(os.path.join(self.box.state, "background", "failing.json"), "w") as out:
             json.dump({"api#220": too_long, "api": {"why": "git fetch failed", "since": self.ended}}, out)

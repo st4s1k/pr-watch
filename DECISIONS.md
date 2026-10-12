@@ -982,9 +982,14 @@ shipped is in `CHANGELOG.md`.
   error), and the round ends, as before. A login check that fails (not logged in, no answer in time) is every PR's
   at once: it never depends on the PR. The header says *"Review can't start: web #77"*, why in its hover; the
   PR's card says why; the Health row names each PR in amber. A PR that leaves the line drops its hold. The page grows
-  by the header's own module (`ui/bgline/`, about 1.4 KB): `dashboard_bytes` raised.
+  by the header's own module (`ui/bgline/`, about 1.4 KB): `dashboard_bytes` raised. While none starts, the
+  header's *"Background reviews not starting"* opens Setup only when Setup fixes the cause (not logged in:
+  `startfail.setup_fixes()`); any other cause opens the Errors panel, whose Health row names it (162 bytes:
+  `dashboard_bytes` raised).
   Why: on 2026-10-09 from 22:47Z no background review started: trading #196's start failed at every check and
-  ended the round, so #195 waited behind it all night.
+  ended the round, so #195 waited behind it all night. On 2026-10-10 the header sent tmux's "command too long" to
+  Setup, which has nothing for it. The maintainer: "that's a weird easteregg, clicking on background reviews not
+  starting opens the setup".
 - **A private review after a push waits until you stop pushing**: `quiet_minutes` with no new push, at most
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of

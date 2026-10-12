@@ -90,15 +90,12 @@ def lit(glow, under):
 
 
 def hexed(css):
-    """"rgb(255, 255, 255)" (what Chrome reports) as "#ffffff"."""
-    return "#" + "".join(f"{int(float(value)):02x}" for value in re.findall(r"[\d.]+", css)[:3])
-
-
-def srgb_hexed(css):
-    """"color(srgb 0.8 0.85 0.95)" (a color-mix() as Chrome reports it), or "rgb(…)", as "#rrggbb"."""
-    if not css.startswith("color(srgb"):
-        return hexed(css)
-    return "#" + "".join(f"{round(float(value) * 255):02x}" for value in re.findall(r"[\d.]+", css)[:3])
+    """What Chrome reports, "rgb(255, 255, 255)" or a color-mix()'s "color(srgb 1 1 1)" (channels 0 to 1), as "#ffffff".
+    Read as rgb(), a color-mix() would be black."""
+    values = re.findall(r"[\d.]+", css)[:3]
+    if css.startswith("color(srgb"):
+        return "#" + "".join(f"{round(float(value) * 255):02x}" for value in values)
+    return "#" + "".join(f"{int(float(value)):02x}" for value in values)
 
 
 def brightened(colour, factor):
@@ -168,6 +165,13 @@ class Colours(unittest.TestCase):
         for name, tokens in found.items():
             self.assertEqual(set(tokens), names, name)
         self.assertEqual(found["dark (auto)"], found["dark"], "Auto's dark and the Dark theme drifted apart")
+
+    def test_a_colour_as_chrome_reports_it_reads_as_its_own_hex(self):
+        """A color-mix() (--title, --well) comes as "color(srgb …)", its channels 0 to 1: read as rgb() it was black,
+        and the pager's page in the Activity tab read 1:1."""
+        self.assertEqual(hexed("rgb(22, 24, 29)"), "#16181d")
+        self.assertEqual(hexed("color(srgb 0.159373 0.166588 0.2)"), "#292a33")
+        self.assertEqual(hexed("color(srgb 1 1 1 / 0.5)"), "#ffffff")
 
     def test_text_is_readable_in_every_theme(self):
         for name, tokens in themes().items():
@@ -1035,7 +1039,7 @@ class Pages(unittest.TestCase):
                 page.js(f"applyTheme('{theme}')")
                 for colour, under in page.js(f"setMine(), [...document.querySelectorAll('.minecard .state')].map(e => [getComputedStyle(e).color,"
                                              f" {self.SURFACE}(e.closest('.minecard'))])"):   # an opened card: its own surface
-                    self.assertGreaterEqual(contrast(srgb_hexed(colour), srgb_hexed(under)), 4.5, (colour, under))   # a color-mix()
+                    self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))   # a color-mix()
         outside = """[...document.querySelectorAll('.minecard')].flatMap(card => { const c = card.getBoundingClientRect();
             return [...card.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect();
               return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map(e => e.className.baseVal ?? e.className); })"""
@@ -1092,7 +1096,7 @@ class Pages(unittest.TestCase):
                 page.js(f"applyTheme('{theme}')")
                 colour = page.js("getComputedStyle(document.querySelector('#mine-api-199 .behind span')).color")
                 under = page.js(f"{self.SURFACE}(document.getElementById('mine-api-199'))")   # opened: its own surface
-                self.assertGreaterEqual(contrast(srgb_hexed(colour), srgb_hexed(under)), 4.5, (colour, under))
+                self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         outside = """(c => [...c.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(), b = c.getBoundingClientRect();
             return r.width && (r.left < b.left - 0.5 || r.right > b.right + 0.5); }).map(e => e.className || e.tagName))(document.getElementById('mine-api-199'))"""
         for width in (1240, 390):
@@ -2947,7 +2951,7 @@ class Pages(unittest.TestCase):
             page.js(f"applyTheme('{theme}')")
             colour, under = page.js("[getComputedStyle($('everyBtn')).color, getComputedStyle($('everyBtn')).backgroundColor]")
             with self.subTest(theme=theme):                # color-mix() reads as "color(srgb 0.8 0.85 0.95)"
-                self.assertGreaterEqual(contrast(hexed(colour), srgb_hexed(under)), 4.5, (colour, under))
+                self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         page.js("applyTheme(themeChoice())")
         page.click("#everyBtn")
         page.wait("!document.getElementById('everyMenu').hidden")

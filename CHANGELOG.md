@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the Activity tab's colours
+- **Fixed** Nothing changes for you, only a test. `test_the_activity_panel_is_readable_in_every_theme` failed on
+  `v1.150.0`. The tests read a mixed colour (`color-mix()`) as black, so the pager's current page read black on black.
+  Every colour test now reads it right, the Errors panel's too.
+
 ## v1.164.5 · 2026-10-12
 
 ### Fixed a failing test of Review now on My PRs

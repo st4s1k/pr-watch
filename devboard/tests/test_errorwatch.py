@@ -1,6 +1,7 @@
 """runner/errorwatch.py and runner/errorstore.py, from an errors.log made up here: what the runner's errors loop takes
 for its triage and when, what it keeps of each (state/errors.json, made up here too), and how far a bug it queued got,
-from made-up queue.log lines. The board's rows and counts are in reader-errors.test.ts.
+from made-up queue.log lines; one that came back after its fix shipped (runner/cameback.py), from a made-up PR Watch
+actions.log, queue-add.py not run. The board's rows and counts are in reader-errors.test.ts.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -18,9 +19,16 @@ spec = importlib.util.spec_from_file_location("errorwatch", os.path.join(HERE, "
 ew = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ew)
 store = ew.errorstore
+cb = ew.cameback
 
 NOW = datetime.datetime(2026, 10, 6, 21, 0)
 TITLE = "Background reviews may run git log."
+# PR Watch's updates: v1.155.0 until 08:00 UTC, v1.156.0 until 16:00, then v1.156.3
+UPDATES = ("2026-10-06T08:00:00Z pr-watch auto-updated v1.155.0 -> v1.156.0 (app): downloaded; PR Watch.app swapped\n"
+           "2026-10-06T12:30:00Z web PR 7: background review started\n"
+           "2026-10-06T16:00:00Z pr-watch updated v1.156.0 -> v1.156.3 (app): swapped\n")
+FIX, AGAIN = "Background reviews may run git log", "Background reviews still run git log."
+ITEM = f"**{AGAIN}** *(S · bug)* The record says a step was refused: git log.\n"
 
 
 def record(i, failing="2026-10-06T17:00:00Z", **more):
@@ -49,6 +57,21 @@ class Base(unittest.TestCase):
                 return 0, str(len(args) - 1)
             return 2, ""
         ew.ctl = ctl
+        prw = os.path.join(self.dir, "pr-watch-state")                 # PR Watch's own state, its actions.log
+        os.makedirs(prw)
+        cb.CONFIG = os.path.join(self.dir, "config.json")
+        with open(cb.CONFIG, "w") as f:
+            json.dump({"state_dir": prw}, f)
+        self.actions = os.path.join(prw, "actions.log")
+        with open(self.actions, "w") as f:
+            f.write(UPDATES)
+        self.queued = []
+
+        def queue_add(name, item):                      # queue-add.py --force, not run: what it was given
+            with open(item) as f:
+                test.queued.append((name, f.read()))
+            return 0, "bugs place 3 of 9: after 'x', before 'y'"
+        ew.queue_add = queue_add
 
     def write(self, *rows):
         with open(os.path.join(self.sd, "errors.log"), "w") as f:
@@ -182,6 +205,70 @@ class Store(Base):
         self.assertEqual([e["id"] for e in store.load()], ["b", "c", "d"])
         self.assertEqual(self.cli("--clear-done"), "1")
         self.assertEqual([e["id"] for e in store.load()], ["c", "d"])
+
+
+class Back(Base):
+    def item(self, text=ITEM):
+        path = os.path.join(self.dir, "error-a.item")
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def refused(self, *argv):
+        with self.assertRaises(SystemExit) as said:
+            self.cli(*argv)
+        return str(said.exception.code)
+
+    def test_each_record_taken_has_the_version_it_happened_on_its_own_else_the_one_installed_then(self):
+        self.write()
+        self.take(-30)
+        self.write(record("a"), record("b", failing="2026-10-06T12:00:00Z"), record("c", failing="2026-10-06T07:00:00Z"),
+                   record("d", version="v1.150.0"))
+        self.assertEqual([r["version"] for r in ew.take(NOW)], ["v1.156.3", "v1.156.0", "v1.155.0", "v1.150.0"])
+        self.assertEqual([e["version"] for e in store.load()], ["v1.156.3", "v1.156.0", "v1.155.0", "v1.150.0"])
+        os.remove(self.actions)
+        self.assertIsNone(cb.version_of(record("e"), cb.updates()))              # nothing tells
+
+    def test_versions_compare_by_their_numbers(self):
+        self.assertTrue(cb.holds("v1.156.10", "v1.156.9"))
+        self.assertTrue(cb.holds("v1.156.3", "v1.156.3"))
+        self.assertTrue(cb.holds("v1.156", "v1.156.0"))
+        self.assertFalse(cb.holds("v1.99.0", "v1.100.0"))
+        self.assertFalse(cb.holds(None, "v1.100.0"))
+
+    def test_one_on_the_fixs_version_or_later_came_back_its_item_opens_with_that_fix_and_is_queued(self):
+        self.taken("a")                                                          # failing at 17:00 UTC: on v1.156.3
+        item = self.item()
+        self.assertEqual(self.cli("--back", "a", item, "v1.156.0", "abcdef1234567", FIX), "bugs place 3 of 9: after 'x', before 'y'")
+        self.assertEqual(self.queued, [("error-a", f"**{AGAIN}** *(S · bug)* Came back after {FIX} (v1.156.0), commit abcdef1: "
+                                                   "start from why that fix did not hold. The record says a step was refused: git log.\n")])
+        self.assertEqual(store.load()[0]["outcome"], {"kind": "back", "text": AGAIN, "title": AGAIN, "at": "2026-10-06T21:00:00",
+                                                      "fix": FIX, "fixedIn": "v1.156.0", "commit": "abcdef1234567"})
+        e = store.load()[0]
+        self.assertEqual(store.status(e, store.follow([e], [f"2026-10-06 21:10 [bugs] start: {AGAIN}"])), ("building", False))
+        self.assertEqual(self.cli("--settle", "a"), "1 came back")
+
+    def test_one_from_before_the_fix_is_not_back_nothing_queued_nothing_recorded(self):
+        self.taken("a")
+        item = self.item()
+        self.assertEqual(self.refused("--back", "a", item, "v1.157.0", "abcdef1", FIX),
+                         "not back: record a happened on v1.156.3, not on v1.157.0 or later; record it already or known")
+        with open(item) as f:
+            self.assertEqual(f.read(), ITEM)
+        self.assertEqual((self.queued, store.load()[0]["outcome"]), ([], None))
+        store.save([dict(store.load()[0], version=None)])                       # no version known: not back either
+        self.assertIn("happened on a version nothing tells", self.refused("--back", "a", item, "v1.150.0", "abcdef1", FIX))
+
+    def test_back_is_recorded_only_by_back_and_a_queue_add_that_fails_records_nothing(self):
+        self.taken("a")
+        self.assertIn("(one that came back: --back)", self.refused("--outcome", "a", "back", AGAIN))
+        ew.queue_add = lambda name, item: (1, "not queued: its first line does not begin with its bold title")
+        item = self.item()
+        self.assertIn("not queued: its first line", self.refused("--back", "a", item, "v1.156.0", "abcdef1", FIX))
+        self.assertIsNone(store.load()[0]["outcome"])
+        with open(item) as f:
+            once = f.read()
+        self.assertEqual(cb.opened(once, cb.opening(FIX, "v1.156.0", "abcdef1")), once)   # tried again: it opens once
 
 
 class Follow(Base):

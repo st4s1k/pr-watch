@@ -6,7 +6,7 @@ import { afterWords } from '../hooks/components/Errors.tsx'
 import { inFlow } from '../hooks/layout.ts'
 import type { BoardData, ErrorRow } from '../hooks/model.ts'
 import { endQuestion } from '../hooks/prompts.ts'
-import { ERROR_ROWS, SHIPPING, WITH_ERRORS } from './fixtures.ts'
+import { BACK_ROW, ERROR_ROWS, SHIPPING, WITH_BACK, WITH_ERRORS } from './fixtures.ts'
 import { board, find, fits, has, labels, must, opened, runs, said, stubs, TOOLS } from './kit.tsx'
 
 const row = (more: Partial<ErrorRow>): ErrorRow => ({ ...ERROR_ROWS[0]!, ...more })
@@ -65,8 +65,20 @@ test('errors: every status in words', () => {
     .toBe("End the errors loop's triage session (pid 9100, 1 min in)? Its error records come again in the next batch.")
 })
 
+test('errors: one that came back after its fix shipped is said in red, and the heading counts those of the week', () => {
+  const open = board(WITH_BACK, 120, { errors: true })
+  expect(said(must(open, 'e-h'))).toBe('ERRORS  1 came back this week · 4 handled today · 3 in progress')
+  expect(said(must(open, 'e-o-0'))).toBe('  → came back after v1.156.3: Background reviews still run git log. · queued')
+  expect(runs(must(open, 'e-o-0'))[0]?.[1]).toBe('error')
+  const fixed = { ...BACK_ROW, status: 'fixed in v1.160.0', done: true }
+  expect(afterWords(fixed)).toBe('→ came back after v1.156.3: Background reviews still run git log. · fixed in v1.160.0 · done')
+  expect(runs(must(board({ ...WITH_BACK, errors: [fixed] }, 120, { errors: true }), 'e-o-0'))[0]?.[1]).toBe('error')   // red still
+  expect(said(must(board(WITH_ERRORS, 120), 'e-h'))).toBe('ERRORS  3 handled today · 2 in progress')        // none: no count
+})
+
 test('errors: every line fits, folded and open, 60 to 140 columns; a long title is cut, never where it is', () => {
   for (const cols of [60, 80, 110, 140]) for (const errors of [false, true]) fits(board(WITH_ERRORS, cols, { errors }), cols)
+  for (const cols of [60, 80, 110, 140]) for (const errors of [false, true]) fits(board(WITH_BACK, cols, { errors }), cols)
   expect(said(must(board(WITH_ERRORS, 60, { errors: true }), 'e-o-3'))).toBe('  → bug queued: A failed watc… · fixed in v1.88.1 · done')
 })
 

@@ -64,7 +64,8 @@ the time of the look (`state/.progress-seen`). Only where the board runs; elsewh
 be nice to have some formatting", then "yes" to the layout kept in `specs/progress-format.txt`): the header (PR Watch
 dev · the time); "Released today: N (first to last); the last three:", time, version and title in columns, newest
 first (`--since` and `--all` count from their time, "since yesterday 22:00"; the board still marks new what came
-since the last look); Running now, a row each for Build, Tests, Tools and Bugs (a stop or a pause first), the label
+since the last look); Running now, a row each for Build, Tests, Tools and Bugs (a stop or a pause first; Errors last,
+when an error came back after its fix shipped this week), the label
 in a fixed column, a second indented line only when needed (what waits in a runner's list and inbox when it builds
 nothing, a failed test, the watchdog); Needs your answer, numbered: the groom's asks ("Drop bug "…"? Fixed in
 37281a8.") and every parked item of WORK.md and work.md with its question (the last sentence of its text that asks,

@@ -14,7 +14,8 @@ const TITLE = 'Background reviews may run git log.'
 const entry = (id: string, more: Record<string, unknown> = {}) => ({ id, severity: 'warning', source: 'background reviews',
   message: 'record ' + id, detail: 'd', link: null, failingSince: '2026-10-06T17:00:00Z', taken: TAKEN, untaken: null, outcome: null, ...more })
 // What the triage decided: its kind and words (a bug's or an already queued one's words are the item's title)
-const outcome = (kind: string, text: string) => ({ kind, text, title: kind === 'bug' || kind === 'already' ? text : null, at: TAKEN })
+const outcome = (kind: string, text: string, at = TAKEN) =>
+  ({ kind, text, title: ['bug', 'already', 'back'].includes(kind) ? text : null, at })
 
 const read = (entries: object[], log: string[] = [], now = NOW) =>
   errors(fakeIo({ files: { [STORE]: JSON.stringify(entries) }, now }), STORE, log)
@@ -70,5 +71,14 @@ test("the board's rows are newest first, with this Mac's times, and the counts",
     entry('c', { failingSince: '2026-10-06T19:30:00Z', taken: '2026-10-06T21:11:00' })], [], new Date(2026, 9, 6, 21, 11))
   expect(rows.map((r) => [r.id, r.status, r.done])).toEqual([['c', 'being looked at', false], ['a', 'done', true], ['b', 'being looked at', false]])
   expect(rows[0]!.time).toEndWith(local('2026-10-06T19:30:00Z'))
-  expect(counts).toEqual({ handled_today: 1, in_progress: 2, done: 1 })
+  expect(counts).toEqual({ handled_today: 1, in_progress: 2, done: 1, came_back: 0 })
+})
+
+test('one that came back is followed like a bug, and counted when it came back in the last 7 days', async () => {
+  const back = (id: string, at: string) => entry(id, { outcome: { ...outcome('back', TITLE, at), fix: 'Reviews run git log.', fixedIn: 'v1.156.3' } })
+  const [rows, counts] = await read([back('a', TAKEN), back('b', '2026-09-28T21:00:00'), entry('c', { outcome: outcome('bug', 'Another.') })],
+    [`2026-10-06 21:10 [bugs] start: ${TITLE}`])
+  expect(rows.map((r) => [r.id, r.status, r.done])).toEqual([['a', 'building', false], ['b', 'building', false], ['c', 'queued', false]])
+  expect(rows[0]!.outcome).toMatchObject({ kind: 'back', fixedIn: 'v1.156.3', fix: 'Reviews run git log.' })
+  expect(counts.came_back).toBe(1)                                              // b came back 8 days ago: not this week
 })

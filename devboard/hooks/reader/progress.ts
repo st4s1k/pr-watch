@@ -2,7 +2,7 @@
 // their items in flight, the watchdog, the tests job, the queue and the bugs, releases and what each cost, usage and
 // its gate, the pause and the stop, PR Watch's error records the runner triaged, the tools' own queue and runner, the
 // sessions and the log's last lines. No tokens. The parts sit beside it; this file puts the read together.
-// `json` reads what only the board shows too (the sessions, every release, the log, the errors, Stuck, costs) and
+// `json` reads what only the board shows too (the sessions, every release, the log, Stuck, costs) and
 // fetches pr-watch's main at most once a minute; without it (/progress) it fetches each time.
 import type { BoardData, Bugs } from '../model.ts'
 import { webOf } from '../links.ts'
@@ -127,8 +127,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     data.releases = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
     data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
     data.log = log.filter((l) => stamp(l)).slice(-30).reverse().map((l) => when(stamp(l)!, io.now) + ' ' + l.slice(17, 240))
-    ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)
   }
+  ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)   // /progress too: one that came back
   data.tools = await tools(io, f, log, table)               // the tools' own queue (work.md), its item in flight, its runner
   data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
   if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm

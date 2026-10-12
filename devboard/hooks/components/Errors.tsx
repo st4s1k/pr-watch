@@ -2,7 +2,8 @@
 // each and how far that got (the maintainer, 2026-10-06: "I wanna see errors acked in devboard and the status of their
 // processing, and I want to be able to purge ... those that have been processed"): folded to one line; open, newest
 // first, each its time, severity and message (its record's link on ⌘Click), under it what the triage decided and where
-// it is now; × on each finished one and Clear done
+// it is now; × on each finished one and Clear done. One that came back after its fix shipped is said in red, and the
+// heading counts those of the last 7 days (the maintainer, 2026-10-12: "not fixing the same thing over and over again")
 import type { ErrorCounts, ErrorRow, Tone } from '../model.ts'
 import { pageLink } from '../links.ts'
 import { cut, width } from '../text.ts'
@@ -24,6 +25,7 @@ function decided(e: ErrorRow) {
   switch (o.kind) {
     case 'bug': return 'bug queued: ' + o.text
     case 'already': return 'already queued: ' + o.text
+    case 'back': return 'came back after ' + (o.fixedIn || 'its fix') + ': ' + o.text
     case 'network': return 'network drop, nothing queued'
     case 'known': return 'known, nothing queued' + (o.text ? ': ' + o.text : '')
     case 'gone': return 'closed in PR Watch before the triage'
@@ -44,7 +46,7 @@ function afterLine(e: ErrorRow, w: number) {
   return cut('  ' + what, w - width(where)) + where
 }
 
-const afterTone = (e: ErrorRow): Tone =>
+const afterTone = (e: ErrorRow): Tone => e.outcome?.kind === 'back' ? 'error' :
   !e.done ? 'permission' : e.status === 'parked' ? 'warning' : e.status.startsWith('fixed') ? 'success' : 'inactive'
 
 export function Errors({ rows, counts, width, open, onFold, onClear }: ErrorsProps) {
@@ -52,9 +54,11 @@ export function Errors({ rows, counts, width, open, onFold, onClear }: ErrorsPro
   const iw = inside(width)
   const busy = counts ? counts.in_progress : rows.filter((e) => !e.done).length
   const finished = rows.some((e) => e.done)
+  const back = counts?.came_back ? counts.came_back + ' came back this week · ' : ''   // first: a cut never hides it
+  const handled = counts ? counts.handled_today + ' handled today · ' : ''
   return (
     <BoardCard key="errors" width={width}>
-      <Eyebrow key="e-h" width={iw} title="Errors" extra={(counts ? counts.handled_today + ' handled today · ' : '') + busy + ' in progress'}
+      <Eyebrow key="e-h" width={iw} title="Errors" extra={back + handled + busy + ' in progress'}
         buttons={[{ key: 'e-fold', label: open ? 'Hide' : 'Show', onPress: onFold },
           ...(open && finished ? [{ key: 'e-done', label: 'Clear done', onPress: () => onClear('*') }] : [])]} />
       {open ? rows.flatMap((e, i) => [

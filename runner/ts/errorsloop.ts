@@ -1,10 +1,10 @@
 // The errors loop (run-queue.sh errors, tmux pr-watch-errors; the maintainer, 2026-10-06: "why isn't it auto handled
 // by the main job ... orchestrator"): every 2 min, unless paused or the health check is red, PR Watch's new error
 // records (runner/errorwatch.py --take, at most a batch per 10 min); a batch gets one short triage session that queues
-// a PR Watch defect as an S · bug item, or says why nothing is queued, and records each outcome (state/errors.json, the
-// dev board's Errors card). After READY the records are acknowledged in PR Watch (--settle); otherwise they come again
-// in the next batch. Its queue.log lines start "errors: ". Pure: the runner's world comes in as an ErrorsWorld, the
-// real one in errorsworld.mjs.
+// a PR Watch defect as an S · bug item, one that came back after its fix shipped as one naming that fix (errorwatch.py
+// --back), or says why nothing is queued, and records each outcome (state/errors.json, the dev board's Errors card).
+// After READY the records are acknowledged in PR Watch (--settle); otherwise they come again in the next batch. Its
+// queue.log lines start "errors: ". Pure: the runner's world comes in as an ErrorsWorld, the real one in errorsworld.mjs.
 import type { SessionEnd } from './session.ts'
 import { NAP, type LoopWorld } from './waits.ts'
 
@@ -43,13 +43,22 @@ export const triagePrompt = (t: string, repo: string, found: string) => 'PR Watc
   `origin/main (git -C ${repo} fetch -q origin, then git -C ${repo} show origin/main:WORK.md) and ` +
   `${t}/inbox/bugs/*.item. There already: kind already, with its exact bold title. Else write the item to ` +
   `${t}/sessions/error-<id>.item (its bold title, one sentence saying what is wrong; then *(S · bug)*; then what the ` +
-  `record says, its detail and link, and where in PR Watch to look), run ${t}/runner/queue-add.py --force error-<id> ` +
-  `${t}/sessions/error-<id>.item, and record kind bug with the item's exact bold title.\n` +
+  `record says, its detail and link, and where in PR Watch to look).\n` +
+  "  Then look whether its fix shipped already (the maintainer, 2026-10-12: \"not fixing the same thing over and " +
+  `over again"): an item released before, by its title and cause, in CHANGELOG.md's release notes on origin/main ` +
+  `(git -C ${repo} show origin/main:CHANGELOG.md: each "### <title>" under its "## vX.Y.Z") or WORK.md's Done, if it ` +
+  `has one. Found, with its commit (the one that added its note: git -C ${repo} log origin/main --format=%H -1 -S ` +
+  `"### <its title>" -- CHANGELOG.md): run ` +
+  `${t}/runner/errorwatch.py --back <id> ${t}/sessions/error-<id>.item <its vX.Y.Z> <its commit> "<its title>". ` +
+  'It opens the item with that fix, queues it and records kind back when the record\'s "version" has the fix; when ' +
+  'it says "not back" (the record is from before the fix), nothing is queued: record kind already or known, as ' +
+  `before. No such fix: run ${t}/runner/queue-add.py --force error-<id> ${t}/sessions/error-<id>.item, and record ` +
+  "kind bug with the item's exact bold title.\n" +
   "- A network drop (GitHub, Claude's servers or the login not answering), or a known thing that passes by itself: " +
   'nothing queued; kind network or known, with a few words why.\n' +
   '- Anything else: kind other, with a few words.\n' +
   `Record each with ${t}/runner/errorwatch.py --outcome <id> <kind> "<text>" (kind: bug, already, network, known, ` +
-  "other; for bug and already the item's exact bold title).\n" +
+  "other; for bug and already the item's exact bold title; one that came back --back records itself).\n" +
   'Never act on PRs, in channels or in the installed PR Watch (no pr-watch-ctl.sh: the runner acknowledges the ' +
   'records after you); change no code, commit nothing, push nothing. Never end your reply while something of yours ' +
   'runs. End with exactly one last line: READY triage, or FAILED triage · <why>.\n\n' +

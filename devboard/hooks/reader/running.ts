@@ -1,6 +1,7 @@
 // /progress's "Running now" (specs/progress-format.txt): a row for each runner, its label in a fixed column and what it
 // does in one line, a second line only for what more there is. A stop or a pause first, then Build (the feature
-// runner), Tests (the tests job), Tools (the tools runner) and Bugs (the bug runner).
+// runner), Tests (the tests job), Tools (the tools runner), Bugs (the bug runner), and Errors when an error came back
+// after its fix shipped.
 import type { BoardData, Bugs, Building, Flight, GatePause, Pause, Stage, Stopped, Tools } from '../model.ts'
 import { stopWords } from './stop.ts'
 import { words as jobWords } from './testsjob.ts'
@@ -118,6 +119,15 @@ function pause(p: Pause): string[] {
 const ownPauses = (d: BoardData) => LANES.filter((l) => l.pause && d.lane_pauses?.[l.pause])
   .map((l) => l.name + ' by you since ' + d.lane_pauses![l.pause!] + ': it goes on at Resume')
 
+// The errors that came back after their fix shipped, in the last 7 days: how many and the newest, "1 came back this
+// week, after v1.156.3: <its item's title>" (the maintainer, 2026-10-12: "not fixing the same thing over and over again")
+function cameBack(d: BoardData): string[] {
+  const n = d.errors_counts?.came_back ?? 0
+  const last = (d.errors || []).find((e) => e.outcome?.kind === 'back')?.outcome
+  if (!n || !last) return []
+  return [fit(`${n} came back this week, ${n > 1 ? 'the last ' : ''}after ${last.fixedIn || 'its fix'}: `, last.text, '', ROOM)]
+}
+
 // A row: its label in the label column, its other lines under its first, each cut to the line
 const row = (r: Row) => r.lines.map((l, i) => cut('  ' + (i ? '' : r.label).padEnd(LABEL) + l, LINE))
 
@@ -130,6 +140,7 @@ export function running(d: BoardData): string[] {
     { label: 'Tests', lines: jobWords(d.tests_job) },
     { label: 'Tools', lines: d.tools ? tools(d.tools, !!d.stop) : [] },
     { label: 'Bugs', lines: d.bugs ? bugs(d.bugs, d) : [] },
+    { label: 'Errors', lines: cameBack(d) },
   ]
   return rows.flatMap(row)
 }

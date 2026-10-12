@@ -16,7 +16,8 @@ PR, and each open PR trial-merged into main so that only one in conflict gets a 
 - `localbranch.py`: your own checkout: what in it forbids a push, and your branch moved when it is safe.
 - `rangediff.py`: what git range-diff says about a rebase. `linemap.py`: where a line moved between two heads.
 - `samepatches.py`: whether a push to a PR of yours only rebased it (no patch changed).
-- `clone.py`: pr-watch's own clone of a repo, made the first time and fetched; the repo's default branch.
+- `clone.py`: pr-watch's own clone of a repo, made the first time and fetched; the repo's default branch; the clone
+  holding given commits, fetched by their sha.
 - `conflicts.py`: the conflict check (`git merge-tree`, no Claude), decided as an event by the top's pass.
 - `conflictrecord.py`: the conflict check's record, your card's part of it, and its one comment on a PR.
 - `conflictsteps.py`, `conflicthunks.py`: the conflict pass's two steps, conflict-start and conflict-end.
@@ -67,6 +68,7 @@ It hooks no point: the top calls its api. Each name is typed. The functions that
 | `result_card(result, head)` | what a card shows of a result at its head, or None | `dashboard/mine.py` |
 | `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
+| `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |
 | `range_diff(git, where, …)`, `holds_merges(git, where, base, head)` | git range-diff's verdict on a PR's patches and the files whose patches changed; a merge commit in a range | `bin/watch-prs.py` (the pass after an update) |
 | `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |
 | `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |

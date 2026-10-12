@@ -259,6 +259,16 @@ class ThePush(Base):
         self.assertEqual(line, {"text": f"not pushed: {self.clone} is not on the PR's branch {BRANCH} any more",
                                 "needs": True})
 
+    def test_a_fix_read_from_the_diff_sent_with_the_reply_has_no_checkout_to_hold_it(self):
+        """The work came as `reply … --diff` from a copy pr-watch does not know: your checkout is not that work."""
+        self.settle_all()
+        record = self.record()
+        record["local"]["folder"] = localreview.SENT
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        git(self.clone, "checkout", "-q", "-b", "elsewhere")
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0), "your session is told to push")
+        self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
+
     def test_a_hold_in_your_checkout_cleared_tells_your_session(self):
         self.settle_all()
         self.write("src/db.py", DB.replace("db line 3\n", "db line 3, a change of mine\n"))

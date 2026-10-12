@@ -20,6 +20,7 @@ now_state, press, run_now = now.state, now.press, now.run
 # what a card shows of a PR's last result; the push of the PR it is built on that may have left it behind
 result_card, waits_on = outcome.card, stack.waits_on
 default_branch = clone.default_branch                  # the repo's default branch, as GitHub names it
+clone_holding = clone.holding                          # pr-watch's clone with these commits, or ""
 # a rebase compared: git range-diff on a PR's patches, a merge commit in a range, where a line moved, and whether a
 # push of yours only rebased a PR (its private review moves then: bin/selfcarry.py)
 range_diff, holds_merges, line_map = rangediff.compare, rangediff.merges, linemap.line_map

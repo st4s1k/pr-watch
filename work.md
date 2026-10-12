@@ -77,6 +77,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    today.
    Confirmed: the maintainer, 2026-10-12: "yes" (to: one list parent for all five lists, Released and Done get the
    dropdown, Released fills its column until a pick).
+   Then: "the parent component should display arrows conditionally when there are more items in the list than
+   shown": the ▲ ▼ are the parent's, drawn only when the list holds more than it shows, never by a list itself.
 
 
 

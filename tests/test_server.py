@@ -1295,6 +1295,21 @@ class Health(unittest.TestCase):
         self.assertEqual((line["level"], line["text"]), ("red", f"none started since {prwatch.when(stamp(hour))}: "
                                                                 "Claude Code is not logged in (claude auth login)"))
         self.assertTrue(line["fix"].startswith("Log Claude Code in: claude auth login"), line["fix"])
+        with open(os.path.join(folder, "failing.json"), "w") as out:   # one PR's own start: it waits, the others start
+            json.dump({"api#220": {"why": "tmux: command too long", "since": stamp(hour)}}, out)
+        code, answer = self.api.call("/api/health")
+        [line] = [line for line in answer["checks"] if line["id"] == "background"]
+        self.assertEqual((line["level"], line["text"]), ("amber", f"api #220 not started since {prwatch.when(stamp(hour))}: "
+                                                                  "tmux: command too long · reviewing api #215 · 1 waiting"))
+        self.assertTrue(line["fix"].endswith("This PR waits and is tried again at each check; the others start."),
+                        line["fix"])
+        with open(os.path.join(folder, "failing.json"), "w") as out:   # two: each its own reason
+            json.dump({"api#220": {"why": "tmux: command too long", "since": stamp(hour)},
+                       "web#81": {"why": "tmux: no space left", "since": stamp(now)}}, out)
+        self.assertEqual(self.lines()["background"],
+                         ("amber", f"api #220 not started since {prwatch.when(stamp(hour))}: tmux: command too long; "
+                                   f"web #81 not started since {prwatch.when(stamp(now))}: tmux: no space left · "
+                                   "reviewing api #215 · 1 waiting"))
         os.remove(os.path.join(box.home, ".claude", "skills", "pr-review", "SKILL.md"))
         self.assertEqual(self.lines()["background"], ("amber", "none can start: the pr-review skill is not installed"))
         self.assertEqual([message for message, record in errors(box).items() if record["source"] == "health"], [],
@@ -2509,7 +2524,7 @@ class BackgroundSessions(unittest.TestCase):
 
     def test_the_cards_show_each_session_and_what_waits(self):
         data = self.api.status()
-        self.assertEqual(data["background"], {"active": True, "why": None, "failing": None, "wanted": True,
+        self.assertEqual(data["background"], {"active": True, "why": None, "failing": None, "held": {}, "wanted": True,
                                               "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
                                               "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
         running = pr(data, "api", 209)
@@ -2536,14 +2551,19 @@ class BackgroundSessions(unittest.TestCase):
             json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended}}, out)
         self.assertEqual(self.api.call("/api/status")[1]["background"]["failing"],
                          {"why": "Claude Code is not logged in (claude auth login)", "since": self.ended})
+        too_long = {"why": "tmux: command too long", "since": self.ended}   # one PR's own start: the others start
+        with open(os.path.join(self.box.state, "background", "failing.json"), "w") as out:
+            json.dump({"api#220": too_long, "api": {"why": "git fetch failed", "since": self.ended}}, out)
+        background = self.api.call("/api/status")[1]["background"]
+        self.assertEqual((background["failing"], background["held"]), (None, {"api#220": too_long}), "not a repo's")
         os.remove(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"))
         self.assertEqual(self.api.call("/api/status")[1]["background"],
-                         {"active": False, "why": "the pr-review skill is not installed", "failing": None, "wanted": True,
+                         {"active": False, "why": "the pr-review skill is not installed", "failing": None, "held": {}, "wanted": True,
                           "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
                           "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         self.assertEqual(self.api.call("/api/status")[1]["background"],
-                         {"active": False, "why": "automatic review is off", "failing": None, "wanted": False,
+                         {"active": False, "why": "automatic review is off", "failing": None, "held": {}, "wanted": False,
                           "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
                           "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
 
@@ -2940,7 +2960,7 @@ class BackgroundSessions(unittest.TestCase):
                          [("optional", "brew install tmux", "brew-tmux"),     # Homebrew (the fake) is there
                           ("optional", "brew install --cask claude-code", "brew-claude")])
         self.assertEqual(api.call("/api/status")[1]["background"],
-                         {"active": False, "why": "tmux is not installed", "failing": None, "wanted": True,
+                         {"active": False, "why": "tmux is not installed", "failing": None, "held": {}, "wanted": True,
                           "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
                           "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
         code, answer = api.call("/api/setup/fix", {"action": "brew-tmux"})

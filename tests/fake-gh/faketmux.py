@@ -44,7 +44,8 @@ importing subprocess, signal and select only in the calls that use them.
 or no -L).
 Every call is logged to $HOME/.fake-gh/tmux.log ({args without -L NAME, server: NAME or "", cwd}).
 Commands may be chained in one call with a ";" argument, as in tmux.
-FAKE_TMUX_FAILS=1 makes new-session fail.
+FAKE_TMUX_FAILS=1 makes new-session fail. FAKE_TMUX_TOO_LONG=NAME makes new-session of session NAME alone fail with
+tmux's "command too long" (a command over about 16 KB: trading #196 on 2026-10-09).
 """
 import contextlib
 import fcntl
@@ -140,6 +141,8 @@ def new_session():
         sys.exit(f"duplicate session: {name}")
     if os.environ.get("FAKE_TMUX_FAILS") == "1":
         sys.exit("server exited unexpectedly")
+    if os.environ.get("FAKE_TMUX_TOO_LONG") == name:
+        sys.exit("command too long")
     file = name if not any(there(other) and other.get("file") == name for other in sessions.values()) \
         else f"{name}.{os.getpid()}"                    # a session renamed away still writes the name's files
     status = os.path.join(ROOT, f"{file}.status")

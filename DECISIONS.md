@@ -970,10 +970,21 @@ shipped is in `CHANGELOG.md`.
   was read wins over that data"), and the check starts it; a private review's or a conflict pass's end asks for
   none: the tick starts it alone. A session that died does not count (a Claude Code that fails at its start would
   take the queue one PR a tick), nor an Update's or Shut down's Stop. While a start fails (failing.json) only the
-  end of the check tries it again: that repo's PRs (a folder, clone or fetch) or every PR (not logged in, tmux).
+  end of the check tries it again: that repo's PRs (a folder, clone or fetch), that PR (its own start), or every PR
+  (not logged in, tmux).
   Why: the maintainer: "my prs new review shows Go first, while a new worker hasn't picked up the job yet, even
   though there were free workers", then "what's the point of go first if it automatically picked up and there's
   little time it is visible".
+- **A review that cannot start holds back only its own PR; a second PR failing the same way holds back every PR.**
+  A session's start that fails (tmux's "command too long") is held for that PR alone (failing.json `"web#77"`, said
+  once, a warning in the Errors panel, tried again at each check) and the next PR starts in the same round. Only
+  when a second PR's start fails with the same reason in that round (tmux missing) is it every PR's (`""`, an
+  error), and the round ends, as before. A login check that fails (not logged in, no answer in time) is every PR's
+  at once: it never depends on the PR. The header says *"Review can't start: web #77"*, why in its hover; the
+  PR's card says why; the Health row names each PR in amber. A PR that leaves the line drops its hold. The page grows
+  by the header's own module (`ui/bgline/`, about 1.4 KB): `dashboard_bytes` raised.
+  Why: on 2026-10-09 from 22:47Z no background review started: trading #196's start failed at every check and
+  ended the round, so #195 waited behind it all night.
 - **A private review after a push waits until you stop pushing**: `quiet_minutes` with no new push, at most
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of

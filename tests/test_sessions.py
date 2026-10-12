@@ -2487,6 +2487,29 @@ class Background(unittest.TestCase):
         self.assertEqual((list(self.sessions()), self.queued()), (["pr-watch-api-215"], [220]), "tried again: it starts")
         self.assertEqual(json.loads(self.box.state_file("background/failing.json")), {})
 
+    def test_a_second_pr_whose_start_fails_the_same_way_ends_the_round(self):
+        """A first start that fails may be its PR's own (tmux: command too long), so the next PR is tried; a second
+        that fails the same way (tmux cannot start a session) fails for every PR and ends the round: the third is not
+        tried, after api's look nor at the check's end."""
+        for number, lines in ((220, 5), (221, 9)):
+            self.new_pr(number, lines)
+        self.cycle(FAKE_TMUX_FAILS="1")
+        self.assertEqual(sorted(set(self.started())), ["pr-watch-api-215", "pr-watch-api-220"], "221 not tried")
+        self.assertEqual((self.sessions(), self.queued()), ({}, [215, 220, 221]), "the line stays")
+        self.assertEqual(list(json.loads(self.box.state_file("background/failing.json"))), [""], "no PR's own hold")
+        self.assertEqual([message for message in self.errors() if "not started" in message],
+                         ["Background reviews not started: tmux: server exited unexpectedly"])
+        self.assertEqual([line for line in self.said() if "not started" in line],
+                         ["api PR 215: background review not started: tmux: server exited unexpectedly; it waits, "
+                          "tried again at each check"], "said once, with the head of the line")
+
+    def test_a_login_check_that_fails_is_every_pr_s_also_with_one_pr_in_line(self):
+        """Logged out with one PR in line (at night): never that PR's own fault, nor "the others start"."""
+        self.cycle(FAKE_CLAUDE="logged-out")
+        self.assertEqual(list(json.loads(self.box.state_file("background/failing.json"))), [""])
+        self.assertEqual([message for message in self.errors() if "not started" in message],
+                         ["Background reviews not started: Claude Code is not logged in (claude auth login)"])
+
     def test_a_slow_login_check_is_not_logged_out_and_a_good_one_is_kept_10_min(self):
         """`claude auth status` takes about 24 s on a busy Mac even when logged in: one that does not answer in time
         starts nothing and says so, never "not logged in"; a good answer is not asked again for 10 min."""
@@ -3141,6 +3164,12 @@ class Background(unittest.TestCase):
         self.assertEqual(AtOnce.line(self)["api#220"].get("place"), 1)
         self.box.put_state("background/failing.json", {"api": {"why": "git fetch failed", "since": at()["PR_WATCH_NOW"]}})
         self.assertNotIn("place", AtOnce.line(self)["api#220"])
+        self.box.put_state("background/failing.json", {"api#220": {"why": "tmux: command too long",   # its own start
+                                                                   "since": at()["PR_WATCH_NOW"]}})
+        self.assertNotIn("place", AtOnce.line(self)["api#220"])
+        self.box.put_state("background/failing.json", {"api#221": {"why": "tmux: command too long",   # another's
+                                                                   "since": at()["PR_WATCH_NOW"]}})
+        self.assertEqual(AtOnce.line(self)["api#220"].get("place"), 1)
 
     def test_in_manual_the_end_of_the_wait_starts_nothing_by_itself(self):
         self.quiet(5)
@@ -4075,6 +4104,37 @@ class AtOnce(unittest.TestCase):
             self.stop(number)
         clone = os.path.join(self.box.state, "checkouts", "api")
         self.assertEqual(len(self.box.git(clone, "worktree", "list").splitlines()), 1, "only the clone itself")
+
+    def test_a_start_that_fails_holds_back_only_its_own_pr(self):
+        """On 2026-10-09 trading #196's start failed with "tmux: command too long" at every check and ended the round:
+        #195 waited behind it all night. Only that PR waits now, said once and tried again at each check; the others
+        start in the same round."""
+        self.with_commit()
+        self.at_once(prs=3)
+        for number, lines in ((220, 5), (221, 9), (222, 50)):
+            self.new_pr(number, lines)
+        for minute in (0, 1):                             # tried again at the next check: still too long
+            self.set_clock(minutes=minute)
+            self.cycle(FAKE_CLAUDE="hang", FAKE_TMUX_TOO_LONG="pr-watch-api-220")
+        self.assertEqual(sorted(self.sessions()), ["pr-watch-api-221", "pr-watch-api-222"], "the others start")
+        self.assertEqual(Background.queued(self), [220])
+        self.assertEqual(json.loads(self.box.state_file("background/failing.json")),
+                         {"api#220": {"why": "tmux: command too long", "since": "2026-09-25T10:00:00Z"}})
+        self.assertEqual([line for line in self.said() if "not started" in line],
+                         ["api PR 220: background review not started: tmux: command too long; it waits, tried again "
+                          "at each check"], "said once")
+        message = "api #220: background review not started: tmux: command too long"
+        record = Background.errors(self)[message]
+        self.assertEqual((record["severity"], record["link"], record["recoveredAt"]),
+                         ("warning", "https://github.com/acme/api/pull/220", None))
+        self.assertIn("the others start", record["fixHint"])
+        self.assertNotIn("Background reviews not started: tmux: command too long", Background.errors(self))
+        self.stop(221)
+        self.set_clock(minutes=2)
+        self.cycle(FAKE_CLAUDE="hang")                    # it fits now: it starts, and its hold goes
+        self.assertIn("pr-watch-api-220", self.sessions())
+        self.assertEqual(json.loads(self.box.state_file("background/failing.json")), {})
+        self.assertEqual(Background.errors(self)[message]["recoveredAt"], "2026-09-25T10:02:00Z")
 
     def test_your_own_folder_takes_one_pass_at_a_time_another_repo_goes_on(self):
         folder = self.box.reference_repo("acme/api", {"src/app.py": "print(1)\n"})

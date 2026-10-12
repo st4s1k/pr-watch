@@ -9,8 +9,8 @@ there's little time it is visible".
   checks just before a pass starts (the switches, the working hours, the limits, the wait for an author, a head
   already reviewed). One that must wait stays queued; the end of the check starts what is left, your own PRs too
   (queued there, right after the cards are written: bin/mineevent.py). While a start fails (failing.json) only the
-  end of the check tries it, once per check as before: that repo's PRs there (a folder, clone or fetch), or every
-  PR (not logged in, tmux).
+  end of the check tries it, once per check as before: that repo's PRs there (a folder, clone or fetch), that PR
+  (its own start: "web#77"), or every PR (not logged in, tmux).
 - due(): between two checks the LaunchAgent's tick (every 10 s) runs the start step alone when a queued PR's quiet
   wait ended since the last check and the last start alone, or a worker came free (freed(): a pass ended, its time
   limit, your Stop) since the last start step began (stepped(), from background.tick()) and the last start alone,

@@ -4,7 +4,7 @@ description: Implement one Jira ticket your user started in PR Watch, as the Cla
 when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer or the word Build it. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
-  skill-docs-version: "8"
+  skill-docs-version: "9"
 ---
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
@@ -14,6 +14,11 @@ metadata:
 You are the session PR Watch started to implement one ticket your user started, in a worktree of PR Watch's own
 clone made for you. Its sibling skills: pr-review finds the problems in a PR, pr-fix fixes them. Follow this skill,
 never your user's own skills or workflow: those are tied to their folders and their tools.
+
+The one exception: the instructions.md PR Watch's first prompt names, when your user added their own. A file or a
+text there comes on top of this skill, in its order. A skill there only adds what to look for and check. Where it
+says otherwise, this skill's step holds: the plan, the stop at planned and the questions. So do the branch, the push,
+the draft PR, the step and ask commands, and Jira.
 
 PR Watch's first prompt names the ticket, its story and the repo it picked. It also names your folder (a worktree of
 that repo), the ticket's folder and PR Watch's folder. Below, `$KEY` is the ticket's key and `$WORK` the ticket's

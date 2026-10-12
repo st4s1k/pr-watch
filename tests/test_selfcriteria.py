@@ -4,7 +4,6 @@ the record keeps the table and each finding's severity, a criterion partly met o
 pass may print the ticket but never write it into a file; a wait for another service is a heads-up in the skill, never
 "Do not merge". The maintainer: "I would hope all the critical issues related
 to the ticket would be caught in the first review run". No sandbox: plain functions, a temporary folder."""
-import fnmatch
 import os
 import shutil
 import sys
@@ -15,7 +14,9 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
 import background  # noqa: E402
+import permrules  # noqa: E402
 import prwatch  # noqa: E402
 import selfcarry  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -267,10 +268,9 @@ class Tools(unittest.TestCase):
     def test_the_pass_may_print_the_ticket_but_never_write_it_into_a_file(self):
         with mock.patch.dict(os.environ, {"HOME": "/Users/me x"}):
             rules = selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin")
-            denied = [rule[5:-1] for rule in selfreview.denied_tools(background.spelled)]
-        bash = [rule[5:-1] for rule in rules if rule.startswith("Bash(")]
-        allowed = lambda command: any(fnmatch.fnmatchcase(command, rule) for rule in bash)   # noqa: E731
-        refused = lambda command: any(fnmatch.fnmatchcase(command, rule) for rule in denied)   # noqa: E731
+            denied = selfreview.denied_tools(background.spelled)
+        allowed = lambda command: permrules.matches(command, rules)   # noqa: E731
+        refused = lambda command: permrules.matches(command, denied)   # noqa: E731
         for start in ("~/.claude/skills/jira-ticket/jira-fetch.sh", "'/Users/me x/.claude/skills/jira-ticket/jira-fetch.sh'",
                       '"/Users/me x/.claude/skills/jira-ticket/jira-fetch.sh"'):
             with self.subTest(start=start):

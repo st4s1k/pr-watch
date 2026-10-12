@@ -6,7 +6,6 @@ Code's list; else "a terminal"), never a notification by itself; --pr links the 
 so. The maintainer (2026-10-07): sessions bring the content, PR Watch owns how it travels. A sandbox HOME; nothing
 reaches launchctl or gh."""
 import atexit
-import fnmatch
 import json
 import os
 import shlex
@@ -20,6 +19,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
+sys.path.insert(0, TESTS)
 HOME = tempfile.mkdtemp(prefix="pr-watch-errorsctl-")
 atexit.register(shutil.rmtree, HOME, True)
 os.environ["HOME"] = HOME                              # nothing here may read or write the real home folder
@@ -33,6 +33,7 @@ for variable in CALLER_VARIABLES:
 import background  # noqa: E402
 import errorsctl  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
+import permrules  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
@@ -160,7 +161,7 @@ class Sessions(unittest.TestCase):
 
     @staticmethod
     def runs(command, rules):
-        return any(fnmatch.fnmatchcase(command, rule[5:-1]) for rule in rules if rule.startswith("Bash("))
+        return permrules.matches(command, rules)
 
     def test_both_review_kinds_may_report_and_run_no_other_ctl_command(self):
         ctl = shlex.quote(os.path.join(APP, "pr-watch-ctl.sh"))

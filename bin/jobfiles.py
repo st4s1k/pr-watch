@@ -132,7 +132,12 @@ def ctl_tools(here, spelled, word=""):
     """The allowed-list rules for `ctl(here) <word> …`, the path as `spelled` (bin/background.py) gives it: a review
     only its "report"; PR Watch's own sessions on code (bin/devhands.py) every command, no word, whatever your
     settings or a Claude Code version say."""
-    return [f"Bash({start} {word} *)" if word else f"Bash({start} *)" for start in spelled(ctl(here))]
+    return script_tools(ctl(here), spelled, word)
+
+
+def script_tools(path, spelled, word=""):
+    """The allowed-list rules for the script at `path`, as `spelled` gives it: with `word`, only that command of it."""
+    return [f"Bash({start} {word} *)" if word else f"Bash({start} *)" for start in spelled(path)]
 
 
 def installed():

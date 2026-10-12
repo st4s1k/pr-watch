@@ -28,6 +28,14 @@ push that overwrites without `--force-with-lease`, and one that deletes a branch
 session's own folders and the temp folder, and any write to Jira. The session reads why and goes on. The code:
 `bin/guard/` (its README).
 
+pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a
+prompt. The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`,
+`./gradlew`, `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds
+git's reads, `git add`, `git commit --amend` and the push with a lease. It holds gh's reads of the PR, and its
+description and push note from a file. PR Watch's own commands read and resolve the threads, and the ticket is printed
+by its fetch. Only pr-fix, check-reference and writing-std load as skills. A command it needs and is refused, it
+reports in the Errors panel. The code: `bin/fixtools.py`, `bin/buildcommands.py`.
+
 `simple-message` moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. For one release it stays as a pointer that names
 `writing-std`; a later release removes it.
 

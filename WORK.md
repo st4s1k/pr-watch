@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes, part 3: its fixed command list
+Next: With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes, part 4: the hold while your checkout has unpushed work, the pull note, and its end
 Next bug: A teammate's comment your session fixed says where the fix is, as a finding's reply does.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -39,6 +39,9 @@ Next bug: A teammate's comment your session fixed says where the fix is, as a fi
 - **A review whose findings stand drops your earlier approval.** A pass that ends with findings that stand puts
   back no approval you gave at the same commit before it; every other pass now does. Should this one put it back
   too? (2026-10-12)
+- **PR Watch's own fixer may run any pr-watch-ctl.sh command.** The rule "PR Watch's own sessions may always run its
+  own command" allows it, so a teammate's comment could talk it into `auto-merge-on`. Limit it to the words pr-fix
+  answers with (ack, not-mine, reply, comment, claim, unclaim, post-replies, report)? (2026-10-12)
 
 ## Bugs (in order)
 
@@ -120,6 +123,8 @@ item says its size and kind after its title; a new item goes in by the same rule
    Part 2 built 2026-10-09: no answer from your session in 10 min, or your session gone, starts PR Watch's own; it
    takes the ticket (its card line says why, a late claim or answer is told it is taken), and a teammate's comment
    alone starts it too.
+   Part 3 built 2026-10-12: its commands are fixed at its start, in don't-ask mode: the repo's build and test
+   commands, git add, commit --amend, the push with a lease to its own branch, gh on the PR; nothing waits on a prompt.
 2. **One caret for every fold, and a PR's row is its own button: a click anywhere on it opens or folds its card; GitHub is "#97 ↗".** *(L · behaviour)* The maintainer, 2026-10-12, on an opened card in Author's turn (… #97): "it is unclear how to collapse the card back to one line after I've expanded it, cause before the title was unclickable, now it opens a PR", then "if the caret is big enough, need to improve that in My PRs as well", "analyze all carrets and their consistency", and picked A on mockups/carets ("carret lgtm"). Today a fold has five looks: the band headings' blue text › (ui/bandfold/), My PRs' rows' and My tickets' Later's grey 12 px chevron (ui/minerow/, ui/mytickets/), the in-card folds' blue text › (ui/minerow/ details), Merged's grey › after its words (ui/mergedlist/), and the browser's filled ▸ on Commits, Errors' items and resolved, the card's steps (ui/cardsteps/), Log's days (ui/logsheet/) and Activity's week (ui/modelweek/); the long bands' lines and their opened cards have none, and an opened card folds only on a click on its row off its title and links. Menus have two: the session picker's filled ▾ (ui/telling/) and the dropdowns' drawn ⌄ (ui/dropdown/). Expected, as mockups/carets column A: every fold one caret, the chevron of ui/minerow/'s svg at 14 px in an 18 px column before its words, › folded, turned down open; grey before a band's name and a PR row's title (the text's colour while the row is under the mouse), the words' colour before a fold's words (blue in a card). Every PR row that opens a card (the long bands' lines, their opened cards, My PRs' rows) is one button: a click anywhere on it, its title too, opens or folds it; the title is plain words, and the PR's link is its number with ↗ after the repo ("… #95 ↗"), which opens GitHub. Escape folds the card opened last while focus is not in a field. Every menu one drawn ⌄ after its value (the session picker's ▾ too). Keys and screen readers: the row's button, aria-expanded. Pager ‹ ›, Next › and the Settings sidebar's › stay. The tour's stops that name the ›, the title link or the ▾ follow. Where: those parts, ui/prrow/ (title, number link, line), index.html's details summaries, and the DECISIONS entries that name them ("Each PR band folds at its heading", My PRs' card structure, "A folded row lights up"), each with a Then line. The build's side-by-side picture (tests/looks/) shows each place before and after. Tests: a click on a line's title opens its card and one on its "#N ↗" opens the PR's URL; a click anywhere on an opened card's row folds it; Escape folds the last opened; every fold's caret is the one svg at 14 px before its words; no summary shows the browser's marker; the session picker draws the dropdowns' ⌄.
    Mockup: mockups/carets (carets.png), column A; the caret centred on its line (mockups/foldcaret, "it isn't vertically centered").
    Confirmed: the maintainer, 2026-10-12: "A: row is the button" and "carret lgtm".

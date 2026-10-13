@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.168.0 · 2026-10-13
 
 ### A review with findings that stand says it dropped your approval, and offers Approve again
 - **Added** A review can take away your approval of a commit and leave findings that stand. The card then says so

@@ -2,8 +2,8 @@
 
 A look for a new release, and its install: the Update button, Check for updates and the automatic update, for a git
 checkout (a fast-forward to the release's tag) and for the desktop app (its DMG, checked, swapped in). Also what a
-release changes and the running jobs it waits for, and this copy's version and release notes. Moved in from the top
-(the item "Move-out: updates into a plugin"). One job per module:
+release changes and the running jobs it waits for, and this copy's version and release notes, and What's new. Moved
+in from the top (the items "Move-out: updates into a plugin" and "Move-out: updates, the rest"). One job per module:
 
 - `checkout.py`: a checkout's upstream branch, its release tags, the version of a commit, its changelog, the release
   cut (`bin/release.sh`), its own changes.
@@ -21,18 +21,21 @@ release changes and the running jobs it waits for, and this copy's version and r
 - `apply.py`: Update's one safe path; `appinstall.py`: the desktop app's download, checks and swap; `swap.py`: the
   swap between two watcher checks and the re-apply after it; `editedskills.py`: a checkout's edited skill files kept.
 - `auto.py`: the automatic update, and its next try when a job it waited for ends.
+- `whatsnew.py`: What's new, `GET /api/whatsnew`: every release since the one it last showed, one release, Earlier
+  releases a page at a time; and the release it last showed.
 - `top.py`: `Top`, what an update needs of the rest of PR Watch that the host does not give.
 
 DECISIONS.md: "An update waits only when it changes what a running job uses", "An update swaps the code only between
 two watcher checks", "With auto-update on, a new release is never announced as "Update available"; one that waits
 says why", "Beta updates: …", "The update check runs when the dashboard starts and then every 6 hours", "Manual stops
-the PR checks, never updates".
+the PR checks, never updates", "After an update, What's new opens by itself, once, with every release since the one it
+last showed".
 
 ## What it takes
 
-- From the host (`core/host.py`): `report` and `recovered` (the Errors panel: a failed look, a refused or unfinished
-  update, a checkout's skill edits replaced, a broken `update.json`), `notify` by the rule every part keeps (a
-  checkout's skill edits replaced).
+- From the host (`core/host.py`): the `routes` point (What's new's address), `report` and `recovered` (the Errors
+  panel: a failed look, a refused or unfinished update, a checkout's skill edits replaced, a broken `update.json`),
+  `notify` by the rule every part keeps (a checkout's skill edits replaced).
 - From core: `core.installed` (this copy's folder and the app it sits in), `core.runlocks` (an update's lock, and the
   check's while it swaps), `core.files` (`update.json` written whole; a broken one kept aside, `read_own`; the retry's
   lock), `core.github` (the release list, the quick look's head, a remote's address, a release's download),
@@ -51,11 +54,13 @@ the PR checks, never updates".
 | `steps_may_work(state_dir)` | an update installed: the sessions' refused steps may be on the lists now | `bin/refusals.py` |
 | `after_update(state_dir, result, running)` | swapped: the dashboard restarts on the new code | `bin/updaterestart.py` |
 | `notify(config, text, …)` | the automatic update's one notification, also with Notifications off | prwatch |
+| `whats_new_seen(state_dir)` | the release What's new last showed, as the page kept it (`ui.json`) | `dashboard/looks.py` (the host's: it stays) |
 
 ## What it gives
 
-It hooks no point: the top calls its api. Each name is typed. A function that needs the host takes it first; one
-that needs the top's parts takes `Top` second.
+It hooks one point, `routes`: `GET /api/whatsnew` (`?since=`, `?at=` or `?before=`: `{ok, entries, more}`, What's
+new's sections). The top calls the rest of its api. Each name is typed. A function that needs the host takes it
+first; one that needs the top's parts takes `Top` second.
 
 | Name | What it gives | Who calls it |
 |---|---|---|
@@ -70,12 +75,14 @@ that needs the top's parts takes `Top` second.
 | `running()` | what this copy runs: the commit, or the app's version | `bin/codeswap.py`, `dashboard/server.py` |
 | `job_named(job)` | a running job in a sentence | `bin/jobwait.py` |
 | `unfinished(steps)`, `RELOAD_FAILED` | the watcher not loaded again after a re-apply, and its step | `bin/update.py`, `bin/reapply.py` |
-| `version(commit)`, `changelog(commit)`, `release_key`, `RELEASE` | a checkout's version and changelog, a release's numbers | `dashboard/whatsnew.py`, `bin/build-app.sh`, `bin/update.py changelog` |
+| `version(commit)`, `changelog(commit)`, `release_key`, `RELEASE` | a checkout's version and changelog, a release's numbers | `bin/build-app.sh`, `bin/update.py changelog` |
 | `cut_release(release, write)` | the release cut, and why not | `bin/update.py cut` (`bin/release.sh`) |
 | `skill_names(commit)`, `differs(old, new, *paths)` | the skills of a commit; whether paths changed between two | `bin/reapply.py`, `bin/update.py reapply` |
 | `fetched_ref(config)` | the upstream ref (`origin/main`) once fetched; RuntimeError when there is none | `bin/setup.py` (Update from branch) |
-| `app_version()`, `app_upstream()`, `own_changelog()` | the desktop app's version, where its releases are, its CHANGELOG.md | `dashboard/whatsnew.py`, `bin/setup.py` |
+| `app_version()`, `app_upstream()`, `own_changelog()` | the desktop app's version, where its releases are, its CHANGELOG.md | `bin/setup.py` |
 | `upstream_of(url)` | a git remote's host and owner/repo | `bin/update.py place` (`bin/release.sh`, `bin/build-app.sh`) |
+| `last_seen(top, state_dir)` | the release What's new last showed: the page's, else the one the last update in `actions.log` came from | `dashboard/server.py` (`/api/status`'s `whatsNewSeen`) |
+| `register(host)` | its address on the `routes` point | `bin/prwatch.py` (`FEATURES`) |
 | `Top` | what the top's parts must be | `bin/updatetop.py`, `tests/test_updatetop.py` |
 
 ## The files it owns
@@ -91,15 +98,17 @@ that needs the top's parts takes `Top` second.
 - `<state_dir>/.update-*/`: an app update's download, while it installs.
 
 It writes one line per update, wait and refusal in `<state_dir>/actions.log` ("<time> pr-watch updated v1.0.0 ->
-v1.1.0 …": What's new finds the release an update came from in it).
+v1.1.0 …": `whatsnew.py` finds the release an update came from in it, when the page kept none).
 
 ## Its tests
 
 `tests/` in this folder, on the test kit with a test's `Top` (`tests/fixtures.py`), plain functions or a temporary
-git repo: seconds, no install, no Chrome. `test_api.py` checks the contract: the names above, each typed, and pyright
-finds no fault in the modules (`tests/typecheck.py`, on this Mac only). The top's parts keep their tests:
+git repo: seconds, no install, no Chrome; What's new on given sections: `test_whatsnew.py`. `test_api.py` checks the
+contract: the names above, each typed, and pyright finds no fault in the modules (`tests/typecheck.py`, on this Mac
+only). The top's parts keep their tests:
 `tests/test_updatetop.py` (the app's `Top`), `tests/test_jobfiles.py`, `tests/test_jobwait.py`; a real update against
-a local remote, the app's DMG, the watcher's step and the dashboard: `tests/test_update.py`, `tests/test_app.py`.
+a local remote, the app's DMG, the watcher's step, What's new in a real checkout and the dashboard:
+`tests/test_update.py`, `tests/test_app.py`.
 
 ## Still at the top, and why
 

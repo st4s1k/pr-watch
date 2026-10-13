@@ -21,7 +21,11 @@ counts no try: it goes up as the step's error and the next check tries again. A 
 "merges when approved and green", or the first thing it waits for ("waits for an approval", "waits for checks"),
 "not merged: its base is feature/x", the refusal, or "merged · squash" until the next check reads it. While the PR's
 story waits for someone outside GitHub (a wait mark, `bin/waitmark.py`: the facts' `waitsFor`), it is never merged and
-the line says so first, in amber: "held: waits for Lena".
+the line says so first, in amber: "held: waits for Lena". When GitHub blocks the merge (its `mergeStateStatus` is
+`BLOCKED`) while nothing on the card holds it, the PR is not tried and the line says why, in amber: "GitHub blocks
+the merge: test, Code Quality never ran on this PR" when an open PR into the same base ran checks this one never ran
+(a PR opened into a feature branch and moved to main later), else "GitHub blocks the merge: a rule of the repo PR
+Watch cannot read".
 
 ## What it takes
 
@@ -40,7 +44,7 @@ the line says so first, in amber: "held: waits for Lena".
 | `register` | hooks `settings`: `auto_merge` = `{"on": false, "method": "squash"}` |
 | `on(config)`, `method(config)` | the switch; how it merges (an unknown method: squash) |
 | `run(host, config, repo, prs, main)` | one repo's turn at a check: merges the ready ones, forgets the PRs no longer open; the actions.log lines |
-| `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| checks \| held \| base \| refused \| merged, "text"}` (held: its story waits for someone, `bin/waitmark.py`) (checks: it waits only for the required checks that run, `rules.only_checks()`); None while off |
+| `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| checks \| held \| blocked \| base \| refused \| merged, "text"}` (held: its story waits for someone, `bin/waitmark.py`) (blocked: GitHub holds it, nothing on its card does) (checks: it waits only for the required checks that run, `rules.only_checks()`); None while off |
 | `records(state_dir)` | what it did, for `line()` |
 | `waits(pr, main)` | `(kind, words)`: what a PR waits for, in order (`rules.py`'s table) |
 | `REVIEW` | the rows of that table for what its private review leaves open, `[(holds(pr), words(pr))]`: My tickets' Ready waits for them too (`bin/ticketflow.py`) |

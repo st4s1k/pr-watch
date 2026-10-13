@@ -36,3 +36,6 @@ API-4766-platform, API-023-trading, API-013-billing); no reply asked. Nothing in
 - check.sh's "ALL CHECKS PASSED" stays. If it ever changes, pr-watch-dev changes create-mod and the devboard first,
   then tells this session (agreed 2026-10-07; the board's three writing exceptions are now general rules in
   pr-watch-tools specs/writing-std.md, "Where a rule gives way").
+- A linked ticket's PRs (0.36.0), known limits, left until a real case (the maintainer, 2026-10-13: "skip it"): the
+  search asks gh's default host only, so a repo on another GitHub address shows no PRs; a deploy is only a workflow
+  whose name says deploy; the search is not limited to an org.

@@ -1,45 +1,61 @@
-// "Pause here" on the queues (the maintainer, 2026-10-13: "a pause button appearing when hovering over a row in the
-// queue, any queue ... 'pause here' and a line will be drawn", then "I want the line to be visible as a preview, cause
-// I need a visual feedback to be sure where the split off will be"): a dim ‖ at each row's end, lit under the pointer;
-// under it, the pause line shows over that row before any click; a click runs run-queue.sh pause-at and draws the
-// yellow line above that item at once; its × takes it away.
+// "Pause here" on the queues (the maintainer, 2026-10-13: "when I hover over a number in the queue, a pause button
+// appears and shows a preview of the line that splits the queue, and when I press it it places", "visible only on
+// hover", "the same style as paused when you pause the in flight", "I'd also use the numbers column"): the queue's own
+// hit layer (queuehit.tsx) draws nothing until the pointer is on an item's number; there it draws the amber ‖ and the
+// line it would make over that row; a click places it (run-queue.sh pause-at), the line stands before that item as a
+// Pause's, and a click on its ‖ or its × takes it away.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Node } from '../hooks/layout.ts'
 import { RUNNING } from './fixtures.ts'
-import { board, findAll, has, opened, said, stubs, TOOLS } from './kit.tsx'
+import { board, findAll, has, must, opened, said, stubs, TOOLS } from './kit.tsx'
 
 const SECOND = RUNNING.queue!.next![1]!.title
-const bars = (b: Node) => findAll(b, 'Button').filter((n) => String(n.props?.key).startsWith('pause-at-queue-'))
+const IN = { in: 'hit-queue' }
 
-// The hover itself (the ‖ and its line lit together, one scope) is the surface's: the test kit's elements keep no
-// hover, so a real terminal checks it ("See the real terminal" in the create-mod skill)
-test("each queue row has a dim ‖; drawn hidden over its row, the pause line it would make", () => {
-  const b = board(RUNNING, 140)
-  expect(bars(b)[1]?.props).toMatchObject({ key: 'pause-at-queue-1', label: '‖', plain: true, dimColor: true })
-  const preview = findAll(b, 'Box').find((n) => n.props?.key === 'pa-queue-1-p')
-  expect(preview?.props).toMatchObject({ position: 'absolute', top: 0, display: 'none' })
-  expect(said(preview)).toMatch(/^‖ ── pause here: the runner stops before 2 · PR cards newest first/)
+test("the queue's rows lie under its own hit layer, told what each row shown is: an item and its number, or a line", () => {
+  const layer = findAll(board(RUNNING, 140), 'Client').find((n) => n.props?.key === 'hit-queue')
+  expect(layer?.props).toMatchObject({ module: 'hooks/queuehit.tsx', props: { runner: 'the runner' } })
+  const rows = (layer?.props?.props as { rows: { item?: { n: number; title: string } }[] }).rows
+  expect(rows.slice(0, 2)).toEqual([{ item: { n: 1, title: RUNNING.queue!.next![0]!.title } }, { item: { n: 2, title: SECOND } }])
 })
 
-test('a click on ‖ runs run-queue.sh pause-at and the line shows at once above that item; × takes it away', async ($, on) => {
+test('nothing shows until the pointer is on a number; there the amber ‖ and the line it would make over that row', async ($, on) => {
+  stubs(on, [RUNNING])
+  const ui = await opened($, 140)
+  const drawn = async () => said((await ui.drawn(IN)) as unknown as Node)
+  expect(await drawn()).toBe('')
+  await ui.pointer({ type: 'move', x: 1, y: 1, ...IN })
+  expect(await drawn()).toMatch(/^ ‖  ── pause here: the runner stops before 2 · PR cards newest first, in every band, not by repo ─+$/)
+  const chip = findAll((await ui.drawn(IN)) as unknown as Node, 'Text')[0]
+  expect(chip?.props).toMatchObject({ backgroundColor: 'warning', color: 'inverseText', bold: true })   // as a Pause's ‖
+  await ui.pointer({ type: 'move', x: 20, y: 1, ...IN })                                               // off the number: gone
+  expect(await drawn()).toBe('')
+  await ui.pointer({ type: 'move', x: 2, y: 0, ...IN })
+  await ui.pointer({ type: 'leave', x: 2, y: 0, ...IN })
+  expect(await drawn()).toBe('')
+})
+
+test('a click on the number places it: run-queue.sh pause-at, the line right before that item at once; its ‖ takes it away', async ($, on) => {
   // the read says state/PAUSE-AT-queue as run-queue.sh pause-at left it: the last one's title, or none
   const marks = (c: { runs: string[][] }) => c.runs.filter((argv) => argv[0] === '/bin/bash' && argv.includes('pause-at'))
   const { calls } = stubs(on, (c) => ({ ...RUNNING, pause_at: marks(c).at(-1)?.[4] ? { queue: marks(c).at(-1)![4]! } : {} }))
   const ui = await opened($, 140)
-  const runs = () => marks(calls)
-  await ui.press({ key: String(bars((await ui.drawn()) as unknown as Node)[1]!.props?.key) })
-  expect(runs()).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause-at', 'queue', SECOND]])
-  await has(ui, /^‖ ── paused here by you: the runner stops before this item/)
-  await ui.press({ key: 'pause-at-x-queue' })
-  expect(runs().at(-1)).toEqual(['/bin/bash', TOOLS + '/run-queue.sh', 'pause-at', 'queue'])
-  expect(await ui.find({ type: 'Text', text: /paused here by you/ })).toBeUndefined()
+  await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', ...IN })
+  expect(marks(calls)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause-at', 'queue', SECOND]])
+  await has(ui, ' Paused here by you')
+  await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', ...IN })                              // the line's own ‖
+  expect(marks(calls).at(-1)).toEqual(['/bin/bash', TOOLS + '/run-queue.sh', 'pause-at', 'queue'])
+  expect(await ui.find({ type: 'Text', text: / Paused here by you/ })).toBeUndefined()
+  await ui.pointer({ type: 'down', x: 30, y: 2, button: 'left', ...IN })                             // elsewhere: selects the list
+  expect(marks(calls).length).toBe(2)
 })
 
-test("a read that holds a pause here draws its line right before that item, in that queue only", () => {
+test("a read that holds a pause here draws its line right before that item, as a Pause's, in that queue only", () => {
   const b = board({ ...RUNNING, pause_at: { queue: SECOND } }, 140)
-  const rows = findAll(b, 'Text').map((n) => said(n)).filter((t) => /paused here by you|PR cards newest first|A push the channel/.test(t))
-  expect(rows.findIndex((t) => /paused here by you/.test(t))).toBe(rows.findIndex((t) => /PR cards newest first/.test(t)) - 1)
-  expect(findAll(b, 'Button').some((n) => n.props?.key === 'pause-at-x-queue')).toBe(true)
-  expect(findAll(b, 'Button').some((n) => n.props?.key === 'pause-at-x-bugs')).toBe(false)
+  const rows = findAll(must(b, 'queue'), 'Text').map((n) => said(n)).filter((t) => /Paused here by you|PR cards newest first|A push the channel/.test(t))
+  expect(rows.findIndex((t) => /Paused here by you/.test(t))).toBe(rows.findIndex((t) => /PR cards newest first/.test(t)) - 1)
+  const layer = findAll(b, 'Client').find((n) => n.props?.key === 'hit-queue')
+  expect((layer?.props?.props as { rows: unknown[] }).rows[1]).toEqual({ pause: true })
+  expect(findAll(b, 'Client').find((n) => n.props?.key === 'hit-bugs')?.props?.props).not.toMatchObject({ rows: [{ pause: true }] })
 })

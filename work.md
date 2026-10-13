@@ -124,6 +124,13 @@ Nothing waits.
 
 ## Done
 
+- **A runner session opens live in a Ghostty window: Session on its In flight card, or a click on its name in Sessions, lit under the pointer.** *(M · feature)*
+  Built by hand by the dev session on 2026-10-13 (the maintainer: "a [ Session ] button for inflight that opens a
+  terminal window that I can watch", "or at least let me click the session in sessions card ... I need visual
+  feedback on hover", then "yes" to both). runner/follow.py follows the session's transcript (found from its pid):
+  its words, each tool in one line, an edit with its change, each result cut after 6 lines; its thinking only when
+  the transcript keeps it (Claude Code mostly saves it empty). The name is a plain Button (Line's `link`), so the
+  pointer lights it. Tests written first: test_follow.py and pane.test.ts. Board 1.27.0.
 - **After a press, the dev board never shows the old state again for a moment: a read that began before the press is dropped.** *(S · bug)*
   Built by hand by the dev session on 2026-10-13 (the maintainer: "yes"; the tools runner paused for the move):
   every press that changes the board (Pause, Resume, Stop, Start, a setting, the gate's box, a clear) bumps

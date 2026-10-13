@@ -8,7 +8,7 @@ import { endQuestion } from '../hooks/prompts.ts'
 import { toolsEdge } from '../hooks/working.ts'
 import { afterVersionRead, newer } from '../hooks/version.ts'
 import { RUNNING, SHIPPING, TOOLS_BUILDING, TOOLS_HELD, TOOLS_RUNNER, TOOLS_STOPPED } from './fixtures.ts'
-import { board, fits, must, opened, runs, said, start, stubs } from './kit.tsx'
+import { board, findAll, fits, must, opened, runs, said, start, stubs } from './kit.tsx'
 
 const WITH = { ...RUNNING, tools: TOOLS_RUNNER }
 
@@ -53,7 +53,9 @@ test('its sessions: named on the Sessions card, End says what follows, its In fl
   const s = { label: 'build', pid: '4321', minutes: 3, lane: 'tools' }
   expect(endQuestion(s)).toBe("End the tools runner's build session (pid 4321, 3 min in)? The tools runner parks the item under work.md's Waiting for the maintainer; its branch stays.")
   const d = { ...RUNNING, sessions: { runner: [s], other: [] }, tools: TOOLS_HELD }
-  expect(said(must(board(d, 140, { sessions: true }), 's-4321'))).toMatch(/^ tools build · pid 4321/)
+  const b = board(d, 140, { sessions: true })
+  expect(findAll(b, 'Button').find((n) => n.props?.key === 'open-4321')?.props?.label).toBe('tools build · pid 4321')   // its name opens it
+  expect(said(must(b, 's-4321'))).toMatch(/ +busy · 3 min$/)
   expect(toolsEdge(d)).toBe('pulse')
   expect(toolsEdge({ ...d, sessions: { runner: [], other: [] } })).toBe('dim')
 })

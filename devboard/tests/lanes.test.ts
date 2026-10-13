@@ -22,7 +22,7 @@ const shapeOf = (card: Node, l: LaneDef) => blocks(card).map(keyOf)
   .map((k) => (k === l.keys.journey ? 'journey' : k.replace(l.keys.short + '-', '').replace('st-' + l.keys.stage, 'st-')))
 
 const flight = (l: LaneDef, d: BoardData, width: number, wide: boolean) => drawPart(() =>
-  LaneFlight({ lane: l, data: d, width, wide, watching: false, onWatch: none, onPause: none }))
+  LaneFlight({ lane: l, data: d, width, wide, watching: false, onWatch: none, onPause: none, onSession: none }))
 
 test('the three lanes draw through one component: the board\'s cards are its drawing, the same lines in the same order', () => {
   for (const [cols, wide] of [[140, true], [95, false]] as const) {
@@ -44,7 +44,7 @@ test('each lane\'s words are its own: its title, its state, its Pause and its Wa
   const b = board(ALL, 140, { tools: true })
   expect(LANES.map((l) => said(must(b, l.keys.short + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ BUGS IN FLIGHT  building',
     '▾ IN FLIGHT  work.md, built by the tools runner'])
-  expect(LANES.map((l) => labels(b, l.keys.short + '-h'))).toEqual([['Pause', 'Watch'], ['Pause', 'Watch'], ['Pause']])
+  expect(LANES.map((l) => labels(b, l.keys.short + '-h'))).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
   const unread = must(board({ ...RUNNING, bugs: null }, 95), 'bug-flight')                    // not read yet: no buttons
   expect(texts(unread).join('|')).toBe('▾ |BUGS IN FLIGHT|Not read yet.')
 })
@@ -64,7 +64,7 @@ const DOCS: LaneDef = {
 }
 
 const docs = (width: number, wide: boolean) => drawPart(() => Stack({ key: 'docs', width,
-  children: lane({ lane: DOCS, data: RUNNING, width, wide, watching: false, onWatch: none, onPause: none, watchHere: !wide,
+  children: lane({ lane: DOCS, data: RUNNING, width, wide, watching: false, onWatch: none, onPause: none, onSession: none, watchHere: !wide,
     list: { top: 0, selected: false, onScroll: none, pick: '4', onPick: none } }) }))
 
 test('a made-up lane with three stages draws with no new component: three stage cards wide, three lines narrow', () => {

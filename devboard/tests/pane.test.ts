@@ -163,6 +163,31 @@ test('a read that began before Resume and ends after it never shows Pause back; 
   expect(seen).toEqual(seen.map(() => false))                        // the banner never comes back
 })
 
+test('a runner session opens in a Ghostty window: a click on its name in Sessions, lit under the pointer, or Session on its In flight card', async ($, on) => {
+  // the maintainer, 2026-10-13: "a [ Session ] button for inflight that opens a terminal window that I can watch", "or
+  // at least let me click the session in sessions card ... I need visual feedback on hover"
+  const { calls } = stubs(on, [RUNNING])
+  const ui = await opened($, 140)
+  const open = ['/usr/bin/open', '-na', 'Ghostty', '--args', '--title=Session · build · pid 99104', '-e', '/usr/bin/python3',
+    TOOLS + '/runner/follow.py', '99104']
+  const opens = () => calls.runs.filter((argv) => argv[0] === '/usr/bin/open')
+  await ui.press({ key: 'session-queue' })
+  expect(opens()).toEqual([open])
+  await clickTitle(ui, 'sessions')
+  const name = await ui.find({ type: 'Button', key: 'open-99104' })
+  expect(name?.props).toMatchObject({ label: 'build · pid 99104', plain: true })   // plain: the pointer lights it
+  await ui.press({ key: 'open-99104' })
+  expect(opens()).toEqual([open, open])
+  expect(calls.toasts).toEqual([])
+})
+
+test('no runner session in a lane: its In flight card has no Session', async ($, on) => {
+  stubs(on, [{ ...RUNNING, sessions: { runner: [], other: [], elsewhere: 0 } }])
+  const ui = await opened($, 140)
+  expect(await ui.find({ key: 'session-queue' })).toBeUndefined()
+  expect(await ui.find({ key: 'pause-queue' })).toBeDefined()
+})
+
 const queueRuns = (runs: string[][]) => runs.filter((argv) => argv[0] === '/bin/bash')
 
 test("a card's own Pause runs run-queue.sh pause <its runner> and the card says it at once", async ($, on) => {

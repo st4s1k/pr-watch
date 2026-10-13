@@ -55,6 +55,7 @@ export type BoardActions = {
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
+  session: (s: RunnerSession) => void    // a runner session followed in a window of its own (register.tsx openSession)
   scroll: (list: ListKey, dir: -1 | 1) => void
   rows: (list: ListKey, pick: string) => void    // a list card's dropdown: how many items it shows
   chart: (pick: Chart) => void            // the Usage card's dropdown: the week or the day
@@ -78,7 +79,7 @@ const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.
 function placed(l: LaneDef, p: Parts, width: number, wide: boolean) {
   const watch = l.watch?.toggle
   return lane({ lane: l, data: p.data, width, wide, watching: !!watch && p.view.toggles[watch], onWatch: () => watch && p.on.toggle(watch),
-    onPause: p.on.pause, list: list(l.queue.list, p), watchHere: !wide })
+    onPause: p.on.pause, onSession: p.on.session, list: list(l.queue.list, p), watchHere: !wide })
 }
 
 // The Watch cards open: wide, across the full width, both side by side
@@ -139,7 +140,7 @@ export function Board(p: BoardProps) {
       <Notifications notes={view.notes} width={cols} onDismiss={on.dismiss} />
       <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} onClear={on.clearError} />
       {wide ? wideRows(parts) : narrowColumn(parts)}
-      <Sessions data={d} width={cols} wide={wide} onLog={() => on.toggle('log')} onEnd={on.end} />
+      <Sessions data={d} width={cols} wide={wide} onLog={() => on.toggle('log')} onEnd={on.end} onOpen={on.session} />
       {view.toggles.log ? <Log data={d} width={cols} /> : null}
       <ToolsFold data={d} width={cols} updated={view.updated} lane={(l, width) => placed(l, parts, width, wide)} done={list('done', parts)} />
     </Stack>

@@ -84,4 +84,5 @@ def main():
     say("end", answer.strip().splitlines()[-1] if answer.strip() else "no answer")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -108,11 +108,24 @@ test("a runner's own Pause finds its sessions by their .how; each runner's lane 
   assert.deepEqual(['', 'bugs', 'tools'].map((LANE) => folders({ LANE, HOME: '/h' }).pauses), ['queue', 'bugs', 'tools'])
 })
 
-test('status: what runs, the tests job on one line, the log', () => {
+test('status: what runs, the tests job on one line, the lock on origin, the log', () => {
   const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tests'], files: { 'tests-job.json': '{\n "state": "idle"\n}\n' } })
   status(w)
   assert.deepEqual(w.printed, ['not running', 'bug runner: running', 'tools runner: not running',
-    'tests job: {"state":"idle"}', 'errors loop: not running', 'line one', 'line two'])
+    'tests job: {"state":"idle"}', 'errors loop: not running', 'lock on origin: none held', 'line one', 'line two'])
+})
+
+test("status: who holds the lock on origin, this Mac or another, or that the network keeps it", () => {
+  const since = new Date(2026, 9, 7, 17, 30).toISOString().replace(/\.\d+Z$/, 'Z')
+  const lockLine = (lock) => {
+    const w = controlWorld({ files: { 'origin-lock.json': JSON.stringify({ since, renewed: 1, ...lock }) } })
+    status(w)
+    return w.printed[5]
+  }
+  assert.equal(lockLine({ host: 'mac-b', mine: false }), 'another Mac runs the builds: mac-b since 17:30')
+  assert.equal(lockLine({ host: 'mac-a', mine: true }), "lock on origin: this Mac's (mac-a) since 17:30")
+  assert.equal(lockLine({ host: 'mac-a', mine: true, offline: true }),
+    'no network: the lock on origin is not renewed, so no new build starts')
 })
 
 test('restart marks each runner that runs, waits in its own session, and leaves the others', () => {

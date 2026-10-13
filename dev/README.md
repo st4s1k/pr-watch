@@ -16,7 +16,15 @@ another place.
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing.
 4. Open Claude Code in the clone (`claude`): the dev board loads there. A new Mac's runner waits, stopped, until you
-   press Start on the dev board (`run-queue.sh start`): two Macs' runners take no turns yet.
+   press Start on the dev board (`run-queue.sh start`).
+
+Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
+each build a runner takes `refs/runner/lock` on origin, a commit whose message is "<host> <time>", pushed with a lease
+on the value it read, so of two pushes only one wins (`runner/ts/originlock.ts`). The health loop renews it every
+5 min while a runner runs and lets it go once none does; Stop lets it go too. A lock not renewed for 30 min is free.
+Held by another Mac: no build starts, and queue.log, `run-queue.sh status` and the dev board's top line say "another
+Mac runs the builds: <host> since <time>"; it tries again every 5 min. No network: it keeps the lock it holds and
+starts nothing new until it can renew. What it found: `state/origin-lock.json`.
 
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below); `run-queue.sh boot`
@@ -352,7 +360,8 @@ different from pause". The dev board's Stop asks "Stop now" · "After the curren
 `run-queue.sh stop-all now|after` (`runner/ts/stop.ts`): `state/STOPPED`, then the end in tmux `pr-watch-stop`. Stop now:
 no Claude session and no push starts; a push or release under way (the ship lock) or a tools merge and its Done line
 finishes; then every loop ends (the three runners, the tests job and its suite, the errors loop, the health loop, the
-watchdog) and every runner session with it, not kept for a resume. After the current items: each loop finishes its
+watchdog) and every runner session with it, not kept for a resume, and the lock on origin is let go (another Mac
+may build). After the current items: each loop finishes its
 item and ends by itself, then the same. The inbox items a killed build had taken are on main already (pushed before
 it began; `inbox.ts`'s `saveQueue` still pushes a base that is one WORK.md-only commit on main); what a
 build left uncommitted goes on a branch `stopped/<folder>-<time>`, its folder left clean. The board: an amber "Stopped by you at HH:MM", never red, and [ Start ]: `run-queue.sh start`,

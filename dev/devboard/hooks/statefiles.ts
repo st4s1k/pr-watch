@@ -36,3 +36,21 @@ export function testsJobFile(raw: unknown): TestsJobFile {
   if (typeof last.state === 'string') out.lastDone = { tag: typeof last.tag === 'string' ? last.tag : null, state: last.state, at: str(last.at) }
   return out
 }
+
+// origin-lock.json: the lock on origin that lets one Mac's runners build (runner/ts/originlock.ts); no file: this Mac
+// holds none and waits for none
+export type OriginLockFile = {
+  host: string                  // who holds it: this Mac (mine) or another; '' when it could not be read
+  since: string                 // when that Mac took it, UTC: 2026-10-13T08:42:00Z
+  mine: boolean                 // this Mac holds it
+  renewed: number               // when it was last renewed, in seconds since 1970
+  offline: boolean              // the last take or renewal did not reach origin
+}
+
+// origin-lock.json as read: null when there is none or it is not an object; a field of another type reads as empty
+export function originLockFile(raw: unknown): OriginLockFile | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = asRecord(raw)
+  return { host: str(r.host), since: str(r.since), mine: r.mine === true,
+    renewed: typeof r.renewed === 'number' ? r.renewed : 0, offline: r.offline === true }
+}

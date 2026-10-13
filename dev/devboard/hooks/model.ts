@@ -286,6 +286,7 @@ export type BoardData = {
   pause?: Pause | null
   lane_pauses?: LanePauses
   stop?: Stop | null
+  origin_lock?: string          // why no build starts here: another Mac holds the lock on origin (reader/originlock.ts)
   bugs?: Bugs | null
   queue?: Queue
   sessions?: Sessions

@@ -2640,15 +2640,15 @@ shipped is in `CHANGELOG.md`.
   Why: failures were handled in several places, and some left no trace the user could find.
 - **Error records can be listed and acknowledged from pr-watch-ctl.sh.** `errors [--all] [--json]` lists the open
   ones (`--all`: every one), newest first; `errors-ack <id>… | --all` acknowledges them as the Errors panel's
-  Acknowledge does and prints how many. Both go through prwatch's read_errors / acknowledge (their lock), in
-  `bin/errorsctl.py`. `--json` keeps a stable shape: a field is added, never renamed or removed. They are PR Watch's
-  own commands, for a terminal and scripts; nothing in PR Watch names who calls them. `prwatch.py errors` stays
-  until the maintainer says otherwise.
+  Acknowledge does and prints how many. Both go through the errors feature's read_errors / acknowledge (their
+  lock), in `bin/errors/ctl.py` (its command line `bin/errorsctl.py`). `--json` keeps a stable shape: a field is
+  added, never renamed or removed. They are PR Watch's own commands, for a terminal and scripts; nothing in PR Watch
+  names who calls them. `prwatch.py errors` stays until the maintainer says otherwise.
   Why: the maintainer (2026-10-06): "so pr-watch-ctl.sh then? for the error ack", then "yes"; and "it's important
   that PR Watch doesn't depend on" other tools.
 - **A session reports a PR Watch problem with one command, and asks nobody.** `pr-watch-ctl.sh report "<what went
-  wrong>" [--pr <repo> <number>] [--detail <text>]` (`bin/errorsctl.py`) writes one warning record through
-  prwatch.report(), source "reported by <caller>": a session pr-watch started (its tmux session), a Claude Code
+  wrong>" [--pr <repo> <number>] [--detail <text>]` (`bin/errors/ctl.py`) writes one warning record through
+  the host's report(), source "reported by <caller>": a session pr-watch started (its tmux session), a Claude Code
   session (its name in Claude Code's list), else "a terminal"; never a notification by itself; the same text again
   counts up; --pr names and links the PR; it prints the record's id. A general command: nothing in PR Watch names
   who calls it. The review sessions may run only that one of pr-watch-ctl.sh's commands (their allowed lists,

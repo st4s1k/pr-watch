@@ -11,13 +11,14 @@
 // hit layer (queuehit.tsx), which shows the amber ‖ on an item's number under the pointer, with the line it would
 // make as a row of its own right before that item (the maintainer, 2026-10-14: "insert the preview as a new row in the
 // queue, visually, so that it doesn't overlap with a real queue item"); a click places it (input.ts), and the line
-// stands right before that item as a Pause's ("‖ Paused here by you", the rest dim amber: "faded but yellow"); with the
+// stands right before that item as a Pause's ("‖ Paused here by you", the rest a faded amber); with the
 // pointer on its ‖ it reads "✕ Remove pause" and a click takes it away. Not on the item being built: it has started
 import { faintAt, type Cut } from '../forecast.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
 import { fileLink } from '../links.ts'
 import { LISTS, queueCuts, type QueueKey } from '../lists.ts'
+import { hex } from '../palette.ts'
 import { cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
@@ -76,11 +77,11 @@ function cutLine(list: QueueKey, line: Cut, k: number, iw: number, n: number) {
   if (line.pause && line.undo) return <Line key={list + k} width={iw} segs={[chip('✕', 'warning'), { t: ' Remove pause', c: 'warning', b: true }]} />
   if (line.pause) {                                                  // as an In flight card's own Pause (Flight.tsx OwnPause)
     return <Line key={list + k} width={iw} segs={[chip('‖', 'warning'), { t: ' Paused here by you', c: 'warning', b: true },
-      { t: ' · ' + RUNNER[list] + ' stops before this item', c: 'warning', d: true }]} />
+      { t: ' · ' + RUNNER[list] + ' stops before this item', c: fadedAmber() }]} />
   }
   if (line.preview) {                                                // the one under the pointer: a click places it
     return <Line key={list + k} width={iw} segs={[chip('‖', 'warning'), { t: ' Pause here', c: 'warning' },
-      { t: ' · ' + RUNNER[list] + ' stops before ' + n, c: 'warning', d: true }]} />
+      { t: ' · ' + RUNNER[list] + ' stops before ' + n, c: fadedAmber() }]} />
   }
   const parts = line.words.split(' · ')
   while (parts.length > 1 && textWidth('── ' + parts.join(' · ') + ' ─') > iw) parts.pop()
@@ -88,6 +89,10 @@ function cutLine(list: QueueKey, line: Cut, k: number, iw: number, n: number) {
   const look: Partial<TextSeg> = line.gate ? { c: 'warning' } : { d: true }
   return <Line key={list + k} width={iw} segs={[{ t: cut(text + '─'.repeat(Math.max(0, iw - textWidth(text))), iw), ...look }]} />
 }
+
+// A pause line's words after its name: amber, faded (the maintainer, 2026-10-14: "faded but yellow", "not dim yellow":
+// dim drew them grey)
+const fadedAmber = () => hex(drawing().palette.warningLo)
 
 // The queue's own hit layer over its rows (queuehit.tsx), keyed as the list card's (input.ts knows the list by it), with
 // what each row shown is: its "pause here" lives in it

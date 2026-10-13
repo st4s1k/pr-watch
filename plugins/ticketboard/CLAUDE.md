@@ -14,7 +14,12 @@ now and what is open.
 - `./check.sh` in `ticketboard/` runs every check and must end with ALL CHECKS PASSED. Then fast-forward main, bump
   `version` in `ticketboard/.claude-plugin/plugin.json`, and add the version's entry to DECISIONS.md.
 - Never reinstall `ticketboard@ticket-tools` from the marketplace: it takes the name, and the linked copy stops loading.
-- Commit each finished change. Never push: this repo is local.
+- Commit each finished change on pr-watch's main: pull first, push right after. The runners push main too, so a
+  commit left unpushed collides with theirs.
+- The tests press buttons by key, so they never prove a click lands. For hover and clicks, run the worktree's copy in
+  tmux in a service repo (`claude --plugin-dir <worktree>/ticketboard`; it has its own $.store), type `/ticketboard`,
+  send mouse escapes with `tmux send-keys -l` (`\e[<0;X;YM` then `\e[<0;X;Ym` a click, `<35;` a hover, `<64;`/`<65;`
+  the wheel) and read `tmux capture-pane -p -e`. Never press Start on the start question: it sends a prompt.
 - Tests, fixtures and code use made-up names only (ABC-123, acme-*, github.example, jira.example), never a real repo,
   URL, ticket key or person.
 - The shape is the create-mod skill's Step 4: `register.tsx` holds the board's own events; a feature with hooks of its

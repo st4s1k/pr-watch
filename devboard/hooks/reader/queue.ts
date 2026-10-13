@@ -1,8 +1,9 @@
 // The feature runner's Queue and the bug runner's Bugs, each as its runner works it (the maintainer: the item being
 // built "not highlighted" while Next up read main, which lags behind both runners): the item it builds first, marked,
 // then its build folder's WORK.md list (the base it builds on) without that item, with its inbox's removals and items
-// applied in place; main's when there is no build folder. And what waits for the maintainer (main's), the last flaky
-// tests and the daily groom (runner/groom.py: state/groom.json), its asks only while their item is still listed.
+// applied in place; main's when there is no build folder. And what waits for the maintainer (main's), the flaky
+// tests of the last 7 days and the daily groom (runner/groom.py: state/groom.json), its asks only while their item is
+// still listed.
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'
 import { asRecord, out, readJson, splitLines, str, type Io } from './io.ts'
@@ -11,6 +12,7 @@ import { inboxTitle, stillAsked, titlesIn } from './asks.ts'
 import { itemsIn } from './parked.ts'
 import { queueParts } from './parts.ts'
 import { specsFound, withSpec } from './spec.ts'
+import { recentFlaky } from './flaky.ts'
 import type { Files } from './paths.ts'
 import { inboxItem, listed, tagOf, type Item } from './items.ts'
 
@@ -89,7 +91,7 @@ async function asked(io: Io, f: Files, work: string, titles: string[]) {
   return stillAsked(record, [...titles, ...titlesIn(section(tools, 'Queue')), ...titlesIn(section(tools, 'Waiting for the maintainer'))])
 }
 
-// Both runners' lists, what waits for the maintainer, the last flaky tests and the groom
+// Both runners' lists, what waits for the maintainer, the flaky tests of the last 7 days and the groom
 export async function queue(io: Io, f: Files, item: string | null, bug: string | null): Promise<Lists> {
   const { list: items, titles } = await laneList(io, f, 'Queue', f.ws + '/pr-watch-dev', f.inbox, item)
   const { list: bugs, titles: bugTitles } = await laneList(io, f, 'Bugs', f.ws + '/pr-watch-bugs', f.inbox + '/bugs', bug)
@@ -98,10 +100,7 @@ export async function queue(io: Io, f: Files, item: string | null, bug: string |
   const waiting = body.includes('\n') ? after(body, '\n') : body
   const questions = itemsIn(waiting)                        // each parked item and what it asks
   const parked = questions.map((p) => p.title)
-  const flaky = splitLines((await io.read(f.flaky)) ?? '').filter((l) => l.trim())
-    .map((l) => l.trim().split(/\s+/)).slice(-5)
-    .map((p) => (p.length >= 4 ? { time: p[0] + ' ' + p[1], commit: p[2]!, test: p.slice(3).join(' ') } : null))
-    .filter((x) => x !== null)
+  const flaky = recentFlaky((await io.read(f.flaky)) ?? '', io.now)
   return { next: items, count: items.length, parked, bugs, groom: await asked(io, f, text, [...titles, ...bugTitles, ...parked]), flaky,
     questions }
 }

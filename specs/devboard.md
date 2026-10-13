@@ -165,7 +165,8 @@ could choose which runners to leave going overnight"). One block each:
    (amber is waiting or blocked). The
    lines are rows of the list and scroll with it; a narrow card drops a line's last parts. Each item's ≈ % of the
    window is in the read (`window_pct`) for a surface with hovers; the board has none. Waiting on the side, under the two top
-   columns: the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
+   columns: the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log: the distinct tests
+   of the last 7 days, by each line's own date, and the last of them; no row with none; 2026-10-13), and the daily groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
    item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
    not shown here nor in /progress (reader/asks.ts); the next groom starts its record afresh.

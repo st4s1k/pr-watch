@@ -1,6 +1,6 @@
-// Waiting on the side: the inbox, flaky tests, parked items, the watchdog's doctors (red only while a lane out of them
-// is stopped or stuck) and what the daily groom asks you about; each a label, a count in a tinted box, one line of
-// what it is
+// Waiting on the side: the inbox, the flaky tests of the last 7 days (no row with none), parked items, the watchdog's
+// doctors (red only while a lane out of them is stopped or stuck) and what the daily groom asks you about; each a
+// label, a count in a tinted box, one line of what it is
 import type { BoardData } from '../model.ts'
 import { pad, padStart, shortTest, width as textWidth, type TextSeg } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -29,8 +29,7 @@ export function Waiting({ data: d, width }: { data: BoardData; width: number }) 
       <Eyebrow key="wait-h" width={iw} title="Waiting on the side" />
       {row('inbox', 'Inbox', d.inbox.length, d.inbox.length ? 'amber' : 'grey', d.inbox.length ? d.inbox.join(' · ') : 'empty',
         d.inbox.length ? {} : { d: true })}
-      {row('flaky', 'Flaky', q.flaky.length, q.flaky.length ? 'amber' : 'grey',
-        lastFlaky ? 'last ' + lastFlaky.time.slice(5) + ' · ' + shortTest(lastFlaky.test) : 'none', lastFlaky ? { c: 'inactive' } : { d: true })}
+      {lastFlaky && row('flaky', 'Flaky', q.flaky.length, 'amber', 'last ' + lastFlaky.time.slice(5) + ' · ' + shortTest(lastFlaky.test))}
       {row('parked', 'Parked', q.parked.length, q.parked.length ? 'red' : 'grey',
         q.parked.length ? q.parked.join(' · ') : 'nothing waits for you', q.parked.length ? { c: 'warning' } : { d: true })}
       {row('doctors', 'Doctors', doctors, wd.full?.some((l) => l.down) ? 'red' : wd.doctors ? 'amber' : 'green', wd.last || 'none in 12 h')}

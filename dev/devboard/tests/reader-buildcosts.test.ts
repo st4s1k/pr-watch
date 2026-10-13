@@ -1,6 +1,7 @@
 // What each build that finished cost on its own: its transcript and its agents' logs, its size and kind from WORK.md
 // or work.md as it was built, read once when its answer says READY and kept; parked or gone ones kept as no build;
-// one still running read again later; a few new ones a read.
+// one still running read again later; a few new ones a read. How long each took: from its answer file's name (when it
+// started) to the answer's last write (when it said READY).
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { builds } from '../hooks/reader/buildcosts.ts'
@@ -29,7 +30,7 @@ const FILES = {
   [PROJECTS + '/s3/subagents/agent-1.jsonl']: reply('x', 100000),               // the bug build's agent
 }
 
-const world = (files: Record<string, string>) => fakeIo({ files, runs: (argv) => {
+const world = (files: Record<string, string>, mtimes: Record<string, number> = {}) => fakeIo({ files, mtimes, runs: (argv) => {
   const logs = logRuns(files)(argv)
   if (logs !== undefined) return logs
   const shown = argv.join(' ')
@@ -42,9 +43,10 @@ const world = (files: Record<string, string>) => fakeIo({ files, runs: (argv) =>
 test("each finished build's own cost (its agents' too), size and kind; a parked one is no build; a running one waits", async () => {
   const io = world({ ...FILES })
   const f = filesOf(io)
-  expect(await builds(io, f)).toEqual([{ units: 1, size: 'S', kind: 'bug' }, { units: 1.5, size: 'S', kind: 'feature' }])
-  expect(await builds(io, f)).toEqual([{ units: 1, size: 'M', kind: 'feature' }, { units: 1, size: 'S', kind: 'bug' },
-    { units: 1.5, size: 'S', kind: 'feature' }])                             // two new ones a read: the oldest next
+  expect(await builds(io, f)).toEqual([{ units: 1, size: 'S', kind: 'bug', minutes: 120 },   // the world's now is 12:00
+    { units: 1.5, size: 'S', kind: 'feature', minutes: 60 }])
+  expect(await builds(io, f)).toEqual([{ units: 1, size: 'M', kind: 'feature', minutes: 240 },
+    { units: 1, size: 'S', kind: 'bug', minutes: 120 }, { units: 1.5, size: 'S', kind: 'feature', minutes: 60 }])   // two new ones a read: the oldest next
   expect(Object.entries(JSON.parse(io.files[KEPT]!)).map(([n, k]) => [n.slice(9, 13), (k as { units: unknown }).units]))
     .toEqual([['0800', 1], ['0900', null], ['1000', 1], ['1100', 1.5]])     // the running one not kept
   io.files[ANSWERS + '/20261007-1130-build.txt'] = 'READY ddd4444 Done now.'
@@ -67,4 +69,16 @@ test('a READY build whose logs are not found, or not read whole, is no build to 
   const io = fakeIo({ files, runs: (argv) => (argv[0] === '/usr/bin/find' && argv.at(-1) === 's8.jsonl' ? PROJECTS + '/s8.jsonl' : '') })
   expect(await builds(io, filesOf(io))).toEqual([])                         // the tail of s8 gave nothing
   expect(JSON.parse(io.files[KEPT]!)).toEqual({ '20261007-1000-build.txt': { units: null }, '20261007-1100-build.txt': { units: null } })
+})
+
+test('how long a build took: its name to its READY, to the second; one kept before minutes were gets them once', async () => {
+  const io = world({ ...build('20261007-091530-build.txt', 'READY aaa1111 Timed.', 'runner', 's1', [100000]),
+    ...build('20261007-0800-build.txt', 'READY bbb2222 Kept.', 'bugs', 's2'), ...build('20261007-0700-build.txt', '', 'bugs', 's3'),
+    [KEPT]: JSON.stringify({ '20261007-0800-build.txt': { units: 2, size: 'S', kind: 'bug' },
+      '20261007-0700-build.txt': { units: 3, size: 'S', kind: 'bug' } }) },
+  { [ANSWERS + '/20261007-091530-build.txt']: new Date(2026, 9, 7, 9, 45, 0).getTime(),
+    [ANSWERS + '/20261007-0800-build.txt']: new Date(2026, 9, 7, 8, 9, 0).getTime() })
+  delete io.files[ANSWERS + '/20261007-0700-build.txt']                    // its answer gone
+  expect((await builds(io, filesOf(io))).map((b) => b.minutes)).toEqual([null, 9, 29.5])
+  expect(JSON.parse(io.files[KEPT]!)['20261007-0800-build.txt']).toEqual({ units: 2, size: 'S', kind: 'bug', minutes: 9 })
 })

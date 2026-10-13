@@ -116,6 +116,18 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    preview.txt gains a fully folded board. Board minor version. Confirmed: the maintainer, 2026-10-13, the one-line
    mock in this session ("▸ QUEUE  3 waiting · next: A push the channel's re…", "▸ TESTS JOB  ⠋ v1.72.3 · 10 of ~38
    min · ends ~11:43") and the quotes above.
+7. **Only one Mac's runner builds at a time: it holds a lock on origin, and another Mac's runner waits and says who holds it.** *(S · behaviour)*
+   The maintainer, 2026-10-13: "I want to be able to continue development from any github host or machine, so
+   pr-watch-tools has to become part of the repo", "what if I clone the main repo, how do I continue work", then
+   "Lock on origin" for two Macs that both run the runner (they would build the same items and clash on push).
+   Needs first: the move of the tools into pr-watch as dev/. Expected: before it starts any build, the runner takes
+   refs/runner/lock on origin by an atomic push (`git push --force-with-lease=refs/runner/lock:<the value it read>`)
+   of a commit whose message is "<host> <time>"; it renews it every 5 minutes while it runs, and lets it go at Stop.
+   A lock not renewed for 30 minutes is free. Held by another host: no build starts, run-queue.sh status and the dev
+   board's top line say "another Mac runs the builds: <host> since <time>", and it tries again every 5 minutes. No
+   network: it keeps the lock it holds and starts nothing new until it can renew. Tests: two runners on one fake
+   origin, one builds and the other waits with the host; a lock 31 minutes old is taken; Stop lets it go; a lost
+   renewal stops new builds. Confirmed: the maintainer's "Lock on origin" above.
 
 ## Waiting for the maintainer
 

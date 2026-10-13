@@ -8,6 +8,7 @@ session's process is gone. Everything runs in temp folders: a made-up HOME and t
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -66,6 +67,7 @@ class Lines(unittest.TestCase):
 class Follow(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home, True)
 
     def test_the_transcript_found_from_the_pid_none_while_it_has_none(self):
         os.makedirs(os.path.join(self.home, ".claude", "sessions"))

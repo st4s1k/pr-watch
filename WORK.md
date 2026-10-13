@@ -200,6 +200,9 @@ item says its size and kind after its title; a new item goes in by the same rule
   projects, hosts, orgs or teams. Not now. When done: publish from a filtered export (never this repo's history),
   check it with the company-string check, and ask the maintainer what the public copy ships in place of
   `presets/default-presets.json`. The presets in this repo stay exactly as they are.
+  Then also: the tests job runs there on GitHub (free for a public repo, Mac machines too), and this Mac only reads
+  each run's failures and queues them as bugs (the maintainer, 2026-10-13: not possible on the company GitHub, where
+  Actions is off and no machine is free).
 
 ## Rules for building
 

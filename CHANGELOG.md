@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's guard sees the files launchd writes for launchctl
+
+- **Fixed** PR Watch's own sessions can no longer write outside their folders through the files `launchctl` names.
+  `launchctl submit -l x -o ~/.zshrc -- echo hi` had launchd write `~/.zshrc`, and the guard let it pass.
+- **Fixed** The guard now reads `submit`'s `-o` and `-e` as writes, from `/`, because launchd opens them there.
+- **Fixed** It reads `launchctl debug`'s `--stdout` and `--stderr` as writes too. It cannot know their folder, so it
+  refuses a path that does not start with `/`. It still refuses `debug` itself.
+- **Fixed** A redirect after `launchctl submit`, such as `> notes.txt`, is read from your session's folder. The shell
+  opens that file, not launchd, so the guard no longer reads it from `/`.
+
 ## v1.170.5 · 2026-10-13
 
 ### What's new moved into the updates feature

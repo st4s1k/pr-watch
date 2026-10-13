@@ -1,7 +1,8 @@
 """A Bash call checked command by command, in the order they run (shell.py). Each simple command is first taken out
 of what only runs it (env, nohup, time, timeout, nice, xargs, command, exec, sudo; python3 or bash before a
-script), and bash -c and eval are read again as commands. Then each rule of RULES in turn; the first refusal wins.
-cd moves the folder the next commands run in; NAME=value sets a name the next paths may use."""
+script; launchctl submit, bsexec and asuser, with the folder they run it in), and bash -c and eval are read again
+as commands. Then each rule of RULES in turn; the first refusal wins. cd moves the folder the next commands run in, and
+NAME=value sets a name the next paths may use, only where this shell runs them itself (not after nohup)."""
 from __future__ import annotations
 
 import os
@@ -9,7 +10,7 @@ import sys
 from typing import Callable, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from guard import ctlcall, github, gitcall, jira, paths, pushes, shell, writes  # noqa: E402
+from guard import ctlcall, github, gitcall, jira, launchctl, paths, pushes, shell, writes  # noqa: E402
 from guard.words import short, skip_options  # noqa: E402
 
 GUARD = paths.GUARD
@@ -20,7 +21,9 @@ PREFIXES = {                                           # what only runs the comm
     "xargs": ("-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S")}
 SHELLS = {"bash", "sh", "zsh", "dash"}
 SCRIPTS = SHELLS | {"python", "python3"}               # one before a script runs the script
+LAUNCHERS = {"launchctl": launchctl.launched}          # its words say what it runs, if anything
 SETS = {"export", "declare", "local", "readonly", "typeset"}
+HERE = ("command", "builtin", "time")                  # run cd or export in this shell, not in a child
 DEEPEST = 5                                            # bash -c "bash -c …": past that, refused
 
 
@@ -34,21 +37,23 @@ def refusal(text: str, cwd: Optional[str], names: Dict[str, str], limits: Dict, 
         return f"{GUARD}: it could not read this command ({str(failure) or 'too deep'}). Write it plainer."
     names = dict(names, PWD=cwd or "")
     for command in found:
-        words = unwrap(command.words)
-        if not words:
+        words, folder = unwrap(command.words, cwd)
+        if not command.words:                             # `A=1 nohup` sets A for nohup only
             names.update((name, paths.expand(value, names)) for name, value in command.assigns)
-        why = _inner(words, cwd, names, limits, depth) or next(
-            (said for said in (rule(words, command.redirects, cwd, names, limits) for rule in RULES) if said), "")
+        why = _inner(words, folder, names, limits, depth) or next(
+            (said for said in (rule(words, command.redirects, folder, names, limits) for rule in RULES) if said), "")
         if why:
             return why
-        cwd = _moved(words, cwd, names)
-        names.update(_set(words, names))
+        here = _here(command.words)
+        cwd = _moved(here, cwd, names)
+        names.update(_set(here, names))
         names["PWD"] = cwd or ""
     return ""
 
 
-def unwrap(words: List[str]) -> List[str]:
-    """The command a prefix runs: `env A=1 nohup git push` is `git push`; `python3 x.py` is `x.py`."""
+def unwrap(words: List[str], cwd: Optional[str]) -> Tuple[List[str], Optional[str]]:
+    """The command a prefix runs, and the folder it runs in: `env A=1 nohup git push` is `git push`; `python3 x.py`
+    is `x.py`; `launchctl submit -l x -- rm y` is `rm y`, run in /."""
     while words:
         program = os.path.basename(words[0])
         if program in PREFIXES:
@@ -59,9 +64,11 @@ def unwrap(words: List[str]) -> List[str]:
                 words = words[1:]                         # its duration
         elif program in SCRIPTS and len(words) > 1 and not words[1].startswith("-"):
             words = words[1:]
+        elif program in LAUNCHERS and (launched := LAUNCHERS[program](words[1:], cwd)) is not None:
+            words, cwd = launched
         else:
-            return words
-    return words
+            return words, cwd
+    return words, cwd
 
 
 def _inner(words, cwd, names, limits, depth):
@@ -74,6 +81,18 @@ def _inner(words, cwd, names, limits, depth):
     if program == "eval":
         return refusal(" ".join(words[1:]), cwd, names, limits, depth + 1)
     return ""
+
+
+def _here(words):
+    """The words this shell runs itself: `command cd x` moves it, `nohup cd x` runs cd in a child and moves nothing,
+    and `command -v cd x` only names cd."""
+    while words and words[0] in HERE:
+        words = words[1:]
+        while words and words[0].startswith("-"):
+            if short(words[0], "v") or short(words[0], "V"):
+                return []
+            words = words[1:]
+    return words
 
 
 def _moved(words, cwd, names):
@@ -108,6 +127,10 @@ def _jira(words, redirects, cwd, names, limits):
     return jira.refusal(words, limits.get("jira", ""))
 
 
+def _launchctl(words, redirects, cwd, names, limits):
+    return launchctl.refusal(words)
+
+
 def _ctl(words, redirects, cwd, names, limits):
     """pr-watch-ctl.sh with a word not given, its path and word as set before (CTL=…; "$CTL" shutdown)."""
     return ctlcall.refusal([paths.expand(word, names) for word in words[:2]], limits.get("ctl_words", []))
@@ -129,4 +152,4 @@ def _writes(words, redirects, cwd, names, limits):
 
 
 RULES: Tuple[Callable[[List[str], List[Tuple[str, str]], Optional[str], Dict[str, str], Dict], str], ...] = (
-    _github, _pushes, _jira, _ctl, _writes)
+    _github, _pushes, _jira, _launchctl, _ctl, _writes)

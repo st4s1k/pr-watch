@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's guard reads the command that launchctl runs
+
+- **Fixed** PR Watch's own sessions can no longer merge a PR, or run a `pr-watch-ctl.sh` word they were not given,
+  through `launchctl`. Setup's "Add them for me" allows `launchctl` with every word, so
+  `launchctl submit -l x -- gh pr merge 12` got past the guard.
+- **Fixed** The guard now reads the command that `launchctl submit`, `bsexec` and `asuser` run, as it reads one after
+  `env` or `nohup`. It refuses `launchctl debug`, because it cannot read what that makes a service run.
+- **Fixed** launchd runs a submitted command in `/`, so the guard reads that command's paths from `/`.
+- **Fixed** The guard follows a `cd` or `export` only where the shell runs it itself. After `nohup` or
+  `launchctl asuser`, they run in another process and change nothing for the next commands.
+- **Fixed** `C=/bin/true nohup` no longer changes `$C` for the next commands in the guard's eyes. Bash sets `C` for
+  `nohup` only, and the guard now does the same.
+
 ## v1.168.5 · 2026-10-13
 
 ### Messages to PR Watch's own fixer no longer offer `wait` and `unwait`

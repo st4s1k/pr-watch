@@ -19,7 +19,9 @@ session cannot do these, and a refused call tells it why:
   your settings lets every word through.
 
 It reads plain commands the way Bash reads them: quotes, heredocs, `$(…)`, `bash -c`, `xargs`, `cd`, `NAME=value`.
-It reads the Bash and Monitor tools' commands. It is no sandbox. A path it cannot tell (an unknown `$X`) is refused for
+It also reads the command that `launchctl submit`, `bsexec` and `asuser` run, in the folder it runs in, and refuses
+`launchctl debug`, whose command it cannot read. A `cd` or `export` counts only where the shell runs it itself, not
+after `nohup`. It reads the Bash and Monitor tools' commands. It is no sandbox. A path it cannot tell (an unknown `$X`) is refused for
 a write: the session writes the path out. What a program does inside (a script, `python3 -c`) is not seen. A call it
 cannot read, or fails on, is refused.
 

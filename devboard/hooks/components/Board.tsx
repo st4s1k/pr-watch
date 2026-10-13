@@ -16,6 +16,7 @@ import type { ListKey, Picks } from '../lists.ts'
 import type { Fold } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
+import { roomOf } from '../dayroom.ts'
 import { releasedRows } from '../fit.ts'
 import { asNode } from '../layout.ts'
 import { Beside, Stack } from '../ui/layers.tsx'
@@ -95,7 +96,7 @@ function wideRows(p: Parts) {
   const left = Math.floor(((cols - 1) * 2) / 3)
   const right = cols - 1 - left
   const main = <Stack key="main" width={left}>{MAIN_LANES.flatMap((l) => placed(l, p, left, true))}</Stack>
-  const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} {...usage(p)} />]
+  const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} room={roomOf(d)} {...usage(p)} />]
   return [
     <Beside key="row-top" gap={1}>
       {main}
@@ -115,7 +116,7 @@ function narrowColumn(p: Parts) {
   return [
     ...MAIN_LANES.flatMap((l) => placed(l, p, cols, false)),
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
-    ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} {...usage(p)} />]),
+    ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} room={roomOf(d)} {...usage(p)} />]),
     <Released data={d} width={cols} {...list('released', p)} />,
     <Waiting data={d} width={cols} />,
   ]

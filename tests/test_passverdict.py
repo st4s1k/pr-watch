@@ -30,6 +30,15 @@ class Verdict(unittest.TestCase):
         self.assertIn("end-pass --verdict comment (\"ready for approval\")", line)
         self.assertTrue(line.endswith(triagenote.ALONE))
 
+    def test_it_names_an_ask_on_the_title_and_never_one_on_the_description(self):
+        """Item: a pass asked for an empty description; the maintainer, 2026-10-13: "since when it's so important that
+        a PR has a description, that we are reviewing?". Someone else's PR: its description is not reviewed."""
+        for line in (passverdict.line(settings()), passverdict.line(settings(approve=False))):
+            with self.subTest(line=line):
+                self.assertIn("\"One ask on the title.\"", line)
+                self.assertNotIn("ask on the description", line)
+                self.assertIn("the description is not reviewed: never an ask about it", line)
+
 
 if __name__ == "__main__":
     unittest.main()

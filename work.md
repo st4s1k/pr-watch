@@ -10,16 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.** *(S · bug)*
-   Seen 2026-10-10 ("/devboard: Unknown command" in a session whose folder had drifted into pr-watch/bin across a
-   reload); devboard/hooks/register.tsx registers only when the session's cwd is exactly ~/Workspace/pr-watch or
-   ~/Workspace/pr-watch-tools (PLACES, cwd === home + p). Expected: their subfolders count too (cwd is the place or
-   starts with it plus "/"), never a sibling with the same start (~/Workspace/pr-watch-dev and pr-watch-bugs stay
-   out, as they are build folders); a non-interactive session stays out as now. Tests (devboard/tests): pr-watch/bin
-   and pr-watch-tools/runner register; pr-watch-dev and pr-watch-tools.wt do not; the exact places still do.
-   Confirmed: the maintainer, 2026-10-13: "I think your picks are reasonable" (the pick: accept their subfolders).
-
-2. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+1. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
    The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
@@ -29,7 +20,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
-3. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+2. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -55,7 +46,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
 
-4. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+3. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -70,7 +61,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
 
-5. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+4. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -833,3 +824,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   the date on its own line in flaky.log. Its "last" names the newest of them. With none in that week, the row is gone.
   flaky.log itself keeps every line. Today's "Flaky 5" from 10-05 and 10-06 drops out once those lines are over 7 days
   old. The board reloads by itself.
+- **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.**
+  *(S · bug)* 062004e: The board now starts in any folder under ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools, such
+  as pr-watch/bin or pr-watch-tools/runner, not only at their top; folders with the same start beside them
+  (pr-watch-dev, pr-watch-bugs, pr-watch-tools.wt) and sessions nobody types in stay out as before. The check has its
+  own file (devboard/hooks/places.ts) with tests, and the board's version is 1.26.5. What the maintainer sees:
+  /devboard, /progress, the status line and the pr-watch-dev name in a session opened in a subfolder; live at the
+  session's next plugin load.

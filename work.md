@@ -10,7 +10,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+1. **Builders write each test first, run it alone, and see it fail, then pass: no test ships never run.** *(S · behaviour)*
+   The maintainer, 2026-10-13, asked "should we use TDD", then "yes, queue both", after the bug list filled with ~40
+   "<test> fails on vX" items, mostly tests written but never run (state/.test-later: "write tests and run none").
+   Expected: runner/ts/buildloop.ts TEST_LATER (and the build prompt's steps 3 and 5) say: write each new or changed
+   test first, run only it (`tests/run.sh <module>.<Class>.<test>`), see it fail for the item's reason, make the
+   change, run it again and see it pass; a test that cannot fail first says why in the commit. Still no full suite,
+   no whole module, no tour page test: the tests job keeps running those on each release. The same for the bug
+   lane. TEST_LATER's quote gets the maintainer's words above. WORK.md's "Rules for building" line "Builders write
+   tests and run none until the suite is fast" says the same (the session applies it at the push). Tests: the build
+   prompt with .test-later names the test-first steps and the single-test run, and still forbids the full suite.
+   Confirmed: the maintainer, 2026-10-13: "should we use TDD", then "yes, queue both".
+
+2. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -36,7 +48,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
 
-2. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+3. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -51,7 +63,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
 
-3. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+4. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from

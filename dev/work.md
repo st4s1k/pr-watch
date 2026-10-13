@@ -904,3 +904,5 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   bb447479: Built by hand in the dev session.
 - **Where Claude Code's daemon runs the session: block bars, and the week as one row, not a chart Claude Code cannot
   show** ee01290e: Built by hand in the dev session.
+- **The placed pause line names the item it stops before: "the runner stops before 25", not "this item"** 23d341e0:
+  Built by hand in the dev session.

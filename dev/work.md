@@ -887,3 +887,5 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   the SETTINGS card holds the model, effort and workflows rows, working as before. The Stopped, By you and Paused
   banners stay under the card and no longer repeat the states. Every new card folds from its title. Dev board 1.29.0; it
   reloads by itself.
+- **A build's expected time comes from past builds of its size and kind, not its runner's last 10 builds of any size**
+  a6af6e9d: Built by hand in the dev session.

@@ -80,29 +80,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Waiting for the maintainer
 
-- **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* Parked by
-  the tools runner on 2026-10-10 02:16: it clashes with main (README.md devboard/hooks/components/Errors.tsx
-  devboard/hooks/components/QueueList.tsx devboard/tests/kit.tsx): rebase it by hand. Its branch:
-  tools/a-click-on-any-dev-board-card-s-header-f (git -C ~/Workspace/pr-watch-tools log -p
-  main..tools/a-click-on-any-dev-board-card-s-header-f). Back into the Queue by hand once settled. The item: Today only
-  Errors, Notifications, Sessions and Dev tools fold, by a Show / Hide button on their header line. The maintainer,
-  2026-10-09: "I don't want show/hide I want to be able to click the header of any card and collapse it". Expected:
-  every card's header line (In flight, Queue, Bugs in flight, Bugs, Tests job, Usage, Released, Waiting, Stuck, Errors,
-  Notifications, Sessions, Log, Dev tools) is a click target (the card's hit layer, hooks/hit.tsx, input.ts): a click
-  folds the card to that one line, another opens it. A dim ▾ (open) or ▸ (folded) before the title says it folds. The
-  header keeps its own words, so a folded card still says what it holds ("QUEUE 3 waiting", "ERRORS 3 handled today · 2
-  in progress"). The Show / Hide buttons go; every other header button stays and keeps its own click (Pause, Watch, Log,
-  the queue's count, Purge): a click on a button never folds. Which cards are folded is remembered across reloads and
-  new sessions (the board's settings, settingsio.ts); first time, as today (Errors, Notifications, Sessions, Dev tools
-  folded, the rest open). Tests: a header click folds each card to one line and opens it again; a button's click does
-  not fold; the folds survive a reload; no Show or Hide label is left. Confirmed: the maintainer, 2026-10-09: "I don't
-  want show/hide I want to be able to click the header of any card and collapse it". The ticket board does the same in
-  its 0.30.0, merged as d05808a (~/Workspace/ticket-board; ticket-board-cc, 2026-10-10). Its notes for this build: the
-  hit layer posts the row it was clicked on (`surface.post({ down: true, y: e.y })`); with the layer starting under the
-  rows scrolled away, the card's row is y plus the hidden rows, and the heading is row 0 (top border) or 1. Checked
-  there with real clicks in tmux: the heading and its top border fold and open; heading buttons and lower rows do not
-  fold; a heading whose border is scrolled away still folds; folds come back after a reload. In tmux one wheel tick
-  moved the pane 2 rows.
+Nothing waits.
 
 ## Done
 
@@ -838,3 +816,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   is now drawn in the theme's warning yellow, the same colour as the pause mark in Usage's chart, so the two read as one
   meaning. The "window resets" line and "the week runs out here" line stay dim, and the items under the pause line keep
   their fade. The board reloads by itself; nothing waits.
+- **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* c2212ba:
+  parked by the tools runner on 2026-10-10 for clashes with main, rebased by hand on 2026-10-13 (the maintainer: "yes,
+  rebase it", "and add an arrow before the cards title indicating that it's hidable"). Every card with a title line
+  folds by a click on it and shows a dim ▾ or ▸ before the title, including the Done list and both Watch cards that came
+  after the branch; folds.test.ts fails for a future card without it. Board 1.26.7; every board check passes.

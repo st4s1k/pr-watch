@@ -10,19 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Only one Mac's runner builds at a time: it holds a lock on origin, and another Mac's runner waits and says who holds it.** *(S · behaviour)*
-   The maintainer, 2026-10-13: "I want to be able to continue development from any github host or machine, so
-   pr-watch-tools has to become part of the repo", "what if I clone the main repo, how do I continue work", then
-   "Lock on origin" for two Macs that both run the runner (they would build the same items and clash on push).
-   Needs first: the move of the tools into pr-watch as dev/. Expected: before it starts any build, the runner takes
-   refs/runner/lock on origin by an atomic push (`git push --force-with-lease=refs/runner/lock:<the value it read>`)
-   of a commit whose message is "<host> <time>"; it renews it every 5 minutes while it runs, and lets it go at Stop.
-   A lock not renewed for 30 minutes is free. Held by another host: no build starts, run-queue.sh status and the dev
-   board's top line say "another Mac runs the builds: <host> since <time>", and it tries again every 5 minutes. No
-   network: it keeps the lock it holds and starts nothing new until it can renew. Tests: two runners on one fake
-   origin, one builds and the other waits with the host; a lock 31 minutes old is taken; Stop lets it go; a lost
-   renewal stops new builds. Confirmed: the maintainer's "Lock on origin" above.
-2. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+1. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -47,7 +35,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    column; a SETTINGS dropdown still opens and saves.
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
-3. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+2. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -61,7 +49,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
-4. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+3. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -75,7 +63,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
    mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
    --blur-built its words no longer read; a clean pair passes.
-5. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
+4. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
    The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc".
    Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page that
    names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
@@ -89,7 +77,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
    for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
    drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
-6. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+5. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -102,7 +90,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-7. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -895,3 +883,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   rebase it", "and add an arrow before the cards title indicating that it's hidable"). Every card with a title line
   folds by a click on it and shows a dim ▾ or ▸ before the title, including the Done list and both Watch cards that came
   after the branch; folds.test.ts fails for a future card without it. Board 1.26.7; every board check passes.
+- **Only one Mac's runner builds at a time: it holds a lock on origin, and another Mac's runner waits and says who holds
+  it.** *(S · behaviour)* bb22bf9: Before each build a runner now takes refs/runner/lock on origin, a commit whose
+  message is "<host> <time>", pushed with a lease so only one of two pushes wins. The health loop renews it every 5
+  minutes while a runner runs and lets it go once none does; Stop lets it go too. A lock not renewed for 30 minutes is
+  free. When another Mac holds it, no build starts and no queue change is pushed; queue.log, run-queue.sh status and the
+  dev board's top line (in amber) say "another Mac runs the builds: <host> since <time>", and it tries again every 5
+  minutes. With no network it keeps the lock it holds and starts nothing new until it can renew. What it found is in
+  state/origin-lock.json. Tests run two Macs on one fake origin. Live at the runners' restart; the board reloads by
+  itself.

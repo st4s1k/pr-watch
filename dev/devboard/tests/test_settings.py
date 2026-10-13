@@ -15,6 +15,8 @@ import tempfile
 import time
 import unittest
 
+import cleanup
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(TOOLS, "runner"))
@@ -69,7 +71,7 @@ class Session(unittest.TestCase):
     """One Claude session, the part alone (node runner/ts/cli.mjs session)."""
 
     def setUp(self):
-        self.home = tempfile.mkdtemp()
+        self.home = cleanup.temp_folder(self)
         self.tools = os.path.join(self.home, "tools")
         os.makedirs(os.path.join(self.home, "Workspace", "pr-watch"))
         os.makedirs(self.tools)
@@ -85,17 +87,14 @@ class Session(unittest.TestCase):
         os.chmod(os.path.join(self.bin, "claude"), 0o755)
         self.args = os.path.join(self.home, "args.txt")
 
-    def tearDown(self):
-        shutil.rmtree(self.home)
-
     def session(self, settings, label="build", lane="", folder="", **more):
         if settings is not None:
             write(os.path.join(self.tools, "state", "sessions.json"), json.dumps(settings))
         env = dict(os.environ, HOME=self.home, LANE=lane, ARGS=self.args, PATH=self.bin + ":" + os.environ["PATH"], **more)
         folder = folder or os.path.join(self.home, "Workspace", "pr-watch")
         end = os.path.join(self.home, "end")
-        r = subprocess.run(["/bin/bash", "-c", 'T="$PWD"; . runner/ts.sh; run_node session "$@"', "part", label, folder, end,
-                            "Do the task."], cwd=self.tools, env=env, capture_output=True, text=True, timeout=60)
+        r = cleanup.run(self, ["/bin/bash", "-c", 'T="$PWD"; . runner/ts.sh; run_node session "$@"', "part", label, folder,
+                               end, "Do the task."], cwd=self.tools, env=env, timeout=60)
         with open(self.args) as f:
             args = f.read().splitlines()
         with open(os.path.join(self.tools, "state", "queue.log")) as f:

@@ -40,9 +40,10 @@ test("a worktree's lock: its minutes, no git holds it; removed", () => {
   unlock(tree)                                      // gone already: nothing to do
 })
 
-test('a git that works in the folder holds it; once it ends, it does not', async () => {
+test('a git that works in the folder holds it; once it ends, it does not', async (it) => {
   lockFor(34)
   const reader = spawn('git', ['cat-file', '--batch'], { cwd: tree })   // waits for what it is asked: a git at work
+  it.after(() => reader.kill())                     // ended also when the test fails
   await new Promise((ready) => {                    // it answered: it runs as git in the folder
     reader.stdout.once('data', ready)
     reader.stdin.write('HEAD\n')

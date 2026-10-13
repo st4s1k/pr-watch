@@ -21,8 +21,9 @@ class Box:                                            # browser.py closes its pa
         pass
 
 
-def browser():
-    """PR Watch's headless browser (tests/browser.py), or None when it or a Chrome is missing."""
+def browser(owner):
+    """PR Watch's headless browser (tests/browser.py), or None when it or a Chrome is missing. Its Chrome is closed once
+    the test class <owner> is done: not left running till the whole run ends."""
     tests = os.path.join(PRWATCH, "tests")
     if not os.path.exists(os.path.join(tests, "browser.py")) or not os.access(load("chrome", PICTURES).CHROME, os.X_OK):
         return None
@@ -31,4 +32,7 @@ def browser():
         module = load("browser", tests)
     finally:
         sys.path.remove(tests)
-    return module if module.available() else None
+    if not module.available():
+        return None
+    owner.addClassCleanup(module.close_shared)
+    return module

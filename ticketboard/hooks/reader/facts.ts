@@ -46,6 +46,8 @@ export interface Facts {
   runs(repo: string, branch: string): Promise<Run[]>
   keyPrs(key: string): Promise<KeyPr[] | null>              // PRs in any repo whose title or branch names `key`; null: no answer
   pushRuns(repo: string, branch: string): Promise<Run[] | null>   // `host/owner/name`'s runs of pushes to `branch`, newest first
+  // the web
+  httpCode(url: string): Promise<string>                    // a plain GET's status code ("404"), no credentials; '' no answer
   // files
   read(path: string): Promise<string | null>                // null when it cannot be read
   list(dir: string): Promise<Entry[] | null>                // null when it is no folder

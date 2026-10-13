@@ -419,3 +419,17 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   green or red, with the run's page when red. A ticket whose PRs GitHub did not answer keeps what was known, so a
   failed read never tells a PR again. The link's words now name both keys ("ABC-100 links ABC-200 as …"). Jira's half
   of `reader/real.ts` moved to `reader/jirahttp.ts`, to keep both under 300 lines. Not yet seen live on a real merge.
+- **0.37.0 A check WORK.md declares** (API-4766-trading's c), confirmed by the maintainer: "the last step of a story
+  often happens outside Jira and GitHub. A DevOps hand edit, a schema registry delete, a topic purge. Today every
+  session writes its own poller for that, and the poller dies with the session"; API-4766's AC 5 waits on three dev
+  Apicurio artifacts answering 404). A line `Check: <what> waits on <code> from <urls>`, anywhere in WORK.md, a bullet
+  or not; the URLs go on in the lines right under it that hold nothing but URLs, since three long URLs never fit one
+  wrapped line. `checks.ts` reads them every 15 minutes (the peer's own pace) with curl, not `$.http.fetch`, for its
+  20-second limit: the registry is internal and off the VPN never answers. Each URL's code is kept in $.store under
+  checks:<session id>, unlike the merge and linked-ticket notices, which only learn on a reload: a check runs every 15
+  minutes and the mod reloads at every save here, so a change between the last read and a reload would be lost. A code
+  that changed goes to Claude through `notices.ts`'s send (`wire.tell`); no answer is no change. The acceptance card
+  shows each check under the ACs, and shows with no Acceptance table too. ticket-workflow gains the table row and the
+  rule: write a check instead of a poller, delete it once the AC is met. Read on the real registry: 200, as the peer
+  sees. The Jira card's row there now also names the linked PRs and the messages of 0.35.0 and 0.36.0. register.tsx's
+  pick save became one line, to stay under 300.

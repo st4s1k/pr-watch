@@ -3,6 +3,7 @@
 // the Jira card alone, for the board's own Jira timer.
 import type { BoardData, Data, Jira, Tone } from '../model.ts'
 import { acceptance, acceptanceFromTable, planning } from './acceptance.ts'
+import { checksOf } from './checks.ts'
 import { severity } from './ci.ts'
 import type { Facts } from './facts.ts'
 import { jiraCard, xmlUpdated } from './jira.ts'
@@ -130,6 +131,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
     sessions, me, ...(closed ? { closed_terminals: closed } : {}), stories, no_story: noStory,
     jira: ask.jiraSeen === null ? null : await jiraCard(facts, storyKey, subsKeys, ask.jiraSeen, xmlUpdated(await facts.read(join(folder, storyKey + '.xml')))),
     slack: await slackLinks(facts, folder),
+    checks: checksOf(workText),
     buttons: { work: work ? at.workPath : '' },
     status: [storyKey, `${done}/${total}`, ...subs.filter((s) => s.group !== 'merged' && s.group !== 'to do')
       .map((s) => short(s.key) + (s.id !== s.key ? ' ' + s.part : '') + ' ' + s.brief)].join(' · '),

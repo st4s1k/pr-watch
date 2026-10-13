@@ -1,6 +1,6 @@
 // The acceptance card (the ACs grouped by state, never one mark per AC) and the next card (what needs you, what is
 // next, what is approved, what waits). Pure.
-import type { Acceptance, BoardData, PrRef, Tone } from '../model.ts'
+import type { Acceptance, BoardData, PrRef, Tone, UrlCheck } from '../model.ts'
 import { prBtn } from './prs.ts'
 import { card, fit, heading, mark, pad, spread, T, tone, type CardNode, type Row, type Seg } from './text.ts'
 
@@ -23,10 +23,11 @@ export function accSummary(acc: Acceptance): string {
   return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ') + nfrText
 }
 
-export function acceptanceCard(acc: Acceptance, w: number, open = true): CardNode {
+// Under the ACs, each check WORK.md declares: what it gates, the code it waits on, how many of its URLs answer it
+export function acceptanceCard(acc: Acceptance, w: number, open = true, checks: UrlCheck[] = [], codes: Record<string, string> = {}): CardNode {
   const rows: Row[] = [{ key: 'acc-h', segs: spread(heading('Acceptance', open, 10), [T(accSummary(acc), { d: true })], w) }]
   if (!open) return card('acceptance', rows)
-  const acsW = Math.max(9, ...acc.groups.map((g) => g.acs.length + 2))
+  const acsW = Math.max(9, ...acc.groups.map((g) => g.acs.length + 2), ...checks.map((c) => Math.min(16, c.what.length + 2)))
   const whatW = Math.max(...acc.groups.map((g) => g.what.length))
   for (const g of acc.groups) {
     const need = g.need ? [T('  ·  ', { d: true }), T(g.need, { c: 'amber' })] : []
@@ -37,6 +38,13 @@ export function acceptanceCard(acc: Acceptance, w: number, open = true): CardNod
       segs: [T(g.mark + ' ', tone(g.tone)), T(pad(g.acs, acsW)), T(need.length ? pad(g.what, room) : fit(g.what, room), { d: true }), ...need],
     })
   }
+  checks.forEach((c, i) => {
+    const there = c.urls.filter((u) => codes[u] === c.want).length
+    const met = there === c.urls.length
+    const said = c.urls.some((u) => codes[u]) ? `${there} of ${c.urls.length} answer ${c.want}` : 'not read yet'
+    rows.push({ key: 'acc-check-' + i, segs: [T((met ? '✓' : '○') + ' ', tone(met ? 'green' : 'amber')), T(pad(c.what, acsW)),
+      T(fit(`check: waits on ${c.want} · ${said}`, w - 2 - acsW), { d: true })] })
+  })
   return card('acceptance', rows)
 }
 

@@ -14,6 +14,10 @@ Jira synced 2026-10-05 11:50. Subtasks are title-only, so the story ACs are the 
 
 Contracts: platform `schemas/invoice/issued/InvoiceIssued.json` (main `24d4cf8f`: no field yet).
 
+Check: AC 1 waits on 200 from
+  - https://registry.example/schemas/invoice/issued/0.1.60
+  - https://registry.example/schemas/invoice/issued/0.1.60/revision
+
 ## Blocker: none for the code
 
 - `InvoiceIssued.json` accepts extra properties, so ABC-102 builds and publishes before the schema release.

@@ -29,3 +29,11 @@ later".
 2026-10-13, "should we use TDD" → "yes, queue both": builders now write each test first and run it alone, red then
 green (tools queue item 1); still no full suite or module runs, the tests job keeps those. pr-implement goes
 test-first per criterion too (PR Watch queue).
+2026-10-13, asked to move the tests job to GitHub: dropped ("forget then"). Actions is off on the personal repo on
+github.example.com (0 runs; release-dmg.yml never ran, releases are built and uploaded from this Mac), GHES has no
+GitHub-run machines, a github.com copy gives about two Linux runs a day and moves code off the company host, and 24
+of 133 test files need a Mac. Don't propose it again unless the host or a company runner changes.
+2026-10-13 evening, the maintainer: "yes I want fast development" (and "I thought we go TDD"). Built by hand while
+the tools runner was paused: TDD live in the build note (tools ea51ee8: TEST FIRST, single-test runs, move-outs run
+their modules); an S item's build skips the review subagent (b73ec0c; the review is a third of a build's cost); the
+tests job queues one item per failing test file, M past 3 tests (10d8328); the 22 queued test bugs were merged to 12.

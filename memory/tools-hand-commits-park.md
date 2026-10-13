@@ -17,6 +17,6 @@ devboard/check.sh --no-update; git merge --ff-only), then moved from Waiting to 
 **Why:** the tools runner builds on a branch cut when its item starts; any commit to main touching the same files
 (tests, plugin.json's version) makes its merge refuse, and the item waits for the maintainer.
 
-**How to apply:** while a tools build runs, put tools changes in work.md as items rather than committing code to
-main; work.md-only commits are fine. If a hand fix cannot wait, check state/tools-flight.json's branch for overlap
+**How to apply:** since 2026-10-13 small tools changes are built by hand at once ([[build-small-tools-here]]); while a
+tools build runs, wait for it to ship or put the change in work.md, rather than committing code to main; work.md-only commits are fine. If a hand fix cannot wait, check state/tools-flight.json's branch for overlap
 first, and after any park, rebase it right away as above. Related: [[tools-queue]].

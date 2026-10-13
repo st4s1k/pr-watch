@@ -133,6 +133,33 @@ class Rebased(Base):
         api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: None, busy={199})
         self.assertEqual((self.remote_head(), api.results(self.kit, self.config, "api")), (self.head, {}))
 
+    def test_a_push_fires_the_hosts_rebase_done_with_its_result(self):
+        """The top tells the PR's ticket's session (bin/rebasetell.py)."""
+        main = self.commit({"other.txt": "x\n"}, "Other")
+        self.clone()
+        done = []
+        self.kit.on("rebase.done", lambda *args: done.append(args))
+        api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: None)
+        [(config, repo, number, result)] = done
+        self.assertEqual((config, repo, number), (self.config, API, 199))
+        self.assertEqual((result["state"], result["main"], result["head"], result["newHead"], result["patches"]),
+                         ("rebased", main, self.head, self.remote_head(), True))
+
+    def test_a_base_set_alone_fires_the_hosts_rebase_done(self):
+        """A PR on main already whose base PR merged gets only its base (basemerged.py): the top hears that too."""
+        from rebase import basemerged
+        self.clone()
+        self.kit.github.answers[("pr", "edit")] = ""
+        done = []
+        self.kit.on("rebase.done", lambda *args: done.append(args))
+        line = basemerged.move(self.kit, self.config, API, os.path.join(self.kit.state_dir, "checkouts", "api"),
+                               dict(self.mine()[0], base="feature/below"), {"number": 196, "head": self.head}, "main",
+                               git(self.remote, "rev-parse", "main"), lambda *args: None)
+        self.assertEqual(line, "api PR 199: base set to main after #196 merged, on it already")
+        [(_, _, number, result)] = done
+        self.assertEqual((number, result["state"], result["base"], result["parent"]),
+                         (199, "current", "main", {"kind": "merged", "number": 196}))
+
 
 class Skipped(Base):
 
@@ -152,6 +179,17 @@ class Skipped(Base):
         self.assertEqual(api.results(self.kit, self.config, "api")[199]["files"], ["app.txt"])
         api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: told.append(args))
         self.assertEqual(len(self.kit.reported), 1, "the same pair: not tried again")
+
+    def test_a_skip_fires_the_hosts_rebase_done_once_per_pair(self):
+        self.commit({"app.txt": "one\ntwo-main\nthree\n"}, "Main's two")
+        self.clone()
+        done = []
+        self.kit.on("rebase.done", lambda *args: done.append(args))
+        for _ in range(2):
+            api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: None)
+        [(_, _, number, result)] = done
+        self.assertEqual((number, result["state"], result["why"], result["text"]),
+                         (199, "skipped", "conflicts", "not rebased: conflicts with main in app.txt"))
 
 
 class RebaseNow(Base):

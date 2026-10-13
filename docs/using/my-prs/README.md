@@ -526,6 +526,11 @@ ever rebases your own PRs.
   skips and one comment: *"#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."* A PR already on
   main only gets the new base. A PR on someone else's open PR is left alone, and so is one whose base branch is
   not deleted after the merge (such as `develop`).
+- The PR's ticket's Claude session hears each push or skip in one line, so it never rebases the same branch at
+  once. A push: *"pr-watch, api #199 (feature/retry): rebased onto main a718468, new head 9f8e7d6, patches
+  unchanged"*. A skip says why and whose it is: *"not rebased: conflicts with main in app.txt, yours to do"*. It goes
+  only with the PR's **Auto-fix** on, once per head of main and of the PR, and asks no answer. **Rebase now** tells
+  it too. PR Watch's own session hears no skip: its skill never rebases on main.
 
 ## Rebase now
 

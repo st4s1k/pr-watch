@@ -1,7 +1,8 @@
 """What became of one PR of yours at a rebase's turn: whether it may be tried now (ready(): one try per (main head, PR
 head) pair, a skip is tried again only when either moves), whether main is in it already (on_main(), kept as
 "current"), its result kept for the card with its actions.log line and, for a skip, one warning in errors.log
-(record()), and what its My PRs card shows of it (card()). The results: results.py."""
+(record()), and what its My PRs card shows of it (card()). The results: results.py. Each push or skip, and a base
+set alone (basemerged.py), fires the host's rebase.done point (done()): the top tells the PR's ticket's session."""
 from __future__ import annotations
 
 import sys
@@ -15,6 +16,7 @@ from core.host import Host  # noqa: E402
 from rebase import results  # noqa: E402
 
 SOURCE = "auto-rebase"                                 # its records in errors.log
+DONE = "rebase.done"                                   # the host's point fired after each push, skip or base set
 
 
 def card(result: Any, head: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -73,4 +75,10 @@ def record(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int
                              f"again by itself once {moves} or the branch moves.",
                     link=pr_url(repo, number), state_dir=config["state_dir"], repo=repo["name"])
     host.log(config["state_dir"], line)
+    done(host, config, repo, number, result)
     return line
+
+
+def done(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, result: Dict[str, Any]) -> None:
+    """The host's rebase.done point, after the result is kept: the top tells the PR's ticket's session."""
+    host.fire(DONE, config, repo, int(number), result)

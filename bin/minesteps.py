@@ -3,7 +3,8 @@ steps, repo by repo: Auto-rebase (bin/rebase/: each PR of yours behind main reba
 never one a private review runs on now), then Merge (bin/automerge/: each one ready merged). Each only while its
 switch is on (as config.json says now), all inside the working hours (automatic work), not shut down (also asked
 before each repo and each rebase), in a repo whose look worked and where gh posts as you. Never stops the cycle: a
-failure is one error record."""
+failure is one error record. Each push or skip of Auto-rebase goes to the PR's ticket's session in one line
+(bin/rebasetell.py, hooked here)."""
 import os
 import sys
 import traceback
@@ -14,6 +15,9 @@ import background  # noqa: E402
 import prwatch  # noqa: E402
 from automerge import api as automerge  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+import rebasetell  # noqa: E402
+
+rebasetell.register(prwatch.HOST)                      # each push or skip: one line to the PR's ticket's session
 
 FIX_HINTS = {"auto-rebase": "Nothing was pushed. It is tried again at the next check.",
              "auto-merge": "Nothing was merged. It is tried again at the next check."}

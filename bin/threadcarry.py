@@ -16,7 +16,8 @@ for all its PRs in the repo (bin/ticketsession.py); the review's answer to a rep
   Auto-fix on and nobody on its ticket gets its session started
   (bin/devstart.py).
 - What pr-watch says by itself, a private review's result, a mark you set on the card and your pick for a finding
-  gone to you, is a message of the thread like any other (bin/threadsays.py).
+  gone to you, is a message of the thread like any other (bin/threadsays.py); so is its rebase of the PR, or its skip
+  (bin/rebasetell.py).
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
 - forget(): the threads, debates, Auto-fix, telling, Auto-push, calls and worktrees of PRs merged or closed go.

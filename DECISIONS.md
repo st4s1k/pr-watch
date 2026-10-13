@@ -1152,6 +1152,17 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "Auto-rebase by pr-watch, for the PR's author. is a redundant line, no need for it", "just a
   message about the rebase and if anything else important as well, but not the apps status and stuff", then, seeing
   the footer again: "I thought we discussed not adding this kind of things".
+- **The PR's ticket's session hears each rebase, move and skip by pr-watch in one line, and answers nothing.** After
+  Auto-rebase, Rebase now, a stacked move or a new base after the PR below merged, a line in the PR's thread from
+  pr-watch: what it moved onto, the new head and the patches word ("rebased onto main a718468, new head 9f8e7d6,
+  patches unchanged"), or a skip's why and whose ("…, yours to do"; a push made meanwhile: "pr-watch tries again at
+  its next check" only with Auto-rebase on). Auto-fix's rule holds: only with the PR's Auto-fix on, never to a session
+  stopped or that said not mine. Once per (main head, PR head) and outcome; no ack, no clock. PR Watch's own fixer
+  hears no skip (pr-fix never rebases on main). The words are the rebase plugin's (`session_line()`); the host's
+  `rebase.done` point brings each result to `bin/rebasetell.py`.
+  Why: a ticket's session, 2026-10-13: Auto-rebase and its own rebase raced twice for one branch and its push lost the
+  lease, because nothing told it pr-watch had rebased; ticket-workflow now rebases only when Auto-rebase is off or
+  pr-watch skipped the PR, so it must hear both.
 - **Auto-rebase is one switch for every repo, none per repo.** The switch next to the My PRs title (the same as
   Settings → Reviews and the panel's "Auto-rebase my PRs" row) alone turns it on or off; Repos and Settings → Repos &
   rules have no Auto-rebase switch, and `set-auto-rebase` with a repo is refused. A `repos[].auto_rebase.on` an

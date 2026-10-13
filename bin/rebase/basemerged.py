@@ -7,8 +7,8 @@ and merged into the default branch, gets `gh pr edit <n> --base <default branch>
 that lives on, such as an integration branch, keeps its PRs). Then steps.rebase_one moves its own commits (after the
 last commit it shares with that PR's last head) onto main, as any Auto-rebase: the same skips, the push with lease,
 its review carried over, one PR comment ("#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."). One
-already on main gets only the new base. One try per (main head, PR head), as Auto-rebase's; the PRs built on it
-follow it (stack.py).
+already on main gets only the new base (the host's rebase.done point hears that too, as "current"). One try per (main
+head, PR head), as Auto-rebase's; the PRs built on it follow it (stack.py).
 """
 from __future__ import annotations
 
@@ -84,6 +84,8 @@ def move(host, config, repo, where, pr, under, default, main, review):
     if outcome.on_main(host, config, repo, where, number, main, head):
         line = f"{repo['name']} PR {number}: base set to {default} after #{under['number']} merged, on it already"
         host.log(config["state_dir"], line)
+        outcome.done(host, config, repo, number, dict(steps.started(host, main, head, default), state="current",
+                                                      parent={"kind": "merged", "number": under["number"]}))
         return line
     result = steps.rebase_one(host, config, repo, where, dict(pr, number=number), default, main, review,
                               upstream=shared_with(where, head, under["head"]),

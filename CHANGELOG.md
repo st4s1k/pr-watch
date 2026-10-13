@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your PR's session hears each rebase and skip by PR Watch
+- **Added** Your PR's ticket's session now hears in one line when PR Watch rebases its PR, moves it or skips it. It
+  no longer rebases the same branch at the same time and loses its push.
+- **Added** A push says what the PR moved onto, its new head and whether the patches changed: "rebased onto main
+  `a718468`, new head `9f8e7d6`, patches unchanged". A skip says why and whose it is: "not rebased: conflicts with
+  main in `app.txt`, yours to do".
+- **Added** The line goes only with the PR's **Auto-fix** on, once per head of main and of the PR, and asks no
+  answer. Auto-rebase, **Rebase now**, a PR built on another and a new base after the PR below merged all tell it.
+  PR Watch's own session hears no skip, since its skill never rebases on main.
+
 ## v1.168.6 · 2026-10-13
 
 ### PR Watch's guard reads the command that launchctl runs

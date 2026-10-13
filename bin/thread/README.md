@@ -4,7 +4,8 @@ Each finding's thread between your Claude session and the review, kept by pr-wat
 finding (`pr-watch-ctl.sh reply <repo> <pr> <id> "<text>" [--diff <file>|--folder <path>]`: a diff kept beside the
 text, or the folder of its fix), what the
 review answers the same way, and what pr-watch tells your session by itself (a review's result, a mark set on the card,
-a teammate's new comment on GitHub: bin/teamcarry.py, a failing check: bin/checktell.py), and your session's word on
+a teammate's new comment on GitHub: bin/teamcarry.py, a failing check: bin/checktell.py, its rebase of the PR or its
+skip: bin/rebasetell.py), and your session's word on
 a failing check (`reply <repo> <pr> check:<name> "<text>"`: kept for the card, given to no review).
 The My PRs card shows the replies under each finding, and the word under each failing check. It replaced the channels (a shared chat file): nothing to join,
 nothing to watch.

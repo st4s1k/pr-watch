@@ -29,5 +29,4 @@ Code's own copy kept as memory.before-move). The skills, the progress skill and 
 re-pointed the same night. A tools item counts once it is on GitHub: push dev/work.md, or drop it in dev/inbox/tools/.
 
 **How to apply:** every old ~/Workspace/pr-watch-tools path in memory, skills and docs means <pr-watch>/dev, and
-~/Workspace/ticket-board means <pr-watch>/plugins/ticketboard. Keep the old folder as the archive
-until the maintainer says to delete it ([[no-rushed-deletes]]). Related: [[tools-queue]], [[board-depends-one-way]].
+~/Workspace/ticket-board means <pr-watch>/plugins/ticketboard. The old folders ~/Workspace/pr-watch-tools and ~/Workspace/ticket-board were deleted the same night on the maintainer's word ("delete them"), after a check that every commit and file was in the repo. Related: [[tools-queue]], [[board-depends-one-way]].

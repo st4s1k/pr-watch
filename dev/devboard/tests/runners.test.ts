@@ -1,0 +1,96 @@
+// The RUNNERS card under the board's top line (the maintainer, 2026-10-13): NOW over SETTINGS, each a card of its own;
+// Pause and Stop (Start once stopped) at the right end of its title line, the top line with no buttons; in NOW each
+// runner a line, in columns: the states start at one x, the shares end at one x, a long state cut, never a share.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import type { BoardData } from '../hooks/model.ts'
+import { inFlow, natural, type Node } from '../hooks/layout.ts'
+import { SHIPPING, STOPPED_BY_YOU, WITH_SHARES } from './fixtures.ts'
+import { board, blocks, find, findAll, fits, keyOf, labels, must, opened, said, stubs, TOOLS } from './kit.tsx'
+
+// The NOW card's lines under its title, as drawn, their trailing blanks left out
+const nowLines = (tree: Node) => inFlow(must(tree, 'now')).slice(1).map((l) => said(l).trimEnd())
+const LONG = 'waits for the ship lock the bug runner holds for its release'
+const longState = (d: BoardData): BoardData => ({ ...d, tools: { ...d.tools!, runner: { ...d.tools!.runner!, state: LONG } } })
+const queueRuns = (runs: string[][]) => runs.filter((argv) => argv[0] === '/bin/bash')
+
+test('the RUNNERS card holds NOW then SETTINGS; its title line ends with Pause and Stop, Start once stopped; the top line none', () => {
+  for (const cols of [60, 120, 140]) {
+    const b = board(SHIPPING, cols)
+    const top = blocks(b).map(keyOf)
+    expect(top.slice(0, 2)).toEqual(['head', 'runners'])
+    expect(blocks(must(b, 'runners')).map(keyOf)).toEqual(['runners-head', 'now', 'settings'])
+    expect(said(must(b, 'runners-h'))).toMatch(/^▾ RUNNERS *$/)
+    expect(labels(b, 'runners-head')).toEqual(['Pause', 'Stop'])
+    expect(natural(must(b, 'runners-head'))).toBe(cols - 4)                        // the buttons at the right end
+    expect(findAll(must(b, 'w-head'), 'Button')).toEqual([])                       // the top line: its name and live time only
+    expect(said(must(b, 'head'))).toMatch(/^◆ pr-watch dev .* live · /)
+    expect([said(must(b, 'now-h')), said(must(b, 'settings-h'))].map((t) => t.trimEnd())).toEqual(['▾ NOW', '▾ SETTINGS'])
+    fits(b, cols)
+  }
+  expect(labels(board(STOPPED_BY_YOU, 80), 'runners-head')).toEqual(['Start'])
+})
+
+test('NOW: each runner a line, the names padded, the states at one x, the shares right-aligned at one x', () => {
+  for (const cols of [120, 60]) {
+    const lines = nowLines(board(WITH_SHARES, cols))
+    expect(lines).toEqual([
+      '● runner        running   ≈ 31 %',
+      '● bug runner    building   ≈ 9 %',
+      '● tools runner  building   ≈ 4 %',
+      '  others                   ≈ 6 %',
+      '● watchdog on · doctors 1 of 3 in 12 h'])
+    const runners = lines.slice(0, 4)
+    expect(new Set(runners.slice(0, 3).map((l) => l.search(/(running|building)/))).size).toBe(1)
+    expect(new Set(runners.map((l) => l.length)).size).toBe(1)                      // every share ends at one x
+  }
+  const live: BoardData = { ...WITH_SHARES, shares: { runner: 62, bugs: 18, tools: 8, others: 0.5 }, usage: { ...WITH_SHARES.usage!, estimated: false } }
+  expect(nowLines(board(live, 120)).slice(0, 4).map((l) => l.slice(-5))).toEqual([' 31 %', '  9 %', '  4 %', '< 1 %'])   // on its "%"
+})
+
+test('NOW at 60 columns: a long state is cut with …, the name and the share whole, the columns kept', () => {
+  const lines = nowLines(board(longState(WITH_SHARES), 60))
+  const tools = lines[2]!
+  expect(tools).toMatch(/^● tools runner {2}waits for the ship lock .*… {3}≈ 4 %$/)
+  expect(tools.length).toBe(60 - 8)                                              // the NOW card's inside, in the RUNNERS card
+  expect(new Set(lines.slice(0, 4).map((l) => l.length)).size).toBe(1)
+  expect(lines[0]).toMatch(/^● runner {8}running {2,}≈ 31 %$/)
+  expect(nowLines(board(longState(WITH_SHARES), 140))[2]).toBe('● tools runner  ' + LONG + '   ≈ 4 %')  // room enough: whole
+  for (const cols of [60, 80, 140]) fits(board(longState(WITH_SHARES), cols), cols)
+})
+
+test('NOW with no shares read yet: the same columns without the last; a runner the board does not show has no line', () => {
+  const lines = nowLines(board({ ...WITH_SHARES, shares: null }, 120))
+  expect(lines).toEqual(['● runner        running', '● bug runner    building', '● tools runner  building', '● watchdog on · doctors 1 of 3 in 12 h'])
+  const cut = nowLines(board(longState({ ...WITH_SHARES, shares: null }), 60))[2]!
+  expect([cut.length, cut.endsWith('…')]).toEqual([60 - 8, true])
+  const alone = board({ ...SHIPPING, bugs: null, tools: null }, 120)            // no bug runner's nor tools runner's read
+  expect([find(alone, 'now-bugs'), find(alone, 'now-tools'), find(alone, 'now-others')]).toEqual([undefined, undefined, undefined])
+  expect(nowLines(alone)[0]).toBe('● runner  running')
+})
+
+test('the RUNNERS card\'s Pause, Stop and Start still pause, stop and start', async ($, on) => {
+  const { calls } = stubs(on, [SHIPPING], { ask: 'Stop now' })
+  const ui = await opened($)
+  await ui.press({ key: 'pause' })
+  await ui.press({ key: 'stop' })
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause'], ['/bin/bash', TOOLS + '/run-queue.sh', 'stop-all', 'now']])
+})
+
+test('Start on the RUNNERS card starts the runners again', async ($, on) => {
+  const { calls } = stubs(on, [STOPPED_BY_YOU])
+  const ui = await opened($)
+  await ui.press({ key: 'start' })
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'start']])
+})
+
+test('a SETTINGS dropdown still opens over the board and saves its pick', async ($, on) => {
+  const { calls, clock } = stubs(on, [SHIPPING], { models: ['default', 'opus', 'sonnet'] })
+  const ui = await opened($, 120)
+  await ui.press({ key: 'set-runner-model' })
+  expect(await ui.find({ key: 'set-runner-model:opus' })).toBeDefined()           // its list, open
+  await ui.press({ key: 'set-runner-model:opus' })
+  await clock.advance(5000)
+  const saved = calls.writes.filter(([p]) => p === TOOLS + '/state/sessions.json.tmp').at(-1)?.[1] || 'null'
+  expect(JSON.parse(saved)?.['']?.model).toBe('opus')
+})

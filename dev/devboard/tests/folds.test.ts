@@ -30,7 +30,7 @@ function store(on: On, kept: Record<string, unknown>) {
 }
 
 // The layer a click on a card's title line lands on: a list's and the Dev tools' title words have their own
-const titleLayer = (card: string) => (['queue', 'bugs', 'tools', 'released', 'done', 'devtools'].includes(card) ? card + '-title' : card)
+const titleLayer = (card: string) => (['queue', 'bugs', 'tools', 'released', 'done', 'devtools', 'runners', 'settings'].includes(card) ? card + '-title' : card)
 type Ui = Awaited<ReturnType<typeof opened>>
 // A card as drawn, the first thing in its block (Sessions' Log button and its room are keyed "log" too): its rows under
 // its title line, none while folded; what it says
@@ -134,8 +134,8 @@ test('the pane scrolled: a click on the first row of a card whose border is abov
 })
 
 test('the folds: which cards fold, folded at first, a flip, what is kept', () => {
-  expect(FOLDS).toEqual(['flight', 'queue', 'bug-flight', 'bugs', 'tools-flight', 'tools', 'watch-card', 'watch-card-bugs', 'done', 'tests',
-    'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools'])
+  expect(FOLDS).toEqual(['flight', 'queue', 'bug-flight', 'bugs', 'tools-flight', 'tools', 'watch-card', 'watch-card-bugs', 'done', 'runners',
+    'now', 'settings', 'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools'])
   expect(FOLDS.filter((c) => folded({}, c))).toEqual(['errors', 'notify', 'sessions', 'devtools'])
   expect([folded({ errors: false }, 'errors'), folded({ flight: true }, 'flight'), folded({ banner: true }, 'banner')]).toEqual([false, true, false])
   expect([flip({}, 'errors'), flip({}, 'flight'), flip({ flight: true }, 'flight')]).toEqual([{ errors: false }, { flight: true }, { flight: false }])

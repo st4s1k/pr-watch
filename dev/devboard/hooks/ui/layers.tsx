@@ -2,15 +2,17 @@
 // a Client that draws nothing), and each column and row of the board one under it, for its margins: a click on a
 // list selects it, anywhere else lets it go (input.ts). Buttons and the gate's box are drawn where they belong, in
 // their line; a block on the board lifts them over its hit layer, to the room the line keeps for them, so they take
-// their own clicks. A list's card and the Dev tools' are the exceptions: a list's title line, with its dropdown's face
-// and its ▲ ▼, lies over no hit layer, and the Dev tools hold cards with layers of their own (EdgeCard). An open
+// their own clicks. A list's card, the Dev tools' and the RUNNERS card are the exceptions: a list's title line, with
+// its dropdown's face and its ▲ ▼, lies over no hit layer, as do the RUNNERS card's Pause and Stop and its SETTINGS
+// card's dropdowns; the Dev tools and the RUNNERS card hold cards with layers of their own (EdgeCard). An open
 // dropdown's list is drawn by the pane, over all of it (components/Pane.tsx). A card that folds draws its title line
 // alone while folded (folds.ts): its `head`, apart from what it holds.
 import type { RenderChildren, RenderElement } from 'claude-code'
 import { asNode, inFlow, natural, placeAll, type Node } from '../layout.ts'
-import { Card, shut, type CardProps } from './Card.tsx'
+import { buttonsWidth } from '../text.ts'
+import { Card, Eyebrow, shut, type CardProps } from './Card.tsx'
 import { drawing } from './context.ts'
-import { Line, type LineProps } from './Line.tsx'
+import { Line, type LineProps, type Press } from './Line.tsx'
 import { Words } from './Words.tsx'
 
 export const LAYER = 'hl-'           // a hit layer's Box key starts so (scrolled.ts finds them by it)
@@ -69,6 +71,22 @@ export function EdgeCard({ head, children, ...card }: CardProps & { head: Render
     <Box key={'w-' + card.key} flexDirection="column" width={card.width}>
       <HitLayer key={card.key + '-edge'} />
       <Card {...card}>{head}{shut(card.key) ? null : children}</Card>
+    </Box>
+  )
+}
+
+// An EdgeCard's title line, `width` wide: the card's name, a hit layer over it ("<card>-title": a click folds the
+// card), its buttons at the right end, where they take their own clicks
+export function EdgeHead({ card, title, width, buttons = [] }: { card: string; title: string; width: number; buttons?: Press[] }) {
+  const { Box, Button } = drawing().el
+  const room = width - buttonsWidth(buttons.map((b) => b.label))
+  return (
+    <Box key={card + '-head'} flexDirection="row" columnGap={1}>
+      <Box key={card + '-words'} flexDirection="column" width={room}>
+        <Eyebrow key={card + '-h'} width={room} title={title} fold={card} />
+        <HitLayer key={card + '-title'} />
+      </Box>
+      {buttons.map((b) => <Button key={b.key} label={b.label} onPress={b.onPress} />)}
     </Box>
   )
 }

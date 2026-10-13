@@ -67,6 +67,8 @@ test('the chart draws the red upright where the week runs out and the dotted lin
   expect([count(src, P.error), count(src, P.tick)].every((n) => n > 50)).toBe(true)
   const calm = weekPixels({ ...TODAY, points: [[24.69, 20]] }, { ...U, gate_on: false }, P, 96, CHART_ROWS)
   expect([count(calm, P.error), count(calm, P.tick)]).toEqual([0, 0])
+  expect(count(src, P.success)).toBeGreaterThan(50)                                 // the resume line, 5 under the pause line
+  expect(count(weekPixels(TODAY, { ...U, gate_gap: 0 }, P, 96, CHART_ROWS), P.success)).toBe(0)   // none without a gap
 })
 
 test('the card: the times above the chart, a line for each mark with a blank line before it, "no pause from" last', () => {
@@ -78,5 +80,6 @@ test('the card: the times above the chart, a line for each mark with a blank lin
     '', 'no pause from Sun 19:59'])
   expect(runs(must(b, 'u-out'))[0]).toEqual(['┇ ', 'error'])
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
-  expect(plain.slice(-2)).toEqual([expect.stringMatching(/^┇ pause 65 %/), 'no pause from Sun 19:59'])
+  expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ pause 65 %/), '', expect.stringMatching(/^┇ resume 60 % · /), '',
+    'no pause from Sun 19:59'])
 })

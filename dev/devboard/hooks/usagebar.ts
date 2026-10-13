@@ -1,6 +1,6 @@
 // The week as a bar: used, the track, the calendar tick and the gate's dashed tick (builds pause past the calendar
 // plus the points; at 0 points the calendar tick is the mark). Pure, no $.
-import { aheadOf, gateOf } from './gate.ts'
+import { aheadOf, gateOf, lineOf } from './gate.ts'
 import { mix, type Cell, type Palette } from './palette.ts'
 import type { Usage } from './model.ts'
 import type { TextSeg } from './text.ts'
@@ -8,10 +8,11 @@ import type { TextSeg } from './text.ts'
 type Role = 'used' | 'tip' | 'gatemark' | 'calendar' | 'track'
 type UsageCell = { role: Role; i?: number; full?: number }
 
-// The week's tone: red once ahead by more than the gate's points (builds wait), amber when ahead, else green
+// The week's tone: red once ahead by more than the gate's points, the resume line's while a wait holds (builds wait),
+// amber when ahead, else green
 export const weekTone = (u: Usage) => {
   const ahead = aheadOf(u)
-  return ahead > u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
+  return ahead > lineOf(u) ? 'error' : ahead > 0 ? 'warning' : 'success'
 }
 
 // The cell `i` where a fill of `used` cells ends in a half cell: a quarter of it or more is used

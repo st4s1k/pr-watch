@@ -163,7 +163,9 @@ Layout:
   `state/.progress-series`; `specs/board-ghostty.md`), each day from midnight, a red line where the week runs
   out if builds use all the gate allows and a dotted line from now across to the calendar and up where it catches up,
   each time on top of its line, the later one a row up when they would touch, each line named under the gate before
-  "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), its "Week ▾" a dropdown (kept across reloads) whose Day draws
+  "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), and the resume line in green, a gap (5 by
+  default, its own ▲▼ on the card) under the pause line: after a wait builds go on only under it
+  (`state/gate-held.json`, usage.py --gate), its "Week ▾" a dropdown (kept across reloads) whose Day draws
   today hour by hour, from the reset's hour, with the last 3 h's pace dotted up to the pause line and under it when
   builds pause at that pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
   gate on a bar on now's dot at true size: what the running builds still need, then the next build's cost on top,

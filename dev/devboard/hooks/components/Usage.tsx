@@ -9,12 +9,13 @@
 // bar is a chart with the days under it (WeekChart.tsx), and the week's name a dropdown: "Week ▾" picks the week or
 // the day that holds now (DayChart.tsx; the maintainer, 2026-10-12). Under the gate, while the week's chart is drawn,
 // a line for each mark it draws (weekmarks.ts), a blank line before each, then "no pause from …" last (the maintainer,
-// 2026-10-14: "move it to the bottom", "and space between legend items")
+// 2026-10-14: "move it to the bottom", "and space between legend items"). With the gate on, under its line the resume
+// line's: "┇ resume 60 % · 35 % ▲▼" in green, its own box (gate.ts: after a wait, builds go on only under it)
 import type { Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
-import { aheadOf, behindOf, gateOf, gateParts } from '../gate.ts'
-import { WIDTH } from '../gatebox.tsx'
+import { aheadOf, behindOf, gateOf, gateParts, resumeOf } from '../gate.ts'
+import { BARE_WIDTH, WIDTH } from '../gatebox.tsx'
 import { fitParts, pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -32,6 +33,13 @@ const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 function gateBox(u: Week): Seg {
   const { Client } = drawing().el
   return { element: <Client key="gate-box" module="../gatebox.tsx" props={{ points: u.gate_points, on: u.gate_on !== false }} width={WIDTH} />, columns: WIDTH }
+}
+
+// The resume line's points, a Client of its own: the number and its arrows, up to the pause points
+function resumeBox(u: Week): Seg {
+  const { Client } = drawing().el
+  return { element: <Client key="resume-box" module="../gatebox.tsx" props={{ points: resumeOf(u), on: true, bare: true, max: u.gate_points }}
+    width={BARE_WIDTH} />, columns: BARE_WIDTH }
 }
 
 // What the gate does: "on pace · no pause from Sun 20:00", or "2 % ahead · on pace again about Thu 14:20 · no pause
@@ -91,6 +99,14 @@ function gateSegs(u: Week, w: number): Seg[] {
   return [mark, grey(lead), gateBox(u)]
 }
 
+// "┇ resume 60 % · 35 % ▲▼": where builds go on after a wait, then its box; with the gate on. The words give, the box
+// stays
+function resumeSegs(u: Week, w: number): Seg[] {
+  if (!gateOf(u).on) return []
+  const at = u.calendar != null ? 'resume ' + (u.calendar + resumeOf(u)) + ' % · ' : 'resume '
+  return [{ t: '┇ ', c: 'success' }, grey([at, 'resume ', ''].find((t) => 2 + textWidth(t) + BARE_WIDTH <= w) ?? ''), resumeBox(u)]
+}
+
 // While builds wait, when the week is on pace again: "on pace again about Thu 14:20"
 const backParts = (u: Week): Seg[][] => (gateOf(u).waits && u.gate_back ? [[grey('on pace again about ' + u.gate_back)]] : [])
 
@@ -127,6 +143,7 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
   const shown = shownChart(u, chart)
   const marks = shown === 'week' && u.series ? marksOf(u.series, u) : []
   const free = freeParts(u, iw)
+  const resume = resumeSegs(u, iw)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
   return (
     <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
@@ -141,8 +158,9 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
       <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
       {line('u-back', backParts(u))}
+      {resume.length ? [<Gap key="u-gap-resume" />, <Line key="u-resume" width={iw} segs={resume} />] : []}
       {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m))])}
-      {marks.length && free.length ? [<Gap key="u-gap-free" />] : []}
+      {(marks.length || resume.length) && free.length ? [<Gap key="u-gap-free" />] : []}
       {line('u-free', free)}
     </BoardCard>
   )

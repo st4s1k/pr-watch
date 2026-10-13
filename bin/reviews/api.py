@@ -38,7 +38,7 @@ workflow_tables = workflows.workflow_tables
 pass_progress, pass_reviewed = passcard.progress, passcard.reviewed
 # a PR's mark: what is news since it, what a pass's end records
 others_since, keep_silent, since_line = passmark.others_since, passmark.keep_silent, passmark.since_line
-no_mark_refused, carried_findings = passmark.no_mark_refused, passmark.carried
+no_mark_refused, carried_findings, found_marks = passmark.no_mark_refused, passmark.carried, passmark.found
 # a session's tool calls: the why its descriptions give, the hook that refuses one without, a call that changes
 why_refusal, call_changes, hook_settings = calls.why_refusal, calls.changes, calls.hook_settings
 OWN_STEPS, EDITS, WHY_REFUSED = calls.OWN_STEPS, calls.EDITS, calls.WHY_REFUSED

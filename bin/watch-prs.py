@@ -349,12 +349,13 @@ def waiting(config):
     return lines
 
 
-def mark(config, repo, number, head, ready=False, held=None, clean=False, verdict=None):
+def mark(config, repo, number, head, ready=False, held=None, clean=False, verdict=None, dropped=None):
     """ready: the pass found nothing outstanding and left the approval to the person (Approve by itself off): the
     dashboard offers Approve while the PR's head is still this one. held: nothing outstanding, but the approval
     waits for the branch's update (why): the next pass compares the PR's own patches (start-pass). clean: nothing
-    outstanding: after a rebase by the author the next pass compares them too. verdict: end-pass's; "none" at the
-    earlier mark's head keeps what that pass found (passes.carried_findings)."""
+    outstanding: after a rebase by the author the next pass compares them too. dropped: findings stand, and its lock
+    took our approval at this head out of the count: Approve again. verdict: end-pass's; "none" at the earlier mark's
+    head keeps what that pass found (passes.carried_findings)."""
     path = prwatch.review_state_file(config, repo)
     try:                                              # read before the time is taken: a thread resolved in
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
@@ -367,12 +368,7 @@ def mark(config, repo, number, head, ready=False, held=None, clean=False, verdic
                                   at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         if threads is not None:
             state[str(number)]["threads"] = threads
-        if ready:
-            state[str(number)]["ready"] = True
-        if held:
-            state[str(number)]["held"] = held
-        if clean or ready or held:
-            state[str(number)]["clean"] = True
+        state[str(number)].update(passes.found_marks(ready, held, clean, dropped))
         save(path, state)
     print(f"marked {repo['name']} PR {number} at {head[:7]}")
 
@@ -835,7 +831,8 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     Errors panel (report_end). Returns the exit code.
     No new approval (nor "ready for approval") while the branch must be updated first (update_first: conflicts, the
     pass's own too, or Stale main red): the triage note says it waits for the update, never a change request. Ours
-    from before the pass, which its lock took out of the count, goes back (bin/passapproval.py)."""
+    from before the pass, which its lock took out of the count, goes back (bin/passapproval.py); while its findings
+    stand it stays gone, and the mark says so: the card offers Approve again."""
     what = f"{repo['name']} PR {number}"
     folder = prwatch.claims_dir(config)
     with locked(folder):
@@ -857,7 +854,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
               "found nothing new; --no-mark is for an early stop only. Nothing done: run it again without --no-mark")
         return VERDICT_REFUSED
     problems, ready, left, pr = [], False, None, {}      # left: the lock still on the PR, its id if read
-    hold = None                                          # nothing outstanding, the approval waits for the update
+    hold = gone = None                                   # hold: the approval waits for the update; gone: ours stays so
     clean = verdict == "approve"                         # nothing outstanding (mark: a rebase after it is a short pass)
     lock_hint, taken = LOCK_LEFT_HINT.format(me=repo["me"]), None
 
@@ -948,8 +945,9 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             except Exception as failure:                  # the card waits under Ready for your approval
                 ready = pr["headRefOid"] == head
                 failed(f"not approved: {prwatch.one_line(failure)}", "verdict", APPROVE_HINT if ready else VERDICT_HINT)
-        elif verdict == "request":
-            print("verdict: the findings stand, no approval")
+        elif verdict == "request":                        # ours the lock dropped stays gone: the card offers it again
+            gone, said = passapproval.stays_dropped(repo, number, pr, head, taken)
+            print("verdict: the findings stand, no approval" + (f"\n{said}" if said else ""))
         elif verdict == "comment":
             try:
                 level = prwatch.pr_settings(config, repo, (pr.get("author") or {}).get("login"))["pass_level"]
@@ -982,7 +980,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
         if do_mark:
             try:
-                mark(config, repo, number, head, ready=ready, held=hold, clean=clean, verdict=verdict)
+                mark(config, repo, number, head, ready=ready, held=hold, clean=clean, verdict=verdict, dropped=gone)
             except Exception as failure:
                 failed(f"not marked: {prwatch.one_line(failure)}", "mark", MARK_HINT)
     finally:                                              # a claim left behind blocks the PR for 2 h

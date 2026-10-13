@@ -555,6 +555,20 @@ class PassCommands(unittest.TestCase):
         self.assertIn("verdict: the findings stand, no approval", ended.stdout)
         self.assertNotIn("put back", ended.stdout)
         self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"])
+        self.assertIn("your approval at 2150000 stays dropped: the findings stand; the card offers Approve again",
+                      ended.stdout)
+        mark = json.loads(self.box.state_file("review/api.json"))["215"]
+        self.assertEqual((mark["head"], mark.get("dropped"), mark.get("ready")), (HEAD, HEAD, None),
+                         "the mark says so: the card offers Approve again at that head")
+
+    def test_a_change_request_after_an_approval_of_an_older_commit_offers_none_again(self):
+        """That approval did not cover this code: nothing to offer again."""
+        self.approved_earlier("1" * 40)
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertNotIn("stays dropped", ended.stdout)
+        self.assertNotIn("dropped", json.loads(self.box.state_file("review/api.json"))["215"])
 
     def test_a_merged_pr_gets_no_note_and_a_failure_still_releases(self):
         _, kept = self.start()
@@ -832,12 +846,18 @@ class PassCommands(unittest.TestCase):
         self.assertEqual((len(self.dismissals()), self.approvals()), (1, []))
 
     def test_the_one_more_try_puts_back_no_approval_when_the_findings_stood(self):
-        """--verdict request: the findings stand, so the approval stays gone, as at end-pass."""
+        """--verdict request: the findings stand, so the approval stays gone, as at end-pass, and the card offers
+        Approve again: the mark end-pass wrote says so once the lock is off."""
         self.approved_earlier()
         self.lock_left_on("request")
         self.assertFalse(self.locks_left()["api#215"]["back"])
+        self.assertNotIn("dropped", json.loads(self.box.state_file("review/api.json"))["215"], "the lock still counts")
         self.check()
         self.assertEqual((len(self.dismissals()), self.approvals()), (1, []))
+        self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"].get("dropped"), HEAD)
+        self.assertIn("api PR 215: the lock end-pass left was taken off at a later check; your approval at 2150000 "
+                      "stays dropped: the findings stand; the card offers Approve again",
+                      self.box.state_file("actions.log"))
 
     def test_the_one_more_try_puts_back_nothing_with_no_approval_before(self):
         self.lock_left_on("none")
@@ -1044,6 +1064,8 @@ class ReviewLevels(unittest.TestCase):
         [approval] = [m for m in self.posted() if m["fields"].get("event") == "APPROVE"]
         self.assertEqual((approval["path"], approval["fields"]["commit_id"]),
                          ("repos/acme/api/pulls/215/reviews", HEAD), "at the head the pass read")
+        self.assertNotIn("dropped", json.loads(self.box.state_file("review/api.json"))["215"],
+                         "nothing outstanding: put back, so the card offers no Approve again")
         again = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
         self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
         self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1,

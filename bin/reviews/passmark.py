@@ -11,7 +11,8 @@ every check: a review sent never gains inline comments later.
 A pass that ran to its end records its mark (`end-pass`), also when it found nothing new: the mark's time moves, so
 what that pass read is no longer news. --no-mark is for an early stop (a gate, an error) only: end-pass refuses it
 after a finished pass's steps (no_mark_refused()). A mark with no verdict at the head the earlier mark holds keeps
-that mark's findings (carried()): the pass found nothing new.
+that mark's findings (carried()): the pass found nothing new. One with findings that stand again keeps only that
+your approval there was dropped ("dropped": the card offers Approve again).
 
 Each read of GitHub here goes through the `gh` its caller gives (watch-prs.py: prwatch.gh): gh(host, *args)."""
 from __future__ import annotations
@@ -22,7 +23,8 @@ from typing import Any, Callable, Dict, List, Mapping, MutableMapping, Optional,
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import steps  # noqa: E402
 
-FINDINGS = ("ready", "held", "clean")                  # what a mark says its pass found (watch-prs.py mark)
+FINDINGS = ("ready", "held", "clean", "dropped")       # what a mark says its pass found (watch-prs.py mark)
+KEPT = {"none": FINDINGS, "request": ("dropped",)}     # what a mark at the earlier one's head keeps, by verdict
 Noted = MutableMapping[str, Tuple[str, List[Any]]]     # {PR number: (the mark's time, [silent review ids])}
 
 
@@ -103,11 +105,23 @@ def no_mark_refused(verdict: Optional[str], note: Optional[str], status: Optiona
     return None
 
 
+def found(ready: bool = False, held: Optional[str] = None, clean: bool = False,
+          dropped: Optional[str] = None) -> Dict[str, Any]:
+    """What a pass's end records it found (FINDINGS), the false ones left out: "ready", nothing outstanding and the
+    approval left to you; "held", the same, but the approval waits for the branch's update (why); "clean", nothing
+    outstanding (also when ready or held); "dropped", the head of your approval its lock took out of the count while
+    its findings stand (the card says so and offers Approve again: dashboard/approvepress.py)."""
+    marks = {"ready": bool(ready), "held": held, "clean": bool(clean or ready or held), "dropped": dropped}
+    return {key: value for key, value in marks.items() if value}
+
+
 def carried(earlier: Optional[Mapping[str, Any]], head: str, verdict: Optional[str]) -> Dict[str, Any]:
     """What a new mark at `head` keeps of the earlier one: with no verdict at that same head the pass found nothing
-    new, so what the earlier pass found stands (ready for approval, held for the update, clean); else nothing.
-    verdict None: a mark by hand, which keeps nothing."""
+    new, so what the earlier pass found stands (ready for approval, held for the update, clean, your approval
+    dropped). With findings that stand again (request), your approval the earlier pass dropped stays gone: this
+    pass's lock found the earlier one's before it, not your approval. Else nothing. verdict None: a mark by hand,
+    which keeps nothing."""
     earlier = earlier or {}
-    if verdict != "none" or earlier.get("head") != head:
+    if earlier.get("head") != head:
         return {}
-    return {key: earlier[key] for key in FINDINGS if earlier.get(key)}
+    return {key: earlier[key] for key in KEPT.get(verdict, ()) if earlier.get(key)}

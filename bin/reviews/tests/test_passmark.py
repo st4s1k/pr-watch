@@ -121,6 +121,27 @@ class Carried(unittest.TestCase):
                 self.assertEqual(passmark.carried(self.EARLIER, head, verdict), {})
         self.assertEqual(passmark.carried(None, "abc", "none"), {})
 
+    def test_your_dropped_approval_stays_with_no_verdict_and_with_findings_that_stand_again(self):
+        """A second pass at the head finds the first one's lock before its own, not your approval: the mark keeps
+        that it is gone, so the card still offers Approve again."""
+        earlier = {"head": "abc", "at": "2026-10-05T14:12:00Z", "dropped": "abc"}
+        for verdict in ("none", "request"):
+            with self.subTest(verdict=verdict):
+                self.assertEqual(passmark.carried(earlier, "abc", verdict), {"dropped": "abc"})
+        for head, verdict in (("abc", "comment"), ("abc", "approve"), ("def", "request"), ("abc", None)):
+            with self.subTest(head=head, verdict=verdict):
+                self.assertEqual(passmark.carried(earlier, head, verdict), {}, "nothing stands, or a new head")
+
+
+class Found(unittest.TestCase):
+
+    def test_what_a_pass_found_the_false_ones_left_out(self):
+        self.assertEqual(passmark.found(), {})
+        self.assertEqual(passmark.found(ready=True), {"ready": True, "clean": True})
+        self.assertEqual(passmark.found(held="conflicts with main"), {"held": "conflicts with main", "clean": True})
+        self.assertEqual(passmark.found(clean=True), {"clean": True})
+        self.assertEqual(passmark.found(dropped="abc"), {"dropped": "abc"}, "findings stand: not clean")
+
 
 if __name__ == "__main__":
     unittest.main()

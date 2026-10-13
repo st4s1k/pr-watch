@@ -5091,7 +5091,8 @@ class Pages(unittest.TestCase):
     MAIN_STOPS = ["The title.", "The status.", "Check now.", "How often it checks.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
                   "My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
-                  "Author's turn.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.", "Main's CI.", "Recent."]
+                  "Author's turn.", "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
+                  "Main's CI.", "Recent."]
     BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Author's turn", "Quiet", "Not reviewed"]
 
     def walk_main(self, page):
@@ -5122,8 +5123,8 @@ class Pages(unittest.TestCase):
         self.assertEqual([s["band"] for s in stops if s["band"]], self.BANDS, "a stop per band, in the bands' order")
         self.assertEqual([s["title"] for s in stops if s["band"]], ["Your turn.", "Ready for your approval.", "Reviewing now.",
                                                                     "Author's turn.", "Quiet.", "Not reviewed."])
-        self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "Merged today."],
-                         "real bands: no example but My tickets' flow's, above them, and the merged list's")
+        self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "Approve again.", "Merged today."],
+                         "real bands: no example but My tickets' flow's, above them, Approve again's (no card has it) and the merged list's")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"]):
                 self.assertTrue(self.reads_after(before, now), (before, now))
@@ -5507,6 +5508,7 @@ class Pages(unittest.TestCase):
                     "Ready for your approval.": "An example: nothing waits for your approval.",
                     "Reviewing now.": "An example: no review runs right now.",
                     "Author's turn.": "An example: no PR waits for its author.",
+                    "Approve again.": "An example: no review dropped your approval.",
                     "Quiet.": "An example: no PR is quiet right now.",
                     "Not reviewed.": "An example: no rule leaves a PR out.",
                     "The review queue.": "An example: nothing is queued right now.",
@@ -5553,7 +5555,7 @@ class Pages(unittest.TestCase):
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         self.assertEqual(seen, ["My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
-                                "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
+                                "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
                                 "One event.", "One action.", "Live sessions.", "One session.", "One error."])
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '),"

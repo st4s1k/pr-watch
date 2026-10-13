@@ -119,9 +119,8 @@ keeps it up while someone looks at it.
                            Stale-main guard) is dropped.
     GET  /api/config/undo, POST /api/config/rollback   Undo last save: what it changes back, then config.json.bak
                            put back as listed (and the LaunchAgent reloaded if needed): dashboard/configundo.py
-    POST /api/approve      {"repo", "pr", "head"}: Approve on a Ready for your approval card: your approval at that
-                           head, only while it is the head the last pass found nothing outstanding in (the mark's
-                           "ready"), the PR is open and a Full review. DRY_RUN=1: says what it would post.
+    POST /api/approve      {"repo", "pr", "head"}: Approve, and Approve again, on a card: your approval at the
+                           head its last pass offered it at, the PR open and a Full review: dashboard/approvepress.py
     GET  /api/refs         the reference repos (config reference_repos), as the last fetch left them: per repo the
                            default branch, the commit read, when it was fetched, the last failure (bin/refs.py
                            status: <state_dir>/refs.json, no git, no network)
@@ -274,6 +273,7 @@ import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
+import reviewmarks  # noqa: E402
 import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import settings.api as settings_api  # noqa: E402
@@ -294,6 +294,7 @@ import newcode  # noqa: E402
 import pagestart  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import fontfiles, refs  # noqa: E402,E401,F401   (fontfiles: its routes, on import)
+import approvepress  # noqa: E402
 import reviewpress  # noqa: E402
 from core import runlocks  # noqa: E402
 import configundo  # noqa: E402
@@ -380,10 +381,6 @@ VENDOR = {"xterm.js": "text/javascript; charset=utf-8", "addon-fit.js": "text/ja
           "xterm.css": "text/css; charset=utf-8"}      # dashboard/vendor/: the terminal's xterm.js (MIT), read by the page
 COOKIE = "pr-watch-token"                              # the token on the phone, where the page drops it from the URL
 check_running = threading.Lock()
-
-
-def gh(host, *args):
-    return prwatch.gh(host, *args, timeout=60)
 
 
 def report(source, severity, message, detail=None, fix_hint=None, link=None, repo=None):
@@ -702,27 +699,28 @@ def event_lines(count=4000):
 
 
 def marks_of(name, whole=False):
-    """{PR number (str): when the last review pass on it was marked}, from <state_dir>/review/<name>.json. whole:
-    {PR number: the mark} ({"head", "at", "ready", ...})."""
-    try:
-        with open(os.path.join(WATCH_DIR, "review", f"{name}.json")) as saved:
-            return {number: entry if whole else entry.get("at") for number, entry in json.load(saved).items()
-                    if isinstance(entry, dict)}
-    except (OSError, ValueError, AttributeError):
-        return {}
+    """{PR number (str): when the last review pass on it was marked} (bin/reviewmarks.py). whole: {PR number: the
+    mark} ({"head", "at", "ready", ...})."""
+    marks = reviewmarks.read(WATCH_DIR, name)
+    return marks if whole else {number: mark.get("at") for number, mark in marks.items()}
 
 
 def with_level(config, entry, pr, mark):
     """The card with its review settings (prwatch.pr_settings: the rules on its repo and author): "level", "levelWhy"
-    ("api · Other team"), "autoApprove"; "readyAt" while its last pass left the approval to you at this head; and
-    approved once you approved this head here (Approve), before the next check reads it on GitHub."""
+    ("api · Other team"), "autoApprove"; "readyAt" while its last pass left the approval to you at this head;
+    "approvalDropped", this head of a Full review, while that pass's findings stand and its lock took your approval
+    here out of the count (Approve again), until GitHub counts one of yours again; and approved once you approved this head
+    here (Approve), before the next check reads it on GitHub."""
     if not entry:
         return pr
     settings = prwatch.pr_settings(config, entry, pr.get("author"))
     at_head = lambda key: str((mark or {}).get(key) or "")[:7] == pr.get("head")   # noqa: E731
     ready = (mark or {}).get("ready") and at_head("head")
+    dropped = settings["pass_level"] == "full" and at_head("dropped") and not at_head("approved") \
+        and pr.get("myApproval") != pr.get("head")      # a Full review: Approve's press refuses the others
     return dict(pr, level=settings["pass_level"], levelWhy=settings["why"]["review_level"],   # level: what a pass runs at
                 autoApprove=settings["auto_approve"], readyAt=(mark or {}).get("at") if ready else None,
+                approvalDropped=pr.get("head") if dropped else None,
                 **({"reviewDecision": "APPROVED"} if at_head("approved") else {}))
 
 
@@ -953,67 +951,10 @@ def look_for_update():
 
 # ---------- actions on GitHub ----------
 
-def log_action(line):
-    prwatch.log_action(WATCH_DIR, line)
-
-
 def log_setting(line):
     """One line in settings.log: a change of this install (a team preset, an import, the watcher moved here) for
     the Activity panel. Not actions.log: a review session's Monitor wakes on each of its lines."""
     prwatch.log_action(WATCH_DIR, line, prwatch.SETTINGS_LOG)
-
-
-def approve(name, number, head):
-    """Approve on a Ready for your approval card: your approval at the head its last pass reviewed and found nothing
-    outstanding in, posted as you. Only while the PR is open, its head is still that one, and a Full review (never
-    Comments only or Not reviewed); the mark's "ready" goes once it is posted. Returns (ok, message)."""
-    config = settings_now()
-    entry = next((c for c in config["repos"] if c["name"] == name), None)
-    if entry is None or not isinstance(number, int) or not isinstance(head, str) or len(head) < 7:
-        return False, "unknown repo or PR"
-    what = f"{name} #{number}"
-    mark = marks_of(name, whole=True).get(str(number)) or {}
-    if not mark.get("ready") or not str(mark.get("head") or "").startswith(head):
-        return False, f"{what}: its last pass did not leave it ready for approval at {head[:7]}: nothing posted"
-    problem = prwatch.login_problem(entry["host"], entry["me"], "posted")
-    if problem:                                           # another account would approve under its own name
-        return False, f"{what}: {problem}"
-    pr = gh(entry["host"], "pr", "view", str(number), "-R", entry["repo"], "--json", "state,headRefOid,author")
-    if pr["state"] != "OPEN":
-        return False, f"{what} is {pr['state'].lower()}: nothing posted"
-    if pr["headRefOid"] != mark["head"]:
-        return False, (f"{what}: a new push ({pr['headRefOid'][:7]}) since the review at {mark['head'][:7]}: "
-                       "not approved; it gets its own review")
-    level = prwatch.pr_settings(config, entry, (pr.get("author") or {}).get("login"))["pass_level"]
-    if level != "full":
-        return False, f"{what} is {prwatch.LEVEL_NAMES[level]}: no approval from pr-watch"
-    if (name, number) in prwatch.live_claims(config):
-        return False, f"{what}: a review is running on it: not approved"
-    reviews = gh(entry["host"], "api", f"repos/{entry['repo']}/pulls/{number}/reviews?per_page=100") or []
-    # (a hold the old Stale-main guard left says nothing about the code: an approval may lift it)
-    mine = [review for review in reviews if (review.get("user") or {}).get("login") == entry["me"]
-            and review.get("state") in ("APPROVED", "CHANGES_REQUESTED") and not prwatch.is_guard_ask(review)]
-    if mine and mine[-1]["state"] == "CHANGES_REQUESTED":   # GitHub counts your latest: an approval would lift it
-        kind = "a reviewing lock" if prwatch.is_lock(mine[-1]) else "your change request"
-        return False, f"{what}: {kind} stands on it; an approval would lift it: not approved"
-    if DRY_RUN:
-        return True, f"{what}: would approve at {mark['head'][:7]} (dry run)"
-    gh(entry["host"], "api", f"repos/{entry['repo']}/pulls/{number}/reviews", "-f", "event=APPROVE",
-       "-f", f"commit_id={mark['head']}", "-f", f"body=Approved: reviewed at {mark['head'][:7]}.")
-    path = os.path.join(WATCH_DIR, "review", f"{name}.json")
-    with open(path + ".lock", "w") as held:              # watch-prs.py marks under the same lock
-        fcntl.flock(held, fcntl.LOCK_EX)
-        try:
-            with open(path) as saved:
-                marks = json.load(saved)
-            if (marks.get(str(number)) or {}).get("head") == mark["head"]:
-                marks[str(number)].pop("ready", None)
-                marks[str(number)]["approved"] = mark["head"]   # the card says so before the next check reads it
-                prwatch.write_json(path, marks)
-        except (OSError, ValueError, AttributeError):
-            pass
-    log_action(f"{name} PR {number}: approved from the dashboard at {mark['head'][:7]}")
-    return True, f"{what} approved at {mark['head'][:7]}"
 
 
 def after_shutdown(request):
@@ -2753,7 +2694,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/approve":
             try:
-                ok, message = approve(request.get("repo"), request.get("pr"), request.get("head"))
+                ok, message = approvepress.approve(settings_now(), WATCH_DIR, request.get("repo"), request.get("pr"),
+                                                   request.get("head"))
             except Exception as failure:
                 ok, message = False, f"not approved: {str(failure)[:200]}"
                 report("dashboard", "error", f"Approve failed: {failure}", traceback.format_exc())

@@ -323,7 +323,8 @@ class Docs(unittest.TestCase):
         code += read("dashboard/ui/sessionline/sessionline.js")   # Stop, Open terminal, Reopen terminal, Export, End session
         buttons = set(re.findall(r">([A-Z][\w ]*)</button>", code))
         buttons |= set(re.findall(r'reviewNowHtml\(pr, asked, "([^"]+)"\)', code))
-        self.assertLessEqual({"Review now", "Go first", "Queued", "Approve", "Skip", "Open terminal", "Reopen terminal", "Export",
+        buttons |= set(re.findall(r'button\(pr, locks, "([^"]+)"', code))   # Approve, Approve again
+        self.assertLessEqual({"Review now", "Go first", "Queued", "Approve", "Approve again", "Skip", "Open terminal", "Reopen terminal", "Export",
                               "Stop", "End session"}, buttons)
         buttons.add("⋯")
         pills = {label.strip() for _, label in re.findall(r'pill\("(\w*)", "([^"]+)"', function(page, "cardOf"))}

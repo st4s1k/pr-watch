@@ -154,6 +154,9 @@ under the switches.
   **Stop** ends it.
 - **Approve**, on a card in Ready for your approval: posts your approval, only at the head its review checked. A new
   push takes it away.
+- **Approve again**, on a card whose review left findings that stand and dropped your approval of that commit. An
+  amber line says so: "Your approval of 2150000 was dropped by this review: its findings stand". It posts your
+  approval at that commit, only when you press it. A new push takes it away, and so does an approval of yours there.
 - **Next ›**, on the first card of Ready for your approval (or of Your turn), and on a card a notification opened:
   takes you through the PRs that wait for you, one at a time. The order is Ready for your approval, then Your turn,
   each oldest first, counted when you start. The card you are on is lit and says where you are: **2 of 5 · then Your

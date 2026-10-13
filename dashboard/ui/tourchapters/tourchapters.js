@@ -133,6 +133,12 @@ const TOUR = (() => {
         "no review runs right now.", reviewing),
       band("author", ".author", "Author's turn.", "PRs waiting for their author. A long band shows one line each; click to open.",
         "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
+      // a card whose review's findings stand dropped your approval at its head (ui/approve/): mostly in Author's turn
+      {at: ["#prs .card > .bgline.gone", "#prs .card > .cardbar .approve.again"], title: "Approve again.",
+        text: "A review with open findings dropped your approval. Approve again posts it back.",
+        example: {say: "no review dropped your approval.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
+          draw: () => bandFold.sample("author", cardOf(Object.assign(tourPr(), {turn: "author", ci: {state: "green"},
+            reason: "Author's turn: your comment is open", approvalDropped: "abc1234"})))}},
       band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs and drafts. Nothing to do here, so it starts folded.",
         "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
       band("skipped", ".skipped", "Not reviewed.", "A rule in ⚙ Settings leaves these PRs out of reviews.",

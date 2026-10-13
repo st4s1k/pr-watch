@@ -66,6 +66,10 @@ class Acts(Protocol):
         """True while the session Start in my session opened (mysession.kept()'s record) still runs."""
         ...
 
+    def prompted(self, record: dict) -> bool:
+        """True while Claude Code's list shows the record's session waiting on a prompt in its window (own.lines())."""
+        ...
+
 
 def no(text: str) -> dict:
     return {"ok": False, "message": text}

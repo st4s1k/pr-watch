@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's session on a ticket runs in Claude Code's auto mode
+- **Changed** PR Watch's session on a ticket no longer stops to ask at each step. It runs in Claude Code's auto mode,
+  with `pr-implement`, `pr-fix`, `check-reference`, `writing-std` and PR Watch's own command allowed.
+- **Changed** PR Watch's guard stays on top: no merge, a push only to its own branch, and no Jira write. Auto-fix and
+  the reviews keep their fixed lists.
+- **Added** When a step still needs your yes, the ticket's row says "Approve in its session" in amber. Press Open
+  terminal on its card to answer it.
+
 ## v1.169.3 · 2026-10-13
 
 ### A map of where each file goes

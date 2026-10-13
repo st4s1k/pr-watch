@@ -91,6 +91,40 @@ class Words(unittest.TestCase):
         self.assertEqual(list(got), ["ABC-11"], "keyed by the ticket it works on, not its story; one with no key: none")
         self.assertEqual(got["ABC-11"]["text"], "Draft PR #201 · private review")
 
+    def test_a_prompt_in_its_window_asks_you_to_approve_it_there_and_its_card_has_open_terminal(self):
+        """Bug (2026-10-13): PR Watch's session on a ticket runs in auto mode, which still falls back to a prompt
+        after 3 blocks in a row or 20 in all, and starts as Manual where it is off. While Claude Code's list shows it
+        waiting (prompted()), its row says so, amber; asked only of a session that runs."""
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {
+            "ABC-1": dict(STARTED, key="ABC-11", session="s1", tmux="pr-watch+dev-api-ABC-1"),
+            "ABC-2": dict(STARTED, key="ABC-21", session="s2", state="ended")})
+        work.step(state, "ABC-11", "build", NOW)
+        asked = []
+        got = own.lines(state, {}, lambda record: asked.append(record["session"]) or True)
+        shown, card = got["ABC-11"], got["ABC-11"]["card"]
+        self.assertEqual((shown["kind"], shown["tone"], shown["text"], shown["title"]),
+                         ("asks", "you", "Approve in its session", own.PROMPT + "pr-watch+dev-api-ABC-1"))
+        self.assertEqual((card["say"], card["owner"], card["tone"], card["term"]),
+                         ("It waits for your approval in its session.", "Yours to approve.", "you", True),
+                         "its card has Open terminal")
+        self.assertEqual(asked, ["s1"], "not the ended one")
+        self.assertEqual(own.lines(state, {}, lambda record: False)["ABC-11"]["text"], "Building · the change",
+                         "the prompt answered: its step again")
+        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "Building · the change", "none asked: no prompt")
+
+    def test_a_prompt_wins_over_its_step_its_plan_and_its_pr_and_a_message_held_keeps_its_own_words(self):
+        prompted = dict(STARTED, prompt=True, tmux="pr-watch+dev-api-ABC-8")
+        self.assertEqual(said(prompted, "planned")["text"], "Approve in its session", "no Build it while it waits")
+        self.assertEqual(said(prompted, "pr", pr=PR)["text"], "Approve in its session")
+        self.assertEqual(said(prompted, "test")["text"], "Approve in its session")
+        held = own.line(prompted, {"step": "plan", "asked": "Voided only?", "answer": "Both", "answerHeld": "x",
+                                   "plan": PLAN}, None)
+        self.assertEqual(held["text"], "Approve your answer in its session", "Claude Code holds your answer")
+        self.assertEqual(said(dict(prompted, build="t", held="x"), "planned")["text"],
+                         "Approve Build it in its session")
+
     def test_a_ticket_that_left_you_says_why_it_stopped_before_the_push(self):
         got = own.line(STARTED, {"step": "test", "stopped": "reassigned to Ana", "plan": PLAN}, None)
         self.assertEqual((got["kind"], got["tone"], got["text"], got["title"], "button" in got),

@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Start on My tickets: PR Watch's own Claude session on a ticket, one per story, the steps outside the tickets plugin
-(bin/tickets/start.py keeps the start and calls these through ACTS: launch, tell, ended; window() is Open terminal's
-on the ticket's card). ACTS' mine is Start in my session's: your own session, not PR Watch's (bin/ticketmine.py).
+(bin/tickets/start.py keeps the start and calls these through ACTS: launch, tell, ended, prompted; window() is Open
+terminal's on the ticket's card). ACTS' mine is Start in my session's: your own session, not PR Watch's
+(bin/ticketmine.py).
 
 The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
 never your checkout; a Resume takes up the one there), in a window on PR Watch's tmux server
@@ -185,6 +186,12 @@ class Acts:
     def runs(self, record):
         """True while that session's window runs."""
         return ticketmine.runs(record)
+
+    def prompted(self, record):
+        """True while Claude Code's list shows the record's session waiting on a prompt in its window: its auto mode
+        fell back to asking (devhands.ticket_rules())."""
+        import promptwait                                 # here: its import is heavy, and only a session needs it
+        return bool(promptwait.prompted(record.get("session")))
 
 
 ACTS = Acts()

@@ -33,7 +33,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   runs; `close(config, record, why)` ends it, for the story's next subtask or Stop on the card; `mine(config, key,
   repo, name, prompt)` opens your own session on the ticket for Start in my session, in your folder of the repo, and
   gives `{session, name, tmux, where}`; `runs(record)` says whether that session's window still runs, for the row's
-  menu (`bin/ticketmine.py`).
+  menu (`bin/ticketmine.py`); `prompted(record)` says whether Claude Code's list shows the record's session waiting on
+  a prompt in its window (`bin/promptwait.py`), for the row.
 - From the watcher: `bin/ticketstart.py`'s `register(host)` hooks `follow` to `check` with `on` (`bin/ticketfacts.py`)
   and `acts`, so a story's next subtask starts without the tab open, and `facts` (`flow.Facts`, `bin/ticketflow.py`):
   `working(config)`, inside the working hours now; `waits_for(config, pr)`, what your draft PR waits for before Ready
@@ -190,7 +191,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - The session (`bin/ticketstart.py`): a worktree of PR Watch's clone at origin's main,
   `<state_dir>/checkouts/.dev/<repo>-<STORY>`, its window `pr-watch+dev-<repo>-<STORY>`, its name `<STORY> ·
   Implementing`, the skill `pr-implement`, the model of Settings' "Implementing a ticket", and the guard: its worktree
-  and the ticket's folder, a branch with the key, no merge, no Jira write.
+  and the ticket's folder, a branch with the key, no merge, no Jira write. It runs in Claude Code's auto mode, with
+  its skills and PR Watch's command allowed (`bin/devhands.py`'s `ticket_rules()`).
 - **Build it** shows on a plan that is ready (`planned`). It tells the session first; when that went, it moves the
   ticket to In Progress, only from To Do (`move.py`: the transition to In Progress by name, else the first into "in
   progress"). A message that did not reach the session moves nothing and the row says why. One Claude Code holds
@@ -200,7 +202,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   criteria" with Build it, "Building · tests, 3 of 4 criteria", "Draft PR #201 · private review" (a link to its card).
   One that could not start says why, with Start; one whose session ended, with Resume (`sweep()` finds it as the tab
   draws); "You stopped it", with Resume, after Stop. A Resume keeps its repo, and says in the first prompt whether
-  Build it was said.
+  Build it was said. "Approve in its session", amber, while a prompt in its window waits for you: auto mode falls
+  back to asking after 3 blocks in a row or 20 in all. Its card has Open terminal.
 
 ## My tickets' flow
 

@@ -929,7 +929,7 @@ shipped is in `CHANGELOG.md`.
   later, and PR Watch's command only with pr-fix's words. Allow rules in your settings and in the repo's own Claude
   settings still add to the list, as for a review pass. The build and test commands run the repo's own code, which no
   list or guard sees inside. A command it needs and is refused, it reports in Errors. The session on a ticket
-  (pr-implement) still runs as a session you open.
+  (pr-implement) runs in Claude Code's auto mode instead ("A background session's allowed list stays tight").
   Why: the spec the maintainer said yes to (2026-10-09). "Its command list is fixed at start, like a review pass's:
   the repo's build and test commands, git add, commit --amend, push --force-with-lease to that branch only. Nothing
   else pushes."
@@ -1649,6 +1649,15 @@ shipped is in `CHANGELOG.md`.
   A step kept off on purpose is no gap: a refused `git grep` (its `-O` runs a command), or a plain `grep`, `cat`,
   `ls` or `find` (the Grep, Read and Glob tools do the same), is info in Errors, its hint saying nothing is to add
   (`refusals.KEPT_OFF`, 2026-10-09).
+  The one exception: PR Watch's session on a ticket (Start on My tickets) runs in Claude Code's auto mode, whose own
+  check approves each step. Its list adds only the skills pr-implement, pr-fix, check-reference and writing-std, and
+  PR Watch's command (`bin/devhands.py`'s `ticket_rules()`). PR Watch's guard stays on top: no merge, a push only to
+  its own branch, no Jira write. Auto-fix's session and the reviews keep their fixed lists. Auto mode still falls
+  back to a prompt after 3 blocks in a row or 20 in all, and starts as Manual where it is off. While Claude Code's
+  list shows it waiting, the ticket's row says "Approve in its session", amber, and its card has Open terminal.
+  Why: on 2026-10-13, as a session you open (`acceptEdits`), one ticket's sessions stopped on a prompt at nearly
+  every step: its skill, PR Watch's command, the ticket's fetch, a loop. Asked auto mode or a fixed list, the
+  maintainer: "yes, auto mode".
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

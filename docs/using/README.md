@@ -48,7 +48,8 @@ and the session asks. Its row says where it is: *"Planning · writing the plan"*
 **Build it**. Build it tells the session to build, and moves the ticket from To Do to In Progress: PR Watch's one write
 to Jira. The session then opens a draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
-review, **Implementing a ticket**.
+review, **Implementing a ticket**. It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
+step still needs your yes, its row says *"Approve in its session"* in amber: press **Open terminal** on its card.
 
 A story's subtasks go one at a time, in its one session. Start and Resume sit on the story's line, never on a subtask's.
 The first subtask of yours starts, the one that blocks others first, then in Jira's order. The others wait: *"Waits for

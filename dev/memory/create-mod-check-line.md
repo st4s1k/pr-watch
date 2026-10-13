@@ -8,7 +8,7 @@ metadata:
   modified: 2026-10-07T16:28:13.354Z
 ---
 
-~/.claude/skills/create-mod/assets/template/check.sh ends with "ALL CHECKS PASSED". The ticket board (~/Workspace/ticket-board,
+~/.claude/skills/create-mod/assets/template/check.sh ends with "ALL CHECKS PASSED". The ticket board (~/Workspace/pr-watch/plugins/ticketboard,
 v0.25.0, 2026-10-07) keeps that exact line because create-mod expects it.
 
 **Why:** the ticket-board session, 2026-10-07: "If you change the line, change it in create-mod and devboard first, and then I'll follow."

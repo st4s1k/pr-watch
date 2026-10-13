@@ -137,6 +137,7 @@ Nothing waits.
 
 ## Done
 
+- **Every change on main is on the Released card with a notification: a board by its version, the rest Tools.** *(M · feature)* b609e53b: built by hand by the dev session on 2026-10-13 (the maintainer: "ok"); reader/boardreleases.ts, its test first. Board 1.28.0.
 - **A runner session opens live in a Ghostty window: Session on its In flight card, or a click on its name in Sessions, lit under the pointer.** *(M · feature)*
   Built by hand by the dev session on 2026-10-13 (the maintainer: "a [ Session ] button for inflight that opens a
   terminal window that I can watch", "or at least let me click the session in sessions card ... I need visual

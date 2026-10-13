@@ -65,6 +65,8 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     session has claimed the PR since: that session's lock is the one on it). A pass stopped at its limit is put back
     in the queue once, behind the PRs that wait; stopped there a second time, it only notifies: Review now on its card,
     or its next event, starts another. A Stop you pressed, and a session that failed, are not tried again;
+  - a pass Claude Code answers with the plan's limit ends at once, as a stop, and goes back in line with no try
+    counted; nothing starts until the reset it read (bin/planlimit.py);
   - a pass with no claim 3 min after its start may be waiting for an answer (a question Claude Code asks before it
     works in a new folder): its card and a notification say so, once;
   - at the end of a pass (its release, a stop, a failure) and when its window closes, the session's own log (<claude
@@ -168,8 +170,10 @@ import newerreview  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 import passfolder  # noqa: E402
 import passfound  # noqa: E402
+import passstop  # noqa: E402
 from passnotes import tell  # noqa: E402  (what a turn said, told; other modules call it as background.tell)
 import pausepass  # noqa: E402
+import planlimit  # noqa: E402
 import preparing  # noqa: E402
 import prwatch  # noqa: E402
 import queueplace  # noqa: E402
@@ -376,7 +380,7 @@ PUSH_TO = re.compile(r": pushed [0-9a-f]+ -> ([0-9a-f]{7,40})$")   # an event li
 
 
 def queue(config, repo, number, lines, why, retried=False, asked=False, event=None, private=False, pushed=False,
-          head=None, text=None, short_pass=None, text_only=False, full=False):
+          head=None, text=None, short_pass=None, text_only=False, full=False, kept=None):
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
     (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (first; full:
@@ -390,8 +394,9 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
     head the pass of that PR that runs now reads is kept, never shown (shown(): it runs only if that pass records
     nothing). short_pass: a short pass (bin/shortpass.py: {kind: its data}; {kind: True} with why None to take one
     off), an entry of its own next to the PR's review. text_only: a private pass on the title and description alone
-    (bin/myprs/textpass.py), unless its entry in line reads more. Returns what to log: a wait that starts, or ends at
-    this event, or that the running pass reads it."""
+    (bin/myprs/textpass.py), unless its entry in line reads more. kept: the place in line of a pass the plan's limit
+    stopped (passstop.kept()). Returns what to log: a wait that starts, or ends at this event, or that the running
+    pass reads it."""
     path = home(config, "queue.json")
     if not why and not os.path.exists(path):
         return []
@@ -418,10 +423,10 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
         pressed = next((entry for entry in old if entry.get("asked")), None)
         waited = next((entry["wait"] for entry in old if isinstance(entry.get("wait"), dict)), None)
         since = next((entry.get("since") or entry.get("at") for entry in old if entry.get("since") or entry.get("at")),
-                     None)                                # its first time in line: what max_wait counts from
+                     (kept or {}).get("since"))           # its first time in line: what max_wait counts from
         if why:
-            at = stamp(prwatch.clock())
-            front, rank = False, next((entry["placed"] for entry in old if placed(entry)), None)   # your order:
+            at = (kept or {}).get("at") or stamp(prwatch.clock())
+            front, rank = False, next((entry["placed"] for entry in old if placed(entry)), (kept or {}).get("placed"))   # your order:
             if asked or retried:                          # kept across its newer events; a Review now pressed
                 rank = None                               # now: to the very front
             if pressed and not retried:                   # Review now: still first, in press order, no wait
@@ -733,6 +738,7 @@ def start(config, repo, entry, where, now, session=None):
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
                  "limit": limit, "stay": stay, "lines": entry.get("lines"), "where": where, "queuedAt": entry.get("at"), **choice},
+                **passstop.kept(entry),                                  # its place in line, should the plan's limit stop it
                 **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
                 **({fullreview.KEY: True} if fullreview.pressed(entry) else {}),   # a full review: its retry too
@@ -928,8 +934,8 @@ def tick(config, needs, now=None, fresh=None, skip=()):
     if fresh is not None and (sessions or reopened or active(config)[0]):
         import rogue                                      # here, not at the top: it imports this module
         rogue.check(config, now)                          # a check's: sessions.log kept true, rogue sessions said
-    if netpause.on(config["state_dir"]):                  # no network: nothing starts until the pause ends
-        return said
+    if netpause.on(config["state_dir"]) or planlimit.holds(config, now):   # no network, or Claude's plan limit:
+        return said                                       # nothing starts until the pause ends, or the reset
     with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's
         startsoon.stepped(config)                         # a worker freed before this is this step's to fill
         return said + start_next(prwatch.reread(config), needs, now, skip)   # switches as they are now, not at the start
@@ -1261,18 +1267,12 @@ def settle_one(config, sessions, name, now):
                "details; or run claude in the repo's folder: Claude Code may be logged out, or stop at a question.")
         return [(f"{died} (tmux {name}){note}", None)] \
             + drop_hidden(config, running, record.get("repo"), record.get("pr"))   # an error: report() announced it
-    paused = pausepass.turn(config, name, record, now)   # a pause that lands; paused: no time limit, no question
-    if paused is not None:
-        return paused
+    turned = planlimit.turn(config, sessions, name, record, now) or pausepass.turn(config, name, record, now)   # paused: no limit
+    if turned is not None:
+        return turned
     if now >= pausepass.ends_at(record, config):          # its time paused, or asleep, does not count
-        kill(name)
-        running = readsnow.of_pass(config, record)   # before its claim goes
-        note = end_pass(config, record, "stopped")
-        refused(config, record)
-        drop_copy(config, record)
-        del sessions[name]
-        reviews.session_ended(config, record, "time limit", now, f"over its {record['limit']} min limit")
-        startsoon.freed(config, queue=queue_of(record))   # its worker takes the next (not a session that died)
+        note, running = passstop.stop(config, sessions, name, record, now, "stopped", "time limit",
+                                      f"over its {record['limit']} min limit")
         repo = repo_of(config, record)
         again = repo is not None and not record.get("retried")   # once: a second stop there only notifies
         if not again:
@@ -1284,9 +1284,7 @@ def settle_one(config, sessions, name, now):
         else:                                             # Manual: only Check now starts what waits
             then, more = "It is tried once more at the next Check now.", "; one more try at the next Check now"
         if again:
-            queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True,
-                  asked=bool(record.get("asked")), private=bool(record.get("private")), short_pass=shortpass.slot(record),
-                  text_only=bool(record.get(myprs.TEXT_ONLY)), full=fullreview.pressed(record))
+            passstop.again(config, repo, record, retried=True)
         over = OVER.format(tag=tag, what=what, limit=record["limit"])
         failed(config, record, "warning", over, f"tmux {name}{note}",
                OVER_HINT.format(off=POSTED_NOTHING if private or shortpass.kind(record) else CAME_OFF, then=then))
@@ -1955,7 +1953,8 @@ def listing(config):
     those), quietUntil, unanswered, open (while it waits for its author: when it starts at the latest, and the
     reviewer's comments unanswered and open; only then), pushes (a private review that waits until your pushes stop:
     only then), folderBusy ("web#77": the pass that works in its repo's own folder, repos[].folder, which takes one
-    at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then)}},
+    at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then),
+    planUntil (Claude's plan limit holds every start until its reset, bin/planlimit.py: only then)}},
     "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
     same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of each run side by side)}: the files as the last
     turn (a cycle, the time keeper) left them; never an entry for the head a running pass reads, or one reviewed
@@ -1979,6 +1978,7 @@ def listing(config):
             continue
     waiting, apart, places = {}, {kind: {} for kind in shortpass.KINDS}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
+    plan = planlimit.until(config)                        # Claude's plan limit: nothing starts before its reset
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
     records, failed = load(home(config, "sessions.json"), {}), load(home(config, "failing.json"), {})   # its start fails
     folders, in_pass = slots(config, records)[1:]        # a folder of yours: one pass at a time; in_pass: a PR whose
@@ -1998,7 +1998,7 @@ def listing(config):
                                                  **({"retried": True} if entry.get("retried") else {})}
             continue
         folder = folders.get(repo.get("folder")) if repo.get("folder") else None   # the pass in your folder
-        ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet \
+        ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and not plan \
             and bool(repo) and not autotakes.off(config, repo, entry) and not folder and key not in in_pass \
             and entry["repo"] not in failed and key not in failed \
             and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
@@ -2013,7 +2013,7 @@ def listing(config):
             **({"private": True} if entry.get("private") else {}), **({"waitingSince": stamp(late)} if late else {}),
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}),
-            **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}),
+            **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}), **({"planUntil": plan} if plan else {}),
             **({"folderBusy": folder} if folder and not quiet else {}), **preparing.of(config, key))
     on, why = active(config)
     failing = startfail.none_starts(failed) if on else None

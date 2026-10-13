@@ -1,16 +1,16 @@
-// The board: every part in its place. Under its top line, the runners' session settings; under the banner, Stuck,
-// Notifications and Errors across it. At WIDE columns and more, the left column: the runner's lane, then the bug
-// runner's (lanes.ts), each its In flight card over its queue (the maintainer, 2026-10-09: "a main column with
-// inflight, then queue below, then bugs in flight, then bugs queue"), each queue as tall as what it shows (picked
-// from its dropdown). Beside it the Tests job over Usage over Released, each
-// column ending at its own height (no card stretches to the other's: the maintainer, "usage occupies so much empty
-// space"); Released shows as many releases as reach the left column's bottom, never fewer than 3, until one is
-// picked from its dropdown (fit.ts; the maintainer, 2026-10-09: "there's also some extra space here ... below usage,
-// above bugs queue"). Under them Watch across the full width (both open: side by side); then Waiting ("Waiting on the
-// side") alone across the full width, then Sessions and the log, and at the very bottom the tools in one fold.
-// Narrower, one column: the same two lanes (each Watch under its In flight card), then the Tests job, Usage, Released
-// and Waiting. Every line fits its width (cut with …, never wrapped). A click on a card's title line folds the card
-// to that line (folds.ts; the drawing's folds, ui/context.ts).
+// The board: every part in its place. Under its top line, the RUNNERS card (each runner's state, their session
+// settings, Pause and Stop); under it the banner, then Stuck, Notifications and Errors across it. At WIDE columns and
+// more, the left column: the runner's lane, then the bug runner's (lanes.ts), each its In flight card over its queue
+// (the maintainer, 2026-10-09: "a main column with inflight, then queue below, then bugs in flight, then bugs queue"),
+// each queue as tall as what it shows (picked from its dropdown). Beside it the Tests job over Usage over Released,
+// each column ending at its own height (no card stretches to the other's: the maintainer, "usage occupies so much empty
+// space"); Released shows as many releases as reach the left column's bottom, never fewer than 3, until one is picked
+// from its dropdown (fit.ts; the maintainer, 2026-10-09: "there's also some extra space here ... below usage, above
+// bugs queue"). Under them Watch across the full width (both open: side by side); then Waiting ("Waiting on the side")
+// alone across the full width, then Sessions and the log, and at the very bottom the tools in one fold. Narrower, one
+// column: the same two lanes (each Watch under its In flight card), then the Tests job, Usage, Released and Waiting.
+// Every line fits its width (cut with …, never wrapped). A click on a card's title line folds the card to that line
+// (folds.ts; the drawing's folds, ui/context.ts).
 import type { Chart } from '../dayview.ts'
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey, Picks } from '../lists.ts'
@@ -29,7 +29,7 @@ import { lane } from './Lane.tsx'
 import { Log } from './Log.tsx'
 import { Notifications } from './Notifications.tsx'
 import { Released } from './Released.tsx'
-import { SessionSettings } from './SessionSettings.tsx'
+import { Runners } from './Runners.tsx'
 import { Sessions } from './Sessions.tsx'
 import { Stuck } from './Stuck.tsx'
 import { TestsJob } from './TestsJob.tsx'
@@ -48,7 +48,7 @@ export type BoardView = { toggles: Record<Toggle, boolean>; tops: Record<ListKey
 
 // What the board's buttons do
 export type BoardActions = {
-  pause: () => void                       // the top line's Pause and each In flight card's (switches.ts runs it)
+  pause: () => void                       // the RUNNERS card's Pause and each In flight card's (switches.ts runs it)
   stop: () => void                        // asks how first (switches.ts)
   start: () => void
   toggle: (what: Toggle) => void          // Sessions' Log, each In flight card's Watch
@@ -126,7 +126,7 @@ function narrowColumn(p: Parts) {
 
 export function Board(p: BoardProps) {
   const { data: d, width: cols, view, on, problem } = p
-  const top = [<Header data={d} width={cols} problem={problem} on={on} />,
+  const top = [<Header data={d} width={cols} problem={problem} />,
     problem ? <Problem width={cols} problem={problem} /> : null]
   if (!d) return <Stack key="board">{top}</Stack>
   const parts = { ...p, data: d }
@@ -134,7 +134,7 @@ export function Board(p: BoardProps) {
   return (
     <Stack key="board">
       {top}
-      <SessionSettings data={d} width={cols} models={view.models} onSet={on.setting} />
+      <Runners data={d} width={cols} models={view.models} on={on} />
       <Banner data={d} width={cols} />
       <Stuck rows={d.stuck || []} width={cols} />
       <Notifications notes={view.notes} width={cols} onDismiss={on.dismiss} />

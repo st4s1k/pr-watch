@@ -33,7 +33,7 @@ export type Lane = {
 export const PAUSE_LANES = ['queue', 'bugs', 'tools'] as const
 export type PauseLane = typeof PAUSE_LANES[number]
 export const pauseFile = (lane: string) => `PAUSED-${lane}`   // in state/: that runner paused by you, since when
-// That runner paused by you: every runner by the top line's Pause (state/PAUSED), or this one by its own
+// That runner paused by you: every runner by the RUNNERS card's Pause (state/PAUSED), or this one by its own
 export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: PauseLane) => d.pause?.by === 'you' || !!d.lane_pauses?.[lane]
 
 export const LANES: Lane[] = [

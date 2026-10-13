@@ -1,5 +1,5 @@
 // The watchdog's doctors (runner/ts/doctor.ts): at most 3 a lane in 12 h, its tries in state/.watchdog-tries, -bugs,
-// -tools, -tests, -errors, -health. The most any lane used, for the states line and Waiting; and each lane that used
+// -tools, -tests, -errors, -health. The most any lane used, for the NOW card and Waiting; and each lane that used
 // them all, for Stuck: "tests job: 3 of 3 doctors used, next free at 17:09", red only while that lane is down. The
 // maintainer, 2026-10-08: "yes, queue it", amber while nothing is stuck, red only when that part is stuck.
 import type { BoardData, DoctorLane } from '../model.ts'
@@ -36,7 +36,7 @@ export async function doctors(io: Io, f: Files): Promise<{ most: number; full: D
 // Each lane that used all its doctors is down as the watchdog would see it (runner/ts/watchdog.ts): gone (its tmux
 // session ended, not turned off by you; for a runner, not on your STOP or an empty queue, no step by hand running)
 // or stuck (lanehang.ts's rule). Neither in a planned restart, nor while stopped by you (the board's Stop), nor a
-// runner paused by you (the top line's Pause or its own). <asleep>: the Mac's sleep, no run time
+// runner paused by you (the RUNNERS card's Pause or its own). <asleep>: the Mac's sleep, no run time
 export async function down(io: Io, f: Files, d: BoardData, table: Proc[], log: string[], asleep: Note[]) {
   const full = d.watchdog.full ?? []
   if (d.stop || !full.length) return

@@ -8,7 +8,7 @@ import { endQuestion } from '../hooks/prompts.ts'
 import { toolsEdge } from '../hooks/working.ts'
 import { afterVersionRead, newer } from '../hooks/version.ts'
 import { RUNNING, SHIPPING, TOOLS_BUILDING, TOOLS_HELD, TOOLS_RUNNER, TOOLS_STOPPED } from './fixtures.ts'
-import { board, findAll, fits, must, opened, runs, said, start, stubs } from './kit.tsx'
+import { board, find, findAll, fits, must, nowSaid, opened, runs, said, start, stubs } from './kit.tsx'
 import { inFlow, natural } from '../hooks/layout.ts'
 
 const WITH = { ...RUNNING, tools: TOOLS_RUNNER }
@@ -23,14 +23,14 @@ function store(on: On, kept: Record<string, unknown>) {
   return kept
 }
 
-test('the states line: the tools runner beside the others, its word and its dot', () => {
-  expect(said(must(board(WITH, 140), 'states'))).toMatch(/bug runner: waiting for a bug   ● tools runner: building   ● watchdog on/)
-  const stopped = must(board({ ...RUNNING, tools: TOOLS_STOPPED }, 140), 'states')
-  expect(said(stopped)).toMatch(/● tools runner: stopped   ●/)
-  expect(runs(stopped).find(([, c], i, all) => all[i + 1]?.[0] === ' tools runner: stopped')?.[1]).toBe('error')
+test('NOW: the tools runner a line under the others, its word and its dot', () => {
+  expect(['now-bugs', 'now-tools'].map((k) => nowSaid(board(WITH, 140), k))).toEqual(['● bug runner waiting for a bug', '● tools runner building'])
+  const stopped = board({ ...RUNNING, tools: TOOLS_STOPPED }, 140)
+  expect(nowSaid(stopped, 'now-tools')).toBe('● tools runner stopped')
+  expect(runs(must(stopped, 'now-tools'))[0]).toEqual(['●', 'error'])
   const off = { ...TOOLS_STOPPED, runner: { ...TOOLS_STOPPED.runner!, state: 'off', stopped: null } }
-  expect(said(must(board({ ...RUNNING, tools: off }, 140), 'states'))).toMatch(/tools runner: not running/)
-  expect(said(must(board(RUNNING, 140), 'states'))).not.toMatch(/tools runner/)                 // a read from before it
+  expect(nowSaid(board({ ...RUNNING, tools: off }, 140), 'now-tools')).toBe('● tools runner not running')
+  expect(find(board(RUNNING, 140), 'now-tools')).toBeUndefined()                // a read from before it
   for (const cols of [60, 80, 95, 110, 140]) fits(board({ ...RUNNING, tools: TOOLS_STOPPED }, cols), cols)
 })
 

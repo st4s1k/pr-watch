@@ -6,6 +6,7 @@ import { boardRow, place, STEP_MS, wheel } from '../hooks/layout.ts'
 import { isList } from '../hooks/lists.ts'
 import { shimmerCells } from '../hooks/paint.ts'
 import { PALETTES } from '../hooks/palette.ts'
+import { LAYER } from '../hooks/ui/layers.tsx'
 import { BUGS_BUILDING, LONG, queueBuilding, releases, RUNNING, SHIPPING } from './fixtures.ts'
 import { board, click, drawBoard, drawn, edge, find, findAll, has, must, opened, rgb, said, stubs, texts } from './kit.tsx'
 
@@ -47,7 +48,7 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
 test('a click anywhere but the selected list lets it go: the background, a plain card, a line, another list', async ($, on) => {
   stubs(on, [{ ...LONG, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  for (const elsewhere of ['bg-root', 'bg-main', 'flight', 'usage', 'tests', 'waiting', 'states', 'head', 'bg-board']) {
+  for (const elsewhere of ['bg-root', 'bg-main', 'flight', 'usage', 'tests', 'waiting', 'now', 'settings-edge', 'head', 'bg-board']) {
     await click(ui, 'queue')
     expect(await edge(ui, 'queue')).toBe('#93a5ff')
     await click(ui, elsewhere)
@@ -70,7 +71,7 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
   const ui = await opened($, 140)
   type Kid = { type: string; props: Record<string, unknown>; children: Kid[] }
   const kids = async (key: string) => (await ui.find({ key }))?.children as unknown as Kid[]
-  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'waiting', 'sessions', 'head', 'states']) {
+  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'waiting', 'sessions', 'head', 'now']) {
     const over = (await kids('w-' + key))[1]
     expect([key, over?.children[0]?.props.key]).toEqual([key, 'hit-' + key])
     expect(over?.props.position).toBe('absolute')
@@ -81,10 +82,13 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
     const head = await kids(key + '-head')
     expect([head.slice(0, 2).map((k) => k.type), head.filter((k) => k.props.position === 'absolute')]).toEqual([['Box', 'Button'], []])   // no layer over it
   }
-  const head = (await ui.find({ key: 'w-head' }))?.children as { type: string; props: Record<string, unknown>; children: { type: string }[] }[]
-  expect(head.slice(-2).map((b) => b.props)).toMatchObject([{ key: 'tb-pause', position: 'absolute', top: 0, left: 118 },
-    { key: 'tb-stop', position: 'absolute', top: 0, left: 128 }])            // Pause and Stop: over their room in the line
-  expect(head.slice(-2).map((b) => b.children[0]?.type)).toEqual(['Button', 'Button'])
+  for (const key of ['runners', 'settings']) {   // a card holding cards or dropdowns: one under it, one over its title's words
+    expect([(await kids('w-' + key))[0]?.children[0]?.props.key, (await kids(key + '-words')).at(-1)?.children[0]?.props.key])
+      .toEqual(['hit-' + key + '-edge', 'hit-' + key + '-title'])
+  }
+  const runners = await kids('runners-head')                                  // Pause and Stop in their place, no layer over them
+  expect([runners.map((k) => k.type), runners.filter((k) => k.props.position === 'absolute')]).toEqual([['Box', 'Button', 'Button'], []])
+  expect((await kids('w-head')).filter((k) => k.props.position === 'absolute').map((k) => k.props.key)).toEqual([LAYER + 'head'])   // no buttons
   const usage = (await ui.find({ key: 'w-usage' }))?.children as { children: { props: Record<string, unknown> }[] }[]
   expect(usage.at(-1)?.children[0]?.props.key).toBe('gate-box')
   const root = (await ui.find({ key: 'root' }))?.children as { children: { props: Record<string, unknown> }[] }[]

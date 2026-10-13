@@ -10,16 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S · bug)*
-   The maintainer, 2026-10-13: "can't see what's written when lines are long", a screenshot of the Notifications
-   card: the costly note (toasts.ts: who + the item cut at 60 + " has cost N M, twice a usual build (U M)") is cut
-   again at the line's end by ui/Line.tsx (one line, cut with …), so "has cost …" is lost. Expected: in the opened
-   card each note shows whole: its text wraps onto as many lines as it needs, under the text (not under the time),
-   the × on its first line; the folded card stays one line. A note's text keeps its point whole: the costly note no
-   longer cuts the item's title at 60 (the wrap shows it all). Tests (devboard/tests): a 200-character note at 80
-   columns opens on 3 lines whose words add up to the whole text, the × on line one; the folded card is one line.
-
-2. **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
+1. **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
    Found 2026-10-13: three items queued in work.md with their title wrapped at 116 columns were missing from the Dev
    tools fold's Queue (the maintainer: "I see 3 queues on the devboard and none of them mention what you say"),
    while runner/queuefile.py read all five. devboard/hooks/reader/queue.ts LISTED (/^\d+\. \*\*(.+?)\*\* \*\((\w+) ·
@@ -29,7 +20,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    before "** *(S · bug)*" lists it with its whole title, size and kind; the board's count and the runner's
    queuefile.read agree on the same text.
 
-3. **The Waiting card's Flaky count holds every flaky test ever logged; it counts only the last 7 days.** *(S · bug)*
+2. **The Waiting card's Flaky count holds every flaky test ever logged; it counts only the last 7 days.** *(S · bug)*
    The maintainer, 2026-10-13, a board screenshot: "Flaky 5 · last 10-06 21:47 ·
    test_rebase_now_asks_first_and_the_one_switch_in_the_panel" ("I wonder what these are"); state/flaky.log's lines
    are from 10-05 and 10-06, none of those tests failed since in about 60 full runs, and since both of DECISIONS "A
@@ -41,7 +32,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "I think your picks are reasonable" (the pick: count only the last 7
    days).
 
-4. **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.** *(S · bug)*
+3. **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.** *(S · bug)*
    Seen 2026-10-10 ("/devboard: Unknown command" in a session whose folder had drifted into pr-watch/bin across a
    reload); devboard/hooks/register.tsx registers only when the session's cwd is exactly ~/Workspace/pr-watch or
    ~/Workspace/pr-watch-tools (PLACES, cwd === home + p). Expected: their subfolders count too (cwd is the place or
@@ -50,7 +41,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    and pr-watch-tools/runner register; pr-watch-dev and pr-watch-tools.wt do not; the exact places still do.
    Confirmed: the maintainer, 2026-10-13: "I think your picks are reasonable" (the pick: accept their subfolders).
 
-5. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+4. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
    The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
@@ -60,7 +51,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
-6. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+5. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -86,7 +77,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
 
-7. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+6. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -101,7 +92,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
 
-8. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+7. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -848,3 +839,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   figure, and still do after a failed fetch. The % the board shows stays whole. The Day view's time now rounds to the
   nearest 10 minutes, like the gate's go-on time. The board reloads by itself; the gate and the runners use it at the
   runners' restart. The tenths start at the next time the live % goes up.
+- **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S ·
+  bug)* ef4a346: The opened Notifications card now shows each note whole: a long one wraps onto as many lines as it
+  needs, the next lines under its text (not under the time), the × on its first line; the folded card stays one line.
+  The costly-build note keeps the item's whole title and an inbox note its whole reason (no more cut at 60 and 110). At
+  80 columns the text has 61 columns, so a 200-character note takes 4 lines. Board 1.26.2; the board reloads by itself.

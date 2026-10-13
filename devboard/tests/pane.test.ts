@@ -168,9 +168,11 @@ test('a runner session opens in a Ghostty window: a click on its name in Session
   // at least let me click the session in sessions card ... I need visual feedback on hover"
   const { calls } = stubs(on, [RUNNING])
   const ui = await opened($, 140)
-  const open = ['/usr/bin/open', '-na', 'Ghostty', '--args', '--title=Session · build · pid 99104', '-e', '/usr/bin/python3',
-    TOOLS + '/runner/follow.py', '99104']
-  const opens = () => calls.runs.filter((argv) => argv[0] === '/usr/bin/open')
+  // one window in the Ghostty that runs (its AppleScript): `open -na` started a second Ghostty, which brought back the
+  // saved tabs (3 tabs a click) and asked before running the command (the maintainer, 2026-10-13)
+  const open = ['/usr/bin/osascript', '-e', 'tell application "Ghostty" to new window with configuration {command:"/usr/bin/python3 ' +
+    TOOLS + "/runner/follow.py 99104 'build'\"}"]
+  const opens = () => calls.runs.filter((argv) => argv[0] === '/usr/bin/osascript')
   await ui.press({ key: 'session-queue' })
   expect(opens()).toEqual([open])
   await clickTitle(ui, 'sessions')

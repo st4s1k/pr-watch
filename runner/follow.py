@@ -7,7 +7,7 @@ its words, its thinking when the transcript keeps it (Claude Code mostly keeps i
 edit with its change), each result cut after its first lines. Once the session's process is gone the window says so
 and stays until Enter. Ctrl+C or ⌘W close the window alone: it only reads the transcript, the session goes on.
 
-    follow.py <pid>
+    follow.py <pid> [<label>]      the window named "Session · <label> · pid <pid>"
 
   18:31 claude  I will fix the read.
   18:31 run     tests/run.sh test_x
@@ -147,6 +147,11 @@ def running(pid):
         return False
 
 
+def title(pid, label):
+    """The window's title, set by the terminal's own escape (OSC 0): "Session · build · pid 97811"."""
+    return "\x1b]0;Session · " + (label + " · " if label else "") + "pid " + pid + "\x07"
+
+
 def print_line(line):
     print(line, flush=True)
 
@@ -155,7 +160,10 @@ def main():
     """The window's whole life: the header, the session followed, then Enter closes it. Ctrl+C or ⌘W close the window
     alone: the session runs in its own runner, and this only reads its transcript."""
     pid = sys.argv[1] if len(sys.argv) > 1 else ""
+    label = sys.argv[2] if len(sys.argv) > 2 else ""
     home = os.path.expanduser("~")
+    if sys.stdout.isatty():
+        sys.stdout.write(title(pid, label))
     print_line(BOLD + "Session · pid " + pid + END + DIM + " · read only: this window only shows it; Ctrl+C or ⌘W close it, "
                "the session goes on" + END + "\n")
     try:

@@ -203,6 +203,11 @@ item says its size and kind after its title; a new item goes in by the same rule
   Then also: the tests job runs there on GitHub (free for a public repo, Mac machines too), and this Mac only reads
   each run's failures and queues them as bugs (the maintainer, 2026-10-13: not possible on the company GitHub, where
   Actions is off and no machine is free).
+  And Windows (the maintainer's own machine, 2026-10-13: "a compatibility patch ... a release workflow for windows
+  as well"): PR Watch runs there and each release has a Windows build from its own GitHub job. To settle at unpark:
+  inside WSL (Linux, tmux and Claude Code as on the Mac; the page in the Windows browser; smaller) or native (a tray
+  app, Task Scheduler for launchd, no tmux, the bash scripts rewritten; much bigger). About 26 files use Mac-only parts
+  (launchctl, osascript, the Swift app).
 
 ## Rules for building
 

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.170.2 · 2026-10-13
 
 ### The error commands and a page's start error move into the errors plugin
 - **Changed** Nothing changes for you, only where the code lives. `pr-watch-ctl.sh errors`, `errors-ack` and

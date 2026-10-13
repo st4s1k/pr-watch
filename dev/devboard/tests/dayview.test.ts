@@ -1,13 +1,14 @@
 // The Usage card's Day view (specs/usage-day-accepted.png): "Week ▾" picks the week or the day in Ghostty only; the
-// day's window across the reset's hour, its height to 10 %, the last 3 h's pace and where it meets the pause line (100 %
-// with the gate off), the hours every 3 h with that time in place of the hour it covers, the line's wordings, its
+// day's window across the reset's hour, its height to 10 %, the zig-zag at this week's usual pace and where it first
+// meets the pause line (100 % with the gate off), the hours every 3 h with that time in place of the hour it covers, the line's wordings, its
 // pixels, and the pick kept across a reload.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { CHART_ROWS, clip } from '../hooks/chart.ts'
 import { hoursRow, paceSays } from '../hooks/components/DayChart.tsx'
 import { dayPixels } from '../hooks/daychart.ts'
-import { chartOf, dayOf, dayWindow, HOUR, paceOf, type Day } from '../hooks/dayview.ts'
+import { chartOf, dayOf, dayWindow, HOUR, type Day } from '../hooks/dayview.ts'
+import { climbRate } from '../hooks/zigzag.ts'
 import type { BoardData, Usage, WeekSeries } from '../hooks/model.ts'
 import { PALETTES } from '../hooks/palette.ts'
 import type { Seg } from '../hooks/text.ts'
@@ -51,22 +52,23 @@ test("its height: from the day's first value down to 10 % up to the pause line a
   expect(dayFor({ ...WEEK, gate_on: false }).high).toBe(100)                      // the gate off: up to 100 %
 })
 
-test("the last 3 h's pace meets the pause line at about 21:40; with the gate off it runs to 100 %", () => {
-  expect(near(paceOf(WEEK.series!.points), 9 / x(3))).toBe(true)                  // 9 % in 3 h
+test("the zig-zag at this week's usual pace meets the pause line at about 21:40; with the gate off it runs to 100 %", () => {
+  expect(near(climbRate(WEEK.series!)!, 3)).toBe(true)                             // its hours with use: 1, 3, 3, 3 % an hour
   const d = dayFor(WEEK)
   expect([d.pause, d.over, hm(sure(d.at))]).toEqual([true, false, '21:40'])        // 7.7 h after 13:59, to 10 min
-  expect(d.end).toEqual(d.cross)
+  expect([d.zig[1], d.zig.at(-1)![0]]).toEqual([d.cross, d.to])                     // its first turn, then on to the day's end
   const fast = dayFor({ ...WEEK, gate_on: false, series: series([0, 0, 0, 40, 50, 60, 70]) })
   expect([fast.pause, hm(sure(fast.at))]).toEqual([false, '17:00'])                // 10 % an hour: 100 % three hours on
   const slow = dayFor({ ...WEEK, series: series([0, 0, 0, 9.7, 9.8, 9.9, 10]) })
-  expect([slow.cross, slow.at, slow.end[0]]).toEqual([null, null, slow.to])        // the pace never reaches the line
+  expect([slow.cross, slow.at, slow.zig.at(-1)![0]]).toEqual([null, null, slow.to])   // the pace never reaches the line
   expect(dayFor({ ...WEEK, series: series([0, 0, 0, 10, 20, 25, 30]) }).over).toBe(true)
   expect(dayOf({ ...WEEK.series!, start: undefined }, WEEK)).toBeNull()            // a series from before the start was said
 })
 
 test("the week's tenths move the meeting time: 37.4 % meets the line 20 to 40 min before 37.0 %, each on a 10 min step", () => {
-  // Wed 16:59 (57 h in), the gate at 5 points: the line near 39 %; 32.5 → 37 % in the last 3 h, as usage.py scales it
-  const used = (week: number) => Array.from({ length: 58 }, (_, k) => (k <= 54 ? (32.5 * k) / 54 : 32.5 + 1.5 * (k - 54)) * (week / 37))
+  // Wed 16:59 (57 h in), the gate at 5 points: the line near 39 %; 32.5 % in the first hour, then idle, then 1.5 % an
+  // hour in the last 3 h (the usual pace: the median of the hours with use), as usage.py scales it
+  const used = (week: number) => Array.from({ length: 58 }, (_, k) => (k === 0 ? 0 : k <= 54 ? 32.5 : 32.5 + 1.5 * (k - 54)) * (week / 37))
   const [whole, tenths] = [37, 37.4].map((week) => sure(dayFor({ ...WEEK, gate_points: 5, series: series(used(week)) }).at))
   const minutes = (whole! - tenths!) / 60000
   expect([minutes >= 20 && minutes <= 40, whole! % (10 * 60000), tenths! % (10 * 60000)]).toEqual([true, 0, 0])
@@ -74,11 +76,11 @@ test("the week's tenths move the meeting time: 37.4 % meets the line 20 to 40 mi
 
 test('past the pause line\'s end the pace meets 100 %: a pause point over 100 %, the week\'s last 12 h', () => {
   const at = (pts: [number, number][], u: Partial<Usage> = {}) => dayFor({ ...WEEK, ...u, series: { ...WEEK.series!, points: pts.map(([h, y]) => [x(h), y]) } })
-  const saturday = at([[0, 0], [120, 80], [125, 86], [128, 92]])                    // Sat 15:59, 2 % an hour; the line ended at 13:59
+  const saturday = at([[0, 0], [124, 84], [126, 88], [128, 92]])                    // Sat 15:59, 2 % an hour; the line ended at 13:59
   expect([saturday.pause, hm(sure(saturday.at)), saturday.low, saturday.high, saturday.line![1][0]]).toEqual([false, '20:00', 80, 100, 75])
-  const sunday = at([[0, 0], [154, 94], [157, 97]], { gate_points: 5 })             // Sun 20:59: past 19:59, no pause
+  const sunday = at([[0, 0], [150, 90], [154, 94], [157, 97]], { gate_points: 5 })  // Sun 20:59: past 19:59, no pause
   expect([sunday.pause, hm(sure(sunday.at)), sunday.line![1][0]]).toEqual([false, '00:00', x(156)])
-  expect(text(paceSays(sunday, 80, 'warning'))).toBe("At the last 3 h's pace, the week runs out at about 00:00.")
+  expect(text(paceSays(sunday, 80, 'warning'))).toBe("At this week's usual pace, the week runs out at about 00:00.")
   expect(text(paceSays(at([[0, 0], [154, 97], [157, 100]], { gate_on: false }), 80, 'warning'))).toBe('The week has run out.')
 })
 
@@ -86,7 +88,7 @@ test('after a refill the day\'s lines start at it: the used, the calendar at 0 %
   const s = { ...WEEK.series!, from: 50, points: [[50, 0], [x(87), 3], [x(90), 6]] as [number, number][] }   // Thu 19:59
   const d = sure(dayOf(s, { ...WEEK, series: s }))
   expect([d.used[0], d.calendar[0], d.line![0], d.low]).toEqual([[50, 0], [50, 0], [50, 25], 0])
-  expect([d.cross, d.pause, text(paceSays(d, 80, 'warning'))]).toEqual([null, true, "At the last 3 h's pace, builds do not pause before 08:00."])
+  expect([d.cross, d.pause, text(paceSays(d, 80, 'warning'))]).toEqual([null, true, "At this week's usual pace, builds do not pause before 08:00."])
 })
 
 test('a line that leaves the chart is cut where it leaves, its slope kept', () => {
@@ -97,11 +99,13 @@ test('a line that leaves the chart is cut where it leaves, its slope kept', () =
 
 test("the line under the chart: when builds pause, when the week runs out, that nothing happens before the day's end", () => {
   const says = (u: Usage, room = 80) => text(paceSays(dayFor(u), room, 'warning'))
-  expect(says(WEEK)).toBe("At the last 3 h's pace, builds pause at about 21:40.")
-  expect(says({ ...WEEK, gate_on: false, series: series([0, 0, 0, 40, 50, 60, 70]) })).toBe("At the last 3 h's pace, the week runs out at about 17:00.")
-  expect(says({ ...WEEK, series: series([0, 0, 0, 9.7, 9.8, 9.9, 10]) })).toBe("At the last 3 h's pace, builds do not pause before 08:00.")
-  expect(says({ ...WEEK, gate_on: false })).toBe("At the last 3 h's pace, the week does not run out before 08:00.")
+  expect(says(WEEK)).toBe("At this week's usual pace, builds pause at about 21:40.")
+  expect(says({ ...WEEK, gate_on: false, series: series([0, 0, 0, 40, 50, 60, 70]) })).toBe("At this week's usual pace, the week runs out at about 17:00.")
+  expect(says({ ...WEEK, series: series([0, 0, 0, 9.7, 9.8, 9.9, 10]) })).toBe("At this week's usual pace, builds do not pause before 08:00.")
+  expect(says({ ...WEEK, gate_on: false })).toBe("At this week's usual pace, the week does not run out before 08:00.")
   expect(says({ ...WEEK, series: series([0, 0, 0, 10, 20, 25, 30]) })).toBe('Builds wait now: the week is past the pause line.')
+  expect(says({ ...WEEK, gate_held: true, series: series([0, 0, 0, 10, 20, 24, 27]) }))         // under 28.6 %, over 23.6 %
+    .toBe('Builds wait now, until the resume line reaches the week.')
   expect([says(WEEK, 45), says(WEEK, 33)]).toEqual(['At this pace, builds pause at about 21:40.', 'Builds pause at about 21:40.'])
   expect(paceSays(dayFor(WEEK), 80, 'warning')[1]).toEqual({ t: '21:40', c: 'warning', b: true })   // the time in the week's tone
 })
@@ -124,7 +128,7 @@ test("the day's pixels: the ring where the pace meets the line, nothing there wi
     for (let i = 3; i < bytes.length; i += 4) if (bytes[i]) n += 1
     return n
   }
-  expect(lit(d)).toBeGreaterThan(lit({ ...d, cross: null, end: d.used[d.used.length - 1]! }))
+  expect(lit(d)).toBeGreaterThan(lit({ ...d, cross: null, zig: [] }))
   expect([dayPixels(d, P.warning, P, 40, CHART_ROWS).width, dayPixels(d, P.warning, P, 40, CHART_ROWS).height]).toEqual([640, 192])
 })
 

@@ -3,7 +3,8 @@
 // builds pause (the calendar plus the gate's points) as an amber dashed line up to the week's last 12 h, where they go
 // on after a wait (the resume line, the gap under it) as a green one, a dot at now;
 // where the week runs out if builds use all the gate allows, a thin red dashed upright as the Day view's, and where the calendar catches up
-// with the week used now, a dotted line across to it, a thin white upright, a ring where they meet (weekmarks.ts); each day from
+// with the week used now, a dotted line across to it, a thin white upright, a ring where they meet (weekmarks.ts), and
+// the zig-zag that leads to where it runs out, dotted in the week's tone (zigzag.ts); each day from
 // midnight. No words in it: the days' names are a text row under it, the marks' times rows above. Pure, no $.
 import type { ImageSource } from 'claude-code'
 import { keeper, scale, sizeOf, type At } from './chart.ts'
@@ -14,6 +15,7 @@ import { base64 } from './base64.ts'
 import { area, canvas, dot, line, polyline, ring, upright } from './pixels.ts'
 import { weekTone } from './usagebar.ts'
 import { marksOf, midnights } from './weekmarks.ts'
+import { zigzag } from './zigzag.ts'
 
 // Where builds pause, from where the pace line starts up to the week's last 12 h (nothing pauses there) or to 100 %;
 // null with the gate off
@@ -42,6 +44,8 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
   const resume = resumeLine(s, u)
   if (resume) line(cv, at(resume[0]), at(resume[1]), p.success, 2, 8)
   const now = used[used.length - 1]
+  const zig = zigzag(s, u)?.path.map(at) ?? []
+  for (let i = 1; i < zig.length; i++) line(cv, zig[i - 1]!, zig[i]!, tone, 2, 3)   // the zig-zag, as the Day view's
   const drop = (x: number, c: Rgb) => upright(cv, at([x, 0])[0], at([x, 100])[1], at([x, 0])[1], c, 0.6, 3)   // as the Day view's
   for (const m of marksOf(s, u)) {
     if (m.kind === 'out') drop(m.x, p.error)

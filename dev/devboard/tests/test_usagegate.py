@@ -203,13 +203,14 @@ class Gate(UsageCase):
         self.reading(99, self.now + timedelta(hours=6))
         self.assertEqual(self.gate(), (0, ""))                            # the week's last 12 h: never
 
-    def test_the_series_hour_by_hour_ends_at_the_week_as_the_board_shows_it(self):
+    def test_the_series_every_15_minutes_ends_at_the_week_as_the_board_shows_it(self):
         reset = self.now + 3.5 * DAY                                      # the week started 84 h ago
         self.assertEqual(json.loads(self.run_usage("--series").stdout), {})   # no numbers: nothing to draw
         self.reading(40, reset)
         self.replies((self.now - 2 * DAY, 100000), (self.now - timedelta(hours=1.5), 300000))
         got = json.loads(self.run_usage("--series").stdout)
-        at = dict((x, y) for x, y in got["points"][:-1])                  # by % of the week's time, an hour apart
+        at = dict((x, y) for x, y in got["points"][:-1])                  # by % of the week's time, 15 min apart
+        self.assertEqual(got["points"][1][0], round(0.25 / 168 * 100, 2))
         self.assertEqual([at[0.0], at[round(35 / 168 * 100, 2)], at[round(36 / 168 * 100, 2)]], [0, 0, 10])
         self.assertEqual([at[round(82 / 168 * 100, 2)], at[round(83 / 168 * 100, 2)]], [10, 40])
         self.assertEqual(got["points"][-1], [50.0, 40.0])                # now: the week's 40 %

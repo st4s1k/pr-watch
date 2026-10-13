@@ -1,7 +1,7 @@
 // Usage against the gate, and the runners' pauses. The usage numbers are usage/usage.py's second line (the 5 h window,
 // the week, the pace line and the gate's times), run at most once a minute and kept in state/.progress-usage between:
 // its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
-// the points). For Ghostty's chart, the week hour by hour (usage.py --series, kept so in state/.progress-series). The
+// the points). For Ghostty's chart, the week every 15 minutes (usage.py --series, kept so in state/.progress-series). The
 // gate is state/gate.json; a wait that holds until the resume line, state/gate-held.json (usage.py --gate writes it).
 import type { LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
@@ -74,7 +74,7 @@ async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
 }
 
 // The week (and its tenths when usage.py says them), the 5 h window and the pace line, with the gate's points (0 when
-// gate.json has none) and its times, and with `series` the week hour by hour; null when usage.py gave nothing. With a
+// gate.json has none) and its times, and with `series` the week every 15 minutes; null when usage.py gave nothing. With a
 // calibration, where the pace line starts and ends, for the time builds go on again (gate.ts)
 export async function usage(io: Io, f: Files, series = false): Promise<Usage | null> {
   const line = await keptRun(io, f, '.progress-usage', [], (out) => splitLines(out)[1] || '')

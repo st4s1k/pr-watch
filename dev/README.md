@@ -170,9 +170,11 @@ Layout:
   each time on top of its line, the later one a row up when they would touch, each line named under the gate before
   "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), and the resume line in green, a gap (5 by
   default, its own ▲▼ on the card) under the pause line: after a wait builds go on only under it
-  (`state/gate-held.json`, usage.py --gate), its "Week ▾" a dropdown (kept across reloads) whose Day draws
-  today hour by hour, from the reset's hour, with the last 3 h's pace dotted up to the pause line and under it when
-  builds pause at that pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
+  (`state/gate-held.json`, usage.py --gate), and the zig-zag to where the week runs out: this week's usual pace (the median of
+  its 15-minute steps with use), waiting at each pause for the resume line (`hooks/zigzag.ts`), in the Day view too in
+  place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Day draws
+  today every 15 minutes, from the reset's hour, with the zig-zag dotted and the resume line in green, and under it when
+  builds pause at this week's usual pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
   gate on a bar on now's dot at true size: what the running builds still need, then the next build's cost on top,
   green when it fits under the pause line, red when it waits, with a dotted line to a ring where builds go on, its time
   in the hour row and "next build fits" or "next build waits till 03:40" under the chart (`hooks/dayroom.ts`); every other

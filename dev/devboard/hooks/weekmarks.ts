@@ -1,15 +1,16 @@
 // The week chart's two marks and its midnights (the maintainer, 2026-10-14: "a vertical dash red line indicating where
 // on the chart the weekly usage stops given the gate, and the estimated time", "a horizontal from my current usage, to
 // the calendar line, indicating when the calendar will catch up with me"; then "put the time on the top of the vertical
-// lines", "if times are too close/overlap show the next one to the right higher"). Runs out: where the pause line
-// reaches 100 %, the week's end if builds use all the gate allows. Catches up: where the calendar reaches the week used
+// lines", "if times are too close/overlap show the next one to the right higher"). Runs out: where the zig-zag reaches
+// 100 % (zigzag.ts: this week's usual pace, waiting at each pause). Catches up: where the calendar reaches the week used
 // now, if nothing more is used. Each time on a row above the chart, centred on its line. The days start at midnight,
 // this Mac's, not at the reset's hour ("it's 1:28 Wed for me, not Tue"). x in % of the week's time, as weekchart.ts.
 // Pure, no $.
 import { scale, sizeOf } from './chart.ts'
-import { gateOf, STEP_MS } from './gate.ts'
+import { STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { dayHm, iso } from './reader/clock.ts'
+import { zigzag } from './zigzag.ts'
 
 const WEEK_MS = 7 * 24 * 3600 * 1000
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -21,13 +22,12 @@ export type Placed = { start: number; end: number; mark: Mark }
 const startOf = (s: Pick<WeekSeries, 'start'>) => iso(s.start)?.getTime() ?? null
 const nowOf = (s: Pick<WeekSeries, 'points'>) => s.points[s.points.length - 1] ?? null
 
-// Where the week runs out if builds use all the gate allows: where the pause line reaches 100 %; null with the gate
-// off, when the week's last 12 h come first (nothing pauses then) or when that point is behind now
+// Where the week runs out: where the zig-zag reaches 100 %; null when not before the reset, already out, or with no
+// pace read
 export function runsOut(s: WeekSeries, u: Usage): number | null {
   const now = nowOf(s)
-  if (!now || !gateOf(u).on || u.gate_points >= 100) return null
-  const x = s.from + ((100 - u.gate_points) / 100) * (100 - s.from)
-  return x <= s.opens && x > now[0] ? x : null
+  const out = zigzag(s, u)?.out ?? null
+  return now && out != null && out > now[0] ? out : null
 }
 
 // Where the calendar (the pace line) catches up with the week used now, if nothing more is used; null when it is not

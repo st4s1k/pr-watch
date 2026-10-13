@@ -56,6 +56,10 @@ export const COMMANDS = {
     if (control().there('STOPPED')) startAgain(stopWorld(f))   // the dev board's Start: the stop is over
     startAll(control(), first)
   } },
+  // the LaunchAgent local.pr-watch-runner at login (dev/setup.sh): start, unless you stopped the runners (the board's
+  // Stop, or a new Mac's setup: its runner waits for Start)
+  boot: by(() => (control().there('STOPPED') ? console.log('stopped by you: nothing started (Start starts it all)')
+    : startAll(control(), ''))),
   'start-tools': by(() => startTools(control())),
   stop: by(() => stopAfter(control(), 'stop')),
   'stop-bugs': by(() => stopAfter(control(), 'stop-bugs')),

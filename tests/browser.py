@@ -287,6 +287,12 @@ class Browser:
     def errors(self):
         return self.js("window.__errors") or []
 
+    def colour(self, token):
+        """The colour the page's theme gives `token` ("--red"), as getComputedStyle says an element's colour."""
+        return self.js("(name => { const probe = document.body.appendChild(document.createElement('span'));"
+                       " probe.style.color = `var(${name})`; const found = getComputedStyle(probe).color; probe.remove();"
+                       f" return found; }})({json.dumps(token)})")
+
     def close(self):
         """Ends the page with its context (its cookies, storage and cache); Chrome stays for the next page."""
         context, self.context, self.session = self.context, None, None

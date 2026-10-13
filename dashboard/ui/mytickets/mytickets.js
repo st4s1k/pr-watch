@@ -17,7 +17,8 @@
 // story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
 // session is on it", "You claimed it", "Branch ABC-123-void on origin", dim words with a hover. Else Start on a To Do
 // ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes) and draws
-// the tab it gives; one refused says why on the row. A click elsewhere on a row PR Watch's session holds opens its
+// the tab it gives; one refused says why on the row. Send's box leaves the card at once: the card says your answer
+// is sending meanwhile (ui/ticketcard/). A click elsewhere on a row PR Watch's session holds opens its
 // card under it (ui/ticketcard/: the question and your answer, the steps, the repo, the criteria, Stop),
 // Enter or Space too; on any other row it opens the ticket in Jira. On the Mac, a row's ⋯ at its right end
 // (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
@@ -33,40 +34,58 @@ const myTickets = (() => {
   const shows = r => !!r.open !== flipped.has(r.key);   // a story's subtasks show under it
 
   const refused = {};                                  // {key: {why, until}} of a press the server refused: a minute
+  const sent = {};                                      // {key: {text, asked, why}}: your answer to the question asked,
+                                                        // on its way (no why) or refused: kept while its card folds
   let pressing = "";                                    // the key whose press waits for its answer
+  let drawAgain = () => {};                             // draws the tab shown now: a press may outlive the one it began in
 
   const inside = event => event.target.closest("a, button, .tkmenu");   // a press of its own: never the row's
   const go = url => event => { if (!inside(event)) window.open(url, "_blank", "noopener"); };
   const tone = n => n.tone ? "pstate m-" + n.tone : "pstate m-idle" + (n.href ? "" : " dim");
   const now = n => html`<div class=${tone(n)}><div class="why"><i class="mk"></i>${
     n.href ? html`<a href=${n.href}>${n.text}</a>` : html`<span title=${n.title || undefined}>${n.text}</span>`}</div></div>`;
-  const press = (key, act, onAct, redraw, more, then) => async () => {   // then(): after a press that went
-    if (pressing) return;
-    pressing = key; delete refused[key]; redraw(n => n + 1);
+  // its answer {ok, message when not}; then(): after a press that went
+  const press = (key, act, onAct, more, then) => async () => {
+    if (pressing) return {ok: false, message: "Another press is on its way"};
+    pressing = key; delete refused[key]; drawAgain();
     const got = await onAct(key, act, more).catch(failure => ({ok: false, message: failure.message || "no answer"}));
-    if (!got.ok) refused[key] = {why: got.message || "refused", until: Date.now() + 60e3};
-    pressing = ""; redraw(n => n + 1);
+    const why = got.ok ? "" : got.message || "refused";
+    if (why) refused[key] = {why, until: Date.now() + 60e3};
+    pressing = ""; drawAgain();
     if (got.ok && then) then();
+    return {ok: !why, message: why};
+  };
+  const sendAnswer = (key, asked, onAct) => async text => {   // Send on a card: the box goes at once
+    sent[key] = {text, asked};
+    const got = await press(key, "answer", onAct, {text})();
+    if (got.ok) delete sent[key];
+    else sent[key] = {text, asked, why: got.message};
+    drawAgain();
+  };
+  const sentFor = r => {                                // your answer to the card's question, if it still asks it
+    const yours = sent[r.key], q = r.card.question;
+    return yours && q && yours.asked === q.text ? yours : null;
   };
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
     textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket
   const menu = (r, t) => t.local && r.menu && r.menu.length > 0 && html`<${ticketMenu.TicketMenu} k=${r.key} items=${r.menu}
-    onPick=${act => act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, t.redraw, undefined, () => t.onTerm(yours(r)))()}/>`;
+    onPick=${act => act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", text: refused[r.key].why})
     : r.now && now(r.now);
-  const button = (r, onAct, redraw) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
-    disabled=${!!pressing} onClick=${press(r.key, r.button.act, onAct, redraw)}>${pressing === r.key ? "…" : r.button.label}</button>`;
+  const button = (r, onAct) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
+    disabled=${!!pressing} onClick=${press(r.key, r.button.act, onAct)}>${pressing === r.key ? "…" : r.button.label}</button>`;
   const keyed = flip => event => {                     // Enter or Space on a row with a card: as a click
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
   };
   // [the row, its card under it when opened, a story's subtasks while they show], each keyed; t: the tab's {points,
-  // onAct, redraw, opened, flip, local, onTerm, flipStory}; sub: a story's subtask
+  // onAct, opened, flip, local, onTerm, flipStory}; sub: a story's subtask
   const row = (r, t, sub) => {
     const open = !!r.card && t.opened.has(r.key), flip = () => t.flip(r.key);
     const click = r.card ? event => { if (!inside(event)) flip(); } : go(r.url);
     return [rowLine(r, t, open, click, r.card && keyed(flip), sub), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
-      c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm}
-      onAct=${(act, more) => press(r.key, act, t.onAct, t.redraw, more)()}/>`,
+      c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor(r)}
+      onAnswer=${r.card.question && sendAnswer(r.key, r.card.question.text, t.onAct)}
+      onAct=${act => press(r.key, act, t.onAct)()}/>`,
       ...(r.subtasks && shows(r) ? r.subtasks.flatMap(s => row(s, t, true)) : [])];
   };
   const fold = (r, t) => r.subtasks && html`<button class="tcar" aria-expanded=${shows(r) ? "true" : "false"}
@@ -81,7 +100,7 @@ const myTickets = (() => {
     <span class=${"tst" + (r.tone ? " " + r.tone : "")}>${r.status}</span>
     ${t.points && html`<span class="tm num">${r.points}</span>`}
     <span class=${"tm" + (r.ptone ? " " + r.ptone : "")}>${r.priority}</span>
-    <div class="tstate">${said(r)}${button(r, t.onAct, t.redraw)}${menu(r, t)}</div>
+    <div class="tstate">${said(r)}${button(r, t.onAct)}${menu(r, t)}</div>
   </div>`;
   const titled = g => html`${g.title} <span>· ${g.note}</span>`;
   const groupFold = (g, open, flip) => html`<button class="tgroup fold" key=${g.id} aria-expanded=${open ? "true" : "false"}
@@ -100,9 +119,10 @@ const myTickets = (() => {
   // local: the page runs on the Mac; opened: the keys whose card shows at first
   function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first}) {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first));
-    const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); redraw(n => n + 1); };
-    const flipStory = key => { flipped.has(key) ? flipped.delete(key) : flipped.add(key); redraw(n => n + 1); };
-    const t = {points: a.points, onAct, redraw, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
+    drawAgain = () => redraw(n => n + 1);
+    const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
+    const flipStory = key => { flipped.has(key) ? flipped.delete(key) : flipped.add(key); drawAgain(); };
+    const t = {points: a.points, onAct, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "") + (a.points ? "" : " nopoints");
     return html`<section class=${cls} aria-label="My tickets">

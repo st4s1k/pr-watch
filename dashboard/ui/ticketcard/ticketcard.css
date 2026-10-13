@@ -1,7 +1,7 @@
 /* A ticket's card (ui/ticketcard/ticketcard.js), under its row on My tickets: the state sentence and whose move it is,
    then its named parts, each on a thin line, then its buttons. The current step amber when it waits for you, blue
    while it runs, as the row's dot. Values from mockups/mytickets2 (extra.css: .tcard, .tsay, .towner, .tpart, .tq,
-   .tans, .tsteps, .tdim, .tac, .tbtns); .tkcard here, as the tour's own card is .tcard. Narrow, as on a phone, My
+   .tsteps, .tdim, .tac, .tbtns); .tkcard here, as the tour's own card is .tcard. Narrow, as on a phone, My
    tickets' band (a container) puts the row's Build it here. Not in the page: the tab fetches it (ui/tickettab/).
    Its amber, green and blue words lean a fifth toward the text: on the card's tint the theme's own colours fell
    below 4.5:1 in the light themes (4.24 in GitHub light). Flat selectors: the app's lowest macOS (13.0) has no CSS
@@ -17,9 +17,8 @@
   .tpart > b { color: var(--muted); font-weight: 600; font-size: 12.5px; }
   .tpart > div { min-width: 0; }                        /* a phone: the answer box and Send stay inside the card */
   .tq { margin: 0 0 8px; } .tq.tdim { margin: 0; }
-  .tans { display: flex; gap: 8px; margin: 0; }
-  .tans input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
-    background: var(--panel); color: var(--text); }
+  .tsaid { white-space: pre-wrap; overflow-wrap: anywhere;   /* your answer: a pasted thread keeps its lines, */
+    max-height: 17.5em; overflow-y: auto; }             /* about 12 of them as its box had, then it scrolls */
   .tsteps { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
   .tsteps .done { color: var(--tk-green); } .tsteps .now { color: var(--tk-amber); font-weight: 650; }
   .tsteps .now.run { color: var(--tk-blue); }

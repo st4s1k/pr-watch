@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your answer on a ticket's card leaves the box at once
+
+- **Fixed** Your answer on a ticket's card leaves the box the moment you press ⌘Return or **Send**. In its place the
+  card says *"Your answer: … · sending…"* until its session has it, even if you fold the card meanwhile.
+- **Changed** Then the card shows your answer alone. While Claude Code holds it, the card adds *"approve it in its
+  session"*.
+- **Fixed** If your answer did not go, the box comes back with your words in it and the reason under it, in red.
+- **Changed** The answer box grows with what you write or paste, up to about 12 lines, and then scrolls. Return adds
+  a line.
+- **Changed** An answer can now have up to 20000 characters, not 2000, so a pasted Slack or Jira thread fits as it is.
+  An answer over 2000 characters reaches its session as a file in the ticket's folder.
+
 ## v1.171.0 · 2026-10-14
 
 ### Six more adapters move into core

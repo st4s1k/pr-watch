@@ -77,7 +77,7 @@ function cutLine(list: QueueKey, line: Cut, k: number, iw: number, n: number) {
   if (line.pause && line.undo) return <Line key={list + k} width={iw} segs={[chip('✕', 'warning'), { t: ' Remove pause', c: 'warning', b: true }]} />
   if (line.pause) {                                                  // as an In flight card's own Pause (Flight.tsx OwnPause)
     return <Line key={list + k} width={iw} segs={[chip('‖', 'warning'), { t: ' Paused here by you', c: 'warning', b: true },
-      { t: ' · ' + RUNNER[list] + ' stops before this item', c: fadedAmber() }]} />
+      { t: ' · ' + RUNNER[list] + ' stops before ' + n, c: fadedAmber() }]} />   // its number ("this item" said not which)
   }
   if (line.preview) {                                                // the one under the pointer: a click places it
     return <Line key={list + k} width={iw} segs={[chip('‖', 'warning'), { t: ' Pause here', c: 'warning' },

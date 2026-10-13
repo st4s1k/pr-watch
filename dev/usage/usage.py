@@ -10,7 +10,7 @@
                               by default) lower (state/gate-held.json); never in the last 12 h before the weekly
                               reset; POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
-    usage.py --series         the week hour by hour, for the dev board's chart in Ghostty (JSON, series() below)
+    usage.py --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series() below)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
                               window, and when each resets (ISO); later runs estimate both, and the daily pace
 
@@ -117,6 +117,7 @@ ANCHOR = os.path.join(HERE, "usage-anchor.json")     # the last real reading, ke
 REFILL = paths.state("usage-refill.json")            # a refill's moment: the pace line starts again from it
 FREE_HOURS = 12                                      # no pause in the week's last 12 h: what is left is used
 GAP = 5.0                                            # the resume line under the pause line, by default
+SERIES_STEP = timedelta(minutes=15)                  # --series: a point every 15 minutes, a spike within an hour shows
 
 
 def fetch():
@@ -409,8 +410,9 @@ def week_now(now, rows=None):
 
 
 def series(now):
-    """The week hour by hour, for the dev board's chart in Ghostty (specs/board-ghostty.md): {"points": [[x, y], ...]
-    with x in % of the week's time from its start (Monday to Monday) and y in % of the week used, an hour apart from
+    """The week every 15 minutes, for the dev board's chart in Ghostty (specs/board-ghostty.md; the maintainer,
+    2026-10-14: "for the day view it's more rough ... maybe we should take 15 to 30 min"): {"points": [[x, y], ...]
+    with x in % of the week's time from its start (Monday to Monday) and y in % of the week used, SERIES_STEP apart from
     where the pace line starts and the last one now, ending at the week as the gate reads it (live: the whole % with
     its tenths); "from": where the pace line starts (a refill, else 0); "opens": where the week's last 12 h start;
     "days": each day's name from the start; "start": when the week started (ISO), for the Day view's hours}. None
@@ -432,7 +434,7 @@ def series(now):
         while i < len(rows) and rows[i][0] <= at:
             spent, i = spent + rows[i][1], i + 1
         points.append([x(at), round(spent * scale, 2)])
-        at += timedelta(hours=1)
+        at += SERIES_STEP
     points.append([x(now), round(used, 2)])
     return {"points": points, "from": x(begin), "opens": x(week_reset - timedelta(hours=FREE_HOURS)),
             "days": [f"{(start + timedelta(days=d)).astimezone():%a}" for d in range(7)], "start": start.isoformat()}

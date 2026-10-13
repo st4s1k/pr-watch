@@ -25,6 +25,7 @@ import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { marksOf, type Mark } from '../weekmarks.ts'
+import { climbRate } from '../zigzag.ts'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -110,11 +111,14 @@ function resumeSegs(u: Week, w: number): Seg[] {
 // While builds wait, when the week is on pace again: "on pace again about Thu 14:20"
 const backParts = (u: Week): Seg[][] => (gateOf(u).waits && u.gate_back ? [[grey('on pace again about ' + u.gate_back)]] : [])
 
-// A mark the week's chart draws, named: "┇ runs out · if builds use all the gate allows" in red, "┋ calendar catches up ·
-// if you use nothing more"
-const markParts = (m: Mark): Seg[][] => (m.kind === 'out'
-  ? [[{ t: '┇ ', c: 'error' }, grey('runs out')], [grey('if builds use all the gate allows')]]
-  : [[{ t: '┋ ', b: true }, grey('calendar catches up')], [grey('if you use nothing more')]])
+// A mark the week's chart draws, named: "┇ runs out · at this week's usual pace, 1.4 % an hour, waiting at each pause"
+// in red (zigzag.ts; with the gate off no waiting), "┋ calendar catches up · if you use nothing more"
+function markParts(m: Mark, u: Week): Seg[][] {
+  if (m.kind === 'meet') return [[{ t: '┋ ', b: true }, grey('calendar catches up')], [grey('if you use nothing more')]]
+  const rate = u.series ? climbRate(u.series) : null
+  const pace = rate != null ? "at this week's usual pace, " + rate.toFixed(1) + ' % an hour' : ''
+  return [[{ t: '┇ ', c: 'error' }, grey('runs out')], ...(pace ? [[grey(pace + (gateOf(u).on ? ', waiting at each pause' : ''))]] : [])]
+}
 
 // From when nothing pauses, "no pause from Sun 19:59"; in the week's last 12 h, that nothing pauses, in the words that
 // fit; off, nothing
@@ -159,7 +163,7 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
       <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
       {line('u-back', backParts(u))}
       {resume.length ? [<Gap key="u-gap-resume" />, <Line key="u-resume" width={iw} segs={resume} />] : []}
-      {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m))])}
+      {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m, u))])}
       {(marks.length || resume.length) && free.length ? [<Gap key="u-gap-free" />] : []}
       {line('u-free', free)}
     </BoardCard>

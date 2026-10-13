@@ -1,0 +1,83 @@
+// Where the week goes from now if builds keep coming (the maintainer, 2026-10-14: "worst case scenario is usage going
+// straight up ... and then flatline until it reaches resume line, and then again up, zig-zagging, can we draw an
+// estimate run out line based on that?", "instead of 90 degrees upward the highest usage rate of change we had this
+// week", then "yes" to the median of the hours with use, then "maybe we should take 15 to 30 min": the median of the
+// 15-minute steps with use): it climbs at this week's usual pace up to the pause line,
+// waits there until the resume line reaches it, climbs again, and so on; in the week's last 12 h, or with the gate
+// off, it climbs straight on. Where it reaches 100 % is where the week runs out (weekmarks.ts), and the Day view draws
+// it in place of a straight pace (dayview.ts). x in % of the week's time, y in % of the week used. Pure, no $.
+import type { At } from './chart.ts'
+import { gapOf, gateOf, resumeOf } from './gate.ts'
+import type { Usage, WeekSeries } from './model.ts'
+
+const HOUR = 100 / 168                                 // an hour, in % of the week's time
+const IN_USE = 0.05                                    // a step that used less, in % of the week an hour, is an idle one
+
+export type Zig = {
+  rate: number                                         // the pace it climbs at, in % of the week an hour
+  path: At[]                                           // from now: each turn, the last where it ends
+  out: number | null                                   // where it reaches 100 %; null when not before the reset
+  meets: number | null                                 // where it first reaches the pause line; null when it does not
+  waits: boolean                                       // builds wait now: it starts flat
+}
+
+// This week's usual pace: the median of its steps with use (usage.py --series: 15 minutes; one under half a step, the
+// last to now, left out), in % of the week an hour; null with none
+export function climbRate(s: Pick<WeekSeries, 'points'>): number | null {
+  const rates: number[] = []
+  const step = median(s.points.slice(1).map(([x], i) => x - s.points[i]![0])) ?? 0
+  for (let i = 1; i < s.points.length; i++) {
+    const [[x0, y0], [x1, y1]] = [s.points[i - 1]!, s.points[i]!]
+    if (x1 - x0 > step / 2) rates.push((y1 - y0) / ((x1 - x0) / HOUR))
+  }
+  return median(rates.filter((r) => r > IN_USE))
+}
+
+// The middle one, or the mean of the middle two; null with none
+function median(ns: number[]): number | null {
+  const sorted = [...ns].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return !sorted.length ? null : sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
+}
+
+// The zig-zag from now; null with no pace read yet
+export function zigzag(s: WeekSeries, u: Usage): Zig | null {
+  const rate = climbRate(s)
+  const first = s.points[s.points.length - 1]
+  if (rate == null || !first) return null
+  const k = rate / HOUR                                // % used per % of time
+  const c = 100 / (100 - s.from)                       // the calendar's climb, the same way
+  const cal = (x: number) => (x - s.from) * c
+  const on = gateOf(u).on
+  const [pause, resume] = [u.gate_points, resumeOf(u)]
+  const holds = (x: number) => on && x < s.opens       // the gate holds before the week's last 12 h
+  let [x, y] = first
+  const path: At[] = [[x, y]]
+  let held = holds(x) && (u.gate_held ? y > cal(x) + resume : y >= cal(x) + pause)
+  const zig: Zig = { rate, path, out: null, meets: null, waits: held }
+  for (let n = 0; n < 1000 && x < 100 && y < 100; n++) {
+    if (held && holds(x)) {
+      if (gapOf(u) > 0) x = Math.min(Math.max(x, s.from + (y - resume) / c), s.opens, 100)   // flat till the resume line
+      else {                                           // no gap: it rides the pause line
+        x = Math.min(Math.max(x, s.from + (100 - pause) / c), s.opens, 100)
+        y = Math.min(100, cal(x) + pause)
+      }
+      path.push([x, y])
+      held = false
+      if (y >= 100) break
+      continue
+    }
+    const hit = holds(x) && k > c ? (pause - y + k * x - c * s.from) / (k - c) : Infinity   // where it meets the pause line
+    const full = x + (100 - y) / k                      // where it reaches 100 %
+    const end = Math.min(full, hit >= x ? hit : Infinity, holds(x) ? s.opens : Infinity, 100)
+    y = end === full ? 100 : y + k * (end - x)
+    x = end
+    path.push([x, y])
+    if (end === hit) {
+      held = true
+      zig.meets ??= x
+    }
+  }
+  if (y >= 100) zig.out = x
+  return zig
+}

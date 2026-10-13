@@ -1,6 +1,7 @@
 // The Usage card's Day view under its "Day ▾" line, where the terminal draws pictures (WeekChart.tsx picks it): the
-// day's chart (daychart.ts), the hours every 3 h under it, a blank line, then one line on the last 3 h's pace (the
-// maintainer, 2026-10-12, to specs/usage-day-accepted.png: "yes queue it") and one on the gate's room for the next
+// day's chart (daychart.ts), the hours every 3 h under it, a blank line, then one line on the zig-zag at this week's
+// usual pace (zigzag.ts; first the last 3 h's pace, the maintainer, 2026-10-12, to specs/usage-day-accepted.png: "yes
+// queue it"; the zig-zag since 2026-10-14) and one on the gate's room for the next
 // build (dayroom.ts; the maintainer, 2026-10-13: "the mockup looks fine for now").
 import { HOUR, HOUR_MS, type Day } from '../dayview.ts'
 import { CHART_ROWS } from '../chart.ts'
@@ -36,21 +37,22 @@ export function hoursRow(day: Day, width: number, tone: Tone): Seg[] {
   return [...segs, { t: ' '.repeat(width - used) }]
 }
 
-// What the pace says, from the longest way to the shortest; # is the time
+// What the zig-zag says, from the longest way to the shortest; # is the time
 const SAYS = {
-  pause: ["At the last 3 h's pace, builds pause at about #.", 'At this pace, builds pause at about #.', 'Builds pause at about #.'],
-  out: ["At the last 3 h's pace, the week runs out at about #.", 'At this pace, the week runs out at about #.', 'The week runs out at about #.'],
-  stays: ["At the last 3 h's pace, builds do not pause before #.", 'At this pace, no pause before #.', 'No pause before #.'],
-  lasts: ["At the last 3 h's pace, the week does not run out before #.", 'At this pace, the week lasts past #.', 'The week lasts past #.'],
+  pause: ["At this week's usual pace, builds pause at about #.", 'At this pace, builds pause at about #.', 'Builds pause at about #.'],
+  out: ["At this week's usual pace, the week runs out at about #.", 'At this pace, the week runs out at about #.', 'The week runs out at about #.'],
+  stays: ["At this week's usual pace, builds do not pause before #.", 'At this pace, no pause before #.', 'No pause before #.'],
+  lasts: ["At this week's usual pace, the week does not run out before #.", 'At this pace, the week lasts past #.', 'The week lasts past #.'],
   waits: ['Builds wait now: the week is past the pause line.', 'Builds wait now.'],
+  held: ['Builds wait now, until the resume line reaches the week.', 'Builds wait for the resume line.', 'Builds wait now.'],
   gone: ['The week has run out.'],
 }
 
-// The pace's line, the longest way that fits `room`: when it meets where builds pause ("At the last 3 h's pace, builds
-// pause at about 20:45.", the time in the week's tone), with the gate off when the week runs out, not within the day
+// The zig-zag's line, the longest way that fits `room`: when it first meets where builds pause ("At this week's usual
+// pace, builds pause at about 20:45.", the time in the week's tone), with the gate off when the week runs out, not within the day
 // that nothing happens before its end ("… builds do not pause before 08:00."); past the line already, that builds wait
 export function paceSays(day: Day, room: number, tone: Tone): Seg[] {
-  const kind = day.over ? (day.pause ? 'waits' : 'gone') : day.cross ? (day.pause ? 'pause' : 'out') : day.pause ? 'stays' : 'lasts'
+  const kind = day.over ? (day.held ? 'held' : day.pause ? 'waits' : 'gone') : day.cross ? (day.pause ? 'pause' : 'out') : day.pause ? 'stays' : 'lasts'
   const time = hm(new Date(day.at ?? day.start + 24 * HOUR_MS))
   const said = SAYS[kind].find((w) => textWidth(w.replace('#', time)) <= room) || SAYS[kind][SAYS[kind].length - 1]!
   if (!said.includes('#')) return [{ t: said, c: 'inactive' }]

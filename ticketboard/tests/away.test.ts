@@ -75,7 +75,7 @@ test('outside a service repo a new start shows the kept pick again', async ($, o
   expect([shows(calls, 'ABC-110'), calls.opened, calls.toasts]).toEqual([true, ['ticketboard'], []])
 })
 
-test('outside a service repo a merged PR is not told to the session (merges.test.ts: it is in a service repo)', async ($, on) => {
+test('outside a service repo a merged PR is not told to the session (notices.test.ts: it is in a service repo)', async ($, on) => {
   const { calls, clock, world } = stubs(on)
   await start($, true, AWAY)
   await command($, 'ABC-100')

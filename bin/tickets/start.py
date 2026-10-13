@@ -24,7 +24,7 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import branches, move, pick, read, search, starts, view, who, work  # noqa: E402
+from tickets import branches, clonefiles, move, pick, read, search, starts, view, who, work  # noqa: E402
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -130,7 +130,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     watched = [repo["name"] for repo in config.get("repos") or []]
     try:
         repo, why = (held["repo"], held.get("why") or "") if again and held.get("repo") in watched else \
-            pick.pick(watched, row, rows, found)
+            pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
     except ValueError as failure:
         return 409, no(str(failure))
     told = {name: held[name] for name in ("build", "moved") if again and name in held}   # Build it said before

@@ -2325,8 +2325,10 @@ shipped is in `CHANGELOG.md`.
   is on. The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
 - **Start on a ticket: one PR Watch session per story, in its own clone; Build it makes the one Jira move.** Start
   shows on a To Do ticket nobody is on. It looks again at the ticket's branches first, then asks who is on it (the
-  rule above). The repo is the watched one with most PRs and branches of the ticket's parent and its children; else
-  the only one; else the first, and the session asks. The session runs in a worktree of PR Watch's clone at origin's
+  rule above). The repo is the watched one with most PRs and branches of the ticket's parent and its children; then
+  the one the title's leading [tag] or the ticket's Jira component names, case ignored; then the one whose PR Watch
+  clone at origin's main holds a file the title names (a CamelCase name); else the only one; else the first, and the
+  session asks. The session runs in a worktree of PR Watch's clone at origin's
   main, `<state_dir>/checkouts/.dev/<repo>-<STORY>`, named `<STORY> · Implementing`, so the PR's card later finds it
   as the ticket's dev session. Its model is a new row of Model per review, "Implementing a ticket" (Opus by
   default); its start and end are lines in `sessions.log`, so Activity's models of the week count it. Build it tells
@@ -2351,7 +2353,10 @@ shipped is in `CHANGELOG.md`.
   Resume goes first: a session of the story's that ended, or could not start, on a subtask still open. A story with
   no subtask of yours open, or a ticket that is no story, starts as itself. Start in my session on a story says
   "let's work on <STORY>", in the repo its subtasks point to. Why: the maintainer, 2026-10-12: "when I auto-start
-  wokring on a ticket, its the parent, subtasks go along with it".
+  wokring on a ticket, its the parent, subtasks go along with it". Then (2026-10-13) a ticket "[Trading] …Test waits
+  for the messages it publishes", with no PR of its parent yet, started in the first repo; its session found the test
+  only in trading and stopped to ask. So the title's tag, the component and a file the title names come before the
+  first repo (`bin/tickets/pick.py`, `clonefiles.py`).
 - **A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.** A
   click on the row opens the card under it; other rows still open Jira. The card says first what happens and whose
   move it is. Then come Question, Steps, Repo and Acceptance, read from the session's folder and its `plan.md`

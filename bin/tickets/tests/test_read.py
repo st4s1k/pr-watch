@@ -74,7 +74,8 @@ class Read(unittest.TestCase):
         bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH]
         self.assertEqual([body.get("nextPageToken") for body in bodies], [None, "p1"])
         self.assertEqual(bodies[0]["jql"], "assignee = currentUser() ORDER BY Rank ASC", "Done tickets too")
-        self.assertTrue({SPRINT, POINTS, NUMBER, "summary", "status", "priority", "parent", "issuelinks"} <= set(bodies[0]["fields"]))
+        self.assertTrue({SPRINT, POINTS, NUMBER, "summary", "status", "priority", "parent", "issuelinks",
+                         "components"} <= set(bodies[0]["fields"]))
         self.assertEqual((kept["site"], kept["at"], kept["sprints"], kept["points"]), (SITE, kit.clock.stamp(), True, True))
         self.assertEqual(kept["rows"][0]["url"], SITE + "/browse/API-3")
         self.assertEqual(sorted(kit.files()), ["tickets/fields.json", "tickets/read.json", "tickets/read.json.lock"])
@@ -183,6 +184,11 @@ class Read(unittest.TestCase):
         self.assertEqual({key: row[key] for key in ("title", "status", "category", "type", "priority", "parent", "blockedBy")},
                          {"title": "Retry the call", "status": "In Progress", "category": "indeterminate", "type": "Story",
                           "priority": "High", "parent": {"key": "API-1", "title": "Payouts"}, "blockedBy": ["API-8"]})
+
+    def test_a_row_names_its_jira_components_for_starts_pick_of_a_repo(self):
+        orders, trading = {"id": "10001", "name": "Orders"}, {"id": "10002", "name": "Trading"}
+        kit = self.kit([issue("API-5", components=[orders, trading]), issue("API-6"), issue("API-7", components=[])])
+        self.assertEqual([row["components"] for row in self.check(kit)["rows"]], [["Orders", "Trading"], [], []])
 
     def test_jira_down_keeps_the_last_rows_and_reports_once_then_it_works_again(self):
         kit = self.kit([issue("API-1")])

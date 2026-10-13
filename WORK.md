@@ -271,7 +271,8 @@ item says its size and kind after its title; a new item goes in by the same rule
   install is copied, one Chrome per part): a test never relies on what an earlier test changed.
 - Before each push, only a parse check of the changed scripts; then push and release. The full `tests/run.sh` runs
   on each release tag in `../pr-watch-test` by the runner's tests job, beside the builds, never in the build folder;
-  what fails comes back as an S · bug item. Builders write tests and run none until the suite is fast. Between commits run only the files you touched (`tests/run.sh test_x`).
+  what fails comes back as an S · bug item. Builders write each test first, run only it, see it fail, then pass (2026-10-13, "TDD"); never a full suite or a
+  whole module, except a move-out, which runs the test modules of the code it moves.
   Two runs at once slow each other down: a server test can drop a connection under load; rerun that module before
   calling it a failure.
 - Do not push this file while a build is running in `../pr-watch-dev`: it forces the build to rebase.

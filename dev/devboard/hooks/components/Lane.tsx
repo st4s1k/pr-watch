@@ -70,8 +70,8 @@ export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause, onSes
 }
 
 // A lane's place on the board: its In flight card, its Watch card under it when open and `watchHere` (narrow), its
-// queue; `list` is its queue's scroll and dropdown
-export type LaneProps = FlightProps & { list: Omit<ListProps, 'width'> & PickProps; watchHere: boolean }
+// queue; `list` is its queue's scroll and dropdown, and its pause here under the pointer
+export type LaneProps = FlightProps & { list: Omit<ListProps, 'width'> & PickProps & { preview?: string }; watchHere: boolean }
 export function lane({ list, watchHere, ...p }: LaneProps) {
   const w = p.lane.watch
   return [

@@ -21,7 +21,8 @@ import { dayHm } from './reader/clock.ts'
 
 // A line over the first item a limit does not reach (its place in its list), its words, what the items under it
 // wait for: the window (dim) or the week (fainter), and whether it is where builds pause (gate: drawn yellow)
-export type Cut = { at: number; words: string; faint: 'window' | 'week'; gate?: true; pause?: true }   // pause: your "pause here"
+export type Cut = { at: number; words: string; faint: 'window' | 'week'; gate?: true; pause?: true; preview?: true; undo?: true }
+// pause: your "pause here"; preview: the one under the pointer; undo: the pointer on a pause here's ‖ (a click takes it away)
 export type Cuts = Record<QueueKey, Cut[]>
 // room: what is left, M units, for an item that starts <start> minutes from now (the pause line climbs, the window's
 // and the week's end stay); gate: what it stops is a build's start (the gate), not a build midway (the window, the
@@ -157,6 +158,6 @@ function begunBefore(builds: Spend[]) {
 
 // How faint the item at <at> is: under the week's line, the window's, or neither
 export function faintAt(lines: Cut[], at: number): Cut['faint'] | null {
-  const over = lines.filter((c) => c.at <= at)
+  const over = lines.filter((c) => c.at <= at && !c.preview)            // a pause here not placed yet fades nothing
   return over.length ? over[over.length - 1]!.faint : null
 }

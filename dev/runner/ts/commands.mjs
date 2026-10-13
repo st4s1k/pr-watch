@@ -9,11 +9,7 @@ import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { buildWorld } from './buildworld.mjs'
-<<<<<<< Updated upstream
-import { pause, resume, RUNNERS, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
-=======
-import { pause, pauseAt, resume, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
->>>>>>> Stashed changes
+import { pause, pauseAt, resume, RUNNERS, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'

@@ -4,12 +4,14 @@
 // otherwise.
 import { NO_RESET } from '../limitwait.ts'
 
-export const T = '/t'
-export const WT = '/t.wt/runner'
+export const T = '/c/pr-watch/dev'
+export const WT = '/c/pr-watch-work/tools'
 export const STOP = '/s/STOP-tools'
 
 export function toolsKit() {
-  const step = (s) => w.steps.push(s)
+  const step = (s) => {
+    if (w.steps.push(s) > 5000) throw new Error('a step taken over and over: ' + w.steps.slice(-6).join(' / '))
+  }
   const w = {
     t: T, wt: WT, stop: STOP,
     steps: [], said: [], flights: [], tasks: [], slept: 0,
@@ -24,16 +26,22 @@ export function toolsKit() {
     branch: '',                                      // the worktree's branch
     branches: [],                                    // the branches there are
     fresh: true,                                     // a new worktree was made
+    trees: true,                                     // a worktree at main was made (a park's, the queue's)
     dirtyFiles: [], aheadCount: 1, onMainNow: true, clash: null,
-    unders: [],                                      // main under the branch at each merge; none left: true
-    lives: [], owns: [],                             // the live folder's branch and own edits at each look
-    merges: [],                                      // each merge ({ ok, said }); none left: it went
-    merged: false,
-    changed: ['devboard/x.ts'],                      // the files the merge changed
+    mains: [],                                       // main under the worktree's HEAD at each look; none left:
+                                                     // onMainNow
+    pushes: [],                                      // each push: true it went; none left: it went
+    takes: [],                                       // the clone taking main at each look ({ waits, moved }); none
+                                                     // left: after a push it moved, the files in w.changed; else
+                                                     // nothing came
+    changed: ['devboard/x.ts'],                      // the tools' files the clone took
     since: ['runner/x.ts'],                          // the files changed in the worktree since its check passed; null:
                                                      // git failed
-    editLooks: 0,                                    // looks while someone edits work.md in the live folder
-    written: false, writes: true, found: true, committed: true, busy: false, sorted: [],
+    editLooks: 0,                                    // looks while someone edits work.md in the worktree
+    written: false, writes: true, found: true, committed: true,
+    inbox: { ok: true, out: '' },                    // inbox-apply.py's answer
+    sorted: [],                                      // the groom's moves
+    queueCommit: 'queue00000',                       // the queue's commit; '' it failed
     restartMarks: false, stopping: false, idling: false,
     restartSaid: '',                                 // run-queue.sh restart's line
     came: (file) => file === STOP && w.stopping,
@@ -58,31 +66,46 @@ export function toolsKit() {
     },
     prompt: () => 'PROMPT\n',
     read: () => (w.passed ? 'ok    tests\nALL BOARD CHECKS PASSED (fake)\n' : 'FAIL  tests\nFAILED: tests types\n'),
-    head: (dir) => (dir === WT ? 'wthead0000' : 'main000000'),
+    head: (dir) => (dir === WT ? (w.done ? 'done000000' : 'wthead0000') : 'main000000'),
+    fetch: () => {},
+    mainSha: () => 'main000000',
     idle: () => w.idling,
     setIdle: (on) => {
       w.idling = on
     },
-    workEdited: () => (w.editLooks > 0 ? (w.editLooks--, true) : w.written),
-    workBusy: () => w.busy,
-    sortWork: () => w.sorted,
-    restoreWork: () => step('restore work.md'),
-    commitWork: (message) => {
-      step(`commit ${message}`)
-      if (w.committed) w.written = false
-      return w.committed
-    },
-    toolsWork: (args) => {
-      step(`tools-work ${args.join(' · ')}`)
-      w.written = w.writes
-      return w.found
-    },
+    // the queue
     firstItem: () => {
       const item = w.items.shift()
       if (item === undefined) w.stopping = true
       return typeof item === 'object' ? item : { title: item ?? '', text: item ?? '' }
     },
     unreadLine: () => w.unread.shift() ?? '',
+    queueTree: (commit) => (step(`queue tree ${commit}`), w.trees),
+    applyInbox: () => w.inbox,
+    sortList: () => w.sorted,
+    commitQueue: (message) => (step(`commit ${message}`), w.queueCommit),
+    takeInbox: (files) => step(`take ${files.join(' ')}`),
+    // work.md in the worktree
+    workEdited: () => (w.editLooks > 0 ? (w.editLooks--, true) : w.written),
+    workTree: () => (step('work tree'), w.trees),
+    toolsWork: (args) => {
+      step(`tools-work ${args.join(' · ')}`)
+      w.written = w.writes
+      return w.found
+    },
+    commitWork: (message) => {
+      step(`commit ${message}`)
+      if (w.committed) {
+        w.written = false
+        w.done = true
+      }
+      return w.committed
+    },
+    dropTop: () => {
+      step('drop top')
+      w.done = false
+    },
+    // the item's worktree and branch
     branchExists: (branch) => w.branches.includes(branch),
     freshTree: (branch) => (step(`fresh tree ${branch}`), w.fresh),
     dropTree: (branch) => step(`drop tree${branch ? ` ${branch}` : ''}`),
@@ -95,31 +118,38 @@ export function toolsKit() {
     },
     dirty: () => w.dirtyFiles,
     ahead: () => w.aheadCount,
-    onMain: () => w.onMainNow,
-    rebaseOnMain: () => (step('rebase'), w.clash),
+    onMain: () => w.mains.shift() ?? w.onMainNow,
+    rebaseOnMain: () => {                            // rebased: main is under it now
+      step('rebase')
+      if (!w.clash) w.onMainNow = true
+      return w.clash
+    },
     check: () => {
       step('check')
       w.passed = w.checks.shift() ?? true
       return w.passed
     },
-    mainSha: () => (w.merged ? 'merged0000' : 'main000000'),
-    liveBranch: () => w.lives.shift() ?? 'main',
-    mainUnder: () => w.unders.shift() ?? true,
-    changedOnBranch: () => w.changed,
-    ownEdits: () => w.owns.shift() ?? [],
+    // the landing
     hold: () => step('hold'),
     letGo: () => step('let go'),
-    mergeFF: (branch) => {
-      const merge = w.merges.shift() ?? { ok: true, said: '' }
-      if (merge.ok) step(`merge ${branch}`)
-      w.merged = merge.ok
-      return merge
+    holdShip: () => step('hold ship'),
+    letGoShip: () => step('let go ship'),
+    push: () => {
+      const went = w.pushes.shift() ?? true
+      step(went ? 'push' : 'push failed')
+      w.landed = w.landed || went
+      return went
     },
-    changedBetween: () => w.changed,
     changedSince: () => w.since,
     firstAfter: () => 'first00000',
     subject: () => 'The item',
     body: () => 'What it did,\nin *plain* words.\n\nCo-Authored-By: Someone <s@example.com>\n',
+    takeMain: () => {
+      const take = w.takes.shift() ?? { waits: '', moved: w.landed ? w.changed : [] }
+      if (!take.waits) w.landed = false
+      step(take.waits ? `take main waits: ${take.waits}` : 'take main')
+      return take
+    },
     restart: () => {
       step('restart')
       return w.restartSaid

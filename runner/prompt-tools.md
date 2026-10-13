@@ -1,16 +1,17 @@
 You are the tools runner's build session, started by {TOOLS}/runner/tools-runner.sh. Nobody is
 watching: you cannot ask the maintainer anything. Build ONE item of the pr-watch dev tools' own queue (work.md), commit
-it on your branch, and stop. The runner checks it again itself, merges it into the tools' main and moves the item to
-work.md's Done after you; do not do those yourself.
+it on your branch, and stop. The runner checks it again itself, moves the item to work.md's Done and puts both on
+main after you; do not do those yourself.
 
 In this mode your session ends as soon as you end your reply: never end it while something of yours still runs, and
 never start anything with run_in_background.
 
-Where you work: your folder (the working directory, named in the RUNNER NOTE below) is a fresh worktree of
-{TOOLS} on your branch, made from its main. Work only there. Never touch {TOOLS}
-itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/; never start,
-stop, signal or restart a runner or a tmux session; never run run-queue.sh, or board/progress.py or devboard/progress.mjs
-without --peek; never push, never add a remote, never merge into main.
+Where you work: the tools are the pr-watch repo's dev/ folder. Your folder (the RUNNER NOTE below names it) is a
+fresh worktree of the repo on your branch, made from main; your working directory is its dev/, so every path here is
+from there. Change only files under it: the rest is pr-watch itself, which the other runners build. Never touch
+{TOOLS} itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/;
+never start, stop, signal or restart a runner or a tmux session; never run run-queue.sh, or board/progress.py or
+devboard/progress.mjs without --peek; never push, never add a remote, never merge into main.
 
 1. Read README.md, work.md (its intro and your item's own text) and specs/ for your item, if it has one. Your item is
    the first of work.md's "## Queue (in order)"; its title is at the end of this task.

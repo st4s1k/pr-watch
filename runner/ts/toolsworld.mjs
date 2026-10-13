@@ -1,41 +1,61 @@
-// The tools runner's world (runner/ts/toolsloop.ts and toolsland.ts), read and written for real: git in the tools' live
-// folder and the item's worktree (../pr-watch-work/tools); runner/tools-work.py, tools-flight.py and
-// groom.py; usage.py's gate; devboard/check.sh; the land lock; a Claude session in the worktree; run-queue.sh restart.
-// Its folders: world.mjs's folders().
+// The tools runner's world (runner/ts/toolsloop.ts and toolsland.ts), read and written for real: git in the pr-watch
+// repo, whose dev/ the tools are (the live folder: the clone the runners run from) and the item's worktree of it
+// (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; runner/tools-work.py,
+// tools-flight.py, inbox-apply.py and groom.py; usage.py's gate; dev/devboard/check.sh; the land lock; a Claude session
+// in the worktree; run-queue.sh restart. Its folders: world.mjs's folders(). Every git path it hands the pure parts is
+// the tools' own, from the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { cpSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { hold } from './hold.ts'
+import { nowNamed } from './inbox.ts'
 import { lockWorld } from './lockworld.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
 import { passWorld } from './waitsworld.mjs'
-import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, pythonLogged, readText, runInto } from './world.mjs'
+import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, pythonLogged, quietGit, readText, runInto }
+  from './world.mjs'
 
+const MAIN = 'origin/main'                          // main as GitHub has it: the one place every Mac lands on
 const paths = (porcelain) => splitLines(porcelain).map((l) => l.slice(3)).filter(Boolean)   // git status --porcelain's
 
 // The ToolsWorld of runner/ts/toolsloop.ts
 export function toolsWorld(f) {
   const { t } = f
+  const repo = gitOut(t, 'rev-parse', '--show-toplevel') || f.repo   // the repo the tools are in: the clone
   const wt = f.work(TOOLS_TREE)
-  const land = join(f.s, '.tools-land.lock')        // held from the merge to the Done line: Stop now lets it finish
-  const work = join(t, 'work.md')
+  const sub = gitOut(t, 'rev-parse', '--show-prefix').replace(/\/$/, '')   // the tools' folder in the repo: dev
+  const own = sub || '.'
+  const inTree = (...p) => join(wt, sub, ...p)       // a tools file in the worktree
+  const land = join(f.s, '.tools-land.lock')        // held from the Done line to the clone taking it: Stop now lets it
+  const ship = join(f.s, '.ship.lock')              // finish; the ship lock: every runner's pushes take turns
+  const inbox = join(t, 'inbox', 'tools')
   const pass = passWorld(f, '.tools-idle')
   const runner = (name, ...args) => pythonLogged(f.log, join(t, 'runner', name), ...args)   // its errors in queue.log
   const logged = (dir, ...args) =>                  // git, its errors in queue.log, as bash's 2>>"$LOG"
     intoLog(f.log, (fd) => spawnSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'ignore', fd] }).status === 0)
-  const workEdited = () => !gitOk(t, 'diff', '--quiet', 'HEAD', '--', 'work.md')
+  const relative = (dir, ...args) => splitLines(gitOut(dir, 'diff', '--name-only', '--no-renames', `--relative=${own}`,
+    ...args))
+  const workEdited = () => isDir(wt) && !gitOk(wt, 'diff', '--quiet', 'HEAD', '--', join(own, 'work.md'))
   const dropTree = (branch) => {
-    if (isDir(wt) && !gitOk(t, 'worktree', 'remove', '--force', wt)) rmSync(wt, { recursive: true, force: true })
-    git(t, 'worktree', 'prune')
-    if (branch) git(t, 'branch', '-q', '-D', branch)
+    if (isDir(wt) && !gitOk(repo, 'worktree', 'remove', '--force', wt)) rmSync(wt, { recursive: true, force: true })
+    git(repo, 'worktree', 'prune')
+    if (branch) git(repo, 'branch', '-q', '-D', branch)
   }
-  const mainWork = () => git(t, 'show', 'main:work.md').stdout ?? ''   // never an edit in progress
+  const treeAt = (sha, ...branch) => {              // a fresh worktree at <sha>, on a new branch when named
+    dropTree('')
+    mkdirSync(dirname(wt), { recursive: true })
+    return logged(repo, 'worktree', 'add', '-q', ...(branch.length ? ['-b', branch[0]] : ['--detach']), wt, sha)
+  }
+  const mainWork = () => git(t, 'show', `${MAIN}:./work.md`).stdout ?? ''   // never an edit in progress
   const readWork = (how, work) => {                 // tools-work.py <how> on that work.md
     const said = spawnSync('/usr/bin/python3', [join(t, 'runner', 'tools-work.py'), how, '-'],
       { input: work, encoding: 'utf8', stdio: ['pipe', 'pipe', 1] })
     return (said.stdout ?? '').trim()
+  }
+  const fetch = () => {
+    quietGit(repo, 'fetch', '-q', 'origin')
   }
   return {
     ...pass,
@@ -44,36 +64,50 @@ export function toolsWorld(f) {
     flight: (args) => {
       runner('tools-flight.py', ...args)
     },
-    session: sessionIn(f, wt),
+    session: (task, label) => sessionIn(f, inTree())(task, label),   // in the worktree's tools: its paths as here
     prompt: () => readText(join(t, 'runner', 'prompt-tools.md')),
     read: readText,
     head: (dir) => gitOut(dir, 'rev-parse', 'HEAD'),
-    // work.md in the live folder
-    workEdited,
-    workBusy: () => workEdited() || existsSync(resolve(t, gitOut(t, 'rev-parse', '--git-path', 'MERGE_HEAD'))),
-    sortWork: () => {
-      const sorted = runner('groom.py', 'sort', work, 'queue')
-      return sorted.ok ? splitLines(sorted.out).filter(Boolean) : []
-    },
-    restoreWork: () => {
-      git(t, 'checkout', '-q', 'HEAD', '--', 'work.md')
-    },
-    commitWork: (message) => logged(t, 'commit', '-q', '-m', message, '--', 'work.md'),
-    toolsWork: ([how, ...args]) => runner('tools-work.py', how, work, ...args).ok,
+    fetch,
+    mainSha: () => gitOut(repo, 'rev-parse', MAIN),
+    // the queue: work.md on main, its inbox (inbox/tools/) put in it in a worktree at main (inbox.ts's InboxWorld)
     firstItem: () => {
+      fetch()
       const work = mainWork()
       return { title: readWork('first', work), text: readWork('text', work) }
     },
     unreadLine: () => readWork('unread', mainWork()),
+    queueTree: (commit) => treeAt(commit),
+    applyInbox: () => (isDir(inbox) ? runner('inbox-apply.py', inTree('work.md'), inbox, 'queue') : { ok: true, out: '' }),
+    sortList: () => {
+      const sorted = runner('groom.py', 'sort', inTree('work.md'), 'queue')
+      return sorted.ok ? splitLines(sorted.out).filter(Boolean) : []
+    },
+    commitQueue: (message) => (logged(wt, 'commit', '-q', '-m', message, '--', join(own, 'work.md'))
+      ? gitOut(wt, 'rev-parse', 'HEAD') : ''),
+    takeInbox: (files) => {                          // each by the name it has now; one gone meanwhile is left
+      mkdirSync(join(inbox, 'done'), { recursive: true })
+      for (const file of files) {
+        const name = nowNamed(file, readdirSync(inbox))
+        if (name) renameSync(join(inbox, name), join(inbox, 'done', name))
+      }
+    },
+    // work.md in the worktree
+    workEdited,
+    workTree: () => treeAt(MAIN),
+    toolsWork: ([how, ...args]) => runner('tools-work.py', how, inTree('work.md'), ...args).ok,
+    commitWork: (message) => logged(wt, 'commit', '-q', '-m', message, '--', join(own, 'work.md')),
+    dropTop: () => {
+      git(wt, 'reset', '-q', '--hard', 'HEAD~1')
+    },
     // the item's worktree and branch
-    branchExists: (branch) => gitOk(t, 'rev-parse', '-q', '--verify', `refs/heads/${branch}`),
+    branchExists: (branch) => gitOk(repo, 'rev-parse', '-q', '--verify', `refs/heads/${branch}`),
     freshTree: (branch) => {
-      dropTree('')
-      mkdirSync(dirname(wt), { recursive: true })
-      if (!logged(t, 'worktree', 'add', '-q', '-b', branch, wt, 'main')) return false
+      fetch()
+      if (!treeAt(MAIN, branch)) return false
       try {                                         // git ignores them; tsc needs them
         const types = join('devboard', '.claude-plugin', 'types')
-        cpSync(join(t, types), join(wt, types), { recursive: true })
+        cpSync(join(t, types), inTree(types), { recursive: true })
       } catch {
         pass.say('  no devboard/.claude-plugin/types in the live folder: the type check fails until the board is loaded ' +
           'once')
@@ -82,7 +116,7 @@ export function toolsWorld(f) {
     },
     dropTree,
     deleteBranch: (branch) => {
-      git(t, 'branch', '-q', '-D', branch)
+      git(repo, 'branch', '-q', '-D', branch)
     },
     keepLeft: () => {
       if (!isDir(wt)) return
@@ -97,36 +131,45 @@ export function toolsWorld(f) {
       logged(wt, 'checkout', '-q', '-B', branch)
     },
     dirty: () => paths(git(wt, 'status', '--porcelain').stdout ?? ''),
-    ahead: (branch) => Number(gitOut(t, 'rev-list', '--count', `main..${branch}`)) || 0,
-    onMain: () => gitOk(wt, 'merge-base', '--is-ancestor', 'main', 'HEAD'),
+    ahead: (branch) => Number(gitOut(repo, 'rev-list', '--count', `${MAIN}..${branch}`)) || 0,
+    onMain: () => gitOk(wt, 'merge-base', '--is-ancestor', MAIN, 'HEAD'),
     rebaseOnMain: () => {
-      if (gitOk(wt, 'rebase', '-q', 'main')) return null
-      const clash = splitLines(gitOut(wt, 'diff', '--name-only', '--diff-filter=U'))
+      if (gitOk(wt, 'rebase', '-q', MAIN)) return null
+      const clash = splitLines(gitOut(wt, 'diff', '--name-only', '--diff-filter=U', `--relative=${own}`))
       git(wt, 'rebase', '--abort')
       return clash
     },
-    check: (log) => runInto(log, './devboard/check.sh', ['--no-update'], { cwd: wt, env: ownEnv() }).status === 0,
-    // the merge into the live folder
-    mainSha: () => gitOut(t, 'rev-parse', 'main'),
-    liveBranch: () => gitOut(t, 'symbolic-ref', '-q', '--short', 'HEAD'),
-    mainUnder: (branch) => gitOk(t, 'merge-base', '--is-ancestor', 'main', branch),
-    changedOnBranch: (branch) => splitLines(gitOut(t, 'diff', '--name-only', 'main', branch)),
-    ownEdits: () => paths(git(t, 'status', '--porcelain', '-uall').stdout ?? ''),
+    check: (log) => runInto(log, './devboard/check.sh', ['--no-update'], { cwd: inTree(), env: ownEnv() }).status === 0,
+    // the landing: the Done line and the push, under the land lock and the ship lock
     hold: () => hold(lockWorld(f), land, String(process.pid),   // its holder: this node, so a node that died lets go
-      { who: f.who, what: 'merge into the tools main', then: 'merges its item into the tools main' }),
+      { who: f.who, what: 'tools item onto main', then: 'puts its item on main' }),
     letGo: () => rmSync(land, { recursive: true, force: true }),
-    mergeFF: (branch) => {
-      const merged = git(t, 'merge', '-q', '--ff-only', branch)
-      return { ok: merged.status === 0, said: firstLine((merged.stdout ?? '') + (merged.stderr ?? '')) }
-    },
-    changedBetween: (a, b) => splitLines(gitOut(t, 'diff', '--name-only', '--no-renames', a, b)),
+    holdShip: () => hold(lockWorld(f), ship, String(process.pid), { who: f.who, what: 'push of a tools change',
+      then: 'pushes a tools change' }),
+    letGoShip: () => rmSync(ship, { recursive: true, force: true }),
+    push: () => quietGit(wt, 'push', '-q', 'origin', 'HEAD:main'),
     changedSince: (sha) => {
-      const diff = git(wt, 'diff', '--name-only', '--no-renames', sha, 'HEAD')
+      const diff = git(wt, 'diff', '--name-only', '--no-renames', `--relative=${own}`, sha, 'HEAD')
       return diff.status === 0 ? splitLines(diff.stdout ?? '') : null
     },
-    firstAfter: (from, to) => splitLines(gitOut(t, 'rev-list', '--reverse', `${from}..${to}`))[0] ?? '',
-    subject: (sha) => gitOut(t, 'log', '-1', '--format=%s', sha),
-    body: (sha) => git(t, 'log', '-1', '--format=%b', sha).stdout ?? '',
+    firstAfter: (from, to) => splitLines(gitOut(repo, 'rev-list', '--reverse', `${from}..${to}`))[0] ?? '',
+    subject: (sha) => gitOut(repo, 'log', '-1', '--format=%s', sha),
+    body: (sha) => git(repo, 'log', '-1', '--format=%b', sha).stdout ?? '',
+    // the live folder takes main: a fast-forward, never over its own commits or edits
+    takeMain: () => {
+      if (gitOut(repo, 'symbolic-ref', '-q', '--short', 'HEAD') !== 'main') return { waits: 'the clone is not on main', moved: [] }
+      if (gitOk(repo, 'merge-base', '--is-ancestor', MAIN, 'HEAD')) return { waits: '', moved: [] }   // it has main
+      if (!gitOk(repo, 'merge-base', '--is-ancestor', 'HEAD', MAIN)) {
+        return { waits: 'the clone has commits of its own not on GitHub', moved: [] }
+      }
+      const coming = splitLines(gitOut(repo, 'diff', '--name-only', 'HEAD', MAIN))
+      const mine = paths(git(repo, 'status', '--porcelain', '-uall').stdout ?? '').filter((p) => coming.includes(p))
+      if (mine.length) return { waits: `your edits to ${mine.slice(0, 5).join(' ')} in the clone`, moved: [] }
+      const before = gitOut(repo, 'rev-parse', 'HEAD')
+      const merged = git(repo, 'merge', '-q', '--ff-only', MAIN)
+      if (merged.status !== 0) return { waits: firstLine((merged.stdout ?? '') + (merged.stderr ?? '')), moved: [] }
+      return { waits: '', moved: relative(repo, before, 'HEAD') }
+    },
     // live
     restart: () => intoLog(f.log, (fd) => spawnSync(join(t, 'run-queue.sh'), ['restart'],
       { stdio: ['ignore', 'pipe', fd], encoding: 'utf8', env: ownEnv() }).stdout?.trim() ?? ''),

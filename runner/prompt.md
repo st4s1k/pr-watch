@@ -88,7 +88,8 @@ and never start anything with run_in_background.
    reads these words. The runner counts an item's builds by its text and that line: when neither changes, it stops as
    "no progress". Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message plain, no
    attribution) on your branch. Do not push.
-6. Keep usage low: read only the parts of big files you need; no long explorations.
+6. Keep usage low: read only the parts of big files you need; no long explorations. Leave dev/ (the dev tools: the
+   tools runner builds them) and plugins/ alone: your item changes PR Watch itself.
 7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
    with the fake gh in sandboxes, no company or personal strings in tracked files.
 8. A decision only the maintainer can make and that blocks the item: write it under "Waiting for the maintainer"

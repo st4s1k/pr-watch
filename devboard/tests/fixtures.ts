@@ -162,7 +162,7 @@ export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: '
 const TOOL_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 2, title: 'Tools item ' + (i + 2), size: 'S', kind: 'polish', building: false }))
 const toolStages = (build: Partial<Stage>, check: Partial<Stage>, merge: Partial<Stage>): Stage[] => [
   { ...WAITS(''), weight: 6, ...build, name: 'Build' }, { ...WAITS('tests and the type check'), weight: 2, ...check, name: 'Check' },
-  { ...WAITS('into the live folder'), ...merge, name: 'Merge' }, { ...WAITS("after the runners' restart"), name: 'Live' }]
+  { ...WAITS('onto main, pushed'), ...merge, name: 'Merge' }, { ...WAITS("after the runners' restart"), name: 'Live' }]
 export const TOOLS_BUILDING: Tools = {
   queue: { next: [{ n: 1, title: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', building: true }, ...TOOL_ITEMS], count: 7 },
   flight: { item: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', commit: '', next: null, stage: 'build',

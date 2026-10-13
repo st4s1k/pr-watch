@@ -1,8 +1,8 @@
 // The tools runner's loop (runner/ts/toolsloop.ts) on a made-up world: STOP-tools ends it at its top; an item built in a
-// fresh worktree on its own branch, then landed (toolsland.ts); a parked item's branch name never taken again; a
+// fresh worktree of the repo at main on its own branch, then landed (toolsland.ts); a parked item's branch name never taken again; a
 // session that asks or did not finish parks; one cut off is built afresh later, not a try; no worktree stops; an empty
 // queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move, one
-// built in parts; work.md groomed before each item; a STOP-tools while paused ends it before its item; a live item
+// built in parts; the tools' inbox put in work.md and work.md groomed before each item, pushed alone; a STOP-tools while paused ends it before its item; a live item
 // settled before STOP-tools ends it. The bash side:
 // devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -20,7 +20,7 @@ test('STOP-tools ends the loop at its top, the file gone, a live item settled fi
   w.stopping = true
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.said, ["started: work.md's queue, one item at a time", 'stopped (STOP-tools file)'])
-  assert.deepEqual(w.steps, ['unstop'])
+  assert.deepEqual(w.steps, ['take main', 'unstop'])                                   // the clone takes main first
   assert.deepEqual(w.flights, ['done --if live --note the runners restarted on it'])   // stopped, it settles no more
 })
 
@@ -29,14 +29,15 @@ test('an item built in a fresh worktree on its branch by one session, then lande
   w.items = [ITEM]
   w.sessions = [{ result: 'READY abc First item.' }]
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.steps.slice(0, 2), ['fresh tree tools/first-item', 'session build'])
+  assert.deepEqual(w.steps.slice(0, 5), ['take main', 'queue tree main000000', 'drop tree', 'fresh tree tools/first-item',
+    'session build'])
   assert.deepEqual(w.flights.slice(0, 2), ['done --if live --note the runners restarted on it',   // each pass
     `build --item ${ITEM} --branch tools/first-item --by runner`])
   assert.ok(w.said.includes(`start: ${ITEM}`))
   assert.equal(w.tasks[0], buildPrompt('PROMPT\n', WT, 'tools/first-item', 'wthead0000', ITEM))
-  assert.equal(w.tasks[0], `PROMPT\n\nRUNNER NOTE: your folder is ${WT}, on branch tools/first-item, made from the ` +
-    `tools' main at wthead0. Your item: ${ITEM}`)
-  assert.ok(w.steps.includes('merge tools/first-item'))
+  assert.equal(w.tasks[0], `PROMPT\n\nRUNNER NOTE: your folder is ${WT}, on branch tools/first-item, made from main ` +
+    `at wthead0. Your item: ${ITEM}`)
+  assert.ok(w.steps.includes('push'))
 })
 
 test('a branch a parked item keeps is never taken again', () => {
@@ -131,22 +132,23 @@ test('an item built in parts: its title the same, its text changed at each build
   assert.ok(!w.said.some((l) => l.startsWith('no progress')))
 })
 
-test("work.md groomed: each move said, committed; never over an edit or a merge; a failed commit restores it", () => {
+test("the tools' inbox put in work.md and the queue groomed, in a tree at main, pushed alone; then its files done", () => {
   const w = toolsKit()
+  w.inbox = { ok: true, out: 'Small.\t01-small.item\nnot queued: 02-bad.item: no bold title first\n' }
   w.sorted = ['2 → 1 Small.']
   groomTools(w)
-  assert.deepEqual(w.said, ["  groomed the tools' queue: 2 → 1 Small."])
-  assert.deepEqual(w.steps, ['commit work.md: groomed by the runner (the queue rule)'])
-  const busy = toolsKit()
-  busy.sorted = ['2 → 1 Small.']
-  busy.busy = true
-  groomTools(busy)
-  assert.deepEqual([busy.said, busy.steps], [[], []])
-  const failed = toolsKit()
-  failed.sorted = ['2 → 1 Small.']
-  failed.committed = false
-  groomTools(failed)
-  assert.equal(failed.steps.at(-1), 'restore work.md')
+  assert.deepEqual(w.said, ['  not queued: 02-bad.item: no bold title first', '  groomed: 2 → 1 Small.'])
+  assert.deepEqual(w.steps, ['queue tree main000000', 'commit work.md: queued Small.; groomed: 1 moved by the queue rule',
+    'hold ship', 'push', 'let go ship', 'take 01-small.item', 'drop tree'])
+  const none = toolsKit()
+  groomTools(none)
+  assert.deepEqual([none.said, none.steps], [[], ['queue tree main000000', 'drop tree']])
+  const moved = toolsKit()
+  moved.sorted = ['2 → 1 Small.']
+  moved.mains = [false]
+  groomTools(moved)
+  assert.equal(moved.said.at(-1), "  the tools' queue change waits: main moved under it; again at the next pass")
+  assert.ok(!moved.steps.some((s) => s.startsWith('take')))
 })
 
 test('paused before its item: a STOP-tools meanwhile ends the loop, no session started', async () => {

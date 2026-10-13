@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.169.2 · 2026-10-13
 
 ### Start picks the repo a ticket names in its title, its component or a file
 - **Fixed** Start on a ticket with no PR of its parent yet now picks the repo the ticket points to. Before, it took

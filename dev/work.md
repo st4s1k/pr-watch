@@ -889,3 +889,5 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   reloads by itself.
 - **A build's expected time comes from past builds of its size and kind, not its runner's last 10 builds of any size**
   a6af6e9d: Built by hand in the dev session.
+- **Pause here: the preview is a row of its own before the item; none where a pause stands; the placed line says Remove
+  pause under the pointer** e4814938: Built by hand in the dev session.

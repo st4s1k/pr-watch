@@ -16,7 +16,7 @@ FAMILY = "key in ({keys}) OR parent in ({keys}) ORDER BY Rank ASC"   # stories a
 SEARCH = "/rest/api/3/search/jql"
 PAGE = 100                                             # issues per page: Jira's most
 PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
-BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks")
+BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks", "components")
 BLOCKED_BY = "is blocked by"                           # Jira's Blocks link, read from the blocked ticket
 DONE = "done"                                          # a status category: the work is over
 CLOSED = "closed"                                      # a sprint's state: over
@@ -104,7 +104,7 @@ def blocked_by(links: list) -> list:
 def row(issue: dict, site: str, ids: dict) -> dict:
     """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate, done), type,
     subtask (its type is a subtask's), priority, parent ({key, title} or None), points (or None), sprint (sprint()),
-    past (past()), blockedBy}."""
+    past (past()), blockedBy, components (their names: Start's pick of a repo, pick.py)}."""
     fields, key = issue.get("fields") or {}, issue["key"]
     status, parent = fields.get("status") or {}, fields.get("parent")
     return {"key": key, "title": fields.get("summary") or "", "url": f"{site}/browse/{key}",
@@ -117,7 +117,9 @@ def row(issue: dict, site: str, ids: dict) -> dict:
             "points": points(fields, ids.get("points") or []),
             "sprint": sprint(fields.get(ids["sprint"])) if ids.get("sprint") else None,
             "past": past(fields.get(ids["sprint"])) if ids.get("sprint") else None,
-            "blockedBy": blocked_by(fields.get("issuelinks") or [])}
+            "blockedBy": blocked_by(fields.get("issuelinks") or []),
+            "components": [one["name"] for one in fields.get("components") or [] if isinstance(one, dict)
+                           and one.get("name")]}
 
 
 def stories(rows: list) -> list:

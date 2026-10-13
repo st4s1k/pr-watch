@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start picks the repo a ticket names in its title, its component or a file
+- **Fixed** Start on a ticket with no PR of its parent yet now picks the repo the ticket points to. Before, it took
+  your first watched repo, and the session stopped to ask.
+- **Changed** The order is: the parent's PRs and branches, then the title's leading `[Tag]`, then the Jira component,
+  case ignored. Then the one repo whose clone holds a file the title names, such as `OrderServiceTest`. Else your first
+  repo, as before.
+- **Changed** The ticket's card says why, such as "the title names trading" or "trading holds OrderServiceTest.java".
+- **Changed** The Jira read now asks for each ticket's `components`.
+
 ## v1.169.1 · 2026-10-13
 
 ### A running row's blue dot shows its full round glow

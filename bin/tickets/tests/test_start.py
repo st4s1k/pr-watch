@@ -1,10 +1,11 @@
 """Start and Build it (start.py, starts.py, pick.py, move.py, branches.one()): Start on a To Do ticket nobody is on
 keeps the story's start and launches it, after a fresh look at its branches; anyone on it, a ticket not in To Do, a
 story PR Watch's session already holds, no repo: no start, and why in the row's words; Resume keeps its repo and
-leaves out its own branch and PR. The repo: the parent's PRs and branches, else the only one, else the first. Build it
-tells the session first, then makes the one Jira move, only from To Do; a session the message does not reach moves
-nothing; a second press is refused; a message held for approval moves the ticket once the session builds. sweep(): an
-ended session, a start that never finished. On the test kit, with fake acts; seconds."""
+leaves out its own branch and PR. The repo: the parent's PRs and branches, then the title's [tag] or the component,
+then the one clone that holds a file the title names, else the only one, else the first. Build it tells the session
+first, then makes the one Jira move, only from To Do; a session the message does not reach moves nothing; a second
+press is refused; a message held for approval moves the ticket once the session builds. sweep(): an ended session, a
+start that never finished. On the test kit, with fake acts and clones of git's own; seconds."""
 import os
 import sys
 import unittest
@@ -13,9 +14,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import fakes, files, jira  # noqa: E402
+from core import fakes, files, git, jira  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, branches, claims, move, pick, read, start, starts, work  # noqa: E402
+from tickets import api, branches, claims, clonefiles, move, pick, read, start, starts, work  # noqa: E402
 
 SITE = "https://acme.atlassian.net"
 REPOS = [{"name": "api", "repo": "acme/api", "host": "github.com"}, {"name": "web", "repo": "acme/web", "host": "github.com"}]
@@ -25,6 +26,8 @@ IN_REVIEW = {"fields": {"status": {"name": "In Review", "statusCategory": {"key"
 TRANSITIONS = {"transitions": [{"id": "11", "to": {"name": "Blocked", "statusCategory": {"key": "indeterminate"}}},
                                {"id": "21", "to": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}},
                                {"id": "31", "to": {"name": "Done", "statusCategory": {"key": "done"}}}]}
+NO_CLONE = {}.get                                      # pick()'s files: no watched repo has a clone here
+COMMIT = ("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-qm")
 
 
 def row(key, status="To Do", category="new", parent="ABC-1", subtask=False):
@@ -32,6 +35,19 @@ def row(key, status="To Do", category="new", parent="ABC-1", subtask=False):
             "type": "Sub-task" if subtask else "Story", "subtask": subtask, "priority": "Medium",
             "parent": {"key": parent, "title": "The epic"} if parent else None, "points": 3, "sprint": None,
             "blockedBy": []}
+
+
+def clone(state_dir, name, *paths):
+    """PR Watch's clone of repo `name` with the empty files `paths` at origin's main: a git folder of its own."""
+    where = git.clone_folder(state_dir, name)
+    os.makedirs(where, exist_ok=True)
+    for path in paths:
+        files.write_text(os.path.join(where, path), "")
+    git.must(where, "init", "-q")
+    git.must(where, "add", "-A")
+    git.must(where, *COMMIT, "main")
+    git.must(where, "update-ref", "refs/remotes/origin/HEAD", "HEAD")
+    return where
 
 
 def refs(*names):
@@ -192,6 +208,24 @@ class Start(Setup):
         kit = self.kit([row("ABC-8")], repos=[])
         self.assertEqual(self.start(kit, "ABC-8"), (409, {"ok": False, "message": "PR Watch watches no repo"}))
 
+    def test_start_picks_the_repo_whose_clone_holds_the_file_the_title_names(self):
+        kit = self.kit([dict(row("ABC-8"), title="FooServiceTest waits for the messages it publishes")])
+        clone(self.state, "web", "src/test/FooServiceTest.java")
+        self.assertEqual(self.start(kit, "ABC-8"), (200, {"ok": True}))
+        kept = starts.kept(self.state)["ABC-8"]
+        self.assertEqual((kept["repo"], kept["why"]), ("web", "web holds FooServiceTest.java"), "api has no clone")
+
+    def test_a_clones_file_names_are_those_at_origins_main_and_no_clone_has_none(self):
+        self.kit([])
+        where = clone(self.state, "web", "src/test/FooServiceTest.java", "README.md")
+        files.write_text(os.path.join(where, "Later.java"), "")
+        git.must(where, "add", "-A")
+        git.must(where, *COMMIT, "after origin's main")
+        self.assertEqual(clonefiles.names(self.state, "web"), {"FooServiceTest.java", "README.md"})
+        self.assertIsNone(clonefiles.names(self.state, "api"), "no clone: no clue")
+        git.must(where, "update-ref", "-d", "refs/remotes/origin/HEAD")
+        self.assertIsNone(clonefiles.names(self.state, "web"), "no origin's main yet: no clue")
+
 
 class Pick(unittest.TestCase):
 
@@ -200,11 +234,41 @@ class Pick(unittest.TestCase):
         found = {"ABC-7": {"pr": {"repo": "web", "number": 3}, "branch": [{"repo": "web", "branch": "abc-7"}]},
                  "ABC-6": {"teammate": {"repo": "api", "number": 4, "author": "Alex"}},
                  "ABC-1": {"branch": [{"repo": "gone", "branch": "abc-1"}]}, "XYZ-1": {"pr": {"repo": "api", "number": 5}}}
-        self.assertEqual(pick.pick(["api", "web"], rows[0], rows, found), ("web", pick.FROM_PARENT), "two in web")
-        self.assertEqual(pick.pick(["api", "web"], row("ABC-9", parent=None), rows, found), ("api", pick.FIRST))
-        self.assertEqual(pick.pick(["web"], row("ABC-9", parent=None), rows, {}), ("web", pick.ONLY))
+        self.assertEqual(pick.pick(["api", "web"], rows[0], rows, found, NO_CLONE), ("web", pick.FROM_PARENT), "two in web")
+        self.assertEqual(pick.pick(["api", "web"], row("ABC-9", parent=None), rows, found, NO_CLONE), ("api", pick.FIRST))
+        self.assertEqual(pick.pick(["web"], row("ABC-9", parent=None), rows, {}, NO_CLONE), ("web", pick.ONLY))
         with self.assertRaises(ValueError):
-            pick.pick([], rows[0], rows, found)
+            pick.pick([], rows[0], rows, found, NO_CLONE)
+
+    def test_the_titles_leading_tag_then_the_component_name_a_repo_case_ignored(self):
+        def ticket(title, components=()):
+            return dict(row("ABC-9", parent=None), title=title, components=list(components))
+        watched = ["api", "orders", "trading"]
+        self.assertEqual(pick.pick(watched, ticket("[Trading] It waits for the messages it publishes"), [], {}, NO_CLONE),
+                         ("trading", "the title names trading"), "over the first repo")
+        self.assertEqual(pick.pick(watched, ticket("[BE] [Orders] Retry the call", ["Trading"]), [], {}, NO_CLONE),
+                         ("orders", "the title names orders"), "any leading tag; the title before the component")
+        self.assertEqual(pick.pick(watched, ticket("[BE] Retry the call", ["Orders"]), [], {}, NO_CLONE),
+                         ("orders", "its Jira component names orders"))
+        self.assertEqual(pick.pick(watched, ticket("Retry the [Orders] call", ["Payments"]), [], {}, NO_CLONE),
+                         ("api", pick.FIRST), "a tag inside the title, a component not watched: no clue")
+
+    def test_the_one_clone_that_holds_a_file_the_title_names_picks_its_repo(self):
+        ticket = dict(row("ABC-9", parent=None), title="[BE] OrderPlacedPublishingIntegrationTest waits for the "
+                                                       "messages it publishes")
+        clones = {"api": {"README.md", "OrderService.java"}, "trading": {"OrderPlacedPublishingIntegrationTest.java"}}
+        self.assertEqual(pick.pick(["api", "trading", "web"], ticket, [], {}, clones.get),
+                         ("trading", "trading holds OrderPlacedPublishingIntegrationTest.java"), "web: no clone")
+        twice = dict(clones, api={"OrderPlacedPublishingIntegrationTest.kt"})
+        self.assertEqual(pick.pick(["api", "trading"], ticket, [], {}, twice.get), ("api", pick.FIRST), "two hold it")
+        self.assertEqual(pick.pick(["api", "trading"], dict(ticket, title="OrderServiceTest fails"), [], {}, clones.get),
+                         ("api", pick.FIRST), "none holds it")
+
+    def test_the_parents_prs_and_branches_still_win_over_every_other_clue(self):
+        rows = [dict(row("ABC-8"), title="[Trading] FooServiceTest fails", components=["Orders"]), row("ABC-7")]
+        found = {"ABC-7": {"branch": [{"repo": "web", "branch": "abc-7"}]}}
+        self.assertEqual(pick.pick(["api", "orders", "trading", "web"], rows[0], rows, found,
+                                   {"trading": {"FooServiceTest.java"}}.get), ("web", pick.FROM_PARENT))
 
 
 class BuildIt(Setup):

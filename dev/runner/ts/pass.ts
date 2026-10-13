@@ -1,5 +1,5 @@
 // What the two build loops do alike at each pass (buildloop.ts, toolsloop.ts): STOP ends them after their item, the
-// usage gate holds new builds, an empty list is said once and looked at again, an item that does not move stops them.
+// usage gate holds new builds, so does the lock on origin while another Mac holds it (originlock.ts), an empty list is said once and looked at again, an item that does not move stops them.
 // Pure: the runner's world comes in as a PassWorld (the real one: waitsworld.mjs's passWorld).
 import { LOOK, nap, type WaitsWorld } from './waits.ts'
 
@@ -7,6 +7,7 @@ export const GATE_WAIT = 1800                       // seconds before the usage 
 export const IDLE_WAIT = 300                        // before an empty list is looked at again
 export const BETWEEN = 30                           // between two items
 export const MOST_TRIES = 2                         // builds of one item before the runner stops
+export const LOCK_WAIT = 300                        // before the lock on origin is tried again
 
 // How a loop ended: STOP (the maintainer's), its queue done, or stopping (said why; the watchdog looks)
 export type LoopEnd = 'stopped' | 'done' | 'stopping'
@@ -16,6 +17,8 @@ export type PassWorld = WaitsWorld & {
   unstop(): void                                    // that file gone
   gate(): boolean                                   // usage/usage.py --gate: false while builds wait
   gateFile(): string                                // state/gate.json as it reads now ('' with none): a change ends the gate's wait
+  lock(): string                                    // the lock on origin taken (originlock.ts's take): '' when this
+                                                    // Mac holds it, else why no build starts
   idle(): boolean                                   // its idle mark (state/.bugs-idle, .tools-idle): the empty list said
   setIdle(on: boolean): void
 }
@@ -34,6 +37,22 @@ export function gateWait(w: PassWorld) {
   w.say('paused by the usage gate; looking again in 30 min, or as soon as the gate changes')
   const was = w.gateFile()
   for (let n = Math.ceil(GATE_WAIT / LOOK); n > 0 && !w.came(w.stop) && w.gateFile() === was; n--) w.sleep(LOOK)
+}
+
+// The lock on origin before each build: take() is false while another Mac holds it or origin is not reached, said
+// once until the words change; "goes on" said once it is this Mac's again. wait(): 5 min, a STOP ends it early
+export function lockGate() {
+  let said = ''
+  return {
+    take: (w: PassWorld) => {
+      const why = w.lock()
+      if (why && why !== said) w.say(why)
+      if (!why && said) w.say('the lock on origin is this Mac\'s: builds go on')
+      said = why
+      return !why
+    },
+    wait: (w: PassWorld) => nap(w, LOCK_WAIT, w.stop),
+  }
 }
 
 // Nothing to build: <words> said once until there is, then 5 min

@@ -4,6 +4,7 @@
 // ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { BUGS as BUG_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
+import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
 import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 
 export type TmuxWorld = {
@@ -164,7 +165,7 @@ function known(w: ControlWorld, lane: string) {
   return false
 }
 
-// run-queue.sh status: what runs, the tests job's state, the log's last lines
+// run-queue.sh status: what runs, the tests job's state, who holds the lock on origin, the log's last lines
 export function status(w: ControlWorld) {
   const on = (name: string) => (w.has(name) ? 'running' : 'not running')
   w.print(on(QUEUE))
@@ -172,5 +173,6 @@ export function status(w: ControlWorld) {
   w.print(`tools runner: ${on(TOOLS)}`)
   w.print(`tests job: ${w.has(TESTS) ? w.read('tests-job.json').replace(/[\n ]/g, '').slice(0, 160) : 'not running'}`)
   w.print(`errors loop: ${on(ERRORS)}`)
+  w.print(lockStatus(lockOf(w.read('origin-lock.json')), w.now()))
   for (const line of w.tail(8)) w.print(line)
 }

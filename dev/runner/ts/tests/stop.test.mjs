@@ -2,7 +2,7 @@
 // session; After the current items tells each runner to end after its item; a wrong way says how; Stop now waits for a
 // push or a tools merge under way, said once, then every loop ends and only the runners' sessions; After the current
 // items waits for each loop to end by itself; the queue a killed build took is pushed; a build's uncommitted work is
-// kept; the tools' In flight cleared; Start lets an end that runs finish, then the stop, the STOP files and a Pause go.
+// kept; the tools' In flight cleared; the lock on origin let go once every loop ended; Start lets an end that runs finish, then the stop, the STOP files and a Pause go.
 // The bash side: devboard/tests/test_stop.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -20,7 +20,7 @@ function stopWorld(opts = {}) {
   return Object.assign(w, {
     work: (name) => '/home/code/pr-watch-work/' + name,
     living: new Set(opts.living ?? []),
-    sessions: opts.sessions ?? [], saved: [], kept: [], testsJobOff: 0, cleared: 0,
+    sessions: opts.sessions ?? [], saved: [], kept: [], testsJobOff: 0, cleared: 0, freed: [],
     alive: (pid) => w.living.has(pid),
     takeSessions: () => w.sessions,
     keepWork: (dir, name, why) => {
@@ -30,6 +30,7 @@ function stopWorld(opts = {}) {
     saveQueue: (base) => w.saved.push(base),
     testsOff: () => w.testsJobOff++,
     clearFlight: () => w.cleared++,
+    freeOrigin: () => w.freed.push([...w.tmux]),     // the tmux sessions still there as it is let go
   })
 }
 
@@ -101,7 +102,7 @@ test('a Start meanwhile ends the wait with nothing ended', () => {
 })
 
 test('the end pushes the queue a killed build took, keeps each build folder work and clears the tools In flight', () => {
-  const w = stopWorld({ files: { STOPPED: '2026-10-07T18:02:00 now\n', '.queue-base': 'abc1234\n', '.queue-base-bugs': '',
+  const w = stopWorld({ alive: [...LOOPS, 'pr-watch-health'], files: { STOPPED: '2026-10-07T18:02:00 now\n', '.queue-base': 'abc1234\n', '.queue-base-bugs': '',
     'tools-flight.json': '{\n "by": "runner",\n "stage": "check"\n}\n' } })
   endAll(w)
   assert.deepEqual(w.saved, ['abc1234'])
@@ -111,6 +112,7 @@ test('the end pushes the queue a killed build took, keeps each build folder work
   assert.deepEqual(w.kept, folders.map((kept) => `${kept} · Stopped by you`))
   assert.ok(w.said.includes('kept what dev had uncommitted: branch stopped/dev-20261007-180300'))
   assert.equal(w.cleared, 1)
+  assert.deepEqual(w.freed, [[]])                   // let go once, after every loop ended (the health loop renews it)
   const merged = stopWorld({ files: { STOPPED: 'x now\n', 'tools-flight.json': '{"by": "runner", "stage": "live"}' } })
   endAll(merged)
   assert.equal(merged.cleared, 0)                   // merged: it waits for the restart, not built again

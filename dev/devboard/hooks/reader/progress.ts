@@ -17,6 +17,7 @@ import { errors } from './errors.ts'
 import { price } from './expected.ts'
 import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
+import { originLock } from './originlock.ts'
 import { ownCosts } from './owncost.ts'
 import { exists, logLines, out, type Io } from './io.ts'
 import { failing, lanes, notApplied, paused, stopped, tagged, TOOLS } from './lanes.ts'
@@ -135,6 +136,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.tools = await tools(io, f, log, table)               // the tools' own queue (work.md), its item in flight, its runner
   data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
   if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm
+  data.origin_lock = await originLock(io, f.at('origin-lock.json'))   // another Mac runs the builds
   const set = await readSettings(io, f.sessions)            // each runner's sessions: model, effort, workflows
   data.settings = set
   const which = await defaults(io, f.answers, set)

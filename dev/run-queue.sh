@@ -8,7 +8,7 @@
 #   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/ts/stop.ts); start
 #                             starts them all again
 #   run-queue.sh restart      each runner that runs, unless you stopped it, restarts after its item (new runner scripts)
-#   run-queue.sh status       running or not, and the log's last lines
+#   run-queue.sh status       running or not, who holds the lock on origin, and the log's last lines
 #   inbox/<pos>-<name>.item   a new queue item, put at <pos> before the next build (no stop needed);
 #   inbox/remove-<name>.txt   its first line: the title start of a queue item to drop
 #   tail -f state/live.log    each step of the running session as it happens

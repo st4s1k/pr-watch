@@ -6,7 +6,7 @@ a held lock starts while stopping now; node dying in a session leaves its answer
 file ends a nap; the lock taken for the caller's pid. The parts on made-up worlds: runner/ts/tests/session.test.mjs and
 waits.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude first on PATH; never the live state/.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

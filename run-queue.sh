@@ -24,18 +24,18 @@
 # node that runs .ts files, 22.18 or newer), whose commands are runner/ts/commands.mjs (specs/runner-typescript.md).
 # Per item: the usage gate (usage/usage.py --gate, its numbers in state/gate.json; paused, it looks again after 30 min, or within
 # 30 s once state/gate.json changes); a session builds and commits
-# the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) checks that its changed
+# the first queue item in ../pr-watch-work/dev and ends with READY <sha>; the runner (no tokens) checks that its changed
 # Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
 # one short fix session, then the check again; still failing parks the item (park) and the queue goes on. The loop:
 # runner/ts/buildloop.ts, its inbox runner/ts/inbox.ts; the shipping: runner/ts/ship.ts and the parts it calls.
 # The tests job (tmux pr-watch-tests, beside the builds; the maintainer, 2026-10-06: "tests can be a separate parallel
 # job on the release tag or something, and you can add bugfixes to the queue later"): the full suite on each new
-# release tag in ../pr-watch-test (one at a time: a newer tag waits, tags in between are covered by it); failed tests
+# release tag in ../pr-watch-work/test (one at a time: a newer tag waits, tags in between are covered by it); failed tests
 # are rerun alone; a flake goes to flaky.log, a real failure becomes an S · bug queue item ("<test> fails on vX.Y.Z").
 # Its state is in tests-job.json for the devboard. Builders write tests and run none while .test-later exists.
 # The bug runner (tmux pr-watch-bugs, LANE=bugs; the maintainer, 2026-10-06: "I want a separate queue for the bugs,
 # given that we have a separate runner for them"): the same loop on WORK.md's "## Bugs (in order)" list, beside the
-# feature runner, in its own folders (../pr-watch-bugs, ../pr-watch-bugfix, inbox/bugs/, STOP-bugs, .shipped-bugs);
+# feature runner, in its own folders (../pr-watch-work/bugs, ../pr-watch-work/bugfix, inbox/bugs/, STOP-bugs, .shipped-bugs);
 # its queue.log lines start "[bugs] "; an empty Bugs list waits, never stops. queue-add.py puts an item tagged
 # *(<size> · bug)* in inbox/bugs/. The two take turns to push and release (.ship.lock), and each replays its item
 # over what the other pushed.

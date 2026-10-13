@@ -5,7 +5,7 @@
     {
       "name": "devboard",
       "source": "./devboard",
-      "description": "/devboard: a pane with everything the pr-watch development flow runs, and one status line. Only in ~/Workspace/pr-watch and ~/Workspace/pr-watch-tools."
+      "description": "/devboard: a pane with everything the pr-watch development flow runs, and one status line. Only in a pr-watch clone and its folders."
     }
   ]
 }

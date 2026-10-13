@@ -35,13 +35,10 @@ async function how(io: Io, answer: string | undefined) {
   return answer ? (splitLines((await io.read(answer + '.how')) ?? '')[0] ?? '').trim() : ''
 }
 
-// A session's folder is pr-watch's development: the repo, a worktree or tools folder next to it (pr-watch-*)
-export async function related(io: Io, cwd: string) {
-  const work = io.home + '/Workspace/'
-  const path = cwd.startsWith(work) ? cwd : await io.real(cwd || '/')
-  if (!path.startsWith(work)) return false
-  const first = path.slice(work.length).split('/')[0]!
-  return first === 'pr-watch' || first.startsWith('pr-watch-')
+// A session's folder is pr-watch's development: the clone (its dev/ too), or a work folder (pr-watch-work/<name>)
+export async function related(io: Io, f: Pick<Files, 'repo' | 'ws'>, cwd: string) {
+  const inside = (path: string) => [f.repo, f.ws].some((top) => path === top || path.startsWith(top + '/'))
+  return inside(cwd) || inside(await io.real(cwd || '/'))
 }
 
 export type Trees = { bugs: Set<string>; tools: Set<string> }
@@ -72,7 +69,7 @@ export async function sessions(io: Io, f: Files, table: Proc[], trees: Trees, co
   const now = io.now.getTime()
   const other: OtherSession[] = []
   for (const a of rest) {
-    if (!(await related(io, str(a.cwd)))) continue
+    if (!(await related(io, f, str(a.cwd)))) continue
     other.push({ name: str(a.name), folder: str(a.cwd).replaceAll(io.home, '~'), kind: str(a.kind), state: str(a.status) || str(a.state),
       pid: String(a.pid ?? ''), minutes: Math.floor((now - (typeof a.startedAt === 'number' ? a.startedAt : now)) / 60000) })
   }

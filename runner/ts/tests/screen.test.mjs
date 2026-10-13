@@ -16,9 +16,9 @@ test('the rule: no window, no app, no open, no osascript, no NSWindow; the headl
 })
 
 test("the settings: one PreToolUse hook on Bash and Monitor running the tools' runner/screenguard.py", () => {
-  assert.deepEqual(JSON.parse(guardSettings('/Users/me/Workspace/pr-watch-tools')), { hooks: { PreToolUse: [{
+  assert.deepEqual(JSON.parse(guardSettings('/Users/me/code/pr-watch/dev')), { hooks: { PreToolUse: [{
     matcher: 'Bash|Monitor', hooks: [{ type: 'command',
-      command: "/usr/bin/python3 '/Users/me/Workspace/pr-watch-tools/runner/screenguard.py'" }] }] } })
+      command: "/usr/bin/python3 '/Users/me/code/pr-watch/dev/runner/screenguard.py'" }] }] } })
   const odd = JSON.parse(guardSettings("/tmp/it's here")).hooks.PreToolUse[0].hooks[0].command
   assert.equal(odd, "/usr/bin/python3 '/tmp/it'\\''s here/runner/screenguard.py'")
 })

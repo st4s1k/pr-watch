@@ -24,6 +24,7 @@ import glob
 import json
 import math
 import os
+import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -101,7 +102,7 @@ def parse(text):                                     # None stays None: no 5 h w
 
 def who(path):
     rel = os.path.relpath(path, ROOT).split(os.sep)
-    project = rel[0].replace("-Users-skim-", "~/").replace("-", "/")[:40]
+    project = rel[0].replace(re.sub(r"[^A-Za-z0-9]", "-", os.path.expanduser("~")) + "-", "~/").replace("-", "/")[:40]
     if "workflows" in rel:
         return f"{project} workflow {rel[rel.index('workflows') + 1][:12]}"
     return f"{project} {'subagent' if 'subagents' in rel else 'session'}"

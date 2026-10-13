@@ -1,6 +1,6 @@
 // A release of main's head as the next version (it was run-queue.sh's release_cut): minor when CHANGELOG.md's
 // Unreleased section has an **Added**, else patch; nothing when it has no Unreleased section (a test-only fix: it
-// ships with the next release). bin/release.sh cuts it in ../pr-watch-release. A cut that fails because main moved
+// ships with the next release). bin/release.sh cuts it in ../pr-watch-work/release. A cut that fails because main moved
 // under it (a push from outside the ship lock, 2026-10-09) is cut again at main's new head. Pure: the runner's world
 // comes in as a ReleaseWorld, the real one in shipworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
@@ -13,7 +13,7 @@ export type ReleaseWorld = {
   mainHead(): string                                // origin/main's sha
   newestTag(): string                               // the newest vX.Y.Z tag, '' when none
   changelogAt(sha: string): string                  // CHANGELOG.md at <sha>
-  cut(version: string, sha: string): boolean        // bin/release.sh <version> on <sha>, in ../pr-watch-release; what
+  cut(version: string, sha: string): boolean        // bin/release.sh <version> on <sha>, in ../pr-watch-work/release; what
                                                     // it says in sessions/release-<version>.log
   keepFailed(version: string): string               // that log kept as release-<version>-failed-<HHMM>.log: its path
   say(line: string): void                           // a queue.log line

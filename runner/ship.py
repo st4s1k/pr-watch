@@ -9,7 +9,7 @@
              here); refuses, writing nothing, when no item has that title, or when the item names a mockup and the
              build has no side-by-side picture in tests/looks/, unless the item says "Nothing visible yet"
              (lookcheck.py)
---in-progress sets only this runner's own line of "## In progress" to TEXT: "Next bug: TEXT" from ../pr-watch-bugs (the
+--in-progress sets only this runner's own line of "## In progress" to TEXT: "Next bug: TEXT" from ../pr-watch-work/bugs (the
              bug runner's build folder), "Next: TEXT" from any other; the other line and the rest stay (nextline.py)
 Each run refuses, writing nothing, a build that adds `cursor: pointer` under dashboard/ (dashboard/vendor/ aside), and
 names its lines: a plain control has the arrow, as in a Mac app (handcheck.py)"""

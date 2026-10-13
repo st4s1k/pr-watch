@@ -1,7 +1,7 @@
 // A built item pushed to main and released (it was run-queue.sh's push_only and push_and_release), and a queue change
 // pushed alone before the next build (buildloop.ts): under the ship lock, so the two runners and a doctor's push take
 // turns; replayed over main first when main got a release or the other runner's item since the item's base
-// (../pr-watch-ship, never ../pr-watch-test, where the tests job runs). No network, VPN off or GitHub down: the push
+// (../pr-watch-work/ship, never ../pr-watch-work/test, where the tests job runs). No network, VPN off or GitHub down: the push
 // waits for it (1, 2, 4, 8, then every 10 min). Pure: the runner's world comes in as a PushWorld, the real one in
 // shipworld.mjs.
 import type { Doing } from './hold.ts'
@@ -12,7 +12,7 @@ import { releaseCut, type ReleaseWorld } from './release.ts'
 export const MAIN = 'origin/main'
 
 export type PushWorld = RebaseWorld & ReleaseWorld & {
-  ship: string                                      // ../pr-watch-ship, where a push is replayed over a release
+  ship: string                                      // ../pr-watch-work/ship, where a push is replayed over a release
   shipTree(): void                                  // that folder there and clean
   push(sha: string): boolean                        // git push origin <sha>:main
   shipped(sha: string): void                        // the last sha this runner put on main (state/.shipped)

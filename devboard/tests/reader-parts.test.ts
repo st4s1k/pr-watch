@@ -9,7 +9,7 @@ import { headOf, partsIn } from '../hooks/reader/parts.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { queue } from '../hooks/reader/queue.ts'
 import { shipping } from '../hooks/reader/shipping.ts'
-import { fakeIo, WS } from './world.ts'
+import { fakeIo, WORK } from './world.ts'
 
 const NOW = new Date(2026, 9, 8, 23, 0)
 const TITLE = 'One look across the app: each section one surface, PRs as rows, slim switches.'
@@ -31,7 +31,7 @@ type Subjects = string | Record<string, string>
 function git(shows: Record<string, string>, subject: Subjects = '', released = '') {
   return (argv: string[]) => {
     const ref = argv.find((a) => a.endsWith(':WORK.md'))
-    if (ref) return shows[(argv[2] === WS + '/pr-watch-dev' ? 'dev ' : '') + ref] ?? ''
+    if (ref) return shows[(argv[2] === WORK + '/dev' ? 'dev ' : '') + ref] ?? ''
     if (argv.some((a) => a.startsWith('--grep='))) return released
     if (argv.includes('--format=%s')) return typeof subject === 'string' ? subject : subject[argv[argv.length - 1]!] ?? ''
     if (argv.includes('--sort=-v:refname')) return 'v1.122.4\nv1.122.3\n'

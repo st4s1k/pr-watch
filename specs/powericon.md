@@ -19,7 +19,7 @@ Build (dashboard header and the menu-bar panel, which is the same page at /panel
   in the header's normal colour; hover title and aria-label "Pause: no PR checks or notifications until you resume"
   / "Resume: checks start again now". Its menu (timed pauses, if any) and the chip's "Paused since …" stay.
 - Quit, where the page shows it (the panel's footer), is red: it stops everything too (item "Quit stops everything").
-- Mockup the maintainer looked at: ~/Workspace/pr-watch-tools/specs/panel-accepted.png (the red and green
+- Mockup the maintainer looked at: dev/specs/panel-accepted.png (the red and green
   power buttons, the red Quit).
 - The tour's Power stop and the docs say the colours.
 - Tests (test_pages): Shut down asks also with nothing running, Cancel changes nothing; Power on does not ask; Pause shows the pause icon while running and the play icon while paused, with no text and the

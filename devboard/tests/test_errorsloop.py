@@ -5,7 +5,7 @@ after READY, given back after a triage that did not finish, errorwatch.py --take
 no node said. The part itself, on a made-up world: runner/ts/tests/errorsloop.test.mjs. Everything in a temp HOME
 (test_toolsrunner.Home), a fake errorwatch.py and a fake claude; never the live state/ or PR Watch.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

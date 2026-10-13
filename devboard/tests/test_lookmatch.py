@@ -2,9 +2,9 @@
 the mockup style it's cleaner, more modern"). runner/prompt.md names the step; ship.py --remove refuses an item that
 names a mockup when the build has no side-by-side picture in tests/looks/ (runner/lookcheck.py), unless the item says
 "Nothing visible yet"; and pictures/side-by-side.py puts the two pictures in one, each at its real size, shot by a fake
-Chrome here. Everything runs in temp folders: a git folder stands for ../pr-watch-dev.
+Chrome here. Everything runs in temp folders: a git folder stands for ../pr-watch-work/dev.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_lookmatch.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_lookmatch.py'
 """
 import importlib.util
 import os
@@ -24,14 +24,14 @@ PROMPT = os.path.join(ROOT, "runner", "prompt.md")
 GIT = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
 LOOK = """1. **The My PRs header takes the mockup's look.** *(S · polish)* Copy
-   `~/Workspace/pr-watch-tools/mockups/mineheader/mineheader.png`, A.
+   `dev/mockups/mineheader/mineheader.png`, A.
 """
 ACCEPTED = """1. **The picker takes its look.** *(S · polish)* Look: specs/panel-picker-accepted.png.
 """
-EVENTS = """1. **The log rows take their look.** *(S · polish)* Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
+EVENTS = """1. **The log rows take their look.** *(S · polish)* Look: `dev/specs/logs-accepted-events.png`.
 """
 HIDDEN = """1. **PR Watch keeps a log of what moved.** *(M · feature)* The first part of the pulse page (the maintainer,
-   2026-10-08: "B, I want main's CI" to ~/Workspace/pr-watch-tools/mockups/pulse/pulse.png panel B). Read through one
+   2026-10-08: "B, I want main's CI" to dev/mockups/pulse/pulse.png panel B). Read through one
    function the page will use. Nothing
    visible yet. Tests: each kind is written once per move.
 """
@@ -82,7 +82,7 @@ class ThePrompt(unittest.TestCase):
         for words in ("copy that mockup's CSS values as they are, from its extra.css",
                       "Use a theme token only where the token has the same value",
                       "shoot the built part at the mockup's width",
-                      "pictures/side-by-side.py <built.png> <mockup.png> --out ../pr-watch-dev/tests/looks/<item>.png",
+                      "pictures/side-by-side.py <built.png> <mockup.png> --out ../pr-watch-work/dev/tests/looks/<item>.png",
                       "An accepted picture's CSS is in the mockups/ folder it was shot from",
                       "fix every difference", "ship.py refuses the item without one",
                       'An item that says "Nothing visible yet" has no part to shoot: it needs no picture',
@@ -95,7 +95,7 @@ class ThePrompt(unittest.TestCase):
 
 
 class Built(Folder):
-    """A git folder that stands for ../pr-watch-dev: WORK.md with this first item, committed; ship.py run on it."""
+    """A git folder that stands for ../pr-watch-work/dev: WORK.md with this first item, committed; ship.py run on it."""
     def git(self, *args):
         return subprocess.run(["git", "-C", self.dir, *args], env=GIT, capture_output=True, text=True, check=True)
 
@@ -137,7 +137,7 @@ class ShipLook(Built):
         self.start(EVENTS)
         run = self.ship("The log rows take their look.")
         self.assertEqual(run.returncode, 1)
-        self.assertIn("(~/Workspace/pr-watch-tools/specs/logs-accepted-events.png)", run.stderr)
+        self.assertIn("(dev/specs/logs-accepted-events.png)", run.stderr)
 
     def test_an_item_with_no_mockup_needs_no_picture(self):
         self.start(PLAIN)

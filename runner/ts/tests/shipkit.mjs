@@ -3,10 +3,10 @@
 // which a test changes before the call. Everything goes well unless a test says otherwise.
 import { NO_RESET } from '../limitwait.ts'
 
-export const FIX = '/w/pr-watch-fix'
-export const DEV = '/w/pr-watch-dev'
-export const SHIP = '/w/pr-watch-ship'
-export const PARK = '/w/pr-watch-park'
+export const FIX = '/w/pr-watch-work/fix'
+export const DEV = '/w/pr-watch-work/dev'
+export const SHIP = '/w/pr-watch-work/ship'
+export const PARK = '/w/pr-watch-work/park'
 
 export function shipKit() {
   const step = (s) => w.steps.push(s)

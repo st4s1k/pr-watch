@@ -7,7 +7,7 @@ job and the errors loop end by themselves. The parts on made-up worlds: runner/t
 own end: watchdog.test.mjs). The board's reader says it (reader-stop.test.ts), and the runners' own stops are no alarm
 then. tmux is a fake that starts nothing (test_toolsrunner.Home); the processes ended are the test's own.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import signal
@@ -119,7 +119,7 @@ class Stop(Home):
         self.assertRegex(self.stopped()[-1], r"^ended ")
 
     def test_what_a_build_left_uncommitted_is_kept_on_a_branch_and_its_folder_left_clean(self):
-        dev = os.path.join(self.home, "Workspace", "pr-watch-dev")
+        dev = os.path.join(self.home, "Workspace", "pr-watch-work", "dev")
         clean = self.wt                                               # the tools runner's worktree, nothing changed
         for folder in (dev, clean):
             os.makedirs(folder)
@@ -132,12 +132,12 @@ class Stop(Home):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")
         self.ok(self.run_queue("stop-wait"))
         branch = git(dev, "branch", "--list", "stopped/*", "--format=%(refname:short)")
-        self.assertRegex(branch, r"^stopped/pr-watch-dev-\d{8}-\d{6}$")
+        self.assertRegex(branch, r"^stopped/dev-\d{8}-\d{6}$")
         self.assertEqual(git(dev, "show", f"{branch}:a.txt"), "half done")
         self.assertEqual(git(dev, "status", "--porcelain"), "")       # clean: the next build starts there
         self.assertEqual(git(dev, "log", "-1", "--format=%s", "item"), "first")   # the item's own branch as it was
         self.assertEqual(git(clean, "branch", "--list", "stopped/*"), "")         # a clean folder: no branch
-        self.assertIn(f"kept what pr-watch-dev had uncommitted: branch {branch}", self.log())
+        self.assertIn(f"kept what dev had uncommitted: branch {branch}", self.log())
 
     def test_start_ends_the_stop_and_starts_everything(self):
         for name in ("STOPPED", "STOP", "STOP-bugs", "STOP-tools", "PAUSED", "PAUSED-bugs"):

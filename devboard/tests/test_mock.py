@@ -4,7 +4,7 @@ On 2026-10-08 a mockup of the Merged list had blue titles, rows 40 px tall inste
 A made-up dashboard in a temp folder for the filling; for the look, PR Watch's own dashboard and headless browser
 (tests/browser.py), skipped when either is missing.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_mock.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_mock.py'
 """
 import os
 import shutil

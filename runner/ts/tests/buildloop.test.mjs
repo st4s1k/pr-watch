@@ -15,7 +15,7 @@ import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
 import { LOOK } from '../waits.ts'
 
 const STOP = '/s/STOP'
-const DEV = '/w/pr-watch-dev'
+const DEV = '/w/pr-watch-work/dev'
 
 // A made-up runner: the first item of each pass (its title, or [title, body, its Next line]; none left: STOP comes),
 // each session's end, each ship's answer, the gate's answers, the lines the next apply prints (its commit: q-<base>,
@@ -110,7 +110,7 @@ test('the next item builds on the one being shipped, said so', async () => {
   const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')] })
   assert.equal(await buildLoop(w, ''), 'done')
   assert.ok(w.said.includes('start: Second. (while the item before is tested)'))
-  assert.match(w.tasks[1], /build on commit sha1, not origin\/main: `git -C \.\.\/pr-watch-dev checkout -B <branch> sha1`/)
+  assert.match(w.tasks[1], /build on commit sha1, not origin\/main: `git -C \.\.\/pr-watch-work\/dev checkout -B <branch> sha1`/)
   assert.ok(w.steps.includes('ship sha2'))
 })
 
@@ -290,7 +290,7 @@ test('the bug runner: an empty Bugs list waits for a bug, said once, then builds
   assert.deepEqual(w.said.slice(0, 2), ['no bugs queued: waiting for one', 'start: Bug.'])
   assert.equal(w.slept, 2 * IDLE_WAIT)
   assert.equal(w.idling, false)
-  assert.match(w.tasks[0], / You are the BUG runner: your build folder is \.\.\/pr-watch-bugs /)
+  assert.match(w.tasks[0], / You are the BUG runner: your build folder is \.\.\/pr-watch-work\/bugs /)
 })
 
 test('a commit to ship first: said, and the first item builds on it', async () => {
@@ -304,11 +304,11 @@ test('a commit to ship first: said, and the first item builds on it', async () =
 test('the build prompt: runner/prompt.md, then the runner note; the bug note and TEST FIRST when they hold', () => {
   const plain = buildPrompt('PROMPT\n\n', 'base1', DEV, false, false, 'An item.')
   assert.equal(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C " +
-    '../pr-watch-dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and ' +
-    'pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-dev after the ' +
+    '../pr-watch-work/dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and ' +
+    'pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the ' +
     "checkout (this folder's may be one item behind).\n\nYour item: An item.")
-  const both = buildPrompt('P', 'b', '/w/pr-watch-bugs', true, true, 'X.')
-  assert.match(both, /`git -C \.\.\/pr-watch-bugs checkout -B <branch> b`\. You are the BUG runner: /)
+  const both = buildPrompt('P', 'b', '/w/pr-watch-work/bugs', true, true, 'X.')
+  assert.match(both, /`git -C \.\.\/pr-watch-work\/bugs checkout -B <branch> b`\. You are the BUG runner: /)
   assert.match(both, /one item behind\)\.\n\nTEST FIRST, overrides steps 3 and 5 on running tests /)
   assert.match(both, /write each new or changed test first, run only it \(`TEST_JOBS=4 tests\/run\.sh <module>\.<Class>\.<test>`\), see it fail/)
   assert.match(both, /No full suite, no whole module, not the tour's page test/)
@@ -365,15 +365,15 @@ test('node failing midway: the item being shipped ends first, the error goes on'
 
 test("before each build, what the build folder has uncommitted goes on a branch, said before the build's start",
   async () => {
-  const branch = 'stopped/pr-watch-dev-20261009-233000'
+  const branch = 'stopped/dev-20261009-233000'
   const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')],
     left: [{ branch, ok: true }] })
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.deepEqual(w.kept, [`${DEV} pr-watch-dev · ${LEFT_BEFORE}`, `${DEV} pr-watch-dev · ${LEFT_BEFORE}`])
-  assert.deepEqual(w.said.slice(0, 2), [`kept what pr-watch-dev had uncommitted: branch ${branch}`, 'start: First.'])
+  assert.deepEqual(w.kept, [`${DEV} dev · ${LEFT_BEFORE}`, `${DEV} dev · ${LEFT_BEFORE}`])
+  assert.deepEqual(w.said.slice(0, 2), [`kept what dev had uncommitted: branch ${branch}`, 'start: First.'])
   assert.equal(w.said[2], 'start: Second. (while the item before is tested)')   // nothing left the second time
   const failed = world({ items: ['First.', ''], sessions: [ready('sha1')], left: [{ branch, ok: false }] })
   assert.equal(await buildLoop(failed, ''), 'done')                 // said; the build runs and its step 1 says more
-  assert.deepEqual(failed.said.slice(0, 2), [`could not keep what pr-watch-dev had uncommitted (git -C ${DEV} status)`,
+  assert.deepEqual(failed.said.slice(0, 2), [`could not keep what dev had uncommitted (git -C ${DEV} status)`,
     'start: First.'])
 })

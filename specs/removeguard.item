@@ -5,4 +5,4 @@ accounts#155, auth#209). Take out the guard: the switches (header, per repo, set
 holds and releases, Unblock, the hold pills and notes, the Manual/guard prompts, pr-watch-ctl's guard commands,
 its errors and tests, README/docs and DECISIONS rules about it. An install updated from a guard release releases
 its own standing holds once (never another reviewer's), says so in the changelog, and drops `blocker` keys.
-Spec: `~/Workspace/pr-watch-tools/specs/removeguard.md` (write it when queued).
+Spec: `dev/specs/removeguard.md` (write it when queued).

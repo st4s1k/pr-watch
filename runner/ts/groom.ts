@@ -10,13 +10,13 @@ export const DAY = 24 * 3600                        // seconds between two groom
 
 export type GroomWorld = {
   t: string                                         // the tools root
-  repo: string                                      // ~/Workspace/pr-watch
+  repo: string                                      // the pr-watch clone
   lane: string                                      // '' the feature runner, bugs or tools
   groomedAgo(): number | null                       // seconds since the last groom began (state/.groomed); null: never
   groomed(): void                                   // state/.groomed: it began now
   begin(): void                                     // groom.py begin: state/groom.json afresh
   summary(): string                                 // groom.py summary: what the session did, in one line
-  session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ~/Workspace/pr-watch
+  session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the clone
   commitWork(): void                                // the tools' work.md committed when the session changed it
   say(line: string): void                           // a queue.log line
 }

@@ -3,7 +3,7 @@
 
 The item file holds the item's text as in WORK.md, no number (bold title first, then "*(<size> · <kind>)*", the
 maintainer's words, Spec: ...); one the runner's apply could not read is refused with why. The place is counted
-on the queue as the runner will see it at its next look: WORK.md of the build in progress (../pr-watch-dev), without
+on the queue as the runner will see it at its next look: WORK.md of the build in progress (../pr-watch-work/dev), without
 the item being built, with the inbox's pending removals and items applied.
 The order is runner/groom.py's, the one the runner keeps the list in (Pinned items, then the rule: size ascending,
 then kind; a new item goes after the ones of its own size and kind). Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(T, "runner"))
 import groom  # noqa: E402   the list's order: the runner's and this, one function
 import paths  # noqa: E402
 import queuefile  # noqa: E402
-DEV = os.path.expanduser("~/Workspace/pr-watch-dev")
+DEV = paths.work("dev")
 
 
 
@@ -30,7 +30,7 @@ def title(text):
 def lane_paths(lane):
     """(the build folder whose WORK.md counts, the inbox folder, the queue.log prefix of that lane's lines)."""
     if lane == "bugs":
-        dev = os.path.expanduser("~/Workspace/pr-watch-bugs")
+        dev = paths.work("bugs")
         return (dev if os.path.isdir(dev) else DEV), os.path.join(T, "inbox", "bugs"), "[bugs] "
     return DEV, os.path.join(T, "inbox"), ""
 
@@ -63,13 +63,13 @@ PARK_UNTIL = ("Tests never write a file a running app reads in place", "The test
 
 def flakes_parked():
     texts = []
-    for ref in ([DEV, "HEAD:WORK.md"], [os.path.join(os.path.dirname(DEV), "pr-watch"), "origin/main:WORK.md"]):
+    for ref in ([DEV, "HEAD:WORK.md"], [paths.REPO, "origin/main:WORK.md"]):
         texts.append(subprocess.run(["git", "-C", ref[0], "show", ref[1]], capture_output=True, text=True).stdout)
     texts += [open(f).read() for f in glob.glob(os.path.join(T, "inbox", "*.item")) + glob.glob(os.path.join(T, "inbox", "bugs", "*.item"))]
     return any("**" + t in x for t in PARK_UNTIL for x in texts)
 
 
-RUN_SH = os.path.expanduser("~/Workspace/pr-watch/tests/run.sh")
+RUN_SH = os.path.join(paths.REPO, "tests", "run.sh")
 
 
 def scrub(text):

@@ -1,5 +1,5 @@
 // The shipping's world (runner/ts/ship.ts, syntax.ts, docs.ts, push.ts, release.ts, rebase.ts, park.ts), read and
-// written for real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-ship, ../pr-watch-release, the
+// written for real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-work/ship, ../pr-watch-work/release, the
 // park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, park.py,
 // bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
@@ -14,8 +14,8 @@ import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { sleep } from './waitsworld.mjs'
-import { git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, python, quietGit, runInto, runTests, sayer }
-  from './world.mjs'
+import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, python, quietGit, runInto, runTests,
+  sayer } from './world.mjs'
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
 // merge by themselves, docs pictures keep main's (runner/changelog.attributes)
@@ -27,9 +27,9 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
 // The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
 // started (after its waits) writes its answer file's path there, so node failing after does not run it again
 export function shipWorld(f, end = '') {
-  const ship = join(f.w, 'pr-watch-ship')
-  const rel = join(f.w, 'pr-watch-release')
-  const park = join(f.w, 'pr-watch-park' + (f.lane ? `-${f.lane}` : ''))
+  const ship = f.work('ship')
+  const rel = f.work('release')
+  const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))
   const lock = join(f.s, '.ship.lock')
   const cl = drivers(f.t)
   // <dir> a clean worktree of ../pr-watch at <sha>; what was left changed there dropped (the runner's own folder)
@@ -44,7 +44,7 @@ export function shipWorld(f, end = '') {
     park,
     say: sayer(f),
     sleep,
-    session: (task, label) => session(sessionWorld({ ...f, held }, f.repo, end), task, label),
+    session: (task, label) => session(sessionWorld({ ...f, held }, f.repo, end), fillPrompt(task, f), label),
     hold: (step) => {                                // its holder: this node, so a node that died lets go
       hold(lockWorld(f), lock, String(process.pid), { who: f.who, ...step })
       held = lock

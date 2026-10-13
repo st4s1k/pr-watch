@@ -1,4 +1,4 @@
-"""The picture tests' shared parts: the tools' pictures/ folder, PR Watch's folder and its headless browser
+"""The picture tests' shared parts: the tools' pictures/ folder, the pr-watch clone and its headless browser
 (tests/browser.py), None when it or a Chrome is missing, so a test that needs it is skipped."""
 import importlib.util
 import os
@@ -6,7 +6,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PICTURES = os.path.join(os.path.dirname(os.path.dirname(HERE)), "pictures")
-PRWATCH = os.path.expanduser("~/Workspace/pr-watch")
+PRWATCH = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # the clone these tools are in
 
 
 def load(name, folder):

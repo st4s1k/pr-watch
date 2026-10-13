@@ -9,7 +9,7 @@ toolsland.test.mjs. Everything in a temp HOME: a made-up tools repo (its check.s
 BROKEN is there, each run counted, main moved while it runs when a test says so), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
 folder, its state/ or sessions/.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os
@@ -143,7 +143,7 @@ class Home(unittest.TestCase):
     def setUp(self):
         self.home = os.path.realpath(tempfile.mkdtemp())                                  # /private/var: as the scripts see it
         self.t = os.path.join(self.home, "Workspace", "pr-watch-tools")
-        self.wt = self.t + ".wt/runner"
+        self.wt = os.path.join(self.home, "Workspace", "pr-watch-work", "tools")   # the tools runner's work folder
         os.makedirs(os.path.join(self.home, "Workspace", "pr-watch"))
         shutil.copytree(os.path.join(TOOLS, "runner"), os.path.join(self.t, "runner"), ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(os.path.join(TOOLS, "usage"), os.path.join(self.t, "usage"), ignore=shutil.ignore_patterns("*.json"))
@@ -156,6 +156,8 @@ class Home(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                         GIT_COMMITTER_EMAIL="t@t", PLAN=os.path.join(self.home, "plan"), CALLS=os.path.join(self.home, "calls"),
                         TMUX_LOG=os.path.join(self.home, "tmux.log"), TMUX_ALIVE=os.path.join(self.home, "alive"), TOOLS=self.t,
+                        PR_WATCH_REPO=os.path.join(self.home, "Workspace", "pr-watch"),     # the clone, and its work folders
+                        PR_WATCH_WORK=os.path.join(self.home, "Workspace", "pr-watch-work"),  # (runner/paths.py)
                         PATH=os.path.join(self.home, "bin") + ":" + os.environ["PATH"])
         for name in ("LANE", "SESSION_DIR", "T", "S", "LOG", "TAG", "DEV", "REPO", "TEST", "W", "FIX", "SHIPPED", "STOP", "HELD",
                      "FIRST", "WHO"):                                                    # a runner's own session may have them

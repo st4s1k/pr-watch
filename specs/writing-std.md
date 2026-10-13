@@ -93,7 +93,7 @@ skill's script prints for a person (errors included) follows the rules for every
 
 - In this repository: the shipped skills' scripts (pr-review, jira-ticket, check-reference and the moved
   simple-message parts): their printed lines, in this item.
-- The dev board (pr-watch-tools/devboard): its own item in the tools' queue.
+- The dev board (dev/devboard): its own item in the tools' queue.
 - The ticket board (~/Workspace/ticket-board): asked of its own session.
 - The maintainer's skills outside the repository (create-mod, create-skill, get-usage, and the writing skills above):
   create-mod and create-skill get one rule, "Every text the mod or skill shows or prints follows writing-std",

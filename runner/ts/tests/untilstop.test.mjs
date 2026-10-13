@@ -49,7 +49,7 @@ test("a build loop's end as its exit status; node failing in it stops the runner
 })
 
 const fixWorld = (result, shipped = 'shipped') => {
-  const w = { fix: '/w/pr-watch-fix', trees: [], tasks: [], ships: [], loops: 0, said: [],
+  const w = { fix: '/w/pr-watch-work/fix', trees: [], tasks: [], ships: [], loops: 0, said: [],
     fixTree: (sha) => w.trees.push(sha),
     session: async (task, label) => {
       w.tasks.push([label, task])
@@ -73,7 +73,7 @@ test('a fix session by hand that finishes ships its commit, then the loop goes o
   assert.equal(await fixByHand(w, 'abc1234', '/s/suite.log'), 0)
   assert.deepEqual([w.trees, w.ships, w.loops], [['abc1234'], ['fedcba987'], 1])
   assert.ok(w.tasks[0][1].startsWith('The full test suite failed for commit abc1234 (log: /s/suite.log).'))
-  assert.ok(w.tasks[0][1].includes('The commit is checked out in ../pr-watch-fix: find the cause IN THIS CHANGE'))
+  assert.ok(w.tasks[0][1].includes('The commit is checked out in ../pr-watch-work/fix: find the cause IN THIS CHANGE'))
   assert.equal(await fixByHand(fixWorld('READY f fix', 'parked'), 'abc1234', '/l'), 2)
 })
 

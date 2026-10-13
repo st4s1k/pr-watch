@@ -161,8 +161,10 @@ const items = (folder) => {                          // the inbox's item files, 
   }
 }
 
-// The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..), its state/ and
-// queue.log, ~/Workspace's pr-watch folders, and what the lane (LANE: '' the feature runner, bugs, tools) has of its
+// The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..: the clone's dev/),
+// its state/ and queue.log, the clone (T's parent, or PR_WATCH_REPO), its work folders (work(name): <w>/<name>, w the
+// folder pr-watch-work beside the clone unless PR_WATCH_WORK names another; the maintainer, 2026-10-13: "I want to be
+// able to continue development from any github host or machine", then "yes group them"), and what the lane (LANE: '' the feature runner, bugs, tools) has of its
 // own: its build and fix folders, the file of the last sha it shipped, its STOP file (a loop ends after its item), the
 // start of its queue.log lines, the name its own Pause goes by (state/PAUSED-<pauses>: queue, bugs or tools; '' for a
 // part no runner's Pause holds) and who it is in a lock it holds (hold.ts; WHO: a doctor's push says so); HELD: the
@@ -170,20 +172,38 @@ const items = (folder) => {                          // the inbox's item files, 
 const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
 export function folders(env = process.env) {
   const s = join(T, 'state')
-  const w = join(env.HOME ?? '', 'Workspace')
+  const repo = env.PR_WATCH_REPO || dirname(T)
+  const w = env.PR_WATCH_WORK || join(dirname(repo), 'pr-watch-work')   // the work folders, together beside the clone
+  const work = (name) => join(w, name)               // every work folder: dev, bugs, fix, bugfix, ship, tools ...
   const lane = env.LANE ?? ''
   const bugs = lane === 'bugs'
-  return { t: T, s, log: join(s, 'queue.log'), w, repo: join(w, 'pr-watch'), test: join(w, 'pr-watch-test'),
-    dev: join(w, bugs ? 'pr-watch-bugs' : 'pr-watch-dev'), fix: join(w, bugs ? 'pr-watch-bugfix' : 'pr-watch-fix'),
+  return { t: T, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
+    dev: work(bugs ? 'bugs' : 'dev'), fix: work(bugs ? 'bugfix' : 'fix'),
     shipped: join(s, bugs ? '.shipped-bugs' : '.shipped'), stop: join(s, bugs ? 'STOP-bugs' : lane === 'tools'
       ? 'STOP-tools' : 'STOP'), tag: bugs ? '[bugs] ' : lane === 'tools' ? '[tools] ' : '', lane, held: env.HELD ?? '',
     pauses: bugs ? 'bugs' : lane === 'tools' ? 'tools' : 'queue',
     who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
 
+// PR Watch's own state folder, as the installed app's settings name it (state_dir; none named: the app's own), where
+// it keeps the edits other sessions made to its skills (runner/prompt.md, step 0)
+export function appStateDir(home = process.env.HOME ?? '') {
+  const app = join(home, 'Library', 'Application Support', 'PR Watch')
+  const named = readJson(join(app, 'config.json'))?.state_dir
+  return typeof named === 'string' && named ? named.replace(/^~(?=\/|$)/, home) : join(app, 'state')
+}
+
+// A build prompt as its session reads it: {TOOLS} the tools root, {STATE_DIR} PR Watch's state folder, and each
+// ../pr-watch-work/ the work folders beside the clone, or their full path when PR_WATCH_WORK names another place
+export const fillPrompt = (text, f, stateDir = appStateDir()) => text.replaceAll('{TOOLS}', f.t)
+  .replaceAll('{STATE_DIR}', stateDir)
+  .replaceAll('../pr-watch-work/', f.w === join(dirname(f.repo), 'pr-watch-work') ? '../pr-watch-work/' : f.w + '/')
+
 // What the runner takes from its environment (its lane, the lock its caller holds, who it is in a lock, a built commit
-// to ship first), and the folders its bash once handed its parts (a runner started before step 8 still has them)
-export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP']
+// to ship first), the folders its bash once handed its parts (a runner started before step 8 still has them), and the
+// clone and build folders a test names (a check the runner runs finds its own)
+export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP',
+  'PR_WATCH_REPO', 'PR_WATCH_WORK']
 
 // A command's environment: the runner's own, without what the runner takes from it (a command run under the tools
 // runner, check.sh's tests, is no tools runner; tests/run.sh gets no runner folder), with <extra>

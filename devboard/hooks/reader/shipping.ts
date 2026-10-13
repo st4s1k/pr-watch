@@ -36,7 +36,7 @@ export async function sizeKind(io: Io, item: string, sha = '', folder = 'pr-watc
   const f = filesOf(io)
   const texts = [
     () => (sha ? out(io, 'git', '-C', f.repo, 'show', sha + '~1:WORK.md') : Promise.resolve('')),   // the build takes it out
-    async () => (await io.read(f.ws + '/' + folder + '/WORK.md')) ?? '',
+    async () => (await io.read(f.workDir(folder) + '/WORK.md')) ?? '',
     () => out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md'),
   ]
   for (const text of texts) {

@@ -1,4 +1,4 @@
 **Can't reach GitHub, never "Stopped": a check gives up on a host at once.** *(S · bug)* The maintainer: "what is
 happening to the watcher, why is it stopped?" (VPN off: each gh call waited ~2 min, a check took 20+ min, the chip
 said Stopped). After the first network failure a check skips that host's other calls; health is written per repo;
-the chip says "Can't reach … · VPN?", Stopped only when the watcher is not running. Spec: `~/Workspace/pr-watch-tools/specs/failfast.md`.
+the chip says "Can't reach … · VPN?", Stopped only when the watcher is not running. Spec: `dev/specs/failfast.md`.

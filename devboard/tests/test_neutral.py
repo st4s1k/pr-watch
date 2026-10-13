@@ -2,7 +2,7 @@
 login and teammates' names are swapped in the page's text, never in its tags, styles or scripts, and a picture
 inside it is blurred. Found 2026-10-13: parts 1 to 4 of "My PRs' opened card ..." put real names in tests/looks/.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_neutral.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_neutral.py'
 """
 import json
 import os

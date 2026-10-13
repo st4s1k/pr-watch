@@ -12,7 +12,7 @@
 // buildworld.mjs.
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
-import { nameOf, short } from './names.ts'
+import { nameOf, short, shown } from './names.ts'
 import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import type { SessionEnd } from './session.ts'
 import { nap, ready } from './waits.ts'
@@ -23,7 +23,7 @@ export const MOST_PARKS = 2                         // items parked in a row bef
 
 export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld & {
   lane: string                                      // '' the feature runner, bugs the bug runner
-  dev: string                                       // its build folder: ../pr-watch-dev (../pr-watch-bugs)
+  dev: string                                       // its build folder: ../pr-watch-work/dev (../pr-watch-work/bugs)
   list: string                                      // its WORK.md list: Queue (Bugs)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(): Promise<unknown>                         // the daily groom session (groom.ts)
@@ -47,8 +47,8 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
 }
 
-const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-bugs wherever the steps say ' +
-  '../pr-watch-dev (never touch ../pr-watch-dev: the feature runner builds there), and your item is the first of ' +
+const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work/bugs wherever the steps say ' +
+  '../pr-watch-work/dev (never touch ../pr-watch-work/dev: the feature runner builds there), and your item is the first of ' +
   'WORK.md\'s "## Bugs (in order)" list, not the Queue: remove it from that list when you commit, as the steps say ' +
   'for the Queue.'
 
@@ -65,9 +65,9 @@ const TEST_LATER = '\n\nTEST FIRST, overrides steps 3 and 5 on running tests (th
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, bugs: boolean, testLater: boolean,
   item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
-  `not origin/main: \`git -C ../${nameOf(dev)} checkout -B <branch> ${base}\`.${bugs ? BUG_NOTE : ''} It holds the ` +
+  `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${bugs ? BUG_NOTE : ''} It holds the ` +
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
-  'Read WORK.md and DECISIONS.md from ../pr-watch-dev after the checkout (this folder\'s may be one item behind).' +
+  'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
   `${testLater ? TEST_LATER : ''}\n\nYour item: ${item}`
 
 // The loop until it ends; <first>: a built commit to ship first while the next item builds on it ('': none)

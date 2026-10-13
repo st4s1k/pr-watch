@@ -93,8 +93,8 @@ async function asked(io: Io, f: Files, work: string, titles: string[]) {
 
 // Both runners' lists, what waits for the maintainer, the flaky tests of the last 7 days and the groom
 export async function queue(io: Io, f: Files, item: string | null, bug: string | null): Promise<Lists> {
-  const { list: items, titles } = await laneList(io, f, 'Queue', f.ws + '/pr-watch-dev', f.inbox, item)
-  const { list: bugs, titles: bugTitles } = await laneList(io, f, 'Bugs', f.ws + '/pr-watch-bugs', f.inbox + '/bugs', bug)
+  const { list: items, titles } = await laneList(io, f, 'Queue', f.workDir('dev'), f.inbox, item)
+  const { list: bugs, titles: bugTitles } = await laneList(io, f, 'Bugs', f.workDir('bugs'), f.inbox + '/bugs', bug)
   const text = f.work ? (await io.read(f.work)) ?? '' : await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md')
   const body = section(text, 'Waiting for the maintainer')
   const waiting = body.includes('\n') ? after(body, '\n') : body

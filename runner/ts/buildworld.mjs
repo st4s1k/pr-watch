@@ -29,8 +29,8 @@ const AGAIN = 120                                    // seconds before a ship wh
 
 // What the feature runner and the bug runner each have of their own
 const laneOf = (f) => (f.lane === 'bugs'
-  ? { inbox: join(f.t, 'inbox', 'bugs'), list: 'Bugs', queue: join(f.w, 'pr-watch-queue-bugs') }
-  : { inbox: join(f.t, 'inbox'), list: 'Queue', queue: join(f.w, 'pr-watch-queue') })
+  ? { inbox: join(f.t, 'inbox', 'bugs'), list: 'Bugs', queue: f.work('queue-bugs') }
+  : { inbox: join(f.t, 'inbox'), list: 'Queue', queue: f.work('queue') })
 
 // A node's first error line in what it said on stderr
 const firstError = (text) =>

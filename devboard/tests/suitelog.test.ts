@@ -3,12 +3,12 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { FAILING, JOB_IDLE_FAILED, RUNNING, STOPPED } from './fixtures.ts'
-import { board, has, HOME, labels, opened, pane, stubs } from './kit.tsx'
+import { board, has, labels, opened, pane, stubs, WORK } from './kit.tsx'
 
 // The suite log as tests/run.sh writes it: a failed test with its traceback, then a check that failed
 const LOG = ['== tests', 'test_a_hidden_page_runs_nothing (tests.test_native.Page) ... FAIL', '='.repeat(70),
   'FAIL: test_a_hidden_page_runs_nothing (tests.test_native.Page)', '-'.repeat(70), 'Traceback (most recent call last):',
-  '  File "' + HOME + '/Workspace/pr-watch-test/tests/test_native.py", line 40, in test_a', '    self.assertTrue(ran)',
+  '  File "' + WORK + '/test/tests/test_native.py", line 40, in test_a', '    self.assertTrue(ran)',
   'AssertionError: never true', '', '-'.repeat(70), 'Ran 1094 tests in 612.0s', '', 'FAILED (failures=1)', '== syntax',
   'FAIL bin/x.py does not parse', 'SOME CHECKS FAILED (Ran 1094 tests)'].join('\n') + '\n'
 

@@ -1,7 +1,12 @@
 # pr-watch-tools
 
-Tools for building pr-watch from a Claude session opened in ~/Workspace/pr-watch. Not part of the product (they
-name this Mac's paths), so they live outside the repo.
+Tools for building pr-watch, in the repo's `dev/` folder, used from a Claude session opened in the pr-watch clone. Not
+part of the product: the app never ships them. The maintainer, 2026-10-13: "I want to be able to continue development
+from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from
+where the clone is (`runner/paths.py`, `runner/ts/world.mjs`): the tools root is the clone's `dev/`, and each work
+folder is `work(<name>)`, together in `../pr-watch-work/` beside the clone (dev, bugs, fix, bugfix, park, park-bugs,
+queue, queue-bugs, release, ship, test, tools; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
+another place.
 
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
@@ -14,7 +19,7 @@ Layout:
   says "Nothing visible yet": `lookcheck.py`; and a build that adds `cursor: pointer` under `dashboard/` (`vendor/`
   aside), naming its lines, since a plain control has the arrow, as in a Mac app: `handcheck.py`; both read what the
   build adds, not committed yet, through `builddiff.py`; and sets only its own runner's "Next:" or "Next bug:" line of
-  WORK.md's "## In progress", the bug runner's from `../pr-watch-bugs`: `nextline.py`;
+  WORK.md's "## In progress", the bug runner's from `../pr-watch-work/bugs`: `nextline.py`;
   when the two runners' ships meet, `workmd-merge.py` keeps both new lines with it),
   `prompt.md` (the build sessions' prompt; a changed skill gets update-skill's check script by its path, and
   update-skill itself is the maintainer's: `test_promptskills.py`) and `paths.py` (where every Python part finds the folders and the files they
@@ -148,8 +153,8 @@ Layout:
   in one line; a section with nothing in it left out; a line at most 100 columns). Only where the board runs; it remembers the time of the look,
   `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as progress.py took them (with `--all` or `--since`,
   Released counts from then). Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools or a folder under them (`hooks/places.ts`; never
-  pr-watch-dev or pr-watch-tools.wt); there it names its session pr-watch-dev as it
+  interactive sessions in the pr-watch clone or pr-watch-tools or a folder under them (`hooks/places.ts`; never
+  pr-watch-dev or ../pr-watch-work/tools); there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
   given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
@@ -165,7 +170,7 @@ Layout:
   same read by node (`--peek`, `--json`, `--since`, `--all`, `--log`, `--work`, `--tests-job`, `--gate`); a read
   given whole in the file `DEVBOARD_READ` names is drawn instead (the tests, preview.mjs); `tsc -p devboard` checks
   it. Try it: `claude --plugin-dir
-  ~/Workspace/pr-watch-tools/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
+  dev/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
   `tests/*.test.ts`, each with 30 s to run on a busy Mac, `tests/test.ts`; `tests/kit.tsx`, the reader's in
   `tests/reader-*.test.ts` on a made-up world, `tests/world.ts`; `tests/writing.test.ts`, no sentence over 25 words
   on the board, `tests/sentences.ts`;
@@ -221,7 +226,7 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 ## The queue runner
 
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
-the usage gate; what ../pr-watch-dev has uncommitted goes on a branch `stopped/pr-watch-dev-<time>` ("kept what
+the usage gate; what ../pr-watch-work/dev has uncommitted goes on a branch `stopped/pr-watch-dev-<time>` ("kept what
 pr-watch-dev had uncommitted: branch ..." in queue.log; found 2026-10-09: an earlier build's leftovers stop the next
 one), then a fresh headless session builds and commits the first item there (prompt: `runner/prompt.md`) and ends
 with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
@@ -237,7 +242,7 @@ again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-faile
 line): shipping never waits for the full suite. The tests job (tmux `pr-watch-tests`, started by `start`; the
 maintainer, 2026-10-06: "tests can be a separate parallel job on the release tag or something, and you can add
 bugfixes to the queue later")
-runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
+runs the full suite on each new release tag in ../pr-watch-work/test, one at a time (a newer tag waits; the tags in between
 are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
 item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;
 `runner/ts/bugitems.ts`). A release it cannot check out stays untested and is tried again at each look, said once
@@ -348,7 +353,7 @@ The maintainer: "I hoped it would be automated", then a third runner, "tool runn
 the usage gate), work.md put in order (`groomTools`, its alone now; an item written as a bullet, "- **title** …", is
 numbered first), then the first item, or a Queue line it cannot read said in queue.log (never "empty"; 2026-10-08: six
 items written as bullets waited six hours): a fresh worktree of the
-tools' main at `~/Workspace/pr-watch-tools.wt/runner` on branch `tools/<slug>` (the board's types copied in), one
+tools' main at `../pr-watch-work/tools` on branch `tools/<slug>` (the board's types copied in), one
 build session there (`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or
 `PARKED`; then the runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that
 moved; after a passed check, a main that gained only work.md, specs/, notes/, mockups/ or runner/charter.md gets no

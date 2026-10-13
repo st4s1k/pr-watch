@@ -11,12 +11,12 @@ export const meta = {
 
 const A = args || {}
 const WT = A.wt, SCR = A.scr, KEY = A.key
-const SHOOT = '/Users/dev/Workspace/pr-watch-tools/shoot.py'
+const SHOOT = 'dev/shoot.py'
 if (!WT || !SCR || !A.spec) return { error: 'args need wt, scr, spec' }
 
 const RULES = `
 Hard rules (pr-watch, a local PR watcher: Python, gh CLI, a localhost dashboard):
-- Work ONLY in the git worktree ${WT} (branch ${A.branch || KEY}). Absolute paths; cd there first. NEVER write in /Users/dev/Workspace/pr-watch (the user's running app), /Users/dev/Workspace/pr-watch-test (frozen test copy) or any other /Users/dev/Workspace/pr-watch-* folder (other builds run there).
+- Work ONLY in the git worktree ${WT} (branch ${A.branch || KEY}). Absolute paths; cd there first. NEVER write in the pr-watch clone (the user's running app), ../pr-watch-work/test (frozen test copy) or any other ~/Workspace/pr-watch-* folder (other builds run there).
 - No git commit, push, checkout, reset, stash or clean. Leave changes uncommitted.
 - Do NOT edit WORK.md or CHANGELOG.md (the maintainer's session applies them at push time). Instead write the CHANGELOG section for this change to ${SCR}/changelog.md: "### <short title>" (it goes under "## Unreleased") then 1-4 bullets starting **Added** / **Changed** / **Fixed**, in the style of the existing sections in ${WT}/CHANGELOG.md (plain words, what the user sees). If the change settles a product rule, write the DECISIONS.md text to ${SCR}/decisions.md (bold rule sentence + "Why:" line, like ${WT}/DECISIONS.md) and say where it goes. README.md: update the lines this change makes wrong or incomplete, nothing else.
 - Keep the machine cool: always run tests as "TEST_JOBS=4 ${WT}/tests/run.sh ...", never two test runs at once, and never the full suite unless the item says so.

@@ -2,7 +2,7 @@
 
 The maintainer: "I don't like how names are displayed ... github handles this better" (the name after the title
 wrapped onto a line of its own under a long title, "· sam-wright"). Chose mockup A ("A, go on"):
-~/Workspace/pr-watch-tools/mockups/author-A.png.
+dev/mockups/author-A.png.
 
 - Cards (every band, also Reviewing now): the top line is the repo tag, the title and the actions (Review now,
   Unblock); the "#N" moves to a small muted line right under it: "#215 by Lena Kim" (display name, the login

@@ -3,7 +3,7 @@ On 2026-10-08 the scan stopped with "Cannot read properties of null" on the new 
 A colour it cannot read is skipped and never stops the scan. The scan (pictures/contrast.js) on a page in a temp
 folder, in PR Watch's headless browser (tests/browser.py), skipped when it is missing.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_contrast.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_contrast.py'
 """
 import os
 import shutil

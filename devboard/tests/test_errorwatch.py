@@ -3,7 +3,7 @@ for its triage and when, what it keeps of each (state/errors.json, made up here 
 from made-up queue.log lines; one that came back after its fix shipped (runner/cameback.py), from a made-up PR Watch
 actions.log, queue-add.py not run. The board's rows and counts are in reader-errors.test.ts.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import contextlib
 import datetime

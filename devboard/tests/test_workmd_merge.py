@@ -3,7 +3,7 @@
 lines, with no clash. Both sides changing the same line or the rest of the section still goes to git merge-file.
 Everything runs in a temp folder, the three versions of WORK.md as git hands them to the driver.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import shutil

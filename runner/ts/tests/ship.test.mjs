@@ -33,8 +33,8 @@ test('it does not parse: one fix session in the fix folder, its sha checked agai
   assert.deepEqual(w.steps.slice(0, 5), ['parse python a.py', `fix tree ${BUILT}`, 'session fix', 'parse python a.py',
     'hold'])
   assert.ok(w.steps.includes(`push ${FIXED}`))
-  assert.equal(w.tasks[0], fixPrompt(notParsing(BUILT, ['a.py'], '/t/sessions/syntax-built00.log'), 'pr-watch-fix',
-    'pr-watch-dev'))
+  assert.equal(w.tasks[0], fixPrompt(notParsing(BUILT, ['a.py'], '/t/sessions/syntax-built00.log'), '../pr-watch-work/fix',
+    '../pr-watch-work/dev'))
 })
 
 test('the parse check timed out twice on a file: stopping, that file named, no fix session, no push', async () => {
@@ -99,10 +99,10 @@ test('the push could not: stopping', async () => {
 })
 
 test("the fix session's task names its folder, the build folder and its one last line", () => {
-  const task = fixPrompt(notParsing('abc', ['a.py'], '/t/x.log'), 'pr-watch-bugfix', 'pr-watch-bugs')
+  const task = fixPrompt(notParsing('abc', ['a.py'], '/t/x.log'), '../pr-watch-work/bugfix', '../pr-watch-work/bugs')
   assert.match(task, /^Scripts of commit abc do not parse \(log: \/t\/x\.log\)\. /)
-  assert.match(task, /The commit is checked out in \.\.\/pr-watch-bugfix: fix the syntax there/)
-  assert.match(task, /Do not touch \.\.\/pr-watch-bugs: the next item is being built in it, /)
+  assert.match(task, /The commit is checked out in \.\.\/pr-watch-work\/bugfix: fix the syntax there/)
+  assert.match(task, /Do not touch \.\.\/pr-watch-work\/bugs: the next item is being built in it, /)
   assert.match(task, /End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>\.$/)
 })
 
@@ -113,7 +113,7 @@ test('its README grew past test_docs: one fix session in the fix folder, its sha
   assert.deepEqual(w.steps.slice(0, 7), [`fix tree ${BUILT}`, `test_docs at ${BUILT}`, `fix tree ${BUILT}`, 'session fix',
     `fix tree ${FIXED}`, `test_docs at ${FIXED}`, 'hold'])
   assert.ok(w.steps.includes(`push ${FIXED}`))
-  assert.equal(w.tasks[0], fixPrompt(docsFailing(BUILT, '/t/sessions/docs-built00.log'), 'pr-watch-fix', 'pr-watch-dev'))
+  assert.equal(w.tasks[0], fixPrompt(docsFailing(BUILT, '/t/sessions/docs-built00.log'), '../pr-watch-work/fix', '../pr-watch-work/dev'))
   assert.deepEqual(w.said.slice(0, 4), ['  built00 parses (the tests job tests its release)', '  built00 fails test_docs',
     '  fixed00 parses (the tests job tests its release)', '  fixed00 passes test_docs'])
 })
@@ -135,7 +135,7 @@ test('scripts that do not parse are fixed first; test_docs failing then gets a f
   assert.deepEqual(w.steps.slice(0, 10), ['parse python a.py', `fix tree ${BUILT}`, 'session fix', 'parse python a.py',
     `fix tree ${FIXED}`, `test_docs at ${FIXED}`, `fix tree ${FIXED}`, 'session fix', 'parse python a.py',
     'fix tree again00ccc'])
-  assert.equal(w.tasks[1], fixPrompt(docsFailing(FIXED, '/t/sessions/docs-fixed00.log'), 'pr-watch-fix', 'pr-watch-dev'))
+  assert.equal(w.tasks[1], fixPrompt(docsFailing(FIXED, '/t/sessions/docs-fixed00.log'), '../pr-watch-work/fix', '../pr-watch-work/dev'))
   assert.ok(w.steps.includes('push again00ccc'))
 })
 
@@ -147,8 +147,8 @@ test('the fix folder could not be put at the commit for test_docs: stopping, no 
 })
 
 test("the docs fix session's task: test_docs's log, the README kept short, test_docs its only test", () => {
-  const task = fixPrompt(docsFailing('abc', '/t/d.log'), 'pr-watch-fix', 'pr-watch-dev')
+  const task = fixPrompt(docsFailing('abc', '/t/d.log'), '../pr-watch-work/fix', '../pr-watch-work/dev')
   assert.match(task, /^PR Watch's test_docs fails on commit abc \(log: \/t\/d\.log\)\. /)
-  assert.match(task, /checked out in \.\.\/pr-watch-fix: fix the README or the docs there \(the README stays short: /)
+  assert.match(task, /checked out in \.\.\/pr-watch-work\/fix: fix the README or the docs there \(the README stays short: /)
   assert.match(task, /run tests\/run\.sh test_docs there and no other test /)
 })

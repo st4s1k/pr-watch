@@ -8,7 +8,8 @@ export type Stat = { kind: 'file' | 'dir' | 'other'; size: number; mtimeMs: numb
 
 export interface Io {
   home: string                                    // HOME
-  tools: string                                   // ~/Workspace/pr-watch-tools
+  tools: string                                   // the tools root: the pr-watch clone's dev/
+  work?: string                                   // PR_WATCH_WORK: where the work folders sit, when not beside the clone
   now: Date                                       // the time of the read, one for all of it
   read(path: string): Promise<string | null>      // null: missing, unreadable or over 4 MiB
   write(path: string, text: string): Promise<void>

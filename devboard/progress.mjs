@@ -35,6 +35,7 @@ const stat = (path) => {
 const io = memo({
   home: process.env.HOME || homedir(),
   tools,
+  work: process.env.PR_WATCH_WORK || '',       // the work folders' place, when not beside the clone
   now: new Date(),
   read: async (path) => {
     try {

@@ -39,7 +39,7 @@ import queuefile  # noqa: E402
 
 RECORD = paths.state("groom.json")
 WORK_MD = os.path.join(paths.ROOT, "work.md")
-REPO = os.path.expanduser("~/Workspace/pr-watch")
+REPO = paths.REPO
 LISTS = ("queue", "bugs", "waiting", "tools")
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
 FAILED_TEST = re.compile(r"\*\*\S+ fails on v\d")      # a tests job bug item (runner/ts/bugitems.ts)

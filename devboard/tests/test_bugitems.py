@@ -5,7 +5,7 @@ already, a refused item, a queue-add.py that cannot start, a lane's tag, a log t
 made-up world: runner/ts/tests/bugitems.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the live
 state/.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import glob
 import json
@@ -31,7 +31,7 @@ def read(path):
 class BugItems(Home):
     def setUp(self):
         super().setUp()
-        dev = os.path.join(self.home, "Workspace", "pr-watch-dev")
+        dev = os.path.join(self.home, "Workspace", "pr-watch-work", "dev")
         write(os.path.join(dev, "WORK.md"), WORK)
         git(dev, "init", "-q", "-b", "main")
         git(dev, "add", "-A")

@@ -5,7 +5,7 @@ and after a refill (the week's % drops, the same reset) the line starts again fr
 by hour for the dev board's chart in Ghostty. A copy of usage.py in a temp folder, its reading written beside it (no
 keychain, no network: a made-up `security` on PATH), a temp HOME: never the live state/ (usagekit.py).
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

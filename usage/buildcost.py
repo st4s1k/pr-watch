@@ -2,16 +2,19 @@
 """buildcost.py [since]: each runner build session's own time and cost, for comparing builds (the workflows trial,
 2026-10-07: the maintainer, "keep an eye on those workflows, tell me how they perform"). Never queue.log's "M units
 since": that counts every session on the Mac at once. A build's own cost is its transcript
-(~/.claude/projects/-Users-skim-Workspace-pr-watch/<sid>.jsonl, the sid in sessions/<answer>.sid) plus its
+(Claude Code's folder of the clone's sessions, ~/.claude/projects/<the clone's path>/<sid>.jsonl, the sid in
+sessions/<answer>.sid) plus its
 subagents' and workflow agents' (<sid>/**/*.jsonl), in usage.py's units; its time from its first reply to its last.
 
     usage/buildcost.py 20261007-0148    the build sessions whose answer file starts at or after that stamp
 """
 import glob, json, os, sys, datetime
-T = os.path.expanduser("~/Workspace/pr-watch-tools")
+T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the tools root: <clone>/dev
 sys.path.insert(0, os.path.join(T, "usage"))
+sys.path.insert(0, os.path.join(T, "runner"))
 import usage as U
-P = os.path.expanduser("~/.claude/projects/-Users-skim-Workspace-pr-watch")
+import paths
+P = paths.claude_project()                                         # the build sessions run in the clone
 since = sys.argv[1] if len(sys.argv) > 1 else "20261006"
 rows = []
 for sidf in sorted(glob.glob(os.path.join(T, "sessions", "*-build.txt.sid"))):

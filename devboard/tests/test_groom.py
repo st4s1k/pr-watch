@@ -6,7 +6,7 @@ the runner moves it once its change is on main), one refused goes to done at onc
 logs each move: test_buildloop.py (the feature runner's inbox) and test_toolsrunner.py (the tools' work.md). Everything
 runs in temp folders: made-up WORK.md and work.md files, temp git repos, a temp HOME.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

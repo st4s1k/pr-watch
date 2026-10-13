@@ -3,7 +3,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { freeName, nameFor } from '../hooks/sessionname.ts'
-import { HOME, ME, start, stubs } from './kit.tsx'
+import { CLONE, ME, WS, start, stubs } from './kit.tsx'
 
 const own = (name: string, nameSource = 'derived') => ({ pid: 100, sessionId: ME, name, nameSource })
 const other = (pid: number, name: string) => ({ pid, sessionId: 's' + pid, name, nameSource: 'user' })
@@ -34,7 +34,7 @@ test('a second after the start, /rename pr-watch-dev', async ($, on) => {
 
 test('a second session there becomes pr-watch-dev-2; a record whose process ended takes no name', async ($, on) => {
   const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-dev'), other(3, 'pr-watch-dev-2')], gone: [3] })
-  await start($, HOME + '/Workspace/pr-watch-tools')
+  await start($, CLONE + '/dev')
   await clock.advance(1000)
   expect(calls.renamed).toEqual(['pr-watch-dev-2'])
 })
@@ -47,15 +47,15 @@ test('already named (a reload, a resume): no rename', async ($, on) => {
 })
 
 test('a service repo: no rename', async ($, on) => {
-  const { calls, clock } = stubs(on, [], { sessions: [own('acme-orders-4f')] })
-  await start($, HOME + '/Workspace/acme-orders')
+  const { calls, clock } = stubs(on, [], { sessions: [own('service-orders-4f')] })
+  await start($, WS + '/service-orders')
   await clock.advance(1000)
   expect(calls.renamed).toEqual([])
 })
 
 test('a session nobody is at (claude -p): no rename', async ($, on) => {
   const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89')] })
-  await start($, HOME + '/Workspace/pr-watch', false)
+  await start($, CLONE, false)
   await clock.advance(1000)
   expect(calls.renamed).toEqual([])
 })

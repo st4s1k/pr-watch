@@ -8,11 +8,11 @@ import { natural, textOf } from '../hooks/layout.ts'
 import { commitLink, fileLink, pageLink, releaseLink, webOf } from '../hooks/links.ts'
 import { Line } from '../hooks/ui/Line.tsx'
 import { BUILDING_FLIGHT, RUNNING, SHIPPING, SHIPPING_FLIGHT, TOOLS_HELD, WITH_ERRORS } from './fixtures.ts'
-import { board, drawPart, findAll, fits, must, pane, said, start, stubs } from './kit.tsx'
+import { board, drawPart, findAll, fits, must, pane, said, start, stubs, TOOLS } from './kit.tsx'
 import type { Node } from '../hooks/layout.ts'
 
 const WEB = 'https://github.example.com/owner/pr-watch'
-const SPEC = '/Users/dev/Workspace/pr-watch-tools/specs/board-ghostty.md'
+const SPEC = TOOLS + '/specs/board-ghostty.md'
 const PUSHED = { ...SHIPPING_FLIGHT, pushed: '83201e2' }                // the item on main
 const hrefs = (n: Node) => findAll(n, 'Link').map((l) => [textOf(l), l.props?.href])
 const starts = (n: Node) => hrefs(n).map(([t, href]) => [String(t).slice(0, 12), href])   // a long title or message is cut

@@ -4,7 +4,7 @@ accurate?"): Anthropic's week is a whole %; each live reading keeps when that wh
 whole; with no rise seen or no calibration, the whole % as before. The Day view's meeting time from it:
 dayview.test.ts. A temp folder (usagekit.py): never the live state/.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

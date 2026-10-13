@@ -158,7 +158,7 @@ test('a click on its title opens the sessions in two groups with End on the runn
   await has(ui, /^\+ 2 other Claude sessions on this Mac$/)
   expect(await ui.find({ key: 'end-99104' })).toBeDefined()
   await has(ui, ' pr-watch-64')
-  await has(ui, '  ~/Workspace/pr-watch')
+  await has(ui, '  ~/code/pr-watch')
   await has(ui, 'blocked · 2 w')
   expect((await ui.find({ key: 'dot-s-5181' }))?.type).toBe('Raster')
   await ui.press({ key: 'log' })

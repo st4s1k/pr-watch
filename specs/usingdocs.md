@@ -15,7 +15,7 @@ Build:
   Each README: what the part is for and when you use it first, then each control, plain words; pictures 1240 wide
   (the panel 380, the phone 390), Spring Night theme (themes/: every theme), from the fixtures.
 - menu-bar-panel/ gets one picture of every state of the panel side by side, numbered with a caption each, as the
-  accepted mockup ~/Workspace/pr-watch-tools/mockups/panel/panel.png is laid out (empty; each tile picked: your turn,
+  accepted mockup dev/mockups/panel/panel.png is laid out (empty; each tile picked: your turn,
   reviewing, queued, my PRs; errors inside the panel; the Shut down question; shut down). The maintainer: "I like
   this kind of preview, it would be nice to have it in docs for the menu panel when it is finished". Real screenshots
   of the finished panel from the fixtures, put on one sheet by the screenshot script (panel-states.png), retaken at

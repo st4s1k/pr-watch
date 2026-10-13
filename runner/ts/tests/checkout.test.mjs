@@ -31,7 +31,7 @@ test('a lock no git holds, older than 10 min: removed, said, tried once more', (
   const w = world({ gits: [LOCKED], lock: { minutes: 34, held: false } })
   assert.equal(checkout(w, SHA, 'v1.126.0'), '')
   assert.deepEqual(w.did, ['checkout ' + SHA, 'look', 'unlock', 'checkout ' + SHA])
-  assert.deepEqual(w.said, ['tests v1.126.0: removed an index.lock of 34 min in ../pr-watch-test that no git held'])
+  assert.deepEqual(w.said, ['tests v1.126.0: removed an index.lock of 34 min in ../pr-watch-work/test that no git held'])
   assert.equal(STALE, 10)
 })
 

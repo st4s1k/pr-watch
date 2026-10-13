@@ -1,4 +1,4 @@
-You are a fresh pr-watch build session, started by the queue runner (~/Workspace/pr-watch-tools/run-queue.sh).
+You are a fresh pr-watch build session, started by the queue runner ({TOOLS}/run-queue.sh).
 Nobody is watching: you cannot ask the maintainer anything. Build ONE queue item, commit it, and stop. The runner
 runs its quick checks (your modules and the fast ones), pushes and releases after you, and the full suite every
 4 items; do not do those yourself.
@@ -8,25 +8,25 @@ and never start anything with run_in_background.
 
 0. Skill edits by other sessions come first. Other Claude sessions edit the installed skills (~/.claude/skills/<name>,
    today links into /Applications/PR Watch.app). Compare each installed skill folder with the repo's skills/<name> at
-   your base, and look in ~/Workspace/tickets/.pr-watch/skill-edits/ for kept folders newer than
-   ~/Workspace/pr-watch-tools/state/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
+   your base, and look in {STATE_DIR}/skill-edits/ for kept folders newer than
+   {TOOLS}/state/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
    release's text): bring it into the repo's skill, made neutral (no personal or company names; "the maintainer"),
-   keeping its "Why"; then, in your build folder, `bin/skilltaken.py record ~/Workspace/tickets/.pr-watch <skill>...`
+   keeping its "Why"; then, in your build folder, `bin/skilltaken.py record {STATE_DIR} <skill>...`
    (each skill you brought an edit in from: it writes the installed files' hashes to skills/.taken.json, so the next
    update replaces them quietly instead of "kept both versions"); commit the skill and skills/.taken.json together on
    their own ("Skills: edits from other sessions"), then `touch
-   ~/Workspace/pr-watch-tools/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
+   {TOOLS}/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
 1. Read WORK.md's Resume here, In progress, Waiting for the maintainer and Rules for building, and your item's own
    text; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and read in full only the ones your item touches
    (CLAUDE.md no longer loads either file: the maintainer agreed to cut what every session rereads). Your item is the
-   first item of the Queue. `git fetch`; in ../pr-watch-dev create a branch named after the item from origin/main
-   (`git -C ../pr-watch-dev checkout -B <branch> origin/main`). If ../pr-watch-dev has uncommitted changes, stop with
+   first item of the Queue. `git fetch`; in ../pr-watch-work/dev create a branch named after the item from origin/main
+   (`git -C ../pr-watch-work/dev checkout -B <branch> origin/main`). If ../pr-watch-work/dev has uncommitted changes, stop with
    FAILED and say so.
-2. If ~/Workspace/pr-watch-tools/specs/ has a spec for the item, follow it; else the item's text in WORK.md is the
+2. If {TOOLS}/specs/ has a spec for the item, follow it; else the item's text in WORK.md is the
    spec. Look changes: build only what an approved mockup or the item's words fix; if a look is not settled, render
-   a mockup into ~/Workspace/pr-watch-tools/mockups/, put the question under "Waiting for the maintainer", move the
-   item one place down in the queue, commit WORK.md in ../pr-watch-dev, and end with WAITING.
+   a mockup into {TOOLS}/mockups/, put the question under "Waiting for the maintainer", move the
+   item one place down in the queue, commit WORK.md in ../pr-watch-work/dev, and end with WAITING.
 3. Build it yourself, with tests that fail without the change. Test narrowly while building: only the test classes or
    single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); at the end run the tests you
    added or changed once more, by class, and the modules of the source files you changed only when they are small;
@@ -35,12 +35,12 @@ and never start anything with run_in_background.
    title starts "Move-out:") is the exception: before and after the move, run every test module that covers the code
    it moves, big ones too, and say in your report how long they took (the maintainer, 2026-10-13: "yes" to move-out
    builders running the tests of the code they move). UI: one screenshot run with
-   ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
+   {TOOLS}/pictures/shoot.py, look, fix.
    A new skill in `skills/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
    current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:
    neutral, paths from the config). The maintainer, 2026-10-09: "will the builder use create-skill?"
    A skill you change: run update-skill's own check on it before and after your change,
-   `~/.claude/skills/update-skill/scripts/audit-skill.sh ../pr-watch-dev/skills/<name>`, and fix each check that
+   `~/.claude/skills/update-skill/scripts/audit-skill.sh ../pr-watch-work/dev/skills/<name>`, and fix each check that
    fails after your change but passed before (one that failed before stays). Do not start update-skill itself: only
    the maintainer can (the Skill tool refuses it in a build), and its knowledge refresh and version stamp wait for
    them.
@@ -50,8 +50,8 @@ and never start anything with run_in_background.
    and ship.py refuses the hand under dashboard/. Use a theme token only where the token has the same value. The
    maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Before the commit, shoot the built
    part at the mockup's width (shoot.py, or pictures/page-shots.py with --clip). Then put it next to the mockup in
-   one picture: `~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out
-   ../pr-watch-dev/tests/looks/<item>.png`. Give it the whole accepted picture, not a crop (`--mockup-clip X,Y,W,H`
+   one picture: `{TOOLS}/pictures/side-by-side.py <built.png> <mockup.png> --out
+   ../pr-watch-work/dev/tests/looks/<item>.png`. Give it the whole accepted picture, not a crop (`--mockup-clip X,Y,W,H`
    shows a part): it draws the mockup again from its page with neutral names, since tracked files keep no real
    names; a picture with no page beside it needs `--mockup-page` (its --help). Look at it and fix every difference:
    size, colour, weight, spacing, glow, words that wrap. Shoot again until the two match. That picture goes in the
@@ -72,13 +72,13 @@ and never start anything with run_in_background.
    (screen text). The maintainer, 2026-10-09: "those are explanation tooltips not manuals". Then README. Then write the CHANGELOG section to a file: a "### <title>"
    line, then only bullets that start with a tag, `- **Added** `, `- **Changed** ` or `- **Fixed** `, their
    wrapped lines indented two spaces (no plain paragraph, no untagged bullet); never edit CHANGELOG.md by hand.
-   Write the section to the writing-std skill of the build you ship (`../pr-watch-dev/skills/writing-std/SKILL.md`).
+   Write the section to the writing-std skill of the build you ship (`../pr-watch-work/dev/skills/writing-std/SKILL.md`).
    The maintainer, 2026-10-08: "release notes should use writing-std skill". Its first bullet says what changes for
    the user, or "Nothing changes for you" for a test-only or internal fix. Write commands, settings, files and
    versions exactly, in backticks. For example: "### Fixed a failing test of approving again after the lock", then
    "- **Fixed** Nothing changes for you, only a test. `test_an_approval_the_lock_dropped_…` failed since v1.92.0
    because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart."
-   Run `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-dev --changelog <file> --remove "<item title>." --in-progress
+   Run `{TOOLS}/runner/ship.py ../pr-watch-work/dev --changelog <file> --remove "<item title>." --in-progress
    "<one line: the next item>"`; it sets only your runner's line of "## In progress" ("Next:", or "Next bug:" for
    the bug runner) and keeps the other. It refuses a section with an untagged line or a sentence over 25 words (the
    skill's check.py), and names the lines. Fix the file and run it again. An item built in parts stays in its list

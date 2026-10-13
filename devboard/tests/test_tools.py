@@ -2,7 +2,7 @@
 from work.md, each stage keeps when it began, who builds it is kept. The board's reading of it is in
 reader-tools.test.ts. Nothing real is read: made-up work.md texts and files in a temp folder.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import importlib.util
 import json

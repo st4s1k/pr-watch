@@ -5,7 +5,7 @@
 #   tools-runner.sh loop      the loop: run-queue.sh start starts it; stop-tools (or stop) ends it after its item
 # Per item: the same waits as the others (STOP-tools, Pause, the health check, the usage gate); work.md put in order
 # (groom.py); its first item built by one session (runner/prompt-tools.md, the lane's settings) in a fresh worktree of
-# the tools' main (~/Workspace/pr-watch-tools.wt/runner, on branch tools/<slug>, the board's types copied in); then the
+# the tools' main (../pr-watch-work/tools, on branch tools/<slug>, the board's types copied in); then the
 # runner's own check (devboard/check.sh, never the session's word), rebased on a main that moved, a fast-forward merge
 # into the tools' main and the item under work.md's Done with its commit. A failed check gets one fix session; still
 # failing, a clash with main, or a session that asks: the item goes under "Waiting for the maintainer", its branch kept.

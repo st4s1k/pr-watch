@@ -1,9 +1,9 @@
 """A plain control has the arrow, as in a Mac app (PR Watch's DECISIONS "PR Watch feels like a Mac app"). ship.py
 refuses a build that adds `cursor: pointer` under dashboard/ (dashboard/vendor/ aside) and names its lines
 (runner/handcheck.py, runner/builddiff.py); the build prompt's look step says to leave a mockup's `cursor: pointer`
-out. Everything runs in temp folders: a git folder stands for ../pr-watch-dev.
+out. Everything runs in temp folders: a git folder stands for ../pr-watch-work/dev.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_handcheck.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_handcheck.py'
 """
 import unittest
 

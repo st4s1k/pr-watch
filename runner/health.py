@@ -22,7 +22,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 
-REPO = os.path.join(os.path.expanduser("~"), "Workspace", "pr-watch")
+REPO = paths.REPO
 STATE = paths.HEALTH
 
 

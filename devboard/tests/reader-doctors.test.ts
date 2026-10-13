@@ -104,7 +104,7 @@ test('a runner gone while a step by hand runs is not down; a loop gone then is',
 test('a session whose prompt names a step by hand is none; bash running it by any path is one', () => {
   const hand = new RegExp(HAND)
   expect(hand.test('claude -p # Who does what ... run it with run-queue.sh push <sha> ...')).toBe(false)
-  expect(hand.test('/bin/zsh -c eval \'~/Workspace/pr-watch-tools/run-queue.sh push abc\'')).toBe(false)
+  expect(hand.test('/bin/zsh -c eval \'~/code/pr-watch/dev/run-queue.sh push abc\'')).toBe(false)
   const steps = ['/bin/bash /x/run-queue.sh push abc1234', '/bin/bash ./run-queue.sh park abc why',
     'bash run-queue.sh fix', '/bin/bash /x/run-queue.sh ship']
   for (const step of steps) expect(hand.test(step)).toBe(true)

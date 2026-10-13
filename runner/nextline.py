@@ -1,12 +1,12 @@
 """nextline.py: WORK.md's "## In progress" has one line per runner: "Next: <item>" (the feature runner's) and
 "Next bug: <item>" (the bug runner's). ship.py --in-progress sets only the line of the runner that ships; the other
 line and the rest stay. On 2026-10-08 a bug runner's ship replaced the whole section and the feature runner's line
-went with it. Which runner: its build folder, ../pr-watch-bugs for the bug runner, any other for the feature runner.
+went with it. Which runner: its build folder, ../pr-watch-work/bugs for the bug runner, any other for the feature runner.
 When the two runners' ships meet, workmd-merge.py takes each line from the side that changed it (merge)."""
 import os
 import re
 
-BUGS = 'pr-watch-bugs'                              # the bug runner's build folder
+BUGS = 'bugs'                                       # the bug runner's build folder (pr-watch-work/bugs)
 FEATURE, BUG = 'Next:', 'Next bug:'                 # in this order in the section
 END = re.compile(r'## |\*\*Live install state')     # what follows the section's lines
 

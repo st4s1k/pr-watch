@@ -28,10 +28,11 @@ export const ENDING = 60                            // seconds Start waits for a
 export const LOOPS: [string, string][] = [[QUEUE, 'the runner'], [BUGS, 'the bug runner'], [TOOLS, 'the tools runner'],
   [TESTS, 'the tests job'], [ERRORS, 'the errors loop'], [WATCHDOG, 'the watchdog']]
 const LOCKS = [['.ship.lock', 'a push or release'], ['.tools-land.lock', 'a tools merge']]
-export const BUILDS = ['pr-watch-dev', 'pr-watch-bugs', 'pr-watch-fix', 'pr-watch-bugfix']   // under ~/Workspace
+export const BUILDS = ['dev', 'bugs', 'fix', 'bugfix']   // work folders
+export const TOOLS_TREE = 'tools'                         // the tools runner's item, a work folder too (toolsworld.mjs)
 
 export type StopWorld = ControlWorld & Pick<KeepWorld, 'keepWork'> & {
-  workspace: string                                 // ~/Workspace
+  work(name: string): string                        // a work folder: <the clone's parent, or PR_WATCH_WORK>/<name>
   alive(pid: string): boolean
   takeSessions(): string[]                          // the runners' Claude sessions still alive (sessions/*.pid: a
   // "claude -p" that started before its file was written), each pid file gone
@@ -117,8 +118,8 @@ export function endAll(w: StopWorld) {
     if (base) w.saveQueue(base)
     w.remove(mark)
   }
-  for (const d of BUILDS) keep(w, `${w.workspace}/${d}`, d, STOPPED_BY_YOU)
-  keep(w, `${w.t}.wt/runner`, 'tools', STOPPED_BY_YOU)
+  for (const d of BUILDS) keep(w, w.work(d), d, STOPPED_BY_YOU)
+  keep(w, w.work(TOOLS_TREE), 'tools', STOPPED_BY_YOU)
   w.testsOff()
   const flight = w.read('tools-flight.json')
   if (flight.includes('"by": "runner"') && /"stage": "(build|check)"/.test(flight)) w.clearFlight()   // the tools

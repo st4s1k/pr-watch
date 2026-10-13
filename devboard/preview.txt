@@ -449,9 +449,9 @@ GATE    [off] 22 ▲▼ off · builds never pause (22 when on)
 │ ▾ SESSIONS  1 busy · 0 idle · 1 blocked · runner 1                                                                               [ Log ] │
 │ Runners  1                                                           Your pr-watch sessions  2                                           │
 │ ● build · pid 99104                           busy · 15 min [ End ]  ● pr-watch-64                                          busy · 3 min │
-│   1.03 M units so far                                                  ~/Workspace/pr-watch                                              │
+│   1.03 M units so far                                                  ~/code/pr-watch                                                   │
 │                                                                      ● devboard                                            blocked · 2 w │
-│                                                                        ~/Workspace/pr-watch-tools                                        │
+│                                                                        ~/code/pr-watch/dev                                               │
 │                                                                      + 2 other Claude sessions on this Mac                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 

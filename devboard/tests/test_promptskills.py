@@ -3,7 +3,7 @@ On 2026-10-12 the build prompt said "run the update-skill skill", a skill marked
 tool refuses it in a build, so every build that changed a skill skipped the step. Now a build runs that skill's own
 check by its path, and update-skill itself waits for the maintainer.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_promptskills.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_promptskills.py'
 """
 import glob
 import os
@@ -83,7 +83,7 @@ class ThePrompt(unittest.TestCase):
         text = flat(PROMPT).lower()
         self.assertNotIn("run the update-skill skill", text)
         for words in ("a skill you change: run update-skill's own check on it before and after your change",
-                      "../pr-watch-dev/skills/<name>", "fix each check that fails after your change but passed before",
+                      "../pr-watch-work/dev/skills/<name>", "fix each check that fails after your change but passed before",
                       "do not start update-skill itself: only the maintainer can",
                       "its knowledge refresh and version stamp wait for them"):
             self.assertIn(words, text)

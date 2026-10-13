@@ -1,5 +1,6 @@
 // Where the reader finds what the runners write (runner/paths.py has the same for the Python parts, run-queue.sh at
-// its top) and the folders of pr-watch's development beside the tools.
+// its top) and the folders of pr-watch's development: the clone is the tools root's parent, the work folders sit
+// together in pr-watch-work beside the clone (or where PR_WATCH_WORK says), as runner/ts/world.mjs's folders() has them.
 import type { Io } from './io.ts'
 
 export type Files = ReturnType<typeof filesOf>
@@ -7,7 +8,11 @@ export type Files = ReturnType<typeof filesOf>
 // Each file from the tools root; `log`, `work`, `testsJob` and `gate` may be others, for a check of a state
 export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?: string; gate?: string } = {}) {
   const state = io.tools + '/state'
-  const ws = io.home + '/Workspace'
+  const repo = io.tools.slice(0, io.tools.lastIndexOf('/'))   // the clone
+  const ws = io.work || repo.slice(0, repo.lastIndexOf('/')) + '/pr-watch-work'   // the work folders, beside the clone
+  // A work folder (world.mjs's work): dev, bugs, test ...; a name from before they were grouped (pr-watch-dev, in an
+  // older state file) finds its folder too
+  const workDir = (name: string) => ws + '/' + name.replace(/^pr-watch-/, '')
   return {
     state,
     at: (name: string) => state + '/' + name,       // a file of one part's own in state/
@@ -31,7 +36,8 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     workMd: io.tools + '/work.md',                  // the tools' own queue
     usagePy: io.tools + '/usage/usage.py',
     ws,
-    repo: ws + '/pr-watch',
-    test: ws + '/pr-watch-test',                    // where the tests job runs the full suite
+    workDir,
+    repo,
+    test: workDir('test'),                    // where the tests job runs the full suite
   }
 }

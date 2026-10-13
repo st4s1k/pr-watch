@@ -50,7 +50,7 @@ test("the job's lines are named apart from the items', even when they interleave
 test('"no checkout" ends a run left open, "failed; vY is out" its own: neither runs a suite after', () => {
   const killed = ['2026-10-09 04:30 tests v1.126.0: the full suite, beside the builds',
     "2026-10-09 05:21 tests v1.126.0: no checkout, trying again: fatal: Unable to create 'x/index.lock': File exists.",
-    '2026-10-09 05:40 tests v1.126.0: removed an index.lock of 53 min in ../pr-watch-test that no git held']
+    '2026-10-09 05:40 tests v1.126.0: removed an index.lock of 53 min in ../pr-watch-work/test that no git held']
   const one = parse([...ITEMS, ...killed])
   expect(one.runs.map((r) => [r.tag, r.state, r.open, r.end?.getHours()])).toEqual([['v1.126.0', 'idle', false, 5]])
   expect([...one.job].map((i) => [...ITEMS, ...killed][i])).toEqual(killed)

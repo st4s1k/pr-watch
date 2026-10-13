@@ -2,7 +2,7 @@
 <answer>.effort), for the board's "default (Opus 5.5)" (hooks/reader/defaultmodel.ts, its tests in
 reader-defaultmodel.test.ts). A temp folder, a made-up stream: nothing real is read.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

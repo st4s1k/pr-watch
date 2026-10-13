@@ -124,7 +124,7 @@ test('a stale lock no git holds is removed, said, and the suite runs', () => {
   const w = world({ gits: [LOCKED], lock: { minutes: 34, held: false } })
   assert.equal(testsLook(w), 'nap')
   assert.equal(w.unlocked, true)
-  assert.deepEqual(w.said.slice(0, 2), ['tests v1.2.0: removed an index.lock of 34 min in ../pr-watch-test that no git held',
+  assert.deepEqual(w.said.slice(0, 2), ['tests v1.2.0: removed an index.lock of 34 min in ../pr-watch-work/test that no git held',
     'tests v1.2.0: the full suite, beside the builds'])
   assert.deepEqual([w.steps, w.done], [['running v1.2.0', 'passed v1.2.0'], 'v1.2.0'])
 })

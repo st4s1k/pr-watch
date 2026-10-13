@@ -16,7 +16,7 @@ sys.path.insert(0, APP_BIN)
 sys.dont_write_bytecode = True
 import channel  # noqa: E402  (pr-watch's own: findings_text, ALIAS)
 
-STATE = os.path.expanduser("~/Workspace/tickets/.pr-watch")
+STATE = os.path.expanduser("<state_dir>")
 LOG = os.path.join(STATE, "actions.log")
 LINE = re.compile(r"^\S+ (?P<repo>[a-z0-9_-]+) PR (?P<pr>\d+): private review at (?P<head>[0-9a-f]+): "
                   r"(?P<n>\d+) findings?(?: \((?P<new>\d+) new, (?P<fixed>\d+) fixed\))?")

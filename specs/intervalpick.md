@@ -2,7 +2,7 @@
 
 The maintainer: "can we maybe collapse the time picker for the check interval somehow? it takes a lot of space and on
 mobile breaks the layout"; picked the button inside the chip ("I like the inside button") and "the menu seems too
-wide" (fixed in the approved look). Approved mockups: ~/Workspace/pr-watch-tools/mockups/interval-B-desktop.png and
+wide" (fixed in the approved look). Approved mockups: dev/mockups/interval-B-desktop.png and
 interval-B-phone.png, with the changes below (no hand, lowercase manual, no check column).
 
 - The six preset buttons (#presets: Manual, 1m, 5m, 15m, 30m, 1h) go; the health chip ends with a small pill button

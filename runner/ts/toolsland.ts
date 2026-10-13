@@ -28,7 +28,7 @@ export const notesOnly = (files: string[]) => files.every((f) => NOTES.test(f))
 
 export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
   t: string                                         // the tools root, the live folder
-  wt: string                                        // the item's worktree: ~/Workspace/pr-watch-tools.wt/runner
+  wt: string                                        // the item's worktree: ../pr-watch-work/tools
   flight(args: string[]): void                      // runner/tools-flight.py <args>: the board's Tools In flight
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the worktree
   read(path: string): string                        // '' when none

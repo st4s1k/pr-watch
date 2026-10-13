@@ -24,15 +24,15 @@ test('a clash: given up there, one session settles it in the fix folder, then ch
   assert.deepEqual(w.steps, [`rebase ${DEV} item onto shipped0 from base0`, `abort ${DEV}`, 'fix tree item',
     `rebase ${FIX} item onto shipped0 from base0`, 'session rebase', `checkout ${DEV} settled`])
   assert.deepEqual(w.said, ['  item clashes with main (CHANGELOG.md app/x.py): a short session settles it'])
-  assert.equal(w.tasks[0], rebasePrompt('item', 'shipped0', 'base0', 'pr-watch-fix'))
+  assert.equal(w.tasks[0], rebasePrompt('item', 'shipped0', 'base0', '../pr-watch-work/fix'))
 })
 
 test('no <from>: the commits not on <onto> for git, and from where they fork for the session', async () => {
   const w = shipKit()
   w.rebases = [false, false]
   w.sessions = [{ result: 'READY settled rebase' }]
-  await replay(w, '/w/pr-watch-ship', 'item', 'origin/main', '')
-  assert.equal(w.steps[0], 'rebase /w/pr-watch-ship item onto origin/main from ')
+  await replay(w, '/w/pr-watch-work/ship', 'item', 'origin/main', '')
+  assert.equal(w.steps[0], 'rebase /w/pr-watch-work/ship item onto origin/main from ')
   assert.equal(w.steps[3], `rebase ${FIX} item onto origin/main from fork`)
 })
 
@@ -67,17 +67,17 @@ test('the waits double up to an hour', async () => {
 })
 
 test("the session's task names the fix folder, the commits, main, and its one last line", () => {
-  const task = rebasePrompt('abc', 'origin/main', 'fork', 'pr-watch-bugfix')
-  assert.match(task, /^A rebase stopped with conflicts in \.\.\/pr-watch-bugfix: the queue item abc \(commits fork\.\.abc\) /)
-  assert.match(task, /In \.\.\/pr-watch-bugfix only: resolve each conflict/)
-  assert.doesNotMatch(task, /pr-watch-fix/)
+  const task = rebasePrompt('abc', 'origin/main', 'fork', '../pr-watch-work/bugfix')
+  assert.match(task, /^A rebase stopped with conflicts in \.\.\/pr-watch-work\/bugfix: the queue item abc \(commits fork\.\.abc\) /)
+  assert.match(task, /In \.\.\/pr-watch-work\/bugfix only: resolve each conflict/)
+  assert.doesNotMatch(task, /pr-watch-work\/fix/)
   assert.match(task, /is being moved onto origin\/main \(main, or the item before it after a fix\)\./)
   assert.match(task, /keep origin\/main's\. CHANGELOG\.md: /)
   assert.match(task, /End with exactly one last line: READY <full sha of the rebased item> rebase, or FAILED rebase · <why>\.$/)
 })
 
 test("the session's task runs no tests: a parse check only, as the build's (the tests job tests each release)", () => {
-  const task = rebasePrompt('abc', 'origin/main', 'fork', 'pr-watch-fix')
+  const task = rebasePrompt('abc', 'origin/main', 'fork', '../pr-watch-work/fix')
   assert.doesNotMatch(task, /run\.sh|TEST_JOBS|unittest|pytest|node --test/)
   assert.match(task, /still parse \(python3 -m py_compile, bash -n\)/)
   assert.match(task, /Run no tests at all, not even a module or a test file: the tests job tests each release\./)

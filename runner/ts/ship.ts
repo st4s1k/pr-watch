@@ -7,7 +7,7 @@
 // tried again once the limit resets (limitwait.ts), never parked. Pure: the runner's world comes in as a ShipWorld,
 // the real one in shipworld.mjs.
 import { docsCheck, type DocsWorld } from './docs.ts'
-import { nameOf } from './names.ts'
+import { shown } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
@@ -38,11 +38,11 @@ export const docsFailing = (sha: string, log: string): Wrong => ({ check: 'docs'
     'there; run tests/run.sh test_docs there and no other test (the tests job tests each release)',
   still: `test_docs still fails after a fix session (log ${log})`, log })
 
-// The fix session's task; <fix> and <dev>: the folders' names
+// The fix session's task; <fix> and <dev>: the folders as the session names them (names.ts's shown)
 export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.said} You are a fresh pr-watch session ` +
   `started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ` +
-  `../${fix}: ${wrong.todo}. Do not touch ../${dev}: the next item is being built in it, nor ../pr-watch-dev or ` +
-  '../pr-watch-bugs (the two runners build there). Never end your reply while something of yours runs. End with ' +
+  `${fix}: ${wrong.todo}. Do not touch ${dev}: the next item is being built in it, nor ../pr-watch-work/dev or ` +
+  '../pr-watch-work/bugs (the two runners build there). Never end your reply while something of yours runs. End with ' +
   'exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.'
 
 // <sha> checked, fixed once for each check that fails, pushed and released; <title>: its item's title as its build
@@ -66,7 +66,7 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     }
     fixed.push(wrong.check)
     w.fixTree(sha)
-    const end = await w.session(fixPrompt(wrong, nameOf(w.fix), nameOf(w.dev)), 'fix')
+    const end = await w.session(fixPrompt(wrong, shown(w.fix), shown(w.dev)), 'fix')
     if (end.result.startsWith('READY')) {
       sha = end.result.split(/\s+/)[1] || sha
       continue

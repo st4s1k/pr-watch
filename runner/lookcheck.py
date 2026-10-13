@@ -9,6 +9,8 @@ import re
 
 import builddiff
 
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the tools root: <clone>/dev
+
 MOCKUP = re.compile(r"mockups/[\w.-]+|[~\w./-]*-accepted[\w-]*(?:\.\w+)+")   # a mockup's folder, an accepted picture
 SHOWS_NOTHING = re.compile(r"\bnothing\s+visible(?:\s+yet\b|\s*\.)", re.I)      # no built part to shoot yet
 LOOKS = "tests/looks/"                                                 # not shipped in the app, not a docs picture
@@ -17,7 +19,7 @@ RULES = """ship.py: this item names a mockup ({named}). Its commit needs the bui
 picture, in tests/looks/. Shoot the part at the mockup's width (pictures/shoot.py, or page-shots.py --clip).
 Then make the picture:
 
-  ~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out {wt}/tests/looks/<item>.png
+  {TOOLS}/pictures/side-by-side.py <built.png> <mockup.png> --out {wt}/tests/looks/<item>.png
 
 Give it the whole accepted picture: it draws the mockup again from its page with neutral names (its --help).
 Look at it and fix every difference, until the two match. Then run ship.py again."""
@@ -39,4 +41,4 @@ def refusal(wt, item):
         return None
     pictures = [name for name in builddiff.changed(wt)
                 if name.startswith(LOOKS) and name.endswith(".png") and is_png(os.path.join(wt, name))]
-    return None if pictures else RULES.format(named=", ".join(named), wt=wt)
+    return None if pictures else RULES.format(named=", ".join(named), wt=wt, TOOLS=TOOLS)

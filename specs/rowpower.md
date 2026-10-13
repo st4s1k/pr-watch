@@ -28,5 +28,5 @@ in 8 of 13 states (column "Now"); shorter words (column B) were still cut once t
 - The CSS and DOM move used for the picture: `specs/panel-statusline-A.js` (a starting point, not the code to ship).
 - Tests (pages, the panel at 300 px): in every state of the sheet (OK, checking, slow, manual, after hours, paused 1 h,
   paused, shut down, can't reach, GitHub down, updating, old data) no text of line 2 is cut (scrollWidth ≤
-  clientWidth) and line 1 is one line high; the delimiter is there. `~/Workspace/pr-watch-tools/pictures/panel-states.py` renders
+  clientWidth) and line 1 is one line high; the delimiter is there. `dev/pictures/panel-states.py` renders
   the sheet again for a look.

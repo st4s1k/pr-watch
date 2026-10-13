@@ -33,7 +33,7 @@ node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolslan
 2. The first item of work.md's Queue on the tools' main (one whose bold title never closes is passed over), and the
    first line there it cannot read as an item, said once in queue.log. Done or parked, an item leaves the lines of
    another glued under it in the Queue. A fresh worktree of main at
-   ~/Workspace/pr-watch-tools.wt/runner on branch tools/<slug>, the board's types copied in (git ignores them; tsc
+   ../pr-watch-work/tools on branch tools/<slug>, the board's types copied in (git ignores them; tsc
    needs them).
 3. One build session there (`runner/prompt-tools.md`, the lane's model, effort and workflows, a cut-off session
    resumed; like every runner session, nothing on the maintainer's screen: the rule after its prompt and the guard

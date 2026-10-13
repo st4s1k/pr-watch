@@ -24,7 +24,7 @@ test('a release cut again holds the ship lock for that, in its words', () => {
   assert.deepEqual(w.holds, [{ what: 'release again', then: 'releases main again' }])
 })
 
-test('main moved: replayed over it in ../pr-watch-ship, and that sha pushed', async () => {
+test('main moved: replayed over it in ../pr-watch-work/ship, and that sha pushed', async () => {
   const w = shipKit()
   w.moved = true
   assert.equal(await pushOnly(w, 'item'), true)

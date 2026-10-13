@@ -19,8 +19,8 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import authors  # noqa: E402
+from mainred import api as mainred  # noqa: E402  (main's own CI: the Repos list's dot, main's notifications)
 from myprs import api as myprs  # noqa: E402
-import mainci  # noqa: E402
 import minechecks  # noqa: E402
 import minecommits  # noqa: E402
 import prwatch  # noqa: E402
@@ -256,16 +256,16 @@ def looked(began, lines):
 def read_repo(repo, pool, why, before, state_dir, by_look=None):
     """One repo's cards; its GitHub calls go to the shared pool, side by side, so a read takes about its longest
     chain of calls: the PR list while the default branch is read, then each PR's reviews and checks while main's head
-    and its own CI are (mainci.py; a pool task never waits for another). why: the look's reasons (reasons()); by_look: when the look began and
-    the reviews it read (looked()), not asked again; before: the repo's cards as the last check wrote them (a lock's
-    text seen to change). readFrom: when the read began, the look's start when it takes the look's reviews (a pass of
-    this Mac that ended since wins over these cards)."""
+    and its own CI are (mainred's main_ci; a pool task never waits for another). why: the look's reasons
+    (reasons()); by_look: when the look began and the reviews it read (looked()), not asked again; before: the
+    repo's cards as the last check wrote them (a lock's text seen to change). readFrom: when the read began, the
+    look's start when it takes the look's reviews (a pass of this Mac that ended since wins over these cards)."""
     host = repo["host"]
     read_from, reviewed = by_look or (stamp(), {})
     listing = pool.submit(prwatch.open_prs, host, repo["repo"], LIST_FIELDS, repo["name"], None, gh)
     branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
     head = pool.submit(gh, host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")
-    main_ci = pool.submit(mainci.read, repo, branch, (before or {}).get("mainCi"), stamp(), gh)
+    main_ci = pool.submit(mainred.main_ci, repo, branch, (before or {}).get("mainCi"), stamp(), gh)
     listed = sorted(listing.result()[0], key=lambda p: p["number"])
     others = [pr for pr in listed if pr["author"]["login"] != repo["me"]]
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],

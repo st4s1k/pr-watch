@@ -301,7 +301,7 @@ test('a commit to ship first: said, and the first item builds on it', async () =
   assert.equal(w.said[1], 'start: A. (while the item before is tested)')
 })
 
-test('the build prompt: runner/prompt.md, then the runner note; the bug note and TEST LATER when they hold', () => {
+test('the build prompt: runner/prompt.md, then the runner note; the bug note and TEST FIRST when they hold', () => {
   const plain = buildPrompt('PROMPT\n\n', 'base1', DEV, false, false, 'An item.')
   assert.equal(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C " +
     '../pr-watch-dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and ' +
@@ -309,7 +309,10 @@ test('the build prompt: runner/prompt.md, then the runner note; the bug note and
     "checkout (this folder's may be one item behind).\n\nYour item: An item.")
   const both = buildPrompt('P', 'b', '/w/pr-watch-bugs', true, true, 'X.')
   assert.match(both, /`git -C \.\.\/pr-watch-bugs checkout -B <branch> b`\. You are the BUG runner: /)
-  assert.match(both, /one item behind\)\.\n\nTEST LATER, overrides steps 3 and 5 on running tests /)
+  assert.match(both, /one item behind\)\.\n\nTEST FIRST, overrides steps 3 and 5 on running tests /)
+  assert.match(both, /write each new or changed test first, run only it \(`TEST_JOBS=4 tests\/run\.sh <module>\.<Class>\.<test>`\), see it fail/)
+  assert.match(both, /No full suite, no whole module, not the tour's page test/)
+  assert.match(both, /a move-out \(its title starts "Move-out:"\) runs every test module that covers the code it moves/)
   assert.match(both, /runs in under 15 min" runs tests, as its spec says\.\n\nYour item: X\.$/)
 })
 

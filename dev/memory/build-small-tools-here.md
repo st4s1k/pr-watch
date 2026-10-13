@@ -10,7 +10,8 @@ metadata:
 
 A small (S) tools change whose code the dev session already has open from the talk: build it here at once, test
 first (red, then green), run the runner's tests (`node --test runner/ts/tests/*.test.mjs`) and the part's own
-Python tests, commit to tools main, and say so in one line. Bigger items still go to work.md for the tools runner,
+Python tests, commit, then a second commit "work.md: <title> done (<sha>)" that moves its item to dev/work.md's Done
+(the board's Tools done card reads only those), push main, and say so in one line. Bigger items still go to work.md for the tools runner,
 with the exact files and lines in the item so its builder skips the reading.
 
 **Why:** the maintainer, 2026-10-13, after three such changes took about 15 minutes by hand: "do you see how quickly

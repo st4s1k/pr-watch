@@ -253,6 +253,10 @@ item says its size and kind after its title; a new item goes in by the same rule
   WASM. Not for speed: the slow parts are GitHub, Claude sessions and the test suite, and the page does little work.
   The gain would be one program for the Mac and Windows (the item above). Once the plugins exist, one plugin at a
   time. It reopens "PR Watch stays Python" (DECISIONS, the plugin architecture): only on the maintainer's word.
+  The stack (the maintainer, 2026-10-13: "y"): the core in Rust; Tauri for the app (the system's own web view, the
+  menu bar on the Mac and the tray on Windows); the page stays Preact, its components in TypeScript (.tsx), built by
+  Vite and type-checked by tsgo (TypeScript 7). That ends "no build step ships" for the page. Not WASM: it draws
+  nothing and the page does little computing. Not Blitz or Sciter: each covers only part of the page's HTML and CSS.
 
 ## Rules for building
 

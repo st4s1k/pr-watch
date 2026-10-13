@@ -21,6 +21,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    more read runs right after it. The gate and settings guards may fold into it. Tests: a read that began before a
    Resume and ends after it leaves the board showing Resume's result; the read after it is the truth; refresh()
    during a read runs one more read. The ticket board has the same shape and was told (ticket-board-76, 2026-10-13).
+   Also the gate's ▲▼ (the maintainer, 2026-10-13: "the arrows when I click up or down on the gate quickly" lag and
+   go back, as Pause did): each press counts from the number on screen, not the last read; the writes to gate.json go
+   one after another, the last one wins; no read in between shows an older number. Test: five quick ▲ from 21 show
+   22, 23, 24, 25, 26 and leave 26 in gate.json.
 2. **Builders write each test first, run it alone, and see it fail, then pass: no test ships never run.** *(S · behaviour)*
    The maintainer, 2026-10-13, asked "should we use TDD", then "yes, queue both", after the bug list filled with ~40
    "<test> fails on vX" items, mostly tests written but never run (state/.test-later: "write tests and run none").

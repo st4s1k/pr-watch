@@ -6,7 +6,7 @@ mockups, "I'd go with A".
 
 ## The accepted picture
 
-`~/Workspace/pr-watch-tools/mockups/redesign-rows/redesign-rows.png`, built from `body.html` and `extra.css` in the
+`dev/mockups/redesign-rows/redesign-rows.png`, built from `body.html` and `extra.css` in the
 same folder. Its CSS is the source of every value: copy it, and map it onto the theme tokens only where a token has
 the same value (the build compares a screenshot with this picture before it commits; tools item "A build that
 changes the look matches its accepted mockup").
@@ -74,7 +74,7 @@ shade is a `color-mix()` of them, as in the picture's extra.css, so every theme 
 from the theme's tokens too (on: a gradient from the theme's green lightened to its green, with a soft glow of it; off:
 muted mixed into the panel), so a light theme gets a light off-track. The maintainer, 2026-10-08: "there are also
 other themes"; the look in Light, Ocean Breeze, Spring, Dark, Cosmic and Steampunk:
-`~/Workspace/pr-watch-tools/mockups/applook-themes/sheet/sheet.png` (one folder per theme beside it). Steampunk's
+`dev/mockups/applook-themes/sheet/sheet.png` (one folder per theme beside it). Steampunk's
 "blue" is its brass, so its review step glows brass. The GitHub themes, when built, take the look the same way.
 Every theme is shot and checked for contrast (`shoot.py --scan`).
 

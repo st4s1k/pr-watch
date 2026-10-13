@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""session-size-reminder.py: a UserPromptSubmit hook for sessions opened in ~/Workspace/pr-watch. When this session's
+"""session-size-reminder.py: a UserPromptSubmit hook for sessions opened in the pr-watch clone. When this session's
 transcript passes 15 MB it adds one reminder to Claude's context: save progress first (WORK.md In progress, the tools'
 resume-here.md, memory), then suggest /clear to the maintainer. Again only after 5 MB more. Never blocks, always exit 0.
 The maintainer (2026-10-04): "remind me to clear the chat ... from time to time, have a limit of some kind ... but
@@ -33,7 +33,7 @@ def main():
         json.dump(state, open(STATE, "w"))
         note = (f"This session's transcript is {size_mb:.0f} MB (the limit is {FIRST_MB} MB, then every {STEP_MB} MB more): "
                 "every reply rereads it. Before answering, save progress so nothing is lost: what is in flight and what "
-                "waits for the maintainer into ~/Workspace/pr-watch-tools/notes/resume-here.md (and WORK.md's In progress when "
+                f"waits for the maintainer into {os.path.join(paths.ROOT, 'notes', 'resume-here.md')} (and WORK.md's In progress when "
                 "no build runs), and memory for anything settled. Then, at the end of this reply, suggest /clear in one "
                 "line and say where the notes are.")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": note}}))

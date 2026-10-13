@@ -185,14 +185,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   "default", no --effort, named from the session's init event ("default (xhigh)"), before any from Claude Code's
   settings.
 - **A tools runner builds this queue by itself.** *(L · behaviour)* 0b969bd, a3c8849: tmux pr-watch-tools-runner
-  (runner/tools-runner.sh, LANE=tools) builds work.md's first item in ~/Workspace/pr-watch-tools.wt/runner on a
+  (runner/tools-runner.sh, LANE=tools) builds work.md's first item in ../pr-watch-work/tools on a
   tools/<slug> branch, checks it itself (devboard/check.sh), one fix session, rebases on a main that moved, merges
   fast-forward, writes the Done line, restarts the runners when runner files changed; parks under "Waiting for the
   maintainer". runner/common.sh holds what the runners share. The board: "tools runner" on the states line, its own
   settings line, "built by the tools runner", "devboard updated to <v>" once after it reloads itself. Built by hand,
   the last one so.
 - **The board names its session pr-watch-dev when it starts.** *(S · feature)* 3e15468: A second after an interactive
-  session starts in ~/Workspace/pr-watch or pr-watch-tools, the dev board runs /rename pr-watch-dev, so messages from
+  session starts in the pr-watch clone or pr-watch-tools, the dev board runs /rename pr-watch-dev, so messages from
   other sessions find it by name (devboard 1.7.0, hooks/sessionname.ts). It reads Claude Code's own session records
   (~/.claude/sessions), counts only sessions whose process still runs, and takes the first free name: a second session
   there becomes pr-watch-dev-2, a third pr-watch-dev-3. A session already named so (a reload, a resume) or named by hand
@@ -534,7 +534,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   lanehang.ts), so they always agree. Devboard 1.12.3: the board reloads by itself, and the watchdog starts again by
   itself on its changed files.
 - **ship.py --in-progress drops the other runner's Next line.** *(S · bug)* 8b342de: A runner's ship now changes only
-  its own line under WORK.md's "In progress": the bug runner's (from ../pr-watch-bugs) its "Next bug:" line, the feature
+  its own line under WORK.md's "In progress": the bug runner's (from ../pr-watch-work/bugs) its "Next bug:" line, the feature
   runner's its "Next:" line. The other line and the rest stay, and a missing line is added in its place
   (runner/nextline.py). When the two runners' ships meet, the WORK.md merge keeps both new lines instead of asking a
   session to settle a clash; both changing the same line still clashes as before. The build prompt says so. Live at the
@@ -603,7 +603,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   (devboard 1.14.0). The prompt change applies at the next build session.
 - **A failed checkout in the tests job tries again and never skips the release.** *(S · bug)* 7a4b04c: The tests job now
   checks out a release before it starts the run. When the checkout fails, the release stays untested and the next look
-  tries again. The queue.log says so once: "tests vX: no checkout, trying again". An index.lock in ../pr-watch-test that
+  tries again. The queue.log says so once: "tests vX: no checkout, trying again". An index.lock in ../pr-watch-work/test that
   no git holds and that is older than 10 min is removed, and the checkout is tried once more. A lock that a running git
   holds stays. The board's reader ends a run at that line, and at "tests vX: failed; vY is out already". So the watchdog
   no longer sees a stuck suite there and sends no doctor. After a run that was cut off, the card names the last run that
@@ -865,9 +865,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   flaky.log itself keeps every line. Today's "Flaky 5" from 10-05 and 10-06 drops out once those lines are over 7 days
   old. The board reloads by itself.
 - **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.**
-  *(S · bug)* 062004e: The board now starts in any folder under ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools, such
-  as pr-watch/bin or pr-watch-tools/runner, not only at their top; folders with the same start beside them
-  (pr-watch-dev, pr-watch-bugs, pr-watch-tools.wt) and sessions nobody types in stay out as before. The check has its
+  *(S · bug)* 062004e: The board now starts in any folder under the pr-watch clone or dev/, such
+  as pr-watch/bin or dev/runner, not only at their top; folders with the same start beside them
+  (pr-watch-dev, pr-watch-bugs, ../pr-watch-work/tools) and sessions nobody types in stay out as before. The check has its
   own file (devboard/hooks/places.ts) with tests, and the board's version is 1.26.5. What the maintainer sees:
   /devboard, /progress, the status line and the pr-watch-dev name in a session opened in a subfolder; live at the
   session's next plugin load.

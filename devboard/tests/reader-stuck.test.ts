@@ -3,9 +3,10 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, DoctorLane } from '../hooks/model.ts'
+import { filesOf } from '../hooks/reader/paths.ts'
 import { related } from '../hooks/reader/sessions.ts'
 import { costs, stuck } from '../hooks/reader/stuck.ts'
-import { fakeIo, WS } from './world.ts'
+import { fakeIo, REPO, WORK, WS } from './world.ts'
 
 const NOW = new Date(2026, 9, 5, 12, 40)
 
@@ -20,15 +21,17 @@ const TESTS: DoctorLane = { lane: 'tests', name: 'tests job', used: 3, free: '17
 const shown = (subjects: Record<string, string>) => (argv: string[]) =>
   argv[3] === 'show' ? argv.slice(6).filter((s) => s.slice(0, 7) in subjects).map((s) => `${s.slice(0, 7)}\t${s}\t${subjects[s.slice(0, 7)]}\n`).join('') : undefined
 
-test('only sessions in the development folders are listed', async () => {
+test('only sessions in the development folders are listed: the clone and the work folders beside it', async () => {
   const io = fakeIo()
-  for (const folder of ['pr-watch', 'pr-watch/bin', 'pr-watch-dev', 'pr-watch-tools/devboard']) {
-    expect([folder, await related(io, WS + '/' + folder)]).toEqual([folder, true])
+  const f = filesOf(io)
+  expect([f.repo, f.ws]).toEqual([REPO, WORK])
+  for (const folder of ['pr-watch', 'pr-watch/bin', 'pr-watch-work/dev', 'pr-watch/dev/devboard', 'pr-watch-work/tools/dev']) {
+    expect([folder, await related(io, f, WS + '/' + folder)]).toEqual([folder, true])
   }
-  for (const folder of ['tickets/.pr-watch/checkouts', 'tickets/.pr-watch', 'service-orders', 'tickets', 'pr-watcher', 'other/pr-watch']) {
-    expect([folder, await related(io, WS + '/' + folder)]).toEqual([folder, false])    // the installed PR Watch's reviews are no development
+  for (const folder of ['tickets/.pr-watch/checkouts', 'tickets/.pr-watch', 'service-orders', 'tickets', 'pr-watcher', 'pr-watch-dev', 'other/pr-watch']) {
+    expect([folder, await related(io, f, WS + '/' + folder)]).toEqual([folder, false])    // the installed PR Watch's reviews are no development
   }
-  expect(await related(io, '')).toBe(false)
+  expect(await related(io, f, '')).toBe(false)
 })
 
 test("the runner stopped, a failed test and a lane out of doctors that is down come first, in red", () => {

@@ -12,7 +12,7 @@ import os
 import re
 
 WORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "neutral-words.txt")
-CONFIG = os.path.expanduser("~/Workspace/pr-watch/config.json")
+CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "config.json")   # the clone's
 REPOS = ["api", "web", "billing", "ledger", "jobs", "search", "auth", "reports"]   # the gallery's first
 KEY = re.compile(r"(?<![\w-])([A-Z][A-Z0-9]{1,9})-(\d+)(?!\w)")       # API-3937, API-023
 KEPT = {"API", "ABC", "UTF", "ISO", "SHA", "RFC", "HTTP", "TLS"}      # neutral keys, and names that only look like one

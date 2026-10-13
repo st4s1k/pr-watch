@@ -3,7 +3,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { RUNNING, STOPPED } from './fixtures.ts'
-import { HOME, start, stubs, TOOLS } from './kit.tsx'
+import { HOME, start, stubs, TOOLS, WS } from './kit.tsx'
 
 const READ = { ...RUNNING, released: [{ tag: 'v1.72.3', time: '00:36', when: '00:36', titles: ['The Review now card test passes every time'] }] }
 
@@ -47,7 +47,7 @@ test('a read that fails says why in one line', async ($, on) => {
 test('outside pr-watch and pr-watch-tools the board does not answer /progress', async ($, on) => {
   const { calls } = stubs(on, [RUNNING])
   on('command.run', { command: 'progress' }, () => ({ text: 'the skill' }))
-  await start($, HOME + '/Workspace/acme-orders')
+  await start($, WS + '/service-orders')
   const { text } = await $.command.run({ command: 'progress', args: '' } as never)
   expect(text).toBe('the skill')
   expect(calls.reads).toBe(0)

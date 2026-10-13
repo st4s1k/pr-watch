@@ -1,5 +1,5 @@
 // The tools runner's world (runner/ts/toolsloop.ts and toolsland.ts), read and written for real: git in the tools' live
-// folder and the item's worktree (~/Workspace/pr-watch-tools.wt/runner); runner/tools-work.py, tools-flight.py and
+// folder and the item's worktree (../pr-watch-work/tools); runner/tools-work.py, tools-flight.py and
 // groom.py; usage.py's gate; devboard/check.sh; the land lock; a Claude session in the worktree; run-queue.sh restart.
 // Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
@@ -9,6 +9,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { sessionIn } from './sessionworld.mjs'
+import { TOOLS_TREE } from './stop.ts'
 import { passWorld } from './waitsworld.mjs'
 import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, pythonLogged, readText, runInto } from './world.mjs'
 
@@ -17,7 +18,7 @@ const paths = (porcelain) => splitLines(porcelain).map((l) => l.slice(3)).filter
 // The ToolsWorld of runner/ts/toolsloop.ts
 export function toolsWorld(f) {
   const { t } = f
-  const wt = `${t}.wt/runner`
+  const wt = f.work(TOOLS_TREE)
   const land = join(f.s, '.tools-land.lock')        // held from the merge to the Done line: Stop now lets it finish
   const work = join(t, 'work.md')
   const pass = passWorld(f, '.tools-idle')

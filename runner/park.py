@@ -44,7 +44,9 @@ if block:
 
 day = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 where = f"its build is `refs/parked/{slug}` ({build})" if build != "-" else "nothing was built"
-its = (f"Its text: `~/Workspace/pr-watch-tools/parked/{slug}.item` (into `inbox/` with a position puts it back)."
+shown = os.path.relpath(parked, os.path.dirname(os.path.dirname(os.path.abspath(parked))))   # dev/parked: from the clone
+its = (f"Its text: `{shown}/{slug}.item` (into `{os.path.join(os.path.dirname(shown), 'inbox')}/` with a position puts it "
+       "back)."
        if block else "No queue item had this title any more: nothing left the queue.")
 entry = f"- **{name}** Parked by the queue runner on {day}: {why}; {where}. {its}"
 before, rest = text.split("## Waiting for the maintainer\n", 1)

@@ -26,7 +26,8 @@ export const paths = {
 
 // What the board knows: the reader's last read, or why it failed
 export const board = {
-  tools: '',                          // ~/Workspace/pr-watch-tools, set once the session is one of the places
+  tools: '',                          // the clone's dev/, set once the session is in a clone (places.ts)
+  work: '',                           // PR_WATCH_WORK: where the work folders sit, when not beside the clone
   isOpen: false,
   data: null as BoardData | null,
   problem: '',

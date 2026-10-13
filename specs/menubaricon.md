@@ -3,7 +3,7 @@
 The maintainer (2026-10-01): "when it is powered off or paused I want an appropriate icon in the menu bar, with an
 indicator in the corner of the main icon". Today (`menuBarIcon()` in app/PRWatch.swift) paused, shut down and Manual
 only grey the glyph (`appearsDisabled`); a critical error adds a small red dot top right; the number of your-turn PRs
-follows the glyph. Accepted look: ~/Workspace/pr-watch-tools/specs/panel-accepted.png, row 7 (real size in a dark and
+follows the glyph. Accepted look: dev/specs/panel-accepted.png, row 7 (real size in a dark and
 a light menu bar, then 4x).
 
 Build:

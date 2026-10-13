@@ -4,7 +4,7 @@ with that lane's --model and --effort, adds the workflows note to a build's prom
 runs on beside its answer (<answer>.how) and says it in its queue.log line. A made-up claude on PATH, a temp HOME:
 nothing real runs.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

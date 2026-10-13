@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { guardSettings } from './screen.ts'
 import { session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
-import { exited, fileStamp, python, readText } from './world.mjs'
+import { exited, fileStamp, fillPrompt, python, readText } from './world.mjs'
 
 // claude <args> in <dir>, its stream into live.py <answer> <label> (both children of this node, as the board's Watch
 // finds them: live.py names the session), its stderr added to <answer>.err, its pid in <answer>.pid while it runs (the
@@ -55,5 +55,6 @@ export function sessionWorld(given, dir, got) {
   }
 }
 
-// A Claude session in <dir> for a part that runs in node (the errors loop, the groom): session(<task>, <label>)
-export const sessionIn = (f, dir) => (task, label) => session(sessionWorld(f, dir, ''), task, label)
+// A Claude session in <dir> for a part that runs in node (the errors loop, the groom): session(<task>, <label>), the
+// paths in its task this clone's (world.mjs's fillPrompt)
+export const sessionIn = (f, dir) => (task, label) => session(sessionWorld(f, dir, ''), fillPrompt(task, f), label)

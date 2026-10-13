@@ -3,7 +3,7 @@ and runner/queuefile.py count the same items in the same text, with the same tit
 line included (2026-10-13: three tools items wrapped at 116 columns were missing from the board, while the runner
 built them). The board's own tests: reader-items.test.ts.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

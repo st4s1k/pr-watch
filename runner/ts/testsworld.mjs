@@ -1,5 +1,5 @@
 // The tests job's world (runner/ts/testsloop.ts, checkout.ts and suite.ts), read and written for real: git in
-// ../pr-watch and ../pr-watch-test and its index.lock (gitlock.mjs), tests/run.sh, the clocks, the switches in state/
+// ../pr-watch and ../pr-watch-work/test and its index.lock (gitlock.mjs), tests/run.sh, the clocks, the switches in state/
 // and .tested-tag; the rest is the bug items' world (world.mjs). Its folders: world.mjs's folders().
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

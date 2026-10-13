@@ -76,8 +76,8 @@ export const RUNNING: BoardData = {
   sessions: {
     runner: [{ label: 'build', pid: '99104', minutes: 15, cost: 1.03 }],
     other: [
-      { name: 'pr-watch-64', folder: '~/Workspace/pr-watch', state: 'busy', pid: '5181', minutes: 3 },
-      { name: 'devboard', folder: '~/Workspace/pr-watch-tools', state: 'blocked', pid: '', minutes: 24009 },
+      { name: 'pr-watch-64', folder: '~/code/pr-watch', state: 'busy', pid: '5181', minutes: 3 },
+      { name: 'devboard', folder: '~/code/pr-watch/dev', state: 'blocked', pid: '', minutes: 24009 },
     ],
     elsewhere: 2,
   },

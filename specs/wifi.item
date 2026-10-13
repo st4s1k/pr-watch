@@ -2,4 +2,4 @@
 and use local network access only?" (the Mac's tailnet is the company's VPN, the phone's another), then "undo
 tailscale integration". The Tailscale code goes; Settings → Open on your phone: the dashboard listens on the Mac's
 Wi-Fi address only while on, answers only the local network, token still required, stops by itself on another
-network; the terminal and setup stay Mac-only. Spec: `~/Workspace/pr-watch-tools/specs/wifi.md`.
+network; the terminal and setup stay Mac-only. Spec: `dev/specs/wifi.md`.

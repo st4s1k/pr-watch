@@ -12,12 +12,12 @@ export const SAID = 90                              // a record's message in que
 
 export type ErrorsWorld = LoopWorld & {
   t: string                                         // the tools root
-  repo: string                                      // ~/Workspace/pr-watch
+  repo: string                                      // the pr-watch clone
   red(): string | null                              // the health check: null when green
   take(): string                                    // errorwatch.py --take: the records to triage now, as JSON
   untake(ids: string[]): void                       // errorwatch.py --untake: given back (none: all a stopped loop had)
   settle(ids: string[]): string                     // errorwatch.py --settle: acknowledged or given back, in words
-  session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ~/Workspace/pr-watch
+  session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the clone
   say(line: string): void                           // a queue.log line
 }
 

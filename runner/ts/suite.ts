@@ -1,5 +1,5 @@
 // The tests job's suite (it was run-queue.sh's suite, with named and slept): the full suite of one release in
-// ../pr-watch-test (checked out first: checkout.ts), at 4 jobs; the failed tests rerun alone, by name (their module
+// ../pr-watch-work/test (checked out first: checkout.ts), at 4 jobs; the failed tests rerun alone, by name (their module
 // when a setUpClass broke or a part hung); a run the Mac slept through does not count. A release that changes only text
 // runs the quick checks first. Each step a queue.log line, as the board's reader reads them
 // (devboard/hooks/reader/testsjob.ts). Pure: the runner's world (git, tests/run.sh, the clocks, queue.log) comes in as

@@ -1,11 +1,11 @@
 """The docs check of the shipping (runner/ts/docs.ts, run by node from run-queue.sh's ship) on real git: a build that
-grows README.md past test_docs's limit is caught before the push, gets one fix session in ../pr-watch-fix and ships;
+grows README.md past test_docs's limit is caught before the push, gets one fix session in ../pr-watch-work/fix and ships;
 still too long, it is parked; a build that changes no doc runs no test_docs; a page an earlier session left in the fix
 folder is gone before test_docs reads it. PR Watch's tests/run.sh is a fake here: it says where and what it ran, and
 fails while README.md has more than 3 lines or docs/stray.md is there. The part itself, on a made-up world:
 runner/ts/tests/docs.test.mjs. Everything in a temp HOME (test_shipping.ShipHome).
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import unittest

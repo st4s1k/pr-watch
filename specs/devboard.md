@@ -5,8 +5,8 @@ all the watchers, agents, everything running". Then, on Claude Code's mods: "it 
 mods newly introduced, to avoid building a separate app", and "yes on devboard mod".
 
 Tools-side, not pr-watch: it names this Mac's paths and is never shipped. Built by a session opened in
-`~/Workspace/pr-watch` with the `/create-mod` skill (its rules, gotchas and template), in
-`~/Workspace/pr-watch-tools/devboard/` (a plugin folder), not by the runner: the runner builds pr-watch only.
+`the pr-watch clone` with the `/create-mod` skill (its rules, gotchas and template), in
+`dev/devboard/` (a plugin folder), not by the runner: the runner builds pr-watch only.
 Build after the weekly usage reset (Mon 08:00), not on the last points of a week.
 
 ## What it is
@@ -34,13 +34,13 @@ chart (specs/board-ghostty.md, 2026-10-12); every other terminal keeps the box-d
   described once, `hooks/statefiles.ts`, shared with the runner's parts in TypeScript (`runner/ts/`,
   specs/runner-typescript.md): tests-job.json so far; a field of another type reads as none.
 - **Only where it belongs:** it registers its commands and starts its timers only in an interactive session whose
-  folder is `~/Workspace/pr-watch` or `~/Workspace/pr-watch-tools` (`e.isInteractive`, `$.session.cwd()`; the
+  folder is `the pr-watch clone` or `dev/` (`e.isInteractive`, `$.session.cwd()`; the
   maintainer, 2026-10-05: "I hope I could open the dashboard from pr-watch-tools repo"), or a folder under them
-  (`pr-watch/bin`, `pr-watch-tools/runner`; `hooks/places.ts`): a session whose folder had drifted into pr-watch/bin
+  (`pr-watch/bin`, `dev/runner`; `hooks/places.ts`): a session whose folder had drifted into pr-watch/bin
   lost /devboard (2026-10-10; the maintainer, 2026-10-13: "I think your picks are reasonable"). A sibling with the
-  same start stays out (`pr-watch-dev`, `pr-watch-bugs`, `pr-watch-tools.wt`: build folders). Anywhere else (service
+  same start stays out (`pr-watch-dev`, `pr-watch-bugs`, `../pr-watch-work/tools`: build folders). Anywhere else (service
   repos, the runner's `claude -p` builds, PR Watch's own review sessions) it does nothing.
-- **Loaded:** while building, `claude --plugin-dir ~/Workspace/pr-watch-tools/devboard`. To keep: install it at user
+- **Loaded:** while building, `claude --plugin-dir dev/devboard`. To keep: install it at user
   scope from a local marketplace in pr-watch-tools (the self-limit above keeps it out of other sessions); each
   change bumps `version`, since Claude Code runs an installed mod's cached copy.
 - **A scroll step reuses the board** (2026-10-12, the maintainer: "why is scrolling jagged"): the pane keeps the board
@@ -117,7 +117,7 @@ could choose which runners to leave going overnight"). One block each:
    The board reads it from `sessions/suite-<sha7>.log` (`hooks/reader/suitelog.ts`).
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
-   in pr-watch's folders (`~/Workspace/pr-watch`, `pr-watch-*`, PR Watch's state folder) from `claude agents --json`
+   in pr-watch's folders (`the pr-watch clone`, `pr-watch-*`, PR Watch's state folder) from `claude agents --json`
    (folder, busy or idle), the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
    "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's review sessions
    (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).

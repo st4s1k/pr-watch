@@ -3,9 +3,11 @@
 import type { Io } from '../hooks/reader/io.ts'
 
 export const HOME = '/Users/dev'
-export const TOOLS = HOME + '/Workspace/pr-watch-tools'
+export const WS = HOME + '/code'                     // the clone's parent
+export const REPO = WS + '/pr-watch'                 // the clone
+export const WORK = WS + '/pr-watch-work'            // its work folders: dev, bugs, test ...
+export const TOOLS = REPO + '/dev'
 export const STATE = TOOLS + '/state'
-export const WS = HOME + '/Workspace'
 
 export type World = {
   files?: Record<string, string>                     // path: text

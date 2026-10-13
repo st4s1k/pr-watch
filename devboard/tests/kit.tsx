@@ -16,7 +16,14 @@ import { PALETTES, type Palette } from '../hooks/palette.ts'
 import { drawn as drawnMoving, drawWith, type Moving } from '../hooks/ui/context.ts'
 
 export const HOME = '/Users/dev'
-export const TOOLS = HOME + '/Workspace/pr-watch-tools'
+export const WS = HOME + '/code'                  // where the clone sits
+export const CLONE = WS + '/pr-watch'
+export const WORK = WS + '/pr-watch-work'         // its work folders: dev, bugs, tools ...
+export const TOOLS = CLONE + '/dev'
+// What fs.stat finds: the clone (its own .git folder, dev/run-queue.sh) and worktrees of it (their .git a file)
+const KINDS: Record<string, 'file' | 'dir'> = { [CLONE + '/.git']: 'dir', [TOOLS + '/run-queue.sh']: 'file',
+  ...Object.fromEntries(['dev', 'bugs', 'tools'].flatMap((w) =>
+    [[WORK + '/' + w + '/.git', 'file'], [WORK + '/' + w + '/dev/run-queue.sh', 'file']])) }
 export const GATE = TOOLS + '/state/gate.json'
 export const SESSIONS = HOME + '/.claude/sessions'
 export const ME = 'this-session'                 // $.session.id()
@@ -70,6 +77,11 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     const record = opts.sessions?.find((r) => e.path === SESSIONS + '/' + r.pid + '.json')
     if (!record) throw new Error('no such file: ' + e.path)
     return { value: JSON.stringify(record) } as never
+  })
+  on('fs.stat', ($, e) => {
+    const kind = KINDS[e.path]
+    if (!kind) throw new Error('no such file: ' + e.path)
+    return { value: { kind, size: 1, mtimeMs: 0, isLink: false } } as never
   })
   on('fs.list', ($, e) => {
     if (!opts.sessions || e.path !== SESSIONS) throw new Error('no such folder: ' + e.path)
@@ -143,7 +155,7 @@ export const CLOSER: Plugin = {
 }
 export const closeBoard = ($: Engine) => $.command.run({ command: 'close-board', args: '' } as never)
 
-export async function start($: Engine, cwd = HOME + '/Workspace/pr-watch', isInteractive = true) {
+export async function start($: Engine, cwd = CLONE, isInteractive = true) {
   await $.session.start({ surface: 'terminal', isInteractive, cwd } as never)
 }
 

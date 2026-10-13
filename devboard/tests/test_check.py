@@ -3,7 +3,7 @@ checks and never during one; a failed type check names the TypeScript version; t
 tested by node's test runner. Runs a copy of check.sh in a temp folder with made-up npm, tsc, claude and node first on
 PATH, which log each call: nothing real is installed or run.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import shutil

@@ -129,6 +129,6 @@ its flags; a fake pane for the review:
 
 The maintainer, while it ran: "should be the same thing with a few filters and conditions". Its partial work (6 min,
 bin/channel.py, channelhint.py, channelwords.py, presence.py, dashboard/server.py) is in the stash of
-../pr-watch-dev: `git stash list` shows "Connect build stopped 2026-10-06 00:10 (picker version)". (A second build, stopped at 00:18
+../pr-watch-work/dev: `git stash list` shows "Connect build stopped 2026-10-06 00:10 (picker version)". (A second build, stopped at 00:18
 when Auto-fix became the switch, had only brought a skill edit in: commit db74c01, kept.) Look at it first
 (`git stash show -p stash@{0}`) and reuse what fits; leave the stash in place.

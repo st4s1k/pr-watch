@@ -1,7 +1,7 @@
 # Shut down / Power on for the watcher
 
 The maintainer: "I want a power up / shut down button for the watcher". Approved mockups (Steampunk):
-~/Workspace/pr-watch-tools/mockups/power-on.png and power-off.png ("lgtm").
+dev/mockups/power-on.png and power-off.png ("lgtm").
 
 ## Look (as in the mockups)
 - First in the controls row, before Pause, then a separator: a button with a power icon (inline SVG: a stroke line

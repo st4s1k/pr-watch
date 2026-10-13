@@ -1,7 +1,7 @@
 # Settings in sections, a sidebar on the left
 
 The maintainer: "anything about improving the layout of the settings to be more intuitive?"; picked the sidebar
-("I prefer A, don't want pills everywhere, getting annoying"). Approved mockup: ~/Workspace/pr-watch-tools/mockups/
+("I prefer A, don't want pills everywhere, getting annoying"). Approved mockup: dev/mockups/
 settings-layout-A.png. Today the sheet is one column of ~40 fields with a paragraph under each.
 
 - Layout: a header (Settings, a search field, ✕), a sidebar of sections on the left, one section at a time on the
@@ -32,7 +32,7 @@ settings-layout-A.png. Today the sheet is one column of ~40 fields with a paragr
 
 ## On a phone (narrow screens): a list of sections, then one section
 The maintainer: "there should be a different display for phone settings, those we agreed on are good on desktop".
-Mockup: ~/Workspace/pr-watch-tools/mockups/settings-layout-phone.png (approved: "yes").
+Mockup: dev/mockups/settings-layout-phone.png (approved: "yes").
 - First screen: "Settings", the search field, then one full-width row per section with its name and a one-line
   summary of its current values ("Checking · every 1 min · working hours off", "Repos & rules · 5 repos · 1 rule ·
   1 group"), a › on the right, a dot on sections with unsaved changes; Advanced last, muted.

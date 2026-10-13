@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.169.0 · 2026-10-13
 
 ### Your PR's session hears each rebase and skip by PR Watch
 - **Added** Your PR's ticket's session now hears in one line when PR Watch rebases its PR, moves it or skips it. It

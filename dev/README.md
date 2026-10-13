@@ -125,7 +125,7 @@ Layout:
   after its runner's items before it built in their usual time, `hooks/reader/buildtime.ts`; when the calendar
   lifts the pause point over it; "no pause from Sun 20:00" when that comes first, the pace line from `hooks/reader/weekstart.ts`, the time from `hooks/gate.ts`); each item expected to
   cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
-  stopped, off or paused by you takes none; Resume gives it its turns again):
+  stopped, off or paused by you takes none, and none from its pause here on; Resume gives it its turns again):
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
   left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
   the flaky tests of the last 7 days, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold

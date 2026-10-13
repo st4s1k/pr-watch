@@ -152,7 +152,9 @@ could choose which runners to leave going overnight"). One block each:
    needs (its cost less what it spent, at least a quarter of it). The runners take their items in turn, the costs
    added up in that order; a runner stopped, off or paused by you (state/PAUSED, state/PAUSED-<lane>) takes none, and
    its list gets no line; Resume gives it its turns again (the maintainer, 2026-10-12: "if I turn on two runners,
-   there should be more faded in one runner"). Where the sum
+   there should be more faded in one runner"). A pause here takes its item and the ones after it out of their
+   runner's turns, the other queues getting the room (2026-10-14: "manual pauses should affect that estimate"). Where
+   the sum
    passes what is left of the 5-hour window, a dim line "── window resets 03:50 · ≈ 6 % left ──", the items under
    it dim; where it passes what is left of the week, "── the week runs out here · resets Mon 08:00 ──", the items
    under it dim grey. With the gate on, a line where builds pause, over the first item whose build does not fit under

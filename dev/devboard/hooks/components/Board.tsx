@@ -13,7 +13,7 @@
 // (folds.ts; the drawing's folds, ui/context.ts).
 import type { Chart } from '../dayview.ts'
 import type { BoardData, RunnerSession } from '../model.ts'
-import type { ListKey, Picks } from '../lists.ts'
+import type { ListKey, Picks, Previews } from '../lists.ts'
 import type { Toggle } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
@@ -42,9 +42,10 @@ export const WIDE = 110
 
 // What its buttons opened (the log, each Watch card), each list's first row, the list a click selected, how many items
 // each list card shows, the Usage card's chart (the week or the day), the notifications kept, Claude Code's own model
-// list (/config's model row), for the runners' model dropdowns, and the version the board just updated to
+// list (/config's model row), for the runners' model dropdowns, the version the board just updated to, and each queue's
+// pause here under the pointer
 export type BoardView = { toggles: Record<Toggle, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
-  chart: Chart; models: string[]; updated?: string }
+  chart: Chart; models: string[]; updated?: string; previews?: Previews }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -79,7 +80,7 @@ const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.
 function placed(l: LaneDef, p: Parts, width: number, wide: boolean) {
   const watch = l.watch?.toggle
   return lane({ lane: l, data: p.data, width, wide, watching: !!watch && p.view.toggles[watch], onWatch: () => watch && p.on.toggle(watch),
-    onPause: p.on.pause, onSession: p.on.session, list: list(l.queue.list, p), watchHere: !wide })
+    onPause: p.on.pause, onSession: p.on.session, list: { ...list(l.queue.list, p), preview: p.view.previews?.[l.queue.list] }, watchHere: !wide })
 }
 
 // The Watch cards open: wide, across the full width, both side by side

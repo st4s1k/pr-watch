@@ -69,8 +69,8 @@ test('three runners at the line, each with a 0.2 % build: one starts, the others
   const each = (title: string) => [{ ...q(title, 'S', 'bug'), cost: 2 }]
   const found = cuts({ queue: each('a'), bugs: each('x'), tools: each('t') }, AT_LINE)
   expect(found.queue).toEqual([])                                             // its top at 9.9 %: it fits
-  expect(found.bugs).toEqual([{ at: 0, faint: 'week', words: 'builds pause here · go on ≈ Tue 01:00' }])   // 10.1 %: 00:58
-  expect(found.tools).toEqual([{ at: 0, faint: 'week', words: 'builds pause here · go on ≈ Tue 01:20' }])  // 10.3 %: 01:18
+  expect(found.bugs).toEqual([{ at: 0, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 01:00' }])   // 10.1 %: 00:58
+  expect(found.tools).toEqual([{ at: 0, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 01:20' }])  // 10.3 %: 01:18
   expect(cuts({ queue: each('a'), bugs: each('x'), tools: each('t') }, { ...AT_LINE, gate_free: true })).toEqual(
     { queue: [], bugs: [], tools: [] })                                      // the week's last 12 h: everything starts
 })

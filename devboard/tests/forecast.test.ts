@@ -8,8 +8,9 @@ import { goOn, pauseAt } from '../hooks/gate.ts'
 import { dayHm } from '../hooks/reader/clock.ts'
 import { lengths, queueCuts } from '../hooks/lists.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
+import { PALETTES } from '../hooks/palette.ts'
 import { LONG, RUNNING } from './fixtures.ts'
-import { board, findAll, must, said } from './kit.tsx'
+import { board, drawBoard, findAll, must, said } from './kit.tsx'
 
 const item = (title: string, cost: number, more: Partial<QueueItem> = {}): QueueItem =>
   ({ n: 1, title, size: 'S', kind: 'bug', building: false, cost, ...more })
@@ -89,7 +90,7 @@ test("with the gate on, a line where builds pause, not at the week's end; in its
   expect(limits(gate).slice(1).map((l) => [l.room(0), l.gate, l.words(0)])).toEqual([[20, true, 'builds pause here · no pause from Sun 20:00'],
     [600, undefined, 'the week runs out here · resets Mon 08:00']])            // no pace line read: no time to go on
   const lists = { ...none, queue: [item('a', 10), item('b', 10), item('c', 10)] }
-  expect(cuts(lists, { ...gate, window_unit: undefined }).queue).toEqual([{ at: 2, faint: 'week',   // b's top at the line: it fits
+  expect(cuts(lists, { ...gate, window_unit: undefined }).queue).toEqual([{ at: 2, faint: 'week', gate: true,   // b's top at the line: it fits
     words: 'builds pause here · no pause from Sun 20:00' }])
   const waits = { ...gate, week: 45, window_unit: undefined }                 // past the pause: builds wait now
   const running = { ...none, queue: [item('A', 5, { building: true }), item('B', 5)], bugs: [item('X', 5)] }
@@ -108,8 +109,8 @@ test('builds go on when the pause point climbs over what the items above and its
     window_unit: undefined })                                                // pauses at 12 %: 20 left
   const lists = { ...none, queue: [item('a', 10), item('b', 15)], bugs: [item('x', 10), item('y', 15)] }
   const found = cuts(lists, u)                                               // a, x start; b's top at 35, y's at 50 wait
-  expect(found.queue).toEqual([{ at: 1, faint: 'week', words: 'builds pause here · go on ≈ Tue 03:20' }])   // 13.5 % less 2
-  expect(found.bugs).toEqual([{ at: 1, faint: 'week', words: 'builds pause here · go on ≈ Tue 05:50' }])    // 15 % less 2
+  expect(found.queue).toEqual([{ at: 1, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 03:20' }])   // 13.5 % less 2
+  expect(found.bugs).toEqual([{ at: 1, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 05:50' }])    // 15 % less 2
   expect(at(goOn(u, 12.5))).toBe('Tue 01:40')                                // 10.5 % of the week: Tue 01:38, to 10 minutes
   expect(at(goOn(u, 5))).toBe('Tue 00:50')                                   // passed already: not before the read
   expect(goOn(u, 95)).toBeNull()                                             // Sun 20:14: in the week's last 12 h
@@ -156,7 +157,7 @@ test('the pause line climbs while the items before one build: the screenshot\'s 
 test('an item that does not fit under the line at its start gets it, its go-on time after that start; each runner keeps its own time', () => {
   const u = usage(0, 10, { gate_on: true, calendar: 10, gate_points: 2, pace_line: LINE, window_unit: undefined })
   const lists = { ...none, queue: [item('a', 20, { minutes: 60 }), item('b', 10, { minutes: 60 })] }
-  expect(cuts(lists, u).queue).toEqual([{ at: 1, faint: 'week',              // b starts Tue 01:48, its top at 13 %, the line at 12.6 %
+  expect(cuts(lists, u).queue).toEqual([{ at: 1, faint: 'week', gate: true,   // b starts Tue 01:48, its top at 13 %, the line at 12.6 %
     words: 'builds pause here · go on ≈ Tue 02:30' }])                       // the line at 13 %: Tue 02:29
   expect(at(goOn(u, 12.5, 120))).toBe('Tue 02:50')                           // the line there at Tue 01:38: not before the start
   const two = { ...none, queue: [item('A', 20, { minutes: 600 }), item('B', 1)], bugs: [item('X', 1, { minutes: 30 })] }
@@ -171,7 +172,7 @@ test('the use before an item is what starts before it, in any runner, not what c
   expect(cuts(slow, u)).toEqual(none)                                       // X2 starts in 30 min after 18 used, B 10 h later
   const big = { ...none, queue: [item('A', 5, { building: true, minutes: 61 }), item('B', 5)],
     bugs: [item('X1', 10, { minutes: 60 }), item('X2', 10)] }
-  expect(cuts(big, u).queue).toEqual([{ at: 1, faint: 'week',              // B starts a minute after X2: its top at 30, the line at 26
+  expect(cuts(big, u).queue).toEqual([{ at: 1, faint: 'week', gate: true,   // B starts a minute after X2: its top at 30, the line at 26
     words: 'builds pause here · go on ≈ Tue 02:30' }])
   expect(cuts(big, u).bugs).toEqual([])
 })
@@ -195,7 +196,7 @@ test("an item that starts in the week's last 12 h gets no pause line: no pause t
 test("with the gate on, the week's line only over the first item 100 % of the week does not reach; none when all fits", () => {
   const u = usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00', window_unit: undefined })
   const big = cuts({ ...none, queue: [10, 10, 300, 300, 15].map((c, n) => item('I' + n, c)) }, u)   // 20 to the pause, 600 to the end
-  expect(big.queue).toEqual([{ at: 2, faint: 'week', words: 'builds pause here · no pause from Sun 20:00' },
+  expect(big.queue).toEqual([{ at: 2, faint: 'week', gate: true, words: 'builds pause here · no pause from Sun 20:00' },
     { at: 3, faint: 'week', words: 'the week runs out here · resets Mon 08:00' }])
   expect([1, 2, 3, 4].map((n) => faintAt(big.queue, n))).toEqual([null, 'week', 'week', 'week'])
   expect(cuts({ ...none, queue: [10, 10, 30].map((c, n) => item('I' + n, c)) }, u).queue.map((c) => c.at)).toEqual([2])   // all fits
@@ -209,9 +210,11 @@ test("with the gate on, the week's line only over the first item 100 % of the we
 const FADED: BoardData = { ...LONG, usage: usage(95, 99),
   queue: { ...LONG.queue!, next: LONG.queue!.next.map((i) => ({ ...i, cost: 2 })) } }
 
-test('the Queue card draws both lines as rows, the items under the window dim, under the week dim grey; never amber', () => {
-  const look = (row: ReturnType<typeof must>, words: RegExp) =>
-    findAll(row, 'Text').filter((t) => words.test(said(t))).map((t) => [t.props?.dimColor, t.props?.color])
+// Each Text of a row that says <words>: whether it is dim, and its colour
+const look = (row: ReturnType<typeof must>, words: RegExp) =>
+  findAll(row, 'Text').filter((t) => words.test(said(t))).map((t) => [t.props?.dimColor, t.props?.color])
+
+test("the Queue card draws both lines as rows, the items under the window dim, under the week dim grey; the window's and the week's lines never amber", () => {
   for (const cols of [60, 140]) {
     const tree = board(FADED, cols, { tops: { queue: 0 } })
     expect(said(must(tree, 'queue2'))).toMatch(/^── window resets 03:50 · ≈ 5 % left ─+$/)
@@ -230,4 +233,25 @@ test('the Queue card draws both lines as rows, the items under the window dim, u
   expect(lengths(FADED).queue.n).toBe(12)                                    // the two lines scroll with the items
   expect(lengths(RUNNING).queue.n).toBe(RUNNING.queue!.next.length)
   expect(lengths({ ...FADED, runner: { ...FADED.runner, running: false } }).queue.n).toBe(10)   // stopped: no line
+})
+
+// The build Queue of LONG with the window, the pause and the week's end in turn: 15 M units left in the window, 20 to the
+// pause, 600 to the week's end
+const THREE: BoardData = { ...LONG, usage: usage(85, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' }),
+  queue: { ...LONG.queue!, next: LONG.queue!.next.map((i, n) => ({ ...i, cost: [10, 10, 300, 300][n] ?? 10 })) } }
+
+test('the pause line is yellow, the window\'s and the week\'s dim, in each theme; the items under the pause keep their fade', () => {
+  expect(queueCuts(THREE).queue.map((c) => [c.at, c.faint, c.gate])).toEqual([[1, 'window', undefined], [2, 'week', true],
+    [3, 'week', undefined]])
+  for (const palette of [PALETTES.dark, PALETTES.light]) {
+    for (const cols of [60, 140]) {
+      const tree = drawBoard(THREE, cols, { picks: { queue: '8' } }, '', palette).tree
+      expect([1, 3, 5].map((n) => said(must(tree, 'queue' + n)).replace(/ ─+$/, ''))).toEqual(['── window resets 03:50 · ≈ 15 % left',
+        '── builds pause here · no pause from Sun 20:00', '── the week runs out here · resets Mon 08:00'])
+      expect(look(must(tree, 'queue3'), /builds pause here/)).toEqual([[undefined, 'warning']])
+      expect(look(must(tree, 'queue1'), /window resets/)).toEqual([[true, undefined]])
+      expect(look(must(tree, 'queue5'), /the week runs out/)).toEqual([[true, undefined]])
+      expect(look(must(tree, 'queue4'), /Item 3|S · bug/)).toEqual([[true, 'inactive'], [true, 'inactive']])   // under the pause: faded
+    }
+  }
 })

@@ -4,8 +4,10 @@
 // ends with them, grey: "5 parts · 1 shipped" (the maintainer, 2026-10-08: "how am I supposed to know 1 queue item is 5
 // builds?"). An item's title opens its spec on ⌘Click, when it has one.
 // Each queue draws a dim line over the first item the 5-hour window will not reach, the items under it dim, and one
-// over the first the week will not reach, the items under it fainter (forecast.ts; never amber: amber is waiting or
-// blocked); each line is a row of the list, so it scrolls with them
+// over the first the week will not reach, the items under it fainter (forecast.ts); the line where builds pause is
+// yellow, as the pause in Usage's chart (the maintainer, 2026-10-13: "make the line saying builds pause here in the
+// queues also yellow, to have a visual association of meaning"), its items faded all the same; each line is a row of
+// the list, so it scrolls with them
 import { faintAt, type Cut } from '../forecast.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
@@ -19,7 +21,7 @@ import { kindSeg, spinner } from '../ui/segs.ts'
 
 type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; items: QueueItem[]; empty: string; lines?: Cut[] }
 // A row of the list: an item (its place in the queue) or a line
-type Entry = { item: QueueItem; at: number } | { line: string }
+type Entry = { item: QueueItem; at: number } | { line: Cut }
 
 // "1 building · 29 waiting", "29 waiting", "1 building"; none: nothing (the empty line says so)
 export function counts(items: QueueItem[]) {
@@ -54,18 +56,20 @@ function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, 
 }
 
 // "── window resets 03:50 · ≈ 6 % left ─────", "── the week runs out here · resets Mon 08:00 ─────": dim, the card's width;
-// too narrow, it drops its last parts
-function cutLine(list: string, words: string, k: number, iw: number) {
-  const parts = words.split(' · ')
+// "── builds pause here · go on ≈ Tue 09:00 ─────" yellow (the warning colour, as Usage's ┇); too narrow, it drops its
+// last parts
+function cutLine(list: string, line: Cut, k: number, iw: number) {
+  const parts = line.words.split(' · ')
   while (parts.length > 1 && textWidth('── ' + parts.join(' · ') + ' ─') > iw) parts.pop()
   const text = '── ' + parts.join(' · ') + ' '
-  return <Line key={list + k} width={iw} segs={[{ t: cut(text + '─'.repeat(Math.max(0, iw - textWidth(text))), iw), d: true }]} />
+  const look: Partial<TextSeg> = line.gate ? { c: 'warning' } : { d: true }
+  return <Line key={list + k} width={iw} segs={[{ t: cut(text + '─'.repeat(Math.max(0, iw - textWidth(text))), iw), ...look }]} />
 }
 
 function QueueList({ list, title, items, lines = [], ...card }: QueueListProps) {
   const iw = inside(card.width)
   const entries: Entry[] = items.map((item, at) => ({ item, at }))
-  for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c.words })   // the later first: places stay right
+  for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c })   // the later first: places stay right
   let n = 0
   const numbers = items.map((i) => (i.building ? 0 : ++n))           // the item being built is not numbered
   const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : tagWords(i))))   // all: no jump as it scrolls

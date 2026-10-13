@@ -86,7 +86,8 @@ Layout:
   bottom it opens upward: `hooks/ui/Dropdown.tsx`, `hooks/dropdown.ts`, `hooks/dropdownio.ts`); ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
   $.state, `hooks/listsio.ts`; each queue, the tools' too, dims the items the 5-hour window will not reach under a
   line "── window resets 03:50 · ≈ 6 % left ──" and fades those the week will not reach under "── the week runs out
-  here · resets Mon 08:00 ──", with the gate on also "── builds pause here · go on ≈ Tue 09:00 ──" (over the first
+  here · resets Mon 08:00 ──", with the gate on also "── builds pause here · go on ≈ Tue 09:00 ──" (yellow, as the
+  pause in Usage's chart, the items under it faded all the same; over the first
   item whose build does not fit under the pause point when it starts, with what starts before it in any runner, as
   the runners' gate: `hooks/gateroom.ts`,
   after its runner's items before it built in their usual time, `hooks/reader/buildtime.ts`; when the calendar

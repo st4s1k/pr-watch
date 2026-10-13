@@ -1,7 +1,7 @@
 """plan.md, the plan PR Watch's own session writes in a ticket's folder (skills/pr-implement gives its shape), read
-for the ticket's row and card: the lines "Repo:", "Why this repo:", "Also needs:" and "Tests not run here:", then one
-item per acceptance criterion, "- [planned|test written|done] <criterion>", with "  Test: <its test>" on the line
-under it."""
+for the ticket's row and card: the lines "Repo:", "Why this repo:", "Also needs:", "Tests not run here:" and "Not run
+by CI:" (the tests that ran neither here nor in CI: they hold Ready, readywait.py), then one item per acceptance
+criterion, "- [planned|test written|done] <criterion>", with "  Test: <its test>" on the line under it."""
 from __future__ import annotations
 
 import re
@@ -11,7 +11,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 FILE = "plan.md"
 STATUSES = ("planned", "test written", "done")         # a criterion's
-LINES = {"Repo": "repo", "Why this repo": "why", "Also needs": "needs", "Tests not run here": "untested"}
+LINES = {"Repo": "repo", "Why this repo": "why", "Also needs": "needs", "Tests not run here": "untested",
+         "Not run by CI": "notByCi"}
 ITEM = re.compile(r"- \[(" + "|".join(STATUSES) + r")\] (.+)")
 TEST = re.compile(r"\s+Test: (.+)")
 
@@ -28,7 +29,7 @@ def done_of(listed: list) -> str:
 
 
 def read(text: str) -> dict:
-    """{"repo", "why", "needs", "untested": each line's text or None (the first of each counts), "criteria":
+    """{"repo", "why", "needs", "untested", "notByCi": each line's text or None (the first of each counts), "criteria":
     [{"text", "test", "status"}]}. An item with a status not in STATUSES is no criterion; a criterion with no Test:
     line right under it has test None."""
     found: dict = {name: None for name in LINES.values()}

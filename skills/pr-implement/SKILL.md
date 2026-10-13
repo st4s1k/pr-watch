@@ -80,6 +80,10 @@ it: the desktop app's folder has a space).
 4. **Test.** `$CTL step $KEY test`. The test command PR Watch's first prompt names; none named, the one the repo's CI
    workflow runs (`.github/workflows/`). They pass before the PR. Some cannot run here, for want of a config not in
    git, a database or a cache. Then add the line `Tests not run here: <why>` to `plan.md`, and say it in the PR.
+   Read the CI workflow too: a test it does not run either (it needs Docker the CI lacks, say) goes in the line
+   `Not run by CI: <the tests, why>` in `plan.md`, and under the heading "Not run by CI" in the PR's description.
+   PR Watch marks your draft ready only once it is into main with its checks passed. `Not run by CI:` holds it:
+   someone runs those tests first.
 5. **Draft PR.** `$CTL step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
    branch only:
    `git push -u origin HEAD:<your branch>`. Then `gh pr create --draft --base main --head <your branch> --title
@@ -105,6 +109,7 @@ Repo: api
 Why this repo: the parent's other PRs are there
 Also needs: a PR in web: the order page's Cancel button
 Tests not run here: the database is not reachable
+Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
 
 ## Acceptance
 
@@ -114,7 +119,7 @@ Tests not run here: the database is not reachable
   Test: OrderControllerIT.refusesAShippedOrder
 ```
 
-Leave out `Also needs:` and `Tests not run here:` when they do not apply.
+Leave out `Also needs:`, `Tests not run here:` and `Not run by CI:` when they do not apply.
 
 ## Every PR Watch part you work with
 

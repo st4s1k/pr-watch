@@ -1,23 +1,23 @@
-"""What a ticket's row says while PR Watch's own session is on it (starts.py's record, the session's steps and plan
-from work.py), and the one button the row then has. Its words, in the order the session goes: "Starting its session";
-"Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your
-answer for your approval); "Plan ready · 4 criteria" with Build it ("Approve Build it in its session", the same);
-"Approve in its session" while any other prompt in its window waits for you (its auto mode fell back to asking);
-"Building · tests, 3 of 4 criteria"; "Draft PR #201
-· private review", a link to its card ("PR #201 · on My PRs" once you mark it ready); "Stopped before the push:
-reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start; one whose
-session ended, with Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on its card
-(stop.py). A subtask's Start and Resume show on its story's row instead (view.act_of(), storystart.py). A story's other
-subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows of a group (view.ORDER): asks, then
-running, then a PR; their tone colours the dot (amber yours, blue running, none for one that waits). Which words: WORDS,
-by situation.py's name. Each ticket a start holds also gets its card's words (card.py)."""
+"""What a ticket's row says while PR Watch's own session is on it (starts.py's record, the session's steps and plan from
+work.py), and the one button the row then has. Its words, in the order the session goes: "Starting its session";
+"Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your answer
+for your approval); "Plan ready · 4 criteria" with Build it ("Approve Build it in its session", the same); "Approve in
+its session" while any other prompt in its window waits for you (its auto mode fell back to asking); "Building · tests,
+3 of 4 criteria"; "Draft PR #201 · private review", a link to its card, with what Ready waits for while it is on
+("waits for CI to run", readywait.py), "PR #201 · on My PRs" once it is ready; "Stopped before the push: reassigned to
+Ana" for a ticket that left you (left.py). One that could not start says why, with Start; one whose session ended, with
+Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on its card (stop.py). A
+subtask's Start and Resume show on its story's row instead (view.act_of(), storystart.py). A story's other subtask you
+pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows of a group (view.ORDER): asks, then running,
+then a PR; their tone colours the dot (amber yours, blue running, none for one that waits). Which words: WORDS, by
+situation.py's name. Each ticket a start holds also gets its card's words (card.py)."""
 from __future__ import annotations
 
 import sys
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import card, plan, situation, starts, work  # noqa: E402
+from tickets import card, plan, readywait, situation, starts, work  # noqa: E402
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the draft PR"}
@@ -45,7 +45,8 @@ def opened(record: dict, said: dict, pr: dict) -> dict:
     shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft", True) else \
         f"PR #{pr['number']} · on My PRs"
     untested = " · tests not run here" if (said.get("plan") or {}).get("untested") else ""
-    return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
+    waits = f" · {record['readyWaits']}" if pr.get("draft", True) and record.get("readyWaits") else ""
+    return {"kind": "pr", "text": shown + untested + waits, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
 
 
 def ended(record: dict, said: dict, pr: dict | None) -> dict:
@@ -105,10 +106,12 @@ def waiting(record: dict) -> dict:
             for key in record.get("waiting") or []}
 
 
-def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False) -> dict:
+def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
+          ready: bool = False) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
-    while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs."""
+    while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs;
+    ready: Ready by itself is on (flow.READY), so a draft PR's row says what it waits for."""
     shown = {}
     for record in starts.kept(state_dir).values():
         if not record.get("key"):
@@ -116,6 +119,8 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         if record.get("state") == "started" and prompted(record):
             record = dict(record, prompt=True)
         said, pr = work.record(state_dir, record["key"]), (found.get(record["key"]) or {}).get("pr")
+        if ready and pr:
+            record = dict(record, readyWaits=readywait.words(said, pr))
         if starts.holds(record, said):
             shown.update(waiting(record))
         shown[record["key"]] = dict(line(record, said, pr), card=card.card(record, said, pr))

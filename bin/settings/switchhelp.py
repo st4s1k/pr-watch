@@ -72,7 +72,8 @@ SWITCHES = (
      "Tickets. A ticket with no points waits for you.",
      "The row waits for your Build it."),
     ("ticket_ready", "My tickets' Ready", False,
-     "The draft PR is marked ready for review once its private review leaves nothing open and the tests ran.",
+     "The draft PR is marked ready for review once it is into main, its checks passed and its private review "
+     "leaves nothing open.",
      "You mark it ready on GitHub."),
 )
 

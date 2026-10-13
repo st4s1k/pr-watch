@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ready by itself waits for a PR into main whose checks passed
+- **Fixed** My tickets' Ready no longer marks a draft PR ready while it is stacked on another PR or its CI never ran.
+  It now waits until the PR is into main, and its checks ran and passed.
+- **Changed** While Ready is on, a draft PR's row on My tickets says what it waits for, such as "waits for CI to run"
+  or "waits until its base is main".
+- **Changed** `Tests not run here:` in the plan no longer holds Ready once CI passed. The session lists the tests CI
+  does not run in the plan's `Not run by CI:` line and in the PR's description, and those still hold Ready.
+
 ## v1.170.0 · 2026-10-13
 
 ### PR Watch's session on a ticket runs in Claude Code's auto mode

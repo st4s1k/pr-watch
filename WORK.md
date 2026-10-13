@@ -27,6 +27,8 @@ check WORK.md declares (`Check: AC 5 waits on 404 from <urls>`), read every 2 mi
 The skill's table and rule changed with it. Told the four ticket sessions about 0.36.0 and 0.37.0;
 API-4766-trading got the check syntax for AC 5 and drops its poller. Told the open ticket sessions (API-4766-trading,
 API-4766-platform, API-023-trading, API-013-billing); no reply asked. Nothing in progress: pick from Open.
+0.37.2, pr-watch-dev's read-under-way fault: a read asked for while one runs gets one more after it (the Jira card
+after a pick, a planning step); "Starting" no longer ends on the last story's board. No reply asked.
 
 ## Open
 

@@ -34,7 +34,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   const open = (key: string) => fold[key] !== false
   if (view.offer) return offerNodes(view.offer, (data && data.stories) || [], w)
   if (view.opening) return openingNodes(view.opening, w)
-  if (view.starting && (!data || !data.ok)) return startingNodes(view.starting, w)
+  if (view.starting && (!data || !data.ok || data.story.key !== view.starting)) return startingNodes(view.starting, w)
   if (view.view === 'stories' && data && data.service) {
     return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed), Boolean(view.checking), open('stories'))
   }

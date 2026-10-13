@@ -9,7 +9,11 @@ import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { buildWorld } from './buildworld.mjs'
+<<<<<<< Updated upstream
 import { pause, resume, RUNNERS, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
+=======
+import { pause, pauseAt, resume, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
+>>>>>>> Stashed changes
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
@@ -75,6 +79,7 @@ export const COMMANDS = {
   'restart-wait': by(() => restartWait(control())),
   pause: { args: '[queue|bugs|tools]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
   resume: { args: '[queue|bugs|tools]', run: ([lane = '']) => resume(control(), lane) },
+  'pause-at': { args: '<queue|bugs|tools> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
   health: by(health),
   status: by(() => status(control())),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the

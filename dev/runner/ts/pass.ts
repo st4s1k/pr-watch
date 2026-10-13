@@ -21,6 +21,7 @@ export type PassWorld = WaitsWorld & {
                                                     // Mac holds it, else why no build starts
   idle(): boolean                                   // its idle mark (state/.bugs-idle, .tools-idle): the empty list said
   setIdle(on: boolean): void
+  pauseHere(item: string): boolean                  // pauseat.ts: <item> is the one marked "pause here": paused before it
 }
 
 // STOP came: said with <words>, the file gone

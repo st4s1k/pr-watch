@@ -23,7 +23,7 @@ test('the Queue: an item built in parts ends "5 parts · 1 shipped", grey, then 
   for (const cols of [60, 140]) {
     expect(said(must(board(IN_PARTS, cols), 'queue0'))).toMatch(/ 5 parts · 1 shipped  building +$/)    // being built
     const line = must(board(waiting({ total: 5, shipped: 1 }), cols), 'queue0')
-    expect(said(line)).toMatch(/^ 1  One look across.*… +5 parts · 1 shipped  L · polish +$/)
+    expect(said(line)).toMatch(/^ 1  One look acr.*… +5 parts · 1 shipped  L · polish +$/)   // two columns less: the ‖
     expect(findAll(line, 'Text').find((t) => /parts/.test(said(t)))?.props?.dimColor).toBe(true)
   }
   expect(said(must(board(IN_PARTS, 140), 'queue1'))).not.toMatch(/parts/)

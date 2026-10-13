@@ -6,6 +6,7 @@ import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { BUGS as BUG_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
 import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
 import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { pauseAtFile } from './pauseat.ts'
 
 export type TmuxWorld = {
   has(name: string): boolean                        // that tmux session runs
@@ -152,6 +153,21 @@ export function resume(w: ControlWorld, lane = '') {
   const top = lane && w.there('PAUSED') ? "; the top line's Pause still holds every runner" : ''
   w.print(`${lane ? `${runnerOf(lane)} resumed (it goes` : 'resumed (each runner goes'} on once the health check is ` +
     `green${top}${still.length ? `; still paused on its own: ${still.join(', ')}` : ''})`)
+  return 0
+}
+
+// The dev board's ‖ "pause here" on a queue's row (pauseat.ts): <lane>'s runner pauses before the item <title>; no
+// title takes the mark away (its line's ×). 2 for a lane that is none
+export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'print'>, lane: string, title: string) {
+  if (!(PAUSE_LANES as readonly string[]).includes(lane)) {
+    w.print(`no runner ${lane}: queue, bugs or tools`)
+    return 2
+  }
+  if (title.trim()) w.write(pauseAtFile(lane), title.trim() + '\n')
+  else w.remove(pauseAtFile(lane))
+  const who = runnerOf(lane)
+  w.say(`${tagOf(lane)}${title.trim() ? `pause here set: ${who} pauses before "${title.trim()}"` : `pause here taken away for ${who}`}`)
+  w.print(title.trim() ? `${who} pauses before "${title.trim()}"` : `${who}: no pause here`)
   return 0
 }
 

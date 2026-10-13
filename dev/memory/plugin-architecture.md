@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 9de3aa59-02db-4d3e-95a1-503cd740a3ae
-  modified: 2026-10-13T17:49:33.307Z
+  modified: 2026-10-13T19:49:10.873Z
 ---
 
 The maintainer's goal (2026-10-06): faster development, no coupling, features built and tested alone and in
@@ -28,6 +28,9 @@ f96211d; DECISIONS "Move-outs come first"), their builders run the tests of the 
 "Move-out: the map" (each loose bin/ and dashboard/ file named core or its plugin; it puts the still-needed parked
 move-outs back). Rust/WASM asked the same day: parked in WORK.md Later, not for speed; reopens "stays Python" only on
 the maintainer's word. Its stack, agreed ("y"): Rust core, Tauri, the page in Preact TSX built by Vite, checked by tsgo.
+Tests (2026-10-13, "we can't put a limit on e2e tests, ask uncle bob if 99% coverage is enough"): never a cap or a
+share target for any kind of test, never fewer checks; move-outs move a check of plain logic down a level (Humble
+Object: a thin screen), screen checks stay end-to-end; coverage aims at 100%.
 
 **How to apply:** new specs build features as plugins; dev-side work follows the long-run order. Related:
 [[clean-code-owner]], [[queue-order]], [[board-depends-one-way]].

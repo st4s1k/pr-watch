@@ -700,3 +700,20 @@ to tests/run.sh's word check? (my answer: no); the push after they see the resul
 After the cutover: re-point create-mod, get-usage, ticket-workflow, the progress skill, ~/.claude/settings.json
 extraKnownMarketplaces, known_marketplaces.json, two ~/.claude.json project entries, 25 live memory notes; then tell
 ticket-board-76 where it works now; then the maintainer presses Resume.
+
+## Hand-over, 2026-10-14 ~00:40 (pr-watch-dev, before /clear)
+
+The move shipped (2026-10-13 22:55, pushed d5cbb490): tools in dev/, the ticket board in plugins/ticketboard (built
+from pr-watch-dev sessions now: its CLAUDE.md), work folders in ~/Workspace/pr-watch-work/, memory a link to
+dev/memory. The old ~/Workspace/pr-watch-tools, ~/Workspace/ticket-board, pr-watch-tools.wt and memory.before-move are
+deleted on the maintainer's word. Skills, the progress skill and both marketplace entries re-pointed.
+Built by hand since (each with its "work.md: … done" line): Released card lists board and tools changes with a
+notification each (board 1.28.0); a release's notification names main's own commits only (1.27.3); Session opens one
+Ghostty window by AppleScript (1.27.1); "pause here" on hover over a queue's number, a click places it, run-queue.sh
+pause-at, runner/ts/pauseat.ts (1.29.1; the maintainer: "good job").
+Live now: `run-queue.sh restart` pressed ~00:30 so the runners load the pause code after their items; the maintainer's
+pause line in Bugs sits before the first test bug, so the bug runner builds "When you name another repo" and pauses.
+Queued: dev/work.md 6 the tests job runs only what changed (nightly full, reruns 4 at a time), 7 tests leave no
+process or temp folder; WORK.md "One server per test class for read-only page tests". Waiting for the maintainer:
+nothing. Lesson: commit first, then `git fetch && git rebase origin/main`, never `pull --autostash` over edits (it
+committed conflict markers once, fixed in 8a3e40ca).

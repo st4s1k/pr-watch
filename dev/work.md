@@ -894,3 +894,4 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **The board keeps the week's chart in Ghostty after it reloads itself** 86c9c192: Built by hand in the dev session.
 - **SETTINGS: what each runner's sessions are shows whole or not at all, the same on the three lines** 99975133: Built
   by hand in the dev session.
+- **A pause line's words after its name are a faded amber, not dim grey** bf7d88ac: Built by hand in the dev session.

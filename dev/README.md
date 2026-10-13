@@ -158,7 +158,7 @@ Layout:
   triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
   "… · fixed in v1.88.1 · done", in red "→ came back after v1.156.3: <title> · queued"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log, opened by Sessions' Log. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
-  a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`, `hooks/terminal.ts`; asked again at the first draw after a reload) the bars are block
+  a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`, else `GHOSTTY_RESOURCES_DIR` where Claude Code's daemon runs the session; `hooks/terminal.ts`) the bars are block
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
   `state/.progress-series`; `specs/board-ghostty.md`), its "Week ▾" a dropdown (kept across reloads) whose Day draws
   today hour by hour, from the reset's hour, with the last 3 h's pace dotted up to the pause line and under it when

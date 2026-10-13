@@ -28,9 +28,20 @@ const AHEAD: Usage = { ...SHIPPING.usage!, week: 44, calendar: 28, pace: '16 % a
 const BEHIND: Usage = { ...AHEAD, calendar: 50, pace: '6 % behind' }
 const chars = (cells: { 0: string }[]) => cells.map((c) => c[0]).join('')
 
-test('the terminal: Ghostty draws pictures, the others not', () => {
+test('the terminal: Ghostty draws pictures, the others not; with no TERM_PROGRAM, Ghostty by its own variable', () => {
   expect(drawsPictures('ghostty')).toBe(true)
   for (const term of ['Apple_Terminal', 'vscode', 'tmux', '', undefined]) expect(drawsPictures(term)).toBe(false)
+  const dir = '/Applications/Ghostty.app/Contents/Resources/ghostty'
+  expect(drawsPictures(undefined, dir)).toBe(true)                          // a session Claude Code's daemon runs
+  expect(drawsPictures('tmux', dir)).toBe(false)                            // tmux in Ghostty: tmux says so
+})
+
+test('a session with no TERM_PROGRAM, Ghostty\'s own variable set, draws the week as a chart', async ($, on) => {
+  // the maintainer, 2026-10-14: "for some reason usage graph is gone": Claude Code moved the session into a process its
+  // daemon started, with GHOSTTY_RESOURCES_DIR in its environment and no TERM_PROGRAM
+  stubs(on, [{ ...SHIPPING, usage: AHEAD }], { ghostty: true })
+  const ui = await opened($, 140)
+  expect((await ui.find({ key: 'week-chart' }))?.type).toBe('Image')
 })
 
 test('block bars in Ghostty: half blocks, the fill ending at half a cell, thin marks in their colours; elsewhere today\'s', () => {

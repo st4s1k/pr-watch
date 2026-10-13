@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.172.2 · 2026-10-14
 
 ### The conflict pass moves into the rebase plugin
 - **Changed** Nothing changes for you, only where the code lives. The conflict pass is now part of the rebase

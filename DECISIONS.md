@@ -464,7 +464,7 @@ shipped is in `CHANGELOG.md`.
   `<status>.steps.json`, `--final` the finished steps with every row (also with no lock). A private review has no
   lock: self-start writes its status file and starts the loop with none (Lock, Comments and Verdict skipped: "a
   private review: …"), its session may write that one file, self-end keeps the finished steps; nothing of it goes to
-  GitHub. Mockup: `~/Workspace/pr-watch-tools/specs/cardsteps-accepted.png`.
+  GitHub. Mockup: `dev/specs/cardsteps-accepted.png`.
   Why: the maintainer: "it's also weird that I don't see the review steps in the UI except some colored pills", then
   "yep" to the mockup.
   The finished card's line and panel (2026-10-09): six step lines and a 4-column table of 61 actions on the card, the
@@ -1752,7 +1752,7 @@ shipped is in `CHANGELOG.md`.
   Notifications; Open the dashboard, Logs, Errors, Settings…; Quit in red). Only Open the dashboard, Settings and
   Logs open a window.
   Why: the maintainer: "this is too big for a tray app", "avoid redirecting to the main app when possible", "I like
-  native menu stuff"; the picture is frozen at `~/Workspace/pr-watch-tools/specs/panel-accepted.png`; line 1 since
+  native menu stuff"; the picture is frozen at `dev/specs/panel-accepted.png`; line 1 since
   then at `specs/panel-combined-accepted.png` ("I am positive on the combined button", "let's swap back check and
   picker"; Check now in words: "press Check now" in the state must match the button), its picker menu at
   `specs/panel-picker-accepted.png` P2, one line per list ("the picker popup is too bulky for the panel").
@@ -1945,7 +1945,7 @@ shipped is in `CHANGELOG.md`.
   bookkeeping), never a finding or a local path. Each row says why in its own column, as what the review wanted to
   know ("<what> — to <why>"), never a verdict. The finished status stays shown, one line with the rest folded;
   only the latest pass's; the dismissal says "Lock off: this review no longer holds the merge." Spec and accepted
-  examples: `~/Workspace/pr-watch-tools/specs/actions.md` (the maintainer's tools folder).
+  examples: `dev/specs/actions.md` (the maintainer's tools folder).
   Why: the maintainer: "for transparency, for the author to understand what is being checked"; "steps" meant two
   things; the old dismissal repeated the finish time. The why: "it would be nice to see why the agent is performing
   these actions, not just that it is doing them"; a suspicion stays out until it is a verified comment.
@@ -2117,7 +2117,7 @@ shipped is in `CHANGELOG.md`.
   Since look A (2026-10-09) no PR row draws the line: the stages show in Reviewing now's bar, and on a My PRs row
   while its review runs; a row's review line ends with the result ("review of f467d3f · yesterday 20:02 · 2
   findings"). Why: the maintainer, on v1.132.1's Author's turn rows: "the steps design, is this what we agreed on?",
-  then "A" and "yes" to the three-way mockup (pr-watch-tools/mockups/rowsteps/). The line's drawing went with it (its
+  then "A" and "yes" to the three-way mockup (dev/mockups/rowsteps/). The line's drawing went with it (its
   points, its ring, its gallery states): `ui/stageline/` builds the stages and the last review's result only. The
   result joins the review's own words as one run of text, in its tone ("stopped early" for the red one, its session
   then "review ended", not "done"), while automatic review handles the PR, as the Result point did; the line sits
@@ -2586,7 +2586,7 @@ shipped is in `CHANGELOG.md`.
   no visible thing, so its builder runs every test module that covers the moved code, before and after, big ones too
   (runner/prompt.md step 3). runner/groom.py ranks a move-out before every visible item. First comes the map: each
   loose file in bin/ and dashboard/ named core or its plugin (ARCHITECTURE.md), which also says which parked move-outs
-  (pr-watch-tools/parked/move-outs/) go back in. Features ship as plugins after that.
+  (dev/parked/move-outs/) go back in. Features ship as plugins after that.
   Why: the maintainer (2026-10-13): "how about we finish with the plugin architecture, the moveouts, and then features
   will continue to be shipped as plugins", "we have A LOT of .py in bin without packages", then "yes" to the map, the
   move-outs first and their tests. Before (2026-10-06): move-outs last ("to get the polished product to colleagues
@@ -2598,7 +2598,7 @@ shipped is in `CHANGELOG.md`.
 - **The tests job's bugs come after every other bug.** An item "<test> fails on vX.Y.Z." sorts after the bugs people
   see, whatever its size (runner/groom.py rank()), so a bug report never waits behind a batch of failed tests.
   Why: the maintainer (2026-10-09), with 18 bugs ahead of a fresh report: "move test bugs to the bottom plz".
-- **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
+- **Full test runs happen in a frozen copy (`../pr-watch-work/test`); building goes on in `../pr-watch-work/dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
   Why: a batch holds every finished feature back until the slowest passes; one 20-item round took over 3 hours.
@@ -2903,7 +2903,7 @@ shipped is in `CHANGELOG.md`.
   test renders the gallery in every theme and fails on an error, a cut text or a colour too faint to read. A new
   component is not done without its states there; mockups and docs pictures can come from it.
   Why: the maintainer: "you're fluent in HTML/CSS so previews, mockups, features, are a strong forte here".
-- **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
+- **The queue runner builds the queue, one fresh session per item** (`dev/run-queue.sh`, in
   tmux): a session builds and commits; the script checks that its scripts parse, pushes and releases, and a tests
   job beside it runs the full suite (4 jobs) on each release, without tokens;
   the next item builds while the one before is tested; a lost network waits and retries. Every session and helper
@@ -2973,3 +2973,16 @@ shipped is in `CHANGELOG.md`.
   The page grows about 1.3 KB: `dashboard_bytes` raised.
   Why: the maintainer, 2026-10-12, on a reviewing card's step line: "this can be animated or highlighted somehow",
   then "A" of three (mockups/bigstep-motion: a light sweep, a blue breath, a slide-in with dots).
+- **The dev tools are part of the repo, as `dev/`, with every commit kept.** pr-watch-tools moved in as `dev/` by
+  one commit that moved every file, merged with its whole history; the ticket board likewise as `plugins/ticketboard/`.
+  Every folder the tools use comes from where the clone is: `dev/` is the tools root, the work folders sit together in
+  `../pr-watch-work/` (dev, bugs, fix, test, tools ...). `dev/setup.sh` makes a new Mac ready: the work folders, the
+  runner's state from `dev/defaults/`, its LaunchAgent, the dev board, Claude's memory notes in `dev/memory/`. The app
+  never ships `dev/` or `plugins/`. A tools item builds in `../pr-watch-work/tools`, lands on main and is pushed; a
+  change only under `dev/` makes no release. History is not rewritten: the host is the company's own; a public copy is
+  a later filtered export ("Later" in WORK.md). Only the current files are kept free of company and personal names.
+  It replaces 2026-10-05's "pr watch tools has no repo, only local, let's keep it that way".
+  Why: the maintainer, 2026-10-13: "I want to be able to continue development from any github host or machine, so
+  pr-watch-tools has to become part of the repo", then "Keep every commit"; "yes group them" (the work folders);
+  "what if I clone the main repo, how do I continue work" (setup.sh); "Into pr-watch" (the ticket board); "In the
+  repo" (the memory notes).

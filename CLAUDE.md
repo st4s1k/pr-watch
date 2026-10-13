@@ -7,3 +7,6 @@ WORK.md and DECISIONS.md that every session reread on every reply). Read before 
   Queue lists only for the item you work on.
 - **DECISIONS.md**: the settled choices. List them with `grep -n '^- \*\*' DECISIONS.md`, then read in full the ones
   your work touches before deciding anything. Never reopen one without the maintainer.
+
+The development tools (the queue runner, the dev board, specs, Claude's memory notes) live in `dev/`, never
+shipped: `dev/README.md`. On another Mac: clone, `./install.sh`, `dev/setup.sh`.

@@ -34,6 +34,7 @@ import ticketsession  # noqa: E402
 
 T0 = datetime(2026, 10, 7, 9, 0, tzinfo=timezone.utc)
 RETRY, DB = "feature/ABC-121-retry", "feature/ABC-122-db"   # two subtasks of the story ABC-120
+TIE = "ABC-120 in api"                                 # the story's session in api (bin/tiekey.py)
 
 
 def session(name, cwd, since="2026-10-07T08:00:00Z", messaging=True, **more):
@@ -157,11 +158,11 @@ class TicketSession(Fixture, unittest.TestCase):
     def test_a_prs_ticket_is_the_story_of_the_key_it_names_else_the_pr_itself(self):
         review = selfreview.read(self.config, "api", 199)
         self.assertEqual(ticketsession.of_pr(self.config, "api", 199, review),
-                         {"key": "ABC-120", "ticket": "ABC-120", "keys": {"ABC-120", "ABC-121"}})
+                         {"key": TIE, "ticket": "ABC-120", "keys": {"ABC-120", "ABC-121"}, "repo": "api"})
         self.assertEqual(ticketsession.of_pr(self.config, "api", 199, dict(review, ticket="ABC-122"))["ticket"],
                          "ABC-120", "the key its review read first")
         self.assertEqual(ticketsession.of_pr(self.config, "api", 7, {"branch": "fix/typo", "title": "Typo"}),
-                         {"key": "api#7", "ticket": None, "keys": set()}, "no key: its own")
+                         {"key": "api#7", "ticket": None, "keys": set(), "repo": "api"}, "no key: its own")
 
     # ---------- one session per ticket ----------
 
@@ -169,7 +170,7 @@ class TicketSession(Fixture, unittest.TestCase):
         self.run_once(199)
         self.run_once(200)
         self.assertEqual(self.sent, ["API-12", "API-12"], "API-7, on #200's own branch, is told nothing")
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-API-12")
         self.assertEqual(self.card(200)["state"], "telling")
         self.assertEqual((self.card(200)["name"], self.card(200)["ticket"]), ("API-12", "ABC-120"))
 
@@ -190,14 +191,15 @@ class TicketSession(Fixture, unittest.TestCase):
         for do in ("pick", "switch"):
             self.assertEqual(tellcard.press(self.config, "api", 199, do, "id-API-7", "API-7"),
                              (False, "which session?"), "the PR's own presses never change the ticket's session")
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-API-12")
         self.assertIs(minethread.TELLS["switch"], minethread.give, "a pick in the name's menu: thread-tell, do switch")
         with mock.patch.object(ticketsession.health, "sessions", return_value=self.found):
             self.assertEqual(minethread.give(self.config, "api", 199, {"session": "id-API-7", "name": "API-7"}),
-                             (True, "API-7 is the session from now on: every PR of ABC-120 tells it"))
+                             (True, "API-7 is the session from now on: every PR of ABC-120 in api tells "
+                                    "it"))
             self.assertEqual(minethread.give(self.config, "api", 199, {"session": "id-gone", "name": "API-1"}),
                              (False, "API-1 no longer runs: pick another"))
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["claimed"], "card", "you gave it: a claim")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["claimed"], "card", "you gave it: a claim")
         self.run_once(199, T0 + timedelta(minutes=1))
         self.run_once(200, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "API-7", "API-7"], "both PRs of the ticket tell the one picked")
@@ -232,7 +234,7 @@ class TicketSession(Fixture, unittest.TestCase):
         self.run_once(199, T0 + timedelta(minutes=1))     # the stop, said once
         self.found[0] = dict(self.found[0], session="id-API-12-cleared")   # the same process (pid), a new id
         self.run_once(199, T0 + timedelta(minutes=2))
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12-cleared")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-API-12-cleared")
         self.assertEqual(devtell.of(self.config, "api", 199)["stopped"], "id-API-12-cleared")
         self.assertEqual(self.sent, ["API-12", "API-12"], "still stopped: nothing more")
         with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
@@ -276,7 +278,8 @@ class TicketSession(Fixture, unittest.TestCase):
         with mock.patch.object(ticketsession.health, "sessions", return_value=self.found):
             pick = {"do": "switch", "session": "id-WEB-3", "name": "WEB-3"}   # the menu's press, as the page sends it
             self.assertEqual(minethread.TELLS[pick["do"]](self.config, "api", 199, pick),
-                             (True, "WEB-3 is the session from now on: every PR of ABC-120 tells it"))
+                             (True, "WEB-3 is the session from now on: every PR of ABC-120 in api tells "
+                                    "it"))
         self.run_once(199, T0 + timedelta(minutes=1))
         self.run_once(200, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "WEB-3", "WEB-3"], "told from then on, by every PR of the ticket")
@@ -312,7 +315,7 @@ class TicketSession(Fixture, unittest.TestCase):
         self.assertEqual(self.card(199)["state"], "ended")
         self.found = back
         self.assertEqual(self.card(199)["state"], "telling")
-        self.assertNotIn("ended", ticketsession.read(self.config)["ABC-120"])
+        self.assertNotIn("ended", ticketsession.read(self.config)[TIE])
 
     def test_the_tickets_session_keeps_it_on_another_branch(self):
         self.run_once(199)
@@ -328,27 +331,27 @@ class TicketSession(Fixture, unittest.TestCase):
         self.assertEqual(ticketsession.read(self.config)["api#201"]["session"], "id-A")
         shown = ticketsession.chosen(self.config, "api", 201, selfreview.read(self.config, "api", 201), self.found, look)
         self.assertEqual((shown["ticket"], [one["name"] for one in shown["sessions"]]), (None, ["A", "B"]))
-        ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+        ticketsession.change(self.config, TIE, {"session": "id-API-12", "name": "API-12"})
         threadcarry.forget(self.config, [{"name": "api", "mine": []}])
         self.assertNotIn("api#201", ticketsession.read(self.config), "a PR's own goes with it")
-        self.assertIn("ABC-120", ticketsession.read(self.config), "a ticket's stays for its next PR")
+        self.assertIn(TIE, ticketsession.read(self.config), "a ticket's stays for its next PR")
 
     def test_the_hook_tells_only_the_tickets_session(self):
         with mock.patch.object(threadhint.prwatch, "session_repo", return_value={"name": "api"}), \
                 mock.patch.object(threadhint.devsession, "branch_of", return_value=RETRY), \
                 listed([{"name": "API-7", "pid": 7}]):
-            ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+            ticketsession.change(self.config, TIE, {"session": "id-API-12", "name": "API-12"})
             self.assertEqual(threadhint.line(self.config, "id-API-7", "/work/api", T0), "", "not the ticket's own")
-            ticketsession.change(self.config, "ABC-120", None)
+            ticketsession.change(self.config, TIE, None)
             self.assertIn("The retry never stops.", threadhint.line(self.config, "id-API-7", "/work/api", T0))
-            self.assertEqual((ticketsession.read(self.config)["ABC-120"]["session"],
-                              ticketsession.read(self.config)["ABC-120"]["pid"]), ("id-API-7", 7),
+            self.assertEqual((ticketsession.read(self.config)[TIE]["session"],
+                              ticketsession.read(self.config)[TIE]["pid"]), ("id-API-7", 7),
                              "the first to hear becomes it")
         config = dict(self.config, jira_site="https://acme.atlassian.net")
         ticketroot.keep(config, "ABC-140", {"asked": T0.strftime(ticketroot.prwatch.STAMP)})   # Jira asked now
         self.assertFalse(ticketsession.hears(config, "api", 203, {"branch": "feature/ABC-140-x"}, "id-API-9", T0),
                          "Jira still asked for the story: nobody hears, nobody becomes it")
-        self.assertEqual(set(ticketsession.read(config)), {"ABC-120"})
+        self.assertEqual(set(ticketsession.read(config)), {TIE})
 
     # ---------- what the review found ----------
 
@@ -364,23 +367,23 @@ class TicketSession(Fixture, unittest.TestCase):
         asking.assert_called_once()
         self.assertEqual((shown["ticket"], shown["sessions"]), ("ABC-130", []), "nobody chosen while it is asked")
         self.assertEqual(ticketsession.read(config), {})
-        ticketsession.change(config, "ABC-130", {"session": "id-API-30", "name": "API-30"})   # kept before the answer
+        ticketsession.change(config, "ABC-130 in api", {"session": "id-API-30", "name": "API-30"})   # kept first
         ticketroot.keep(config, "ABC-130", {"story": "ABC-120", "from": "jira"})
         self.assertEqual(chosen()["sessions"][0]["name"], "API-30", "the subtask's choice is the story's")
-        self.assertEqual(set(ticketsession.read(config)), {"ABC-120"}, "moved, not kept twice")
+        self.assertEqual(set(ticketsession.read(config)), {TIE}, "moved, not kept twice")
 
     def test_a_turn_with_no_session_list_ends_nobody(self):
-        ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+        ticketsession.change(self.config, TIE, {"session": "id-API-12", "name": "API-12"})
         with mock.patch.object(sessionlist, "sessions", return_value=None):   # the turn's health.once() reads it
             threadcarry.due(self.config, T0, start=lambda *pr: None, look=self.look)
-        self.assertNotIn("ended", ticketsession.read(self.config)["ABC-120"], "no list on this Mac: nobody seen gone")
+        self.assertNotIn("ended", ticketsession.read(self.config)[TIE], "no list on this Mac: nobody seen gone")
         self.assertNotIn("ended", self.actions())
 
     def test_the_first_choice_after_the_update_keeps_the_session_the_pr_told(self):
         devtell.change(self.config, "api", 199, {"told": {"session": "id-API-7", "name": "API-7", "status": "delivered",
                                                           "at": "2026-10-07T08:50:00Z"}})
         self.run_once(199)
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-7",
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-API-7",
                          "not API-12, the newer discussion: no switch by itself")
         self.assertEqual(self.sent, [], "API-7 has the findings already")
 
@@ -391,7 +394,7 @@ class TicketSession(Fixture, unittest.TestCase):
         card = self.card(199, T0 + timedelta(minutes=1))
         self.assertEqual((card["state"], card["session"]), ("telling", "id-API-12-after-clear"))
         self.assertNotIn("ended", self.actions())
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12-after-clear")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-API-12-after-clear")
 
     def test_the_phone_never_gets_what_you_typed(self):
         tell = {"state": "telling", "name": "API-12", "asked": "fix it", "also": [{"name": "API-7", "asked": "x"}],

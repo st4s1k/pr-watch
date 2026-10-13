@@ -172,9 +172,9 @@ PRESSES = {"thread-send": send, "thread-autofix": auto_fix, "thread-autopush": a
 
 def give(config, name, number, request):
     """A session picked in the telling row's name menu, and "Give #N to it", "Send f1, f5 there" under an item: the
-    session picked runs the PR's ticket from now on, for every PR of it (a claim you made: bin/ticketsession.py), and
-    the items named (ids) go to it now: findings by a Send, checks with their reading (bin/checktell.py). Picking one
-    you stopped telling is its Tell again."""
+    session picked runs the PR's ticket from now on, for every PR of it in the repo (a claim you made:
+    bin/ticketsession.py), and the items named (ids) go to it now: findings by a Send, checks with their reading
+    (bin/checktell.py). Picking one you stopped telling is its Tell again."""
     ok, message = ticketsession.switch(config, name, number, request.get("session"), request.get("name"))
     if ok and devtell.stopped_for(devtell.of(config, name, number), request.get("session")):
         tellcard.press(config, name, number, "again", request["session"], request.get("name"))

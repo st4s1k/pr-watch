@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """A session claims the PR it works on, or lets it go:
 
-    pr-watch-ctl.sh claim <repo> <pr>       the PR's ticket is this session's: PR Watch tells it, and only it
+    pr-watch-ctl.sh claim <repo> <pr>       the PR's ticket in its repo is this session's: PR Watch tells it alone
     pr-watch-ctl.sh unclaim <repo> <pr>     this session lets it go: PR Watch never picks it for the PR again
 
 The session is the one that runs the command, found by its process (bin/caller.py), never by its folder, branch or

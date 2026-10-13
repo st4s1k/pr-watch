@@ -666,25 +666,27 @@ shipped is in `CHANGELOG.md`.
   The note: on a card whose line read "No Claude session on <branch>: the next one you open there is told at its first
   prompt" beside sessions busy in the repo on another branch, the maintainer (2026-10-06): "why is nothing
   happening", "autofix why did I toggle it? what's the point?", then "yes" to the note's words next to the switch.
-- **One dev session per ticket, the one that claims it; PR Watch's own pick only proposes.** The PR's ticket is the
-  story of the key it names (its review's, else its branch's or title's); a subtask's story comes from the tickets
-  folder (the folder its export is filed in), else the jira-ticket skill's jira-root.sh in a process of its own, kept
-  per key (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. A session
-  claims it with `pr-watch-ctl.sh claim <repo> <pr>` (`unclaim` lets it go): the session is the one that runs the
-  command, found by its process (the nearest ancestor with `~/.claude/sessions/<pid>.json`, then the newest file of
-  that session id: bin/caller.py), never by folder, branch or name. A claim, or your pick on the card (the
-  session's name's menu, Give #N to it), ties the ticket to it for all its PRs (bin/ticketsession.py). Until then PR Watch picks
-  the first of your sessions that works on the ticket (on the PR's branch, on a branch of the ticket, or with its key
-  in its name) and tells it, but only proposes: the card says "API-12 · picked by PR Watch", and a claim beats it.
-  A pick never replaces a claim; neither does a session's claim while a session Auto-fix started has the ticket ("it
-  is taken": "Auto-push needs no dev session"). A session that let the PR go or said "not mine" for it is never
-  picked for it again. A session named for the ticket (its story's key, the PR's key, or the story's label: the name
-  after the key in its ticket folder's WORK.md title, bin/ticketlabels.py) goes first when PR Watch picks. One named
-  for another story (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once
-  the PR's story is known; a pick of one made before goes at the next send. A key nothing knows ("API-12") or an
-  epic's names no story.
+- **One dev session per ticket, the one that claims it; PR Watch's own pick only proposes.** Per ticket and repo: a
+  story with PRs in several repos has one session per repo (bin/tiekey.py). The PR's ticket is the story of the key it
+  names (its review's, else its branch's or title's); a subtask's story comes from the tickets folder (the folder its
+  export is filed in), else the jira-ticket skill's jira-root.sh in a process of its own, kept per key
+  (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. A session claims it with
+  `pr-watch-ctl.sh claim <repo> <pr>` (`unclaim` lets it go): the session is the one that runs the command, found by its
+  process (the nearest ancestor with `~/.claude/sessions/<pid>.json`, then the newest file of that session id:
+  bin/caller.py), never by folder, branch or name. A claim, or your pick on the card (the session's name's menu, Give #N
+  to it), ties the ticket to it for all its PRs in that repo (bin/ticketsession.py); a PR of the story in another repo
+  keeps its own session. Until then PR Watch picks the first of your sessions that works on the ticket (on the PR's
+  branch, on a branch of the ticket, or with its key in its name), one in a clone of the PR's repo before the others,
+  and tells it, but only proposes: the card says "API-12 · picked by PR Watch", and a claim beats it. A pick never
+  replaces a claim; neither does a session's claim while a session Auto-fix started has the ticket ("it is taken":
+  "Auto-push needs no dev session"). A session that let the PR go or said "not mine" for it is never picked for it
+  again. A session named for the ticket (its story's key, the PR's key, or the story's label: the name after the key in
+  its ticket folder's WORK.md title, bin/ticketlabels.py) goes first among them when PR Watch picks. One named for
+  another story (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once the
+  PR's story is known; a pick of one made before goes at the next send, as does a pick of a session outside the PR's
+  repo once one in a clone of it is on the ticket. A key nothing knows ("API-12") or an epic's names no story.
   The first message to a session about a PR says, under its first line, why the PR is its own (bin/devintro.py):
-  "#199 is ABC-121, part of ABC-120 (UPL-018), the story you are on: you were given it on its card" ("you claimed
+  "#199 is ABC-121, part of ABC-120 (UPL-018), the story you are on in api: you were given it on its card" ("you claimed
   it", "PR Watch picked you as the first session on it"; a PR with no key: "names no ticket, so it is a story of its
   own"). When its checkout is not on the PR's branch, one more line: "Your checkout is on <its branch>: fix this PR in
   a worktree of <the PR's branch> and leave your checkout as it is" (a folder of another repo: "Your folder is not a
@@ -722,6 +724,10 @@ shipped is in `CHANGELOG.md`.
   (2026-10-12) asked it "isn't it <the story's label>?", then "yes queue it" to these two lines.
   Then (2026-10-12) the session's name shows the dropdowns' drawn ⌄ after it, never a ▾: every menu has the
   same one (mockups/carets, column A).
+  Per repo: a session on a story claimed its PR in one repo, and PR Watch moved the story's PRs in two other repos to
+  it too; it and the session of one of those repos then passed each other's messages back and forth. The maintainer
+  (2026-10-13): "I think your picks are reasonable" to one session per repo. What was kept per story before moves to
+  the repo its record names, once.
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
   process of the session id (bin/messenger.py), never to a name ListAgents may not show; PR Watch never writes to

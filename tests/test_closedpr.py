@@ -48,7 +48,7 @@ def github_says(state, branch="feature/API-4673", title="API-4673 Retry the call
 
 class ClosedPr(unittest.TestCase):
     """api #193 (subtask API-4673 of story API-3937) merged; #195 to #197, its other subtasks' PRs, are open with
-    findings; web #12 is the story's too."""
+    findings; web #12 is the story's too, its own session's in web."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -95,11 +95,11 @@ class ClosedPr(unittest.TestCase):
 
     def test_a_merged_pr_says_where_the_tickets_open_findings_are(self):
         self.assertEqual(closedpr.refusal(self.config, self.api, 193, github_says("MERGED")),
-                         "api #193 is merged. Open for API-3937: #195 f1–f4, #196 f1 f2, #197 f1, web #12 f2.")
+                         "api #193 is merged. Open for API-3937 in api: #195 f1–f4, #196 f1 f2, #197 f1.")
 
     def test_a_closed_pr_says_closed(self):
         self.assertTrue(closedpr.refusal(self.config, self.api, 193, github_says("CLOSED")).startswith(
-            "api #193 is closed. Open for API-3937: "))
+            "api #193 is closed. Open for API-3937 in api: "))
 
     def test_an_open_pr_or_a_state_that_does_not_read_is_not_refused(self):
         read = github_says("OPEN")
@@ -110,7 +110,7 @@ class ClosedPr(unittest.TestCase):
 
     def test_an_item_told_and_settled_since_is_not_named(self):
         thread.told(self.config["state_dir"], "api", 195, ["f5"], T0)   # told, then fixed: gone from the review
-        self.assertIn("Open for API-3937: #195 f1–f4, #196",
+        self.assertIn("Open for API-3937 in api: #195 f1–f4, #196",
                       closedpr.refusal(self.config, self.api, 193, github_says("MERGED")))
 
     def test_nothing_open_on_the_ticket_says_so(self):
@@ -118,7 +118,7 @@ class ClosedPr(unittest.TestCase):
             self.review("api", number, ticket, [])
         self.review("web", 12, "API-4676", [])
         self.assertEqual(closedpr.refusal(self.config, self.api, 193, github_says("MERGED")),
-                         "api #193 is merged. Nothing is open for API-3937.")
+                         "api #193 is merged. Nothing is open for API-3937 in api.")
 
     def test_a_pr_with_no_ticket_names_no_other(self):
         os.remove(selfreview.record_path(self.config, "api", 193))
@@ -128,7 +128,7 @@ class ClosedPr(unittest.TestCase):
 
     def test_its_ticket_comes_from_github_when_no_private_review_is_kept(self):
         os.remove(selfreview.record_path(self.config, "api", 193))
-        self.assertIn("Open for API-3937: #195 f1–f4",
+        self.assertIn("Open for API-3937 in api: #195 f1–f4",
                       closedpr.refusal(self.config, self.api, 193, github_says("MERGED")))
 
     def test_spans_join_three_or_more_in_a_row(self):
@@ -150,7 +150,7 @@ class ClosedPr(unittest.TestCase):
 
     def test_ack_not_mine_reply_and_claim_on_a_merged_pr_change_nothing(self):
         self.told(193, ["f1"])                          # without the refusal, each of these would be kept
-        said = "api #193 is merged. Open for API-3937: #195 f1–f4, #196 f1 f2, #197 f1, web #12 f2."
+        said = "api #193 is merged. Open for API-3937 in api: #195 f1–f4, #196 f1 f2, #197 f1."
         for module, argv in ((answers, ["ack", "api", "193"]), (answers, ["not-mine", "api", "193", "Not mine."]),
                              (threadreply, ["api", "193", "f1", "Fixed it."]), (claims, ["claim", "api", "193"])):
             with self.subTest(argv=argv):

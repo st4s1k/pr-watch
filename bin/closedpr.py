@@ -2,12 +2,13 @@
 """A session's answer on a PR merged or closed is refused (ack, not-mine, reply, claim: bin/answers.py,
 bin/threadreply.py, bin/claims.py): nothing changes, the command exits 1 and says where the ticket's open items are.
 
-    api #193 is merged. Open for API-3937: #195 f1–f4, #196 f1 f2, #197 f1.
+    api #193 is merged. Open for API-3937 in api: #195 f1–f4, #196 f1 f2, #197 f1.
 
 GitHub says the PR's state, in one try (core.github.once()): a read that fails lets the answer go, as before. The
-ticket's other PRs are your open ones on the cards of the last check (bin/cardread.py) that name the same ticket
-(bin/ticketsession.py of_pr()); their open items are what an ack with no id would answer (bin/answers.py). The PR's
-own review (a reply from its window) is told only that nothing changed: it answers for its own PR.
+ticket's other PRs are your open ones in the same repo on the cards of the last check (bin/cardread.py) that name the
+same ticket (bin/ticketsession.py of_pr()): another repo's are its own session's (bin/tiekey.py); their open items are
+what an ack with no id would answer (bin/answers.py). The PR's own review (a reply from its window) is told only that
+nothing changed: it answers for its own PR.
 
 Why: on 2026-10-09 a ticket's session, told findings on three new PRs, answered with an ack on the PR it was started
 for, merged an hour before with nothing open: the findings told stayed unanswered.
@@ -68,17 +69,16 @@ def ticket_of(config, repo_name, number, facts):
 
 
 def open_elsewhere(config, repo_name, number, keys):
-    """[(repo name, PR number, its open ids)] of your other open PRs whose ticket shares one of keys."""
+    """[(PR number, its open ids)] of your other open PRs in the repo whose ticket shares one of keys."""
     import answers                                    # here: it imports this module
     found = []
-    for name, cards in sorted(cardread.load(config)["repos"].items()):
-        for pr in cards.get("mine") or []:
-            other = pr.get("number")
-            if (name, other) == (repo_name, number) or not keys & ticket_of(config, name, other, pr)["keys"]:
-                continue
-            ids = answers.ids_of(config, name, other, "")    # what an ack with no id answers
-            if ids:
-                found.append((name, other, ids))
+    for pr in (cardread.load(config)["repos"].get(repo_name) or {}).get("mine") or []:
+        other = pr.get("number")
+        if other == number or not keys & ticket_of(config, repo_name, other, pr)["keys"]:
+            continue
+        ids = answers.ids_of(config, repo_name, other, "")    # what an ack with no id answers
+        if ids:
+            found.append((other, ids))
     return found
 
 
@@ -94,10 +94,10 @@ def refusal(config, repo, number, read=None, others=True):
     if not others or not ticket["ticket"]:            # a review, or the PR is its own ticket: no other PR of it
         return f"{said} Nothing changed."
     elsewhere = open_elsewhere(config, repo["name"], number, ticket["keys"])
+    where = f"{ticket['ticket']} in {repo['name']}"
     if not elsewhere:
-        return f"{said} Nothing is open for {ticket['ticket']}."
-    return f"{said} Open for {ticket['ticket']}: " + ", ".join(
-        ("" if name == repo["name"] else f"{name} ") + f"#{other} {spans(ids)}" for name, other, ids in elsewhere) + "."
+        return f"{said} Nothing is open for {where}."
+    return f"{said} Open for {where}: " + ", ".join(f"#{other} {spans(ids)}" for other, ids in elsewhere) + "."
 
 
 def refuse(config, repo, number, others=True):

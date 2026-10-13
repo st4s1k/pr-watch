@@ -31,7 +31,9 @@ first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Do
 under it, indented, behind the caret before its title: open in an active sprint, folded elsewhere. A story or a subtask
 someone else has is grey and says whose it is. A click on a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens
 that PR's card. A line PR Watch's own session holds opens its card under it instead. The card shows the question
-with an answer box and **Send** (from the phone too). It also shows the steps, the repo and why, and the criteria.
+with an answer box and **Send** (from the phone too). The box takes a pasted Slack or Jira thread, and ⌘Return sends
+it. Your answer then shows in the box's place, *"sending…"* until its session has it. If it did not go, the box comes
+back with your words and the reason. The card also shows the steps, the repo and why, and the criteria.
 Its buttons are **Open terminal** (on the Mac), **Open in Jira** and **Stop**. Stop keeps the branch, the worktree
 and the plan for **Resume**. PR Watch reads Jira after a check, at most every 5 minutes, and when you open the tab.
 It needs the Jira login of Settings, **Jira & references**; without it the tab says *"Connect Jira to see your

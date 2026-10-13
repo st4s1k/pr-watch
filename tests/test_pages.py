@@ -463,11 +463,8 @@ class Pages(unittest.TestCase):
                 ".map(([key, status, tone, priority, ptone, theirs]) =>"
                 " ({key, title: 'T', url: '#', status, tone, points: '1 pt', priority, ptone, theirs, hover: '',"
                 " now: null, button: null, menu: []}))}]}}); 0")
-        token = ("(name => { const probe = document.body.appendChild(document.createElement('span'));"
-                 " probe.style.color = `var(${name})`; const found = getComputedStyle(probe).color; probe.remove();"
-                 " return found; })")
-        tokens = page.js("Object.fromEntries(['--muted', '--blue', '--merged', '--red', '--green', '--amber',"
-                         f" '--text', '--title'].map(name => [name, {token}(name)]))")
+        tokens = {name: page.colour(name) for name in ("--muted", "--blue", "--merged", "--red", "--green", "--amber",
+                                                       "--text", "--title")}
         got = page.js("[...document.querySelector('.tickets-frame').querySelectorAll('.tkrow')]"
                       ".map(r => (([s, p, t]) => [r.dataset.key, s.textContent, getComputedStyle(s).color,"
                       " getComputedStyle(s, '::before').content, getComputedStyle(s, '::before').color,"

@@ -88,7 +88,7 @@ def question(said: dict) -> dict | None:
     if said.get("question"):
         return {"text": said["question"], "answer": None}
     if said.get("answer"):
-        held = " · it waits for your approval in its session" if said.get("answerHeld") else ""
+        held = " · approve it in its session" if said.get("answerHeld") else ""
         return {"text": said.get("asked") or "", "answer": f"Your answer: {said['answer']}{held}"}
     return None
 

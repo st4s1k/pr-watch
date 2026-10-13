@@ -100,7 +100,7 @@ class Parts(unittest.TestCase):
         self.assertEqual(of(step="plan", asked="Voided only?", answer="Both")["question"],
                          {"text": "Voided only?", "answer": "Your answer: Both"})
         self.assertEqual(of(step="plan", asked="Voided only?", answer="Both", answerHeld="held")["question"]["answer"],
-                         "Your answer: Both · it waits for your approval in its session")
+                         "Your answer: Both · approve it in its session", "the card's words while Claude Code holds it")
         self.assertIsNone(of(step="plan")["question"])
         for state in ("ended", "starting"):
             self.assertIsNone(of(dict(STARTED, state=state), step="plan", question="Voided only?")["question"],

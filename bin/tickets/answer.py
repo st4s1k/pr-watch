@@ -1,21 +1,28 @@
 """Your answer to the question PR Watch's own session on a ticket asks (the card's Question: the answer box and Send),
 from the Mac or the phone. It goes to the session through the messenger (`acts.tell`, bin/messenger.py), as a
-finding's thread tells your PR's session; then it is kept in the question's place (work.answered()), so the row stops
-asking you. A message Claude Code holds for your approval is kept too, with its notice: the card says to approve it
-in its session, and the row and Errors say so. One press at a time per ticket; one line in actions.log."""
+finding's thread tells your PR's session; one longer than INLINE goes in the ticket's folder (FILE) and the message
+names it, as the messenger's model copies a message by hand within its time limit. Then it is kept in the question's
+place (work.answered()), so the row stops asking you. A message Claude Code holds for your approval is kept too, with
+its notice: the card says to approve it in its session, and the row and Errors say so. One press at a time per
+ticket; one line in actions.log."""
 from __future__ import annotations
 
+import os
 import sys
 import threading
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import log  # noqa: E402
+from core import files, log  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import read, start, starts, work  # noqa: E402
 
-LONGEST = 2000                                         # characters of an answer
+LONGEST = 20000                                        # characters of an answer: a pasted Slack or Jira thread fits
+INLINE = 2000                                          # characters an answer may have to go in the message itself
+FILE = "answer.md"                                     # a longer one, in the ticket's folder
 ANSWER = ("PR Watch: your user answered your question on My tickets.\nYour question: {question}\nTheir answer: {text}\n"
           "Go on with {key} by the pr-implement skill.")
+LONG = ("PR Watch: your user answered your question on My tickets.\nYour question: {question}\nTheir answer is long, "
+        "so it is in {path}: read all of it.\nGo on with {key} by the pr-implement skill.")
 _sending, _lock = set(), threading.Lock()             # the tickets whose answer is on its way: a second press waits
 
 
@@ -44,9 +51,8 @@ def answer(host: Host, state_dir: str, acts: start.Acts, key: str, text: str) ->
 
 def told(host: Host, state_dir: str, acts: start.Acts, record: dict, key: str, question: str, text: str) -> tuple:
     try:
-        status, notice = acts.tell(start.config_of(host, state_dir), record,
-                                   ANSWER.format(question=question, text=text, key=key))
-    except Exception as failure:                          # the messenger broke: nothing was told
+        status, notice = acts.tell(start.config_of(host, state_dir), record, message(state_dir, key, question, text))
+    except Exception as failure:                          # the messenger broke, or the file was not written: nothing told
         status, notice = "failed", log.one_line(failure, 160)
     if status not in start.TOLD:
         return 409, start.no(f"Its session did not get your answer: {notice}")
@@ -60,3 +66,13 @@ def told(host: Host, state_dir: str, acts: start.Acts, record: dict, key: str, q
                     "terminal on the ticket's card. Claude Code holds a message between sessions in different "
                     "permission modes.", state_dir=state_dir, group=f"answer {key}")
     return 200, {"ok": True}
+
+
+def message(state_dir: str, key: str, question: str, text: str) -> str:
+    """The message to its session: the answer in it, or one longer than INLINE written to the ticket's folder and
+    named. OSError when that file cannot be written."""
+    if len(text) <= INLINE:
+        return ANSWER.format(question=question, text=text, key=key)
+    path = os.path.join(work.folder(state_dir, key), FILE)
+    files.write_text(path, text)
+    return LONG.format(question=question, key=key, path=path)

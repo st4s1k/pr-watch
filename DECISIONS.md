@@ -1346,8 +1346,14 @@ shipped is in `CHANGELOG.md`.
   run longer), are each a finding the same
   way (bin/teamcomments/conversation.py; the same read takes the conversation's last 100 comments and each review's
   text): "in the conversation" or "in a review" where a line comment has path:line, its text whole (folded past 6
-  lines), its label `c<id>`. GitHub cannot resolve one: Done or Not relevant closes it here. A comment of yours after it
-  in the conversation answers it, and Post puts its reply there. Left out: yours, a bot's, one hidden on GitHub, PR
+  lines), its label `c<id>`. GitHub cannot resolve one: Done or Not relevant closes it here. A comment of yours in the
+  conversation answers only the comment it names (bin/teamcomments/named.py): its link, its quote, or its author's
+  @login (then their latest before yours), in that order; one that names nothing answers only the latest before it,
+  one that names someone who said nothing answers none. Post puts its reply there after the comment's link and quote
+  ("> [lena](<link>): Rename the flag."), unless the draft links it already: a quote alone fits a later comment with
+  the same first line.
+  The maintainer, 2026-10-13: a reply answers only the comment it names (a reply marked every earlier comment
+  answered, so a second drafted reply was never posted). Left out: yours, a bot's, one hidden on GitHub, PR
   Watch's own posts (core/reviewbody.py is_own(): triage notes, the failing checks' and conflicts' comments, a rebase's
   comment, a pass's verdict review, locks), a review pending or dismissed, and a short review text ("check comments",
   "LGTM"). A comment on no line alone is no reason to read a quiet PR again: a new comment moves its updated time; a

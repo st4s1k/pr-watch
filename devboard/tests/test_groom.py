@@ -1,5 +1,5 @@
 """Queue grooming (runner/groom.py): one order for every list (Pinned first items on top, other Pinned ones in place,
-then size, then kind, move-outs last), the place queue-add.py gives a new item from that same order, the daily
+then size, then kind, move-outs first), the place queue-add.py gives a new item from that same order, the daily
 session's drops and questions. The inbox (runner/inbox-apply.py): what queue-add.py lets in is what the apply reads,
 a removal and an item from the same moment go both or neither, a file applied stays in the inbox (named in its line:
 the runner moves it once its change is on main), one refused goes to done at once. The runners' apply that sorts and
@@ -65,12 +65,12 @@ def repo(folder, files):
 
 
 class Order(unittest.TestCase):
-    def test_size_then_kind_move_outs_last_equal_ones_as_they_came(self):
+    def test_move_outs_first_then_size_then_kind_equal_ones_as_they_came(self):
         blocks = [item(1, "Move-out", "S · bug"), item(2, "L feature", "L · feature"), item(3, "S polish", "S · polish"),
                   item(4, "S bug", "S · bug"), item(5, "S polish two", "S · polish"), item(6, "M bug", "M · bug")]
         blocks[0][0] = "1. **Move-out: a part.** *(S · bug)* Text."
         self.assertEqual(titles(G.groomed(blocks)[0]),
-                         ["S bug", "S polish", "S polish two", "M bug", "L feature", "Move-out: a part"])
+                         ["Move-out: a part", "S bug", "S polish", "S polish two", "M bug", "L feature"])
 
     def test_the_tests_jobs_bugs_go_after_every_other_bug_whatever_its_size(self):
         blocks = [item(1, "test_a.A.test_b fails on v1.2.3", "S · bug"), item(2, "S bug", "S · bug"),

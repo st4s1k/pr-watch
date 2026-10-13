@@ -4,6 +4,8 @@ The audit of the foundation item (2026-10-03, read-only). The maintainer: "it wo
 everything modular and clean, and SOLID". Every move-out below has **no visible change**: every test green before and
 after, the gallery shows the new component's states, and `python3 tests/test_architecture.py --lower` brings the
 baseline down in the same commit (the moved file's lines, and the gh / clock / colour counts it takes along).
+The builder runs every test module that covers the moved code before and after the move, big ones too (the
+maintainer, 2026-10-13; runner/prompt.md step 3).
 
 Rules for each (DECISIONS.md, "How we build"):
 - A component: `dashboard/ui/<part>/<part>.js` + `<part>.css`, listed in `dashboard/pages.py` (UI_JS, UI_CSS), its

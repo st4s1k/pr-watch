@@ -5,8 +5,8 @@ the one place that says what that order is: the runner sorts with it, queue-add.
 The order: an item Pinned first (its "Pinned: first …" line) at the top, in the order they came; one Pinned (right)
 after "<title>" right after the item of that title (where it is, when that item is not in the list); another Pinned
 item, and one with no *(size · kind)* tag, where it is; the rest by the queue rule (DECISIONS): size ascending (S, M, L,
-XL), then kind (bug, behaviour, feature, docs, polish), move-outs after every visible item (the maintainer,
-2026-10-06: "yes reorder the queue, move-outs last"), the tests job's "<test> fails on vX.Y.Z." bugs after every other
+XL), then kind (bug, behaviour, feature, docs, polish), move-outs before every visible item (the maintainer,
+2026-10-13: "finish with the plugin architecture, the moveouts, and then features"; move-outs last from 2026-10-06), the tests job's "<test> fails on vX.Y.Z." bugs after every other
 bug (the maintainer, 2026-10-09: "move test bugs to the bottom plz"); equal ones keep the order they came in, so a new
 item goes after the ones of its own size and kind.
 
@@ -50,13 +50,13 @@ INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(pat
 
 
 def rank(text):
-    """(move-out, a failed test, size, kind) of an item's text (its number or not), smaller first; None when it has no
+    """(not a move-out, a failed test, size, kind) of an item's text (its number or not), smaller first; None when it has no
     tag, or a kind the rule does not know."""
     m = queuefile.TAG.search(text)
     if not m or m.group(2) not in KINDS:
         return None
     head = re.sub(r"^\d+\. ", "", text.lstrip())
-    return (head.startswith("**Move-out:"), bool(FAILED_TEST.match(head)), SIZES.index(m.group(1)),
+    return (not head.startswith("**Move-out:"), bool(FAILED_TEST.match(head)), SIZES.index(m.group(1)),
             KINDS.index(m.group(2)))
 
 

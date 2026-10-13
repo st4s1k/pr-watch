@@ -18,6 +18,7 @@ from test_sessionprotocol import answerclock, devtell, myprs, sessionlist, threa
 import needsyou  # noqa: E402
 import promptwait  # noqa: E402
 import takeover  # noqa: E402
+import ticketstart  # noqa: E402
 
 T0, MIN = protocol_tests.T0, protocol_tests.MIN
 CALL = "API-12 waits for your approval in its window"
@@ -48,6 +49,16 @@ class PromptHolds(protocol_tests.Setup):
         self.assertEqual([one["waiting"] for one in sessionlist.sessions()], [""], "busy: it waits on nothing")
         self.listed(waits_for=None)
         self.assertEqual([one["waiting"] for one in sessionlist.sessions()], ["a prompt"], "waits, what for not said")
+
+    def test_pr_watchs_session_on_a_ticket_waits_on_its_prompt_too(self):
+        """Its auto mode falls back to a prompt after 3 blocks in a row or 20 in all (bin/devhands.py's
+        ticket_rules()): My tickets asks its start's session (ticketstart.ACTS.prompted(), bin/tickets/own.py)."""
+        self.listed()
+        self.assertTrue(ticketstart.ACTS.prompted({"session": "id-API-12"}))
+        self.assertFalse(ticketstart.ACTS.prompted({"session": "id-other"}), "another session's prompt")
+        self.assertFalse(ticketstart.ACTS.prompted({}), "no session yet")
+        self.listed(status="busy")
+        self.assertFalse(ticketstart.ACTS.prompted({"session": "id-API-12"}), "approved: it goes on")
 
     def test_while_its_prompt_holds_it_no_nudge_no_red_and_one_call_notified_once(self):
         self.told(["f1", "f2"])

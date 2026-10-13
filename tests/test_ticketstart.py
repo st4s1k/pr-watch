@@ -90,6 +90,9 @@ class Run(unittest.TestCase):
             "command": "git push -u origin HEAD:feature/ABC-11-void"}}, limits), "", "its own branch, the key in it")
         self.assertTrue(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
             "command": "git push origin HEAD:main"}}, limits), "main is never its")
+        self.assertTrue(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
+            "command": "curl -s -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-11/comment -d @c.json"}},
+            limits), "no Jira write, in auto mode too")
         self.assertTrue(os.path.isdir(folder))
         kept = self.kept()
         self.assertEqual((kept["state"], kept["session"], kept["tmux"], kept["where"], kept["kind"], kept["model"],

@@ -42,3 +42,8 @@ after a pick, a planning step); "Starting" no longer ends on the last story's bo
 - A linked ticket's PRs (0.36.0), known limits, left until a real case (the maintainer, 2026-10-13: "skip it"): the
   search asks gh's default host only, so a repo on another GitHub address shows no PRs; a deploy is only a workflow
   whose name says deploy; the search is not limited to an org.
+- The move into the pr-watch repo (agreed with pr-watch-dev, 2026-10-13): this repo, with its history, goes to
+  pr-watch/plugins/ticketboard/ with the tools move; pr-watch-dev says when it is done, and work goes on there after.
+  Its cutover script re-points Claude Code's `skills/ticketboard` link; PR Watch's own marketplace lists the plugin
+  (`./plugins/ticketboard/ticketboard`), nothing is installed from a marketplace on this Mac. After the move: delete
+  `.claude-plugin/marketplace.json` (ticket-tools). The config stays read through jira-ticket's `config.sh`.

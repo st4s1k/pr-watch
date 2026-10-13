@@ -229,7 +229,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null }
   const folds: Folded = { sessions: !ui.sessions, notify: !ui.notify, errors: !ui.errors, devtools: !ui.tools,
     ...Object.fromEntries((ui.folded || []).map((card) => [card, true])) }
-  const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds }
+  const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, blocks: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds }
   const tree = asNode(drawWith(context, () => <Board data={d} width={cols} view={view} on={NONE} problem={problem} />))
   return { tree, moving: drawnMoving(moving, tree), list: dropdowns.list, pulsing: context.pulsing }
 }

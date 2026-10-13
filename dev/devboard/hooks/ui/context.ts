@@ -19,7 +19,8 @@ export type Drawing = {
   // Desktop app, a Client in VS Code) draws an empty fragment there
   el: Elements['terminal']
   terminal: boolean                   // Rasters draw only in the terminal; elsewhere bars are text
-  pictures?: boolean                  // the terminal draws block bars and pictures (terminal.ts: Ghostty)
+  pictures?: boolean                  // the terminal draws pictures (terminal.ts: Ghostty)
+  blocks?: boolean                    // and block bars (Ghostty, also where Claude Code draws no pictures)
   palette: Palette
   frame: number                       // the motion frame the Rasters are painted at (0 with reduced motion)
   moves: boolean                      // motion is drawn: the terminal, without /config's reduced motion

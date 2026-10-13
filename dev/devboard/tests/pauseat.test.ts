@@ -5,12 +5,13 @@
 // a row of its own right before that item (2026-10-14: "insert the preview as a new row in the queue, visually, so
 // that it doesn't overlap with a real queue item"), none on the item a pause stands before already ("maybe don't show
 // the preview for the line that already has been placed"); a click places it (run-queue.sh pause-at), the line stands
-// before that item as a Pause's, its words amber, dim after its name ("faded but yellow"); no ×: under the pointer its
-// ‖ turns into ✕ and its words into "Remove pause" ("just change the shape of the pause icon inside the button to X and
-// text Remove pause"), and a click there takes it away.
+// before that item as a Pause's, its words amber, a faded amber after its name ("faded but yellow"; "not dim yellow":
+// dim drew them grey); no ×: under the pointer its ‖ turns into ✕ and its words into "Remove pause" ("just change the
+// shape of the pause icon inside the button to X and text Remove pause"), and a click there takes it away.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Node } from '../hooks/layout.ts'
+import { hex, PALETTES } from '../hooks/palette.ts'
 import { RUNNING } from './fixtures.ts'
 import { board, drawn, findAll, has, must, opened, said, stubs, TOOLS, type Ui } from './kit.tsx'
 
@@ -101,5 +102,5 @@ test("a read that holds a pause here draws its line right before that item, as a
   expect((layer?.props?.props as { rows: unknown[] }).rows[1]).toEqual({ pause: true })
   expect(findAll(b, 'Client').find((n) => n.props?.key === 'hit-bugs')?.props?.props).not.toMatchObject({ rows: [{ pause: true }] })
   const after = findAll(must(b, 'queue'), 'Text').find((n) => said(n) === ' · the runner stops before this item')
-  expect(after?.props).toMatchObject({ color: 'warning', dimColor: true })      // its words amber, dim after its name
+  expect([after?.props?.color, after?.props?.dimColor]).toEqual([hex(PALETTES.dark.warningLo), undefined])   // faded amber, not grey
 })

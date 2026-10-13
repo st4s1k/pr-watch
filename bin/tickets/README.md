@@ -52,6 +52,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
 | `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
+| `move_repo(host, state_dir, acts, key, repo)` | your user named another watched repo for the ticket: its session's start turns `starting` in that repo, why "you named <repo>", the old session's in `from`; its plan, step and question go, its notes stay; then `acts.launch` (`repomove.py`; `pr-watch-ctl.sh repo`, `bin/ticketctl.py`). `ValueError` with why for a repo not watched, the same repo, an open draft PR or no session; `Claimed` for a ticket you claimed |
 | `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
 | `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
 | `extra(state_dir, repo, folder, skill)` | at a start in `repo`: your instructions for it, every repo's then the repo's own, written to `<folder>/instructions.md` (a file and a text read fresh, a skill as checks only: `skill`'s steps hold over it); the sentence the first prompt adds, `""` with none. Raises `Gone` for a file, skill or text that is gone: no start (`extraprompt.py`) |
@@ -95,7 +96,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question. Your
   answer on the card takes the question's place, `asked` (the question), `answer`, `answeredAt` and, while Claude
   Code holds it for your approval, `answerHeld`, until the next step or question. A ticket that left you before the
-  push adds `stopped` (why) and `stoppedAt`, until a next step.
+  push adds `stopped` (why) and `stoppedAt`, until a next step. A move to the repo your user named
+  (`repomove.py`) drops the step, question, answer and stop, and `plan.md`.
   `plan.md`, the session's plan, read by `plan.py`: the lines `Repo:`, `Why this repo:`, `Also needs:`, `Tests not
   run here:`, then one `- [planned|test written|done] <criterion>` with `  Test: <its test>` right under it.
   `notes.md` is the session's alone. A key that is no Jira key names no folder. A ticket you claimed keeps neither a
@@ -111,6 +113,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   this one holds the story; `after`: the subtask this one came after. `auto`: `plan` when the flow's Plan started it,
   not your Start (your Start on a failed one keeps it, so Plan still waits); `byPlan`: the waiting ones Plan put
   there, which get `auto` when they start. `ready`: when the flow's Ready marked its draft PR ready for review.
+  `from`: while a start moves the session to the repo your user named, the old session's `{repo, tmux, where,
+  session}`, which that start ends.
 - `<state_dir>/tickets/branches.json`: the branches on origin that name your tickets' keys, written whole: `{read:
   the Jira read's "at" they answer, keys: {KEY: [{repo, branch}]}}`. Read at the first check after each Jira read
   that worked, from every watched repo, 100 names a call, at most 20 calls a repo. A repo that fails keeps the
@@ -193,6 +197,13 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   Implementing`, the skill `pr-implement`, the model of Settings' "Implementing a ticket", and the guard: its worktree
   and the ticket's folder, a branch with the key, no merge, no Jira write. It runs in Claude Code's auto mode, with
   its skills and PR Watch's command allowed (`bin/devhands.py`'s `ticket_rules()`).
+- **The repo your user named** (`repomove.py`): the session asks when the ticket points to another repo. Once your
+  user names a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops. PR Watch ends that session and
+  removes its worktree when it holds no commit or change of its own. It starts a new one in `<repo>-<STORY>`, its
+  first prompt a Resume that says why it moved and to read `notes.md` first. The ticket's folder stays; its plan
+  and question go. A repo not watched, the same repo, or a ticket whose draft PR is open is refused, with why. The
+  old session ends only just before the new one launches; a start that fails keeps it, and Start then starts it
+  there again (`start.moving()`). Stop, or a start that never finishes, ends the old session too (`end_moved()`).
 - **Build it** shows on a plan that is ready (`planned`). It tells the session first; when that went, it moves the
   ticket to In Progress, only from To Do (`move.py`: the transition to In Progress by name, else the first into "in
   progress"). A message that did not reach the session moves nothing and the row says why. One Claude Code holds

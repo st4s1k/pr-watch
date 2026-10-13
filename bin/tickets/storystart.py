@@ -19,11 +19,12 @@ AGAIN = {"ended": "Resume", "failed": "Start"}         # the story's session on 
 
 def again(held: dict, left: list) -> str:
     """The subtask whose session of the story's ended while it is still open, or could not start while it is still To
-    Do; "" for none."""
+    Do or while it moved to the repo your user named (single.moving()); "" for none."""
     row = next((one for one in left if one["key"] == held.get("key")), None)
     if not row or held.get("state") not in AGAIN:
         return ""
-    return row["key"] if held["state"] == "ended" or row.get("category") == search.TODO else ""
+    resumes = held["state"] == "ended" or single.moving(held)
+    return row["key"] if resumes or row.get("category") == search.TODO else ""
 
 
 def todo(held: dict, left: list, worked: set) -> list:

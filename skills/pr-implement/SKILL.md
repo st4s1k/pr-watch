@@ -58,8 +58,10 @@ it: the desktop app's folder has a space).
 3. **The repo.** Check the repo PR Watch picked against the ticket's component, its text and the parent's other
    PRs. Look for those in each repo PR Watch watches: `"$PRW/bin/prwatch.py" repos` prints a line per repo (name,
    host, owner/repo); search each with `gh pr list -R <host>/<owner/repo> --search "<parent key>" --state all`. The
-   ticket points to another repo, or you are not sure: ask, and name the repo and why. A change needed in a second
-   repo goes in the plan's `Also needs:` line. Never open a PR there: it is your user's.
+   ticket points to another repo, or you are not sure: write what you found in `$WORK/notes.md`, then ask, and name
+   the repo and why. When your user names a repo PR Watch watches, run `$CTL repo $KEY <repo>`, then stop. PR Watch
+   ends this session and starts a new one in that repo, with your notes. A change needed in a second repo goes in the
+   plan's `Also needs:` line. Never open a PR there: it is your user's.
 4. **Survey the repo, at origin/main.** Similar code and its tests, the repo's style, its own rules (its CLAUDE.md,
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
@@ -132,6 +134,7 @@ Nothing else is written anywhere.
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py" <jar> [<entry>]` |
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr` |
 | A question for your user | their answer, as PR Watch's message | one question, then stop | `$CTL ask $KEY "<question>"` |
+| The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |
 | The draft PR | — | its title and description | `gh pr create --draft`, `gh pr edit <n> --body-file <file>` |

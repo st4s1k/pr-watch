@@ -8,7 +8,7 @@ addresses, wired by the dashboard with what is on each ticket from its side (`on
 hooks it): a story's next subtask (subtasks.py), then My tickets' flow, Plan, Build and Ready by themselves (flow.py:
 the switches; `facts`: flow.Facts); step(), ask() and work() are what PR Watch's own session on a ticket reports in
 its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left
-you (left.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket
+you (left.py); move_repo() moves it to the repo your user named (repomove.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket
 (who.py). Your instructions, Settings › Tickets' list of your own rules and skills (instructions.py), have their own
 addresses; extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in
 my session, a row's menu item, opens your own session on the ticket with the skill picked there (mysession.py).
@@ -24,7 +24,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
                      failures, family, fields, flow, instructions, keys, left, mysession, own, pick, plan, read,
-                     start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
+                     repomove, start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -214,6 +214,13 @@ def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
     """That session asks you `question` and waits; ValueError for a key that is none or a question that is no line,
     Claimed for a ticket you claimed."""
     return ticketwork.ask(state_dir, key, question, at)
+
+
+def move_repo(host: Host, state_dir: str, acts: Acts, key: str, repo: str) -> str:
+    """PR Watch's session on ticket `key` moves to the watched repo `repo` your user named: it ends, and a new one
+    starts there with the ticket's notes (repomove.py). Its words; ValueError with why when refused, Claimed for a
+    ticket you claimed."""
+    return repomove.move(host, state_dir, acts, key, repo)
 
 
 def claim(state_dir: str, key: str, by: str, at: datetime) -> tuple:

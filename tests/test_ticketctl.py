@@ -1,6 +1,7 @@
 """pr-watch-ctl.sh step and ask (bin/ticketctl.py): PR Watch's own session on a ticket says the step it starts and asks
 you one question, kept in the ticket's folder for its row and card (bin/tickets/work.py); on a ticket you claimed,
-both say stop (exit 3), and so does `step pr` on a ticket no longer yours. claim-ticket and unclaim-ticket (bin/ticketclaim.py): you are on the ticket, with who ran
+both say stop (exit 3), and so does `step pr` on a ticket no longer yours. `repo` moves that session to the watched
+repo your user named, and refuses one not watched. claim-ticket and unclaim-ticket (bin/ticketclaim.py): you are on the ticket, with who ran
 it. And the skill that session follows, skills/pr-implement: shipped neutral, it names each command it reports with,
 as the ctl takes them, and stops on a claim. A sandbox HOME; nothing reaches launchctl, gh or Jira."""
 import atexit
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -25,7 +27,7 @@ os.environ["PR_WATCH_CONFIG"] = os.path.join(HOME, "config.json")
 import skillfiles  # noqa: E402
 import ticketclaim  # noqa: E402
 import ticketctl  # noqa: E402
-from tickets import api as tickets  # noqa: E402
+from tickets import api as tickets, starts  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 SKILL = os.path.join(REPO, "skills", "pr-implement", "SKILL.md")
@@ -59,10 +61,11 @@ class Commands(unittest.TestCase):
     def test_a_wrong_word_exits_2_with_why_and_keeps_nothing(self):
         for words, why in ((("step", "abc-7", "plan"), "no Jira key"), (("step", "ABC-7", "review"), "no step"),
                            (("ask", "ABC-7", ""), "one line"), (("step", "ABC-7"), "usage"),
-                           (("ask", "ABC-7", "a", "b"), "usage")):
+                           (("ask", "ABC-7", "a", "b"), "usage"), (("repo", "ABC-7"), "usage"),
+                           (("repo", "abc-7", "web"), "no Jira key")):
             code, said = ticketctl.run(self.state, list(words), T0)
             self.assertEqual(code, 2, words)
-            self.assertIn("pr-watch-ctl.sh step" if why == "usage" else why, said, words)
+            self.assertIn("pr-watch-ctl.sh repo <KEY> <repo>" if why == "usage" else why, said, words)
         self.assertFalse(os.path.exists(os.path.join(self.state, "tickets")), "nothing kept")
 
     def test_step_pr_on_a_ticket_no_longer_yours_says_stop_and_keeps_no_step(self):
@@ -76,10 +79,31 @@ class Commands(unittest.TestCase):
         self.assertEqual((kept["step"], kept["stopped"]), ("test", "no longer among your open tickets"))
         self.assertEqual(ticketctl.run(self.state, ["step", "ABC-8", "pr"], T0), (0, "ABC-8: step pr"), "still yours")
 
+    def test_repo_moves_its_session_to_a_watched_repo_and_refuses_one_not_watched(self):
+        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
+            json.dump({"me": "octo", "state_dir": self.state, "repos": [{"repo": "acme/api"}, {"repo": "acme/web"}]},
+                      out)
+        tickets.step(self.state, "ABC-7", "plan", T0)
+        with open(starts.path(self.state), "w") as out:
+            json.dump({"ABC-7": {"key": "ABC-7", "repo": "api", "state": "started", "tmux": "pr-watch+dev-api-ABC-7",
+                                 "where": "/w", "session": "s1"}}, out)
+        done = self.ctl("repo", "ABC-7", "trading")
+        self.assertEqual((done.returncode, done.stdout), (2, "trading is not watched by PR Watch: api, web\n"),
+                         "pr-watch-ctl.sh hands repo to the ticket commands")
+        launched = []
+        acts = mock.Mock(launch=lambda config, story: launched.append(story))
+        self.assertEqual(ticketctl.run(self.state, ["repo", "ABC-7", "trading"], T0, acts),
+                         (2, "trading is not watched by PR Watch: api, web"))
+        self.assertEqual(ticketctl.run(self.state, ["repo", "ABC-7", "web"], T0, acts),
+                         (0, "ABC-7: PR Watch moves its session to web. This session ends now and a new one starts "
+                             "there: run nothing more."))
+        self.assertEqual((launched, starts.kept(self.state)["ABC-7"]["repo"]), (["ABC-7"], "web"))
+
     def test_its_usage_names_both(self):
         done = self.ctl("nothing-such")
         self.assertEqual(done.returncode, 2)
         self.assertIn("step <KEY> read|plan|planned|build|test|pr | ask <KEY>", done.stdout)
+        self.assertIn("repo <KEY> <repo>", done.stdout)
         self.assertIn("claim-ticket <KEY> | unclaim-ticket <KEY>", done.stdout)
 
     def test_claim_ticket_through_pr_watch_ctl_then_its_session_is_told_to_stop(self):
@@ -133,6 +157,7 @@ class Skill(unittest.TestCase):
         for step in tickets.STEPS:
             self.assertIn(f"$CTL step $KEY {step}`", self.text, step)
         self.assertIn('$CTL ask $KEY "<one question>"', self.text)
+        self.assertIn("`$CTL repo $KEY <repo>`, then stop", self.text, "the repo your user names")
         for part in ('"$PRW/bin/refs.py" sync', '"$PRW/bin/prwatch.py" repos', "$WORK/plan.md", "$WORK/notes.md",
                      "gh pr create --draft", "git push -u origin HEAD:<your branch>", "the jira-ticket skill",
                      "the writing-std skill", "the pr-fix skill", "$CTL report", "jira-fetch.sh", "jira-render.py"):

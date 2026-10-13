@@ -90,9 +90,11 @@ def watched(config, repo_name):
 
 def spawn(script, state_dir, *args):
     """`script run <args> <state_dir>` in a process of its own that outlives the turn or the press (a fetch and a
-    worktree take seconds to minutes), for the state folder its start was claimed in (same_state())."""
+    worktree take seconds to minutes), for the state folder its start was claimed in (same_state()). Its environment
+    has no session's marks: a session's own command may spawn it (sessionenv.outside())."""
     subprocess.Popen([sys.executable, "-B", script, "run", *args, state_dir], cwd=HERE, stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                     env=sessionenv.outside(os.environ))
 
 
 def same_state(config, given):
@@ -204,6 +206,16 @@ class Hands:
                 raise Refused(f"its worktree was not made: {prwatch.one_line(made.stderr or made.stdout, 160)}")
         background.trust(config, where)
         return where
+
+    def leave(self, where):
+        """The worktree at `where` goes when it holds no work of its own: no commit origin's main lacks, and no change
+        (git keeps a worktree with one). True when it went; one with work stays, as it is."""
+        if not os.path.exists(os.path.join(where, ".git")):
+            return False
+        ahead = git(where, "rev-list", "--count", "origin/HEAD..HEAD")
+        if ahead.returncode != 0 or ahead.stdout.strip() != "0":
+            return False
+        return git(where, "worktree", "remove", where).returncode == 0
 
     def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None):
         """Claude Code in its window, `text` its first prompt, with the guard on top, its `limits` (guard.limits());

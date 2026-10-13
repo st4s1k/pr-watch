@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### When you name another repo, PR Watch's session on a ticket moves there
+- **Fixed** A ticket's session that asked which repo can now move. Name a repo PR Watch watches in your answer, and
+  the session moves there.
+- **Changed** PR Watch ends the old session and starts a new one in that repo, at origin's main. The new session
+  reads the old one's notes first. Its plan and question go, as they were for the old repo.
+- **Changed** The card's repo then says "you named web", for a repo named `web`. The old worktree goes when it has
+  no work of its own.
+- **Added** `pr-watch-ctl.sh repo <KEY> <repo>`, the command the session runs once you named the repo. A repo PR
+  Watch does not watch, the same repo, or a ticket with an open draft PR is refused, with why.
+- **Changed** The `pr-implement` skill: when you name a repo, the session writes its notes, runs `repo` and stops.
+
 ## v1.171.2 · 2026-10-14
 
 ### Main's own CI moves into the main-red feature

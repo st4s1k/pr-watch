@@ -2373,6 +2373,16 @@ shipped is in `CHANGELOG.md`.
   for the messages it publishes", with no PR of its parent yet, started in the first repo; its session found the test
   only in trading and stopped to ask. So the title's tag, the component and a file the title names come before the
   first repo (`bin/tickets/pick.py`, `clonefiles.py`).
+- **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
+  repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
+  PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new
+  session in `<repo>-<STORY>` at origin's main, its first prompt a Resume that says why it moved and to read
+  `$WORK/notes.md` first. The ticket's folder stays; its plan, question and answer go, and so does a Build it said
+  for that plan. The start's repo and why change ("you named web"). A repo not watched, the same repo, or a ticket
+  whose draft PR is open is refused, with why. A start of the move that fails keeps the old session running, and
+  Start takes it up there again.
+  Why: the maintainer, 2026-10-13: a ticket's session found the wrong repo and asked, and the answer "restart it on
+  trading" led nowhere. The session cannot leave its worktree, Resume keeps the repo, and Start picks the same one.
 - **A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.** A
   click on the row opens the card under it; other rows still open Jira. The card says first what happens and whose
   move it is. Then come Question, Steps, Repo and Acceptance, read from the session's folder and its `plan.md`

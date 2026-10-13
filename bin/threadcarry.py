@@ -139,16 +139,17 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     pick: thread.ASKED); the messages wait for the next run behind the first three. Besides the stop's own line, none
     of it goes to a session you stopped telling or that said the PR is not its (tellable()): the findings owed
     meanwhile are dropped. A finding gone to you is never told as work to do (bin/settle/). A session not told about
-    the PR before reads why it is its own and where to fix it (introduce()). sessions: ticket_sessions()'s, the
-    ticket's own first. Writes and sends nothing."""
+    the PR before reads why it is its own and where to fix it (introduce()); PR Watch's own fixer, only the words it
+    may run (devcheckouts.fixer()). sessions: ticket_sessions()'s, the ticket's own first. Writes and sends nothing."""
     (auto, push), told = switches(config, repo_name, number), (tell.get("told") or {}).get("session")
     review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
     target = tellable(tell, sessions)
+    fixer = devcheckouts.fixer(config, repo_name, number, target)
     if tell.get("findings") and target:
         ids, intro = list(tell["findings"]), introduce(config, repo_name, number, review, target, tell)
-        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, ids, push, intro), \
-            "findings", ids, False
+        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, ids, push, intro,
+                                                     fixer), "findings", ids, False
     if tell.get("owed") == "stop":
         gone = next((one for one in sessions if one["session"] == tell.get("stopped") and one["messaging"]), None)
         return (gone, "stopped telling", devtell.stopped(repo_name, number, branch), "owed", [], False) if gone \
@@ -158,8 +159,8 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     ids = [str(item.get("id")) for item in findingwords.open_findings(review)]
     if auto and told != target["session"] and ids:
         intro = introduce(config, repo_name, number, review, target, tell)
-        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, push=push, intro=intro), \
-            None, ids, False
+        return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, push=push, intro=intro,
+                                                     fixer=fixer), None, ids, False
     items = [one for one in to_you if auto or one.get("kind") in thread.ASKED]
     if not items:
         return None
@@ -167,7 +168,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
                   for one in item.get("ids") or []})
     return (target, prwatch.one_line(" · ".join(one["text"] for one in items), 120),
             devtell.carried(repo_name, number, branch, items, auto, push,
-                            introduce(config, repo_name, number, review, target, tell)), None, ids, True)
+                            introduce(config, repo_name, number, review, target, tell), fixer), None, ids, True)
 
 
 def introduce(config, repo_name, number, review, target, tell):
@@ -183,10 +184,11 @@ def switches(config, repo_name, number):
 
 
 def carried_text(config, repo_name, number):
-    """text(messages): the threads' messages for your side as one message (devtell.carried()), in the words of the
-    PR's switches."""
+    """text(messages, row): the threads' messages for your side as one message to the session `row`
+    (devtell.carried()), in the words of the PR's switches and of the session (devcheckouts.fixer())."""
     (auto, push), branch = switches(config, repo_name, number), selfreview.read(config, repo_name, number).get("branch")
-    return lambda messages: devtell.carried(repo_name, number, branch or "", messages, auto, push)
+    return lambda messages, row: devtell.carried(repo_name, number, branch or "", messages, auto, push,
+                                                 fixer=devcheckouts.fixer(config, repo_name, number, row))
 
 
 def reachable(sessions):

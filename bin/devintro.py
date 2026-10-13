@@ -36,9 +36,9 @@ def lines(config, repo_name, number, review, target):
     review is `review`, one per line, or "" for PR Watch's own session."""
     ticket = ticketsession.of_pr(config, repo_name, number, review)
     kept = ticketsession.record(config, ticket)
-    claimed = kept.get("claimed") if kept.get("session") == target.get("session") else None
-    if claimed == ticketsession.STARTED or devcheckouts.own(config, target):
+    if devcheckouts.is_fixer(config, kept, target):
         return ""
+    claimed = kept.get("claimed") if kept.get("session") == target.get("session") else None
     how = HOW.get(claimed, HOW[None])
     said = [why(config, repo_name, number, ticket, how), where(repo_name, (review or {}).get("branch"), target)]
     return "\n".join(line for line in said if line)

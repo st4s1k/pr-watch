@@ -1,7 +1,7 @@
 """What an update needs of the rest of PR Watch that the host does not give (ARCHITECTURE.md: a feature gets what it
 needs of the top as an argument). The app's is bin/updatetop.py, a module with these functions; a test gives its own
 (tests/fixtures.py here). Each part goes once its owner moves out: the jobs to the reviews, the hours and the next look
-to the settings and the watcher."""
+to the settings and the watcher. The page's look (whatsNewSeen) stays the host's."""
 from __future__ import annotations
 
 from typing import Any, Callable, List, Optional, Protocol
@@ -58,4 +58,8 @@ class Top(Protocol):
     def notify(self, config: dict, text: str, group: Optional[str] = None, subtitle: Optional[str] = None) -> Any:
         """One notification, sent as it is: the automatic update's goes also with Notifications off (after hours it
         sends none: after_hours)."""
+        ...
+
+    def whats_new_seen(self, state_dir: str) -> Optional[str]:
+        """The release What's new last showed, as the page kept it (ui.json's whatsNewSeen), else None."""
         ...

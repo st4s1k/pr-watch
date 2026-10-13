@@ -184,13 +184,15 @@ class ReleaseNotes(unittest.TestCase):
 
 
 class WhatsNewSince(Copies):
-    """What's new (dashboard/whatsnew.py): every release since the one last shown, one release, and Earlier releases;
-    the release last shown is kept in ui.json, else the one the last update came from."""
+    """What's new (bin/updates/whatsnew.py) in a real checkout: every release since the one last shown, one release,
+    and Earlier releases, at its address on the app's host; the release last shown is kept in ui.json (the app's top),
+    else the one the last update came from. The same on given sections: bin/updates/tests/test_whatsnew.py."""
 
     def ask(self, **query):
-        code = ("import json, sys; sys.path.insert(0, 'dashboard'); import whatsnew;"
-                " print(json.dumps(whatsnew.answer(json.loads(sys.argv[1]))))")
-        out = self.box.run(["/usr/bin/python3", "-c", code, json.dumps(query)], cwd=self.installed)
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch; asked = json.loads(sys.argv[1]);"
+                " print(json.dumps(prwatch.HOST.routes()['GET', '/api/whatsnew']("
+                "{key: [value] for key, value in asked.items()}, sys.argv[2])[1]))")
+        out = self.box.run(["/usr/bin/python3", "-c", code, json.dumps(query), self.box.state], cwd=self.installed)
         self.assertEqual(out.returncode, 0, out.stderr)
         answer = json.loads(out.stdout)
         return [entry["title"] for entry in answer["entries"]], answer["more"]
@@ -230,8 +232,8 @@ class WhatsNewSince(Copies):
         self.assertEqual(self.ask(), ([], False), "no question: nothing")
 
     def test_the_release_last_shown_is_kept_in_ui_json_else_the_last_update_came_from_it(self):
-        code = ("import json, sys; sys.path.insert(0, 'dashboard'); import whatsnew;"
-                " print(json.dumps(whatsnew.last_seen(sys.argv[1])))")
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import updatetop; from updates import api;"
+                " print(json.dumps(api.last_seen(updatetop, sys.argv[1])))")
 
         def last_seen():
             out = self.box.run(["/usr/bin/python3", "-c", code, self.box.state], cwd=self.installed)

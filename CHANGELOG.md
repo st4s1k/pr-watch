@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### What's new moved into the updates feature
+- **Changed** Nothing changes for you. What's new's release notes and the release it last showed now live in the
+  updates feature, in `bin/updates/whatsnew.py`.
+- **Changed** `GET /api/whatsnew` is now the updates feature's own address on the host. `dashboard/whatsnew.py` is
+  gone, and `dashboard/server.py` lost its branch.
+- **Changed** The release last shown, kept in `ui.json`, reaches the feature through its `Top`, as `whats_new_seen`.
+  Its tests run on the test kit in seconds.
+
 ## v1.170.4 · 2026-10-13
 
 ### A PR GitHub blocks says why on its card, also when its checks look green

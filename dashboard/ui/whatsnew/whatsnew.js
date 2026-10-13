@@ -1,5 +1,5 @@
 // ---------- What's new: release notes, and Earlier releases a page at a time ----------
-// GET /api/whatsnew (dashboard/whatsnew.py): {entries, more}, CHANGELOG.md's sections newest first: a release (its
+// GET /api/whatsnew (bin/updates/): {entries, more}, CHANGELOG.md's sections newest first: a release (its
 // changes as parts), "Unreleased", or a dated section from before releases. The update dialog shows entries too.
 // betas: the versions that are pre-releases (the status's update.betas), each named "v1.79.0 beta" (named()).
 const whatsNew = (() => {

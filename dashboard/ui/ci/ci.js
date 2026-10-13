@@ -1,6 +1,7 @@
 // ---------- CI on My PRs: a card's failing checks (bin/minechecks.py; others' cards: the page's check pills) ----------
 // The card's Checks part says it in one line (summary()): "✕ 1 failed · 9 of 10 passed", red when GitHub requires
-// it, amber when not; every one green: "✓ all 9 passed", green; a required one that runs: ui/cirunning/. Each
+// it, amber when not; every one green: "✓ all 9 passed", green; a required one that runs: ui/cirunning/. While GitHub
+// blocks the merge, it counts only what ran and names what never ran: "✓ 3 passed · test, Code Quality never ran". Each
 // failing check is a row of the Open part (ui/mineopen/), opened to one(): "test failed · required · 19:42", the
 // name opening the check's Details on GitHub.
 // The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a
@@ -28,11 +29,15 @@ const ciUi = (() => {
   function word(pr, c, when) {                          // your session's word on it, as a finding's thread
     return threadUi.thread(pr.thread, ownerUi.checkId(c), when, keyOf(pr));
   }
-  function summary(pr) {                                // the Checks part's line: "✓ all 10 passed", "✕ 1 failed · 9 of 10 passed"; else ""
+  const never = pr => (pr.missingChecks || []).length   // while GitHub blocks it: the checks it never ran (bin/myprs/missingchecks.py)
+    ? `<span class="cirest"> · ${esc(pr.missingChecks.join(", "))} never ran</span>` : "";
+  function summary(pr) {                                // the Checks part's line: "✓ all 10 passed", "✕ 1 failed · 9 of 10 passed",
     const ci = pr.ci || {}, n = ci.passed || 0, bad = failing(pr).length, all = n + bad + (ci.running || 0);   // those that run count too
     if (bad) return `<div class="cisum"><span class="cibad ${ci.state === "red" ? "red" : "amber"}">✕ ${bad} failed</span>${
-      n ? `<span class="cirest"> · ${n} of ${all} passed</span>` : ""}</div>`;
-    return ci.state === "green" && n ? `<div class="cipass">✓ ${n === 1 ? "1 passed" : `all ${n} passed`}</div>` : "";
+      n ? `<span class="cirest"> · ${n} of ${all} passed</span>` : ""}${never(pr)}</div>`;   // "… · test never ran"; else ""
+    if (ci.state !== "green" || !n) return "";
+    return never(pr) ? `<div class="cisum"><span class="cipass">✓ ${n} passed</span>${never(pr)}</div>`   // no "all": some never ran
+      : `<div class="cipass">✓ ${n === 1 ? "1 passed" : `all ${n} passed`}</div>`;
   }
   function found(pr, c, when, icon) {                   // the pass's reading of this check, under its line
     const f = c.found;

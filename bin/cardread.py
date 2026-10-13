@@ -31,7 +31,7 @@ from reviews import api as passes  # noqa: E402  (the review passes: the six ste
 
 FILE = "dashboard-cards.json"
 LIST_FIELDS = ("number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName,"
-               "headRefName,statusCheckRollup,isCrossRepository,updatedAt")
+               "headRefName,statusCheckRollup,isCrossRepository,updatedAt,mergeStateStatus")
 CHECKS = "query($owner: String!, $name: String!) {\n  repository(owner: $owner, name: $name) {\n%s  }\n}"
 PR_CHECKS = """    pr{n}: pullRequest(number: {n}) {{ commits(last: 1) {{ totalCount nodes {{ commit {{
       statusCheckRollup {{ contexts(first: 100) {{ nodes {{ __typename
@@ -274,7 +274,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
              "mergeable": pr.get("mergeable"), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
              "reviewDecision": pr.get("reviewDecision") or None, "fork": bool(pr.get("isCrossRepository")),
-             "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt"), "checksKey": minechecks.key(pr)}
+             "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt"), "checksKey": minechecks.key(pr),
+             "mergeState": pr.get("mergeStateStatus"), "missingChecks": myprs.missing_checks(pr, listed, prwatch.STALE_MAIN)}
             for pr in listed if pr["author"]["login"] == repo["me"]]
     asked = {pr["number"]: pool.submit(reviews_of, repo, pr["number"], 60)
              for pr in others if pr["number"] not in reviewed}

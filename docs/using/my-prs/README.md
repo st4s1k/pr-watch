@@ -73,6 +73,8 @@ row, its name after its switch; every phone keeps the row.
   - **Branch**: behind main, in red, with **Copy as prompt**; more than one commit; what a rebase did.
   - **Open 2**: every open item, one row each, grouped by who has it (below).
   - **Checks**: one line, *"✓ all 10 passed"* or *"✕ 1 failed · 9 of 10 passed"*, and the required ones that run.
+    While GitHub blocks the merge, it counts only what ran and names what never ran: *"✓ 3 passed · test, Code
+    Quality never ran"*.
   - **Merge**: what Merge waits for, while Merge is on.
   - **Review**: one line, the criteria (*"AC 4 of 6 met · 1 partly · 1 missed"*), then the fold **The review:
     summary, criteria, what it did**. Inside: the review's summary, each criterion, what the last push fixed, what
@@ -212,6 +214,9 @@ row, its name after its switch; every phone keeps the row.
   hidden comments, PR Watch's own notes and a review that says only *"LGTM"* do not show.
 - Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
   GitHub: *"resolved"* within 10 minutes, muted, not counted.
+- A note in an approving review that your session left as it is: *"not changed"* with its why, muted, not counted.
+  **Merge** does not wait on it. GitHub cannot resolve such a note, and no reply goes under it. A reply your session
+  drafted still waits with **Post**.
 - The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks
   it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"Reviewing ·
   …"*) is no change request.
@@ -598,6 +603,10 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   to check it merges"*.
 - **Held.** While its story waits for someone ([above](#waits-for-someone)), the card says *"held: waits for
   Lena"*, in amber, before anything else.
+- **Blocked by GitHub.** When GitHub blocks the merge while nothing on the card holds it, the card says why, in
+  amber, and PR Watch does not try it. An open PR into the same base ran checks this one never ran: *"GitHub blocks
+  the merge: test, Code Quality never ran on this PR"*. This happens to a PR opened into a feature branch and moved
+  to main later. Else: *"GitHub blocks the merge: a rule of the repo PR Watch cannot read"*.
 - **Refused.** A merge GitHub refuses says why on the card, in amber (*"not merged: … · tried again at the next
   check"*), and is tried again at the next check, once; then it waits for a push.
 - **Merged.** One line in Activity (*"merged #73 · squash"*) and one notification; the PR moves to **Merged**.

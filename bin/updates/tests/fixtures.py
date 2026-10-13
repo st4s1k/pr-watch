@@ -14,11 +14,12 @@ BY_HAND = {"pr": None, "kind": "review run by hand", "step": None, "stop": None,
 
 class Top:
     """The top's parts as a test gives them (top.py's Top): the jobs that run (`jobs`), shut down (`off`), after
-    hours, the next look in seconds. Each part keeps what it was asked in `asked`: (part, its arguments but the
-    config). stop_jobs stops each job with a stop (gone from `jobs`) and gives the others."""
+    hours, the next look in seconds, the release What's new last showed as the page kept it (`seen`). Each part keeps
+    what it was asked in `asked`: (part, its arguments but the config). stop_jobs stops each job with a stop (gone
+    from `jobs`) and gives the others."""
 
-    def __init__(self, jobs=(), off=None, after_hours=False, next_look=300.0):
-        self.jobs, self.shut, self.night, self.look = list(jobs), off, after_hours, next_look
+    def __init__(self, jobs=(), off=None, after_hours=False, next_look=300.0, seen=None):
+        self.jobs, self.shut, self.night, self.look, self.seen = list(jobs), off, after_hours, next_look, seen
         self.asked = []
 
     def ask(self, part, *args):
@@ -74,6 +75,10 @@ class Top:
     def notify(self, config, text, group=None, subtitle=None):
         self.ask("notify", text, subtitle)
         return "kit"
+
+    def whats_new_seen(self, state_dir):
+        self.ask("whats_new_seen", state_dir)
+        return self.seen
 
 
 def release(tag, prerelease=False, draft=False):

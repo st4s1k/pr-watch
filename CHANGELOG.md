@@ -6,7 +6,39 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.170.5 · 2026-10-13
+
+### What's new moved into the updates feature
+- **Changed** Nothing changes for you. What's new's release notes and the release it last showed now live in the
+  updates feature, in `bin/updates/whatsnew.py`.
+- **Changed** `GET /api/whatsnew` is now the updates feature's own address on the host. `dashboard/whatsnew.py` is
+  gone, and `dashboard/server.py` lost its branch.
+- **Changed** The release last shown, kept in `ui.json`, reaches the feature through its `Top`, as `whats_new_seen`.
+  Its tests run on the test kit in seconds.
+
+## v1.170.4 · 2026-10-13
+
+### A PR GitHub blocks says why on its card, also when its checks look green
+- **Fixed** When GitHub blocks the merge but nothing on your card holds it, Merge's line now says why, in amber.
+  Before, the card showed all checks green and nothing waiting, so you could not tell what held the merge.
+- **Changed** The line names the checks that another open PR into the same base ran and yours never ran: "GitHub
+  blocks the merge: test, Code Quality never ran on this PR". With nothing to compare, it says "GitHub blocks the
+  merge: a rule of the repo PR Watch cannot read".
+- **Changed** Merge no longer tries a PR that GitHub blocks, and the card's Merge step says "blocked", yours to act on.
+- **Changed** While GitHub blocks it, the Checks line counts only what ran and names what never ran: "✓ 3 passed ·
+  test, Code Quality never ran". A PR GitHub does not block shows as before.
+
+## v1.170.3 · 2026-10-13
+
+### An approving review's note that your session left unchanged no longer holds Merge
+- **Fixed** **Merge** no longer waits on a note in an approving review that your session said "not changed" of.
+  GitHub cannot resolve such a note, and no reply goes under it, so it stayed open for good.
+- **Changed** On the card, that note now shows "not changed" with your session's why. It is muted, not counted, and
+  has no owner.
+- **Changed** A reply your session drafted for it still waits with **Post**. A note in a review that asks for changes,
+  or only comments, stays open as before.
+
+## v1.170.2 · 2026-10-13
 
 ### The error commands and a page's start error move into the errors plugin
 - **Changed** Nothing changes for you, only where the code lives. `pr-watch-ctl.sh errors`, `errors-ack` and

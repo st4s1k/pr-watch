@@ -37,12 +37,13 @@ class GitHub:
     def __init__(self):
         self.rollup, self.required, self.asked, self.commits = {4: [], 5: []}, {"test"}, [], {4: 1, 5: 1}
         self.head, self.updated = "a" * 40, "2026-10-06T19:00:00Z"
+        self.state = {4: "CLEAN", 5: "CLEAN"}             # GitHub's mergeStateStatus
 
     def pr(self, number, author):
         return {"number": number, "title": "Fix", "author": {"login": author}, "url": f"https://github.com/acme/api/pull/{number}",
                 "additions": 1, "deletions": 1, "headRefOid": self.head, "isDraft": False, "mergeable": "MERGEABLE",
                 "reviewDecision": None, "baseRefName": "main", "headRefName": "fix", "isCrossRepository": False,
-                "statusCheckRollup": self.rollup[number], "updatedAt": self.updated}
+                "statusCheckRollup": self.rollup[number], "updatedAt": self.updated, "mergeStateStatus": self.state[number]}
 
     def gh(self, host, *args, timeout=None):
         if args[0] == "pr":
@@ -117,6 +118,21 @@ class MineChecks(unittest.TestCase):
         self.github.rollup[5] = [dict(STALE, state="SUCCESS"), run("test")]   # main moved: Stale main posted again
         self.read()
         self.assertEqual(self.github.asked[-1], [4], "Stale main alone moved: your checks are not read again")
+
+    def test_a_pr_github_blocks_names_the_checks_a_pr_into_its_base_ran_that_it_never_ran(self):
+        """The maintainer, 2026-10-13: "now what's holding the merge?", on a PR moved to main from a feature branch,
+        whose card said all its checks passed. GitHub's mergeStateStatus is read with the list; the checks james's PR
+        into main ran that yours never ran go with your card while GitHub blocks it, for its Merge and Checks lines."""
+        self.github.rollup = {4: [run("test", "SUCCESS"), run("Code Quality", "SUCCESS"), run("build", "SUCCESS"), STALE],
+                              5: [run("build", "SUCCESS")]}
+        self.github.state[5] = "BLOCKED"
+        card = self.read()
+        self.assertEqual((card["mergeState"], card["missingChecks"]), ("BLOCKED", ["test", "Code Quality"]))
+        self.assertEqual(card["ci"]["passed"], 1, "the Checks line counts only what ran")
+        self.github.state[5] = "CLEAN"
+        self.github.updated = "2026-10-06T19:05:00Z"
+        card = self.read()
+        self.assertEqual((card["mergeState"], card["missingChecks"]), ("CLEAN", []), "not blocked: as today")
 
     def test_a_pr_of_yours_with_two_commits_says_so_and_is_counted_again_only_at_a_new_head(self):
         """Item: "A PR of yours with more than one commit says so on its card ('2 commits: fold them into one')". The

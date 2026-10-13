@@ -63,7 +63,7 @@ const mineStrip = (() => {
     [pr => !["APPROVED", "CHANGES_REQUESTED"].includes(pr.reviewDecision), "an approval", false],
   ];
   const MERGE = {ready: ["run", "merges next"], held: ["you", "held"], refused: ["you", "refused"],   // Merge on, nothing
-    base: ["you", "another base"], merged: ["done", "merged"]};   // else waits: its line's kind (ui/mergeline/)
+    blocked: ["you", "blocked"], base: ["you", "another base"], merged: ["done", "merged"]};   // else waits: its line's kind (ui/mergeline/)
   function merge(pr, now) {                             // now: every stage before it is done
     const waits = WAITS.filter(([holds]) => holds(pr)), fact = waits.map(w => w[1]).join(", ");
     if (!now) return ["wait", fact || "approved"];

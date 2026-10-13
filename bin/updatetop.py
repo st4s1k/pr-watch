@@ -3,7 +3,9 @@ in by each caller (`updates.apply(prwatch.HOST, updatetop, config)`). Each part 
 out: the jobs that run now and what Update does to them (bin/jobfiles.py, from the review sessions), a job's end
 (bin/jobwait.py), the shut-down state, the working hours, the watcher's next look, the network's records and the
 notification (prwatch), the refused steps (bin/refusals.py) and the dashboard's restart on new code
-(bin/updaterestart.py). Each goes through its module at call time, so a test's patch reaches it."""
+(bin/updaterestart.py); the page's look (dashboard/looks.py) stays. Each goes through its module at call time, so a
+test's patch reaches it."""
+import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -11,6 +13,8 @@ import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 import refusals  # noqa: E402
 import updaterestart  # noqa: E402
+
+DASHBOARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dashboard")
 
 
 def off(config):
@@ -62,3 +66,10 @@ def after_update(state_dir, result, running):
 
 def notify(config, text, group=None, subtitle=None):
     return prwatch.notify(config, text, group=group, subtitle=subtitle)
+
+
+def whats_new_seen(state_dir):
+    if DASHBOARD not in sys.path:                      # a command of bin/ (the dashboard's own folder is on its path)
+        sys.path.append(DASHBOARD)                     # last: bin's modules keep their names
+    import looks                                       # here: only the dashboard's status asks
+    return looks.read(state_dir).get("whatsNewSeen")

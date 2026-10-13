@@ -29,7 +29,7 @@ const mineItems = (() => {
   const comment = t => ({kind: "comment", id: t.label || t.id, ref: t.label || "comment", mark: "comment", severity: "",
     title: `${t.by}: “${firstLine((t.comments[0] || {}).text)}”`, fresh: false, where: NO_LINE[t.kind] || at(t.path, t.line) || "the PR",
     call: !t.mark && !t.answered && (t.said || {}).state === "your call",
-    word: t.mark || (t.answered ? t.resolved ? "resolved" : "answered" : ""), item: t});   // open as teamUi.open() counts it
+    word: teamUi.wordOf(t), item: t});                  // open as teamUi.open() counts it
   const check = c => ({kind: "check", id: ownerUi.checkId(c), ref: "check", mark: c.required ? "check" : "check-soft",
     severity: "", title: `${c.name} failed${(c.found || {}).failingTest ? `: ${c.found.failingTest}` : ""}`, fresh: false, where: c.required ? "required" : "not required", call: false, word: "", item: c});
   function conflict(pr) {                               // in conflict with its base: one item, yours

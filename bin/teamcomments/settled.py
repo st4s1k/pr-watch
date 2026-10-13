@@ -2,8 +2,10 @@
 session's words (no file of its own). An open one (not resolved or answered on GitHub, its reply not posted, not marked
 on the card) is settled once your session said it fixed or not changed; "your call" waits for you (bin/needsyou.py), one
 with no word waits for your session. A word (and its post) holds only while no teammate's comment came that the session
-had not seen: then the comment is open and waits for a new word. Auto-push (bin/pushready.py) pushes once nothing waits,
-and only a fix the review read: one said fixed after the review last read your local work waits for that read."""
+had not seen: then the comment is open and waits for a new word. An approving review's note your session said not
+changed is no longer open (noted()): it has no thread to resolve or reply under, so Merge does not wait on it. Auto-push
+(bin/pushready.py) pushes once nothing waits, and only a fix the review read: one said fixed after the review last read
+your local work waits for that read."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -26,10 +28,22 @@ def threads(state_dir, repo_name, number):
             for thread in (read.read(state_dir).get(key) or {}).get("threads") or []]
 
 
+def replied(thread, word):
+    """True when a reply of yours answers it: on GitHub, or posted from the card."""
+    return bool(thread.get("answered") or word.get("posted"))
+
+
+def noted(thread, word):
+    """True for an approving review's note your session said not changed, with no reply of yours to it: the approval
+    asks nothing more, and GitHub cannot resolve the note nor take a reply under it, so the word settles it, as a
+    posted reply would. A drafted reply keeps its Post."""
+    return bool(thread.get("approved")) and word.get("state") == said.UNCHANGED and not replied(thread, word)
+
+
 def is_open(thread, mark, word):
-    """True while the comment needs someone: not resolved or answered on GitHub, its reply not posted, not marked.
-    word: one that holds (current())."""
-    return read.unresolved(thread) and not (thread.get("answered") or word.get("posted") or mark)
+    """True while the comment needs someone: not resolved or answered on GitHub, its reply not posted, not marked, no
+    approving review's note left as it is (noted()). word: one that holds (current())."""
+    return read.unresolved(thread) and not (replied(thread, word) or mark or noted(thread, word))
 
 
 def waits(thread, mark, word):

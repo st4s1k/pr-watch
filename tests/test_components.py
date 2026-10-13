@@ -1588,6 +1588,36 @@ class Components(unittest.TestCase):
             f"A teammate's comment in the conversation, from lena on GitHub ({pull}#issuecomment-7):"))
         self.assertEqual(page.errors(), [])
 
+    def test_an_approving_note_your_session_left_as_is_is_settled_with_its_why_and_keeps_post(self):
+        """Item: "An approving review's note that your session left unchanged no longer holds Merge": muted, not
+        counted, no "answered, waits for", under "settled" as "not changed" with the session's why; its drafted
+        reply keeps Post."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        pull = "https://github.com/acme/api/pull/1"
+        word = {"state": "not changed", "why": "it asks nothing beyond c14941", "reply": "It was so before.",
+                "at": "2026-10-07T15:00:00Z"}
+        noted = {"id": "PRR_8", "label": "c8", "kind": "review", "path": None, "line": None, "outdated": False,
+                 "url": f"{pull}#pullrequestreview-8", "by": "sam", "mark": None, "resolved": False, "approved": True,
+                 "answered": True, "replied": False, "noted": True, "said": word,
+                 "comments": [{"id": 8, "by": "sam", "at": "2026-10-07T14:05:00Z", "text": "Small comment.",
+                               "url": f"{pull}#pullrequestreview-8", "mine": False}]}
+        page.js("""window.setMine = more => { const one = state.myPrs[0];
+            state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, commits: 1,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; 0""")
+        team = {"fromReviewers": {"threads": [noted], "changesRequested": []}}
+        shown = ("(f => [f.classList.contains('marked'), (f.querySelector('.tanswered') || {}).textContent || null,"
+                 " f.querySelector('.fsettle').textContent, !!f.querySelector('[data-teampost]')])"
+                 "(document.querySelector('.minecard .finding[id$=PRR_8]'))")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {shown}"),
+                         [True, None, "not changed · it asks nothing beyond c14941", True])
+        self.assertEqual(page.js("teamUi.open(state.myPrs[0]).length"), 0, "not counted")
+        self.assertEqual(page.js("mineItems.settled(state.myPrs[0]).map(i => [i.ref, i.word])"), [["c8", "not changed"]])
+        self.assertEqual(page.js("mineItems.open(state.myPrs[0]).length"), 0, "no owner line: nothing open")
+        self.assertEqual(page.errors(), [])
+
     def test_a_pr_of_yours_is_a_row_and_each_finding_one_line_with_its_fold(self):
         """Item: "One look across the app", part 3 (mockups/redesign-rows; the opened row: mockups/card-structure; the
         maintainer, 2026-10-08, on a card: "invisible spoilers, a lot of information, no structure"). A PR of yours is
@@ -3079,6 +3109,35 @@ class Components(unittest.TestCase):
         self.assertEqual([row[:3] for row in phone], [["none", "done", "block"], ["none", "running", "block"], ["none", "ahead", "block"],
                                                      ["none", "ahead", "block"]], "a phone: each fact is one word, its state (part 3)")
         self.assertEqual(len({row[3] for row in phone}), 1, "a phone: the four equal columns stay")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_pr_github_blocks_says_why_and_its_checks_line_names_what_never_ran(self):
+        """Bug: "A PR GitHub blocks says why on its card, also when its checks look green." The maintainer, 2026-10-13,
+        on a card that said "all 3 passed" while GitHub blocked the merge: "now what's holding the merge?". The Checks
+        line counts only what ran and names what never ran (the card's missingChecks, bin/myprs/missingchecks.py);
+        Merge's line says GitHub blocks it, in amber as a refusal; the strip's Merge stage is yours."""
+        page = self.page("/gallery?only=ci", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.sum = more => (d => (d.innerHTML = ciUi.summary(Object.assign({repo: 'api', number: 199}, more)), d.textContent))"
+                "(document.createElement('div')); 0")
+        green = {"state": "green", "passed": 3, "failing": [], "running": 0}
+        self.assertEqual(page.js(f"sum({{ci: {json.dumps(green)}, missingChecks: ['test', 'Code Quality']}})"),
+                         "✓ 3 passed · test, Code Quality never ran", "no \"all\": some never ran")
+        self.assertEqual(page.js(f"[sum({{ci: {json.dumps(green)}, missingChecks: []}}), sum({{ci: {json.dumps(green)}}})]"),
+                         ["✓ all 3 passed", "✓ all 3 passed"], "not blocked: as today")
+        red = {"state": "red", "passed": 2, "failing": [{"name": "build", "required": True}], "running": 0}
+        self.assertEqual(page.js(f"sum({{ci: {json.dumps(red)}, missingChecks: ['test']}})"),
+                         "✕ 1 failed · 2 of 3 passed · test never ran")
+        text = "GitHub blocks the merge: test, Code Quality never ran on this PR"
+        line = page.js(f"(d => (d.innerHTML = mergeLine.html({{kind: 'blocked', text: {json.dumps(text)}}}), document.body.append(d),"
+                       " (l => [l.className, l.textContent, getComputedStyle(l).color === (e => { e.style.color = 'var(--amber)';"
+                       " document.body.append(e); return getComputedStyle(e).color; })(document.createElement('i'))])(d.firstChild)))"
+                       "(document.createElement('div'))")
+        self.assertEqual(line, ["mergeline ml-blocked", text, True], "in amber, as a merge GitHub refused")
+        stage = page.js(f"(s => [s.name, s.state, s.fact])(mineStrip.stages({{repo: 'api', number: 199, current: true,"
+                        f" review: {{reviewedAt: new Date().toISOString(), findings: []}}, calls: [], ci: {json.dumps(green)}, thread: null,"
+                        f" reviewDecision: 'APPROVED', merge: {{kind: 'blocked', text: {json.dumps(text)}}}}},"
+                        " {when: () => '17:23', seconds: () => 60, span: () => '1 min'})[3])")
+        self.assertEqual(stage, ["Merge", "you", "blocked"], "yours: the checks must run on it")
         self.assertEqual(page.errors(), [])
 
     def test_the_open_part_lists_every_open_item_grouped_by_its_owner(self):

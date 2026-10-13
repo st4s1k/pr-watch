@@ -85,6 +85,18 @@ test('a runner paused by you takes no turn, as a stopped one; the no-network pau
   expect(queueCuts(d({ pause: { by: 'network', since: '01:43', waiting_for: ['GitHub'] } })).queue.map((c) => c.at)).toEqual([1])
 })
 
+test('a pause here takes its item and the ones after it out of their runner\'s turns: the other queues get the room', () => {
+  // the maintainer, 2026-10-14: "manual pauses should affect that estimate"
+  const d = (more: object) => ({ runner: { running: true }, usage: usage(96, 0),
+    queue: { next: [item('a', 2), item('b', 2)] }, bugs: { runner: { running: true, state: 'running' }, queue: { next: [item('x', 2)] } },
+    ...more }) as unknown as BoardData
+  expect(queueCuts(d({})).queue.map((c) => c.at)).toEqual([1])                                  // a and x fit in 4; b does not
+  const held = queueCuts(d({ pause_at: { bugs: 'x' } }))
+  expect(held.queue).toEqual([])                                                                // x waits: a and b fit
+  expect(held.bugs.map((c) => [c.at, c.pause])).toEqual([[0, true]])                            // its own pause line only
+  expect(queueCuts(d({ pause_at: { queue: 'b' } })).queue.map((c) => [c.at, !!c.pause])).toEqual([[1, true]])   // b waits
+})
+
 test("with the gate on, a line where builds pause, not at the week's end; in its last 12 h the end again", () => {
   const gate = usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' })   // pauses at 42 %: 20 left
   expect(limits(gate).slice(1).map((l) => [l.room(0), l.gate, l.words(0)])).toEqual([[20, true, 'builds pause here · no pause from Sun 20:00'],

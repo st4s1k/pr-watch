@@ -1,8 +1,8 @@
 # The review writes its whys
 
-The maintainer (2026-10-01), on billing #66's "What the review did" after v1.36.0: "there's no why here". The
+The maintainer (2026-10-01), on jobs #66's "What the review did" after v1.36.0: "there's no why here". The
 installed skill has the rule (skills/pr-review/SKILL.md, "Every description is "<what it does> — to <why>"", line
-~638), and the session loaded it, but none of its 30 Bash descriptions had a why ("Read BillingMetrics at the PR
+~638), and the session loaded it, but none of its 30 Bash descriptions had a why ("Read JobMetrics at the PR
 head"): a rule deep in a long skill loses to Claude Code's own wording for descriptions. The Code table also showed
 its Why heading squeezed to "Wh / y" with every cell empty.
 

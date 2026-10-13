@@ -65,7 +65,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
-   real data (team keys, "billing", "ledger"), and the build blurred those words by hand. Expected: neutral.py
+   real data (team keys, "jobs", "Ledger"), and the build blurred those words by hand. Expected: neutral.py
    also swaps each login and name in PR Watch's authors.json ("names") for a gallery one (dora-ivy, ana-lee, …).
    side-by-side.py reads the words of the finished picture (Vision text reading, headless, in tiles of 1000 device
    px: on a wide picture it misses small text otherwise) and refuses it while either half shows a real word (a team
@@ -551,7 +551,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   fill), rebased by hand: pagecss fills /*{{UI_CSS}}*/ too, so that helper went. Live from the next mock.py run.
 - **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* a315a6a: A
   session stopped by the account's usage limit now waits until one minute after the limit resets, read from its message
-  ("resets 8:50pm (Europe/Chisinau)", "will reset at 3pm", or the older time stamp), and the log says "again at 20:51
+  ("resets 8:50pm (Europe/Athens)", "will reset at 3pm", or the older time stamp), and the log says "again at 20:51
   (the limit resets 20:50)". No time in the message, or a reset more than 5 h away: 30 min, as before. This holds for
   the feature, bug and tools runners' builds and for the fix sessions of a ship and of a tools check; the watchdog's
   doctor waits the same way but at most 30 min, so the watchdog keeps looking at every lane. One shared reader,
@@ -824,7 +824,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   The pair is found in the bug runner's inbox, or in its done folder once moved: a removal and an item with the same
   name, or written in the same 10 minutes. The new title must be in that same "WORK.md: queued" line. A bug dropped with
   no new item says "dropped" and counts as done, so × clears it. The groom's removals never pair with an item.
-  errorwatch.py --list and --clear say the same (runner/requeued.py, the board's reader/requeued.ts). Trading #196's two
+  errorwatch.py --list and --clear say the same (runner/requeued.py, the board's reader/requeued.ts). PR api #196's two
   errors will show their new titles and releases. The board reloads by itself; errorwatch.py uses it at its next run.
 - **The usage gate lets a build start only if there is room under the pause line for it, counting the builds still
   running.** *(S · bug)* 0e37bcb: A build now starts only when there is room for it under the pause line. Room counts

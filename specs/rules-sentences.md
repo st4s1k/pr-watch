@@ -20,7 +20,7 @@ column), then picked B of two mockups: "B, queue it". Look, accepted: `specs/rul
 
 ## Groups
 
-- One line per group: its name, then its members as one muted line ("pat-chen, morgan-hill, …", cut with …
+- One line per group: its name, then its members as one muted line ("tom-reed, mara-lind, …", cut with …
   when long), Edit, ×. Edit opens the member list under it (each login with ×, "+ add a GitHub login" with the same
   datalist as today) and the button reads Done. "+ Add group" a link under the list.
 

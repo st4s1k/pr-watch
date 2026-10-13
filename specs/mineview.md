@@ -1,13 +1,13 @@
 # My PRs: the findings panel reads cleanly
 
-The maintainer, on a My PRs card with 4 findings (billing#61, 2026-10-01): "this doesn't look good". Seen in the
+The maintainer, on a My PRs card with 4 findings (jobs#61, 2026-10-01): "this doesn't look good". Seen in the
 screenshot:
 1. Rows overlap: each finding's code box (with its horizontal scrollbar) runs into the next finding's first line
    ("L222 doubleBet…" and "L90 GRADING…" are half hidden under the box above).
 2. The file path headings (bold monospace, full repo path) run past the card's right edge into the side column.
 3. Code boxes cut long lines and show a thick scrollbar.
 4. The session line wraps badly and repeats what Open terminal gives: "review done · open for questions until 11:13
-   (tmux pr-watch-billing-61) · Open terminal · Close".
+   (tmux pr-watch-jobs-61) · Open terminal · Close".
 5. The band heading "MY PRS 8 · A PRIVATE REVIEW: NO COMMENT, LOCK OR STATUS ON GITHUB" is a long all-caps line.
 6. The tab badge said "My PRs 3" over a band of 2 PRs. The maintainer: "it shows 3 while there are only 2 as far as
    I can see". It counted open findings (2 + 1); every other tab's badge counts PRs.

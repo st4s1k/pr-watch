@@ -14,8 +14,8 @@ review runs again. A channel (the open-channel skill's chat-log file, its regist
 
 1. A **Send to session** button on a My PRs card with open findings (next to Copy as prompt). pr-watch writes the
    open findings into a channel file for that PR, in the skill's chat-log shape (participants: `pr-watch`, and the
-   repo's short name for the development session), registers it under a short name (`billing-65`), and shows the
-   join line `/open-channel join billing-65` with a copy button. The maintainer types it once in the Claude session
+   repo's short name for the development session), registers it under a short name (`jobs-65`), and shows the
+   join line `/open-channel join jobs-65` with a copy button. The maintainer types it once in the Claude session
    working on that branch.
 2. The development session reads the findings, fixes them, commits, pushes, and replies "pushed 3d1f0a2".
 3. pr-watch sees the push (it already reviews again after a push), runs the private review, and appends the result to
@@ -36,12 +36,12 @@ Numbered states side by side, a one-line caption each, real size (PNG at 144 dpi
 dashboard's My PRs card as it is today:
 
 1. A My PRs card with two findings: Send to session next to Copy as prompt.
-2. Right after the press: a small box on the card, "Channel billing-65 · waiting for a session to join", the join
+2. Right after the press: a small box on the card, "Channel jobs-65 · waiting for a session to join", the join
    line in a code box with a copy button.
 3. Joined: "Session joined 22:31 · fixing 2 findings", and Open channel (the log shown in a dialog on the dashboard,
    never a file to open by hand).
-4. The channel log in that dialog: pr-watch → billing (the findings); billing → pr-watch ("pushed 3d1f0a2: fixed
-   both"); pr-watch → billing (the review at 3d1f0a2: 2 fixed, 1 new); a question from billing and the reviewer's
+4. The channel log in that dialog: pr-watch → jobs (the findings); jobs → pr-watch ("pushed 3d1f0a2: fixed
+   both"); pr-watch → jobs (the review at 3d1f0a2: 2 fixed, 1 new); a question from jobs and the reviewer's
    answer.
 5. The menu-bar panel's my PRs list (the accepted panel): Send to session as a row's hover action, an "in channel"
    state on a row.

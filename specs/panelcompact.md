@@ -17,7 +17,7 @@ Build (the /panel view of dashboard/index.html only; the dashboard itself is unc
   like a refresh symbol": no icon). Power is the coloured button from item "Power and Pause are icon buttons" (red while
   running, green while shut down). Its Shut down asks first, as on the dashboard (item "Power and Pause are icon buttons"),
   the question shown inside the panel. No pause icon here: Pause is the
-  first toggle row below. No title line ("acme PR watch" goes; the app's name is in the menu bar).
+  first toggle row below. No title line ("Acme PR watch" goes; the app's name is in the menu bar).
 - Four count tiles: your turn (orange when > 0), reviewing, queued ("in line should be queued"), my PRs (the maintainer: "need my prs card as well
   there on top": your open PRs; blue while some have open findings, its hover "2 with open findings"); zero is muted.
   A click on a tile picks what the list under the tiles shows (your turn by default; reviewing, queued, my PRs),

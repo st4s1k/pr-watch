@@ -12,7 +12,7 @@ Look, accepted ("lgtm, accepted"): `specs/connect-session-accepted.png` (today, 
 
 ## Why
 
-- Seen on billing #62 (2026-10-05): the channel closed at 14:32 (all fixed), reopened by itself at 14:53 with a new
+- Seen on jobs #62 (2026-10-05): the channel closed at 14:32 (all fixed), reopened by itself at 14:53 with a new
   finding, the review joined at once; the dev session heard nothing until 19:19 (its watch ended with the close; the
   hook speaks only at a prompt).
 - A session "listens" through a Monitor, and Claude Code ends every Monitor after 30 min at most (the tool's own
@@ -73,7 +73,7 @@ off by default, on the My PRs title) decides.
   interactive session, mode "prompting") arrived at once as a cross-session message, with no approval asked. A
   mod has `$.session.send()` (no Claude turn), but pr-watch uses no mod: `claude -p` with SendMessage stays.
 - **Held for approval** (Claude Code holds a message when the two sides run in different permission modes): the box
-  says "waiting for your approval in ORD-022", one info record in Errors (Claude Code's rule, not a failure), and the
+  says "waiting for your approval in ABC-022", one info record in Errors (Claude Code's rule, not a failure), and the
   next message still goes. Lost without a word: the box says "not delivered" after 2 min with nothing back from the
   session, and Copy stays.
 - **To the review:** each message your session writes in the channel file to the review (or to all) is typed into

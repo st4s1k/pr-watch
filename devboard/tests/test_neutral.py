@@ -7,6 +7,7 @@ inside it is blurred. Found 2026-10-13: parts 1 to 4 of "My PRs' opened card ...
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,9 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "pictures"))
 import neutral  # noqa: E402
 
-CONFIG = {"me": "jdoe", "jira_site": "https://corp.atlassian.net/", "jira_team": "Corp Bets",
-          "repos": [{"repo": "Corp-Org/corp-trading", "name": "trading"},
-                    {"repo": "Corp-Org/corp-orders", "name": "orders"}],
+CONFIG = {"me": "jdoe", "jira_site": "https://corp.atlassian.net/", "jira_team": "Corp Crew",
+          "repos": [{"repo": "Corp-Org/corp-svc-comet", "name": "comet"},
+                    {"repo": "Corp-Org/corp-svc-orbit", "name": "orbit"}],
           "reference_repos": ["~/Workspace/corp-architecture"]}
 
 
@@ -33,25 +34,25 @@ class Words(unittest.TestCase):
         return path
 
     def test_ticket_keys_become_the_gallerys_and_its_own_keys_stay(self):
-        text = neutral.swap("[API-4672] waits for API-3937's session · API-023-x · API-12, ABC-123, UTF-8", [])
+        text = neutral.swap("[XYZ-4672] waits for XYZ-3937's session · QRS-023-x · API-12, ABC-123, UTF-8", [])
         self.assertEqual(text, "[API-4672] waits for API-3937's session · API-023-x · API-12, ABC-123, UTF-8")
 
     def test_a_word_keeps_its_case_and_only_whole_words_match(self):
-        pairs = [("Lena", "Lena")]
-        self.assertEqual(neutral.swap("Lena: why? VALENTIN lena Lenaa", pairs),
-                         "Lena: why? LENA lena Lenaa")
+        pairs = [("Bruno", "Lena")]
+        self.assertEqual(neutral.swap("Bruno: why? BRUNO bruno Brunella", pairs),
+                         "Lena: why? LENA lena Brunella")
 
     def test_the_longest_name_wins(self):
-        pairs = [("trading", "api"), ("Corp-Org/corp-trading", "acme/api")]
-        self.assertEqual(neutral.swap("Corp-Org/corp-trading and trading", pairs), "Acme/api and api")
+        pairs = [("comet", "api"), ("Corp-Org/corp-svc-comet", "acme/api")]
+        self.assertEqual(neutral.swap("Corp-Org/corp-svc-comet and comet", pairs), "Acme/api and api")
 
     def test_the_configs_real_words_each_get_a_neutral_one(self):
         pairs = dict(neutral.configured(self.config(CONFIG)))
         self.assertEqual(pairs["jdoe"], "you")
         self.assertEqual(pairs["corp.atlassian.net"], "example.atlassian.net")
-        self.assertEqual(pairs["Corp Bets"], "Team")
-        self.assertEqual((pairs["trading"], pairs["corp-trading"], pairs["Corp-Org"]), ("api", "api", "acme"))
-        self.assertEqual(pairs["Corp-Org/corp-orders"], "acme/web")
+        self.assertEqual(pairs["Corp Crew"], "Team")
+        self.assertEqual((pairs["comet"], pairs["corp-svc-comet"], pairs["Corp-Org"]), ("api", "api", "acme"))
+        self.assertEqual(pairs["Corp-Org/corp-svc-orbit"], "acme/web")
         self.assertEqual(pairs["corp-architecture"], "reference")
 
     def test_the_github_host_and_its_company_word_are_swapped(self):
@@ -59,8 +60,11 @@ class Words(unittest.TestCase):
         self.assertEqual(neutral.swap("Can't reach github.corp88.com · corp88 · Corp", pairs),
                          "Can't reach github.example.com · acme · Acme")
 
-    def test_a_key_in_small_letters_goes_by_the_shipped_word_list(self):
-        self.assertEqual(neutral.swap("channel api-4271-schema", neutral.listed()), "channel api-4271-schema")
+    def test_a_key_in_small_letters_goes_by_the_word_list(self):
+        path = os.path.join(self.dir, "words.txt")
+        with open(path, "w") as out:
+            out.write("XYZ = API\n")
+        self.assertEqual(neutral.swap("channel xyz-4271-schema", neutral.listed(path)), "channel api-4271-schema")
 
     def test_no_config_or_a_broken_one_gives_no_words(self):
         self.assertEqual(neutral.configured(os.path.join(self.dir, "none.json")), [])
@@ -69,31 +73,44 @@ class Words(unittest.TestCase):
     def test_the_word_list_reads_pairs_and_skips_comments_and_blank_lines(self):
         path = os.path.join(self.dir, "words.txt")
         with open(path, "w") as out:
-            out.write("# a comment = not a pair\n\nLena = Lena   # a teammate\nmihail-ivanov = alex-kim\n")
-        self.assertEqual(neutral.listed(path), [("Lena", "Lena"), ("alex-kim", "alex-kim")])
+            out.write("# a comment = not a pair\n\nBruno = Lena   # a teammate\nbruno-silva = alex-kim\n")
+        self.assertEqual(neutral.listed(path), [("Bruno", "Lena"), ("bruno-silva", "alex-kim")])
 
-    def test_the_shipped_word_list_has_the_names_found_in_the_my_prs_mockup(self):
-        reals = {real for real, _ in neutral.listed()}
-        self.assertTrue({"Lena", "alex-kim", "Shop"} <= reals)
+    def test_the_real_words_come_from_this_macs_own_list_beside_the_shipped_one(self):
+        local = os.path.join(self.dir, "neutral-words.local.txt")
+        with open(local, "w") as out:
+            out.write("Bruno = Lena\n")
+        shipped = neutral.listed(neutral.WORDS)
+        for path, more in ((local, [("Bruno", "Lena")]), (os.path.join(self.dir, "none.txt"), [])):
+            with self.subTest(path=path):
+                self.addCleanup(setattr, neutral, "LOCAL", neutral.LOCAL)
+                neutral.LOCAL = path
+                self.assertEqual(neutral.known(), shipped + more)
+
+    def test_the_shipped_word_list_names_nobody_and_git_ignores_the_macs_own(self):
+        self.assertEqual(neutral.listed(neutral.WORDS), [], "real words go in neutral-words.local.txt")
+        here = os.path.dirname(neutral.WORDS)
+        ignored = subprocess.run(["git", "-C", here, "check-ignore", "-q", "neutral-words.local.txt"])
+        self.assertEqual(ignored.returncode, 0, "git ignores neutral-words.local.txt")
 
     def test_the_page_swaps_its_text_only_and_blurs_its_pictures(self):
-        page = ('<html><head><style>.trading { color: red } /* Lena */</style></head><body>'
-                '<b class="trading" title="API-1">trading</b> #195 · Lena: “why?” <img src="today.png">'
-                '<script>const who = "Lena";</script> after API-9</body></html>')
-        made = neutral.page(page, [("trading", "api"), ("Lena", "Lena")])
-        self.assertIn('<style>.trading { color: red } /* Lena */</style>', made)
-        self.assertIn('<b class="trading" title="API-1">api</b> #195 · Lena: “why?”', made)
-        self.assertIn('<script>const who = "Lena";</script> after API-9', made)
+        page = ('<html><head><style>.comet { color: red } /* Bruno */</style></head><body>'
+                '<b class="comet" title="XYZ-1">comet</b> #195 · Bruno: “why?” <img src="today.png">'
+                '<script>const who = "Bruno";</script> after XYZ-9</body></html>')
+        made = neutral.page(page, [("comet", "api"), ("Bruno", "Lena")])
+        self.assertIn('<style>.comet { color: red } /* Bruno */</style>', made)
+        self.assertIn('<b class="comet" title="XYZ-1">api</b> #195 · Lena: “why?”', made)
+        self.assertIn('<script>const who = "Bruno";</script> after API-9', made)
         self.assertIn("filter: blur(5px)", made[:made.index("</head>")])
 
     def test_a_fields_shown_value_is_swapped_and_its_other_attributes_stay(self):
-        made = neutral.page('<input class="trading" value="API-1 trading" placeholder="Lena">',
-                            [("trading", "api"), ("Lena", "Lena")])
-        self.assertTrue(made.endswith('<input class="trading" value="API-1 api" placeholder="Lena">'))
+        made = neutral.page('<input class="comet" value="XYZ-1 comet" placeholder="Bruno">',
+                            [("comet", "api"), ("Bruno", "Lena")])
+        self.assertTrue(made.endswith('<input class="comet" value="API-1 api" placeholder="Lena">'))
 
     def test_a_page_with_no_head_still_gets_the_blur(self):
-        self.assertTrue(neutral.page("<p>API-1</p>", []).endswith("<p>API-1</p>"))
-        self.assertIn("blur", neutral.page("<p>API-1</p>", []))
+        self.assertTrue(neutral.page("<p>XYZ-1</p>", []).endswith("<p>API-1</p>"))
+        self.assertIn("blur", neutral.page("<p>XYZ-1</p>", []))
 
 
 if __name__ == "__main__":

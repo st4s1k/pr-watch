@@ -2,19 +2,22 @@
 Watch's rule: no personal or company strings in tracked files; mockups show real ticket keys, repos and teammates'
 names (found 2026-10-13: parts 1 to 4 of "My PRs' opened card ..." put them in tests/looks/). Swapped in the page's
 text and in a field's shown value, never in its tags, styles or scripts:
-- a ticket key (API-3937) becomes API-3937, as the dashboard's gallery writes them; API- and ABC- keys stay;
+- a ticket key (XYZ-3937) becomes API-3937, as the dashboard's gallery writes them; API- and ABC- keys stay;
 - PR Watch's config: each repo's name, GitHub name and owner, your login, the GitHub host, the Jira site and team,
   the reference repos' folders;
-- the words in neutral-words.txt: teammates' names, the company's words.
+- the words in neutral-words.txt and in this Mac's neutral-words.local.txt (git ignores it): teammates' names,
+  the company's words.
 A picture inside the page (a screenshot) is blurred: its words cannot be swapped."""
 import json
 import os
 import re
 
-WORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "neutral-words.txt")
-CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "config.json")   # the clone's
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORDS = os.path.join(HERE, "neutral-words.txt")                     # in git: its form, and no real word
+LOCAL = os.environ.get("NEUTRAL_WORDS") or os.path.join(HERE, "neutral-words.local.txt")   # this Mac's real words
+CONFIG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "config.json")   # the clone's (the tools are its dev/)
 REPOS = ["api", "web", "billing", "ledger", "jobs", "search", "auth", "reports"]   # the gallery's first
-KEY = re.compile(r"(?<![\w-])([A-Z][A-Z0-9]{1,9})-(\d+)(?!\w)")       # API-3937, API-023
+KEY = re.compile(r"(?<![\w-])([A-Z][A-Z0-9]{1,9})-(\d+)(?!\w)")       # XYZ-3937, XYZ-023
 KEPT = {"API", "ABC", "UTF", "ISO", "SHA", "RFC", "HTTP", "TLS"}      # neutral keys, and names that only look like one
 TAG = re.compile(r"(<[^>]*>)")
 SHOWN = re.compile(r'(\b(?:value|placeholder)\s*=\s*")([^"]*)(")', re.I)   # a tag's words that show on screen
@@ -23,7 +26,7 @@ BLUR = ('<style>img:not([src$=".svg"]):not([src^="data:image/svg"]) { filter: bl
 
 
 def listed(path=WORDS):
-    """neutral-words.txt's pairs: (real, neutral)."""
+    """A word list's pairs: (real, neutral)."""
     pairs = []
     with open(path) as words:
         for line in words:
@@ -31,6 +34,11 @@ def listed(path=WORDS):
             if neutral.strip():
                 pairs.append((real.strip(), neutral.strip()))
     return pairs
+
+
+def known():
+    """Every pair: neutral-words.txt's, then this Mac's own list's (LOCAL), when it has one."""
+    return listed(WORDS) + (listed(LOCAL) if os.path.isfile(LOCAL) else [])
 
 
 def hosts(address, neutral):
@@ -61,7 +69,7 @@ def configured(path=CONFIG):
 
 
 def same_case(found, neutral):
-    """The neutral word in the found word's case: VALENTIN → LENA, Lena → Lena, lena → lena."""
+    """The neutral word in the found word's case: BRUNO → LENA, Bruno → Lena, bruno → lena."""
     if len(found) > 1 and found.isupper():
         return neutral.upper()
     if found.islower():

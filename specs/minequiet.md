@@ -1,6 +1,6 @@
 # A private review waits until you stop pushing
 
-The maintainer (2026-10-01), on billing #66 waiting 28 min: "this is waiting very long time". Behind it: four
+The maintainer (2026-10-01), on jobs #66 waiting 28 min: "this is waiting very long time". Behind it: four
 private reviews of auth #211 in 15 minutes (pushes at 12:44, 12:50, 12:55, 12:59, 13:01Z): each push queued and ran
 another, and each found the PR already moved on. Usage spent on heads nobody would act on.
 

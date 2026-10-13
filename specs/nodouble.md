@@ -1,9 +1,9 @@
 # No second pass for a head already reviewed
 
-The maintainer: "why are we reviewing again? did the checksum of the branch change?" (billing#58: approved at
+The maintainer: "why are we reviewing again? did the checksum of the branch change?" (jobs#58: approved at
 06:34:59 on head 7a39580, then a new lock at 06:37:39 and a second approval at 06:39:35, same head).
 
-Cause, from events.log, actions.log, review/billing.json and the PR timeline: push to 7a39580 at 06:31:22;
+Cause, from events.log, actions.log, review/jobs.json and the PR timeline: push to 7a39580 at 06:31:22;
 Review now at 06:32:50; the pass marked 7a39580 reviewed at 06:34:34 (end-pass). A watcher check that had read
 review/<repo>.json before that mark (`check_with_count`: `state = load(path)` at the start of the repo) reported
 "pushed 714c659 -> 7a39580" at 06:35:01, and the background line started a second pass at 06:37:10.

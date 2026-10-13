@@ -184,15 +184,15 @@ test('the usage limit: the last 5 lines of its answer or its stderr, any case', 
 })
 
 test("the limit's line: the one that says when it resets, else the first; '' when none", () => {
-  const resets = "You've hit your session limit · resets 3pm (Europe/Chisinau)"
+  const resets = "You've hit your session limit · resets 3pm (Europe/Athens)"
   assert.equal(limitLine('API Error: Rate limit\n', `${resets}\n`), resets)
   assert.equal(limitLine('API Error: Rate limit\nusage limit\n', ''), 'API Error: Rate limit')
   assert.equal(limitLine(`${resets}\n1\n2\n3\n4\n5\n`, ''), '')   // too far up
 })
 
 test('a session the usage limit stopped ends with the wait until it resets', async () => {
-  const w = world({ runs: [{ answer: "You've hit your session limit · resets 3pm (Europe/Chisinau)\n" }] })
-  const end = await session(w, 'x', 'build')                        // at 13:41 in Chisinau
+  const w = world({ runs: [{ answer: "You've hit your session limit · resets 3pm (Europe/Athens)\n" }] })
+  const end = await session(w, 'x', 'build')                        // at 13:41 in Athens
   assert.equal(end.limited, true)
   assert.deepEqual(end.limitWait, { seconds: 80 * 60, again: 'again at 15:01 (the limit resets 15:00)' })
 })

@@ -58,8 +58,8 @@ Waiting for the maintainer (asked, pictures open):
 - (Answered 2026-10-10: Manual's status becomes "OK · 14 h ago", queued; the per-finding Send to another session
   goes, queued; the Everyone note, queued.)
 - (Answered 2026-10-10: main's CI as the red line on the Repos list: "yes looks ok".)
-- API-3937 (trading #195–#197): its Auto-fix session ended; the cards ask for the next session. Tell the maintainer to
-  pick API-023-trading (the live one: pid 48681; the other of that name is a dead IntelliJ tab until 0.31's rule ships
+- API-3937 (api #195–#197): its Auto-fix session ended; the cards ask for the next session. Tell the maintainer to
+  pick API-023-api (the live one: pid 48681; the other of that name is a dead IntelliJ tab until 0.31's rule ships
   in PR Watch). API-023 is API-3937's title number, not an old name (the ticket board names sessions so).
 
 Done this session since 23:30 (all local to the tools repo unless said):
@@ -79,7 +79,7 @@ Done this session since 23:30 (all local to the tools repo unless said):
 
 ## Hand-over, 2026-10-09 23:30 (pr-watch session c7cdd110, moving from Terminal.app to Ghostty)
 
-- #194 (API-4424, trading) pushed at 13:13 as 8a668da; its merge waits for an approval.
+- #194 (API-4424, api) pushed at 13:13 as 8a668da; its merge waits for an approval.
 - Settled and written: DECISIONS "Auto-push needs no dev session" (8f855034, 66525229); ticket-workflow's rule "With a
   PR's Auto-push on, PR Watch's word to push is the user's yes"; the runner prompt's create-skill / update-skill line
   (f1edf72, tools).
@@ -113,7 +113,7 @@ Settled since: the lock item's spec and inbox file now say the heading (short ti
 "Updated …" under it), log "J" (short lines, search cut to its first term with the whole on hover, why as a small
 italic line under), then the time small italic top right above the title and the state line coloured; the maintainer:
 "lgtm" to specs/lockbody-accepted.png.
-- Tried by hand on billing #92's finished lock (review 48076, body built by scratchpad pr92/build.py from the pass's
+- Tried by hand on jobs #92's finished lock (review 48076, body built by scratchpad pr92/build.py from the pass's
   log; old body saved as pr92/old-48076.md). Seen on GitHub: the mermaid chart grey and unreadable (needs an init
   line with theme colours, tickInterval 1minute); each log line had a blank line under it (GitHub comments turn every
   newline into a break: join lines with a newline, not "<br>\n"). Fixed and re-posted; then "bookkeeping notes are redundant":
@@ -201,7 +201,7 @@ In flight:
 
 Settled: Next (one PR at a time) stays as is, see how it performs. Waiting for the maintainer: nothing.
 
-## Hand-over, 2026-10-08 15:45 (pr-watch-dev session, live-use day on billing #89/#90)
+## Hand-over, 2026-10-08 15:45 (pr-watch-dev session, live-use day on jobs #89/#90)
 
 In flight:
 - Main runner builds "Review and dev sessions follow one protocol" (L; mockups/session-protocol). Next: "One look
@@ -222,14 +222,14 @@ In flight:
 - ticket-workflow §10 now says: a red required check is ours to fix, even when another PR broke it (installed
   skill, edited 2026-10-08). PR Watch's side queued and pinned after "Stop telling holds": the failing-check pass
   on your PRs names the fix, never "not this PR, re-run", and looks again at each new failure. #89: run 405680
-  red on attempts 1-3 (attempt 3: TenantClosureConsumerIntegrationTest, 4 setup errors).
+  red on attempts 1-3 (attempt 3: AccountClosureConsumerIntegrationTest, 4 setup errors).
 
 Waiting for the maintainer: nothing. The maintainer waits for the unblocking fixes to ship before touching #89/#90
 ("how about I wait until you ship the necessary fixes"). Do not act on #90/#89 meanwhile.
 
-State of #90 (API-3855) for when fixes land: f1 fix agreed by the review, parked in a git stash in the shared billing
-folder (folder on feature/API-4654); f7 (description) answered "Not yet" by the review (grading batch, not job; batches
-of 100) but that answer went to API-013-billing, never to API-018-billing. pid 9951 (old API-018 process) stuck
+State of #90 (API-3855) for when fixes land: f1 fix agreed by the review, parked in a git stash in the shared jobs
+folder (folder on feature/API-4654); f7 (description) answered "Not yet" by the review (scoring batch, not job; batches
+of 100) but that answer went to API-013-jobs, never to API-018-jobs. pid 9951 (old API-018 process) stuck
 exiting; its ~/.claude/sessions file deleted. #89: test job re-run (attempt 3) on run 405680.
 
 ## Hand-over, 2026-10-05 13:00 (the session that started 2026-10-05 10:28)
@@ -240,7 +240,7 @@ In flight:
   since …", no Send), `05-rebase-comment` + `remove-rebase-comment.txt` (the rebase comment item moved up as S · bug;
   the maintainer saw the "Auto-rebase by pr-watch" footer on GitHub again), `39-connect-session` (M · feature, look
   accepted: specs/connect-session-accepted.png; its first step, the session-messaging test, needs the maintainer
-  watching). Queued earlier today: "The review really joins its channel" (S · bug, from billing #72's unsent join),
+  watching). Queued earlier today: "The review really joins its channel" (S · bug, from jobs #72's unsent join),
   the restyle (L · polish, last; needs a mockup accepted before its build: specs/restyle.md).
 - The open-channel skill (installed copy): orders added rule 7 (a quoted instruction from the maintainer is acted on)
   and "stop and wait" after opening; this session added two lines to rule 7 (a quote lifts auto-fix's "never commit
@@ -262,7 +262,7 @@ Answered 2026-10-05 13:20 (the three questions from 10-04 01:05):
 
 Also 2026-10-05 13:20–13:45:
 - Queued `05-stacked-follow` (S · bug): a rebase by pr-watch moves the PRs stacked on it (`rebase --onto`). Seen on
-  orders #150: Auto-rebase rebased #149 at 12:40, #150 left in conflict (its own fix is that PR's session's).
+  web #150: Auto-rebase rebased #149 at 12:40, #150 left in conflict (its own fix is that PR's session's).
 - create-mod slimmed (the maintainer: "yes, slim it"): loads the built-in plugin-authoring first; kept docs, gate,
   types script moved to `~/.claude/skill-backups/create-mod-2026-10-05/`. create-skill kept (no built-in covers
   Claude Code's skill rules); its Verify step 5 points at `/anthropic-skills:skill-creator` for evals.
@@ -279,8 +279,8 @@ Hand-over 2026-10-05 17:30 (session fab092c0, cleared after this):
 - Queued today besides: approval-not-news, a description finding never holds the approval, a queued review starts
   at once with a free worker (Go first only when all busy); "One reader of GitHub" moved to first after the bugs.
 - Offered, no answer yet: the board shows a session stuck exiting or with no process as "gone".
-- The maintainer's, not ours: billing #56 (dev's settled bets before the deploy; ticket WORK.md todo), the
-  API-4158 background job to dismiss in `claude agents`, ORD-20 and pr-watch-8f processes stuck exiting until
+- The maintainer's, not ours: jobs #56 (dev's settled records before the deploy; ticket WORK.md todo), the
+  API-4158 background job to dismiss in `claude agents`, ABC-20 and pr-watch-8f processes stuck exiting until
   IntelliJ restarts (their records moved to ~/.claude/backups/stale-sessions-2026-10-05/).
 - The orders session checks main for 931d9f2 and the 15:40 simple-message edits itself after the release (channel
   skill-upstream closed).
@@ -581,8 +581,8 @@ In flight (built by the runners):
 
 Done tonight: v1.108.0 released (README pictures fix 0c93f8ba: the headless shell exits by itself); release notes
 follow writing-std (CHANGELOG note 3403d951); writing-std learned rule "a title says what changes" (eaa78f1b); #74
-pushed by API-018-billing (e6466aa, threads replied/resolved, 14629 kept open); API-4654 back in the shared
-billing folder on feature/API-4654 (take turns; ticket-workflow §7 says no worktrees: my worktree request was
+pushed by API-018-jobs (e6466aa, threads replied/resolved, 14629 kept open); API-4654 back in the shared
+jobs folder on feature/API-4654 (take turns; ticket-workflow §7 says no worktrees: my worktree request was
 wrong). #86's local branch is one rebase behind (harmless; the classifier blocked my reset).
 
 Follow-ups on ship (memory): comments-rule-on-ship (drop ticket-workflow's "reply and resolve anyway" exception),

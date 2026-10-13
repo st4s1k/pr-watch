@@ -1,6 +1,6 @@
 # My PRs: a changed description counts as new; findings about it say so
 
-The maintainer (2026-10-02), on billing #69: "pushed changes but still my prs show outdated suggestions". Facts:
+The maintainer (2026-10-02), on jobs #69: "pushed changes but still my prs show outdated suggestions". Facts:
 the private review at 3e44591 (17:42) had 2 findings, both about the PR description (the finding anchored on code
 lines L113 and L44); at 18:11 the description was edited with exactly the suggested text; the head stayed 3e44591, so
 the watcher saw nothing new ("private review not started: already reviewed at 3e44591, nothing new since"), the card

@@ -54,25 +54,25 @@
 | fetch latest refs from origin | check | 1 |
 | show the PR diff three-dot against main | check | 1 |
 | list PR commits | check | 1 |
-| read RiskTierConsumerConfig at PR head | check | 1 |
-| search reference repos for RiskTierArchived | check | 1 |
-| read RiskTierArchived schema | check | 1 |
-| read RiskTierPayloadDto at PR head | check | 1 |
+| read PriceTierConsumerConfig at PR head | check | 1 |
+| search reference repos for PriceTierArchived | check | 1 |
+| read PriceTierArchived schema | check | 1 |
+| read PriceTierPayloadDto at PR head | check | 1 |
 | check platform mapper unknown-property setting | check | 1 |
-| search architecture for risk tier archived/deleted events | check | 1 |
-| read RiskTierMapper at PR head | check | 1 |
-| searched the code for "RiskTierDeletedCommand\|RISK_TIER_DELETED" | search | 1 |
-| read `application/src/main/java/acme/api/orders/application/usecase/risktier/DeleteRiskTierUseCase.java` | read | 1 |
-| searched the code for "maxPlayerExposure\|tenantMaxTakeout\|PLAYER_EXPOSURE_MULTIPLIE" | search | 1 |
-| searched the code for "getTenantMaxTakeout\|evictRiskTier" | search | 1 |
-| read `domain-model/src/main/java/acme/api/orders/domain/service/PlayerExposureLimitResolver.java` | read | 1 |
-| read `infrastructure/adapters/caffeine/src/main/java/acme/api/orders/adapter/caffeine/RiskTierCacheService.java` | read | 1 |
-| search trading architecture docs for archive rules | check | 1 |
-| searched the code for "getRiskTier\(\|getDefaultTier\(" | search | 1 |
-| compare CloudEvents type notes in risk tier schemas | check | 1 |
+| search architecture for price tier archived/deleted events | check | 1 |
+| read PriceTierMapper at PR head | check | 1 |
+| searched the code for "PriceTierDeletedCommand\|PRICE_TIER_DELETED" | search | 1 |
+| read `application/src/main/java/acme/web/application/usecase/pricetier/DeletePriceTierUseCase.java` | read | 1 |
+| searched the code for "maxOrderValue\|accountMaxLimit\|ORDER_VALUE_MULTIPLIE" | search | 1 |
+| searched the code for "getAccountMaxLimit\|evictCacheTier" | search | 1 |
+| read `domain-model/src/main/java/acme/web/domain/service/OrderValueLimitResolver.java` | read | 1 |
+| read `infrastructure/adapters/caffeine/src/main/java/acme/web/adapter/caffeine/PriceTierCacheService.java` | read | 1 |
+| search api architecture docs for archive rules | check | 1 |
+| searched the code for "getPriceTier\(\|getDefaultTier\(" | search | 1 |
+| compare CloudEvents type notes in price tier schemas | check | 1 |
 | find how platform sets CloudEvent type | check | 1 |
 | read application.yaml at PR head | check | 1 |
-| read `application/src/main/java/acme/api/orders/application/service/PlayerExposureGuard.java` | read | 1 |
+| read `application/src/main/java/acme/web/application/service/OrderValueGuard.java` | read | 1 |
 | read PR body, comments and review decision | check | 1 |
 | get latest main SHA | check | 1 |
 | list CI runs for PR head and their base SHA | check | 1 |

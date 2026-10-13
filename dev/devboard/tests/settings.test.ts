@@ -21,8 +21,9 @@ test('a line each under the top: the runner\'s, the bug runner\'s and the tools 
   expect(faces(b, 'set-runner-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
   expect(faces(b, 'set-bugs-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
   expect(faces(b, 'set-tools-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
-  expect(said(must(b, 'set-runner-words'))).toMatch(/^runner +builds, fixes, rebases/)
-  expect(said(must(b, 'set-tools-words'))).toMatch(/^tools runner  builds, fixes run on/)
+  const wide = board(RUNNING, 200)                                          // room for the words whole
+  expect(said(must(wide, 'set-runner-words'))).toMatch(/^runner +builds, fixes, rebases, doctors, triage run on/)
+  expect(said(must(wide, 'set-tools-words'))).toMatch(/^tools runner  builds, fixes run on/)
   const tools = { ...RUNNING, settings: { tools: { model: 'opus', effort: 'max', workflows: true } }, default_model: { '': '', bugs: '', tools: 'Opus 5.5' } }
   expect(faces(board(tools, 140), 'set-tools-line')).toEqual(['model: opus ▾', 'effort: max ▾', '[ workflows on ]'])
   expect(faces(board(tools, 140), 'set-runner-line')[0]).toBe('model: default (not known yet) ▾')   // a read with no runner's: the default
@@ -32,6 +33,21 @@ test('a line each under the top: the runner\'s, the bug runner\'s and the tools 
   expect(faces(board({ ...known, settings: { ...known.settings, bugs: { ...known.settings.bugs, effort: 'default' } } }, 140), 'set-bugs-line').slice(0, 2))
     .toEqual(['model: default (Opus 5.5 1M) ▾', 'effort: default (high) ▾'])   // which default, in words
   for (const cols of [60, 80, 95, 110, 140]) fits(board(known, cols), cols)
+})
+
+test('beside the dropdowns, what each runner\'s sessions are shows whole or not at all, the same on all three lines', () => {
+  // the maintainer, 2026-10-14, of three lines each cut to "builds, fixes…": the words told nothing apart
+  const known = { ...RUNNING, default_model: { '': 'Opus 5.5', bugs: 'Opus 5.5', tools: 'Opus 5.5' },
+    default_effort: { '': 'xhigh', bugs: 'xhigh', tools: 'xhigh' } }
+  const seen = new Set<boolean>()
+  for (const cols of [95, 100, 110, 120, 130, 140, 160, 200]) {
+    const b = board(known, cols)
+    const words = ['runner', 'bugs', 'tools'].map((l) => said(must(b, 'set-' + l + '-words')).trim())
+    expect(words.join(' | ')).not.toMatch(/…/)
+    expect(new Set(words.map((w) => w.endsWith('run on'))).size).toBe(1)
+    seen.add(words[0]!.endsWith('run on'))
+  }
+  expect([...seen].sort()).toEqual([false, true])                            // narrower the names alone, wider all of it
 })
 
 test('narrow: the labels go first, then the dropdowns take a line of their own', () => {

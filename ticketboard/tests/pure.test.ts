@@ -60,12 +60,12 @@ test('paint: the bar shares its columns by steps, a gradient each, the track aft
 })
 
 test('a repo\'s part of its name: what its neighbours do not share, never empty, the whole name when alone', () => {
-  const beside = ['acme-svc-invoices', 'acme-orders', 'acme-platform', 'acme-platform-team', 'acme-svc-projection-price-builder',
-    'acme-svc-projection-stock-builder', 'tickets', 'notes.md']
+  const beside = ['acme-svc-invoices', 'acme-orders', 'acme-platform', 'acme-platform-team', 'acme-svc-report-daily-builder',
+    'acme-svc-report-weekly-builder', 'tickets', 'notes.md']
   expect(repoPart('acme-svc-invoices', beside)).toBe('invoices')
   expect(repoPart('acme-platform', beside)).toBe('platform')                    // its whole name starts another: its last word
   expect(repoPart('acme-platform-team', beside)).toBe('dotnet')
-  expect(repoPart('acme-svc-projection-price-builder', beside)).toBe('price-builder')   // "builder" alone would be two repos
+  expect(repoPart('acme-svc-report-daily-builder', beside)).toBe('daily-builder')   // "builder" alone would be two repos
   expect(repoPart('acme-invoices', ['tickets', 'acme-invoices'])).toBe('acme-invoices')   // no neighbour like it
 })
 

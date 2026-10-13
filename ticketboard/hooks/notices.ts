@@ -5,7 +5,7 @@
 //   notify the session", then "the ticket workflow can update statuses of the tickets it works on, I'm interested in
 //   tickets that are dependencies"): a ticket the story or a subtask links to in Jira, seen with one status and read
 //   later with another. The story and its subtasks are not told;
-// - a linked ticket's PR, in any repo (API-4766-trading, 2026-10-13: a blocker's code merges in another team's repo and
+// - a linked ticket's PR, in any repo (ABC-4766-pricing, 2026-10-13: a blocker's code merges in another team's repo and
 //   its deploy puts it in dev, while its Jira status says so late or never): one that opens, merges or closes, and a
 //   merged one's deploy run on its base that ends green or red.
 // The first read only learns, so a reload or a pick tells nothing old. Sent from this file's own timer, because a read

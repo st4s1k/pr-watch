@@ -45,7 +45,7 @@ test('with no branch yet the ticket\'s row is to do and planning goes on', async
   expect([b.subtasks.map((s) => [s.key, s.has_branch, s.state]), b.planning.done, b.next]).toEqual([[['ABC-140', false, 'to do']], false, 'Check the architecture'])
 })
 
-// Closed in Jira, fixed under other tickets' PRs: no branch or PR of its own (API-4655 showed 0/6)
+// Closed in Jira, fixed under other tickets' PRs: no branch or PR of its own (ABC-4655 showed 0/6)
 const FIXED_ELSEWHERE = FAKE.with({}, { [TICKETS + '/acme-invoices/ABC-130/WORK.md']: `# ABC-130 — Totals round the wrong way
 
 Bug · fixed by acme-invoices #150 (ABC-98)

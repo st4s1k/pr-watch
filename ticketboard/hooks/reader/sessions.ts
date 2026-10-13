@@ -30,8 +30,8 @@ export function runs(file: { procStart?: unknown }, proc: { start: string; stat:
   return apart % 900 === 0 && apart <= 26 * 3600
 }
 
-// Live sessions sharing a name get what tells them apart: their folder's part ("API-013 · billing"), and with the
-// folder shared too, when each opened ("API-013 · opened 02:17"). Pure, but for the clock's zone.
+// Live sessions sharing a name get what tells them apart: their folder's part ("BIL-013 · billing"), and with the
+// folder shared too, when each opened ("BIL-013 · opened 02:17"). Pure, but for the clock's zone.
 export function told<T extends { name: string; cwd?: string; started?: number }>(list: T[]): T[] {
   const two = (n: number) => String(n).padStart(2, '0')
   return list.map((s) => {
@@ -99,7 +99,7 @@ export async function listSessions(facts: Facts, state: string, storyRepos: Set<
 
 // The stories of this repo's local branches, for the board's Stories view: each branch's key leads to its story folder,
 // one row per story with its branches; the story shown is listed too when no branch has it. A session whose name
-// carries the story's key, a subtask's key or its code (API-013) is on that story; any other one is on the story of its
+// carries the story's key, a subtask's key or its code (BIL-013) is on that story; any other one is on the story of its
 // checked-out branch. The checked-out branch's story first, then by the newest commit; closed ones after. Returns the
 // rows and the branches with no story folder.
 export async function storyList(facts: Facts, tickets: Tickets, service: string, head: string, shown: string, local: string[],

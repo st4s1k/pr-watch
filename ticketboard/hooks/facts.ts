@@ -42,7 +42,8 @@ function ioOf($: EngineInterface): Io {
       return { status: r.status, text: r.text }
     },
     async vars() {
-      return { HOME: (await $.env.get('HOME')) || '', TMPDIR: (await $.env.get('TMPDIR')) || '', JIRA_CREDENTIALS: (await $.env.get('JIRA_CREDENTIALS')) || '' }
+      return { HOME: (await $.env.get('HOME')) || '', TMPDIR: (await $.env.get('TMPDIR')) || '', JIRA_CREDENTIALS: (await $.env.get('JIRA_CREDENTIALS')) || '',
+        CLAUDE_CONFIG_DIR: (await $.env.get('CLAUDE_CONFIG_DIR')) || '' }
     },
     now: () => $.clock.now(),
   }

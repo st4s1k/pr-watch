@@ -50,7 +50,7 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
 
 // The tickets as a tree (the maintainer, 2026-10-07: "would like to see tickets and subtasks displayed in a tree"): the
 // story; its open subtasks, each with the tickets it links; then the open tickets the story links, grouped under Jira's
-// own word for the link, blockers first ("blocked by API-3326"), each over its PRs in any repo; every closed one folded
+// own word for the link, blockers first ("blocked by ABC-3326"), each over its PRs in any repo; every closed one folded
 // into the last line. Each line: the key (a link to Jira), its title, then status and assignee, each in one column for
 // the whole tree; a PR's line: its number (a link), repo and title, and one word for where it stands.
 type Branch = { lead: string; how: string; t?: JiraTicket; closed?: JiraTicket[]; pr?: LinkedPr }

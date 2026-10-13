@@ -12,7 +12,7 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import order, pick, prs, read, search, start, starts, who, work  # noqa: E402
+from tickets import clonefiles, order, pick, prs, read, search, start, starts, who, work  # noqa: E402
 
 SAID = {"merged": "its PR #{number} merged", "closed": "its PR #{number} closed"}
 
@@ -53,7 +53,7 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
             dropped.append((key, said))
             continue
         try:
-            repo, because = pick.pick(watched, row, rows, found)
+            repo, because = pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
         except ValueError as failure:
             dropped.append((key, str(failure)))
             continue

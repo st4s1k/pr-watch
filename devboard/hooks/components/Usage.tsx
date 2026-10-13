@@ -8,6 +8,7 @@
 // gate, its box by its label (the maintainer: "I don't like the placement of the on-off button"). In Ghostty the week's
 // bar is a chart with the days under it (WeekChart.tsx), and the week's name a dropdown: "Week ▾" picks the week or
 // the day that holds now (DayChart.tsx; the maintainer, 2026-10-12)
+import type { Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
 import { aheadOf, behindOf, gateOf, gateParts } from '../gate.ts'
@@ -101,9 +102,10 @@ function freeParts(u: Week, w: number): Seg[][] {
 // Calm: not ahead of the calendar, and not within two points of where builds pause
 export const calm = (u: Week) => aheadOf(u) <= 0 && (u.calendar == null || u.week < u.calendar + u.gate_points - 2)
 
-type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void }
+// room: the gate's room at now, for the Day view (dayroom.ts)
+type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null }
 
-export function Usage({ usage: u, width, chart = 'week', onChart }: UsageProps) {
+export function Usage({ usage: u, width, chart = 'week', onChart, room = null }: UsageProps) {
   const iw = inside(width)
   if (!u) {
     return (
@@ -124,7 +126,7 @@ export function Usage({ usage: u, width, chart = 'week', onChart }: UsageProps) 
       <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />
       <Gap key="u-gap-win" />
       <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />
-      {weekRows(u, iw, chart)}
+      {weekRows(u, iw, chart, room)}
       <Gap key="u-gap-week" />
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}

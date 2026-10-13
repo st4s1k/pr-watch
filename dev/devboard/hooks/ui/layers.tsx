@@ -75,12 +75,12 @@ export function EdgeCard({ head, children, ...card }: CardProps & { head: Render
 
 // A list's card on the board (List.tsx: Queue, Bugs, Tools, Released, Done), as tall as what it shows: its title line
 // `head` over no hit layer, so its buttons (the dropdown's face, ▲ ▼) take their own clicks where they are; a hit
-// layer keyed as the card over its rows
-export function ListCard({ head, children, ...card }: CardProps & { head: RenderElement }) {
+// layer keyed as the card over its rows, or the list's own (`layer`: a queue's, queuehit.tsx)
+export function ListCard({ head, layer, children, ...card }: CardProps & { head: RenderElement; layer?: RenderElement }) {
   const { Box } = drawing().el
   return (
     <EdgeCard {...card} head={head}>
-      <Box key={card.key + '-rows'} flexDirection="column">{children}<HitLayer key={card.key} /></Box>
+      <Box key={card.key + '-rows'} flexDirection="column">{children}{layer ?? <HitLayer key={card.key} />}</Box>
     </EdgeCard>
   )
 }

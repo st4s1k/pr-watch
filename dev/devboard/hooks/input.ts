@@ -13,7 +13,7 @@ import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
-import { listOf } from './lists.ts'
+import { isQueue, listOf, type QueueKey } from './lists.ts'
 import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
@@ -81,8 +81,25 @@ async function foldAt($: EngineInterface, key: string, y: unknown) {
 
 // A hit layer posted: a click on a card's title line folds it; else it shuts an open dropdown, and selects its list (a
 // folded one never) or lets the selected one go; a key moves the selected list, else the board
-async function hit($: EngineInterface, key: string, d: { down?: boolean; y?: unknown; key?: string }) {
+// A queue's "pause here" (queuehit.tsx: a click on an item's number, or on its pause line's ×): run-queue.sh pause-at
+// <list> <title> (runner/ts/pauseat.ts), that runner pausing before the item; '' takes it away. Shown at once; a read
+// that ran across it is dropped (changedByPress)
+async function pauseHere($: EngineInterface, list: QueueKey, title: string) {
+  if (board.data) board.data = { ...board.data, pause_at: { ...board.data.pause_at, [list]: title || undefined } }
+  changedByPress()
+  $.ui.invalidate('ui.render')
+  try {
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, 'pause-at', list, ...(title ? [title] : [])],
+      { cwd: board.tools, timeoutMs: 20000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || r.stdout.trim() || 'exit ' + r.exitCode)
+  } catch (err) {
+    $.ui.toast('Could not set the pause here: ' + (err instanceof Error ? err.message : String(err)))
+  }
+}
+
+async function hit($: EngineInterface, key: string, d: { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown }) {
   const list = listOf(key)
+  if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
   if (d.down) {
     if (await foldAt($, key, d.y)) return
     if (clicked(list && !folded(view.folds, list) ? list : null, await $.clock.now())) $.ui.invalidate('ui.render')
@@ -107,7 +124,7 @@ export function registerInput(on: On) {
 
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
-    const d = (e.data || {}) as { down?: boolean; y?: unknown; key?: string; points?: unknown; on?: unknown }
+    const d = (e.data || {}) as { down?: boolean; y?: unknown; key?: string; points?: unknown; on?: unknown; pauseAt?: unknown }
     if (/^hit-/.test(e.element)) {
       await hit($, e.element.slice(4), d)
       return {}

@@ -25,18 +25,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    go back, as Pause did): each press counts from the number on screen, not the last read; the writes to gate.json go
    one after another, the last one wins; no read in between shows an older number. Test: five quick ▲ from 21 show
    22, 23, 24, 25, 26 and leave 26 in gate.json.
-2. **Builders write each test first, run it alone, and see it fail, then pass: no test ships never run.** *(S · behaviour)*
-   The maintainer, 2026-10-13, asked "should we use TDD", then "yes, queue both", after the bug list filled with ~40
-   "<test> fails on vX" items, mostly tests written but never run (state/.test-later: "write tests and run none").
-   Expected: runner/ts/buildloop.ts TEST_LATER (and the build prompt's steps 3 and 5) say: write each new or changed
-   test first, run only it (`tests/run.sh <module>.<Class>.<test>`), see it fail for the item's reason, make the
-   change, run it again and see it pass; a test that cannot fail first says why in the commit. Still no full suite,
-   no whole module, no tour page test: the tests job keeps running those on each release. The same for the bug
-   lane. TEST_LATER's quote gets the maintainer's words above. WORK.md's "Rules for building" line "Builders write
-   tests and run none until the suite is fast" says the same (the session applies it at the push). Tests: the build
-   prompt with .test-later names the test-first steps and the single-test run, and still forbids the full suite.
-   Confirmed: the maintainer, 2026-10-13: "should we use TDD", then "yes, queue both".
-3. **Only one Mac's runner builds at a time: it holds a lock on origin, and another Mac's runner waits and says who holds it.** *(S · behaviour)*
+2. **Only one Mac's runner builds at a time: it holds a lock on origin, and another Mac's runner waits and says who holds it.** *(S · behaviour)*
    The maintainer, 2026-10-13: "I want to be able to continue development from any github host or machine, so
    pr-watch-tools has to become part of the repo", "what if I clone the main repo, how do I continue work", then
    "Lock on origin" for two Macs that both run the runner (they would build the same items and clash on push).
@@ -48,7 +37,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    network: it keeps the lock it holds and starts nothing new until it can renew. Tests: two runners on one fake
    origin, one builds and the other waits with the host; a lock 31 minutes old is taken; Stop lets it go; a lost
    renewal stops new builds. Confirmed: the maintainer's "Lock on origin" above.
-4. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+3. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -73,7 +62,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    column; a SETTINGS dropdown still opens and saves.
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
-5. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+4. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -87,7 +76,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
-6. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+5. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -101,7 +90,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
    mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
    --blur-built its words no longer read; a clean pair passes.
-7. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
+6. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
    The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc".
    Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page that
    names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
@@ -115,7 +104,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
    for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
    drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
-8. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+7. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -149,6 +138,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 Nothing waits.
 
 ## Done
+
+- **Builders write each test first, run it alone, and see it fail, then pass: no test ships never run.** *(S · behaviour)*
+  Built by hand by the dev session on 2026-10-13 while the tools runner was paused for the move (the maintainer:
+  "yeah I thought we go TDD"): runner/ts/buildloop.ts's note is TEST FIRST (single-test run, red then green, no
+  full suite or whole module), with the move-out exception; its test written first and seen failing; runner tests
+  324 of 324 pass.
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
 

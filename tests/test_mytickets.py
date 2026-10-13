@@ -242,7 +242,7 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js(f"[{card}.previousElementSibling.dataset.key, {card}.previousElementSibling.className,"
                                  f" {card}.querySelector('.tsay').textContent,"
                                  f" [...{card}.querySelectorAll('.tpart > b')].map(b => b.textContent),"
-                                 f" {card}.querySelector('.tq').textContent, {card}.querySelector('.tans input').placeholder,"
+                                 f" {card}.querySelector('.tq').textContent, {card}.querySelector('.abox textarea').placeholder,"
                                  f" [...{card}.querySelectorAll('.tsteps > span')].map(s => [s.textContent, s.className]),"
                                  f" [...{card}.querySelectorAll('.tac > div')].map(d => d.textContent),"
                                  f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
@@ -255,13 +255,16 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js(f"{card}.querySelector('.tpart:nth-of-type(3) > div').textContent.trim()"),
                          "api · the parent's PRs")
         state = "(document.querySelector('.tkrow[data-key=\"API-8\"] .pstate') || {}).textContent"
-        page.js("(i => { i.value = '  Both: Voided and Cancelled '; i.form.requestSubmit(); })"
-                "(document.querySelector('.tkcard .tans input'))")   # Send: no process of its session runs here
+        page.js("(t => { t.value = '  Both: Voided and Cancelled '; t.closest('.abox').querySelector('button').click(); })"
+                "(document.querySelector('.tkcard .abox textarea'))")   # Send: no process of its session runs here
         page.wait(f"({state} || '').trim().startsWith('Its session did not get your answer')")
-        self.assertEqual(page.js(f"{state}.trim()"), "Its session did not get your answer: the session is gone: no "
-                                                     "process of it runs", "the messenger's why, on the row")
-        self.assertEqual(page.js(f"[!!{card}.querySelector('.tans input'), {card}.querySelector('.tq').textContent]"),
-                         [True, "Voided only, or Cancelled too?"], "the question stays, its box too")
+        why = "Its session did not get your answer: the session is gone: no process of it runs"
+        self.assertEqual(page.js(f"{state}.trim()"), why, "the messenger's why, on the row")
+        page.wait(f"!!{card}.querySelector('.abox textarea')")
+        self.assertEqual(page.js(f"[{card}.querySelector('.abox textarea').value, {card}.querySelector('.abwhy').textContent,"
+                                 f" {card}.querySelector('.tq').textContent]"),
+                         ["Both: Voided and Cancelled", why, "Voided only, or Cancelled too?"],
+                         "the question stays, its box back with your text and the reason under it")
         page.click(".tkcard button.danger")
         page.wait(f"({state} || '').trim() === 'You stopped it'")
         self.assertEqual(page.js(f"[document.querySelector('.tkrow[data-key=\"API-8\"] .tstate button').textContent,"
@@ -280,6 +283,70 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "a second click folds it")
         self.assertEqual(page.js("document.querySelector('.tkrow[data-key=\"API-7\"]').tabIndex"), -1,
                          "a row with no card of PR Watch's opens Jira: not a toggle")
+        self.assertEqual(page.errors(), [])
+
+    def test_your_answer_leaves_the_box_at_once_and_the_card_says_what_became_of_it(self):
+        """Bug "Your answer on a ticket's card leaves the box the moment you press ⌘Return or Send": the box grows
+        with what you write up to about 12 lines, then scrolls, and holds 20000 characters; Return adds a line;
+        ⌘Return sends, and the box goes at once: "Your answer: <text> · sending…". Sent: the text alone, as the tab's
+        answer says it. Refused: the box comes back with your text and the reason under it, in red. The gallery's
+        row, each press held until the test answers it."""
+        page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
+        page.js("window.calls = []; window.reply = null; window.row = q => ({key: 'API-9', title: 'T', url: '#',"
+                " status: 'In Progress', tone: 'prog', points: '1 pt', priority: '↓ Low', ptone: '', hover: '', now: null,"
+                " button: null, menu: [], card: Object.assign({}, ticketCard.samples.asks, {question: q})});"
+                " window.asks = {text: 'Which states count as void?', answer: null};"
+                " window.frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'asked',"
+                " className: 'tickets-frame'}), document.body.firstChild);"   # its own: a gallery frame keeps its cards
+                " window.tab = q => myTickets.draw(frame, {answer: {login: true,"
+                " note: '', stale: false, refused: false, count: 1, points: true, flow: {}, groups: [{id: 'open',"
+                " title: '', note: '', fold: false, rows: [row(q)]}]}, opened: ['API-9'], local: true,"
+                " onAct: (key, act, more) => new Promise(done => { calls.push([key, act, more]); reply = done; })});"
+                " tab(asks); 0")
+        box = "document.querySelector('#asked .tkcard .abox textarea')"
+        page.wait(f"!!{box}")
+        self.assertEqual(page.js(f"[{box}.maxLength, {box}.closest('.abox').querySelector('.abhint').textContent]"),
+                         [20000, "Write it, or paste the thread as it is. Return adds a line; ⌘Return sends."])
+        key = "(t, more) => t.dispatchEvent(new KeyboardEvent('keydown', Object.assign({key: 'Enter', bubbles: true," \
+              " cancelable: true}, more)))"
+        typed = "(t, text) => { t.value = text; t.dispatchEvent(new Event('input', {bubbles: true})); }"
+        heights = page.js(f"(t => {{ const h = () => t.getBoundingClientRect().height, one = h();"
+                          f" ({typed})(t, 'a\\nb\\nc\\nd\\ne\\nf'); const six = h();"
+                          f" ({typed})(t, Array(40).fill('a line').join('\\n')); const forty = h();"
+                          f" return [one, six, forty, t.scrollHeight > t.clientHeight, getComputedStyle(t).overflowY]; }})({box})")
+        self.assertLess(heights[0], heights[1], "it grows with what you write")
+        self.assertLess(heights[1], heights[2])
+        self.assertLessEqual(heights[2], 270, "about 12 lines at most")
+        self.assertEqual(heights[3:], [True, "auto"], "then it scrolls")
+        page.js(f"({typed})({box}, 'Both,\\nVoided and Cancelled'); ({key})({box}, {{}}); 0")
+        self.assertEqual(page.js("calls.length"), 0, "Return adds a line, never sends")
+        page.js(f"({key})({box}, {{metaKey: true}}); 0")
+        card = "document.querySelector('#asked .tkcard')"
+        said = f"{card}.querySelector('.tq.tdim').textContent"
+        page.wait(f"!!{card}.querySelector('.tq.tdim')")
+        self.assertEqual(page.js(f"[calls, !!{card}.querySelector('textarea'), {said}]"),
+                         [[["API-9", "answer", {"text": "Both,\nVoided and Cancelled"}]], False,
+                          "Your answer: Both,\nVoided and Cancelled · sending…"], "the box went at once")
+        page.js("tab({text: asks.text, answer: 'Your answer: Both,\\nVoided and Cancelled'}); reply({ok: true}); 0")
+        page.wait(f"!{said}.includes('sending')")
+        self.assertEqual(page.js(f"[!!{card}.querySelector('textarea'), {said}]"),
+                         [False, "Your answer: Both,\nVoided and Cancelled"], "sent: the text alone")
+        page.js("tab(Object.assign({}, asks, {text: 'And a suspended market?'})); 0")   # it asks again
+        page.wait(f"!!{box}")
+        page.js(f"({typed})({box}, 'Void it too'); {box}.closest('.abox').querySelector('button').click(); 0")
+        page.wait(f"!{card}.querySelector('textarea')")
+        row = "document.querySelector('#asked .tkrow[data-key=\"API-9\"] .tkey')"
+        page.js(f"{row}.click(); 0")                       # the card folds while it sends, and opens again
+        page.wait(f"!{card}")
+        page.js(f"{row}.click(); 0")
+        page.wait(f"!!{card}")
+        self.assertEqual(page.js(f"[!!{card}.querySelector('textarea'), {said}]"),
+                         [False, "Your answer: Void it too · sending…"], "still on its way")
+        page.js("reply({ok: false, message: 'Its session did not get your answer: the session is gone'}); 0")
+        page.wait(f"!!{box}")
+        got = page.js(f"(w => [{box}.value, w.textContent, getComputedStyle(w).color])({card}.querySelector('.abwhy'))")
+        self.assertEqual(got, ["Void it too", "Its session did not get your answer: the session is gone",
+                               page.colour("--red")], "the box back with your text, the reason under it in red")
         self.assertEqual(page.errors(), [])
 
     def test_a_phones_card_holds_build_it_the_row_has_no_room_for(self):

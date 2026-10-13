@@ -2383,6 +2383,16 @@ shipped is in `CHANGELOG.md`.
   `dashboard_bytes` raised by that.
   Why: specs/mytickets.md (part 2, "The card" and "Asking you, on the page"): "the card's answer box sends your
   answer to the session through the messenger … It works from the phone; Open terminal stays for the Mac".
+- **Your answer leaves the card's box at once; the box takes a pasted thread.** On ⌘Return or Send the box goes, and
+  the card says "Your answer: <text> · sending…". Then it shows the server's line: the text alone, or "· approve it
+  in its session" while Claude Code holds it. One refused brings the box back with your words in it and the reason
+  under it, in red. The box is the one of "Questions for others" (mockups/decisions-needed, `ui/answerbox/`): it
+  grows up to about 12 lines, then scrolls; Return adds a line; up to 20000 characters (`bin/tickets/answer.py`).
+  One over 2000 goes to the session as `answer.md` in the ticket's folder, its path in the message: the messenger's
+  model copies a message by hand within 120 s.
+  Why: the maintainer, 2026-10-13: "after I send an answer with enter to a ticket building session, the input box
+  doesn't go away and the send is disabled, it's unclear what happened, maybe it should disappear as soon as it is
+  sent?", and "I might write by hand, or copy a jira or slack thread of comments".
 - **My tickets' flow: Plan, Build and Ready run by themselves, each while its switch is on; all off by default.**
   config.json's block `tickets` (`bin/tickets/flow.py`). Each runs after each check, inside the working hours only.
   Plan (`auto_plan`) starts PR Watch's session, as Start does, on each To Do ticket of your active sprints that nobody

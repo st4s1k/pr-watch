@@ -92,8 +92,23 @@ class Send(Setup):
         self.started(kit)
         self.assertEqual(self.send(kit, "   ")[0], 400)
         self.assertEqual(self.send(kit, "x" * (answer.LONGEST + 1)), (400, {"ok": False, "message":
-                                                                         "An answer is 1 to 2000 characters"}))
+                                                                         "An answer is 1 to 20000 characters"}))
         self.assertEqual(self.acts.messages, [])
+
+    def test_a_pasted_thread_of_20000_characters_goes_in_a_file_its_session_reads(self):
+        """The messenger's model copies a message by hand within 120 s: a long answer goes in the ticket's folder and
+        the message names it. One of up to 2000 characters, as before, goes in the message itself."""
+        kit = self.kit([row("ABC-8")])
+        self.started(kit)
+        thread = ("Ana 10:42\n(a). ADR-019 is about re-grading, a void is different.\n\n" * 400)[:20000].strip()
+        self.assertEqual(self.send(kit, thread), (200, {"ok": True}), "a Slack or Jira thread fits")
+        path = os.path.join(work.folder(self.state, "ABC-8"), answer.FILE)
+        self.assertEqual(self.acts.messages, [("s1", answer.LONG.format(question=QUESTION, key="ABC-8", path=path))])
+        self.assertNotIn("re-grading", self.acts.messages[0][1])
+        with open(path, encoding="utf-8") as kept:
+            self.assertEqual(kept.read(), thread, "every line of it")
+        self.assertEqual(work.record(self.state, "ABC-8")["answer"], thread, "the card shows it all")
+        self.assertEqual(answer.INLINE, 2000)
 
     def test_the_route_answers_with_the_tab_drawn_again(self):
         kit = self.kit([row("ABC-8")])

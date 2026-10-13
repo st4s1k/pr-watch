@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A map of where each file goes
+- **Changed** Nothing changes for you, only the notes for those who build PR Watch. `ARCHITECTURE.md` has a new
+  table, "Where each file goes". It names each loose Python file in `bin/` and `dashboard/`, the part it belongs to,
+  and the move-out that takes it there.
+- **Changed** 26 new move-outs are in the queue, one per plugin. The 26 parked ones stay parked, because each is
+  built or a queued item covers it.
+- **Changed** `tests/test_architecture.py` fails a new loose file that has no row in the table, and a row whose file
+  is gone.
+
 ## v1.169.2 · 2026-10-13
 
 ### Start picks the repo a ticket names in its title, its component or a file

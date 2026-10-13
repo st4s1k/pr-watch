@@ -771,6 +771,18 @@ class Components(unittest.TestCase):
                   " [...c.querySelectorAll('.cardbar .cbmenu button')].map(e => e.textContent)]; })()")
         self.assertEqual(page.js(theirs), [0, 0, "Approve", ["Reopen terminal", "Export"]],
                          "others' PRs' cards follow the same rule with their own actions")
+        # a review whose findings stand dropped your approval at its head: the line says so, Approve again in the bar
+        dropped = ("(() => { const p = Object.assign(tourPr(), {turn: 'author', head: 'abc1234', approvalDropped: 'abc1234'}),"
+                   " d = document.createElement('div'); d.innerHTML = cardOf(p); const c = d.firstElementChild,"
+                   " b = c.querySelector('.cardbar .acts > [data-approve]');"
+                   " return [[...c.querySelectorAll(':scope > .bgline .result.amber')].map(e => e.textContent),"
+                   " b && [b.textContent, b.dataset.approve === p.repo + '#' + p.number, b.dataset.head]]; })()")
+        self.assertEqual(page.js(dropped), [["Your approval of abc1234 was dropped by this review: its findings stand"],
+                                            ["Approve again", True, "abc1234"]])
+        self.assertEqual(page.js(dropped.replace("approvalDropped: 'abc1234'", "approvalDropped: null")), [[], None],
+                         "nothing dropped: neither")
+        self.assertEqual(page.js("approveButton.again(Object.assign(tourPr(), {turn: 'reviewing', approvalDropped: 'abc1234'}), locks)"), "",
+                         "a review runs on it: its press would be refused")
         self.assertEqual(page.errors(), [])
 
     def test_what_needs_your_call_shows_plainly_and_push_by_itself_says_what_it_did(self):

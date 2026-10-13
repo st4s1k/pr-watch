@@ -537,6 +537,9 @@ rules on its repo and its author, set in ⚙ Settings → Rules:
   reviewed never approve, so a value there is dropped on Save.
 - **Approve** posts your approval only at the head the review found nothing outstanding in; a new push takes it
   away, and the PR gets its own review.
+- **Approve again**: a review whose findings stand never puts back your approval its lock dropped. `end-pass
+  --verdict request` writes that commit in the PR's mark (`dropped`), and the card says so and offers Approve again
+  at that commit. A later pass at the same commit with no verdict, or with findings again, keeps it.
 - `start-pass` prints the PR's level and the verdicts it allows, and locks a Comments-only PR like any other;
   `end-pass` takes the lock off and refuses an approval or a change request the settings forbid, so a slip of the
   model posts nothing.

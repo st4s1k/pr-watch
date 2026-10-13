@@ -1,5 +1,6 @@
 """A pass's approval on GitHub, for bin/watch-prs.py end-pass: whether one may go up, posting it, and putting back
-the approval of ours that the pass's own lock took out of the count, also where a lock comes off outside end-pass.
+the approval of ours that the pass's own lock took out of the count, also where a lock comes off outside end-pass;
+with findings that stand it stays gone, and the card offers Approve again (stays_dropped()).
 
 Why: Errors record 974fdf82e2be (2026-10-12): a Comments-only pass dropped the approval that stood at its head. Its
 lock came after the approval, so dismissing the lock left no approval that counted, and only --verdict approve
@@ -12,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import reviewdecision  # noqa: E402
+import reviewmarks  # noqa: E402
 
 ALREADY = "already approved at this head"
 BACK_HINT = "Your approval from before the review no longer counts: approve the PR again (the link)."
@@ -54,23 +56,54 @@ def post(repo, number, pr, head):
         return False
 
 
-def put_back(repo, number, pr, head, lock):
-    """Posts our approval at `head` again when dismissing the pass's lock (its id) took it out of the count: only
-    what stood before the pass, never a new one. Returns what it did, or "" when nothing was dropped (no lock taken
+def dropped(repo, number, pr, head, lock):
+    """Our approval at `head` that dismissing the pass's lock (its id) took out of the count, or None: no lock taken
     off, the PR closed, its head moved, no approval before the lock, one at an older head, or ours came again after
-    the lock). Raises NotPutBack, its words for the Errors panel."""
+    the lock. Raises NotPutBack when the PR or its reviews were not read."""
     if not lock or pr.get("state") in ("MERGED", "CLOSED"):
-        return ""
+        return None
     if pr.get("state") != "OPEN":                     # end-pass could not read the PR
         raise NotPutBack(f"{UNCHECKED}: the PR was not read", READ_HINT)
     if pr.get("headRefOid") != head:
-        return ""
+        return None
     try:
         reviews = cardread.reviews_of(repo, number)
     except Exception as failure:
         raise NotPutBack(f"{UNCHECKED}: the reviews were not read ({prwatch.one_line(failure, 160)})",
                          READ_HINT) from failure
-    if not reviewdecision.dropped_by(reviews, repo["me"], lock, head):
+    return reviewdecision.dropped_by(reviews, repo["me"], lock, head)
+
+
+def stays_dropped(repo, number, pr, head, lock):
+    """For a pass whose findings stand (--verdict request), which puts nothing back: (`head` when its lock took our
+    approval there out of the count, for the PR's mark: the card says so and offers Approve again, else None; what
+    to say, or ""). A PR or reviews not read only leave the card without it: nothing on GitHub is wrong."""
+    try:
+        gone = dropped(repo, number, pr, head, lock)
+    except NotPutBack as failure:
+        return None, f"{failure}: the card does not offer Approve again"
+    if not gone:
+        return None, ""
+    return head, f"your approval at {head[:7]} stays dropped: the findings stand; the card offers Approve again"
+
+
+def lock_off_later(config, repo, number, lock, pr):
+    """stays_dropped for a lock end-pass left on a pass whose findings stood, taken off at its one more try
+    (bin/locksleft.py): the PR's mark at its head, which that end-pass wrote, then says so. Returns what to say, or
+    "" (also when the mark is at another head: a push since, which gets its own review)."""
+    head = pr.get("headRefOid") or ""
+    gone, said = stays_dropped(repo, number, pr, head, lock)
+    if gone and not reviewmarks.change_at(config["state_dir"], repo["name"], number, head,
+                                          lambda mark: mark.update(dropped=head)):
+        return ""
+    return said
+
+
+def put_back(repo, number, pr, head, lock):
+    """Posts our approval at `head` again when dismissing the pass's lock (its id) took it out of the count
+    (dropped()): only what stood before the pass, never a new one. Returns what it did, or "" when nothing was
+    dropped. Raises NotPutBack, its words for the Errors panel."""
+    if not dropped(repo, number, pr, head, lock):
         return ""
     try:
         post(repo, number, pr, head)

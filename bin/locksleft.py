@@ -1,6 +1,7 @@
 """The reviewing locks an end-pass could not take off a PR, kept in <state_dir>/locks-left.json, and the one more
 try of each at a check of its repo (bin/watch-prs.py check), RETRY_AFTER later. Once that try takes the lock off, the
-approval of ours it took out of the count goes back (bin/passapproval.py), unless the pass's findings stood.
+approval of ours it took out of the count goes back (bin/passapproval.py), unless the pass's findings stood: then
+the PR's mark says it stays gone, and the card offers Approve again.
 
 Why: from the error audit, a failed dismissal only printed in the session's window, and its lock held the merge with
 nothing in Errors. The review of the build that made end-pass put the approval back (2026-10-12): the one more try
@@ -132,8 +133,10 @@ def retry(config, repo):
             prwatch.log_action(config["state_dir"], f"{what}: the lock end-pass left is still on after one more try")
             continue
         prwatch.recovered(PASSES, "", state_dir=config["state_dir"], group=group)
-        back = passapproval.after_lock_off(config, repo, number, taken if entry.get("back") else None, PASSES,
-                                           lock_group(repo, number, "approval"), pr)
+        if entry.get("back"):                             # the findings did not stand: ours goes back
+            back = passapproval.after_lock_off(config, repo, number, taken, PASSES, lock_group(repo, number, "approval"), pr)
+        else:                                             # they stood: it stays gone, the card offers Approve again
+            back = passapproval.lock_off_later(config, repo, number, taken, pr)
         prwatch.log_action(config["state_dir"], (f"{what}: the lock end-pass left was taken off at a later check"
                                                  if locks else f"{what}: the lock end-pass left holds nothing any more")
                            + (f"; {back}" if back else ""))

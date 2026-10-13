@@ -289,6 +289,41 @@ def status_body(status, session=None, final=False, **env):
 BOOK_WHY, TICKET_WHY = "to keep the lock and the status current", "to know what the PR must do"
 
 
+class ApproveAgain(unittest.TestCase):
+    """A review whose findings stand and whose lock took your approval at its head out of the count: the card says
+    so and offers Approve again (the mark's "dropped"), until GitHub counts one of yours there again or a push came.
+    The maintainer (2026-10-13): no approval put back over findings that stand; Approve again on the card."""
+    HEAD = "2150000000000000000000000000000000000215"
+    SETTINGS = {"pass_level": "full", "why": {"review_level": "global"}, "auto_approve": False}
+
+    def approved(self, *states):
+        """Your reviews, oldest first, each at HEAD."""
+        return [dict(review(n, state, "", minutes_ago=10 - n), commit_id=self.HEAD) for n, state in enumerate(states)]
+
+    def test_the_card_knows_the_approval_github_counts_for_you(self):
+        for states, counted in ((["APPROVED"], "2150000"), (["APPROVED", "COMMENTED"], "2150000"),
+                                (["APPROVED", "DISMISSED"], None), (["APPROVED", "CHANGES_REQUESTED"], None), ([], None)):
+            with self.subTest(states=states):
+                self.assertEqual(cardread.review_facts(ME, 215, self.approved(*states))["myApproval"], counted)
+        other = [dict(review(1, "APPROVED", "", login="lena"), commit_id=self.HEAD)]
+        self.assertIsNone(cardread.review_facts(ME, 215, other)["myApproval"], "only yours")
+
+    def card(self, mark, level="full", **pr):
+        with mock.patch.object(server.prwatch, "pr_settings", return_value=dict(self.SETTINGS, pass_level=level)):
+            return server.with_level({}, ME, dict({"head": "2150000", "author": "lena"}, **pr), mark)
+
+    def test_approve_again_until_github_counts_yours_or_a_push_came(self):
+        mark = {"head": self.HEAD, "at": stamp(5), "dropped": self.HEAD}
+        self.assertEqual(self.card(mark)["approvalDropped"], "2150000")
+        self.assertIsNone(self.card(mark)["readyAt"], "the findings stand: not ready for your approval")
+        self.assertIsNone(self.card(mark, myApproval="2150000")["approvalDropped"], "you approved it on GitHub since")
+        self.assertIsNone(self.card(dict(mark, approved=self.HEAD))["approvalDropped"], "approved here, not read yet")
+        self.assertIsNone(self.card(mark, head="2151111")["approvalDropped"], "a new push: it gets its own review")
+        self.assertIsNone(self.card(mark, level="comments")["approvalDropped"], "Comments only: Approve is refused")
+        self.assertIsNone(self.card({"head": self.HEAD, "at": stamp(5), "ready": True})["approvalDropped"],
+                          "nothing outstanding: Approve, not Approve again")
+
+
 class WhatTheReviewDid(unittest.TestCase):
     """The lock shows what the review did, per step, for the author: "done, 14 actions" and a folded table under the
     steps whose × adds up. The maintainer: "for the author to understand what is being checked"; "what do steps mean?"

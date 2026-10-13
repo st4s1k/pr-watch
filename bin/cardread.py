@@ -25,6 +25,7 @@ import mainci  # noqa: E402
 import minechecks  # noqa: E402
 import minecommits  # noqa: E402
 import prwatch  # noqa: E402
+import reviewdecision  # noqa: E402
 from core import clock  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: the six steps the lock names)
 
@@ -213,7 +214,10 @@ def lock_time(review, parsed, before=None, now=None):
 
 def review_facts(repo, number, reviews, url="", before=None, now=None):
     """What the reviews of one PR mean for the card: lock, real change requests (yours too, also under a hold the old
-    Stale-main guard left, standing or dismissed). before: the PR's lock as the last check read it."""
+    Stale-main guard left, standing or dismissed), and the head of your approval GitHub counts ("myApproval").
+    before: the PR's lock as the last check read it."""
+    counted = reviewdecision.decisive_of(reviews, repo["me"])[-1:]   # GitHub counts only your latest
+    approved = [r["commit_id"] for r in counted if r["state"] == "APPROVED" and r.get("commit_id")]
     mine = [r for r in prwatch.by_time(reviews) if r["user"]["login"] == repo["me"] and r["state"] == "CHANGES_REQUESTED"]
     locks = [r for r in mine if prwatch.is_lock(r)]
     lock = None
@@ -231,7 +235,7 @@ def review_facts(repo, number, reviews, url="", before=None, now=None):
             "changesBy": sorted(r["user"]["login"] for r in changes),
             "changesUrl": f"{url}#pullrequestreview-{changes[-1]['id']}" if changes and url else None,
             "changesAt": changes[-1].get("submitted_at") if changes else None,
-            "myRequests": len(mine)}
+            "myRequests": len(mine), "myApproval": approved[0][:7] if approved else None}
 
 
 def reasons(lines):

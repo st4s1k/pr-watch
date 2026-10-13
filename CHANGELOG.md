@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review with findings that stand says it dropped your approval, and offers Approve again
+- **Added** A review can take away your approval of a commit and leave findings that stand. The card then says so
+  in amber: "Your approval of `2150000` was dropped by this review: its findings stand".
+- **Added** The card has **Approve again**. It posts your approval of that commit, but only when you press it.
+- **Changed** PR Watch never puts that approval back by itself, because findings stand. A new push removes the line
+  and the button, and so does an approval of yours on GitHub.
+- **Added** The tour has a stop for Approve again.
+
 ## v1.167.9 · 2026-10-13
 
 ### A switch's "?" help no longer shows by itself after the app restarts

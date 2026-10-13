@@ -10,32 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
-   The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
-   make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
-   rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
-   ▾ [ workflows off ]", components/SessionSettings.tsx), "and all of them in a card together, so one card contains
-   two cards". Today devboard/hooks/components/Banner.tsx states() packs "● runner: restarts after this item · 13 %
-   ● bug runner: building · 9 % ● tools runner: building · 4 % others < 1 %" onto as few lines as fit, and both
-   blocks sit loose at the top of the board. Expected: one card titled RUNNERS across the board's width, holding two
-   cards one under the other, each as wide as it allows. The first, NOW: one line each, "● runner restarts after
-   this item 13 %", "● bug runner building 9 %", "● tools runner building 4 %", " others < 1 %", then the watchdog's
-   line as now; the names padded to the longest one shown, the states in one column, the shares right-aligned in the
-   last column ("< 1 %" lines up on its "%"); the dots keep their colours and the by-you words. The second,
-   SETTINGS: the session settings rows as now, their dropdowns and buttons working as before. On a narrow board the
-   state is cut with …, never the name or the share. With no shares read yet: the same columns without the last. A
-   runner the board does not show leaves no line. The board's top line's buttons move to the RUNNERS card's title
-   line, at its right end, across from the word RUNNERS (the maintainer: "and put pause/stop in the top right corner
-   vis-a-vis RUNNERS label"): [ Pause ] [ Stop ], with Resume and Start as now (components/Header.tsx
-   headerButtons()); the top line keeps its name and its live time, no buttons. The Stopped, By you and Paused
-   banners and Stuck stay where they are. Tests (devboard/tests): the Runners card holds NOW and SETTINGS in that
-   order and its title line ends with Pause and Stop (Start once stopped), which still pause, stop and start; the
-   top line has no buttons; at 120 and at 60 columns each runner is on its own line, the states start at one x and
-   the shares end at one x; at 60 a long state is cut and its share whole; with no shares the lines have no share
-   column; a SETTINGS dropdown still opens and saves.
-   Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
-   Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
-2. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+1. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -49,7 +24,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
-3. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+2. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -63,7 +38,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
    mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
    --blur-built its words no longer read; a clean pair passes.
-4. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
+3. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
    The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc".
    Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page that
    names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
@@ -77,7 +52,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
    for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
    drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
-5. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+4. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -90,7 +65,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -119,7 +94,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    mock in this session ("▸ QUEUE  3 waiting · next: A push the channel's re…", "▸ TESTS JOB  ⠋ v1.72.3 · 10 of ~38
    min · ends ~11:43") and the quotes above.
 
-7. **The dev board's and the runner's own tests leave no process and no temp folder behind.** *(S · bug)*
+6. **The dev board's and the runner's own tests leave no process and no temp folder behind.** *(S · bug)*
    The maintainer, 2026-10-14: "yes" to ending six idle `node runner/ts/cli.mjs tests` loops left from test runs of
    2026-10-13 20:06–20:25 (each in a temp HOME holding Workspace/pr-watch-tools, origin.git and bin/: test_testsjob.py's
    world, from before the move) and queueing the leak. $TMPDIR also held 10,837 tmp* folders. Expected: each test that
@@ -903,3 +878,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   minutes. With no network it keeps the lock it holds and starts nothing new until it can renew. What it found is in
   state/origin-lock.json. Tests run two Macs on one fake origin. Live at the runners' restart; the board reloads by
   itself.
+- **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one
+  per line, in columns.** *(S · polish)* 160f8a7: The board's top now holds one RUNNERS card across its width, with
+  Pause and Stop (Start once stopped) at the right end of its title line; the top line keeps only its name and live
+  time. Inside it, the NOW card shows each runner on its own line in columns, so the dots, states and shares line up:
+  names padded, states at one spot, each runner's share of the week right-aligned in the last column, then the others'
+  share and the watchdog's line. On a narrow board a long state is cut with …, never the name or the share. Under it,
+  the SETTINGS card holds the model, effort and workflows rows, working as before. The Stopped, By you and Paused
+  banners stay under the card and no longer repeat the states. Every new card folds from its title. Dev board 1.29.0; it
+  reloads by itself.

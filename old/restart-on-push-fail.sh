@@ -1,7 +1,7 @@
 #!/bin/bash
 # The runner started before the "wait for GitHub" change stops when a push fails 5 times; restart it on that commit
 # (the new code waits for GitHub and builds the next item meanwhile). Ends after the first push or stop.
-T=$(cd "$(dirname "$0")" && pwd); REPO="$HOME/Workspace/pr-watch"; n=$(wc -l < "$T/queue.log")
+T=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$T"); n=$(wc -l < "$T/queue.log")
 until tail -n +$((n + 1)) "$T/queue.log" | grep -q "pushed \|push failed 5 times\|stopping\|stopped"; do sleep 20; done
 new=$(tail -n +$((n + 1)) "$T/queue.log")
 echo "$new" | grep -q "push failed 5 times" || exit 0

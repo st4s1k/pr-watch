@@ -52,4 +52,4 @@ The maintainer (2026-10-05): "I want you to inform the ticket board session when
 depends on when you deliver the channel free app". Once the release without channels is out, the pr-watch session (not
 a build session) sends the session named "ticket-board" (ListAgents) one message: "PR Watch vX.Y.Z has no channels:
 you may retire the Channels card and auto-rejoin", and adds the same dated line under "Retire" in
-`~/Workspace/ticket-board/HANDOVER-sessions.md` (so a later ticket board session sees it even if that one has ended).
+`plugins/ticketboard/HANDOVER-sessions.md` (so a later ticket board session sees it even if that one has ended).

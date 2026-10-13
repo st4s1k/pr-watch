@@ -285,7 +285,7 @@ Hand-over 2026-10-05 17:30 (session fab092c0, cleared after this):
 - The orders session checks main for 931d9f2 and the 15:40 simple-message edits itself after the release (channel
   skill-upstream closed).
 
-Not here any more: the ticket board (the ticket-workflow skill as a mod) lives in `~/Workspace/ticket-board`
+Not here any more: the ticket board (the ticket-workflow skill as a mod) lives in `plugins/ticketboard/`
 (SPEC.md), built from a session opened there; this session is for PR Watch only.
 
 ## Hand-over, 2026-10-04 01:05 (the session that started 2026-10-03 06:00)

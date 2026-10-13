@@ -9,7 +9,7 @@ switches, the panel row, the local branch") builds the rest: Rebase now (card, p
 switches, the panel's "Auto-rebase my PRs" row, point 5 (moving the local branch).
 
 Asked by the maintainer in the jobs session (2026-10-01), relayed in the channel `auto-rebase`
-(~/Workspace/tickets/_channels/CHANNEL-JOBS-PR-WATCH-auto-rebase.md, message of 22:07): "need a job that will
+(<tickets_dir>/_channels/CHANNEL-JOBS-PR-WATCH-auto-rebase.md, message of 22:07): "need a job that will
 monitor main changes, fetch periodically, and if main moved, rebase open PRs", "a long running job", then "I think it
 should be a part of that app instead". Case: jobs #62 and #65 fell 3 commits behind main; the required "Stale
 main" check went red and blocked the merge; they were rebased and force-pushed by hand.

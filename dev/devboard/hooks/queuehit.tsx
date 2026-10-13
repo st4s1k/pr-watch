@@ -1,61 +1,48 @@
 // A queue's hit layer (QueueList.tsx: Queue, Bugs, the tools' Queue), a Client region over its rows: as hit.tsx, a
 // click posts { down: true, y } and each key { key } (input.ts selects the list, the keys move it); and its "pause here"
 // (the maintainer, 2026-10-13: "when I hover over a number in the queue, a pause button appears and shows a preview of
-// the line that splits the queue, and when I press it it places", "the same style as paused when you pause the in
-// flight", "visible only on hover"): with the pointer on an item's number, the number turns into the amber ‖ of a
-// Pause and the row shows the line it would make, "── pause here: the runner stops before 3 · <title> ──"; a click
-// there posts { pauseAt: <title> }, or { pauseAt: '' } when that item holds it already; a click on a pause line's ‖ or
-// × posts { pauseAt: '' }. Nothing drawn otherwise: the rows show through. Draws only.
+// the line that splits the queue, and when I press it it places", "visible only on hover"): with the pointer on an
+// item's number it posts { previewAt: <title> }, and the queue draws the line it would make as a row of its own right
+// before that item (2026-10-14: "insert the preview as a new row in the queue, visually, so that it doesn't overlap
+// with a real queue item"); the pointer on that row keeps it, elsewhere posts { previewAt: '' }. A click on the
+// number or on that row posts { pauseAt: <title> }. The item a pause stands before already gets no row ("maybe don't
+// show the preview for the line that already has been placed"); on that pause line's ‖ it posts its own title, and the
+// line reads "✕ Remove pause" ("just change the shape of the pause icon inside the button to X and text Remove
+// pause"): a click there posts { pauseAt: '' }. Draws nothing: the rows show through.
 import type { ClientPointerEvent, ClientSurface } from 'claude-code'
 
-// Each row shown, top down: an item (its number and title), the pause line, or another line (neither)
-export type QueueRow = { item?: { n: number; title: string }; pause?: true }
-type Props = { rows: QueueRow[]; runner: string; paused?: string }   // paused: the title its pause here is before
-type State = { at: number | null }                     // the row whose number the pointer is on
+// Each row shown, top down: an item (its number and title), the pause line, the pause here under the pointer (the
+// title it stands before), or another line (none of them)
+export type QueueRow = { item?: { n: number; title: string }; pause?: true; preview?: string }
+type Props = { rows: QueueRow[]; paused?: string; preview?: string }   // paused: the title its pause here is before
 
 export const NUMBERS = 4                               // " 3  ": the numbers column
-export const CROSS = 3                                 // the pause line's " ×" at its end
-const ROOM = 3                                         // " ‖ ": the Pause's chip
 
-// "── pause here: the runner stops before 3 · <title> ─────", <w> columns, cut with … when longer
-export function previewWords(runner: string, n: number, title: string, w: number) {
-  const words = '── pause here: ' + runner + ' stops before ' + n + ' · ' + title + ' '
-  const line = words + '─'.repeat(Math.max(0, w - [...words].length))
-  return [...line].length > w ? [...line].slice(0, Math.max(0, w - 1)).join('') + '…' : line
-}
-
-export default function QueueHit(props: Partial<Props> | null, surface: ClientSurface<State>) {
-  const { Box, Text } = surface.elements
+export default function QueueHit(props: Partial<Props> | null, surface: ClientSurface<object>) {
+  const { Box } = surface.elements
   const rows = props?.rows || []
-  const runner = props?.runner || 'the runner'
-  if (surface.state === undefined) surface.setState({ at: null })
-  const at = surface.state?.at ?? null
-  const show = (next: number | null) => {
-    if ((surface.state?.at ?? null) !== next) surface.setState({ at: next })
+  // The title a pause here would stand before, with the pointer on row `y` at column `x`: the row's own, on the pause
+  // here's row; the item's, on its number, unless a pause stands before it already; that pause's, on its ‖
+  const wanted = (x: number, y: number) => {
+    const row = rows[y]
+    if (row?.preview) return row.preview
+    if (x >= NUMBERS) return ''
+    if (row?.pause) return props?.paused || ''
+    return row?.item && row.item.title !== props?.paused ? row.item.title : ''
+  }
+  const show = (title: string) => {
+    if ((props?.preview ?? '') !== title) surface.post({ previewAt: title })
   }
   surface.onPointer((e: ClientPointerEvent) => {
-    const row = rows[e.y]
-    const onNumber = e.x < NUMBERS && !!row?.item
     if (e.type === 'down') {
       if (e.button && e.button !== 'left') return
-      if (onNumber) return surface.post({ pauseAt: row!.item!.title === props?.paused ? '' : row!.item!.title })
-      if (row?.pause && (e.x < NUMBERS || e.x >= (surface.columns || 1) - CROSS)) return surface.post({ pauseAt: '' })
+      const title = wanted(e.x, e.y)
+      if (title) return surface.post({ pauseAt: title === props?.paused ? '' : title })
       return surface.post({ down: true, y: e.y })
     }
-    if (e.type === 'leave') return show(null)
-    if (e.type === 'move' || e.type === 'enter') show(onNumber ? e.y : null)
+    if (e.type === 'leave') return show('')
+    if (e.type === 'move' || e.type === 'enter') show(wanted(e.x, e.y))
   })
   surface.onKey((k) => surface.post({ key: k.key }))
-  const w = surface.columns || 1
-  const item = at !== null ? rows[at]?.item : undefined
-  if (!item) return <Box width={w} height={surface.rows || 1} />
-  return (
-    <Box flexDirection="column" width={w} height={surface.rows || 1}>
-      {at ? <Box height={at} /> : null}
-      <Box flexDirection="row">
-        <Text backgroundColor="warning" color="inverseText" bold> ‖ </Text>
-        <Text color="warning">{' ' + previewWords(runner, item.n, item.title, w - ROOM - 1)}</Text>
-      </Box>
-    </Box>
-  )
+  return <Box width={surface.columns || 1} height={surface.rows || 1} />
 }

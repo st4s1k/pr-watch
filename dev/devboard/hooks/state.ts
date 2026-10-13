@@ -7,7 +7,7 @@ import { flip, folded, type Folded } from './folds.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
-import { clampTop, FIRST_PICKS, lengths, type ListKey, type Picks, type Rows } from './lists.ts'
+import { clampTop, FIRST_PICKS, lengths, type ListKey, type Picks, type Previews, type Rows } from './lists.ts'
 import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
@@ -68,6 +68,7 @@ export const view = {
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
   open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then
   picks: { ...FIRST_PICKS } as Picks,
+  previews: {} as Previews,           // each queue's pause here under the pointer (queuehit.tsx), as a row of its own
   chart: 'week' as Chart,             // the Usage card's: the week or the day
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
   laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands
@@ -157,7 +158,7 @@ export function pickChart(pick: Chart) {
 }
 
 // Each list's length and window, as last drawn
-export const shown = () => lengths(board.data, view.rows)
+export const shown = () => lengths(board.data, view.rows, view.previews)
 
 // Moves a list `by` rows, within its ends
 export function moveList(key: ListKey, by: number) {

@@ -81,11 +81,12 @@ async function foldAt($: EngineInterface, key: string, y: unknown) {
 
 // A hit layer posted: a click on a card's title line folds it; else it shuts an open dropdown, and selects its list (a
 // folded one never) or lets the selected one go; a key moves the selected list, else the board
-// A queue's "pause here" (queuehit.tsx: a click on an item's number, or on its pause line's ×): run-queue.sh pause-at
-// <list> <title> (runner/ts/pauseat.ts), that runner pausing before the item; '' takes it away. Shown at once; a read
-// that ran across it is dropped (changedByPress)
+// A queue's "pause here" (queuehit.tsx: a click on an item's number or its pause here's row, or on its pause line's ×):
+// run-queue.sh pause-at <list> <title> (runner/ts/pauseat.ts), that runner pausing before the item; '' takes it away.
+// Shown at once; a read that ran across it is dropped (changedByPress)
 async function pauseHere($: EngineInterface, list: QueueKey, title: string) {
   if (board.data) board.data = { ...board.data, pause_at: { ...board.data.pause_at, [list]: title || undefined } }
+  view.previews = { ...view.previews, [list]: undefined }
   changedByPress()
   $.ui.invalidate('ui.render')
   try {
@@ -97,9 +98,19 @@ async function pauseHere($: EngineInterface, list: QueueKey, title: string) {
   }
 }
 
-async function hit($: EngineInterface, key: string, d: { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown }) {
+// A queue's pause here under the pointer (queuehit.tsx), or none (''): a row of its own right before that item
+function previewHere($: EngineInterface, list: QueueKey, title: string) {
+  if ((view.previews[list] ?? '') === title) return
+  view.previews = { ...view.previews, [list]: title || undefined }
+  $.ui.invalidate('ui.render')
+}
+
+type Posted = { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown; previewAt?: unknown }
+
+async function hit($: EngineInterface, key: string, d: Posted) {
   const list = listOf(key)
   if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
+  if (typeof d.previewAt === 'string' && list && isQueue(list)) return previewHere($, list, d.previewAt)
   if (d.down) {
     if (await foldAt($, key, d.y)) return
     if (clicked(list && !folded(view.folds, list) ? list : null, await $.clock.now())) $.ui.invalidate('ui.render')
@@ -124,7 +135,7 @@ export function registerInput(on: On) {
 
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
-    const d = (e.data || {}) as { down?: boolean; y?: unknown; key?: string; points?: unknown; on?: unknown; pauseAt?: unknown }
+    const d = (e.data || {}) as Posted & { points?: unknown; on?: unknown }
     if (/^hit-/.test(e.element)) {
       await hit($, e.element.slice(4), d)
       return {}

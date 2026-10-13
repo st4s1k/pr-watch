@@ -210,7 +210,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/devsession.py` | `bin/devsession/` | the dev session |
 | `bin/devstart.py` | `bin/devsession/` | the dev session |
 | `bin/devtell.py` | `bin/devsession/` | the dev session |
-| `bin/errorsctl.py` | `bin/errors/` | errors, the rest |
+| `bin/errorsctl.py` | the host | none: it stays |
 | `bin/eventnews.py` | the host | wave 3 (the watcher) |
 | `bin/filelock.py` | `bin/core/` | core takes the last adapters |
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
@@ -350,7 +350,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `dashboard/mytickets.py` | `bin/tickets/` | tickets, the rest |
 | `dashboard/newcode.py` | the host | none: it stays |
 | `dashboard/pages.py` | the host | none: it stays |
-| `dashboard/pagestart.py` | `bin/errors/` | errors, the rest |
 | `dashboard/recency.py` | `bin/cards/` | cards, the rest |
 | `dashboard/replytext.py` | `bin/thread/` | the threads, the rest |
 | `dashboard/reviewpress.py` | `bin/reviews/` | reviews, the rest |
@@ -373,7 +372,7 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
 - core takes the last adapters (M); then main's red dot, the rest (S).
 - the short passes (M); then rebase, the rest (S).
-- errors, the rest (S); updates, the rest (S); the phone (M); the reference repos (M).
+- updates, the rest (S); the phone (M); the reference repos (M).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
 - After reviews part 2 too: the guard, the rest (M); skills, the rest (M); settings, the rest (S); Activity, Logs and
   Sessions (M).

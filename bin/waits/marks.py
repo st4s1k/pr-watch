@@ -3,8 +3,8 @@
     {"<ticket>": {"who": "Lena", "what": "which markets count as void?", "link": "https://…" or "",
                   "by": who set it, as the card says it (a session's name, "you"), "at": when}}
 
-The ticket is the PR's story, as one dev session per ticket keys it (bin/ticketsession.py of_pr()); a PR with no
-ticket is its own ("<repo>#<PR>"). The top finds it; here only the file. Each change is one line in actions.log
+The ticket is the PR's story (bin/ticketsession.py of_pr()), in every repo; a PR with no ticket is its own
+("<repo>#<PR>"). The top finds it; here only the file. Each change is one line in actions.log
 (place: the PR it was changed on and where, its line's end). A mark goes when it is cleared, or once no open PR of
 yours is on its ticket any more (forget())."""
 import os

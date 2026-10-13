@@ -2764,14 +2764,14 @@ class Components(unittest.TestCase):
                          "nothing open, so no owner group: its facts and the others' fold stay under the sentence")
         page.js("moveAs({name: 'API-12-api'}); 0")
         self.assertEqual(page.js(f"[said()[0], {pick}.getAttribute('aria-label')]"),
-                         ["API-12 is on 2 findings.", "The session every PR of ABC-123 tells: API-12-api"],
+                         ["API-12 is on 2 findings.", "The session every PR of ABC-123 in this repo tells: API-12-api"],
                          "its short name in the sentence, as its items' owner lines say it")
         page.js("moveAs({state: 'stopped'}); 0")
         self.assertEqual(page.js(f"[said()[0], dropdown.choices({pick}).map(o => o.label).slice(-1)[0], el.querySelectorAll('.linkbtn').length]"),
                          ["Your move: you stopped telling API-12.", "Tell again", 0], "stopped: Tell again in the menu, no button")
         page.js("moveAs({state: 'none', name: null, session: null, also: [], told: null, claimed: null}); 0")
         self.assertEqual(page.js(f"[said(), {pick}.textContent, {pick}.getAttribute('aria-label')]"),
-                         [["Your move: 2 findings wait for a session.", ""], "a session", "The session every PR of ABC-123 tells: nobody yet"],
+                         [["Your move: 2 findings wait for a session.", ""], "a session", "The session every PR of ABC-123 in this repo tells: nobody yet"],
                          "nobody told: a session ⌄ in the name's place")
         page.js("moveAs({state: 'none', name: null, session: null, also: [], told: null, claimed: null},"
                 " {review: {findings: [{id: 'f1'}, {id: 'f2', mark: 'done'}]}}); 0")

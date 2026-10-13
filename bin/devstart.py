@@ -22,14 +22,15 @@ that finds a session of yours on the ticket by then (or Auto-fix off) stops quie
 bin/devend.py's. Its worktree stays while the PR is open (a next start takes it up, staged work and all) and goes once
 the PR is merged or closed.
 
-- due(): the turn (bin/threadcarry.py's): the ends (bin/devend.py), then a PR that wants a session gets a start,
-  claimed once per ticket, in a process of its own (a fetch and a worktree take seconds to minutes).
+- due(): the turn (bin/threadcarry.py's): the ends (bin/devend.py), then a PR that wants a session gets a start, claimed
+  once per ticket and repo (bin/tiekey.py), in a process of its own (a fetch and a worktree take seconds to minutes).
 - run(): the start (bin/devhands.py: its git, tmux and login steps); card(): the telling line's words;
   call(): the needs-your-call; window(): Open terminal's; drop(): merged or closed.
 
-Kept in <state_dir>/devstarts.json: {ticket: {"pr": "<repo>#<PR>", "ticket", "state": "starting" | "started" |
-"failed" | "held" | "ended", "at", "why", "because": why it took the PR from yours, "tmux", "session", "name", "where",
-"ids": what it told, "gone": PR merged/closed, "done": {"why", "at"}: its work done (bin/devend.py)}}.
+Kept in <state_dir>/devstarts.json: {ticket in a repo (bin/tiekey.py): {"pr": "<repo>#<PR>", "ticket", "state":
+"starting" | "started" | "failed" | "held" | "ended", "at", "why", "because": why it took the PR from yours, "tmux",
+"session", "name", "where", "ids": what it told, "gone": PR merged/closed, "done": {"why", "at"}: its work done
+(bin/devend.py)}}.
 
     devstart.py run <repo> <pr> <state folder>
 
@@ -56,6 +57,7 @@ import selfreview  # noqa: E402
 import takeover  # noqa: E402
 import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
+import tiekey  # noqa: E402
 from core import files  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -69,12 +71,12 @@ CALLS = {"failed": "Auto-fix could not start {label}'s session: {why}",   # call
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 INTRO = ("pr-watch started this session for {label}: Auto-fix is on for {repo} #{pr} and {why}. "
          "You work in a worktree of {branch} made for you ({where}), never the person's own checkout; they may watch "
-         "here (Open terminal on the PR's My PRs card). From now on you are {label}'s dev session: pr-watch tells you "
-         "about every PR of it, and a message about another PR of it names a worktree made for that PR: work on it "
-         "there. Fix, answer and push with the {skill} skill, pr-watch's own rules: never the person's own skills or "
-         "workflow, which are tied to their folders. This session runs in don't-ask mode, its list fixed at its start: "
-         "what is not on it is refused, and nothing waits for the person (the skill's \"Your commands\"). "
-         "pr-watch's folder, $PRW in that skill: {prw}")
+         "here (Open terminal on the PR's My PRs card). From now on you are {label}'s dev session in {repo}: pr-watch "
+         "tells you about every PR of it in {repo}, and a message about another PR of it names a worktree made for "
+         "that PR: work on it there. Fix, answer and push with the {skill} skill, pr-watch's own rules: never the "
+         "person's own skills or workflow, which are tied to their folders. This session runs in don't-ask mode, its "
+         "list fixed at its start: what is not on it is refused, and nothing waits for the person (the skill's \"Your "
+         "commands\"). pr-watch's folder, $PRW in that skill: {prw}")
 
 
 def path(config):
@@ -82,11 +84,11 @@ def path(config):
 
 
 def read(config):
-    return files.read_tables(path(config))
+    return tiekey.read(path(config))
 
 
 def change(config, ticket, value):
-    files.put_key(path(config), ticket, value)
+    tiekey.put(path(config), ticket, value)
 
 
 def stamp(now):
@@ -102,10 +104,10 @@ def label_of(ticket, repo_name, number):
     return ticket["ticket"] or f"{repo_name} #{int(number)}"
 
 
-def session_name(config, ticket, label):
-    """The name of the session it starts: the story's label (bin/ticketlabels.py), else `label`; a session named
-    for another story is never the ticket's (bin/ticketsession.py)."""
-    labels = ticketlabels.of(config, ticket)
+def session_name(config, label):
+    """The name of the session it starts: the story's label (bin/ticketlabels.py), else `label` (label_of()); a
+    session named for another story is never the ticket's (bin/ticketsession.py)."""
+    labels = ticketlabels.of(config, label)
     return f"{labels[0] if labels else label} · Auto-fix"
 
 
@@ -273,7 +275,7 @@ def begin(config, repo_name, number, review, ticket, claimed, label, ids, labels
     branch, repo = devhands.branch_of(review), devhands.watched(config, repo_name)
     hands.ready(config, now)
     where = hands.worktree(config, repo, number, branch)
-    session, name = str(uuid.uuid4()), session_name(config, ticket, label)
+    session, name = str(uuid.uuid4()), session_name(config, label)
     text = INTRO.format(label=label, repo=repo_name, pr=int(number), why=claimed.get("said") or takeover.NOBODY,
                         branch=branch, where=where, skill=devhands.SKILL, prw=prwatch.REPO_DIR) + "\n\n" + \
         takeover.first(repo_name, number, settle.work(review, settle.of(config["state_dir"], repo_name, number)),

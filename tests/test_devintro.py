@@ -20,7 +20,7 @@ import ticketsession  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 T0, RETRY, DB, session = ticket_tests.T0, ticket_tests.RETRY, ticket_tests.DB, ticket_tests.session
-STORY = "#199 is ABC-121, part of ABC-120 (UPL-018), the story you are on: "
+STORY = "#199 is ABC-121, part of ABC-120 (UPL-018), the story you are on in api: "
 WORKTREE = f"Your checkout is on {DB}: fix this PR in a worktree of {RETRY} and leave your checkout as it is."
 
 
@@ -99,12 +99,12 @@ class FirstMessage(ticket_tests.Fixture, unittest.TestCase):
         self.save(202, "feature/ABC-120-story")
         self.found = [session("story", "/work/api-story")]
         self.run_once(202)
-        self.assertEqual(self.lines(0)[1], "#202 is ABC-120 (UPL-018), the story you are on: PR Watch picked you as "
-                                           "the first session on it.")
+        self.assertEqual(self.lines(0)[1], "#202 is ABC-120 (UPL-018), the story you are on in api: PR Watch picked "
+                                           "you as the first session on it.")
         self.save(203, "feature/ABC-125-x", title="X")     # nothing filed, no Jira: its own key stands in
         self.found = [session("x", "/work/api-x")]
         self.run_once(203)
-        self.assertEqual(self.lines(1)[1], "#203 is ABC-125: PR Watch picked you as the first session on it.",
+        self.assertEqual(self.lines(1)[1], "#203 is ABC-125 in api: PR Watch picked you as the first session on it.",
                          "not called a story while nobody knows its story")
 
     def test_a_checkout_on_no_branch_is_told_to_fix_the_pr_in_a_worktree(self):

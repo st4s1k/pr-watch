@@ -1,11 +1,11 @@
 // ---------- Telling: which Claude session pr-watch tells about a PR, and its name as the one place to switch ----------
-// The PR's ticket's own session (bin/devtell.py), the same for every PR of it (bin/ticketsession.py). Its name is its
-// own menu (the maintainer, 2026-10-10: "y" to the name being the dropdown): "Switch to:", all your running sessions,
-// the ticket's first, then the repo's, then the rest, and Stop telling or Tell again last; its latest request in the
-// name's hover. A switch sends the items stuck (ownerUi.stuckIds()) to the session picked at once. The card's sentence
-// (ui/minemove/) puts the name in its words; this module gives the menu (picker()), the words about the session (how
-// it got the PR, what came of its last message, the others on the ticket: facts(), also()) and the request a pick
-// sends (tell()). Those words show in the session's owner group (ui/mineopen/), else under the sentence.
+// The PR's ticket's own session (bin/devtell.py), the same for every PR of it in the repo (bin/ticketsession.py). Its
+// name is its own menu (the maintainer, 2026-10-10: "y" to the name being the dropdown): "Switch to:", all your running
+// sessions, the ticket's first, then the repo's, then the rest, and Stop telling or Tell again last; its latest request
+// in the name's hover. A switch sends the items stuck (ownerUi.stuckIds()) to the session picked at once. The card's
+// sentence (ui/minemove/) puts the name in its words; this module gives the menu (picker()), the words about the
+// session (how it got the PR, what came of its last message, the others on the ticket: facts(), also()) and the request
+// a pick sends (tell()). Those words show in the session's owner group (ui/mineopen/), else under the sentence.
 // Claimed when the session ran pr-watch-ctl.sh claim or you gave it on a card, and on it while its last message
 // reached it; "picked by PR Watch" when PR Watch only proposes it. Others on the ticket get nothing (the maintainer, on
 // round buttons that changed who got the findings with one click: "this is error prone"). The page's act and esc;
@@ -19,6 +19,7 @@ const tellingUi = (() => {
   const status = t => t.told && STATUS[t.told.status] ? STATUS[t.told.status](t) : "";
   const hover = one => one.asked ? `Last asked: "${one.asked}"` : "";
   const about = t => t.ticket || "this PR";
+  const whose = t => t.ticket ? `every PR of ${t.ticket} in this repo` : "this PR";   // one per repo: bin/tiekey.py
   const CLAIMED = {session: (t, when) => `claimed #${t.number} at ${when(t.claimed.at)}`,
     card: (t, when) => `given #${t.number} at ${when(t.claimed.at)}`};
   const ours = t => !!(t.claimed && CLAIMED[t.claimed.by]);   // claimed by it, or given on a card
@@ -58,7 +59,7 @@ const tellingUi = (() => {
         ...stop ? [{value: "do:stop", label: "Stop telling", title: "pr-watch tells this session nothing more about this PR, and says so to it"}] : [],
         ...again(t) ? [{value: "do:again", label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}] : []];
       return html`<button type="button" class="ddbox plain tpick" value="" ...${dropdown.props(moves)}
-        data-dd-menu="" data-tell-do="change" title=${title || undefined} aria-label=${`The session every PR of ${about(t)} tells: ${
+        data-dd-menu="" data-tell-do="change" title=${title || undefined} aria-label=${`The session ${whose(t)} tells: ${
         t.name || "nobody yet"}`} onChange=${picked}>${words}</button>`;   // a menu: ui/dropdown/
     };
   }

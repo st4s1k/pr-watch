@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A claim takes the story's PRs in its own repo only
+
+- **Fixed** A claim in one repo no longer takes the story's PRs in your other repos. Before, two sessions passed each
+  other's messages back and forth.
+- **Changed** A story with PRs in several repos has one session per repo. A claim, **Give #N to it** and PR Watch's
+  pick act in that repo only.
+- **Changed** PR Watch picks a session in a clone of the PR's repo first. It drops its pick of a session elsewhere once
+  one in the repo works on the story.
+- **Changed** Auto-fix starts one session per repo of a story.
+- **Changed** The first message to a session names the repo, as in "#12 is ABC-122, part of ABC-120, the story you
+  are on in web".
+- **Changed** An answer on a merged PR lists the story's open items in that repo only.
+- **Changed** A session kept for a whole story before this release moves by itself to the repo it worked in.
+
 ## v1.168.1 · 2026-10-13
 
 ### PR Watch's own fixer runs only the pr-watch-ctl.sh words pr-fix needs

@@ -39,6 +39,7 @@ from thread import api as thread  # noqa: E402
 
 T0, RETRY, FakeHands, session = devstart_tests.T0, devstart_tests.RETRY, devstart_tests.FakeHands, \
     devstart_tests.session
+TIE = devstart_tests.TIE
 MIN = timedelta(minutes=1)
 STARTS = "api #199: Auto-fix starts ABC-120's session (nobody was on it)"
 UNPUSHED = f"your local branch {RETRY} has commits not on GitHub"
@@ -129,7 +130,7 @@ class Hold(devstart_tests.Setup):
         self.due()
         edit_review(self.config, settled=True)
         self.assertEqual(self.due(T0 + MIN), [])
-        self.assertNotIn("ABC-120", devstart.read(self.config), "nothing open: no call")
+        self.assertNotIn(TIE, devstart.read(self.config), "nothing open: no call")
 
     def test_its_push_is_held_as_a_call_while_your_checkout_has_unpushed_work_and_a_push_of_yours_never_is(self):
         commit(self.yours, "b.txt", "mine\n")
@@ -184,13 +185,13 @@ class End(devstart_tests.Setup):
         self.assertEqual(self.due(T0 + MIN), [], "findings open: not done")
         edit_review(self.config, settled=True)
         self.assertEqual(self.due(T0 + 2 * MIN), [], "done, but in the middle of a step")
-        self.assertEqual(devstart.read(self.config)["ABC-120"]["done"],
+        self.assertEqual(devstart.read(self.config)[TIE]["done"],
                          {"why": devend.PUSHED, "at": "2026-10-07T09:02:00Z"})
         self.found[0]["busy"] = False
         self.assertEqual(self.due(T0 + 3 * MIN), [self.ended])
         self.assertNotIn(self.own["window"], self.alive, "its window closed")
-        self.assertNotIn("ABC-120", devstart.read(self.config))
-        self.assertNotIn("ABC-120", ticketsession.read(self.config), "the turn's list still has it: never picked")
+        self.assertNotIn(TIE, devstart.read(self.config))
+        self.assertNotIn(TIE, ticketsession.read(self.config), "the turn's list still has it: never picked")
         self.assertEqual(self.typed, [], "nothing said: its work is done")
         self.save(199)                                           # a new pass, f1 and f2 open
         self.assertEqual(self.due(T0 + 4 * MIN), [STARTS], "new work starts a session again")
@@ -248,7 +249,7 @@ class End(devstart_tests.Setup):
         self.save(199)                                           # a new pass: f1 and f2 open again
         self.found[0]["busy"] = False
         self.assertEqual(self.due(T0 + 2 * MIN), [])
-        self.assertNotIn("done", devstart.read(self.config)["ABC-120"])
+        self.assertNotIn("done", devstart.read(self.config)[TIE])
         self.assertIn(self.own["window"], self.alive)
 
     def test_its_pr_merged_after_its_push_still_ends_it(self):
@@ -282,7 +283,7 @@ class End(devstart_tests.Setup):
         self.found[0]["busy"] = False
         self.assertEqual(self.due(T0 + 4 * MIN),
                          ["api#199: the session Auto-fix started for ABC-120 ended: you gave ABC-120 to API-13"])
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-13", "yours keeps it")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-API-13", "yours keeps it")
 
 
 class Pull(unittest.TestCase):

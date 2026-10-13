@@ -262,18 +262,19 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   sentence, small: *"told 12:41"*. Each
   flip is a line in Activity. Fix off hides the switches and stops what they send; on again, each is as you left
   it.
-- **Which session: one per ticket.** Every PR of a ticket tells the same Claude session, chosen once, with nothing
-  to set. The PR's ticket is the story of the Jira key in its branch, title or description: a subtask counts for its
-  story, read from your tickets folder (where the jira-ticket skill files each subtask under its story) or, with a
-  Jira site set, from Jira in the background, with no Claude session; with no Jira login, the key itself. A PR with
-  no key is its own ticket. The first of your Claude sessions open on this Mac that works on the ticket (in a clone
-  of the repo on the PR's branch, on another branch of the ticket, or with its key in its name; never one pr-watch
-  started) becomes its session, and keeps it also on another branch or after `/clear`. A session named for the story
-  goes first: named with its key, the PR's key, or its label (the name after the key in its ticket folder's
-  `WORK.md` title, as `UPL-018` in `# ABC-120 — UPL-018: Retry the upload`). A session named for another story is
-  never picked, even on the PR's branch, and such a pick made before goes at the next send. A session that claimed
-  the PR, or one you gave it, stays. With the PR's Auto-fix on, it
-  is told the open findings with no press, then each new review's result, a mark you set on the card, and each
+- **Which session: one per ticket and repo.** Every PR of a ticket in a repo tells the same Claude session, chosen once,
+  with nothing to set. A story with PRs in several repos has one session per repo. The PR's ticket is the story of the
+  Jira key in its branch, title or description: a subtask counts for its story, read from your tickets folder (where the
+  jira-ticket skill files each subtask under its story) or, with a Jira site set, from Jira in the background, with no
+  Claude session; with no Jira login, the key itself. A PR with no key is its own ticket. The first of your Claude
+  sessions open on this Mac that works on the ticket (in a clone of the repo on the PR's branch, on another branch of
+  the ticket, or with its key in its name; never one pr-watch started; one in a clone of the PR's repo first) becomes
+  its session, and keeps it also on another branch or after `/clear`. A session named for the story goes next: named
+  with its key, the PR's key, or its label (the name after the key in its ticket folder's `WORK.md` title, as `UPL-018`
+  in `# ABC-120 — UPL-018: Retry the upload`). A session named for another story is never picked, even on the PR's
+  branch, and such a pick made before goes at the next send. So does a pick of a session outside the PR's repo, once one
+  in a clone of it is on the ticket. A session that claimed the PR, or one you gave it, stays. With the PR's Auto-fix
+  on, it is told the open findings with no press, then each new review's result, a mark you set on the card, and each
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
   name. The card's sentence names it, *"**API-12 ⌄** was told 2 findings at 22:32"* with *"picked by PR Watch"*
   under it, the session's latest request in its name's hover. Another session on the ticket gets nothing, and the
@@ -282,11 +283,11 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
   the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
   can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
-  PR of the ticket from now on (*"API-12 is on 2 findings"*, *"given #199 at 14:52"* under it). The menu's last row is
-  **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to that session, not even
-  **Send to my session**, until you pick it again. When the ticket's session ends, PR Watch says so once (in
-  actions.log) and the card asks which one is next; nothing is told meanwhile, and one that comes back is the
-  ticket's again.
+  PR of the ticket in that repo from now on (*"API-12 is on 2 findings"*, *"given #199 at 14:52"* under it). The menu's
+  last row is **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to that session, not
+  even **Send to my session**, until you pick it again. When the ticket's session ends, PR Watch says so once (in
+  actions.log) and the card asks which one is next; nothing is told meanwhile, and one that comes back is the ticket's
+  again.
 - **Two of one name.** Two sessions with the same name each show their folder in the menu (*"API-12 · api-2"*). With
   the same folder too, each also shows when it opened. A closed window's session, left exiting, is not listed. A
   session you rename or resume stays the ticket's, under its new name.

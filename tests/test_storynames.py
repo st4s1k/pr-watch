@@ -16,7 +16,7 @@ import test_ticketsession as ticket_tests  # noqa: E402  (the module, not its cl
 import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
 
-T0, RETRY, session = ticket_tests.T0, ticket_tests.RETRY, ticket_tests.session
+T0, RETRY, TIE, session = ticket_tests.T0, ticket_tests.RETRY, ticket_tests.TIE, ticket_tests.session
 
 
 class StoryNames(ticket_tests.Fixture, unittest.TestCase):
@@ -70,13 +70,13 @@ class StoryNames(ticket_tests.Fixture, unittest.TestCase):
         self.found.append(session("ABC-300 prices", "/work/api", since="2026-10-07T08:40:00Z"))
         self.run_once(199)
         self.assertEqual(self.sent, ["UPL-018"], "never UPL-013 or ABC-300's, though they are newer")
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-UPL-018")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-UPL-018")
         self.assertEqual([one["name"] for one in self.card(199)["also"]], [], "another story's is not on this one")
 
     def test_one_named_with_the_story_or_the_prs_key_wins_over_a_newer_one(self):
         for name in ("UPL-018 · fix", "ABC-120", "ABC-121 retry"):
             with self.subTest(name=name):
-                ticketsession.change(self.config, "ABC-120", None)
+                ticketsession.change(self.config, TIE, None)
                 self.found = [session("API-12", "/work/api", since="2026-10-07T08:30:00Z"),
                               session(name, "/work/api-4", since="2026-10-07T07:00:00Z")]
                 self.assertEqual([one["name"] for one in self.chosen(199)["sessions"]], [name, "API-12"])
@@ -86,17 +86,17 @@ class StoryNames(ticket_tests.Fixture, unittest.TestCase):
         self.run_once(199)
         self.assertEqual(self.sent, [], "UPL-013 is told nothing")
         self.assertEqual(self.chosen(199)["sessions"], [], "nobody on the ticket: Auto-fix may start one")
-        self.assertNotIn("ABC-120", ticketsession.read(self.config))
+        self.assertNotIn(TIE, ticketsession.read(self.config))
 
     def test_a_saved_pick_of_another_storys_session_is_replaced_at_the_next_send(self):
-        ticketsession.claim(self.config, "ABC-120", self.other, "the first on it, seen for api #199", T0)
+        ticketsession.claim(self.config, TIE, self.other, "the first on it, seen for api #199", T0)
         self.run_once(199, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["UPL-018"])
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-UPL-018")
-        self.assertIn("ABC-120: UPL-013 is named for another story, so it is no longer its dev session", self.actions())
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-UPL-018")
+        self.assertIn(f"{TIE}: UPL-013 is named for another story, so it is no longer its dev session", self.actions())
 
     def test_a_claim_or_your_pick_on_the_card_stays_whatever_the_name(self):
-        ticketsession.claim(self.config, "ABC-120", self.other, "claimed by it for api #199", T0, by="session")
+        ticketsession.claim(self.config, TIE, self.other, "claimed by it for api #199", T0, by="session")
         self.run_once(199, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["UPL-013"], "a claim is a word, not PR Watch's guess")
 
@@ -104,12 +104,12 @@ class StoryNames(ticket_tests.Fixture, unittest.TestCase):
         review = ticket_tests.selfreview.read(self.config, "api", 199)
         with ticket_tests.listed([{"name": "UPL-013", "pid": 7}]):
             self.assertFalse(ticketsession.hears(self.config, "api", 199, review, "id-UPL-013", T0))
-        self.assertNotIn("ABC-120", ticketsession.read(self.config), "nobody kept")
-        ticketsession.claim(self.config, "ABC-120", self.other, "the first on it, seen for api #199", T0)
+        self.assertNotIn(TIE, ticketsession.read(self.config), "nobody kept")
+        ticketsession.claim(self.config, TIE, self.other, "the first on it, seen for api #199", T0)
         with ticket_tests.listed([{"name": "UPL-018", "pid": 8}]):
             self.assertTrue(ticketsession.hears(self.config, "api", 199, review, "id-UPL-018", T0),
                             "the pick of UPL-013 goes, and the one at its prompt is the first on it")
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-UPL-018")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], "id-UPL-018")
 
 
 if __name__ == "__main__":

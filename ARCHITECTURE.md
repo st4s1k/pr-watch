@@ -156,8 +156,8 @@ there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `
 Wave 1 of the move-outs (four built side by side, then merged):
 
 - `bin/rebase/`: Auto-rebase, Rebase now, the PRs built on one and the conflict check. Left at the top:
-  `bin/rebasenow.py` (the run's command line), `bin/conflictpass.py` (the conflict's short pass, a kind of the review
-  sessions) and the private review's carry-over in `bin/selfcarry.py` (My PRs').
+  `bin/rebasenow.py` (the run's command line) and the private review's carry-over in `bin/selfcarry.py` (My PRs').
+  The conflict's short pass followed it in "rebase, the rest".
 - `bin/updates/`: the look for a release, Update, the automatic update, the app's download and swap, the release
   cut, and What's new (its sections and the release it last showed; it hooks `routes`, `GET /api/whatsnew`).
   `bin/update.py` is only its command line. What the feature needs of the top comes in as a `Top`
@@ -176,9 +176,10 @@ Wave 1 of the move-outs (four built side by side, then merged):
 
 The short passes (`bin/shortpasses/`): the kinds' table, their commands as `watch-prs.py` runs them, a pass decided
 as an event and the looks, a step of the watcher's check. Each kind registers in the table, and its own pass stays
-with its feature. The top registers the conflict pass and the failing-check pass until they move (`bin/shortpass.py`,
-which keeps the table's old names for their callers). What the plugin takes of the top comes in as a `Top`
-(`bin/shortpasses/top.py`), which the app gives as `bin/shorttop.py`.
+with its feature. The top registers both kinds (`bin/shortpass.py`, which keeps the table's old names for their
+callers): the conflict pass, moved into `bin/rebase/`, built with the host and the `Top`; the failing-check pass until
+it moves. What the plugin takes of the top comes in as a `Top` (`bin/shortpasses/top.py`), which the app gives as
+`bin/shorttop.py`.
 
 Next: the move-outs in "Where each file goes", below. Every step: no visible change.
 
@@ -214,7 +215,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/codeswap.py` | the host | none: it stays |
 | `bin/commentfooter.py` | `bin/reviews/` | reviews, the rest |
 | `bin/commentreport.py` | `bin/teamcomments/` | team comments, the rest |
-| `bin/conflictpass.py` | `bin/rebase/` | rebase, the rest |
 | `bin/devcheckouts.py` | `bin/devsession/` | the dev session |
 | `bin/devend.py` | `bin/devsession/` | the dev session |
 | `bin/devhands.py` | `bin/devsession/` | the dev session |
@@ -302,7 +302,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
 | `bin/settlefinding.py` | `bin/settle/` | settle, the rest |
 | `bin/setup.py` | the host | none: it stays |
-| `bin/shortpass.py` | the host | its kinds with rebase, the rest and failing checks, the rest; its old names with reviews into a plugin, part 2 |
+| `bin/shortpass.py` | the host | its failing-check kind with failing checks, the rest; its old names with reviews into a plugin, part 2 |
 | `bin/shorttop.py` | the host | none: it stays |
 | `bin/skillauthor.py` | `bin/skills/` | skills, the rest |
 | `bin/skillclash.py` | `bin/skills/` | skills, the rest |

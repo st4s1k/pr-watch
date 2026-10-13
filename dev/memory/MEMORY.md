@@ -41,6 +41,7 @@
 - [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule
 - [Tools hand commits park](tools-hand-commits-park.md) — hand commits to tools main during a tools build make it park; queue instead, or rebase the parked branch at once
 - [Build small tools here](build-small-tools-here.md) — an S tools change I already understand: build it at once, test first; bigger ones queue
+- [Ticket board joins the tools queue](ticketboard-joins-tools-queue.md) — when it installs from Extras, its work goes in dev/work.md, built by the tools runner
 - [Cloud credits unusable](cloud-credits-unusable.md) — $250 cloud credit can't serve pr-watch: GHES needs Team plan, uploads can't push back; trial dropped 2026-10-10
 - [Own choice is not a default](own-choice-not-default.md) — the maintainer's settings (Opus everywhere) are theirs; new installs follow the machine's Claude Code
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira

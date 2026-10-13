@@ -54,10 +54,22 @@ export function pauseAt(u: Pick<Usage, 'calendar' | 'gate_points' | 'pace_line'>
 export function goOn(u: Pick<Usage, 'gate_points' | 'pace_line'>, used: number, start = 0): Date | null {
   const l = line(u)
   if (!l) return null
-  const at = l.from + (l.to - l.from) * (used - u.gate_points) / 100
+  const at = climbs(l, u.gate_points, used)
   const step = Math.max(Math.round(at / STEP_MS), Math.ceil((l.now + start * 60000) / STEP_MS)) * STEP_MS
   return step < l.to - FREE_MS ? new Date(step) : null
 }
+
+// When the pause point climbs to <used> % of the week, in ms, not rounded, as usage.py's gate says a build's room
+// comes ("waits for room · about 19:44"); null from the week's last 12 h on (no pause then) or with no pace line read
+export function roomAt(u: Pick<Usage, 'gate_points' | 'pace_line'>, used: number): number | null {
+  const l = line(u)
+  if (!l) return null
+  const at = climbs(l, u.gate_points, used)
+  return at < l.to - FREE_MS ? at : null
+}
+
+// When the pace line plus `points` reaches `used` %, in ms
+const climbs = (l: { from: number; to: number }, points: number, used: number) => l.from + (l.to - l.from) * (used - points) / 100
 
 // The gate's words, in parts from the most to the least needed: "2 % ahead", "on pace again about Thu 14:20",
 // "no pause from Sun 20:00"; under the line "on pace" (or "2 % ahead (3 % allowed)"); [] when it is off

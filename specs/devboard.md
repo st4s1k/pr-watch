@@ -175,6 +175,16 @@ could choose which runners to leave going overnight"). One block each:
    same shape, "Week  44 % · 16 % ahead" over a thin bar with the calendar ┃ and the pause ┇; then grey lines led by
    their marks: "┃ calendar 28 % · resets Mon 07:59", "┇ pause 53 % · gate [on] 25 % ▲▼", "no pause from Sun 19:59".
    Gate off: "┇ gate [off] · builds never pause". A line that does not fit drops its last part; the box stays.
+   The Day view's room (2026-10-13, the maintainer: "would be nice to see the hysteresis visualized in the chart",
+   then "the mockup looks fine for now", to the gate-room mockup): at now, on the dot, at true size on the chart's
+   scale, a bar of what the running builds still need (the week's tone), then the next build's cost on top, as the
+   runners' gate counts them (gateroom.ts), from the week used in hundredths (the hours' last point), as the gate
+   reads it. Green when its top fits under the pause line; red when it waits, with a dotted line to an amber ring where
+   the pause line reaches that top, its time (to the minute, as the runner's "waits for room · about 03:40") in amber
+   in the hour row, in place of the hours it covers; the pace's time gives way when the two would touch.
+   Under the chart: "next build fits" or "next build waits till 03:40". No minimum size: the colour and the ring carry
+   a small build, its colour on every pixel row it touches. The next build: the first waiting item of a runner with no build in flight, else of any,
+   of the runners that take turns. No bar with the gate off, in the week's last 12 h, or with no next build.
 9. **Log**: queue.log's last 30 lines, new ones on top.
 10. **Errors** (2026-10-06, replacing the hand-over of PR Watch's new error records to the board's session; the
     maintainer: "I wanna see errors acked in devboard and the status of their processing, and I want to be able to

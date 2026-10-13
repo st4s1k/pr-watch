@@ -126,7 +126,10 @@ Layout:
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
   `state/.progress-series`; `specs/board-ghostty.md`), its "Week ▾" a dropdown (kept across reloads) whose Day draws
   today hour by hour, from the reset's hour, with the last 3 h's pace dotted up to the pause line and under it when
-  builds pause at that pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`); every other
+  builds pause at that pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
+  gate on a bar on now's dot at true size: what the running builds still need, then the next build's cost on top,
+  green when it fits under the pause line, red when it waits, with a dotted line to a ring where builds go on, its time
+  in the hour row and "next build fits" or "next build waits till 03:40" under the chart (`hooks/dayroom.ts`); every other
   terminal keeps the box-drawing bars and the one-row week. Links open on ⌘Click (`hooks/links.ts`): a release's
   version its GitHub page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
   message its record's link. Nothing moves with /config's reduced motion. One toast per session for

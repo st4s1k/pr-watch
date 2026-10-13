@@ -1,5 +1,5 @@
 // A small RGBA canvas the board draws its pictures on (the Usage card's week and day, weekchart.ts, daychart.ts): a
-// line, a dashed line, an upright line, the area under a line, a dot, a ring. Clear where nothing is drawn, so the
+// line, a dashed line, an upright line, the area under a line, a block, a dot, a ring. Clear where nothing is drawn, so the
 // terminal's background shows through. Pure, no $.
 import type { Rgb } from './palette.ts'
 
@@ -53,6 +53,13 @@ export function area(cv: Canvas, points: Point[], floor: number, c: Rgb, alpha: 
       for (let y = Math.round(top); y <= floor; y++) plot(cv, x, y, c, alpha)
     }
   })
+}
+
+// A block from `x0` to `x1` and from `top` down to `foot`, `alpha` of `c`: every row it touches, so a height under a
+// pixel still shows; none when they meet
+export function block(cv: Canvas, [x0, top]: Point, [x1, foot]: Point, c: Rgb, alpha = 1) {
+  if (foot <= top) return
+  for (let y = Math.floor(top); y < Math.ceil(foot); y++) for (let x = Math.round(x0); x <= Math.round(x1); x++) plot(cv, x, y, c, alpha)
 }
 
 // A filled dot `r` pixels round

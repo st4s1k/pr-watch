@@ -2,9 +2,11 @@
 // day, this way I could estimate visually when my usage runs out and the segments would be more granular with hours").
 // The week's day that holds now, from the reset's hour to the same hour next day; its height from the day's first value
 // down to 10 % up to the pause line at the day's end up to 10 %; the last 3 h's pace from now up to where it meets the
-// pause line, or 100 % where there is none (the gate off, past its end), when that is within the day. x in % of the
+// pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
+// at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
 // week's time, y in % of the week used, as the week's chart (weekchart.ts). Pure, no $.
 import type { At } from './chart.ts'
+import type { Room } from './dayroom.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { pauseLine } from './weekchart.ts'
@@ -35,6 +37,8 @@ export type Day = {
   cross: At | null                                     // where the pace meets it within the day
   at: number | null                                    // and when, in ms, to the nearest quarter hour
   end: At                                              // where the pace's line ends: where it meets, else the day's end
+  room: Room | null                                    // the gate's room at now: the builds running, then the next one
+  ring: At | null                                      // where builds go on for it, at its top, within the day; null when it fits
 }
 
 // The week used at `x`, from the points around it (the first or the last one outside them)
@@ -85,9 +89,10 @@ function meets([xn, yn]: At, pace: number, line: [At, At]): At | null {
   return pace > slope && x <= x1 ? [x, on(line, x)] : null
 }
 
-// The day as the chart draws it; null without the week's start (a series read before usage.py said it). The pace
-// meets where builds pause while that line runs, then 100 %: the gate off, the week's last 12 h, a pause point past 100 %
-export function dayOf(s: WeekSeries, u: Usage): Day | null {
+// The day as the chart draws it, with the gate's room at now when there is one; null without the week's start (a
+// series read before usage.py said it). The pace meets where builds pause while that line runs, then 100 %: the gate
+// off, the week's last 12 h, a pause point past 100 %
+export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | null {
   const start = iso(s.start)?.getTime()
   const points = s.points as At[]
   if (start == null || !points.length) return null
@@ -106,9 +111,11 @@ export function dayOf(s: WeekSeries, u: Usage): Day | null {
   const calendar = (x: number) => ((x - s.from) / (100 - s.from)) * 100
   const low = down10(used[0]![1])
   const top = pauses && to <= full ? on(pauses, to) : 100                 // the pause line at the day's end, else 100 %
-  return { from, to, start: first, low, high: Math.max(low + 10, Math.min(100, up10(Math.max(top, now[1])))), used,
+  const roomTop = now[1] + (room ? room.running + room.cost : 0)
+  const goes = room?.at != null ? ((room.at - start) / WEEK_MS) * 100 : null
+  return { from, to, start: first, low, high: Math.max(low + 10, Math.min(100, up10(Math.max(top, roomTop)))), used,
     calendar: [[a, calendar(a)], [to, calendar(to)]], pause: hit && (over || cross) ? hit.pause : !!pauses && now[0] <= full,
     line: pauses && a < b ? [[a, on(pauses, a)], [b, on(pauses, b)]] : null, over, cross,
     at: cross ? Math.round((start + (cross[0] / 100) * WEEK_MS) / STEP_MS) * STEP_MS : null,
-    end: cross || [to, now[1] + pace * (to - now[0])] }
+    end: cross || [to, now[1] + pace * (to - now[0])], room, ring: goes != null && goes <= to ? [goes, roomTop] : null }
 }

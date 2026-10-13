@@ -3,6 +3,7 @@
 // or, picked from the line's "Week ▾", the day that holds now (DayChart.tsx). Elsewhere the one-row bar, never an
 // empty picture box (specs/board-ghostty.md)
 import { CHART_ROWS } from '../chart.ts'
+import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
 import type { Usage, WeekSeries } from '../model.ts'
 import { pad } from '../text.ts'
@@ -29,10 +30,11 @@ const charted = (u: Usage): u is Usage & { series: WeekSeries } => !!(drawing().
 export const shownChart = (u: Usage, pick: Chart): Chart | null =>
   (!charted(u) ? null : pick === 'day' && dayOf(u.series, u) ? 'day' : 'week')
 
-export function weekRows(u: Usage, width: number, pick: Chart = 'week') {
+// The rows under the Week line; the day's with the gate's room at now (dayroom.ts)
+export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null) {
   const { el, palette } = drawing()
   if (!charted(u)) return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />]
-  const day = pick === 'day' ? dayOf(u.series, u) : null
+  const day = pick === 'day' ? dayOf(u.series, u, room) : null
   if (day) return dayRows(u, day, width)
   return [
     <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS)} columns={width} rows={CHART_ROWS}

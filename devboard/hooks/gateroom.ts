@@ -12,6 +12,10 @@ export function stillSpends(i: QueueItem) {
   return Math.max(cost - (i.spent || 0), cost / 4)
 }
 
+// What the builds in flight in `lanes` still spend, M units
+export const inFlight = (lanes: { items?: QueueItem[] }[]) =>
+  lanes.flatMap((l) => (l.items || []).filter((i) => i.building)).reduce((sum, i) => sum + stillSpends(i), 0)
+
 // A build fits: the use before it (the builds running included) plus its cost at or under the room left under the
 // pause line; any one unit for all three. usage.py's gate() says the same for the runners
 export const fits = (before: number, cost: number, room: number) => before + cost <= room
@@ -32,7 +36,7 @@ export function gateRoom(d: BoardData, lane: QueueKey, claims: Claims, now: Date
   if (!unit) return { args: [], claim: null }
   const lanes = queuesOf(d).filter((l) => l.lane !== lane)
   const next = queuesOf(d).find((l) => l.lane === lane)?.items?.find((i) => !i.building)
-  const building = lanes.flatMap((l) => (l.items || []).filter((i) => i.building)).reduce((sum, i) => sum + stillSpends(i), 0)
+  const building = inFlight(lanes)
   const waiting = (l: (typeof lanes)[number]) => {   // a claim the other runner's build does not show yet
     const c = claims[l.lane]
     if (!c || !(now.getTime() - Date.parse(c.at) < CLAIM_MS)) return 0

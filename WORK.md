@@ -248,6 +248,11 @@ item says its size and kind after its title; a new item goes in by the same rule
   app, Task Scheduler for launchd, no tmux, the bash scripts rewritten; much bigger). About 26 files use Mac-only parts
   (launchctl, osascript, the Swift app).
 
+- **PR Watch in Rust, someday.** The maintainer, 2026-10-13: "how about migrating the app to rust someday?", then
+  WASM. Not for speed: the slow parts are GitHub, Claude sessions and the test suite, and the page does little work.
+  The gain would be one program for the Mac and Windows (the item above). Once the plugins exist, one plugin at a
+  time. It reopens "PR Watch stays Python" (DECISIONS, the plugin architecture): only on the maintainer's word.
+
 ## Rules for building
 
 - Build in a worktree on a branch, directly in a session opened here. No build workflow from a service-repo session.

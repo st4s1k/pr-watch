@@ -233,7 +233,8 @@ item says its size and kind after its title; a new item goes in by the same rule
 - **The move-outs (26 items, no visible change).** Parked 2026-10-06 until builders run tests again: restructuring
   code with no test run is the likeliest way to break things silently (the maintainer: "yes"). Their texts:
   `~/Workspace/pr-watch-tools/parked/move-outs/`; moving them into `inbox/` with their numbers puts them back, in their
-  order (parents first).
+  order (parents first). Since 2026-10-13 the map item (Queue, "Move-out: the map") says which go back and puts them
+  in the inbox; the ones a wave item covers stay here.
 
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal
   projects, hosts, orgs or teams. Not now. When done: publish from a filtered export (never this repo's history),

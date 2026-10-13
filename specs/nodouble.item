@@ -1,4 +1,4 @@
 **No second pass for a head already reviewed.** The maintainer: "why are we reviewing again? did the checksum of the
-branch change?" (billing#58 was approved twice on the same head: a check that read the marks just before Review
+branch change?" (jobs#58 was approved twice on the same head: a check that read the marks just before Review
 now's pass saved its own reported the push again). The watcher rereads the mark before an event, and a pass never
 starts for a head already reviewed with nothing new. Spec: `dev/specs/nodouble.md`.

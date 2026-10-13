@@ -2,7 +2,7 @@
 
 The maintainer: "why did autoreview start in auth?" (2026-09-30). auth's Auto review was switched off at 14:43:29Z
 (settings.log); a watcher check that had read config.json before that logged "auth PR 208 ... new replies or reviews
-from riley-scott · review: auto" at 14:43:47Z, and the pass started at 14:44:16Z.
+from joe-park · review: auto" at 14:43:47Z, and the pass started at 14:44:16Z.
 
 Fix:
 - The start step (background.py: before it starts any pass, queued event or Review now) reads config.json again

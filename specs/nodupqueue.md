@@ -1,9 +1,9 @@
 # No second queue entry for the code a running review already reads
 
-The maintainer (2026-10-02), on the Review queue (My PRs: "billing #62 · Reviewing now · starting · since 18:14"
-and under it "1 billing #62 · again after the pass that runs now · private"): "why are duplicate jobs in the queue".
+The maintainer (2026-10-02), on the Review queue (My PRs: "jobs #62 · Reviewing now · starting · since 18:14"
+and under it "1 jobs #62 · again after the pass that runs now · private"): "why are duplicate jobs in the queue".
 Facts (actions.log, local time): 18:14:57 Review now on #62; 18:15:03 the private review started at 3404c3e
-(`self-review/billing/62.start.json`); 18:17:22 the watcher's check saw "pushed 3404c3e: private review queued",
+(`self-review/jobs/62.start.json`); 18:17:22 the watcher's check saw "pushed 3404c3e: private review queued",
 the same head the running pass reads. That entry would be dropped at its start ("already reviewed at 3404c3e"), but
 until then it shows as a second job. Also: at 18:19 the running row still said "starting" though the session had been
 working for 4 minutes.

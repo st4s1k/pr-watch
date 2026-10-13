@@ -9,7 +9,7 @@ to my global skills and leave them there", then "what do channels do then if we 
 
 Once pr-watch carries every message, a PR's talk needs no channel file:
 - The record of the talk: kept by pr-watch per finding, shown on the card under it, like a GitHub thread.
-- Your session answers with one pr-watch command (e.g. `pr-watch reply billing 62 f1 "fixed locally"`); pr-watch
+- Your session answers with one pr-watch command (e.g. `pr-watch reply jobs 62 f1 "fixed locally"`); pr-watch
   types it into the review.
 - No join, watch, leave, close, acks, registry, channel_hours, auto-open; Send to channel becomes "Send to my
   session"; Open channel goes; Auto-fix stays.

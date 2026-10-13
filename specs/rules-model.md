@@ -18,7 +18,7 @@ changes its winner). So every PR gets one value per setting: no true contradicti
 
 In one sentence (the maintainer: "and the rule becomes pretty simple now doesn't it? by specificity"): **the most
 specific rule wins.** New in this item, a finer step (the maintainer: "ok"): a rule on one login is more specific than
-a rule on a group, at both author levels (Authors and Repo + author), so "PRs by riley-scott" beats "PRs by dotnet"
+a rule on a group, at both author levels (Authors and Repo + author), so "PRs by joe-park" beats "PRs by dotnet"
 whatever their order. The order (the higher wins) is left only for two rules of the same kind that overlap: two
 groups sharing a person, or two rules on the same repo; the Save check flags those as "disagrees with". Specificity
 order, from least: Everyone < a repo < a group < a login < a repo + a group < a repo + a login.

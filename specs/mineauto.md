@@ -1,7 +1,7 @@
 # Your new PRs get a private review by themselves
 
 The maintainer (2026-10-01): "why are my PRs not being reviewed?". Of five open PRs, three had never had a private
-review (billing #69, orders #147, orders #148): automatic review re-reviews only a PR reviewed once on My PRs
+review (jobs #69, web #147, web #148): automatic review re-reviews only a PR reviewed once on My PRs
 (`pushed_mine`, "a PR reviewed there once is reviewed again after each push"); a new PR needed Review now first.
 
 Build:

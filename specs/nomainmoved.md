@@ -1,6 +1,6 @@
 # Main moving after your approval is no longer news
 
-The maintainer (2026-10-02), on billing #71 in Your turn with "main moved after your approval · 36 s" and Review now:
+The maintainer (2026-10-02), on jobs #71 in Your turn with "main moved after your approval · 36 s" and Review now:
 "do we still need this check after I've added the github workflow?". No: it is left from the old Stale-main guard.
 watch-prs.py reason_of() reports "<main> moved to <sha> after the approval" for every PR you approved when main moves;
 that sends a notification, puts the card in Your turn with Review now, and Review now then refuses ("main that moved

@@ -1,6 +1,6 @@
 # My PRs: a PR behind main says so, with a prompt to rebase
 
-The maintainer, on billing#65's My PRs card (2026-10-01): "no action I can take here from UI" (its private
+The maintainer, on jobs#65's My PRs card (2026-10-01): "no action I can take here from UI" (its private
 review said "the branch is behind main ... rebase and push", the card had nothing to act on), then "only prompts ...
 or at least a message visible in UI red or something saying to rebase stale main something, invent". The same day a
 session asked to rebase did it on the Mac and never pushed; the "Stale main" check stayed red ("why not triggered?").

@@ -8,10 +8,10 @@ commits not on GitHub or uncommitted changes, skip. Part 2 (its own queue item, 
 switches, the panel row, the local branch") builds the rest: Rebase now (card, panel hover, all behind), the per-repo
 switches, the panel's "Auto-rebase my PRs" row, point 5 (moving the local branch).
 
-Asked by the maintainer in the billing session (2026-10-01), relayed in the channel `auto-rebase`
-(~/Workspace/tickets/_channels/CHANNEL-billing-PR-WATCH-auto-rebase.md, message of 22:07): "need a job that will
+Asked by the maintainer in the jobs session (2026-10-01), relayed in the channel `auto-rebase`
+(~/Workspace/tickets/_channels/CHANNEL-JOBS-PR-WATCH-auto-rebase.md, message of 22:07): "need a job that will
 monitor main changes, fetch periodically, and if main moved, rebase open PRs", "a long running job", then "I think it
-should be a part of that app instead". Case: billing #62 and #65 fell 3 commits behind main; the required "Stale
+should be a part of that app instead". Case: jobs #62 and #65 fell 3 commits behind main; the required "Stale
 main" check went red and blocked the merge; they were rebased and force-pushed by hand.
 
 This changes a decision: DECISIONS.md "A My PRs card that needs work on the branch gives a line and a prompt, never a
@@ -53,10 +53,10 @@ Build:
    Each or all (the maintainer: "each or all"): besides each card's button, **Rebase all behind (3)** in the My PRs
    band's heading and in the panel's my PRs caption, shown while two or more of your PRs are behind main; it rebases
    them one after another, each with its own result on its card, and one summary line ("2 rebased, 1 skipped:
-   conflicts in orders #147"). While
+   conflicts in web #147"). While
    Auto-rebase is on for that repo the button stays (for a PR it skipped, after you fixed the cause).
    Also: Settings → Repos & rules, per repo, "Auto-rebase my PRs when main moves" (off by default) and its check
-   command; the switch's help says the costs first: every push reruns CI (billing: ~17 min) and, where branch
+   command; the switch's help says the costs first: every push reruns CI (jobs: ~17 min) and, where branch
    protection dismisses approvals on push, drops them. The card says what it did ("rebased on main 1a2b3c4 at 22:15,
    patches unchanged, check passed") or why it skipped. Nothing sends the user to a terminal.
 10. It runs inside the watcher's check (one rebase at a time, after the check's GitHub reads), never during a review

@@ -10,7 +10,7 @@ Fix:
 - While the data is past its limit, the cards area (the PR bands; not the header, controls or Settings, which stay
   usable) gets an overlay: a spinner and one plain line saying why, by case:
   - a read is running: "Reading GitHub… last read 17:39 (2 min ago)"; after 60 s more: "…GitHub is slow to answer";
-  - the last read failed: its reason in plain words ("Can't reach git.example.com · VPN or network?") and
+  - the last read failed: its reason in plain words ("Can't reach github.example.com · VPN or network?") and
     "trying again in 20 s", no spinner, a Retry button;
   - the page lost its server: "The dashboard is restarting…" (spinner) or, after 30 s, "The dashboard stopped" with
     Open the log;

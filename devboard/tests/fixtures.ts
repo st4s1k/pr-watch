@@ -129,7 +129,7 @@ export const STOPPED: BoardData = {
   ...RUNNING,
   stuck: STUCK,
   flight: null,
-  sessions: { runner: [], other: [{ name: 'ORD-20', folder: '~/w', state: 'idle', pid: '1', minutes: 5 }] },
+  sessions: { runner: [], other: [{ name: 'ABC-20', folder: '~/w', state: 'idle', pid: '1', minutes: 5 }] },
   runner: {
     running: false, last: '00:37 watchdog: left for the maintainer: no result line', paused: null, stopping: false,
     stopped: { item: "The tests never show a notification on the Mac's screen.", why: 'the build session did not finish',

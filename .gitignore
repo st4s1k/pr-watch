@@ -6,6 +6,9 @@ sessions/
 inbox/
 parked/
 
+# This Mac's real names, for the mockups' neutral words (pictures/neutral.py)
+pictures/neutral-words.local.txt
+
 # Generated output (screenshots, mockups)
 mockups/
 shots/

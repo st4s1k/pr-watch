@@ -18,5 +18,5 @@ matches, without a word.
 
 ## Tests
 
-Plain function: a rename maps rules from the old name to the new. One page test: rename auth to pam2: the rule's
-dropdown reads pam2 at once; Save writes `rules[].repo` "pam2"; the rule still applies (pr_settings) after the save.
+Plain function: a rename maps rules from the old name to the new. One page test: rename auth to auth2: the rule's
+dropdown reads auth2 at once; Save writes `rules[].repo` "auth2"; the rule still applies (pr_settings) after the save.

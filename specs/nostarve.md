@@ -1,6 +1,6 @@
 # No PR waits forever behind smaller ones
 
-The maintainer (2026-10-01), on billing #66 ("review: next in the background", 28 min): "this is waiting very long
+The maintainer (2026-10-01), on jobs #66 ("review: next in the background", 28 min): "this is waiting very long
 time". What happened: #66 (516 lines) was queued at 12:33Z; the line is smallest first, and auth #212 (15 lines) and
 three private reviews of auth #211 (266 lines, pushed again and again) each went ahead of it; at 13:01Z it still waited.
 

@@ -1,7 +1,7 @@
 # The author on its own line, as GitHub does
 
 The maintainer: "I don't like how names are displayed ... github handles this better" (the name after the title
-wrapped onto a line of its own under a long title, "· sam-wright"). Chose mockup A ("A, go on"):
+wrapped onto a line of its own under a long title, "· ivo-long"). Chose mockup A ("A, go on"):
 dev/mockups/author-A.png.
 
 - Cards (every band, also Reviewing now): the top line is the repo tag, the title and the actions (Review now,
@@ -17,9 +17,9 @@ dev/mockups/author-A.png.
 
 ## Also: the reviewing card's session lines become one
 The maintainer: "seems redundant now that we have open terminal button" (the line "running in background (tmux
-pr-watch-billing-58) Open terminal Stop" under "by session 35fba710").
+pr-watch-jobs-58) Open terminal Stop" under "by session 35fba710").
 - One line: "by session 35fba710 · Open terminal · Stop". The words "running in background (tmux …)" go; the tmux
-  session's name moves to Open terminal's hover ("Open the review's terminal: tmux pr-watch-billing-58").
+  session's name moves to Open terminal's hover ("Open the review's terminal: tmux pr-watch-jobs-58").
 - A pass without a terminal (none to open) keeps "by session …" and Stop.
 
 ## Also: a flaky panel test

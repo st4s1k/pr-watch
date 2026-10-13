@@ -1,6 +1,6 @@
 # A finished pass leaves Reviewing now at once
 
-The maintainer (screenshot, PR billing#58): the card said "Reviewing · 2/6 Ticket · reading the ticket" next to
+The maintainer (screenshot, PR jobs#58): the card said "Reviewing · 2/6 Ticket · reading the ticket" next to
 "review done · open for questions until 10:04", while GitHub already showed the green finished lock, its
 dismissal and the triage note ("Nothing outstanding").
 

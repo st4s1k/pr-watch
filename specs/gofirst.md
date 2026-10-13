@@ -1,8 +1,8 @@
 # A PR in line can be sent to the front
 
-The maintainer (2026-10-01), on billing #66 waiting 28 min under "review: next in the background": "do you see a
+The maintainer (2026-10-01), on jobs #66 waiting 28 min under "review: next in the background": "do you see a
 button there saying review now?". There is none: a PR already in line shows no Review now (`reviewNowButton` hides it
-unless the wait is for the hours or the author), and `background.py review-now` answers "billing #66 is in line
+unless the wait is for the hours or the author), and `background.py review-now` answers "jobs #66 is in line
 already" without moving it. So nothing on the page (or the command line) can move a waiting PR up.
 
 Build:

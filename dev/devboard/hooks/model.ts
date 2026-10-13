@@ -224,7 +224,10 @@ export type OtherSession = {
 
 export type Sessions = { runner: RunnerSession[]; other: OtherSession[]; elsewhere?: number }
 
-export type Release = { tag: string; time?: string; when: string; titles: string[]; cost?: number | null }
+// A release: PR Watch's (no kind: its tag), or a board's or the tools' own (reader/boardreleases.ts: its name and
+// version as its tag, its commit); `at` when it landed, `minutes` how long ago at the read
+export type Release = { tag: string; time?: string; when: string; titles: string[]; cost?: number | null
+  kind?: 'devboard' | 'ticketboard' | 'tools'; sha?: string; at?: number; minutes?: number }
 
 export type StuckRow = { key: string; tone: Tone; what: string; since: string; minutes: number | null }
 

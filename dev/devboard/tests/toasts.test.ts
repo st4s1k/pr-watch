@@ -41,6 +41,16 @@ test('toasts come from the 30 s timer even while the pane is open, and say nothi
   expect(calls.toasts.length).toBe(2)                                             // nothing new: no third
 })
 
+test("a board's or the tools' release: a notification each while fresh, by its own name; the newest app release as before", () => {
+  const app = { tag: 'v1.170.6', when: '1 min ago', titles: ['The guard'], minutes: 1 }
+  const db = { tag: 'Dev board 1.27.3', kind: 'devboard' as const, sha: 'aa7342c', when: '2 min ago', titles: ['Names main\'s own commits'], minutes: 2 }
+  const tools = { tag: 'Tools', kind: 'tools' as const, sha: 'ea51ee8', when: '5 min ago', titles: ['Builders test first'], minutes: 5 }
+  const old = { tag: 'Ticket board 0.37.3', kind: 'ticketboard' as const, sha: 'c0f7f06', when: '1 h ago', titles: ['No real names'], minutes: 60 }
+  const said = toasts({ ...RUNNING, releases: [app, db, tools, old] }).filter((n) => n.key.startsWith('release:'))
+  expect(said.map((n) => [n.key, n.text])).toEqual([['release:v1.170.6', 'Released v1.170.6: The guard'],
+    ['release:aa7342c', "Dev board 1.27.3: Names main's own commits"], ['release:ea51ee8', 'Tools: Builders test first']])
+})
+
 test('a bug runner that stops: one toast, its Stuck row not told twice; End on its build says what follows', () => {
   const d = { ...RUNNING, bugs: BUGS_STOPPED, stuck: [{ key: 'bugs-stopped:01:40:x', tone: 'error' as const, what: 'bug runner stopped: the build session did not finish', since: '01:40', minutes: null }] }
   expect(toasts(d).filter((n) => !n.quiet).map((n) => n.text)).toEqual(['Bug runner stopped: the build session did not finish'])

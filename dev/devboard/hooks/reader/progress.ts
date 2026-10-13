@@ -26,6 +26,7 @@ import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
 import { queue } from './queue.ts'
 import { releases, subjectsOf } from './releases.ts'
+import { boardReleases } from './boardreleases.ts'
 import { sessions } from './sessions.ts'
 import { shares } from './shares.ts'
 import { readSettings } from './sessionsettings.ts'
@@ -125,7 +126,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.bugs = bugs
   if (opts.json) {
     data.sessions = { runner: people.own, other: people.other, elsewhere: people.elsewhere }
-    data.releases = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
+    const app = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
+    data.releases = [...app, ...(await boardReleases(io))].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 10)   // newest first
     data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
     data.log = log.filter((l) => stamp(l)).slice(-30).reverse().map((l) => when(stamp(l)!, io.now) + ' ' + l.slice(17, 240))
   }

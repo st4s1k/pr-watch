@@ -5,6 +5,9 @@ import { cut, plural, shortTest } from './text.ts'
 
 // `quiet`: not said on a session's first read (a release that shipped before it)
 export type Toast = { key: string; text: string; quiet?: boolean }
+// A board's or the tools' release is told while this fresh, in minutes: an older one is no news (the board's first read of
+// the day, a session opened later)
+const FRESH = 15
 // A toast kept as a notification until dismissed, with when it was said
 export type Note = { key: string; text: string; at: number }
 
@@ -23,8 +26,11 @@ export function toasts(d: BoardData): Toast[] {
   for (const f of [...((d.testing && d.testing.failed) || []), ...(d.failing || [])]) {
     out.push({ key: 'failed:' + f.test, text: 'Test failed: ' + shortTest(f.test) + ': ' + cut(f.error, 80) })
   }
-  const rel = (d.releases || [])[0]
+  const rel = (d.releases || []).find((r) => !r.kind)                // PR Watch's newest release
   if (rel) out.push({ key: 'release:' + rel.tag, quiet: true, text: 'Released ' + rel.tag + ': ' + rel.titles.join('; ') })
+  for (const r of (d.releases || []).filter((x) => x.kind && x.minutes != null && x.minutes <= FRESH)) {   // each board's, while fresh
+    out.push({ key: 'release:' + (r.sha || r.tag), quiet: true, text: r.tag + ': ' + r.titles.join('; ') })
+  }
   const j = d.tests_job
   if (j && j.result === 'failed') {
     const names = j.failed.slice(0, 2).map((f) => shortTest(f.test)).join(', ') + (j.failed.length > 2 ? ' and ' + (j.failed.length - 2) + ' more' : '')

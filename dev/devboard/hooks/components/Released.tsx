@@ -1,8 +1,9 @@
 // Released: what shipped, newest first, on the one list card (ui/List.tsx): it scrolls once selected; its first pick
 // its own, as many as fill the side column, wide (fit.ts), else three, until one is picked from its dropdown. The new
-// ones since you last looked in green, each with what it cost. Each version opens its GitHub release page on ⌘Click
+// ones since you last looked in green, each with what it cost. Each version opens its GitHub release page on ⌘Click; a
+// board's or the tools' own (reader/boardreleases.ts: "Dev board 1.27.3", "Tools") opens its commit
 import type { BoardData, Release } from '../model.ts'
-import { releaseLink } from '../links.ts'
+import { commitLink, releaseLink } from '../links.ts'
 import { LISTS } from '../lists.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
@@ -20,7 +21,8 @@ export function Released({ data: d, fill = LISTS.released.rows, ...card }: ListP
   const words = (range: string) => [...NEW.map((w) => [fresh.size ? fresh.size + w : '', range].filter(Boolean).join(' · ')), range].filter(Boolean)
   const row = (x: Release, i: number, k: number) => [
     <Line key={'r' + k} width={iw} right={x.cost != null ? [{ t: units(x.cost), c: 'inactive' }] : undefined}
-      segs={[{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, href: releaseLink(d.web, x.tag), ...(fresh.has(x.tag) ? { c: 'success' as const } : {}) },
+      segs={[{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, href: x.kind ? commitLink(d.web, x.sha || '') : releaseLink(d.web, x.tag),
+          ...(!x.kind && fresh.has(x.tag) ? { c: 'success' as const } : {}) },
         { t: '  ' + x.when, d: true }]} />,
     <Line key={'r' + k + 't'} width={iw} segs={[{ t: i === all.length - 1 ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]} />,
   ]

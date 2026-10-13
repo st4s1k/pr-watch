@@ -46,7 +46,9 @@ export async function releases(io: Io, subjects: Subjects, lines: string[]): Pro
   for (const l of lines) {
     const tag = after(l, 'released ').trim()
     const titles = (await subjects(tag)).filter((s) => !SKIP.some((p) => s.startsWith(p))).map(title)
-    out.push({ tag, time: l.slice(11, 16), when: when(stamp(l)!, io.now), titles })
+    const at = stamp(l)!
+    out.push({ tag, time: l.slice(11, 16), when: when(at, io.now), titles, at: at.getTime(),
+      minutes: Math.round((io.now.getTime() - at.getTime()) / 60000) })
   }
   return out
 }

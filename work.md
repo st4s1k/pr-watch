@@ -10,19 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The Waiting card's Flaky count holds every flaky test ever logged; it counts only the last 7 days.** *(S · bug)*
-   The maintainer, 2026-10-13, a board screenshot: "Flaky 5 · last 10-06 21:47 ·
-   test_rebase_now_asks_first_and_the_one_switch_in_the_panel" ("I wonder what these are"); state/flaky.log's lines
-   are from 10-05 and 10-06, none of those tests failed since in about 60 full runs, and since both of DECISIONS "A
-   flaky test is a bug"'s gating items shipped (2026-10-05) a new flaky test is queued as a bug anyway.
-   devboard/hooks/reader/queue.ts reads every line of flaky.log and components/Waiting.tsx counts them. Expected:
-   only the lines of the last 7 days count (the line's own date); with none, no Flaky row; flaky.log itself stays as
-   it is. Tests (devboard/tests): lines from 8 days ago give no row; one from yesterday gives "Flaky 1" with its
-   name; the count is the distinct tests of those days.
-   Confirmed: the maintainer, 2026-10-13: "I think your picks are reasonable" (the pick: count only the last 7
-   days).
-
-2. **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.** *(S · bug)*
+1. **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.** *(S · bug)*
    Seen 2026-10-10 ("/devboard: Unknown command" in a session whose folder had drifted into pr-watch/bin across a
    reload); devboard/hooks/register.tsx registers only when the session's cwd is exactly ~/Workspace/pr-watch or
    ~/Workspace/pr-watch-tools (PLACES, cwd === home + p). Expected: their subfolders count too (cwd is the place or
@@ -31,7 +19,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    and pr-watch-tools/runner register; pr-watch-dev and pr-watch-tools.wt do not; the exact places still do.
    Confirmed: the maintainer, 2026-10-13: "I think your picks are reasonable" (the pick: accept their subfolders).
 
-3. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+2. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
    The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
@@ -41,7 +29,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
-4. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+3. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -67,7 +55,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
 
-5. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+4. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -82,7 +70,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
 
-6. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+5. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -840,3 +828,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   line. Waiting, the groom's questions, the spec link and the parts count find it too. An item with no size and kind
   shows as well, with a blank where they go: the runner builds it all the same. Nothing waits: the board reloads by
   itself.
+- **The Waiting card's Flaky count holds every flaky test ever logged; it counts only the last 7 days.** *(S · bug)*
+  95ce274: The Waiting card's Flaky row now counts only the flaky tests logged in the last 7 days, each test once, by
+  the date on its own line in flaky.log. Its "last" names the newest of them. With none in that week, the row is gone.
+  flaky.log itself keeps every line. Today's "Flaky 5" from 10-05 and 10-06 drops out once those lines are over 7 days
+  old. The board reloads by itself.

@@ -1,6 +1,6 @@
 """The main-red feature alone, on the test kit: one notification when a repo's main goes red ("api: main went red",
 the failing check and when, a click on its page) and one when it is green again ("api: main is green again", how long
-it was red), from the cards' mainCi (bin/mainci.py). None for running, no checks, never read, a read that failed, a
+it was red), from the cards' mainCi (mainci.py). None for running, no checks, never read, a read that failed, a
 run again that fails again, main's first sight or a repo not read this check; never twice. Seconds: no install, no
 dashboard, no Chrome."""
 import json
@@ -25,7 +25,7 @@ UTC = mock.patch.dict(os.environ, {"TZ": "UTC"})
 
 
 def main(state="green", failing=None, red_since=None, error=None):
-    """Main's CI as the cards keep it (mainCi, bin/mainci.py)."""
+    """Main's CI as the cards keep it (mainCi, mainci.py)."""
     return {"state": state, "sha": "ccccccc", "running": 1 if state == "running" else 0, "redSince": red_since,
             "readAt": NOW, "error": error,
             "failing": [{"name": failing, "url": PAGE, "at": FAILED_AT}] if failing else []}

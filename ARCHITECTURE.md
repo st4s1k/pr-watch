@@ -234,7 +234,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/limitsaid.py` | `bin/reviews/` | reviews, the rest |
 | `bin/localreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/locksleft.py` | `bin/reviews/` | reviews, the rest |
-| `bin/mainci.py` | `bin/mainred/` | main's red dot, the rest |
 | `bin/mergefacts.py` | `bin/automerge/` | Merge, the rest |
 | `bin/messenger.py` | `bin/core/` | reviews into a plugin, part 2 |
 | `bin/minechecks.py` | `bin/cards/` | cards, the rest |
@@ -370,7 +369,6 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 
 - reviews into a plugin, part 2 (L), queued.
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
-- main's red dot, the rest (S).
 - the short passes (M); then rebase, the rest (S).
 - the phone (M); the reference repos (M).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).

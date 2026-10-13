@@ -1,5 +1,5 @@
 """Main's CI turning red, or green again, in one repo between two checks, and the words of its notification. From the
-cards' mainCi (bin/mainci.py): only a settled state counts, red or green; running, no checks, never read and a read
+cards' mainCi (mainci.py): only a settled state counts, red or green; running, no checks, never read and a read
 that failed keep the last one. So a run again that fails again is no turn, and neither is main's first sight."""
 import sys
 

@@ -2942,7 +2942,7 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07): "in logs view everything should be newest on top", then "queue it, consistency and
   predictibility".
 - **Main's own CI is one read per repo at each check: a dot before each repo, and a notification when main goes red.**
-  The cards' read asks for the check runs on the default branch's newest commit (bin/mainci.py), with the ETag of the
+  The cards' read asks for the check runs on the default branch's newest commit (bin/mainred/mainci.py), with the ETag of the
   last answer: an unchanged main costs no rate. The cards keep it as "mainCi": green, red, running; the failing check
   and its page; "red since" kept across checks until main is green. On the Repos list a dot before each name shows it
   (specs/main-ci-dot-accepted.png, ui/cidot/): dim green passed, red with a halo failed, blue running, a grey ring not

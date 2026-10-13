@@ -95,6 +95,7 @@ sys.dont_write_bytecode = True                         # `prwatch.py health` imp
 # Core and the features (ARCHITECTURE.md): what moved out of this module, under its old names, so every caller and
 # test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
 from core import ghreads, github, jira, pagelink, runlocks  # noqa: E402
+from core.checkstate import STALE_MAIN  # noqa: E402,F401
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
 from core.commands import outside  # noqa: E402,F401
 from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_text  # noqa: E402,F401
@@ -122,7 +123,6 @@ AT_ONCE_FILE = "at-once.json"                          # in the state folder: wh
 AT_ONCE_QUIET = (1, 7, 28)                             # days a raise asks nothing after the 1st, 2nd, 3rd+ OK
 LINES = re.compile(r"\((\d+) lines?\)")
 GUARD = "Stale-main guard"                             # the source of the old guard's records in errors.log
-STALE_MAIN = "stale main"                              # the repos' own check (a workflow's commit status), any case
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"                      # Pause of an older version: moved to Manual (pause_to_manual)
 PAUSE_NOTE = ".pr-watchd.pause-note"                   # the page's one note that it did so

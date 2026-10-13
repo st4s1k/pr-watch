@@ -1,6 +1,7 @@
 """Main's own CI in each repo, for the dot before its name on the Repos list (dashboard/ui/cidot/) and the notifications
-when main goes red or green again (bin/mainred/): green, or red since when and which check. The cards' read
-(bin/cardread.py) reads it at each check, beside the PRs, and keeps it with the repo's cards as "mainCi":
+when main goes red or green again (api.py, turns.py): green, or red since when and which check. The cards' read
+(bin/cardread.py) reads it at each check through the api (main_ci), beside the PRs, and keeps it with the repo's
+cards as "mainCi":
 
     {"state": green, red, running, none (no check runs) or unknown (never read well), "sha": the commit read (7
      characters), "commit": its full sha (the dot's link to its checks page), "failing": [{name, url (its Details
@@ -9,17 +10,20 @@ when main goes red or green again (bin/mainred/): green, or red since when and w
      None, and then "failedAt": when its reads began to fail}
 
 One read per repo: the check runs on the default branch's newest commit, GitHub's latest of each name. A plain REST
-read, so it goes with the ETag of its last answer (bin/core/ghreads.py): an unchanged main costs no rate. A read that
-fails keeps the last state and says so (error). Commit statuses (the older API) are not read, nor the repo's Stale
-main check, as on the cards.
+read through the reader the cards' read gives (its gh), so it goes with the ETag of its last answer
+(bin/core/ghreads.py): an unchanged main costs no rate. A read that fails keeps the last state and says so (error).
+Commit statuses (the older API) are not read, nor the repo's Stale main check, as on the cards.
 """
-import os
+from __future__ import annotations
+
 import sys
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import prwatch  # noqa: E402
-from core import checkstate, clock  # noqa: E402
+from core import checkstate, clock, log  # noqa: E402
+
+Ci = Dict[str, Any]                                    # main's CI, as the docstring says
+Reader = Callable[..., Any]                            # gh(host, *args): GitHub's answer, read as JSON (cardread.gh)
 
 RUNS = ("[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, "
         "started: .started_at, completed: .completed_at}]")
@@ -28,14 +32,14 @@ UNREAD = {"state": "unknown", "sha": None, "commit": None, "failing": [], "runni
           "readAt": None}
 
 
-def ask(repo, branch, gh):
-    """The check runs on `branch`'s newest commit, as RUNS picks them. gh: the reader (cardread.gh)."""
+def ask(repo: Mapping[str, Any], branch: str, gh: Reader) -> List[Dict[str, Any]]:
+    """The check runs on `branch`'s newest commit, as RUNS picks them."""
     found = gh(repo["host"], "api", f"repos/{repo['repo']}/commits/{branch}/check-runs?per_page={PER_PAGE}",
                "--jq", RUNS)
     return found if isinstance(found, list) else []
 
 
-def red_since(state, failing, before):
+def red_since(state: str, failing: List[Dict[str, Any]], before: Optional[Mapping[str, Any]]) -> Optional[str]:
     """When main went red: its first red, kept across checks (a new commit, a run again) until main settles green."""
     kept = (before or {}).get("redSince")
     if state == "red":
@@ -43,9 +47,9 @@ def red_since(state, failing, before):
     return None if state == "green" else kept
 
 
-def of(runs, before, now):
+def of(runs: List[Dict[str, Any]], before: Optional[Mapping[str, Any]], now: str) -> Ci:
     """Main's CI from its check runs as read now (ask()); before: the last check's (None: not read yet)."""
-    runs = [run for run in runs if str(run.get("name") or "").strip().lower() != prwatch.STALE_MAIN]
+    runs = [run for run in runs if str(run.get("name") or "").strip().lower() != checkstate.STALE_MAIN]
     states = [(checkstate.of(run), run) for run in runs]
     failing = sorted(({"name": run.get("name"), "url": run.get("url"), "at": run.get("completed") or now}
                       for state, run in states if state == "red"), key=lambda check: check["at"])
@@ -56,15 +60,16 @@ def of(runs, before, now):
             "redSince": red_since(state, failing, before), "readAt": now, "error": None}
 
 
-def failed(before, text, now):
+def failed(before: Optional[Mapping[str, Any]], text: str, now: str) -> Ci:
     """Main's CI as the last check read it, with what this read met (error) and when its reads began to fail."""
     kept = before if isinstance(before, dict) and before.get("state") else UNREAD
     return dict(kept, error=text, failedAt=clock.failing_since(kept, now))
 
 
-def read(repo, branch, before, now, gh):
-    """Main's CI now: one read (ask()), or the last state with what the read met. Never raises: the cards stand."""
+def read(repo: Mapping[str, Any], branch: str, before: Optional[Mapping[str, Any]], now: str, gh: Reader) -> Ci:
+    """Main's CI now: one read (ask()), or the last state with what the read met. Never raises: the cards stand.
+    repo: {"host", "repo"}; branch: its default branch; before: the last check's (None: not read yet)."""
     try:
         return of(ask(repo, branch, gh), before, now)
     except Exception as failure:
-        return failed(before, prwatch.one_line(failure, 200), now)
+        return failed(before, log.one_line(failure, 200), now)

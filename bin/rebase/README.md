@@ -34,8 +34,9 @@ suggests the resolution; finding it is code".
 
 - From the host (`core/host.py`): `github` (`gh`, `gh_text`: the PR's commits and its comment, Rebase now's facts,
   the default branch, the clone the first time), `clock()` (each result's time), `log(state_dir, line)` (one line in
-  `actions.log` per push, skip and Rebase now) and `report(…)` (a skip's warning and Rebase now's error, to the errors
-  point).
+  `actions.log` per push, skip and Rebase now), `report(…)` (a skip's warning and Rebase now's error, to the errors
+  point) and `fire("rebase.done", config, repo, number, result)` (after each push or skip, and a base set alone:
+  `bin/rebasetell.py` hooks it and tells the PR's ticket's session in one line).
 - From core: `core.git` (git in pr-watch's clone, with gh as the login of an https origin; the fetch from origin),
   `core.files` (a state file written whole), `core.github` (`login_problem`: never a push where gh is someone else;
   `pr_url`), `core.clock`, `core.log`.
@@ -54,7 +55,8 @@ suggests the resolution; finding it is code".
 
 ## What it gives
 
-It hooks no point: the top calls its api. Each name is typed. The functions that need the host take it first.
+It hooks no point: the top calls its api, and hears its results on the host's `rebase.done` point. Each name is
+typed. The functions that need the host take it first.
 
 | Name | What it gives | Who calls it |
 |---|---|---|
@@ -67,6 +69,7 @@ It hooks no point: the top calls its api. Each name is typed. The functions that
 | `now_state(config)` | Rebase now's run for the page: `{"running", "summary"}` | `dashboard/server.py` |
 | `results(config, repo_name)` | what it last did to each PR: `{number: result}` | `dashboard/mine.py`, `bin/mergefacts.py` |
 | `result_card(result, head)` | what a card shows of a result at its head, or None | `dashboard/mine.py` |
+| `session_line(result, again)` | a result in one line for the PR's ticket's session (again: Auto-rebase is on), or None | `bin/rebasetell.py` |
 | `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
 | `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |

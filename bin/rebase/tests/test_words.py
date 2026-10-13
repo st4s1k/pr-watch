@@ -1,5 +1,5 @@
-"""The rebase comment's words (bin/rebase/words.py) and what git range-diff says (bin/rebase/rangediff.py), as
-plain functions: no install or server; git only in a folder of the test's own. Seconds."""
+"""The rebase comment's words and the session's line (bin/rebase/words.py) and what git range-diff says
+(bin/rebase/rangediff.py), as plain functions: no install or server; git only in a folder of the test's own. Seconds."""
 import os
 import subprocess
 import sys
@@ -111,6 +111,65 @@ class Comment(unittest.TestCase):
     def test_a_check_with_backticks_stays_one_code_span(self):
         self.assertEqual(words.code("echo `date`"), "`` echo `date` ``")
         self.assertEqual(words.code("make test"), "`make test`")
+
+
+class SessionLine(unittest.TestCase):
+    """The one line for the PR's ticket's session (bin/rebasetell.py tells it), for each result results.py keeps."""
+
+    def pushed(self, **more):
+        return dict({"state": "rebased", "main": "c" * 40, "head": "1" * 40, "newHead": "2" * 40, "base": "main",
+                     "patches": True, "changedFiles": [], "check": None, "parent": None, "review": "carried",
+                     "local": None}, **more)
+
+    def skipped(self, why, text):
+        return {"state": "skipped", "why": why, "text": f"not rebased: {text}", "main": "c" * 40, "head": "1" * 40,
+                "base": "main", "parent": None}
+
+    def test_a_push_says_the_base_the_new_head_and_the_patches(self):
+        self.assertEqual(words.session_line(self.pushed(), True),
+                         "rebased onto main ccccccc, new head 2222222, patches unchanged")
+        self.assertEqual(words.session_line(self.pushed(patches=False, changedFiles=["src/X.java", "src/Y.java"],
+                                                        review="rebased", local="moved"), True),
+                         "rebased onto main ccccccc, new head 2222222, patches changed in src/X.java, src/Y.java: "
+                         "the review reads them, your local branch moved to it")
+        self.assertEqual(words.session_line(self.pushed(patches=None, review=None), True),
+                         "rebased onto main ccccccc, new head 2222222, patches not compared")
+        self.assertEqual(words.card_text(self.pushed(local="moved")),
+                         "rebased on main ccccccc, patches unchanged, no check, your local branch moved to it",
+                         "the card's line keeps its words")
+
+    def test_a_retarget_after_the_pr_below_merged_says_merged(self):
+        merged = {"kind": "merged", "number": 196}
+        self.assertEqual(words.session_line(self.pushed(parent=merged), True),
+                         "#196 merged: base set to main, rebased onto ccccccc, new head 2222222, patches unchanged")
+        self.assertEqual(words.session_line({"state": "current", "main": "c" * 40, "head": "1" * 40, "base": "main",
+                                             "parent": merged}, True), "#196 merged: base set to main, on it already")
+        self.assertIsNone(words.session_line({"state": "current", "main": "c" * 40, "head": "1" * 40}, True),
+                          "on main already, nothing moved: nothing to say")
+
+    def test_a_pr_built_on_another_says_the_one_it_moved_onto(self):
+        moved = {"kind": "moved", "number": 196, "base": "main", "on": "d" * 40}
+        self.assertEqual(words.session_line(self.pushed(base="feature/a", main="e" * 40, parent=moved), True),
+                         "rebased onto #196 eeeeeee, which is now on main ddddddd, new head 2222222, "
+                         "patches unchanged")
+
+    def test_a_skip_says_why_and_whose_it_is(self):
+        self.assertEqual(words.session_line(self.skipped("conflicts", "conflicts with main in src/X.java"), True),
+                         "not rebased: conflicts with main in src/X.java, yours to do")
+        for why, text in (("check", "the check failed (make test)"),
+                          ("foreign", "the branch has commits by sam"),
+                          ("unpushed", "your local branch feature/retry has commits not on GitHub"),
+                          ("dirty", "your checkout of feature/retry has uncommitted changes")):
+            self.assertEqual(words.session_line(self.skipped(why, text), True), f"not rebased: {text}, yours to do")
+
+    def test_a_push_made_meanwhile_is_tried_again_only_with_auto_rebase_on(self):
+        lease = self.skipped("lease", "pushed meanwhile: the branch moved on GitHub, nothing was overwritten")
+        self.assertEqual(words.session_line(lease, True), "not rebased: pushed meanwhile: the branch moved on "
+                                                          "GitHub, nothing was overwritten, pr-watch tries again at "
+                                                          "its next check")
+        self.assertEqual(words.session_line(lease, False), "not rebased: pushed meanwhile: the branch moved on "
+                                                           "GitHub, nothing was overwritten, yours to do",
+                         "Auto-rebase off (a Rebase now press): nothing tries again")
 
 
 class RangeDiff(unittest.TestCase):

@@ -89,7 +89,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
    for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
    drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
-6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+6. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+   The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
+   full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
+   Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
+   Expected: on each new release tag, runner/ts/testsloop.ts runs `tests/run.sh --changed <files>` with the files changed
+   since the last tag it tested (git diff --name-only <last>..<tag>; tests/changed.py maps them, ALL when a file maps to
+   none, so nothing is skipped by mistake); once a night (the first release after 02:00, or 02:00 with none) the full
+   suite, test_pages.Pictures in it, which the per-release run leaves out. The rerun of the failures goes 4 at a time
+   (TEST_JOBS=4): a failure under load that passes alone still goes to flaky.log, as now. tests-job.json and the board
+   say which kind ran ("changed: 212 tests" or "nightly: full suite").
+   Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
+   is the full suite once; the rerun's jobs are 4.
+   Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
+7. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line

@@ -392,7 +392,7 @@ move-out turns such an import into a hook point the other plugin fills; `tests/t
 
 ### The parked move-outs
 
-The 26 parked move-outs (`pr-watch-tools/parked/move-outs/`) take parts out of the big files. On 2026-10-13 none
+The 26 parked move-outs (`dev/parked/move-outs/`) take parts out of the big files. On 2026-10-13 none
 went back in the queue: each is built, or a queued item covers it. They stay parked.
 
 - Built: 79 the clock (`bin/core/clock.py`), 88 gh (`bin/core/github.py`), 89 errors (`bin/errors/`).

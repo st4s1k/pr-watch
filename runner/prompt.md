@@ -31,7 +31,10 @@ and never start anything with run_in_background.
    single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); at the end run the tests you
    added or changed once more, by class, and the modules of the source files you changed only when they are small;
    never a whole big module (test_sessions, test_pages, test_server, test_update: minutes each): the runner's quick
-   checks and the full suite every 4 items cover them (the maintainer: "man tests take long..."). UI: one screenshot run with
+   checks and the full suite every 4 items cover them (the maintainer: "man tests take long..."). A move-out (its
+   title starts "Move-out:") is the exception: before and after the move, run every test module that covers the code
+   it moves, big ones too, and say in your report how long they took (the maintainer, 2026-10-13: "yes" to move-out
+   builders running the tests of the code they move). UI: one screenshot run with
    ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
    A new skill in `skills/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
    current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:

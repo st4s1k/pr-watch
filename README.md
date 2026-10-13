@@ -134,7 +134,8 @@ Layout:
   version its GitHub page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
   message its record's link. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
-  not apply (its queue.log line, the last day's) or a new Stuck row. Reads the runners' files itself every 5 s while
+  not apply (its queue.log line, the last day's), a new Stuck row or a build at twice its usual cost; each stays in the
+  Notifications card until dismissed, never cut there (a long one wraps under its text, the × on its first line). Reads the runners' files itself every 5 s while
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py
   at most once a minute). `/progress` says the same read in named sections, one line per thing, with no Claude turn
   (`specs/progress-format.txt`: the time; what was released today, the last three in columns; Running now, a row each

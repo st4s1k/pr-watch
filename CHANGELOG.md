@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR GitHub blocks says why on its card, also when its checks look green
+- **Fixed** When GitHub blocks the merge but nothing on your card holds it, Merge's line now says why, in amber.
+  Before, the card showed all checks green and nothing waiting, so you could not tell what held the merge.
+- **Changed** The line names the checks that another open PR into the same base ran and yours never ran: "GitHub
+  blocks the merge: test, Code Quality never ran on this PR". With nothing to compare, it says "GitHub blocks the
+  merge: a rule of the repo PR Watch cannot read".
+- **Changed** Merge no longer tries a PR that GitHub blocks, and the card's Merge step says "blocked", yours to act on.
+- **Changed** While GitHub blocks it, the Checks line counts only what ran and names what never ran: "✓ 3 passed ·
+  test, Code Quality never ran". A PR GitHub does not block shows as before.
+
 ## v1.170.3 · 2026-10-13
 
 ### An approving review's note that your session left unchanged no longer holds Merge

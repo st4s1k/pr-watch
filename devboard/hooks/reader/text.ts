@@ -6,6 +6,9 @@ export const plain = (t: string) => t.replace(/\.+$/, '')
 // A text to match as it is inside a regular expression
 export const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+// A title, its closing dots off, to match inside a regular expression where it may run onto the next lines
+export const titlePattern = (t: string) => plain(t).trim().split(/\s+/).map(escape).join('\\s+')
+
 // The text after the first <sep>, "" when it is not there
 export const after = (s: string, sep: string) => (s.includes(sep) ? s.slice(s.indexOf(sep) + sep.length) : '')
 

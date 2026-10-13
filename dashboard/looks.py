@@ -1,5 +1,5 @@
 """The look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting), and the release What's new
-last showed (whatsNewSeen: dashboard/whatsnew.py).
+last showed (whatsNewSeen: bin/updates/whatsnew.py, through bin/updatetop.py).
 
 The page's own storage belongs to its address, http://127.0.0.1:<port>: a server on another port would start with
 none of it. So both are kept here; the theme goes into every page the server serves, before it paints.

@@ -1207,11 +1207,15 @@ shipped is in `CHANGELOG.md`.
   settings.log line names it "Merge switch". Only a head current with main merges: in a repo without a Stale main
   check, a PR behind main waits ("waits: behind main"), one not compared with main yet waits too, and an updated
   head waits for its own green checks; where the repo has that check, the check decides. One PR merges per repo
-  at a check: main moved, so the others wait for the next check, which compares them with it.
+  at a check: main moved, so the others wait for the next check, which compares them with it. A PR GitHub blocks
+  (`mergeStateStatus` BLOCKED) while nothing on its card holds it is not tried, and its card says why in amber: the
+  checks an open PR into the same base ran that it never ran, else "a rule of the repo PR Watch cannot read"; its
+  Checks line then counts only what ran and names what never ran.
   Why: the maintainer (2026-10-07): "to mineheader flow add Merge toggle", "merge only into main, never into another
   branch", and "lgtm" to PR Watch merging by itself: GitHub's own auto-merge is off in the team's repos. Current
   with main (2026-10-08, "queue 123"): a PR that removed a method broke main with no conflict, since a PR merged
-  just before it still called that method.
+  just before it still called that method. Blocked (2026-10-13): "now what's holding the merge?", on a PR moved to
+  main from a feature branch, all green on its card: the checks a PR into main gets had never run on it.
 - **A story can wait for someone outside GitHub: one mark per story, amber on each of its PRs, and Merge holds
   them.** A mark, *"Waits for Lena: which markets count as void?"* (who, what, a link if any), is kept per
   ticket: the PR's story, as one dev session per ticket keys it; a PR with no ticket is its own
@@ -1326,7 +1330,10 @@ shipped is in `CHANGELOG.md`.
   "from <login>", path:line opening the thread, its comments (the last 3, older folded), "outdated" when GitHub says
   so, Copy as prompt, and the status menu (Open, Done, Not relevant, Left as is), which marks it here only. Your reply
   last: "answered, waits for <login>", muted and not counted; resolved on GitHub, "resolved", muted and not counted
-  (2026-10-08: it shows as resolved, no longer leaves the card). The card's word
+  (2026-10-08: it shows as resolved, no longer leaves the card). An approving review's note your session said "not
+  changed" is settled by that word: muted, not counted, Merge does not wait on it, a drafted reply keeps Post; GitHub
+  cannot resolve it nor take a reply under it (the maintainer, 2026-10-13, on a card held by one: "I don't understand
+  why this is stuck"). The card's word
   counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
   requested by <login>" until that reviewer approves or dismisses (a pr-review lock or the old guard's hold is none:
   core/reviewbody.py, moved out of prwatch.py for it). Copy all as prompt takes them with their URL and

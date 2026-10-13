@@ -11,8 +11,10 @@ export type GateValue = { points: number; on: boolean }
 type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free'>
 
 const FREE_MS = 12 * 3600 * 1000                       // no pause in the week's last 12 h (usage.py's FREE_HOURS)
-const STEP_MS = 10 * 60 * 1000                         // a time builds go on, to the nearest 10 minutes
+export const STEP_MS = 10 * 60 * 1000                  // a time it says, to the nearest 10 minutes (dayview.ts too)
 
+// The week used as the gate reads it: with its tenths when usage.py said them, else the whole % shown
+export const usedOf = (u: Pick<Usage, 'week' | 'week_used'>) => u.week_used ?? u.week
 // How far ahead of the calendar the week runs, in points (0 on pace or behind)
 export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
 // How far behind it, in points (0 on pace or ahead)

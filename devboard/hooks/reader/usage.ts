@@ -62,9 +62,9 @@ async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
   }
 }
 
-// The week, the 5 h window and the pace line, with the gate's points (0 when gate.json has none) and its times, and
-// with `series` the week hour by hour; null when usage.py gave nothing. With a calibration, where the pace line starts
-// and ends, for the time builds go on again (gate.ts)
+// The week (and its tenths when usage.py says them), the 5 h window and the pace line, with the gate's points (0 when
+// gate.json has none) and its times, and with `series` the week hour by hour; null when usage.py gave nothing. With a
+// calibration, where the pace line starts and ends, for the time builds go on again (gate.ts)
 export async function usage(io: Io, f: Files, series = false): Promise<Usage | null> {
   const line = await keptRun(io, f, '.progress-usage', [], (out) => splitLines(out)[1] || '')
   const m = /(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?(\d+) % of the week(?: \(resets ([^)]*)\))?/.exec(line)
@@ -74,10 +74,12 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const points = typeof rule.points === 'number' ? rule.points : 0
   const on = typeof rule.points === 'number' ? rule.on !== false : true
   const time = (words: string) => new RegExp(words + ' (\\w+ \\d\\d:\\d\\d)').exec(line)?.[1] || ''
+  const tenths = /(\d+\.\d) % with this Mac's use since it reached/.exec(line)   // the shown % stays whole
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
     calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_on: on,
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
-    estimated: line.includes('≈'), ...await unitsOf(io, f), ...await lineOf(io, f), ...(series ? await seriesOf(io, f) : {}) }
+    estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...await unitsOf(io, f),
+    ...await lineOf(io, f), ...(series ? await seriesOf(io, f) : {}) }
 }
 
 // M units in 1 % of the week and of the 5-hour window, from usage.py's calibration next to it (what /usage last said);

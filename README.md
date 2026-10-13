@@ -6,7 +6,8 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
-  rebase-resolve, changelog-merge, live, health, errorwatch, errorstore, requeued and cameback), `ship.py` (build sessions run it by its
+  rebase-resolve, changelog-merge, live, health, errorwatch, errorstore, requeued and cameback; `follow.py`, a runner
+  session followed live in a Ghostty window: the board's Session and a click on a runner's name in Sessions), `ship.py` (build sessions run it by its
   path, so it is executable in git, as is every script with a #! line: `test_bypath.py`; it refuses release notes
   with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
   and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item

@@ -7,7 +7,7 @@
 // it; nothing in flight, what the lane says then; under either, what it says there (the tools': "Last done"). A stuck
 // stage is amber, "unstuck at …" for an hour after (reader/hang.ts). Its edge is the lane's: pulsing green while that
 // runner works (working.ts)
-import type { BoardData } from '../model.ts'
+import type { BoardData, RunnerSession } from '../model.ts'
 import { journeyShape, nowAt } from '../journey.ts'
 import type { LaneDef, Said } from '../lanes.ts'
 import { filled } from '../stages.ts'
@@ -18,11 +18,12 @@ import { BoardCard } from '../ui/layers.tsx'
 import type { ListProps, PickProps } from '../ui/List.tsx'
 import { drawing } from '../ui/context.ts'
 import { NOT_READ } from '../ui/segs.ts'
-import { After, Journey, meta, OwnPause, pauseButton, StageCard, StageLine, Unstuck } from './Flight.tsx'
+import { After, Journey, meta, OwnPause, pauseButton, sessionButton, StageCard, StageLine, Unstuck } from './Flight.tsx'
 import { LaneQueue } from './QueueList.tsx'
 import { Watch } from './Watch.tsx'
 
-type FlightProps = { lane: LaneDef; data: BoardData; width: number; wide: boolean; watching: boolean; onWatch: () => void; onPause: () => void }
+type FlightProps = { lane: LaneDef; data: BoardData; width: number; wide: boolean; watching: boolean; onWatch: () => void; onPause: () => void
+  onSession: (s: RunnerSession) => void }
 
 // The "now" word over the bar: its middle letter over now's column (journey.ts nowAt), never past the card's edge
 export const nowWord = (now: number, iw: number) => ' '.repeat(Math.max(0, Math.min(iw - 3, now - 1))) + 'now'
@@ -30,11 +31,11 @@ export const nowWord = (now: number, iw: number) => ' '.repeat(Math.max(0, Math.
 const lines = (said: Said[], short: string, iw: number) =>
   said.map((s) => <Line key={short + '-' + s.key} width={iw} segs={s.end ? fitBefore(s.segs, s.end, iw) : s.segs} />)
 
-export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause }: FlightProps) {
+export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause, onSession }: FlightProps) {
   const iw = inside(width)
   const k = lane.keys.short
   const s = lane.read(d)
-  const buttons: Press[] = [pauseButton(d, lane.pause, onPause),
+  const buttons: Press[] = [pauseButton(d, lane.pause, onPause), ...sessionButton(d, lane.pause, onSession),
     ...(lane.watch ? [{ key: 'watch' + (lane.watch.lane ? '-' + lane.watch.lane : ''), label: 'Watch', onPress: onWatch }] : [])]
   const head = <Eyebrow key={k + '-h'} width={iw} title={lane.title} extra={s?.word} tone={s?.tone} buttons={s ? buttons : undefined}
     fold={lane.keys.card} />

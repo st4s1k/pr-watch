@@ -19,6 +19,7 @@ export type Toggle = 'log' | 'watch' | 'watchBugs'   // what a button opens: the
 export const paths = {
   queue: '/run-queue.sh',
   errorwatch: '/runner/errorwatch.py',
+  follow: '/runner/follow.py',
   sessions: '/state/sessions.json',
   gate: '/state/gate.json',
 }

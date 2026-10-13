@@ -146,6 +146,23 @@ test('Resume runs run-queue.sh resume', async ($, on) => {
   expect(calls.runs.filter((argv) => argv[0] === '/bin/bash')).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'resume']])
 })
 
+test('a read that began before Resume and ends after it never shows Pause back; the read after it is the truth', async ($, on) => {
+  // the maintainer, 2026-10-13: "when I press something, like resume, pause disappears, then reappears, then disappears
+  // again". A read takes 3 s and says the files as they were when it started: paused until run-queue.sh resume ran
+  const resumed = (c: { runs: string[][] }) => c.runs.some((argv) => argv[0] === '/bin/bash' && argv.includes('resume'))
+  const { clock } = stubs(on, (c) => (resumed(c) ? SHIPPING : BY_YOU), { slowRead: 3000 })
+  const ui = await opened($)
+  await clock.advance(5500)                                          // the first reads end, and one more is under way
+  await has(ui, /Paused by you since 17:42\./)
+  await ui.press({ key: 'pause' })                                   // Resume, while that read runs
+  const seen = []
+  for (let t = 0; t < 60; t++) {
+    await clock.advance(100)
+    seen.push(!!(await ui.find({ type: 'Text', text: /Paused by you since 17:42\./ })))
+  }
+  expect(seen).toEqual(seen.map(() => false))                        // the banner never comes back
+})
+
 const queueRuns = (runs: string[][]) => runs.filter((argv) => argv[0] === '/bin/bash')
 
 test("a card's own Pause runs run-queue.sh pause <its runner> and the card says it at once", async ($, on) => {

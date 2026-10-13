@@ -10,7 +10,7 @@
 import type { EngineInterface, On } from 'claude-code'
 import type { BoardData, Stop } from './model.ts'
 import { PAUSE_LANES, type PauseLane } from './reader/watchlanes.ts'
-import { board, PANE, paths, statusText } from './state.ts'
+import { board, changedByPress, PANE, paths, statusText } from './state.ts'
 
 export const NOW = 'Stop now'
 export const AFTER = 'After the current items'
@@ -33,6 +33,7 @@ async function runQueue($: EngineInterface, args: string[]) {
 
 function show($: EngineInterface, data: BoardData | null) {
   if (data) board.data = data
+  changedByPress()
   $.ui.status(statusText())
   $.ui.invalidate('ui.render')
 }

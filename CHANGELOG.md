@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.170.4 · 2026-10-13
 
 ### A PR GitHub blocks says why on its card, also when its checks look green
 - **Fixed** When GitHub blocks the merge but nothing on your card holds it, Merge's line now says why, in amber.

@@ -101,7 +101,8 @@ class Changed(unittest.TestCase):
         self.assertEqual(changed.tests_of([os.path.join(REPO, "dashboard", "ui", "card", "card.js")]),
                          ["test_components"] + GUARDS)
         self.assertEqual(changed.tests_of(["CHANGELOG.md"]), [], "a note: no test")
-        self.assertEqual(changed.tests_of(["ARCHITECTURE.md"]), ["test_docs"], "test_docs reads the map")
+        self.assertEqual(changed.tests_of(["ARCHITECTURE.md"]), ["test_architecture", "test_docs"],
+                         "test_docs reads its headings, test_architecture its files' rows")
         self.assertEqual(changed.tests_of(["DECISIONS.md"]), ["test_architecture", "test_docs"])
         self.assertEqual(changed.tests_of(["skills/writing-std/references/html2md.py"]),
                          ["test_sessions", "test_writingstd"], "its own tests too, though they name only fetch.py")

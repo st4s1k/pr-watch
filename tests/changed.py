@@ -41,7 +41,7 @@ PARTS = {                                              # files no import names: 
     "skills/writing-std/": ("test_writingstd",),       # its references' readers, which no test names by path
     "docs/": ("test_docs",),
     "README.md": ("test_docs",),
-    "ARCHITECTURE.md": ("test_docs",),
+    "ARCHITECTURE.md": ("test_architecture", "test_docs"),   # its pointers; each loose file's row
     "DECISIONS.md": ("test_architecture", "test_docs"),
     "tests/kit.py": ("test_docs",),                    # its pointer into ARCHITECTURE.md
     "bin/core/host.py": ("test_docs",),                # the same

@@ -39,6 +39,8 @@ COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(")
 GH_RUN = re.compile(r"\[\s*\"gh\",")                   # a gh process started: ["gh", …]
 CLOCK = re.compile(r"datetime\.now\(|time\.time\(\)")
 THIRD_PARTY_KB, LIBRARY_KB = 15, 10                     # always-loaded third-party JS, gzip: all together, each
+LOOSE = ("bin/*.py", "dashboard/*.py")                  # the files not yet in core or a plugin
+PART = re.compile(r"^(?:the host|`bin/[a-z]+/`)$")      # a row's part: the host, core or a plugin's folder
 
 
 def read(path):
@@ -108,6 +110,13 @@ def ui_files(ending):
     return sorted(glob.glob(os.path.join(UI, "**", "*" + ending), recursive=True))
 
 
+def placed():
+    """{file: (part, move-out)}: the rows of ARCHITECTURE.md's "Where each file goes"."""
+    section = read("ARCHITECTURE.md").split("\n## Where each file goes\n", 1)[-1].split("\n## ", 1)[0]
+    rows = re.findall(r"^\| `([^`]+)` \| ([^|]+?) \| ([^|]+?) \|$", section, flags=re.M)
+    return {path: (part, item) for path, part, item in rows}
+
+
 class Ratchet(unittest.TestCase):
     """The counts of the old way only go down."""
 
@@ -147,6 +156,25 @@ class Counted(unittest.TestCase):
         self.assertNotIn("bin/guard/tests/test_shell.py", app_code())
         self.assertIn("bin/guard/shell.py", app_code())
         self.assertIn("bin/core/github.py", app_code())
+
+
+class Placed(unittest.TestCase):
+    """Each loose file at the top of bin/ and dashboard/ has its row in ARCHITECTURE.md's "Where each file goes": its
+    part (core, a plugin's folder or the host) and the move-out that takes it there. The maintainer (2026-10-13): "we
+    have A LOT of .py in bin without packages", then "yes" to the map first."""
+
+    def test_every_loose_file_has_a_row_and_every_row_a_file(self):
+        loose = sorted(os.path.relpath(path, REPO) for pattern in LOOSE for path in glob.glob(os.path.join(REPO, pattern)))
+        rows = placed()
+        self.assertEqual([path for path in loose if path not in rows], [],
+                         "a new loose file: put it in its plugin, or give it a row (its part and its move-out)")
+        self.assertEqual([path for path in rows if path not in loose], [], "a file moved or gone: its row goes")
+
+    def test_each_row_names_its_part_and_its_move_out(self):
+        for path, (part, item) in placed().items():
+            with self.subTest(path=path):
+                self.assertRegex(part, PART, "the host, `bin/core/` or `bin/<plugin>/`")
+                self.assertTrue(item.strip(), "the move-out that moves it, or none")
 
 
 class Components(unittest.TestCase):

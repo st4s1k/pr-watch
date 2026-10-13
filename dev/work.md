@@ -10,21 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
-   The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
-   tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
-   02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
-   start to wait), each queue's when its item under the line can start again (the line has climbed to the use after
-   the items above it), later in the Queue because more build cost runs before its item. Today
-   devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here
-   from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting
-   point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the
-   pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting
-   point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests):
-   a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
-   go-on time alone; the from time equals the Day view's for the same usage.
-   Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
-2. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+1. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -38,7 +24,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
    mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
    --blur-built its words no longer read; a clean pair passes.
-3. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
+2. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
    The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc".
    Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page that
    names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
@@ -52,7 +38,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
    for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
    drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
-4. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+3. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -65,7 +51,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+4. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -109,6 +95,22 @@ Nothing waits.
   is removed the same way. Tests: a check like pr-watch's test_harness.Cleanup for devboard/tests and runner/ts/tests:
   after the run, no process whose command names the run's temp folders, and no new tmp* folder in $TMPDIR. Confirmed:
   the maintainer, 2026-10-14: "yes and yes".
+- **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 ·
+  go on ≈ 03:40".** *(S · polish)* Parked by the tools runner on 2026-10-14 01:21: it clashes with main
+  (devboard/.claude-plugin/plugin.json): rebase it by hand. Its branch: tools/the-queues-pause-line-says-when-builds-s
+  (git log -p origin/main..tools/the-queues-pause-line-says-when-builds-s). Back into the Queue by hand once settled.
+  The item: The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
+  tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
+  02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds start
+  to wait), each queue's when its item under the line can start again (the line has climbed to the use after the items
+  above it), later in the Queue because more build cost runs before its item. Today devboard/hooks/forecast.ts paused()
+  says only the go-on time. Expected: the line's words are "builds pause here from ≈ <the chart's time> · go on ≈ <its
+  own time>", the from time the same figure as the Day view's meeting point (dayview.ts, one function for both, its day
+  prefixed as the go-on time is when it is not today); when the pause has already begun (use is over the line now)
+  "builds wait now · go on ≈ …"; when the chart has no meeting point (the pace never reaches the line) only "go on ≈ …"
+  as now. Usage's sentence stays. Tests (devboard/tests): a queue's line with the chart's 02:15 and its 03:40; over the
+  line now: "builds wait now"; no meeting point: the go-on time alone; the from time equals the Day view's for the same
+  usage. Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
 
 ## Done
 

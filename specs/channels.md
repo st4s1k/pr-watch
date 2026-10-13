@@ -2,7 +2,7 @@
 
 The maintainer (2026-10-01): "if it will be a part of this app it should be a part of the repo", then "yes, queue it".
 Today the skill is a folder of its own at `~/.claude/skills/open-channel` (not a link; other sessions edit it, last on
-2026-10-01), and its registry is `~/Workspace/tickets/_channels/REGISTRY.md` (only the header row now).
+2026-10-01), and its registry is `<tickets_dir>/_channels/REGISTRY.md` (only the header row now).
 
 - **The skill goes in the repo**, `skills/open-channel/`, and installs like pr-review and the others: a copy in
   `<state_dir>/skills/open-channel`, linked from `~/.claude/skills/open-channel`, merged on update (see DECISIONS,

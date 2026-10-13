@@ -62,6 +62,7 @@ It hooks no point yet: the top calls its api. Each name is typed.
 | `SessionLog`, `actions_per_step` | a session's tool calls, read as the log grows; each call in its step | `bin/review-status.py` |
 | `load_starts`, `save_starts`, `lock_shows` | the step starts of this session's log; them and what the lock shows, kept for the card | `bin/review-status.py` |
 | `running_body`, `final_steps`, `final_body`, `finished_steps`, `workflow_tables` | the lock's body while it runs and once it ended, the card's finished steps, the workflows' tables | `bin/review-status.py` |
+| `utc_time` | a time every reader of a PR shares: "08:57 UTC (11:57 GMT+3)" | `bin/planlimit.py` (the lock's dismissal: when a pass goes on after the plan's reset) |
 | `pass_progress`, `pass_reviewed` | what the reviewing card shows of a running pass, and of the last one that ended | `bin/background.py`, `bin/sessionend.py` |
 | `others_since`, `keep_silent`, `since_line`, `no_mark_refused`, `carried_findings` | who wrote since a PR's mark; the silent approvals kept; start-pass's since line; why end-pass refuses `--no-mark`; what a new mark keeps | `bin/watch-prs.py` |
 | `why_refusal`, `call_changes`, `hook_settings` | why a session's call is refused; whether it changes something; the session's hook | `bin/background.py` (`why`, its starts), `bin/threadreview.py` |

@@ -34,6 +34,7 @@ const mineSay = (() => {
     reviewing: pr => queueRow.held(pr.background) ? "The private review is paused: it goes on next."
       : pr.background.asking ? "The private review runs and may be waiting for your answer." : "The private review runs.",
     queued: (pr, s) => !pr.queued ? "Waits for its private review, which starts by itself."
+      : pr.queued.planUntil ? `Its private review waits for your plan's limit, and goes on about ${when(pr.queued.planUntil)}.`
       : pr.queued.pushes && pr.queued.quietUntil ? "Waits until you stop pushing, then its private review starts."
       : `In line for its private review: ${s.when.replace(/^#\d+( · )?/, "")}.`,
     behind: pr => pr.behindMain.conflicts ? `In conflict with ${pr.behindMain.branch || "main"}.` : `Behind ${pr.behindMain.branch || "main"}.`,

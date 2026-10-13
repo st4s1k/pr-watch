@@ -21,7 +21,7 @@ GIVES = ["SessionLog", "actions_per_step", "begin_pass", "begin_status", "call_c
          "pass_progress", "pass_record", "pass_reviewed", "read_status", "reopened_name", "running_body",
          "sample_memory", "save_starts", "session_at", "session_book", "session_ended", "session_folder",
          "session_name", "session_started", "since_line", "skipped_steps", "status_line", "status_path", "stop_pass",
-         "stop_status_loops", "tidy_history", "why_refusal", "workflow_tables"]
+         "stop_status_loops", "tidy_history", "utc_time", "why_refusal", "workflow_tables"]
 CONSTANTS = ["ANSWERING", "EDITS", "IMPLEMENTING", "KIND_LABELS", "MEMORY_LEAST", "NAMED_MODELS", "NO_LOCK",
              "NO_LONGER_HELD", "OWN_MODEL", "OWN_STEPS", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_STEPS",
              "SESSION_KINDS", "WHY_REFUSED", "WINDOW_GONE"]

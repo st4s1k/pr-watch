@@ -314,6 +314,16 @@ shipped is in `CHANGELOG.md`.
   tried again: Review now on its card, or its next event, starts another.**
   Why: a stopped pass left its PR with no way back but a new event; a pass that hits the limit twice will likely hit
   it again, and each try uses usage.
+- **A pass that meets the Claude plan's limit ends at once and waits for the reset; that is no try.** Claude Code's
+  own answer ends it as a stop does: the last line of its session's log, else of its screen. Its lock is dismissed,
+  saying it goes on after the reset, in UTC. It goes back in its queue at its place. No pass starts until the reset
+  it named, or for 1 h when it named none. Review now waits too. One plan per Mac: one hold for every queue. An
+  answer read after its reset holds nothing. One Errors line per reset, marked recovered at the reset. The page
+  grows by about 0.7 KB for the words on the card, the queue's row and Review now's answer. dashboard_bytes is
+  raised by that, and by the 0.4 KB My tickets' status colours added without a raise (fe64084b).
+  Why: the usage tab's design review (2026-10-13). Such a pass sat until its time limit, and its one more try
+  stalled the same way. Meanwhile a teammate's PR stayed locked "Reviewing". Claude Code answers nothing before the
+  reset.
 - **What you press runs now; the working hours only pace what runs on its own.** Review now, Check now, Approve,
   Power on, Stop, Close and Update are never held or put off by the working hours; the hours pace
   only automatic work (passes from events, notifications, the slow after-hours check). A limit that does apply to a

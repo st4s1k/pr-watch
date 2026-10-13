@@ -1131,7 +1131,7 @@ function queuedHtml(pr) {                               // Review now's answer, 
   const place = (q.front ? "you sent it to the front · " : "") + (q.place > 1 ? `${ordinal(q.place)} · ` : "");
   const ahead = (q.place || 1) <= free ? [] : q.place > 1 ? allPrs().filter(p => p.queued && !p.queued.private && p.queued.place === q.place - 1)
     .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
-  const text = q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
+  const text = q.planUntil ? `Review queued · ${queueRow.planWait(q)}` : q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
     : stuck ? `Review queued · can't start yet: ${stuck}`
     : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}${atOnceNote(queue)}`
     : q.place > free ? `Review queued · ${place}starts after the one before it${atOnceNote(queue)}` : "";
@@ -1203,13 +1203,13 @@ function mineReviewState(pr) {                          // {kind, word, colour, 
     when: `${n} · ${when(r.reviewedAt)}`};
 }
 function hoursStart() { return ((state.autoReview || {}).hours || {}).from || "the start of the hours"; }
-const stageProps = (pr, queue, q = pr.queued) => ({page: {when, span}, queueWords: q && (q.quietUntil && !q.pushes ? quietText(q.quietUntil, q.unanswered, q.open) : queueLineText(q, queue).replace(/^Queued · /, ""))});   // ui/stageline/
+const stageProps = (pr, queue, q = pr.queued) => ({page: {when, span}, queueWords: q && (q.quietUntil && !q.pushes && !q.planUntil ? quietText(q.quietUntil, q.unanswered, q.open) : queueLineText(q, queue).replace(/^Queued · /, ""))});   // ui/stageline/
 function queueLineText(q, queue = "mine") {              // "Queued · 2nd": where a PR waits, in its card's words
-  const pushing = q.pushes && q.quietUntil;
+  const pushing = q.pushes && q.quietUntil && !q.planUntil;   // the plan's limit holds every start: it says so
   if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) return `Queued · starts at ${hoursStart()}`;
   if (pushing) return mineQuietText(q.quietUntil);
   const free = queueStart.free(state, queue);
-  return (q.why === "hours" ? `Queued · starts at ${hoursStart()}`
+  return (q.planUntil ? `Queued · ${queueRow.planWait(q)}` : q.why === "hours" ? `Queued · starts at ${hoursStart()}`
     : q.folderBusy ? `Queued · after ${q.folderBusy.replace("#", " #")} (one at a time in its own folder)`
     : q.place > Math.max(free, 1) ? `Queued · ${ordinal(q.place)}${atOnceNote(queue)}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
 }

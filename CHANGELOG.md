@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review that meets your Claude plan's limit ends and waits for the reset
+- **Fixed** A review that meets your Claude plan's limit no longer sits with the PR locked "Reviewing". It ends at
+  once, and its lock comes off. The lock's note says when it goes on, in UTC.
+- **Changed** That review goes back in the queue at its place, with no try counted. No review starts until the reset
+  Claude Code named, or for 1 h when it named none.
+- **Changed** Its card and its row in the Review queue say "waits: your plan's limit · goes on about 03:00".
+  **Errors** has one line per reset, not one per review.
+
 ## v1.167.7 · 2026-10-13
 
 ### The pictures in tests/looks/ show no real names

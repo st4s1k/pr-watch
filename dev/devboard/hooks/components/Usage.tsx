@@ -7,7 +7,9 @@
 // the box always stays. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
 // gate, its box by its label (the maintainer: "I don't like the placement of the on-off button"). In Ghostty the week's
 // bar is a chart with the days under it (WeekChart.tsx), and the week's name a dropdown: "Week ▾" picks the week or
-// the day that holds now (DayChart.tsx; the maintainer, 2026-10-12)
+// the day that holds now (DayChart.tsx; the maintainer, 2026-10-12). Under the gate, while the week's chart is drawn,
+// a line for each mark it draws (weekmarks.ts), a blank line before each, then "no pause from …" last (the maintainer,
+// 2026-10-14: "move it to the bottom", "and space between legend items")
 import type { Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
@@ -21,6 +23,7 @@ import { Dropdown, face } from '../ui/Dropdown.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
+import { marksOf, type Mark } from '../weekmarks.ts'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -91,6 +94,12 @@ function gateSegs(u: Week, w: number): Seg[] {
 // While builds wait, when the week is on pace again: "on pace again about Thu 14:20"
 const backParts = (u: Week): Seg[][] => (gateOf(u).waits && u.gate_back ? [[grey('on pace again about ' + u.gate_back)]] : [])
 
+// A mark the week's chart draws, named: "┇ runs out · if builds use all the gate allows" in red, "┋ calendar catches up ·
+// if you use nothing more"
+const markParts = (m: Mark): Seg[][] => (m.kind === 'out'
+  ? [[{ t: '┇ ', c: 'error' }, grey('runs out')], [grey('if builds use all the gate allows')]]
+  : [[{ t: '┋ ', b: true }, grey('calendar catches up')], [grey('if you use nothing more')]])
+
 // From when nothing pauses, "no pause from Sun 19:59"; in the week's last 12 h, that nothing pauses, in the words that
 // fit; off, nothing
 function freeParts(u: Week, w: number): Seg[][] {
@@ -116,6 +125,8 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
   }
   const col = nameWidth(u, iw)
   const shown = shownChart(u, chart)
+  const marks = shown === 'week' && u.series ? marksOf(u.series, u) : []
+  const free = freeParts(u, iw)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
   return (
     <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
@@ -130,7 +141,9 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
       <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
       {line('u-back', backParts(u))}
-      {line('u-free', freeParts(u, iw))}
+      {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m))])}
+      {marks.length && free.length ? [<Gap key="u-gap-free" />] : []}
+      {line('u-free', free)}
     </BoardCard>
   )
 }

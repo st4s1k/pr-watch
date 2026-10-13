@@ -1,25 +1,42 @@
 // The Usage card's week under its Week line. Where the terminal draws pictures (terminal.ts: Ghostty) and the week's
-// hours were read: a chart 6 rows by the card's width (weekchart.ts), the days' names under it in the board's font;
+// hours were read: a chart 6 rows by the card's width (weekchart.ts), its marks' times above it (weekmarks.ts), the
+// days' names under it in the board's font, each where its day starts at midnight;
 // or, picked from the line's "Week ▾", the day that holds now (DayChart.tsx). Elsewhere the one-row bar, never an
 // empty picture box (specs/board-ghostty.md)
 import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
 import type { Usage, WeekSeries } from '../model.ts'
-import { pad } from '../text.ts'
+import { pad, type Seg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Line } from '../ui/Line.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { weekPicture } from '../weekchart.ts'
+import { daysOf, marksOf, timeRows } from '../weekmarks.ts'
 import { dayRows } from './DayChart.tsx'
 
-// "Mon     Tue     Wed …": each day's name where its day starts; its first letter where a day has under 4 columns
-export function dayRow(days: string[], width: number) {
-  const at = (d: number) => Math.round((d / 7) * width)
-  return days.map((name, d) => {
-    const room = at(d + 1) - at(d)
+// "Mon     Tue     Wed …": each day's name where its day starts (`starts`, in % of the week; a seventh of it each when
+// not given); its first letter where a day has under 4 columns
+export function dayRow(days: string[], width: number, starts: number[] = days.map((_, d) => (d / 7) * 100)) {
+  const at = (i: number) => Math.round(((starts[i] ?? 100) / 100) * width)
+  return days.map((name, i) => {
+    const room = at(i + 1) - at(i)
     return room < 1 ? '' : pad(name.slice(0, room < 4 ? 1 : room - 1), room)
   }).join('')
+}
+
+// The marks' times, a row each, the top one first: "Fri 12:50" in red over where the week runs out, "Fri 16:00" over
+// where the calendar catches up, each centred on its line
+function timeLines(u: Usage & { series: WeekSeries }, width: number) {
+  return timeRows(marksOf(u.series, u), width, CHART_ROWS).map((row, i) => {
+    const segs: Seg[] = []
+    let col = 0
+    for (const p of row) {
+      segs.push({ t: ' '.repeat(p.start - col) }, p.mark.kind === 'out' ? { t: p.mark.time, c: 'error' } : { t: p.mark.time, b: true })
+      col = p.end + 1
+    }
+    return <Line key={'u-times-' + i} width={width} segs={segs} />
+  })
 }
 
 // The terminal draws pictures and the week's hours were read
@@ -36,9 +53,11 @@ export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Ro
   if (!charted(u)) return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />]
   const day = pick === 'day' ? dayOf(u.series, u, room) : null
   if (day) return dayRows(u, day, width)
+  const days = daysOf(u.series)
   return [
+    ...timeLines(u, width),
     <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS)} columns={width} rows={CHART_ROWS}
       alt={'The week: ' + u.week + ' % used'} />,
-    <Line key="u-days" width={width} segs={[{ t: dayRow(u.series.days, width), c: 'inactive' }]} />,
+    <Line key="u-days" width={width} segs={[{ t: days ? dayRow(days.names, width, days.at) : dayRow(u.series.days, width), c: 'inactive' }]} />,
   ]
 }

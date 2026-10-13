@@ -38,6 +38,13 @@ left today, middle block bars, right block bars and the chart. Build the right o
   the week's last 12 h start. Nothing blits the picture: the pane, drawn again, gives the same source while no number
   changed, and the terminal gets nothing new. No text inside the picture: the day names
   are a terminal text row under it, in the board's font; the % stays on the Week line above it.
+- Its marks (the maintainer, 2026-10-14; `specs/usage-lines-accepted.png`, `hooks/weekmarks.ts`): a thin red dashed upright, as the Day view's drop under its ring,
+  where the pause line reaches 100 % (the week runs out if builds use all the gate allows; none with the gate off, when
+  the last 12 h come first or when it is behind now), and a dotted line from now across to the calendar, then the same thin upright in white,
+  a ring where they meet (the calendar catches up if nothing more is used; none when not ahead). Each time ("Fri
+  12:50") on a row above the chart, centred on its line, the later one a row up when they would touch. The days start
+  at this Mac's midnight, not the reset's hour. Under the gate, each mark's line ("┇ runs out · …" in red, "┋ calendar
+  catches up · …"), a blank line before each, then "no pause from …" last.
 - The calendar and gate lines under the card stay as they are, with their marks.
 
 ## The day as a chart (Ghostty)

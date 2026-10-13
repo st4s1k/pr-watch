@@ -160,7 +160,10 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log, opened by Sessions' Log. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`; `hooks/terminal.ts`; where Claude Code's daemon runs the session, `GHOSTTY_RESOURCES_DIR`, the block bars alone) the bars are block
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
-  `state/.progress-series`; `specs/board-ghostty.md`), its "Week ▾" a dropdown (kept across reloads) whose Day draws
+  `state/.progress-series`; `specs/board-ghostty.md`), each day from midnight, a red line where the week runs
+  out if builds use all the gate allows and a dotted line from now across to the calendar and up where it catches up,
+  each time on top of its line, the later one a row up when they would touch, each line named under the gate before
+  "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), its "Week ▾" a dropdown (kept across reloads) whose Day draws
   today hour by hour, from the reset's hour, with the last 3 h's pace dotted up to the pause line and under it when
   builds pause at that pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
   gate on a bar on now's dot at true size: what the running builds still need, then the next build's cost on top,

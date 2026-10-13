@@ -23,3 +23,7 @@ steps, not building.
 ship, or commit and rebase its branch at once if it parks ([[tools-hand-commits-park]]). Keep step 4's heading and
 other text the runner's tests read. After the move into pr-watch ([[tools-local-only]]) the same holds for dev/ on
 pr-watch main. Related: [[tools-queue]], [[test-later-mode]].
+
+Commit before syncing: `git commit`, then `git fetch && git rebase origin/main`, never `git pull --autostash` over
+uncommitted edits. 2026-10-13 an autostash met the tools runner's lock item and the next commit carried conflict
+markers into two runner files (fixed in 8a3e40ca within 4 min).

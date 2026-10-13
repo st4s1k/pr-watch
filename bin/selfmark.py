@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 WORDS = {"done": "done", "not relevant": "not relevant", selfreview.LOCALLY: selfreview.LOCALLY,

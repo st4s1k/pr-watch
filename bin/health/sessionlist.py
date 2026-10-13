@@ -6,7 +6,7 @@ is None and nobody shows a presence.
 One id may run in two processes (a resumed session, its old window still open): sessions() keeps only the one updated
 last (fresher()), so its name is the one a rename gave it and its socket is where a message goes (newest()). Before,
 the file read last won: an old window still named "API-12" hid the session renamed "API-12-web" in a newer one, and
-nothing reached it (2026-10-08). of_pid(): the session a process runs (bin/caller.py: who runs a command). Two live
+nothing reached it (2026-10-08). of_pid(): the session a process runs (bin/core/caller.py: who runs a command). Two live
 sessions of one name are told apart (told_apart(), label()): every list and line names each with its folder.
 
 The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. transcript(): the log

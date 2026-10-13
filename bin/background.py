@@ -158,7 +158,7 @@ sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
 import clonetidy  # noqa: E402
 from core import git  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 import firstprompt  # noqa: E402
 import fullreview  # noqa: E402
 from health import api as health  # noqa: E402

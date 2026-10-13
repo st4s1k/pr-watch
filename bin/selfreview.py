@@ -68,7 +68,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 

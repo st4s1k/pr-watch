@@ -44,7 +44,7 @@ def users_tests(feature):
 
 
 def importing_tests(module):
-    """The test modules (tests/test_*.py) that import a top module ("import ghreads"), sorted, found by their text so
+    """The test modules (tests/test_*.py) that import a top module ("import updatetop"), sorted, found by their text so
     the test does not trust the code it checks; a test that starts importing it joins the list."""
     imports = re.compile(rf"^\s*(import {module}\b|from {module} import)", re.M)
     found = []
@@ -85,10 +85,10 @@ class Changed(unittest.TestCase):
                          ["test_server", "errors.tests.test_plugin"] + GUARDS)
 
     def test_a_top_module_runs_its_module_those_that_import_it_and_those_that_run_it(self):
-        importing = importing_tests("ghreads")
-        self.assertIn("test_mainci", importing, "test_mainci imports ghreads")
-        head = ["test_ghreads"] + [test for test in importing if test != "test_ghreads"]
-        found = changed.tests_of(["bin/ghreads.py"])
+        importing = importing_tests("updatetop")
+        self.assertIn("test_jobwait", importing, "test_jobwait imports updatetop")
+        head = ["test_updatetop"] + [test for test in importing if test != "test_updatetop"]
+        found = changed.tests_of(["bin/updatetop.py"])
         self.assertEqual(found[:len(head)] + found[-2:], head + GUARDS)
         self.assertIn("test_errors", changed.tests_of(["bin/prwatch.py"]), "test_errors imports prwatch")
         self.assertIn("test_faults", changed.tests_of(["bin/prwatch.py"]),

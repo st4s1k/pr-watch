@@ -20,7 +20,7 @@ atexit.register(shutil.rmtree, UNIT_HOME, True)
 os.environ["HOME"] = UNIT_HOME                         # nothing here may read or write the real home folder
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
-import ghreads  # noqa: E402
+from core import ghreads  # noqa: E402
 import mainci  # noqa: E402
 import prwatch  # noqa: E402
 import repocards  # noqa: E402
@@ -175,7 +175,7 @@ class CardsKeepIt(unittest.TestCase):
 
 class Etag(unittest.TestCase):
     """An unchanged main costs no rate: the read goes with the ETag of its last answer, and GitHub's 304 gives the
-    kept one (bin/ghreads.py)."""
+    kept one (bin/core/ghreads.py)."""
 
     def setUp(self):
         from sandbox import Sandbox                     # noqa: E402 (its fake gh answers; nothing reaches GitHub)

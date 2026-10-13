@@ -31,7 +31,7 @@ from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
 import shortpass  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 
 READ = ("read: what the push changed since {over}, the head reviewed: git fetch origin, then git diff {over}..{head} "
         "(git range-diff after a rebase), and gh pr diff {pr} for the whole PR. Each earlier finding still there is the "

@@ -36,7 +36,7 @@ import refs  # noqa: E402
 import repocards  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
-import sidebyside  # noqa: E402
+from core import sidebyside  # noqa: E402
 from zone import local_zone  # noqa: E402
 
 ME = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "octo"}
@@ -1208,7 +1208,7 @@ class GitHubRead(unittest.TestCase):
 
 class SideBySide(unittest.TestCase):
     """The full suite: three tests job runs under 15 min. A look read its PRs one after another (each: reviews,
-    comments, threads); now side by side (bin/sidebyside.py), and still as one after another would end."""
+    comments, threads); now side by side (bin/core/sidebyside.py), and still as one after another would end."""
 
     def test_the_answers_come_in_order_and_the_first_failure_stops_what_has_not_started(self):
         ran, release = [], threading.Event()

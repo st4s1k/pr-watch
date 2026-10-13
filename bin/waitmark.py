@@ -22,12 +22,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import caller  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
-from core import clock  # noqa: E402
+from core import caller, clock  # noqa: E402
+from health import api as health  # noqa: E402
 from waits import api as waits  # noqa: E402
 
 TERMINAL = "a terminal"                                # who set it, when no Claude session ran the command
@@ -147,7 +147,7 @@ def main():
     if not facts:
         print(f"{repo['name']} #{number} is not one of your open PRs at the last check: nothing changed")
         sys.exit(1)
-    session = caller.who()
+    session = caller.who(health)
     by = session["name"] if session else TERMINAL
     code, text = wait(config, repo["name"], number, facts, said, by) if word == "wait" \
         else unwait(config, repo["name"], number, facts, by)

@@ -1,7 +1,7 @@
 """Sessions: every Claude session PR Watch starts, live or ended, and any rogue one. What a pass's session does in
 sessions.log's words (bin/sessionjob.py; the log itself, bin/reviews/history.py: its own tests), the rogue sessions
 (bin/rogue.py: a window or a process no record holds, a record whose window is gone, a window past its time) and End
-it, the Sheet's rows (dashboard/sessionsheet.py) and what a session's own log says (bin/sessionfile.py). No sandbox: a
+it, the Sheet's rows (dashboard/sessionsheet.py) and what a session's own log says (core/sessionfile.py). No sandbox: a
 temporary state folder, what tmux and ps answer given, the clock fixed."""
 import json
 import os
@@ -24,7 +24,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import rogue  # noqa: E402
 import selfreview  # noqa: E402
-import sessionfile  # noqa: E402
+from core import sessionfile  # noqa: E402
 import sessionjob  # noqa: E402
 import sessionsheet  # noqa: E402
 

@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
-import sessionfile  # noqa: E402
+from core import sessionfile  # noqa: E402
 
 SOURCE = "background reviews"                          # in the Errors panel, beside the passes' other records
 REFUSED = ": a step was refused: "

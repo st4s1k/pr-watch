@@ -99,6 +99,7 @@ export function shipWorld(f, end = '') {
     changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
     cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha>
       if (held === lock) lockWorld(f).note(lock, noteOf({ who: f.who, what: `release ${version}` }))   // its step now
+      if (!isDir(rel)) ok(f.repo, 'worktree', 'add', '-q', '--detach', rel, sha)   // made at its first use (a new Mac's)
       if (ok(rel, 'checkout', '-q', '-B', 'release-cut', sha)) ok(rel, 'branch', '-q', '--set-upstream-to=origin/main')
       return runInto(releaseLog(f.t, version), 'bin/release.sh', [version],   // (the tests job tests each release)
         { cwd: rel, env: ownEnv({ RELEASE_TESTS: `test "$(git rev-parse HEAD)" = ${sha}` }) }).status === 0

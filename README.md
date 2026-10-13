@@ -8,8 +8,22 @@ folder is `work(<name>)`, together in `../pr-watch-work/` beside the clone (dev,
 queue, queue-bugs, release, ship, test, tools; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
 another place.
 
+## Continue on another Mac
+
+1. `git clone <origin> pr-watch && cd pr-watch`
+2. `./install.sh`: PR Watch itself, from this clone.
+3. `dev/setup.sh`: the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
+   session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
+   command for each thing still missing. Run it again at any time: it changes only what is missing.
+4. Open Claude Code in the clone (`claude`): the dev board loads there. A new Mac's runner waits, stopped, until you
+   press Start on the dev board (`run-queue.sh start`): two Macs' runners take no turns yet.
+
 Layout:
-- `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
+- `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below); `run-queue.sh boot`
+  is what the LaunchAgent `local.pr-watch-runner` runs at login: `start`, unless you stopped the runners.
+- `setup.sh`: a Mac ready to develop from this clone (above, "Continue on another Mac"); `defaults/`: the runner's
+  state a new Mac starts from (`gate.json`, `sessions.json`, `.test-later`).
+- `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
   rebase-resolve, changelog-merge, live, health, errorwatch, errorstore, requeued and cameback; `follow.py`, a runner
   session followed live in a Ghostty window: the board's Session and a click on a runner's name in Sessions), `ship.py` (build sessions run it by its

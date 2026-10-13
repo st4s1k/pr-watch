@@ -2,6 +2,8 @@
 # The pr-watch queue runner: one fresh Claude Code session per queue item, one after another, in tmux.
 #   run-queue.sh start [sha]  start it in tmux session pr-watch-queue (watch: tmux attach -t pr-watch-queue);
 #                             with a sha: test and ship that built commit first
+#   run-queue.sh boot         at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped
+#                             them (the dev board's Stop)
 #   run-queue.sh stop         stop the three runners after the item each runs now (stop-bugs, stop-tools: that one only)
 #   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/ts/stop.ts); start
 #                             starts them all again
@@ -77,5 +79,5 @@ T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, 
 # started and killed many times an hour, left a half-copied GoogleUpdater that macOS refused ("Not Opened" popups,
 # 2026-10-07). Updated by hand: npx @puppeteer/browsers install chrome-headless-shell@stable (see its wrapper).
 [ -x "$HOME/.cache/chrome-headless-shell/current" ] && export CHROME="$HOME/.cache/chrome-headless-shell/current"
-[ $# = 0 ] && { sed -n '2,22p' "$0"; exit 2; }   # what it does: the lines above
+[ $# = 0 ] && { sed -n '2,24p' "$0"; exit 2; }   # what it does: the lines above
 run_node "$@"

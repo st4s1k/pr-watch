@@ -33,6 +33,15 @@ class Runners(Home):
         self.assertEqual(tools, f"pr-watch-tools-runner LANE=tools nice -n 10 caffeinate -i {self.t}/runner/tools-runner.sh loop")
         self.assertFalse(os.path.exists(self.state("STOP-tools")))
 
+    def test_boot_at_login_starts_them_unless_you_stopped_them(self):
+        write(self.state("STOPPED"), "2026-10-13T20:00:00 after\nended 2026-10-13T20:00:00\n")
+        self.assertIn("stopped by you: nothing started", self.run_queue("boot").stdout)
+        self.assertEqual(self.started(), [])
+        self.assertTrue(os.path.exists(self.state("STOPPED")))                                 # Start ends it, never boot
+        os.remove(self.state("STOPPED"))
+        self.assertIn("started", self.run_queue("boot").stdout)
+        self.assertEqual([s.split()[0] for s in self.started()][-1], "pr-watch-queue")
+
     def test_stop_stops_the_three_and_stop_tools_the_tools_runner_alone(self):
         self.run_queue("stop-tools")
         self.assertEqual(sorted(n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith("STOP")), ["STOP-tools"])

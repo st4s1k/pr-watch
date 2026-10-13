@@ -58,6 +58,8 @@ export type LinkedPr = { number: number; url: string; repo: string; title: strin
 export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string }
 
 export type SlackLink = { url: string; file: string; what: string }
+// A check WORK.md declares: what it gates ("AC 5"), the HTTP code it waits on, the URLs that must all answer it
+export type UrlCheck = { what: string; want: string; urls: string[] }
 
 export type BoardData = {
   ok: true; now: string; service: string; repo: string; branch: string; pinned: boolean
@@ -76,6 +78,7 @@ export type BoardData = {
   stories: StoryRow[]; no_story?: string[]
   jira: Jira | null
   slack: SlackLink[]
+  checks?: UrlCheck[]
   buttons: { work: string }
   status: string
 }

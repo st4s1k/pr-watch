@@ -660,6 +660,16 @@ export default {
   ]
  },
  "slack": [],
+ "checks": [
+  {
+   "what": "AC 1",
+   "want": "200",
+   "urls": [
+    "https://registry.example/schemas/invoice/issued/0.1.60",
+    "https://registry.example/schemas/invoice/issued/0.1.60/revision"
+   ]
+  }
+ ],
  "buttons": {
   "work": "/fixture/tickets/acme-invoices/ABC-100/WORK.md"
  },

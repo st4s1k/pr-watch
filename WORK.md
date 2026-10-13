@@ -22,7 +22,9 @@ in Jira with no PR of its own open is done (API-4655-billing's report: a bug fix
 
 Done 2026-10-13: 0.35.0, a linked ticket's new status (a blocker moved, say) is told to the session as the plugin's
 message; the story and its subtasks are not. Not yet seen live. 0.36.0, a linked ticket's PRs in any repo and their
-deploy run on main, on the card and told the same way (API-4766-trading's a and b). Not yet seen live. Told the open ticket sessions (API-4766-trading,
+deploy run on main, on the card and told the same way (API-4766-trading's a and b). Not yet seen live. 0.37.0, a
+check WORK.md declares (`Check: AC 5 waits on 404 from <urls>`), read every 15 minutes, its changes told (their c).
+The skill's table and rule changed with it. Told the open ticket sessions (API-4766-trading,
 API-4766-platform, API-023-trading, API-013-billing); no reply asked. Nothing in progress: pick from Open.
 
 ## Open

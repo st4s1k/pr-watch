@@ -92,7 +92,7 @@ test('a long AC range keeps a gap before its text', () => {
 })
 
 test('acceptance is grouped by state, not one mark per AC', () => {
-  const acs = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('acc-')).map(said)
+  const acs = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('acc-') && !r.key.startsWith('acc-check-')).map(said)   // checks.test.ts
   expect(acs.length).toBe(3)
   expect(acs[0]).toMatch(/^▾ Acceptance +5 drafted · 1 waiting$/)
   const g = (state: string, acs: string): AccGroup => ({ state, acs, mark: '', tone: 'dim' as Tone, what: '', need: '' })

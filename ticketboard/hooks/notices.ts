@@ -12,7 +12,7 @@
 // can run inside /ticketboard's command hook.
 import type { EngineInterface, On } from 'claude-code'
 import type { Data, Jira, LinkedPr } from './model.ts'
-import { board, jira } from './state.ts'
+import { board, jira, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
 
@@ -96,6 +96,7 @@ export function registerNotices(on: On) {
     let open = new Set<string>()
     let card: Jira | null = null
     let known: Known = { story: '', status: new Map(), prs: new Map() }
+    wire.tell = (text) => tell($, text)                // checks.ts tells through it
     $.clock.every(TICK_MS, async () => {
       if (board.away) return                           // a session that only looks at the story is not told
       const said: string[] = []

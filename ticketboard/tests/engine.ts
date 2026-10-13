@@ -64,6 +64,10 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
       }
       return ran('', 1)
     }
+    if (cmd === 'curl') {                           // -w %{http_code}: 000 and a failure when nothing answers
+      const code = await f().httpCode(argv.at(-1)!)
+      return code ? ran(code) : ran('000', 28)
+    }
     if (cmd === 'find' && argv.includes('-prune')) return ran((await f().files(argv[1]!)).join('\n'))
     if (cmd === 'find') {                           // every repo's loose refs, from its .git folder
       const repos = [...new Set(argv.slice(1, argv.indexOf('-type')).map((p) => p.replace(/\/\.git\/.*$/, '')))]

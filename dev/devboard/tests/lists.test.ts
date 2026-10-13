@@ -90,7 +90,7 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
   expect([runners.map((k) => k.type), runners.filter((k) => k.props.position === 'absolute')]).toEqual([['Box', 'Button', 'Button'], []])
   expect((await kids('w-head')).filter((k) => k.props.position === 'absolute').map((k) => k.props.key)).toEqual([LAYER + 'head'])   // no buttons
   const usage = (await ui.find({ key: 'w-usage' }))?.children as { children: { props: Record<string, unknown> }[] }[]
-  expect(usage.at(-1)?.children[0]?.props.key).toBe('gate-box')
+  expect(usage.map((l) => l.children?.[0]?.props.key).filter((k) => /-box$/.test(String(k)))).toEqual(['gate-box', 'resume-box'])
   const root = (await ui.find({ key: 'root' }))?.children as { children: { props: Record<string, unknown> }[] }[]
   expect(root[0]?.children[0]?.props.key).toBe('hit-bg-root')                            // under all
 })

@@ -45,6 +45,13 @@ left today, middle block bars, right block bars and the chart. Build the right o
   12:50") on a row above the chart, centred on its line, the later one a row up when they would touch. The days start
   at this Mac's midnight, not the reset's hour. Under the gate, each mark's line ("┇ runs out · …" in red, "┋ calendar
   catches up · …"), a blank line before each, then "no pause from …" last.
+- The resume line (the maintainer, 2026-10-14: "the unpause line which will be below the pause line and configurable as
+  well", then "5"; `specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
+  (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py --gate writes
+  state/gate-held.json while a wait holds; the board reads it): the week bounces between the two lines. Under the
+  gate's line, "┇ resume 60 % · 35 % ▲▼" in green, its own box (the number and its arrows, up to the pause points);
+  the pause box moves both lines, the gap kept. No vertical at the resume line's end: the week never runs down it
+  ("it will bounce between resume and pause"), so the red line stays the run-out.
 - The calendar and gate lines under the card stay as they are, with their marks.
 
 ## The day as a chart (Ghostty)

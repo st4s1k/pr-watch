@@ -29,6 +29,7 @@ os.makedirs(STATE, exist_ok=True)                   # a fresh folder has none: g
 QUEUE_LOG = os.path.join(STATE, "queue.log")        # one line per step of the runners and the tests job
 LIVE_LOG = os.path.join(STATE, "live.log")          # each step of the running sessions (runner/live.py)
 GATE = os.path.join(STATE, "gate.json")             # the usage gate's numbers (the dev board's Gate box writes it)
+GATE_HELD = os.path.join(STATE, "gate-held.json")   # builds wait for the resume line (usage.py --gate)
 HEALTH = os.path.join(STATE, "health.json")         # the health check (runner/health.py)
 TESTS_JOB = os.path.join(STATE, "tests-job.json")   # the tests job's state, for the dev board
 FLAKY = os.path.join(STATE, "flaky.log")            # tests that failed in a full run and passed alone

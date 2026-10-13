@@ -1,6 +1,7 @@
 """The usage gate keeps the week on pace (usage/usage.py --gate): a build starts only while the week used, plus what the
 builds running still spend and its own cost (--running, --cost), is at or under the pace line plus gate.json's points
-(0 by default): room for it; never waits in the last 12 h before the weekly reset, waits at a high % mid-week too,
+(0 by default): room for it; after a wait, only once the week fits under the resume line, gate.json's gap (5 by
+default) under it; never waits in the last 12 h before the weekly reset, waits at a high % mid-week too,
 and after a refill (the week's % drops, the same reset) the line starts again from it; --series gives the week hour
 by hour for the dev board's chart in Ghostty. A copy of usage.py in a temp folder, its reading written beside it (no
 keychain, no network: a made-up `security` on PATH), a temp HOME: never the live state/ (usagekit.py).
@@ -152,6 +153,55 @@ class Gate(UsageCase):
         self.assertEqual(rc, 2)
         self.assertNotIn("Room about", said)
         self.assertIn(f"(7 % ahead). No pause from {hm(reset - timedelta(hours=12))}.", said)
+
+    def test_after_a_wait_builds_go_on_only_once_the_resume_line_reaches_the_week(self):
+        reset = self.now + 3.5 * DAY                                      # the calendar at 50 %
+        held = os.path.join(self.state, "gate-held.json")
+        self.rule(points=10, gap=5)                                       # pause at 60 %, go on again at 55 %
+        self.reading(59, reset)
+        self.assertEqual(self.gate(), (0, ""))
+        self.reading(61, reset)
+        self.assertEqual(self.gate()[0], 2)
+        self.assertTrue(os.path.exists(held))
+        self.reading(57, reset)                                           # under the pause line, over the resume line
+        rc, said = self.gate()
+        self.assertEqual(rc, 2)
+        back = reset - 7 * DAY + 7 * DAY * 0.52                           # where the resume line reaches 57 %
+        self.assertIn("(7 % ahead, 10 % allowed, 5 % to go on after a pause).", said)
+        self.assertIn(f"Room about {room(back, self.now)}, no pause from", said)
+        self.assertIn(f"on pace again about {hm(back)}", self.run_usage().stdout)   # the board's words follow it
+        self.reading(55, reset)
+        self.assertEqual(self.gate(), (0, ""))
+        self.assertFalse(os.path.exists(held))
+        self.reading(59, reset)
+        self.assertEqual(self.gate(), (0, ""))                            # the pause line again
+
+    def test_the_resume_line_is_5_under_by_default_never_under_the_calendar_and_a_wait_ends_with_the_gate_off(self):
+        reset = self.now + 3.5 * DAY
+        held = os.path.join(self.state, "gate-held.json")
+        self.rule(points=10)                                              # no gap given: 5
+        self.reading(61, reset)
+        self.assertEqual(self.gate()[0], 2)
+        self.reading(56, reset)
+        self.assertEqual(self.gate()[0], 2)
+        self.rule(points=10, on=False)
+        self.assertEqual(self.gate(), (0, ""))                            # off: it goes, the wait forgotten
+        self.assertFalse(os.path.exists(held))
+        self.rule(points=10)
+        self.assertEqual(self.gate(), (0, ""))
+        self.rule(points=3, gap=5)                                        # the resume line at the calendar, not under it
+        self.reading(54, reset)
+        self.assertEqual(self.gate()[0], 2)
+        self.reading(50, reset)
+        self.assertEqual(self.gate(), (0, ""))
+        write(held, {"since": (self.now - DAY).isoformat(), "week_reset": (reset - 7 * DAY).isoformat()})
+        self.rule(points=10)
+        self.reading(57, reset)
+        self.assertEqual(self.gate(), (0, ""))                            # last week's wait holds nothing
+        self.assertFalse(os.path.exists(held))
+        write(held, {"since": self.now.isoformat(), "week_reset": reset.isoformat()})
+        self.reading(99, self.now + timedelta(hours=6))
+        self.assertEqual(self.gate(), (0, ""))                            # the week's last 12 h: never
 
     def test_the_series_hour_by_hour_ends_at_the_week_as_the_board_shows_it(self):
         reset = self.now + 3.5 * DAY                                      # the week started 84 h ago

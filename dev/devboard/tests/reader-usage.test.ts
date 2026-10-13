@@ -18,8 +18,8 @@ const usagePy = (line = LINE) => (argv: string[]) => (argv[0] === '/usr/bin/pyth
 test("usage.py's line in numbers, with the gate's points and times; 0 points when gate.json is not there", async () => {
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 22, "on": false}' } })
   expect(await usage(io, filesOf(io))).toEqual({ window: 18, window_resets: '14:20', week: 76, week_resets: 'Mon 12 08:00', calendar: 27,
-    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_back: 'Thu 14:20', gate_opens: 'Sun 20:00', gate_free: false,
-    estimated: false })
+    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_gap: 5, gate_held: false, gate_back: 'Thu 14:20',
+    gate_opens: 'Sun 20:00', gate_free: false, estimated: false })
   const none = fakeIo({ now: NOW, runs: usagePy('≈ 5 % of this 5 h window · 40 % of the week') })
   expect(await usage(none, filesOf(none))).toMatchObject({ week: 40, calendar: null, gate_points: 0, gate_on: true, estimated: true,
     gate_back: '', gate_opens: '' })
@@ -27,6 +27,17 @@ test("usage.py's line in numbers, with the gate's points and times; 0 points whe
   expect(await usage(last, filesOf(last))).toMatchObject({ gate_free: true, gate_back: '', gate_opens: '' })
   const nothing = fakeIo({ now: NOW, runs: () => '' })
   expect(await usage(nothing, filesOf(nothing))).toBeNull()
+})
+
+test("the resume line's gap from gate.json (5 when it says none), and a wait of this week that holds", async () => {
+  const at = (gate: string, held?: unknown) => fakeIo({ now: NOW, runs: usagePy(),
+    files: { [STATE + '/gate.json']: gate, ...(held ? { [STATE + '/gate-held.json']: JSON.stringify(held) } : {}) } })
+  const read = async (io: ReturnType<typeof at>) => { const u = await usage(io, filesOf(io)); return [u?.gate_gap, u?.gate_held] }
+  expect(await read(at('{"points": 22, "gap": 8}'))).toEqual([8, false])
+  expect(await read(at('{"points": 22, "gap": "x"}'))).toEqual([5, false])
+  const week = (days: number) => ({ since: NOW.toISOString(), week_reset: new Date(NOW.getTime() + days * 864e5).toISOString() })
+  expect(await read(at('{"points": 22}', week(3)))).toEqual([5, true])
+  expect(await read(at('{"points": 22}', week(-4)))).toEqual([5, false])               // last week's wait holds nothing
 })
 
 test("the live week's tenths as the gate reads them, when usage.py says them; the week shown stays whole", async () => {

@@ -3,7 +3,7 @@ runner's name in Sessions): its transcript found from its pid, each step in plai
 the transcript keeps it, each command, read, edit with its change, each result cut short), and the end said once the
 session's process is gone. Everything runs in temp folders: a made-up HOME and transcript.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_follow.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_follow.py'
 """
 import json
 import os

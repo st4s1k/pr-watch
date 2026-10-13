@@ -61,6 +61,7 @@ written contract (`core/host.py`, `POINTS`):
 |---|---|---|---|
 | `check` | after each check of the watcher, its steps done | config, state folder, the time (a stamp) | nothing |
 | `pr.changed` | a PR the watcher read changed since its last check | config, repo, PR, the PR before | nothing |
+| `rebase.done` | pr-watch pushed a rebase of a PR of yours, skipped it, or only set its base (`bin/rebase/`) | config, repo, PR number, its result | nothing |
 | `card.parts` | a PR's card is drawn | config, repo, PR | a list of parts |
 | `routes` | the dashboard starts | nothing | `{(method, path): handler(request, state folder) -> (status, answer)}` |
 | `settings` | the config is read | nothing | `{key: defaults}`: the config is filled in with them |

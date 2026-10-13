@@ -7,6 +7,9 @@ from typing import Any
 POINTS = {                                             # each hook point: when it runs, what a hook gets and gives back
     "check": "after each check of the watcher, its steps done: hook(config, state_dir, at); gives nothing",
     "pr.changed": "a PR the watcher read changed since its last check: hook(config, repo, pr, before); gives nothing",
+    "rebase.done": "pr-watch pushed a rebase of a PR of yours, skipped it, or only set its base after the PR below "
+                   "merged (bin/rebase/): hook(config, repo, number, result), result as bin/rebase/results.py keeps "
+                   "it; gives nothing",
     "card.parts": "what a PR's card shows: hook(config, repo, pr) -> a list of parts, [] for none",
     "routes": "the dashboard's addresses: hook() -> {(method, path): handler(request, state_dir) -> (status, answer)}",
     "settings": "a feature's block of config.json: hook() -> {key: its defaults}; the config is filled in with them",

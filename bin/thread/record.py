@@ -17,7 +17,8 @@ PR_WATCH (your session's word on a failing check: kept for the card, given to no
 (or teammates' comments, c<id>, or failing checks, check:<name>); kind: REPLY (said with the reply command: shown under
 each finding it names), RESULT (a private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the
 person, or the person's pick: bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on:
-bin/teamcarry.py), CHECK (a failing check of your PR) or NUDGE (an item that waits for an answer: bin/answerclock.py);
+bin/teamcarry.py), CHECK (a failing check of your PR), NUDGE (an item that waits for an answer: bin/answerclock.py)
+or REBASE (pr-watch rebased the PR, or skipped it: bin/rebasetell.py; it asks no answer);
 who: the name the card shows for its sender, the session that ran the command (bin/caller.py). A reply of your side
 keeps "session", the id of that session when known; the review's answer to it keeps that id as "for" (asker()), and
 "went" once it went to that session (bin/threadsender.py): due() passes it. What your session answered per item
@@ -39,6 +40,7 @@ COMMENT = "comment"                                    # a teammate's comment on
 PUSH = "push"                                          # Auto-push's: push the settled fixes, then post the replies
 NUDGE = "nudge"                                        # an item told and not answered for 10 min (bin/answerclock.py)
 CHECK = "check"                                        # a failing check of your PR, for your session (bin/checktell.py)
+REBASE = "rebase"                                      # pr-watch rebased the PR or skipped it (bin/rebasetell.py)
 ASKED = (REPLY, SETTLE, NUDGE)                         # what goes to your session also with its Auto-fix off
 ASKS = (r"\?", r"\bfixed\b", r"\bplease\b", r"\bcan you\b", r"\bcould you\b")   # a message that waits for an answer
 AGAIN = timedelta(minutes=10)                          # a run that said nothing by then (its process died): again

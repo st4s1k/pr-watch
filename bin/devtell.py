@@ -10,6 +10,8 @@ Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's
 {"<repo>#<PR>": {stopped: the one you stopped telling (stopped_for(): nothing about the PR goes to it, by itself or by
 a press, until you pick it again), owed: a line owed to it ("stop"), findings: the ids a Send press owes it, told:
 {session, name, pid: the process it went to, at, what, status, notice, log, ids, pressed: it carried a Send press},
+rebase: "<main head>@<PR head>:<state>:<why>" of the last rebase line (bin/rebasetell.py: a line alone asks
+no answer),
 refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go
 (bin/answers.py, bin/claims.py): nothing more goes to them}}. A message sent that its session's log did not take
 within DELIVERY s is "not delivered" (settle()). Every message says how to claim the PR and how to answer: ack,
@@ -220,12 +222,16 @@ def message_text(message):
             + (f"\n\nIts diff:\n```diff\n{diff}\n```" if diff else ""))
 
 
+KIND_TOPICS = {thread.COMMENT: {thread.COMMENT}, thread.CHECK: {thread.CHECK},   # a kind about itself, whatever its ids
+               thread.REBASE: set()}                   # a rebase or its skip: nothing to answer
+
+
 def topics(message):
     """What a message of the threads is about, so its end says how to answer it: a teammate's comment, failing checks
-    (told, or "check:<name>" ids), the findings (any other id, or none), or both of the last two (a reminder about f1
-    and check:test)."""
-    if message.get("kind") in (thread.COMMENT, thread.CHECK):
-        return {message["kind"]}
+    (told, or "check:<name>" ids), the findings (any other id, or none), both of the last two (a reminder about f1
+    and check:test), or nothing (a rebase line)."""
+    if message.get("kind") in KIND_TOPICS:
+        return set(KIND_TOPICS[message["kind"]])
     return {thread.CHECK if thread.is_check(one) else FINDINGS for one in message.get("ids") or []} or {FINDINGS}
 
 
@@ -237,6 +243,8 @@ def carried(repo_name, number, branch, messages, auto, push=False, intro="", fix
     check (its own word, CHECK_ANSWER; only those: no finding's line either). Each ends with the protocol (fixer: to
     PR Watch's own fixer, protocol()). intro: for a session not told about the PR before (opening())."""
     kinds, about = {one.get("kind") for one in messages}, set().union(*(topics(one) for one in messages))
+    if not about:                                       # pr-watch's rebase lines alone: one line, no answer asked
+        return opening(f"{head(repo_name, number, branch)}: " + "; ".join(one["text"] for one in messages), intro)
     alone = thread.PUSH in kinds or not auto and kinds == {thread.SETTLE}
     findings = FINDINGS in about
     teammate = [TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],

@@ -19,9 +19,9 @@ import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
 import { dayHm } from './reader/clock.ts'
 
-// A line over the first item a limit does not reach (its place in its list), its words, and what the items under it
-// wait for: the window (dim) or the week (fainter)
-export type Cut = { at: number; words: string; faint: 'window' | 'week' }
+// A line over the first item a limit does not reach (its place in its list), its words, what the items under it
+// wait for: the window (dim) or the week (fainter), and whether it is where builds pause (gate: drawn yellow)
+export type Cut = { at: number; words: string; faint: 'window' | 'week'; gate?: true }
 export type Cuts = Record<QueueKey, Cut[]>
 // room: what is left, M units, for an item that starts <start> minutes from now (the pause line climbs, the window's
 // and the week's end stay); gate: what it stops is a build's start (the gate), not a build midway (the window, the
@@ -136,7 +136,8 @@ export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | und
       const first = turns.find((t) => t.lane === lane && stops(t))
       if (!first) continue
       const before = limit.gate ? first.begun + first.cost : first.before
-      found[lane].push({ at: first.at, words: limit.words(before, first.start), faint: limit.faint })
+      const line: Cut = { at: first.at, words: limit.words(before, first.start), faint: limit.faint }
+      found[lane].push(limit.gate ? { ...line, gate: true } : line)
     }
   }
   for (const lane of TURNS) found[lane] = found[lane].filter((c, n, all) => !all.slice(n + 1).some((later) => later.at <= c.at))

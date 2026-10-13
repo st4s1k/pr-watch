@@ -1,6 +1,7 @@
 """A mockup drawn into PR Watch's tracked files shows neutral names (pictures/neutral.py): its ticket keys, repos,
-login and teammates' names are swapped in the page's text, never in its tags, styles or scripts, and a picture
-inside it is blurred. Found 2026-10-13: parts 1 to 4 of "My PRs' opened card ..." put real names in tests/looks/.
+login and teammates' names (the word lists', and the logins and names in PR Watch's authors.json) are swapped in the
+page's text, never in its tags, styles or scripts, and a picture inside it is blurred. Found 2026-10-13: parts 1 to 4
+of "My PRs' opened card ..." put real names in tests/looks/, and rules-grid's mockup kept a login from authors.json.
 
     /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_neutral.py'
 """
@@ -26,6 +27,8 @@ class Words(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="neutral-")
         self.addCleanup(shutil.rmtree, self.dir)
+        self.addCleanup(setattr, neutral, "LOCAL", neutral.LOCAL)
+        neutral.LOCAL = os.path.join(self.dir, "none.txt")         # not this Mac's own list
 
     def config(self, data):
         path = os.path.join(self.dir, "config.json")
@@ -107,6 +110,43 @@ class Words(unittest.TestCase):
         made = neutral.page('<input class="comet" value="XYZ-1 comet" placeholder="Bruno">',
                             [("comet", "api"), ("Bruno", "Lena")])
         self.assertTrue(made.endswith('<input class="comet" value="API-1 api" placeholder="Lena">'))
+
+    def authors(self, data, me="jdoe"):
+        """A config whose state folder has this authors.json; its path."""
+        os.makedirs(os.path.join(self.dir, "state"), exist_ok=True)
+        with open(os.path.join(self.dir, "state", "authors.json"), "w") as out:
+            out.write(data if isinstance(data, str) else json.dumps(data))
+        return self.config({"me": me, "state_dir": os.path.join(self.dir, "state")})
+
+    def test_each_login_and_name_in_authors_json_gets_a_gallery_one(self):
+        path = self.authors({"names": {"github.corp.com/zwong": {"name": "Zoe Wong", "at": 1},
+                                       "github.corp.com/bsilva": {"name": "Bruno Silva", "at": 1},
+                                       "github.corp.com/jdoe": {"name": "Jane Doe", "at": 1},
+                                       "github.corp.com/kim": {"name": "kim", "at": 1}},
+                             "prs": [["comet#1", "BSilva"], ["comet#2", "alee"], ["comet#3", "jdoe"]]})
+        self.assertEqual(neutral.authors(path), [("alee", "dora-ivy"), ("bsilva", "ana-lee"), ("Bruno Silva", "Ana Lee"),
+                                                 ("kim", "bo-reid"), ("zwong", "dan-moss"), ("Zoe Wong", "Dan Moss"),
+                                                 ("Jane Doe", "you")])
+
+    def test_a_mockup_with_a_login_from_authors_json_shows_a_gallery_login(self):
+        path = self.authors({"names": {"github.corp.com/bsilva": {"name": "Bruno Silva", "at": 1}}})
+        self.assertEqual(neutral.swap("Opened by Bruno Silva (bsilva) · jdoe", neutral.pairs(path)),
+                         "Opened by Dora Ivy (dora-ivy) · you")
+
+    def test_past_the_gallery_a_login_gets_a_numbered_one(self):
+        names = {f"github.corp.com/user{n:02}": {"name": f"User {n:02}"} for n in range(12)}
+        self.assertEqual(neutral.authors(self.authors({"names": names}))[-2:], [("user11", "user-12"),
+                                                                                 ("User 11", "User 12")])
+
+    def test_no_state_folder_no_authors_json_or_a_broken_one_gives_no_words(self):
+        self.assertEqual(neutral.authors(self.config({"me": "jdoe"})), [])
+        self.assertEqual(neutral.authors(self.config({"state_dir": os.path.join(self.dir, "none")})), [])
+        self.assertEqual(neutral.authors(self.authors("{not json")), [])
+        self.assertEqual(neutral.authors(self.authors({"names": [1], "prs": {"a": 1}})), [])
+
+    def test_every_real_word_comes_together(self):
+        path = self.authors({"names": {"github.corp.com/bsilva": {"name": "Bruno Silva"}}})
+        self.assertEqual(neutral.pairs(path), [("jdoe", "you"), ("bsilva", "dora-ivy"), ("Bruno Silva", "Dora Ivy")])
 
     def test_a_page_with_no_head_still_gets_the_blur(self):
         self.assertTrue(neutral.page("<p>XYZ-1</p>", []).endswith("<p>API-1</p>"))

@@ -25,7 +25,7 @@ export const resultOf = (answer: string) => splitLines(answer).filter((l) => /^(
 // The item's size and kind: pr-watch's builds from WORK.md (shipping.ts), the tools' from work.md, as each was built
 async function tagged(io: Io, f: Files, lane: string, sha: string, item: string): Promise<[string, string]> {
   if (lane !== 'tools') return sizeKind(io, item, sha, lane === 'bugs' ? 'pr-watch-bugs' : 'pr-watch-dev')
-  for (const text of [await out(io, 'git', '-C', io.tools, 'show', sha + '~1:work.md'), (await io.read(f.workMd)) ?? '']) {
+  for (const text of [await out(io, 'git', '-C', io.tools, 'show', sha + '~1:./work.md'), (await io.read(f.workMd)) ?? '']) {
     const tag = tagOf(text, item)
     if (tag) return [tag.size, tag.kind]
   }

@@ -1,28 +1,30 @@
-// A tools item from built to merged or parked (runner/ts/toolsland.ts) on a made-up world: the check passed, merged under
-// the land lock, the item under Done with its first commit's words; runner files restart the runners and the item is
-// live once they did, at once when none restarts; one fix session for a failed check; parked after it, on a clash, on a session that asks; a main
-// that moved, with no new check when it gained only words; a merge that waits for the live folder; a work.md being
-// edited. The bash side:
-// devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
+// A tools item from built to landed or parked (runner/ts/toolsland.ts) on a made-up world: the check passed, its Done
+// line committed on it and both pushed to main under the land lock and the ship lock, the clone taking main; runner
+// files restart the runners and the item is live once they did, at once when none restarts; a clone that cannot take
+// main yet; one fix session for a failed check; parked after it (pushed too), on a clash, on a session that asks; a
+// main that moved before the push, with no new check when it gained only words; a push that waits for GitHub; a
+// work.md being edited. The bash side: devboard/tests/test_toolsrunner.py. Run by node's own test runner
+// (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CUT_WAIT, EDIT_LOOK, fixPrompt, inTheWay, land, MERGE_LOOK, notesOnly, settleLive, summaryOf } from '../toolsland.ts'
+import { CUT_WAIT, EDIT_LOOK, fixPrompt, land, notesOnly, settleLive, summaryOf } from '../toolsland.ts'
 import { T, toolsKit, WT } from './toolskit.mjs'
 
 const ITEM = 'First item.'
 const BRANCH = 'tools/first-item'
-const LOG = '/t/sessions/tools-check-first-item.log'
+const LOG = `${T}/sessions/tools-check-first-item.log`
+const landed = (w) => w.steps.includes('push') && w.steps.includes(`drop tree ${BRANCH}`)
 
-test('it passes: merged under the land lock, the item under Done with its first commit\'s words, the worktree gone', async () => {
+test('it passes: its Done line on it, both pushed under the land lock and the ship lock, the clone takes main', async () => {
   const w = toolsKit()
   await land(w, ITEM, BRANCH)
-  assert.deepEqual(w.steps, [`checkout ${BRANCH}`, 'check', 'hold', `merge ${BRANCH}`,
-    `tools-work done · ${ITEM} · merged0 · What it did, in *plain* words.`, `commit work.md: ${ITEM} done (merged0)`,
-    `drop tree ${BRANCH}`, 'let go'])
-  assert.deepEqual(w.flights, ["check --note the runner's own check", 'merge --note into the live folder',
+  assert.deepEqual(w.steps, [`checkout ${BRANCH}`, 'check', 'hold',
+    `tools-work done · ${ITEM} · wthead0 · What it did, in *plain* words.`, `commit work.md: ${ITEM} done (wthead0)`,
+    'hold ship', 'push', 'let go ship', `drop tree ${BRANCH}`, 'take main', 'let go'])
+  assert.deepEqual(w.flights, ["check --note the runner's own check", 'merge --note onto main, pushed',
     'done --note the board reloads by itself'])
-  assert.deepEqual(w.said, ['  check passed (ALL BOARD CHECKS PASSED (fake))', "  merged merged0 into the tools' main"])
+  assert.deepEqual(w.said, ['  check passed (ALL BOARD CHECKS PASSED (fake))', '  pushed wthead0 to main'])
 })
 
 test("runner files: the runners restart after their items; the item is live once none waits to restart", async () => {
@@ -50,7 +52,30 @@ test('runner files, every runner that runs stopped by you: none restarts, so the
   assert.equal(w.flights.at(-1), 'done --note no runner to restart: each starts on the new files')
 })
 
-test('a failed check gets one fix session in the worktree, told why; passing then: merged', async () => {
+test('a clone that cannot take main yet: the item stays Live, why said; it goes live at a later pass', async () => {
+  const w = toolsKit()
+  w.takes = [{ waits: 'your edits to dev/devboard/x.ts in the clone', moved: [] }]
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.said.includes('  the clone takes it later: your edits to dev/devboard/x.ts in the clone'))
+  assert.equal(w.flights.at(-1), 'live --note waits: your edits to dev/devboard/x.ts in the clone')
+  assert.ok(w.steps.includes('let go'))              // the land lock goes: the item is on main
+  settleLive(w)
+  assert.equal(w.flights.at(-1), 'done --if live --note the board reloads by itself')
+})
+
+test('tools files from elsewhere (another Mac) come in at a pass: runner files among them restart the runners', () => {
+  const w = toolsKit()
+  w.takes = [{ waits: '', moved: ['runner/ts/x.ts'] }]
+  w.restartSaid = 'restarts after its item: pr-watch-queue'
+  settleLive(w)
+  assert.ok(w.steps.includes('restart'))
+  assert.equal(w.flights.at(-1), 'done --if live --note no runner to restart: each starts on the new files')
+  const quiet = toolsKit()
+  settleLive(quiet)
+  assert.deepEqual([quiet.steps, quiet.flights], [['take main'], ['done --if live --note the runners restarted on it']])
+})
+
+test('a failed check gets one fix session in the worktree, told why; passing then: landed', async () => {
   const w = toolsKit()
   w.checks = [false, true]
   w.sessions = [{ result: 'READY abc fix' }]
@@ -58,20 +83,30 @@ test('a failed check gets one fix session in the worktree, told why; passing the
   assert.ok(w.said.includes('  check failed: (tests types)'))
   assert.deepEqual(w.tasks, [fixPrompt(T, WT, ITEM, BRANCH, 'devboard/check.sh failed (tests types)', LOG)])
   assert.ok(w.flights.includes('check --note a fix session: devboard/check.sh failed (tests types)'))
-  assert.ok(w.steps.includes(`merge ${BRANCH}`))
+  assert.ok(landed(w))
 })
 
-test('still failing after its fix session: parked with why and its log, its branch kept; nothing merged', async () => {
+test('still failing after its fix session: parked with why and its log (pushed too), its branch kept; nothing landed', async () => {
   const w = toolsKit()
   w.checks = [false, false]
   w.sessions = [{ result: 'READY abc fix' }]
   await land(w, ITEM, BRANCH)
   const why = `devboard/check.sh failed (tests types) after a fix session (log: ${LOG})`
-  assert.deepEqual(w.steps.slice(-4), ['keep left', 'drop tree', `tools-work park · ${ITEM} · ${why} · ${BRANCH}`,
-    `commit work.md: parked ${ITEM}`])
-  assert.equal(w.said.at(-1), `  parked "${ITEM}": ${why} (its branch: ${BRANCH})`)
+  assert.deepEqual(w.steps.slice(-9), ['keep left', 'drop tree', 'work tree', `tools-work park · ${ITEM} · ${why} · ${BRANCH}`,
+    `commit work.md: parked ${ITEM}`, 'hold ship', 'push', 'let go ship', 'drop tree'])
+  assert.ok(w.said.includes(`  parked "${ITEM}": ${why} (its branch: ${BRANCH})`))
   assert.equal(w.flights.at(-1), 'clear')
-  assert.ok(!w.steps.some((s) => s.startsWith('merge')))
+  assert.ok(!w.steps.includes('hold') && !w.steps.includes('take main'))
+})
+
+test('a park that main overtook is made again on the new main', async () => {
+  const w = toolsKit()
+  w.sessions = [{ result: 'PARKED not now' }]
+  w.checks = [false]
+  w.mains = [true, false]                            // the check's look, then the park's push: main moved
+  await land(w, ITEM, BRANCH)
+  assert.equal(w.steps.filter((s) => s === 'work tree').length, 2)
+  assert.equal(w.steps.filter((s) => s === 'push').length, 1)
 })
 
 test('a clash with main parks it at once, no fix session; main moved with no clash: rebased, said', async () => {
@@ -113,7 +148,7 @@ test('a fix session that did not finish parks; one cut off: the check again in 3
   await land(cut, ITEM, BRANCH)
   assert.ok(cut.said.includes('  the fix session was cut off (the network): the check again in 30 min'))
   assert.equal(cut.slept, CUT_WAIT)
-  assert.ok(cut.steps.includes(`merge ${BRANCH}`))   // the second session's fix passed
+  assert.ok(landed(cut))   // the second session's fix passed
   const limited = toolsKit()
   limited.checks = [false, false]
   const limitWait = { seconds: 1500, again: 'again at 20:51 (the limit resets 20:50)' }
@@ -121,39 +156,36 @@ test('a fix session that did not finish parks; one cut off: the check again in 3
   await land(limited, ITEM, BRANCH)
   assert.ok(limited.said.includes('  the usage limit stopped the fix session: the check again at 20:51 (the limit resets 20:50)'))
   assert.equal(limited.slept, 1500)
-  assert.ok(limited.steps.includes(`merge ${BRANCH}`))
+  assert.ok(landed(limited))
 })
 
-test('the merge waits while the live folder is off main or its edits are in the way, each said once', async () => {
+test('main moved before the push: the Done line taken back, checked again, then landed', async () => {
   const w = toolsKit()
-  w.lives = ['feature', 'feature', 'main', 'main']
-  w.owns = [['devboard/x.ts', 'notes.md']]
-  w.merges = [{ ok: false, said: 'error: Your local changes would be overwritten' }]
-  await land(w, ITEM, BRANCH)
-  assert.deepEqual(w.said.filter((l) => l.startsWith('  the merge waits')), ['  the merge waits: the live folder is not on main',
-    '  the merge waits: your edits to devboard/x.ts in the live folder',
-    '  the merge waits: error: Your local changes would be overwritten'])
-  assert.ok(w.flights.includes('merge --note waits: the live folder is not on main'))
-  assert.equal(w.slept, 4 * MERGE_LOOK)
-  assert.deepEqual(w.steps.filter((s) => s === 'hold' || s === 'let go'), ['hold', 'let go', 'hold', 'let go'])
-})
-
-test('main moved before the merge: checked again, then merged', async () => {
-  const w = toolsKit()
-  w.unders = [false]
+  w.mains = [true, false]                            // the check's look, then the push's: main moved
   await land(w, ITEM, BRANCH)
   assert.equal(w.steps.filter((s) => s === 'check').length, 2)
-  assert.ok(w.steps.includes(`merge ${BRANCH}`))
+  assert.ok(w.steps.includes('drop top'))
+  assert.equal(w.steps.filter((s) => s.startsWith('commit work.md: First item. done')).length, 2)
+  assert.ok(landed(w))
 })
 
-test('main gained only work.md, specs or notes since the check passed: merged with no new check, said', async () => {
+test("main gained only words or pr-watch's own files since the check passed: landed with no new check, said", async () => {
   const w = toolsKit()
-  w.unders = [false]
-  w.since = ['work.md', 'specs/x.md', 'notes/y.md', 'mockups/z.html', 'runner/charter.md']
+  w.mains = [true, false]
+  w.since = ['work.md', 'specs/x.md', 'notes/y.md', 'mockups/z.html', 'memory/a.md', 'runner/charter.md']
   await land(w, ITEM, BRANCH)
   assert.equal(w.steps.filter((s) => s === 'check').length, 1)
-  assert.ok(w.steps.includes(`merge ${BRANCH}`))
-  assert.ok(w.said.includes('  no new check: since it passed, main gained only work.md, specs or notes'))
+  assert.ok(landed(w))
+  assert.ok(w.said.includes("  no new check: since it passed, main gained only words or pr-watch's own files"))
+})
+
+test('a push GitHub does not take waits for it: 1, 2 min, said once, then pushed', async () => {
+  const w = toolsKit()
+  w.pushes = [false, false, true]
+  await land(w, ITEM, BRANCH)
+  assert.equal(w.said.filter((l) => l.startsWith('  push failed')).length, 1)
+  assert.equal(w.slept, 60 + 120)
+  assert.ok(landed(w))
 })
 
 test('the first check and a check after a fix session always run, words only or not', async () => {
@@ -164,7 +196,7 @@ test('the first check and a check after a fix session always run, words only or 
   assert.equal(first.steps.filter((s) => s === 'check').length, 1)
   const fixed = toolsKit()                          // passed; main gained code: failed; fixed: checked, words or not
   fixed.checks = [true, false, true]
-  fixed.unders = [false]
+  fixed.mains = [true, false]
   fixed.sessions = [{ result: 'READY abc fix' }]
   const since = [['runner/x.ts'], []]
   fixed.changedSince = () => since.shift() ?? []
@@ -175,21 +207,21 @@ test('the first check and a check after a fix session always run, words only or 
 
 test('git failed to say what changed since the check passed: checked again', async () => {
   const w = toolsKit()
-  w.unders = [false]
+  w.mains = [true, false]
   w.since = null
   await land(w, ITEM, BRANCH)
   assert.equal(w.steps.filter((s) => s === 'check').length, 2)
 })
 
-test('words only: work.md, specs/, notes/, mockups/ and runner/charter.md; anything else is code', () => {
-  assert.ok(notesOnly(['work.md', 'specs/a.md', 'notes/b.md', 'mockups/c.png', 'runner/charter.md']))
+test('words only: work.md, specs/, notes/, mockups/, memory/ and runner/charter.md; anything else is code', () => {
+  assert.ok(notesOnly(['work.md', 'specs/a.md', 'notes/b.md', 'mockups/c.png', 'memory/d.md', 'runner/charter.md']))
   assert.ok(notesOnly([]))
   for (const f of ['runner/x.ts', 'devboard/work.md', 'work.md.bak', 'runner/charter.mdx', 'specsheet.md', 'README.md']) {
     assert.ok(!notesOnly(['work.md', f]), f)
   }
 })
 
-test('the Done line waits while work.md is being edited in the live folder, said once', async () => {
+test('the Done line waits while work.md is being edited in the worktree, said once', async () => {
   const w = toolsKit()
   w.editLooks = 2
   await land(w, ITEM, BRANCH)
@@ -207,10 +239,6 @@ test('an item gone from the Queue: its Done line is there all the same, said', a
 test('the Done line: the message after its title in one line, trailers out; none: the title', () => {
   assert.equal(summaryOf('One\tthing.\n\nAnd  more.\nSigned-off-by: x\n', 'Title'), 'One thing. And more.')
   assert.equal(summaryOf('Co-Authored-By: x\n', 'Title'), 'Title')
-})
-
-test('in the way: the live folder\'s own edits the merge would write', () => {
-  assert.deepEqual(inTheWay(['a', 'b'], ['b', 'c']), ['b'])
 })
 
 test("the runner's own TypeScript in the board (its reader, the state files) restarts the runners; the rest of the board does not", async () => {

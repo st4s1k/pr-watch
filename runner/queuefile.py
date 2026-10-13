@@ -201,13 +201,15 @@ def unreadable(item_text):
     return None
 
 
-def insert(text, position, item_text):
-    """The text with the item at <position> in its list (the Bugs for a bug, made when missing; else the Queue)."""
+def insert(text, position, item_text, lane=None):
+    """The text with the item at <position> in its list (the Bugs for a bug, made when missing; else the Queue); <lane>
+    names the list for every item (the tools' work.md has its Queue only)."""
     why = unreadable(item_text)
     if why:
         raise NotApplied(why)
-    lane = lane_of(item_text)
-    head, intro, items, tail = read(ensure_bugs(text), lane)
+    if lane is None:
+        lane, text = lane_of(item_text), ensure_bugs(text)
+    head, intro, items, tail = read(text, lane)
     block = block_of(item_text.strip())
     if any(title(block) in b[0] for b in items):
         raise NotApplied("already queued: " + title(block))

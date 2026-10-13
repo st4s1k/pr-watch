@@ -91,7 +91,7 @@ function build(d: BoardData): string[] {
 }
 
 const TOOLS_STAGE: Record<string, string> = { build: 'building', check: 'checking: tests and the type check',
-  merge: 'waits to merge into the live folder', live: "waits for the runners' restart" }
+  merge: 'waits to land on main', live: "waits for the clone or the runners' restart" }
 
 // Tools: the tools runner and its item in flight at its stage, with its builder's note
 function tools(t: Tools, byYou: boolean): string[] {

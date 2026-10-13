@@ -28,7 +28,7 @@ export const BUILD_STAGES: StageDef[] = [
 export const TOOLS_STAGES: StageDef[] = [
   { key: 'build', name: 'Build', waits: '', done: 'built', time: 'minutes', weight: 6 },
   { key: 'check', name: 'Check', waits: 'tests and the type check', done: 'passed', time: 'minutes', weight: 2 },
-  { key: 'merge', name: 'Merge', waits: 'into the live folder', done: 'merged', time: 'none', weight: 1 },
+  { key: 'merge', name: 'Merge', waits: 'onto main, pushed', done: 'merged', time: 'none', weight: 1 },
   { key: 'live', name: 'Live', waits: "after the runners' restart", done: 'live', time: 'none', weight: 1 },
 ]
 

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's guard refuses launchctl load and bootstrap
+
+- **Fixed** A PR Watch session can no longer run `launchctl load` or `launchctl bootstrap`. Both start the program a
+  plist names, and the guard never reads it. So a session could write a plist that runs `gh pr merge 12` and load it.
+  The guard now refuses both, in the same words as `launchctl debug`. `launchctl list` and `print` still run.
+
 ## v1.170.6 · 2026-10-13
 
 ### PR Watch's guard sees the files launchd writes for launchctl

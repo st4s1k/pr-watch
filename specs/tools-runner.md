@@ -7,7 +7,7 @@ Claude Code reloads it by itself when its files change, so board items need no /
 ## What you see
 
 - The board's states line: "● tools runner: building" beside the runner, the bug runner and the watchdog
-  (waiting for an item, paused by the usage gate, stops after this item, restarts after this item; red "stopped"
+  (waiting for an item, waits for room (the usage gate), stops after this item, restarts after this item; red "stopped"
   with its reason; amber "not running"; amber "paused by you" while you paused it, specs/devboard.md).
 - A third session settings line, "tools runner": its own model and effort dropdowns and workflows button
   (state/sessions.json "tools"; `runner/settings.py tools`).

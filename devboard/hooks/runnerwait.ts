@@ -1,7 +1,9 @@
 // What an In flight card says with nothing in flight: what its runner waits for, in place of "Nothing builds or ships
 // now." (the maintainer, 2026-10-12, on that line while the runner waited for the bug runner's release: "would be nice
-// to know why"). The runner's: stopped and why, the ship lock, a pause by you or by the health check, the usage gate;
-// the line stays only when it has nothing to do. The bug runner's card says its lock waits the same way. Pure, no $.
+// to know why"). The runner's: stopped and why, the ship lock, a pause by you or by the health check, the usage gate
+// ("Waits for room · about 02:10."); the line stays only when it has nothing to do. The bug runner's card says its
+// lock waits the same way. Pure, no $.
+import { roomAbout } from './gate.ts'
 import type { BoardData, LockWait } from './model.ts'
 import type { Said } from './lanes.ts'
 
@@ -37,9 +39,6 @@ export function buildWait(d: BoardData): Said[] {
   if (d.lane_pauses?.queue) return []
   if (p?.by === 'you') return say('pause', 'Paused by you.', 'No build starts until Resume.')
   if (p) return say('pause', 'Paused: no network.', 'It goes on by itself when the health check is green.')
-  if (r.paused) {
-    return say('gate', 'Paused by the usage gate' + (r.paused.until ? ' until about ' + r.paused.until : '') + '.',
-      'Looks again ' + r.paused.next_look + '.')
-  }
+  if (r.paused) return say('gate', 'Waits for room' + roomAbout(r.paused) + '.', 'Looks again ' + r.paused.next_look + '.')
   return [NOTHING]
 }

@@ -55,7 +55,7 @@ export const BUILD_LANE: LaneDef = {
 
 const BUG_STATE: Record<string, [string, Tone?]> = {
   building: ['building'], shipping: ['shipping'], running: ['running'], waiting: ['waiting for a bug'],
-  paused: ['paused by the usage gate', 'warning'], stopping: ['stops after this bug', 'warning'],
+  paused: ['waits for room', 'warning'], stopping: ['stops after this bug', 'warning'],
   stopped: ['stopped', 'error'], off: ['not running', 'warning'], restarting: ['restarts after this bug'],
 }
 // The bug runner's state in words, and its tone where it is not a calm one

@@ -96,13 +96,14 @@ export function notApplied(log: string[], now: Date): NotApplied[] {
   return out
 }
 
-// The usage gate's pause: when the week is on pace again (or the week's last 12 h start, when that comes first) and
-// when the runner looks next
+// The usage gate's pause: when there is room for the build (or the week's last 12 h start, when that comes first) and
+// when the runner looks next. Its note as usage.py says it, "Build waits for room: ... Room about 02:10", or as it
+// said it before ("Build paused: ... On pace again about Thu 14:20")
 export function paused(log: string[]): GatePause | null {
   const last = log[log.length - 1]
   if (!last || !last.includes('paused by the usage gate')) return null
-  const note = log.slice(0, -1).reverse().find((l) => l.startsWith('Build paused:')) || ''
-  const m = /(?:On pace again about|No pause from) (\w+ \d\d:\d\d)/.exec(note)
+  const note = log.slice(0, -1).reverse().find((l) => /^Build (paused|waits for room):/.test(l)) || ''
+  const m = /(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)/.exec(note)
   const at = stamp(last)
   return { until: m ? m[1]! : '', next_look: at ? hm(plusMinutes(at, 30)) : '' }
 }

@@ -2551,11 +2551,15 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
-- **Move-outs wait until builders run tests again, and then come after every visible item.** A move-out changes no
-  visible thing; while builders run no tests, it is the likeliest item to break something without anyone seeing it.
-  Their texts are kept in pr-watch-tools/parked/move-outs/; queue-add.py ranks a move-out after every visible item.
-  Why: the maintainer (2026-10-06): "yes reorder the queue, move-outs last", to get the polished product to colleagues
-  fast, then "yes" to parking them until tests run again.
+- **Move-outs come first in the queue, and their builders run the tests of the code they move.** A move-out changes
+  no visible thing, so its builder runs every test module that covers the moved code, before and after, big ones too
+  (runner/prompt.md step 3). runner/groom.py ranks a move-out before every visible item. First comes the map: each
+  loose file in bin/ and dashboard/ named core or its plugin (ARCHITECTURE.md), which also says which parked move-outs
+  (pr-watch-tools/parked/move-outs/) go back in. Features ship as plugins after that.
+  Why: the maintainer (2026-10-13): "how about we finish with the plugin architecture, the moveouts, and then features
+  will continue to be shipped as plugins", "we have A LOT of .py in bin without packages", then "yes" to the map, the
+  move-outs first and their tests. Before (2026-10-06): move-outs last ("to get the polished product to colleagues
+  fast") and parked while builders ran no tests.
 - **Nothing posted on GitHub names the app.** A comment, review or status that PR Watch posts reads as yours: no
   "pr-watch" or "PR Watch" line, no footer (the conflict comment's "_pr-watch, for head … on main …._" went). Hidden
   markers (`<!-- pr-watch:… -->`) stay: they find the app's own comments again and never show.

@@ -223,6 +223,11 @@ item says its size and kind after its title; a new item goes in by the same rule
   Then also: the tests job runs there on GitHub (free for a public repo, Mac machines too), and this Mac only reads
   each run's failures and queues them as bugs (the maintainer, 2026-10-13: not possible on the company GitHub, where
   Actions is off and no machine is free).
+  Pictures (the maintainer, 2026-10-13: "yes"): the export drops every picture from the history and adds today's in
+  its last commit; old commits show none. Old versions do show real names (ticket keys, "billing", a ticket
+  session's name, found in 5 files by a scan of 1,517 of 4,534 versions, stopped there), so neither scanning them
+  all nor drawing them again. Today's 90 app pictures read clean (mock repos "web" and "api"); the tools' spec
+  pictures show real names and stay out, or are drawn again with mock data.
   And Windows (the maintainer's own machine, 2026-10-13: "a compatibility patch ... a release workflow for windows
   as well"): PR Watch runs there and each release has a Windows build from its own GitHub job. To settle at unpark:
   inside WSL (Linux, tmux and Claude Code as on the Mac; the page in the Windows browser; smaller) or native (a tray

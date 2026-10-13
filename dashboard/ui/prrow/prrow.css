@@ -75,7 +75,8 @@
   .onerow .onum { display: flex; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
   .onerow .onum b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; margin-right: 3px; }
   .onerow .onum a { flex: none; }
-  .onerow .pstate .why { align-items: center; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+  .onerow .pstate .why { align-items: center; font-size: 12.5px; white-space: nowrap; }   /* not cut: a running mark's
+     glow stays round; its words cut themselves */
   .onerow .why > :not(.mk) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .onerow .mk { margin-top: 0; }
   .onerow .ptime { padding-top: 0; }

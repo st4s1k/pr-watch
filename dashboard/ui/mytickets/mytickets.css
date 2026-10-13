@@ -50,7 +50,8 @@
   .tstate { display: flex; align-items: center; gap: 10px; min-width: 0; justify-content: space-between; }
   .tstate .pstate { min-width: 0; }
   .tstate button.small { padding: 2px 12px; font-size: 12.5px; }
-  .tkrow .pstate .why { display: flex; gap: 7px; align-items: center; white-space: nowrap; overflow: hidden; }
+  .tkrow .pstate .why { display: flex; gap: 7px; align-items: center; white-space: nowrap; }   /* not cut: a running
+     mark's glow stays round; its words cut themselves */
   .tkrow .why > :is(span, a) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tkrow .mk { margin-top: 0; }
   .tkrow .pstate.dim .why { color: var(--muted); font-weight: 500; }

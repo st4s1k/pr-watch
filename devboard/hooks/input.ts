@@ -14,7 +14,7 @@ import { MAX, MIN } from './gatebox.tsx'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
 import { listOf } from './lists.ts'
-import { board, clicked, closes, fold, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
+import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
 const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
@@ -24,6 +24,7 @@ function setGate($: EngineInterface, want: GateValue) {
   gate.want = want
   gate.seq += 1
   board.data = withGate(board.data, want)
+  changedByPress()
   $.ui.status(statusText())
   $.ui.invalidate('ui.render')
   if (gate.timer) gate.timer.cancel()

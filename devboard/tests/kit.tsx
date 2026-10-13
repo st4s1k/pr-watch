@@ -36,7 +36,8 @@ type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; m
   world?: { files: Record<string, string>; runs?: (argv: string[]) => string }   // no read given: the reader reads these
   version?: string      // plugin.json's version on disk (no fs.read answered without it or sessions)
   term?: string         // TERM_PROGRAM: the terminal the session runs in (unset: one that draws no pictures)
-  sessions?: SessionRecord[]; gone?: number[] }   // the records in ~/.claude/sessions; the pids whose process ended
+  sessions?: SessionRecord[]; gone?: number[]    // the records in ~/.claude/sessions; the pids whose process ended
+  slowRead?: number }   // ms a read takes: its answer is what holds when it starts
 export type Calls = {
   runs: string[][]; reads: number; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
   painted: Record<string, string>   // the cells each key was last repainted with
@@ -55,11 +56,12 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     return { value: undefined }
   })
   let n = 0
-  on('fs.read', ($, e) => {
+  on('fs.read', async (_, e) => {
     if (e.path === READ) {
       calls.reads += 1
       if (opts.fail) throw new Error(opts.fail)
       const answer = typeof answers === 'function' ? answers(calls) : answers[Math.min(n++, answers.length - 1)]
+      if (opts.slowRead) await clock.sleep(opts.slowRead)   // the mocked clock: it answers once a test advances past it
       return { value: JSON.stringify(answer) } as never
     }
     if (opts.version && e.path.endsWith('/.claude-plugin/plugin.json')) return { value: JSON.stringify({ name: 'devboard', version: opts.version }) } as never

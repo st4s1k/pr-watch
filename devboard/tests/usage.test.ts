@@ -64,6 +64,24 @@ test('the gate box: ten fast presses end where they should, and a late read with
   await has(ui, 'pause 51 % · gate ')
 })
 
+test('the gate box: a press while a slow read runs, after the write before it landed, never steps it back', async ($, on) => {
+  // the maintainer, 2026-10-13: "the arrows when I click up or down on the gate quickly" lag and go back. A read takes
+  // 3 s (usage.py runs again after gate.json changed) and says gate.json as it was when it started
+  const at = (points: number): BoardData => ({ ...RUNNING, usage: { ...RUNNING.usage!, gate_points: points, calendar: 11 } })
+  const { clock } = stubs(on, (c) => at(c.writes.length ? JSON.parse(c.writes.at(-1)![1]).points : 50), { slowRead: 3000 })
+  const ui = await opened($, 140)
+  const shown = async () => Number(((await ui.find({ key: 'gate-box' }))?.props.props as { points: number }).points)
+  await clock.advance(4000)                                                           // the first reads end: 50
+  await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })   // 49, written 300 ms later
+  const seen = []
+  for (let t = 0; t < 120; t++) {                                                      // a read starts at 5 s and says 49
+    if (t === 30) await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })   // 48 while it runs
+    await clock.advance(100)
+    seen.push(await shown())
+  }
+  expect(seen.slice(seen.indexOf(48))).toEqual(seen.slice(seen.indexOf(48)).map(() => 48))   // never back to 49
+})
+
 test('the gate box: a write that fails says so, and the next read shows the gate as it is', async ($, on) => {
   const { calls, clock } = stubs(on, [RUNNING], { mv: 'Permission denied' })
   const ui = await opened($, 140)

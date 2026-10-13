@@ -33,6 +33,14 @@ export const board = {
   suite: null as SuiteLog | null,     // the suite log its pane shows, read when it opened (null while it is read)
   suiteTag: '',                       // the release it is of
   updated: null as { version: string; reads: number } | null,   // a newer version just loaded (version.ts): the fold says it
+  changes: 0,                         // the presses that changed what the board shows (changedByPress): a read under way drops its result
+}
+
+// A press changed what the board shows (a Pause, Resume, Stop, Start, a setting, the gate, a clear): a read that began
+// before it says the old state, so register.tsx's read drops what it read and reads once more (the maintainer,
+// 2026-10-13: "when I press something, like resume, pause disappears, then reappears", and the gate's ▲▼ going back)
+export function changedByPress() {
+  board.changes += 1
 }
 
 // How it draws: /config's theme and reduced motion, the surface, and what moves at which frame

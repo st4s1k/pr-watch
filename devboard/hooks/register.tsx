@@ -34,8 +34,8 @@ import { registerSuitePane } from './suitepane.tsx'
 import { forgetLaid, laidFor } from './laid.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
-import { board, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickRows, select, shown, statusText, SUITE, toggle, view }
-  from './state.ts'
+import { board, changedByPress, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickRows, select, shown, statusText, SUITE,
+  toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { isPlace } from './places.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
@@ -56,6 +56,7 @@ const told = atom({ plugin: 'devboard', key: 'told' } as const, [] as string[])
 const kept = atom({ plugin: 'devboard', key: 'notes' } as const, [] as Note[])
 
 let inflight: Promise<void> | null = null       // the read that runs now: one at a time
+let again = false                               // one more read right after it: a press changed the board while it ran
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
@@ -88,8 +89,13 @@ async function read($: EngineInterface) {
   }
   const settledAtStart = gateSettled()
   const settingsAtStart = settingsSettled()
+  const changesAtStart = board.changes
   try {
     const { data } = await boardRead(await ioOf($), await given($), { json: true, peek: true, series: look.pictures && board.isOpen })
+    if (board.changes !== changesAtStart) {    // a press while it ran: what it read is older than what the board shows
+      again = true
+      return
+    }
     board.data = settingsAfterRead(afterRead(data, settledAtStart), settingsAtStart)
     board.problem = ''
     board.updated = afterVersionRead(board.updated)
@@ -100,8 +106,19 @@ async function read($: EngineInterface) {
   $.ui.invalidate('ui.render')
 }
 
-function refresh($: EngineInterface) {
-  if (!inflight) inflight = read($).finally(() => { inflight = null })
+// One read at a time, and one more right after it when a press changed the board while it ran (read) or when asked
+// for a fresh one while it ran (`fresh`: after End or a clear, which wait for the board as it is now)
+function refresh($: EngineInterface, fresh = false) {
+  if (inflight) {
+    if (fresh) again = true
+    return inflight
+  }
+  inflight = (async () => {
+    do {
+      again = false
+      await read($)
+    } while (again)
+  })().finally(() => { inflight = null })
   return inflight
 }
 
@@ -114,7 +131,7 @@ async function endSession($: EngineInterface, s: RunnerSession) {
     return                                     // dismissed
   }
   if (answer !== END) return
-  await refresh($)
+  await refresh($, true)
   if (!board.data?.sessions?.runner.some((r) => r.pid === s.pid && r.label === s.label)) {
     $.ui.toast('The ' + s.label + ' session (pid ' + s.pid + ') had already ended.')
     return
@@ -125,13 +142,14 @@ async function endSession($: EngineInterface, s: RunnerSession) {
   } catch (err) {
     $.ui.toast('Could not end it: ' + message(err))
   }
-  await refresh($)
+  await refresh($, true)
 }
 
 // × and Clear done on the Errors card (runner/errorwatch.py --clear <id> | --clear-done): gone at once, then read again
 async function clearErrors($: EngineInterface, id: string) {
   const gone = (e: { id: string; done: boolean }) => e.done && (id === '*' || e.id === id)
   if (board.data) board.data = { ...board.data, errors: (board.data.errors || []).filter((e) => !gone(e)) }
+  changedByPress()
   $.ui.invalidate('ui.render')
   try {
     const r = await $.process.run(['/usr/bin/python3', board.tools + paths.errorwatch, ...(id === '*' ? ['--clear-done'] : ['--clear', id])],
@@ -140,7 +158,7 @@ async function clearErrors($: EngineInterface, id: string) {
   } catch (err) {
     $.ui.toast('Could not clear the error' + (id === '*' ? 's' : '') + ': ' + message(err))
   }
-  await refresh($)
+  await refresh($, true)
 }
 
 // Log on a failed Tests job card: its suite log in a pane of its own (suitepane.tsx draws it), open at once, the log
@@ -211,6 +229,7 @@ function actions($: EngineInterface): BoardActions {
     setting: (lane, part, value) => {        // shown at once; settingsio.ts writes it
       letGo()
       board.data = press(board.data, lane, part, value)
+      changedByPress()
       $.ui.invalidate('ui.render')
     },
     suiteLog: (tag) => {

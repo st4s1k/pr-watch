@@ -1,6 +1,7 @@
 """The guard on PR Watch's own sessions (README.md beside it: what it takes, what it gives). The limits are a hook, not
 words in a prompt: whatever a ticket's text or a comment says, the session cannot merge a PR, push anywhere but its
-own branch, overwrite without --force-with-lease, write outside its own folders, or write to Jira.
+own branch, overwrite without --force-with-lease, write outside its own folders, write to Jira, or run PR Watch's own
+command with a word not its own.
 limits() names what a session may; settings() is the --settings its launch gets (a PreToolUse hook,
 bin/sessionguard.py, with those limits); check() is the hook's answer for one tool call, read by its tool (READERS:
 a shell command, a file's path, an MCP server's tool name)."""
@@ -22,13 +23,15 @@ GUARD = paths.GUARD
 
 
 def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[str] = (),
-           jira_site: str = "", more: str = "") -> Dict:
+           jira_site: str = "", more: str = "", ctl_words: Sequence[str] = ()) -> Dict:
     """What a session may: write in `folders` and the temp folders; push to `branches` or a branch with one of
     `keys` in its name; `jira_site` (Settings › Jira & references) is where it never writes. `more`: the file of
-    what PR Watch gives it after its launch (grown())."""
+    what PR Watch gives it after its launch (grown()). `ctl_words`: the only words of pr-watch-ctl.sh it may run
+    (ctlcall.py); none: every word."""
     temp = [tempfile.gettempdir(), "/tmp"]
     return {"folders": list(dict.fromkeys([*folders, *temp])), "branches": list(branches), "keys": list(keys),
-            "jira": _host(jira_site), **({"more": more} if more else {})}
+            "jira": _host(jira_site), **({"more": more} if more else {}),
+            **({"ctl_words": list(ctl_words)} if ctl_words else {})}
 
 
 def grown(limits: Dict) -> Dict:

@@ -2,9 +2,10 @@
 mode as a review pass's is (bin/reviewtools.py): what is not on it is refused, and nothing waits on a prompt. The
 repo's build and test commands (bin/buildcommands.py), git's reads, git add, git commit --amend and the push with a
 lease as pr-fix writes it, gh's reads of the PR and its runs, its description and push note from a file, PR Watch's
-own command and reads (its threads and their resolving too), the ticket printed, the skills pr-fix leans on, and
-writing only in PR Watch's dev worktrees and the temp folders. PR Watch's guard (bin/guard/) stays on top: it keeps
-the push to the session's own branches, the writes to its own worktrees, merges out and Jira read only.
+own command with only pr-fix's words (CTL_WORDS) and its reads (its threads and their resolving too), the ticket
+printed, the skills pr-fix leans on, and writing only in PR Watch's dev worktrees and the temp folders. PR Watch's
+guard (bin/guard/) stays on top: it keeps the push to the session's own branches, the writes to its own worktrees,
+merges out and Jira read only.
 Why: the spec of "With no dev session, PR Watch's own session fixes and pushes", the maintainer's yes of 2026-10-09:
 "Its command list is fixed at start, like a review pass's ... Nothing else pushes."
 """
@@ -33,6 +34,10 @@ GIT = ("git add *", "git commit --amend", "git commit --amend *", "git push --fo
 GH = ("gh pr view *", "gh pr diff *", "gh pr checks *", "gh run view *", "gh pr edit * --body-file *",
       "gh pr comment * --body-file *")
 GH_NEVER = {"gh pr edit": ("--base", "-B")}           # options of an allowed gh write it may never use: another base
+# PR Watch's command, only the words pr-fix answers with: its answers, replies and words on comments, a claim, the
+# replies posted after the push, a problem reported. Each its own rule; don't-ask mode refuses the rest: with any
+# word, a teammate's comment could talk it into `auto-merge-on` or `shutdown` (the maintainer, 2026-10-13: limit it)
+CTL_WORDS = ("ack", "not-mine", "reply", "comment", "claim", "unclaim", "post-replies", "report")
 # PR Watch's reads and its thread steps, (script, its one command or "" for any): the reference repos, a file in a
 # dependency jar, the config, the PR's review threads and the resolving of one
 SCRIPTS = (("refs.py", ""), ("jarentry.py", ""), ("prwatch.py", "get"), ("watch-prs.py", "threads"),
@@ -57,9 +62,9 @@ def as_word(start, word):
 
 
 def scripts(here, spelled):
-    """PR Watch's command (every word: jobfiles.ctl_tools()) and its scripts of SCRIPTS in `here`, the ticket's fetch
-    and writing-std's check."""
-    return (jobfiles.ctl_tools(here, spelled)
+    """PR Watch's command with each word of CTL_WORDS (jobfiles.ctl_tools()) and its scripts of SCRIPTS in `here`, the
+    ticket's fetch and writing-std's check."""
+    return ([rule for word in CTL_WORDS for rule in jobfiles.ctl_tools(here, spelled, word)]
             + [rule for name, word in SCRIPTS
                for rule in jobfiles.script_tools(os.path.join(here, name), spelled, word)]
             + [f"Bash({start} *)" for start in myprs.fetch_starts(spelled)]

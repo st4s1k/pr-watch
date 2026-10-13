@@ -130,8 +130,8 @@ def ctl(here):
 
 def ctl_tools(here, spelled, word=""):
     """The allowed-list rules for `ctl(here) <word> …`, the path as `spelled` (bin/background.py) gives it: a review
-    only its "report"; PR Watch's own sessions on code (bin/devhands.py) every command, no word, whatever your
-    settings or a Claude Code version say."""
+    only its "report"; PR Watch's own fixer only pr-fix's words (bin/fixtools.py); a session it starts as one you open
+    (bin/devhands.py) every command, no word, whatever your settings or a Claude Code version say."""
     return script_tools(ctl(here), spelled, word)
 
 

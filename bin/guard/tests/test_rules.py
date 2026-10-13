@@ -1,8 +1,8 @@
 """Each limit of PR Watch's own session, refused and allowed, through check() as the hook asks it: a merge, a push to
 another branch or remote, an overwrite without --force-with-lease, a write outside its folders (Bash and the edit
-tools), a Jira write. The session's worktree is a temporary git folder on its own branch; HOME and the temp folder
-are made-up ones beside it. The item: "A guard hook refuses merge, pushes to other branches and writes outside its
-folders, whatever the prompt says." Seconds."""
+tools), a Jira write, PR Watch's own command with a word it was not given. The session's worktree is a temporary git
+folder on its own branch; HOME and the temp folder are made-up ones beside it. The item: "A guard hook refuses merge,
+pushes to other branches and writes outside its folders, whatever the prompt says." Seconds."""
 import os
 import shlex
 import shutil
@@ -253,6 +253,33 @@ class Rules(unittest.TestCase):
         for _ in range(6):                                # one more than it reads
             deep = f"bash -c {shlex.quote(deep)}"
         self.refused([deep])
+
+    # ---------- PR Watch's own command ----------
+
+    def test_pr_watch_ctl_runs_only_with_the_words_the_session_was_given(self):
+        """Bug (2026-10-12): an allow rule in your settings (setup's "Add them for me" writes one) lets pr-watch-ctl.sh
+        run with every word, so a teammate's comment could talk the own fixer into `auto-merge-on`. Its limits name
+        the words it may run, whatever the settings allow."""
+        app = shlex.quote("/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh")
+        checkout = "/Users/me/pr-watch/bin/pr-watch-ctl.sh"
+        self.allowed([f"{app} auto-merge-on", f"{checkout} shutdown"])     # no words given: every word
+        self.limits["ctl_words"] = ["ack", "not-mine", "report"]
+        self.allowed([f"{app} ack api 12", f'{checkout} not-mine api 12 "another story"',
+                      '"$PRW/bin/pr-watch-ctl.sh" report "git stash was refused" --pr api 12',
+                      f"git diff --staged | {checkout} ack api 12"])
+        said = ("PR Watch's guard: this session runs pr-watch-ctl.sh only with ack, not-mine, report, not with "
+                "auto-merge-on.")
+        self.refused([f"{app} auto-merge-on", f"{checkout} auto-merge-on api", f"bash {checkout} auto-merge-on",
+                      f"sh -c '{checkout} auto-merge-on'", f"git status && {checkout} auto-merge-on",
+                      f'CTL={checkout}; "$CTL" auto-merge-on', f"W=auto-merge-on; {checkout} $W"], said)
+        self.refused([f"{checkout} shutdown", f"{checkout} errors-ack 3", f"{checkout} claim-ticket ABC-12",
+                      f"{checkout} ackx api 12"])
+        self.refused([checkout], "PR Watch's guard: this session runs pr-watch-ctl.sh only with ack, not-mine, "
+                                 "report, not alone.")
+
+    def test_the_limits_carry_the_words_only_when_given(self):
+        self.assertEqual(api.limits([self.work], ctl_words=("ack", "report"))["ctl_words"], ["ack", "report"])
+        self.assertNotIn("ctl_words", api.limits([self.work]), "the session on a ticket runs every word")
 
 
 if __name__ == "__main__":

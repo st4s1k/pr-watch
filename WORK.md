@@ -30,6 +30,8 @@ ABC-4766-platform, PRC-023-pricing, BIL-013-billing); no reply asked. Nothing in
 0.37.2, pr-watch-dev's read-under-way fault: a read asked for while one runs gets one more after it (the Jira card
 after a pick, a planning step); "Starting" no longer ends on the last story's board. No reply asked.
 0.37.3, no real names or machine paths in the current files, for the move into pr-watch (pr-watch-dev's ask).
+The dev board's press counter (pr-watch-tools 20d8e2e) is not mirrored: here only read() writes the board's data, so
+an old read never replaces a press's result; the pin guard and 0.37.2's read-again cover the rest.
 
 ## Open
 

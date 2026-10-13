@@ -2,7 +2,7 @@
 // on a ticket, it should trigger the ticket workflow", then "I want a confirmation dialog in this case, so that I won't
 // start a ticket workflow by accident on the wrong ticket"). Asked for: a Stories row with no branch yet, a key typed in
 // the Stories view's box, a key given to /ticketboard whose story has no folder or no branch yet (the maintainer,
-// 2026-10-09: "/ticketboard API-3940 doesn't ask me to start the workflow, just opens the board"). The pane asks, in
+// 2026-10-09: "/ticketboard ABC-3940 doesn't ask me to start the workflow, just opens the board"). The pane asks, in
 // place of the board, until a button answers (2026-10-09: "maybe make the dialog with choices in the ticketboard view?";
 // rows/stories.ts draws it). Start names the session, shows the story ("Starting" until its export is saved), then runs
 // /ticket-workflow start KEY, whose skill first checks what is already done; "Show the board only" shows it without the

@@ -45,7 +45,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   const mine = service.split('-').at(-1)!
 
   // Every repo beside this one with a branch carrying a subtask's key is read for it, named in Where or not (the
-  // maintainer, 2026-10-07: API-3853's open PRs in architecture and platform hid behind a 100% bar)
+  // maintainer, 2026-10-07: ABC-3853's open PRs in architecture and platform hid behind a 100% bar)
   const elsewhere = await foundIn(facts, root, subsKeys)
   const jobs: Job[] = []
   for (const k of subsKeys) {

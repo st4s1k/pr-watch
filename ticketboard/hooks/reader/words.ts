@@ -50,15 +50,15 @@ export function branchStem(branch: string, key: string): string {
 }
 
 // The repos a subtask's Where cell names, home first: the names at its start, separated by commas
-// ("trading, platform"). The first name not followed by a comma ends the list ("platform #353, merged" is platform).
+// ("pricing, platform"). The first name not followed by a comma ends the list ("platform #353, merged" is platform).
 export function whereRepos(where: string): string[] {
   const m = /^\s*`?([\w.-]+)`?((?:\s*,\s*`?[\w.-]+`?)*)/.exec(where || '')
   return m ? [m[1]!, ...(m[2]!.match(/[\w.-]+/g) || [])] : []
 }
 
 // A repo's short name beside this one: what its name adds to the part both share (acme-platform beside
-// acme-billing: platform)
-// The part of a repo's name that tells it from the folders beside it, for the session's name: acme-billing
+// acme-svc-billing: platform)
+// The part of a repo's name that tells it from the folders beside it, for the session's name: acme-svc-billing
 // beside acme-orders is "billing"; the whole name when no neighbour shares its start
 export function repoPart(name: string, neighbours: readonly string[]): string {
   const a = name.split('-')

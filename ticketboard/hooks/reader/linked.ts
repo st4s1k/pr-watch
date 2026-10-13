@@ -1,4 +1,4 @@
-// A linked ticket's PRs, in any repo, and where a merged one's deploy stands (API-4766-trading, 2026-10-13: a blocker's
+// A linked ticket's PRs, in any repo, and where a merged one's deploy stands (ABC-4766-pricing, 2026-10-13: a blocker's
 // code merges in another team's repo, then its deploy run on main puts it in dev; Jira's status says so late or never).
 // Read only.
 import type { LinkedPr } from '../model.ts'

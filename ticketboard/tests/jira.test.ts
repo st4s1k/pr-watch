@@ -65,21 +65,21 @@ test('the jira card says why when Jira cannot be read', () => {
 test('the tickets as a tree: the story, its open subtasks with their links, the closed ones folded, then the story\'s links in Jira\'s words', () => {
   const t = (key: string, rel: string, status: string, more: Partial<JiraTicket> = {}): JiraTicket =>
     ({ key, rel, status, assignee: 'you', updated: '', closed: status === 'Closed', url: 'https://jira.example/browse/' + key, ...more })
-  const tickets = [t('API-3339', 'story', 'Pending'), t('API-3894', 'subtask', 'Closed', { via: 'API-3339' }),
-    t('API-3895', 'subtask', 'Pending', { via: 'API-3339' }), t('API-3896', 'subtask', 'Pending', { via: 'API-3339' }),
-    t('API-3897', 'subtask', 'Closed', { via: 'API-3339' }),
-    t('JS-18', 'linked', 'In Progress', { via: 'API-3339', how: 'implements', assignee: '' }),
-    t('API-3326', 'linked', 'Closed', { via: 'API-3339', how: 'blocked by', assignee: 'someone' }),
-    t('API-4000', 'linked', 'Open', { via: 'API-3896', how: 'relates to', assignee: 'someone' })]
+  const tickets = [t('ABC-3339', 'story', 'Pending'), t('ABC-3894', 'subtask', 'Closed', { via: 'ABC-3339' }),
+    t('ABC-3895', 'subtask', 'Pending', { via: 'ABC-3339' }), t('ABC-3896', 'subtask', 'Pending', { via: 'ABC-3339' }),
+    t('ABC-3897', 'subtask', 'Closed', { via: 'ABC-3339' }),
+    t('XY-18', 'linked', 'In Progress', { via: 'ABC-3339', how: 'implements', assignee: '' }),
+    t('ABC-3326', 'linked', 'Closed', { via: 'ABC-3339', how: 'blocked by', assignee: 'someone' }),
+    t('ABC-4000', 'linked', 'Open', { via: 'ABC-3896', how: 'relates to', assignee: 'someone' })]
   const rows = cardOf(board(BOARD, 95, [], '', { jira: { ok: true, new: 0, events: [], tickets }, fold: { jira: true } }), 'jira')
   const tree = rows.slice(1).map((r) => said(r).replace(/ {2,}/g, '  ').trimEnd())
   expect(tree).toEqual([
-    '  API-3339  story  Pending  you',
-    '  ├─ API-3895  Pending  you',
-    '  ├─ API-3896  Pending  you',
-    '  │  ╰─ relates to  API-4000  Open  someone',
-    '  ├─ implements  JS-18  In Progress  nobody',
-    '  ╰─ 3 closed  API-3894  API-3897  API-3326',
+    '  ABC-3339  story  Pending  you',
+    '  ├─ ABC-3895  Pending  you',
+    '  ├─ ABC-3896  Pending  you',
+    '  │  ╰─ relates to  ABC-4000  Open  someone',
+    '  ├─ implements  XY-18  In Progress  nobody',
+    '  ╰─ 3 closed  ABC-3894  ABC-3897  ABC-3326',
   ])
   fits({ ...BOARD, jira: { ok: true, new: 0, events: [], tickets } })
 })
@@ -89,7 +89,7 @@ test('the open links: blockers first, each word once over its group, a title aft
     ({ key, rel, status, summary, assignee: 'd.one', updated: '', closed: status === 'Closed', url: 'https://jira.example/browse/' + key, via: 'ABC-100', ...more })
   const tickets = [t('ABC-100', 'story', 'Pending', 'The story', { assignee: 'you' }), t('ABC-102', 'subtask', 'Pending', 'Publish revision', { assignee: 'you' }),
     t('ABC-300', 'linked', 'Blocked', 'Late fee rules', { via: 'ABC-102', how: 'relates to' }), t('ABC-101', 'subtask', 'Closed', 'Done'),
-    t('JS-17', 'linked', 'In Progress', 'Revision in every event', { how: 'implements', assignee: '' }),
+    t('XY-17', 'linked', 'In Progress', 'Revision in every event', { how: 'implements', assignee: '' }),
     t('ABC-298', 'linked', 'Closed', 'Old blocker', { how: 'blocked by' }), t('ABC-332', 'linked', 'Testing', 'Platform schema', { how: 'blocked by' }),
     t('ABC-334', 'linked', 'To Do', 'Platform release', { how: 'blocked by' }), t('ABC-331', 'linked', 'Closed', 'Column', { how: 'After' })]
   const jira = { ok: true, new: 0, events: [], tickets }
@@ -100,7 +100,7 @@ test('the open links: blockers first, each word once over its group, a title aft
     '  │  ╰─ relates to  ABC-300  Late fee rules  Blocked  d.one',
     '  ├─ blocked by  ABC-332  Platform schema  Testing  d.one',
     '  ├─  ABC-334  Platform release  To Do  d.one',
-    '  ├─ implements  JS-17  Revision in every event  In Progress  nobody',
+    '  ├─ implements  XY-17  Revision in every event  In Progress  nobody',
     '  ╰─ 3 closed  ABC-101  ABC-298  ABC-331',
   ])
   const shut = cardOf(board(BOARD, 95, [], '', { jira }), 'jira')

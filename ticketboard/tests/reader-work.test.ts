@@ -129,12 +129,12 @@ test('a title loses any tag in brackets', async () => {
 })
 
 test('Where names the repos at its start; a repo\'s alias is what its name adds', () => {
-  expect(whereRepos('trading, platform')).toEqual(['trading', 'platform'])
+  expect(whereRepos('pricing, platform')).toEqual(['pricing', 'platform'])
   expect(whereRepos('`invoices`, `platform` (schema part delegated)')).toEqual(['invoices', 'platform'])
   expect(whereRepos('platform #353, merged `50cb52ad`')).toEqual(['platform'])
   expect(whereRepos('platform repo, via `CHANNEL-INVOICES-PLATFORM.md`')).toEqual(['platform'])
   expect(whereRepos('')).toEqual([])
-  expect(['acme-platform', 'acme-architecture', 'acme-trading'].map((n) => repoAlias('acme-billing', n))).toEqual(['platform', 'architecture', 'trading'])
+  expect(['acme-platform', 'acme-architecture', 'acme-pricing'].map((n) => repoAlias('acme-svc-billing', n))).toEqual(['platform', 'architecture', 'pricing'])
   expect(repoAlias('acme-invoices', 'tools')).toBe('tools')
 })
 

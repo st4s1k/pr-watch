@@ -15,7 +15,7 @@ export type Io = {
   list(dir: string): Promise<Entry[] | null>
   stat(path: string): Promise<{ mtimeMs: number; dir: boolean } | null>
   fetch(url: string, headers: Record<string, string>): Promise<{ status: number; text: string }>
-  vars(): Promise<{ HOME: string; TMPDIR: string; JIRA_CREDENTIALS: string }>    // '' when unset
+  vars(): Promise<{ HOME: string; TMPDIR: string; JIRA_CREDENTIALS: string; CLAUDE_CONFIG_DIR: string }>    // '' when unset
   now(): Promise<number>
 }
 
@@ -56,6 +56,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
   let asked: ReturnType<Io['vars']> | null = null
   const vars = () => (asked ||= io.vars())                     // asked when first needed, not at once
   const home = () => vars().then((v) => v.HOME)
+  const claudeDir = () => vars().then((v) => v.CLAUDE_CONFIG_DIR || join(v.HOME, '.claude'))   // Claude Code's own folder
   let made: Promise<string> | null = null
   const cacheDir = () => (made ||= vars().then(async (v) => {
     const dir = join(v.TMPDIR || '/tmp', 'ticketboard-cache')
@@ -82,7 +83,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
   const gh = <T>(argv: string[], repo: string) => cached<T>(JSON.stringify([repo, ...argv]), GH_CACHE_S, () => {
     return ghSlot(() => ran(['gh', ...argv], repo, 60000)).then((out) => (out ? JSON.parse(out) as T : null))
   })
-  const config = async (key: string) => (await ran([join(await home(), '.claude/skills/jira-ticket/config.sh'), key], undefined, 20000))?.trim() || ''
+  const config = async (key: string) => (await ran([join(await claudeDir(), 'skills/jira-ticket/config.sh'), key], undefined, 20000))?.trim() || ''
   const root = async (cwd: string) => (await ran(['git', 'rev-parse', '--show-toplevel'], cwd))?.trim() || null
   const head = async (repo: string) => (await ran(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo))?.trim() || ''
   const ownPid = async () => {
@@ -207,7 +208,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
     },
     exists: async (path) => (await io.stat(path)) !== null,
     mtime: async (path) => (await io.stat(path))?.mtimeMs ?? null,
-    sessionsDir: async () => join(await home(), '.claude/sessions'),
+    sessionsDir: async () => join(await claudeDir(), 'sessions'),
     ownPid,
     // One ps for all, in the C locale (sessions.ts decides which run)
     async processes(pids) {

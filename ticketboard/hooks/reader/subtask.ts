@@ -76,7 +76,7 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   const nums = follows.map((f) => '#' + f.number).join(', ')
   const mainOpen = pr?.state === 'OPEN'
   // Closed in Jira with no PR of its own open: finished, every step done, whatever made it so (a bug fixed under other
-  // tickets' PRs: API-4655, the board said 0/6)
+  // tickets' PRs: ABC-4655, the board said 0/6)
   const closed = Boolean(job.closed) && !merged && !mainOpen && !follows.length
   // The steps and the row's CI are the subtask's own PR's; a follow-up's CI shows only on its own PR line
   const mainCi = mainOpen ? ciSummary(info.get(pr!.number)!.checks, await facts.runs(repo!, branch), pr) : null

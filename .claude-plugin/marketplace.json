@@ -1,6 +1,6 @@
 {
   "name": "ticket-tools",
-  "owner": { "name": "Alex Kim" },
+  "owner": { "name": "PR Watch" },
   "plugins": [
     {
       "name": "ticketboard",

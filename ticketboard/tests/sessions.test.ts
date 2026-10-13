@@ -25,14 +25,14 @@ test('a session runs while its process is there, not stuck exiting nor a zombie,
 test('a name that repeats gets its folder\'s part, and with the folder too, when each opened', () => {
   const opened = (h: number, m: number) => new Date(2026, 9, 9, h, m).getTime()
   const named = told([
-    { name: 'API-013', cwd: '/work/acme-billing', started: opened(2, 17) },
-    { name: 'API-013', cwd: '/work/acme-platform', started: opened(3, 5) },
-    { name: 'API-023', cwd: '/work/acme-trading', started: opened(2, 17) },
-    { name: 'API-023', cwd: '/work/acme-trading', started: opened(9, 40) },
+    { name: 'BIL-013', cwd: '/work/acme-svc-billing', started: opened(2, 17) },
+    { name: 'BIL-013', cwd: '/work/acme-platform', started: opened(3, 5) },
+    { name: 'PRC-023', cwd: '/work/acme-pricing', started: opened(2, 17) },
+    { name: 'PRC-023', cwd: '/work/acme-pricing', started: opened(9, 40) },
     { name: 'tools', cwd: '/work/tools', started: opened(1, 0) },
   ])
-  expect(named.map((s) => s.name)).toEqual(['API-013 · billing', 'API-013 · platform', 'API-023 · opened 02:17',
-    'API-023 · opened 09:40', 'tools'])
+  expect(named.map((s) => s.name)).toEqual(['BIL-013 · svc-billing', 'BIL-013 · platform', 'PRC-023 · opened 02:17',
+    'PRC-023 · opened 09:40', 'tools'])
 })
 
 test('the Sessions card leaves out a session stuck exiting and one whose pid now runs another process', async () => {

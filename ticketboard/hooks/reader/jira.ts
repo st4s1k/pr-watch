@@ -80,7 +80,7 @@ export async function jiraCard(facts: Facts, storyKey: string, subKeys: string[]
   const order = { story: 0, subtask: 1, linked: 2 }
   const tickets = [...own, ...others].sort((a, b) => order[rel(a)] - order[rel(b)] || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   // Each linked ticket hangs under the first of the story's own tickets that links it, the story first, with the link's
-  // words from that side ("implements JS-18", "blocked by API-3326")
+  // words from that side ("implements XY-18", "blocked by ABC-3326")
   const via = new Map<string, [string, string]>()
   for (const i of tickets) if (rel(i) !== 'linked') for (const k of i.links) if (!via.has(k)) via.set(k, [i.key, i.how?.[k] || 'linked'])
   const now = await facts.nowMs()
@@ -102,7 +102,7 @@ export async function jiraCard(facts: Facts, storyKey: string, subKeys: string[]
     }
     if (rel(t) === 'linked') {
       // Another team's ticket: its status, its assignee and its comments; not its field moves (a roadmap's Rank and
-      // Roadmap, labels). The maintainer, 2026-10-07, on JS-18's three roadmap lines in API-018's card.
+      // Roadmap, labels). The maintainer, 2026-10-07, on XY-18's three roadmap lines in BIL-018's card.
       found = found.filter((e) => e.kind === 'comment' || e.field === 'status' || e.field === 'assignee')
     }
     return chains(found).filter((e) => e.who !== 'you').map((e) => ({ key: t.key, at: shownAt(when(e.at)!), who: e.who, kind: e.kind,

@@ -1,6 +1,6 @@
 // The session named after the chosen story by /rename: the ticket number its title starts with (ABC-7:), else its key,
 // then the repo (the maintainer, 2026-10-07: "renames the session with /rename to the parent ticket number", then "the
-// ticket number like API-018 instead of API-... if possible? api as a fallback"). A choice leaves the name in
+// ticket number like BIL-018 instead of ABC-... if possible? ABC as a fallback"). A choice leaves the name in
 // board.nameDue (register.tsx); this file's own timer runs /rename, because $.command.run refuses inside /ticketboard's
 // command.run hook, and a timer started from that hook still counts as inside it. /rename waits for an idle session,
 // so a typed /ticket-workflow KEY is named by its own prompt's hook instead, before the skill's turn starts.

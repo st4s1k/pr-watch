@@ -1,4 +1,4 @@
-// The checks a story declares in WORK.md (API-4766-trading, 2026-10-13: "the last step of a story often happens outside
+// The checks a story declares in WORK.md (ABC-4766-pricing, 2026-10-13: "the last step of a story often happens outside
 // Jira and GitHub. A DevOps hand edit, a schema registry delete, a topic purge. Today every session writes its own
 // poller for that, and the poller dies with the session"). A line, a bullet or not, anywhere in WORK.md:
 //   Check: AC 5 waits on 404 from https://registry.example/a, https://registry.example/b

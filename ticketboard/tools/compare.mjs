@@ -29,13 +29,14 @@ export const io = {
     const r = await fetch(url, { headers })
     return { status: r.status, text: await r.text() }
   },
-  vars: async () => ({ HOME: process.env.HOME || '', TMPDIR: process.env.TMPDIR || '', JIRA_CREDENTIALS: process.env.JIRA_CREDENTIALS || '' }),
+  vars: async () => ({ HOME: process.env.HOME || '', TMPDIR: process.env.TMPDIR || '', JIRA_CREDENTIALS: process.env.JIRA_CREDENTIALS || '',
+    CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR || '' }),
   now: async () => Date.now(),
 }
 
 const [cwd, key = ''] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--against')
 const facts = makeFacts(io)
-const tickets = (await facts.config('tickets_dir')) || join(process.env.HOME, 'Workspace/tickets')
+const tickets = (await facts.config('tickets_dir')) || join(process.env.HOME, 'tickets')
 const now = new Date().toTimeString().slice(0, 5)
 const jira = process.argv.includes('--jira')
 const mine = JSON.parse(JSON.stringify(jira ? await jiraOnly(facts, cwd, key, tickets, {})

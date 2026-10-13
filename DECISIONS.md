@@ -9,7 +9,7 @@ here in the same commit.
 The spec check found three gaps; the maintainer moved on, so these defaults were built. Each is one place to change.
 
 - **Other repo, draft.** A subtask whose Where names another repo (platform) is read there, through the channel's
-  participant path: a branch and an open PR there count. A `draft-API-n/` folder (or a `**Drafted` line) counts as
+  participant path: a branch and an open PR there count. A `draft-ABC-n/` folder (or a `**Drafted` line) counts as
   Code and Tests done, Branch not cut. Fixture: 4271 is 5/6, 4273 is 2/6.
 - **Bar, active, blocked.** The bar counts steps (3 subtasks × 6 = 18), the same cells as the rows; done steps take
   their row's colour. Active follows the rule above (4271 and 4272 in the fixture, not the mockup's 4273). "Blocked"
@@ -31,7 +31,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   columns of padding at the pane's edge, one row between cards, the buttons under them.
 - **0.4.0 PRs and stack** (the maintainer: "I wish I could click on each pr next to the subtask", "if the story
   branches have a chain structure I want to see it as well"): each subtask lists every PR it has, its own and the
-  follow-ups on `feature/API-n-<suffix>`, open or merged (one `gh pr list --search head:<branch>`), as clickable
+  follow-ups on `feature/ABC-n-<suffix>`, open or merged (one `gh pr list --search head:<branch>`), as clickable
   numbers in its row and as lines with title and CI when opened. No story-wide PR button. A Stack card draws the
   chain of open PRs based on other branches, followed through each PR's base down to main, other stories' PRs dim.
 - **0.5.0 reviews** (the maintainer: "I also want to see if there are required CI failures, approves, and
@@ -56,7 +56,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   rule is gone; the maintainer: "autorejoin doesn't seem to work").
 - **0.8.0 sessions** (HANDOVER-sessions.md, from the pr-watch session; the maintainer: "connect two sessions via
   ticketboard UI, without channels"): a Sessions card lists the other live interactive Claude sessions on this Mac
-  (`~/.claude/sessions/<pid>.json`; not headless, not "review …", not under PR Watch's state folder), this story's
+  (Claude Code's `sessions/<pid>.json`; not headless, not "review …", not under PR Watch's state folder), this story's
   repos first. "message" opens a box (Enter adds a line, Enter on an empty line sends); the mod sends it with
   `$.session.send` as "Typed by the user in the ticket board of <session> (<repo> <branch>), story <key>:". Each
   peer's conversation, both ways (Claude's own SendMessage too, via `session.send` / `session.receive`), is kept in
@@ -73,7 +73,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   status line adds "N new on Jira". A Slack card lists the thread links in WORK.md, SLACK-*.md and JIRA-*.md with their
   file; reading replies needs a Slack token, the maintainer's call.
 - **The branch decides the story, a pick overrides it** (2026-10-06): by default the board follows the branch checked
-  out in the session's folder. The first fix for "API-013 shows API-018's board" was one session per worktree, with a
+  out in the session's folder. The first fix for "BIL-013 shows BIL-018's board" was one session per worktree, with a
   0.11.0 worktrees view; the maintainer dropped it the same day: "I don't like worktrees, cause they open new intellij
   idea instances with no sessions and configs may be off".
 - **0.12.0 stories view** (the maintainer: "I want to see in the same manner parent tickets that are in this repo, and
@@ -95,16 +95,16 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   fold into "N closed" with their keys as links.
 - **0.14.0 one key, several repos** (the maintainer: "there are branches related to the same ticket but in different
   projects, how shall we represent them?", then "it can have suffixes"; the proposal shown and approved): no list of
-  branches in WORK.md. `Where` names every repo, home first (`trading, platform`); a later word that is no repo beside
-  this one is a note. One row per repo (`API-4546` for trading, `API-4546@platform`), the repo before the title, each with
+  branches in WORK.md. `Where` names every repo, home first (`pricing, platform`); a later word that is no repo beside
+  this one is a note. One row per repo (`ABC-4546` for pricing, `ABC-4546@platform`), the repo before the title, each with
   its own steps and PR; only the home row takes the blocker, drafts and In progress notes; a Todo heading naming a
   repo is that repo's. In each repo the subtask's branch is `feature/KEY`, else a suffixed or other stem carrying the
   key (`feature/KEY-x`, `fix/KEY`), else its first PR's. `push only after platform #358 merges` names the repo. The
   Branches card keys nodes by repo and branch (the same name in two repos). "Not listed" in the Next card: a branch
   with a story key in a repo beside this one that no row reads, found from each `.git` folder (~50 ms, no git process).
 - **0.15.0 stories of the local branches; a pick holds** (the maintainer: "by stories in the repo, I mean local
-  branches, may belong to different stories, I have two sessions API-018 and API-013 in billing repo, I want to be
-  able to switch ticketboard view to API-013 in the API-013 session from that page", "it was just an example"): this
+  branches, may belong to different stories, I have two sessions BIL-018 and BIL-013 in billing repo, I want to be
+  able to switch ticketboard view to BIL-013 in the BIL-013 session from that page", "it was just an example"): this
   replaces 0.12.0's list of every story folder. One row per story of a local branch (a subtask's export leads to its
   story's folder, one walk of the tickets folder), its branches under it; the story shown is listed even with no
   branch; branches whose key has no export go on one "No story folder" line. A session is listed on a story when its
@@ -129,36 +129,36 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `pick:<session id>` (read.py's `me`, now in a no-board answer too) and read again after the module's first read, so a
   reload (every merge into the linked folder) or a resume shows it; "back to branch" keeps ''. The branches card names
   every tree's repo, this one's too, whenever it holds more than one.
-- **0.18.0 every repo with the key is read** (the maintainer: "don't understand why API-013 new branches are displayed
+- **0.18.0 every repo with the key is read** (the maintainer: "don't understand why BIL-013 new branches are displayed
   like this", "the ticket is in pending and the subtask too, but the ticketboard shows 100% green", then yes to the
   fix): the "Not listed" line is gone. A subtask gets a row in every repo beside this one with a branch carrying its
   key, after the repos its Where names, named by what the repo's name adds (`acme-platform` beside
-  `acme-billing`: platform). API-013: API-3853's architecture #5 and platform #359 show, the bar 41/42.
-- **0.19.0 Jira tickets as a tree** (the maintainer: "in API-018 it's unclear what's up with so many tickets", "would
+  `acme-svc-billing`: platform). BIL-013: ABC-3853's architecture #5 and platform #359 show, the bar 41/42.
+- **0.19.0 Jira tickets as a tree** (the maintainer: "in BIL-018 it's unclear what's up with so many tickets", "would
   like to see tickets and subtasks displayed in a tree", then yes to the mockup and to leaving roadmap moves out): the
   story; its open subtasks, each with the tickets it links; the closed subtasks folded into one line; then the story's
-  links, each after Jira's own word for it, read from the linking side ("implements JS-18", "blocked by API-3326"). A
+  links, each after Jira's own word for it, read from the linking side ("implements XY-18", "blocked by ABC-3326"). A
   linked ticket's news is its status, assignee and comments only: another team's field moves (Rank, Roadmap) are left
   out. read.py keeps each link's words (`how`) and where a ticket hangs (`via`); no extra Jira calls.
-- **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.
+- **Status line** reads `⚠ ticketboard: ABC-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.
 - **0.20.0 the reader in TypeScript** (the maintainer: "I'm fine with the cost, 1800 lines is worth converting into a
   filestructure with typescript"): read.py and its 71 tests are gone. The reader is `hooks/reader/`, eleven files of at
   most 300 lines, run inside the mod: no Python and no Node to find. It reads through one `Facts` interface;
   `reader/real.ts` implements it once over a small `Io` (run a program, read, write, list and stat a file, fetch, three
   variables, the clock), which `hooks/facts.ts` builds from `$` and `tools/compare.mjs` from Node. gh answers are cached
   30 s and Jira's 2 minutes in the temp folder, as before; one gh call at a time per module (read.py's lock across
-  processes is gone). Proof: on the fixture the board is read.py's to the last field, and on four real stories (API-018,
-  API-013, API-4546, API-3654) board and Jira card were the same as read.py's, after one fix (a Slack note's leading
+  processes is gone). Proof: on the fixture the board is read.py's to the last field, and on four real stories (BIL-018,
+  BIL-013, ABC-4546, ABC-3654) board and Jira card were the same as read.py's, after one fix (a Slack note's leading
   "- "). Tests: read.py's tests moved over (`reader-*.test.ts`, against a fake made from the fixture, which
   `tools/fixture.mjs` turns into a module since a test has no file system); the pane tests now answer the engine's own
   calls (git, gh, find, ps, the files, Jira) from the fixture (`tests/engine.ts`), so they run the real reader end to
   end. A press now hands its work back, so a test waits for it.
 - **0.21.0 a pick is seen at once, and reads are faster** (the maintainer: "stories open very slow, when I switched from
-  API-018 to API-013 I've waited quite a bit without any indication of something happening, as if clicking on the story
-  ignored me"): a pick switches the pane at once to "Opening API-3334  API-013: …" with a spinner and "reading WORK.md,
+  BIL-018 to BIL-013 I've waited quite a bit without any indication of something happening, as if clicking on the story
+  ignored me"): a pick switches the pane at once to "Opening ABC-3334  BIL-013: …" with a spinner and "reading WORK.md,
   git and GitHub…", then draws the board; a pick that finds no board goes back to the stories. The reader runs gh 4 at
   a time (was 1), lists every neighbouring repo's refs with one `find` (was one per repo), keeps whether a test is in a
-  commit for a day, and looks the other sessions up in parallel: API-013 cold 17 s → 8 s, warm 2.2 s → 0.5 s.
+  commit for a day, and looks the other sessions up in parallel: BIL-013 cold 17 s → 8 s, warm 2.2 s → 0.5 s.
 - **0.22.0 a chosen story names the session** (the maintainer: "choosing a ticket in the board automatically renames
   the session with /rename to the parent ticket number", then "it's just a command"): after a pick, Follow branch,
   `/ticketboard KEY` or the open tool shows a story, the board runs `/rename <story key>` through `$.command.run`, the
@@ -168,10 +168,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.22.1 the rename runs** (0.22.0 never renamed live: the error was swallowed): `$.command.run` refused with
   "called from a command.run hook, it would wait on the…", also from a timer started inside `/ticketboard`'s hook.
   Now a choice leaves the key in `board.nameDue` and `rename.ts` runs `/rename` from its own timer, started at session
-  start; a failure shows as a toast. Checked live: `/ticketboard API-3334` renamed a fresh billing session to
-  API-3334.
-- **0.22.2 the session takes the ticket number** (the maintainer: "can the rename be the ticket number like API-018
-  instead of API-... if possible? api as a fallback", then "it can be different not just api you know? it should be
+  start; a failure shows as a toast. Checked live: `/ticketboard ABC-3334` renamed a fresh billing session to
+  ABC-3334.
+- **0.22.2 the session takes the ticket number** (the maintainer: "can the rename be the ticket number like BIL-018
+  instead of ABC-... if possible? ABC as a fallback", then "it can be different not just api you know? it should be
   generalizable"): the name is the story's code, the `LETTERS-number:` its title starts with (WORK.md's H1
   `# KEY — CODE: title`, else the Jira summary), any project's; with none, the Jira key. The code pattern now takes
   digits after the first letter (`P2-5:`), as the sessions reader already did. ticket-workflow's table row for the H1
@@ -207,26 +207,26 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   question lists Cancel first and Start last, so a quick Enter never starts a workflow (seen live: Start was the
   highlighted first answer). The Stories view hides "board" when there is no board to show. Seen live in
   acme-accounts on main: `/ticketboard` opened the Stories view with its seven story folders as "no branch
-  yet", and `/ticketboard API-9999` asked; Cancel started nothing.
+  yet", and `/ticketboard ABC-9999` asked; Cancel started nothing.
 - **0.24.2 the session's name ends with the repo** (the maintainer: "rename should include a repo suffix, to stop
-  confusing sessions"): `API-013-billing`. The repo part is what its name does not share with the folders beside it
-  (`repoPart`): acme-billing is "billing", acme-platform-team "dotnet", and the two projection
-  builders keep "pricing-builder" and "structural-builder" apart (the reader's `repoAlias` would give both "builder").
+  confusing sessions"): `BIL-013-billing`. The repo part is what its name does not share with the folders beside it
+  (`repoPart`): acme-svc-billing is "billing", acme-platform-team "dotnet", and the two report
+  builders keep "daily-builder" and "weekly-builder" apart (the reader's `repoAlias` would give both "builder").
   A repo with no neighbour like it keeps its whole name. The reader hands it over as `repo`; ticket-workflow's table
   row for the H1 says so.
 - **0.24.3 sessions named the old way take the new name** (the maintainer: "notify sessions with same names to apply
   the rename"): every session in a service repo runs the board, and the board knows its own session's name (`me`), so
-  no message is sent. A session whose name is the bare number of the story it shows (`API-018`, what 0.22 gave) is
-  renamed to the number with the repo (`API-018-billing`) by itself, once, after the reload this release brings.
+  no message is sent. A session whose name is the bare number of the story it shows (`BIL-018`, what 0.22 gave) is
+  renamed to the number with the repo (`BIL-018-billing`) by itself, once, after the reload this release brings.
   Any other name is left alone until a story is picked.
-- **0.24.4 every old-style name takes the repo** (after 0.24.3, seen live: API-4546, ORD-022 and one API-013 were
-  renamed; another API-013, both API-018 processes, API-4654 and an ORD-022 on main were not, because their board showed
+- **0.24.4 every old-style name takes the repo** (after 0.24.3, seen live: ABC-4546, OPS-022 and one BIL-013 were
+  renamed; another BIL-013, both BIL-018 processes, ABC-4654 and an OPS-022 on main were not, because their board showed
   another story than their name, or nothing): the rule is now a name equal to the old name of any story the board
   lists or shows (its ticket number, else its key), whichever is shown; it keeps its number and adds the repo. A
   session in a service repo now reads once at start even with no story on its branch (no GitHub call on that path),
   so it is renamed without `/ticketboard`; the pane stays closed.
 - **0.25.0 every shown and printed text follows the writing standard** (asked by pr-watch-dev, from
-  `~/Workspace/pr-watch-tools/specs/writing-standard.md`; the maintainer approved the lines before and after): buttons
+  pr-watch-tools' `specs/writing-standard.md`; the maintainer approved the lines before and after): buttons
   say what they do ("Open WORK.md", "Show stories", "Show board", "Follow branch", "Open thread"; the rest capitalised);
   card headings in sentence case (Subtask, Branches, Jira, …); one word for one thing (pinned → picked, waits review →
   in review, waits #353 → waits for #353, not cut yet → no branch yet, CI green / failing → CI passed / failed, open →
@@ -290,7 +290,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
      open when the person opened it, else it shuts with nothing new.
   3. The Jira card: a title after each key; the story's open links grouped under Jira's word, said once, blockers
      first; every closed ticket, subtask or link, folded into the last line ("8 closed  ABC-101 …"); "Tickets" is
-     a sub-heading only when news sits above it. On API-3334's shape: 14 rows to 9 open, 3 shut.
+     a sub-heading only when news sits above it. On ABC-3334's shape: 14 rows to 9 open, 3 shut.
   4. One colour per meaning on every card: Jira's statuses now take the board's colours (red blocked, blue in
      progress, review, testing or QA, amber pending or on hold, dim closed, to do plain; `statusTone`).
   The view-only presses (view, closed stories, a subtask's steps, fold) moved out of register.tsx into `viewPress`
@@ -319,7 +319,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   starts under its scrolled-away rows (`hiddenRows`, lines.ts; the pane redraws on every scroll). And a spinner after
   the buttons while a read runs (`buttonRow`, rows/text.ts): with Refresh in view, the card's "refreshing" is not.
 - **0.29.0 The start question is asked in the pane, and `/ticketboard KEY` asks too** (the maintainer:
-  "/ticketboard API-3940 doesn't ask me to start the workflow, just opens the board", then "maybe make the dialog with
+  "/ticketboard ABC-3940 doesn't ask me to start the workflow, just opens the board", then "maybe make the dialog with
   choices in the ticketboard view?"). The command asked only for a key with no story folder; a story with a folder but
   no branch opened at once, though its Stories row asks. Now both follow one rule (`unstarted`, start.ts). The question
   was a `$.ui.ask` dialog in the conversation column, away from the pane; now the pane shows it in place of the board
@@ -371,32 +371,32 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   service repo. The board only shows the story there: no open tool (the skill's, for service repos), no Stories
   view (no branch to follow, and nothing to start in the wrong repo), no start question, no /rename (the session keeps
   its own name), no merge notice and no planning step marked (both are for the session doing the work). Checked in
-  tmux in acme-architecture: no key, API-4429 (orders), a wrong key, API-4766 (trading). ticket-workflow's table
+  tmux in acme-architecture: no key, ABC-4429 (orders), a wrong key, ABC-4766 (pricing). ticket-workflow's table
   gains the row for the story folder's first folder.
 - **0.32.1 Outside a service repo the pick names the session after its own repo** (the maintainer: "why didn't it
   rename", then "yes, name it after its own repo"). 0.32.0 left the name alone, so as not to give the session the
   service's suffix, the name of the session doing the work. Now the rule is the one a service repo has, with this
-  session's own repo: `/ticketboard API-4766` in acme-architecture renames it `API-4766-architecture`. The reader's
+  session's own repo: `/ticketboard ABC-4766` in acme-architecture renames it `ABC-4766-architecture`. The reader's
   `repo` is the session's own repo's part; a typed `/ticket-workflow KEY` and an old bare name follow it too. Still no
   merge notice and no planning step there. Checked in tmux in acme-architecture.
-- **0.33.0 A ticket with no subtasks is its own one subtask** (the maintainer, on API-4766's board: "what is this
-  planning"). API-4766 is a task with no subtasks, PR #198 open, and the board said planning 1 of 6. It read
+- **0.33.0 A ticket with no subtasks is its own one subtask** (the maintainer, on ABC-4766's board: "what is this
+  planning"). ABC-4766 is a task with no subtasks, PR #198 open, and the board said planning 1 of 6. It read
   branches and PRs only through subtasks, so a ticket with none had no rows, nothing "started", and its ACs said
   "its subtask is not in this story". Now, with no subtask table in WORK.md and no subtasks in the export, the ticket
   is its own one subtask: its `feature/KEY` branch and PRs, in this repo and in any repo beside it with the key, make
   its rows; Acceptance rows `In` the ticket's key follow its PR; planning is over once its branch exists, the WORK.md
   step too (a hand-written WORK.md has no Todo). The story card says "no subtasks" (and "1 subtask", no longer "1
-  subtasks"). Read on the real API-4766: planning done, #198 (trading) and #8 (architecture) in review, AC 1–4 tested
+  subtasks"). Read on the real ABC-4766: planning done, #198 (pricing) and #8 (architecture) in review, AC 1–4 tested
   in #198. ticket-workflow's table gains the row.
-- **0.34.0 A subtask closed in Jira is done** (brought by the API-4655-billing session: "a Closed bug that was
-  fixed under other tickets' PRs shows as 0/6, not as done"). API-4655, a bug, was fixed by billing #88 (API-4542)
-  and #90 (API-3855); no branch or PR carries its key, QA closed it. The board read a subtask's steps only from its
+- **0.34.0 A subtask closed in Jira is done** (brought by the ABC-4655-billing session: "a Closed bug that was
+  fixed under other tickets' PRs shows as 0/6, not as done"). ABC-4655, a bug, was fixed by billing #88 (ABC-4542)
+  and #90 (ABC-3855); no branch or PR carries its key, QA closed it. The board read a subtask's steps only from its
   branch and PRs, never from Jira. Now a subtask whose own export says Closed, Done, Resolved, Won't do or Cancelled
   (words.ts's CLOSED, as the Stories view and the Jira card use) and that has no PR of its own open is done: every step,
   "closed in Jira", in the merged group, never active; its ACs follow (met, "not a test" for a QA proof). An open PR
   still says where it stands. The board does not follow the other tickets' PRs: Jira says the ticket is closed, which
   is what counts, and their keys are the other tickets'. The export's status is as fresh as its last jira-ticket sync.
-  Read on the real API-4655: 6/6, AC 1 met. WORK.md needs no other shape; ticket-workflow's table gains the row.
+  Read on the real ABC-4655: 6/6, AC 1 met. WORK.md needs no other shape; ticket-workflow's table gains the row.
 - **0.35.0 A linked ticket's new status is told to the session** (the maintainer: "any change in status of those
   tickets, even if they're not mine, should notify the session", then "the ticket workflow can update statuses of the
   tickets it works on, I'm interested in tickets that are dependencies"). The Jira card already holds every ticket the
@@ -407,24 +407,24 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   a reload or a pick tells no old move; a move while no session ran is not told. Jira is read every 2 minutes with
   answers cached 2 minutes, so a move reaches the session within about 4. Not yet seen live on a real move. WORK.md
   needs no other shape; the skill is unchanged.
-- **0.36.0 A linked ticket's PRs and their deploy** (API-4766-trading: API-4766 is blocked by API-4788, another team's
+- **0.36.0 A linked ticket's PRs and their deploy** (ABC-4766-pricing: ABC-4766 is blocked by ABC-4788, another team's
   ticket whose code goes in a repo we do not watch; AC 5 waits for its PR to merge and its deploy run on main to put it
   in dev, and Jira's status says so late or never; it ran its own 15-minute poller. The maintainer chose its a) and b)).
   The Jira read now asks GitHub, once per linked ticket, for PRs in any repo naming its key: one GraphQL search (state,
   branch, base, merge time in one answer). The search also finds PRs that only mention the key in their body
-  (API-4788's search found API-4766's platform #362), so only a PR whose title or branch names the key is the ticket's.
+  (ABC-4788's search found ABC-4766's platform #362), so only a PR whose title or branch names the key is the ticket's.
   For a PR merged in the last 3 days it reads that repo's push runs on the PR's base; a run whose workflow's name says
   deploy, started after the merge, gives deploying, deployed (one ended green) or deploy failed. The card shows each
   PR under its open linked ticket; `notices.ts` tells an opened, merged, closed or reopened PR and a deploy that ends
   green or red, with the run's page when red. A ticket whose PRs GitHub did not answer keeps what was known, so a
   failed read never tells a PR again. The link's words now name both keys ("ABC-100 links ABC-200 as …"). Jira's half
   of `reader/real.ts` moved to `reader/jirahttp.ts`, to keep both under 300 lines. Not yet seen live on a real merge.
-- **0.37.0 A check WORK.md declares** (API-4766-trading's c), confirmed by the maintainer: "the last step of a story
+- **0.37.0 A check WORK.md declares** (ABC-4766-pricing's c), confirmed by the maintainer: "the last step of a story
   often happens outside Jira and GitHub. A DevOps hand edit, a schema registry delete, a topic purge. Today every
-  session writes its own poller for that, and the poller dies with the session"; API-4766's AC 5 waits on three dev
-  Apicurio artifacts answering 404). A line `Check: <what> waits on <code> from <urls>`, anywhere in WORK.md, a bullet
-  or not; the URLs go on in the lines right under it that hold nothing but URLs, since three long URLs never fit one
-  wrapped line. `checks.ts` reads them every 15 minutes (the peer's own pace) with curl, not `$.http.fetch`, for its
+  session writes its own poller for that, and the poller dies with the session"; ABC-4766's AC 5 waits on three dev
+  schema registry artifacts answering 404). A line `Check: <what> waits on <code> from <urls>`, anywhere in WORK.md,
+  a bullet or not; the URLs go on in the lines right under it that hold nothing but URLs, since three long URLs
+  never fit one wrapped line. `checks.ts` reads them every 15 minutes (the peer's own pace) with curl, not `$.http.fetch`, for its
   20-second limit: the registry is internal and off the VPN never answers. Each URL's code is kept in $.store under
   checks:<session id>, unlike the merge and linked-ticket notices, which only learn on a reload: a check runs every 15
   minutes and the mod reloads at every save here, so a change between the last read and a reload would be lost. A code
@@ -447,3 +447,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   the dev board builds in general). And "Starting KEY" held only while the board's data was not ok: start.ts's tick
   took the last story's board, still read, as the started one, and the pane showed it. Now both wait for the started
   key's own story. Tests hold the fake answers (`world.hold`) and fail without the fix.
+- **0.37.3 No real names, no machine paths** (pr-watch-dev, 2026-10-13: the board moves into the pr-watch repo as an
+  optional plugin, with its history; the maintainer: "add ticket-workflow and ticket-board, sanitized, as optional
+  skills plugins to enable/install in PR Watch", "Into pr-watch"). Current files only; the history stays as it was.
+  Real ticket keys, repos, services, a product and the author's name became made-up ones everywhere, this file too
+  (ABC-, BIL-, PRC-, OPS-, XY- keys; acme-* repos; billing and pricing for the two services; "schema registry"). The
+  mockups went: a real story's data in HTML and PNG (in the history). Paths: Claude Code's own folder is
+  CLAUDE_CONFIG_DIR, else $HOME/.claude, for the jira-ticket skill's config.sh and the sessions folder, as the dev
+  board does; the tickets folder with no pr-watch config is $HOME/tickets. plugin.json has no author;
+  marketplace.json's owner is PR Watch.

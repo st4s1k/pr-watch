@@ -15,20 +15,21 @@ board the same way; 0.31.1, one dim line says how many closed terminals the card
 
 Done 2026-10-12: 0.32.0, `/ticketboard KEY` outside a service repo (the maintainer hit "Unknown command" in
 acme-architecture) shows the story from its own repo, and only shows it. 0.32.1, it names the session after its
-own repo (`API-4766-architecture`). Both checked in tmux there. 0.33.0, a ticket with no subtasks is its own one
-subtask (API-4766 showed planning 1 of 6 with PR #198 open); read on the real API-4766. 0.34.0, a subtask closed
-in Jira with no PR of its own open is done (API-4655-billing's report: a bug fixed under other tickets' PRs showed
-0/6); read on the real API-4655.
+own repo (`ABC-4766-architecture`). Both checked in tmux there. 0.33.0, a ticket with no subtasks is its own one
+subtask (ABC-4766 showed planning 1 of 6 with PR #198 open); read on the real ABC-4766. 0.34.0, a subtask closed
+in Jira with no PR of its own open is done (ABC-4655-billing's report: a bug fixed under other tickets' PRs showed
+0/6); read on the real ABC-4655.
 
 Done 2026-10-13: 0.35.0, a linked ticket's new status (a blocker moved, say) is told to the session as the plugin's
 message; the story and its subtasks are not. Not yet seen live. 0.36.0, a linked ticket's PRs in any repo and their
-deploy run on main, on the card and told the same way (API-4766-trading's a and b). Not yet seen live. 0.37.0, a
+deploy run on main, on the card and told the same way (ABC-4766-pricing's a and b). Not yet seen live. 0.37.0, a
 check WORK.md declares (`Check: AC 5 waits on 404 from <urls>`), read every 2 minutes since 0.37.1 (the four ticket sessions told), its changes told (their c).
 The skill's table and rule changed with it. Told the four ticket sessions about 0.36.0 and 0.37.0;
-API-4766-trading got the check syntax for AC 5 and drops its poller. Told the open ticket sessions (API-4766-trading,
-API-4766-platform, API-023-trading, API-013-billing); no reply asked. Nothing in progress: pick from Open.
+ABC-4766-pricing got the check syntax for AC 5 and drops its poller. Told the open ticket sessions (ABC-4766-pricing,
+ABC-4766-platform, PRC-023-pricing, BIL-013-billing); no reply asked. Nothing in progress: pick from Open.
 0.37.2, pr-watch-dev's read-under-way fault: a read asked for while one runs gets one more after it (the Jira card
 after a pick, a planning step); "Starting" no longer ends on the last story's board. No reply asked.
+0.37.3, no real names or machine paths in the current files, for the move into pr-watch (pr-watch-dev's ask).
 
 ## Open
 

@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""inbox-apply.py <WORK.md> <inbox folder>: puts the inbox in WORK.md, for the runner's apply (runner/ts/inbox.ts).
+"""inbox-apply.py <WORK.md> <inbox folder> [queue]: puts the inbox in WORK.md, for the runner's apply (runner/ts/inbox.ts);
+with queue, every item in the Queue (the tools' work.md, which has no Bugs list).
 First the removals (remove-<name>.txt: its first line, the title start of an item to drop), then the items
 (<NN>-<name>.item, each at its place NN), as runner/queuefile.py reads them. A file applied stays in the inbox: the
 runner moves it to <inbox>/done/ once its change is on main (2026-10-07: a build cut by the usage limit took five
@@ -19,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import queuefile  # noqa: E402
 
 MOMENT = 600                                          # seconds: files written this close came from the same moment
+LANE = "queue" if sys.argv[3:4] == ["queue"] else None   # every item in the Queue: the tools' work.md
 
 
 def drop(text, f):
@@ -33,7 +35,7 @@ def put(text, f):
     pos, item = os.path.basename(f).split("-", 1)[0], open(f).read()
     if not pos.isdigit():
         raise queuefile.NotApplied("its name does not start with its place (<NN>-<name>.item)")
-    return queuefile.insert(text, int(pos), item)[0], queuefile.title(queuefile.block_of(item.strip()))
+    return queuefile.insert(text, int(pos), item, LANE)[0], queuefile.title(queuefile.block_of(item.strip()))
 
 
 def apply(text, files, held):

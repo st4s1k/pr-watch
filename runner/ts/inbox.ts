@@ -36,8 +36,9 @@ export type SaveWorld = {
 const REFUSED = /^not (queued|dropped): /           // a file inbox-apply.py did not apply, and why
 
 // On top of <commit>, one commit the next item builds on: the inbox's items and removals, then the list in its order.
-// That commit and the inbox files it took, or <commit> and none when nothing changed
-export function applyInbox(w: InboxWorld, commit: string): Taken {
+// That commit and the inbox files it took, or <commit> and none when nothing changed. <file>: the queue's file, the
+// commit's first word (the tools runner's: work.md)
+export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Taken {
   const none = { commit, files: [] }
   if (!w.queueTree(commit)) return none
   const applied = w.applyInbox()
@@ -52,7 +53,7 @@ export function applyInbox(w: InboxWorld, commit: string): Taken {
   const parts = [...(took.length ? [`queued ${took.map(([what]) => what).join('; ')}`] : []),
     ...(moved ? [`groomed: ${moved} moved by the queue rule`] : []),
     ...(numbered ? [`numbered: ${numbered} written as a bullet`] : [])]
-  const made = parts.length ? w.commitQueue(`WORK.md: ${parts.join('; ')}`) : ''
+  const made = parts.length ? w.commitQueue(`${file}: ${parts.join('; ')}`) : ''
   return made ? { commit: made, files: took.map(([, file]) => file).filter((f): f is string => !!f) } : none
 }
 

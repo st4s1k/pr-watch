@@ -35,7 +35,7 @@ const world = (files: Record<string, string>) => fakeIo({ files, runs: (argv) =>
   const shown = argv.join(' ')
   if (shown.endsWith('aaa1111~1:WORK.md')) return '## Queue\n\n1. **An old feature.** *(M · feature)*\n'
   if (shown.endsWith('bbb2222~1:WORK.md')) return '## Bugs\n\n1. **A bug fix** *(S · bug)*\n'
-  if (shown === `git -C ${TOOLS} show ccc3333~1:work.md`) return '1. **A tools item.** *(S · feature)*\n'
+  if (shown === `git -C ${TOOLS} show ccc3333~1:./work.md`) return '1. **A tools item.** *(S · feature)*\n'
   return ''
 } })
 

@@ -1,27 +1,28 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
-// "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (work.md) built by itself,
-// one item at a time, beside the feature and bug runners. Each pass: STOP-tools, the usage gate, work.md put in order
-// (runner/groom.py), then its first item: a fresh worktree of the tools' main on branch tools/<slug>, one build session
-// there (runner/prompt-tools.md, the lane's settings), then toolsland.ts's check, merge or park. An empty queue waits,
-// never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a ToolsWorld, the real one in
-// toolsworld.mjs.
+// "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (dev/work.md, as main has
+// it on GitHub) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes
+// main when it can (toolsland.ts's settleLive), STOP-tools, the usage gate, the tools' inbox (inbox/tools/: items and
+// removals, a groom's drop, a doctor's item) put in work.md and work.md put in order (runner/groom.py), pushed to main
+// alone; then its first item: a fresh worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
+// one build session there (runner/prompt-tools.md, the lane's settings), then toolsland.ts's check, landing or park.
+// An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
+// ToolsWorld, the real one in toolsworld.mjs.
+import { applyInbox, type InboxWorld } from './inbox.ts'
 import { short } from './names.ts'
 import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
-import { land, parkItem, settleLive, type LandWorld } from './toolsland.ts'
+import { land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
 
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
-export type ToolsWorld = LandWorld & PassWorld & {
-  workBusy(): boolean                               // work.md edited in the live folder, or a merge under way there
-  sortWork(): string[]                              // runner/groom.py sort on work.md's Queue: each move
-  restoreWork(): void                               // work.md back as committed
-  firstItem(): { title: string; text: string }      // the first item of work.md's Queue on the tools' main: its title
-                                                    // and its whole text (tools-work.py first, text); both '' when none
+export type ToolsWorld = LandWorld & PassWorld & InboxWorld & {
+  firstItem(): { title: string; text: string }      // the first item of work.md's Queue on main (fetched first): its
+                                                    // title and its whole text (tools-work.py first, text); both ''
+                                                    // when none
   unreadLine(): string                              // the first line of that Queue it cannot read as an item, ''
                                                     // when none
   branchExists(branch: string): boolean
-  freshTree(branch: string): boolean                // a new worktree of the tools' main on <branch>, the board's types
+  freshTree(branch: string): boolean                // a new worktree of the repo at main on <branch>, the board's types
                                                     // copied in (Claude Code writes them where it loads the board)
   prompt(): string                                  // runner/prompt-tools.md
 }
@@ -43,16 +44,20 @@ export function freeBranch(w: Pick<ToolsWorld, 'branchExists'>, title: string) {
 
 // The build session's task: runner/prompt-tools.md, then the runner's note
 export const buildPrompt = (prompt: string, wt: string, branch: string, head: string, item: string) =>
-  `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: your folder is ${wt}, on branch ${branch}, made from the tools' main ` +
+  `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: your folder is ${wt}, on branch ${branch}, made from main ` +
   `at ${short(head)}. Your item: ${item}`
 
-// work.md kept in the queue rule's order, committed in the tools' git; never over an edit in progress or a merge
+// The tools' inbox put in work.md and work.md kept in the queue rule's order, in a worktree at main, as the feature
+// runner does its WORK.md (inbox.ts); the change pushed to main alone, its inbox files moved to done once it is there.
+// A push that main overtook: tried again at the next pass
 export function groomTools(w: ToolsWorld) {
-  if (w.workBusy()) return
-  const moved = w.sortWork()
-  if (!moved.length) return
-  for (const m of moved) w.say(`  groomed the tools' queue: ${m}`)
-  if (!w.commitWork('work.md: groomed by the runner (the queue rule)')) w.restoreWork()
+  w.fetch()
+  const base = w.mainSha()
+  const taken = applyInbox(w, base, 'work.md')
+  if (taken.commit === base) return w.dropTree('')
+  if (pushTools(w)) w.takeInbox(taken.files)
+  else w.say("  the tools' queue change waits: main moved under it; again at the next pass")
+  w.dropTree('')
 }
 
 // A line of work.md's Queue the runner cannot read as an item, said once while it stays (never "empty" while one is

@@ -20,9 +20,10 @@ export function doneToday(log: string, now: Date): ToolsDone[] {
   })
 }
 
-// Today's, read from the tools' main in their live folder; `waits`: the item in flight that waits to go live (its
-// title, or how it starts), none when none waits
+// Today's, read from main as GitHub has it (origin/main) and as the clone has it, each once; `waits`: the item in
+// flight that waits to go live (its title, or how it starts), none when none waits
 export async function toolsDone(io: Io, waits = ''): Promise<ToolsDone[]> {
-  const log = await out(io, 'git', '-C', io.tools, 'log', 'main', '--since=' + isoSeconds(midnight(io.now)), '--format=%cI%x09%s')
+  const log = await out(io, 'git', '-C', io.tools, 'log', '--branches=main', '--remotes=origin/main',
+    '--since=' + isoSeconds(midnight(io.now)), '--format=%cI%x09%s')
   return doneToday(log, io.now).filter((x) => !waits || !x.title.startsWith(waits))
 }

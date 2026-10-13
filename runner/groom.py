@@ -17,9 +17,9 @@ item goes after the ones of its own size and kind.
                                             bullet): <title>"
   groom.py begin                            the daily groom session starts: state/groom.json afresh
   groom.py drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs
-                                            and waiting (PR Watch's WORK.md) through the runners' inboxes, a
-                                            remove-groom-*.txt the runner applies at its next look (a name taken
-                                            gets a number); tools straight from work.md (the runner commits it)
+                                            and waiting (PR Watch's WORK.md) and tools (dev/work.md) through the
+                                            runners' inboxes, a remove-groom-*.txt the runner applies at its next
+                                            look (a name taken gets a number; the tools': inbox/tools/)
   groom.py ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
   groom.py summary                          what that session did, in one line for queue.log
 
@@ -46,7 +46,7 @@ FAILED_TEST = re.compile(r"\*\*\S+ fails on v\d")      # a tests job bug item (r
 PIN = re.compile(r"Pinned:\s*(\w*)")
 AFTER = re.compile(r'Pinned:\s*(?:right\s+)?after\s+["“]([^"”]+)["”]', re.I)
 INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(paths.ROOT, "inbox"),
-         "bugs": os.path.join(paths.ROOT, "inbox", "bugs")}
+         "bugs": os.path.join(paths.ROOT, "inbox", "bugs"), "tools": os.path.join(paths.ROOT, "inbox", "tools")}
 
 
 def rank(text):
@@ -162,9 +162,11 @@ def save(record):
 
 
 def text_of(lane):
-    """Where <lane> is: the tools' work.md, else PR Watch's WORK.md on origin/main."""
+    """Where <lane> is, on origin/main: the tools' work.md (the file here when git has none), else PR Watch's WORK.md."""
     if lane == "tools":
-        return open(WORK_MD).read()
+        shown = subprocess.run(["git", "-C", os.path.dirname(WORK_MD), "show", "origin/main:./work.md"], capture_output=True,
+                               text=True)
+        return shown.stdout if shown.returncode == 0 else open(WORK_MD).read()
     return subprocess.run(["git", "-C", REPO, "show", "origin/main:WORK.md"], capture_output=True, text=True).stdout
 
 
@@ -177,28 +179,11 @@ def find(lane, start):
     return next((t for t in titles if t and t.startswith(start.rstrip("."))), None)
 
 
-def edited(path):
-    """True while <path> has changes its git does not have (someone edits it): the groom leaves it alone."""
-    folder, name = os.path.split(path)
-    return subprocess.run(["git", "-C", folder, "diff", "--quiet", "HEAD", "--", name], capture_output=True).returncode != 0
-
-
 def drop(lane, start, why):
     title = find(lane, start)
     if not title:
         sys.exit(f"groom.py drop: no item of {lane} starts with {start!r}")
-    if lane == "tools" and edited(WORK_MD):             # someone edits work.md now: asked instead
-        note("asks", lane, title, why + " (work.md was being edited: not dropped)")
-        print(f"asked, not dropped (work.md is being edited): {title}")
-        return
-    if lane == "tools":                                 # the tools' queue: straight from work.md
-        text = open(WORK_MD).read()
-        head, intro, items, tail = queuefile.read(text, "queue")
-        found = next(b for b in items if queuefile.readable(b) == title)
-        intro, items = queuefile.without(intro, items, found)
-        open(WORK_MD, "w").write(queuefile.write(head, intro, items, tail, "queue"))
-    else:                                               # PR Watch's: the runner applies it at its next look
-        removal(INBOX[lane], title)
+    removal(INBOX[lane], title)                         # each runner applies it at its next look, the tools' too
     note("dropped", lane, title, why)
     print(f"dropped from {lane}: {title}")
 

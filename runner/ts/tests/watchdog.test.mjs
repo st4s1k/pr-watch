@@ -279,8 +279,8 @@ test("the doctor's task names the trouble, the log's end, the runner's code, whe
   assert.ok(task.startsWith('Trouble in pr-watch\'s development flow: the runner stopped; its last word: "stopping: x". ' +
     "The log (/t/state/queue.log), its last 40 lines:\na\nb\n\nYou are a fresh pr-watch session"))
   assert.ok(task.includes('Read /t/README.md, /t/run-queue.sh (its commands run in node: /t/runner/ts/)'))
-  assert.ok(task.includes('/t/runner/queue-add.py --force doctor-<name>') && task.includes("/t/work.md's"))
-  assert.ok(task.includes('numbered like the others ("N. **<title>** *(S · bug)* what went wrong"'))
+  assert.ok(task.includes('/t/runner/queue-add.py --force doctor-<name>') && task.includes('/t/inbox/tools/99-doctor-<name>.item'))
+  assert.ok(task.includes('its bold title first, then *(S · bug)*, then what went wrong; the tools runner puts it in work.md'))
   assert.ok(task.endsWith('or FAILED doctor · <why, for the maintainer>.'))
 })
 

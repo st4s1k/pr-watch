@@ -3,8 +3,8 @@
 // flight (state/tools-flight.json, which whoever builds writes at each stage with runner/tools-flight.py: its item,
 // size, kind, stage, since when, a note, the branch and who builds it) and the tools runner (tmux
 // pr-watch-tools-runner). Items parked wait under work.md's "## Waiting for the maintainer". The four stages: Build,
-// Check (tests and the type check), Merge (into the live folder), Live (the runners after their restart; the board
-// reloads by itself), as ../stages.ts lists them. Build and Check run; Merge and Live are held while they wait.
+// Check (tests and the type check), Merge (onto main, pushed), Live (the clone took it, the runners after their
+// restart; the board reloads by itself), as ../stages.ts lists them. Build and Check run; Merge and Live are held while they wait.
 import type { QueueItem, Stage, Stopped, Tools, ToolsFlight, ToolsRunner } from '../model.ts'
 import { hm, iso } from './clock.ts'
 import { asRecord, exists, out, readJson, str, type Io } from './io.ts'
@@ -29,10 +29,10 @@ async function readFlight(io: Io, f: Files): Promise<Record_ | null> {
 }
 
 // work.md in the live folder, or as a build's branch has it (that branch is cut when the build starts: items queued
-// since are only in the live file)
+// since are only in the live file); ./ is the tools root's own path in the repo (dev/)
 async function workText(io: Io, f: Files, branch = '') {
   if (branch) {
-    const text = await out(io, 'git', '-C', io.tools, 'show', branch + ':work.md')
+    const text = await out(io, 'git', '-C', io.tools, 'show', branch + ':./work.md')
     if (text) return text
   }
   return (await io.read(f.workMd)) ?? ''

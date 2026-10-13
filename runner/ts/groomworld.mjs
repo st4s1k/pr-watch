@@ -1,19 +1,15 @@
 // The groom session's world (runner/ts/groom.ts), read and written for real: state/.groomed (when the last one
-// began), runner/groom.py (state/groom.json), a Claude session in ../pr-watch, and the tools' work.md committed in the
-// tools' git. Its folders: world.mjs's folders().
-import { spawnSync } from 'node:child_process'
+// began), runner/groom.py (state/groom.json) and a Claude session in the clone; its drops reach each queue through its
+// runner's inbox. Its folders: world.mjs's folders().
 import { statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sessionIn } from './sessionworld.mjs'
-import { intoLog, python, sayer } from './world.mjs'
-
-const COMMIT = 'work.md: the daily groom dropped what shipped or was there twice'
+import { python, sayer } from './world.mjs'
 
 // The GroomWorld of runner/ts/groom.ts
 export function groomWorld(f) {
   const groomed = join(f.s, '.groomed')
   const groom = join(f.t, 'runner', 'groom.py')
-  const git = (args, stdio) => spawnSync('git', ['-C', f.t, ...args], { stdio })
   return {
     t: f.t,
     repo: f.repo,
@@ -31,10 +27,6 @@ export function groomWorld(f) {
     },
     summary: () => python(groom, 'summary').out,
     session: sessionIn(f, f.repo),
-    commitWork: () => {                             // a git that fails says why in queue.log, as from bash
-      if (git(['diff', '--quiet', 'HEAD', '--', 'work.md'], 'ignore').status === 0) return
-      intoLog(f.log, (fd) => git(['commit', '-q', '-m', COMMIT, '--', 'work.md'], ['ignore', 'inherit', fd]))
-    },
     say: sayer(f),
   }
 }

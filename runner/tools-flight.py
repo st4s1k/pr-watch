@@ -4,8 +4,8 @@ what a tools build is doing now, for the dev board's Dev tools fold (its In flig
 (work.md: the tools runner, runner/tools-runner.sh, or someone by hand) runs it as each stage begins:
 
   build   the item is being built            check   its tests, the type check, the plugin check
-  merge   it waits to be merged into the live folder (--note says on what: "waits for the layout switch")
-  live    merged; it waits for the runners' restart (--note says what waits)
+  merge   it goes onto main and is pushed (--note says on what it waits: "waits for the layout switch")
+  live    on main; it waits for the clone to take it, or for the runners' restart (--note says what waits)
   done    it is live (the board reloads by itself when its files change)
   clear   nothing is in flight any more (the item was parked): the record goes
 
@@ -18,6 +18,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -33,9 +34,12 @@ def arg(name, default=""):
 
 
 def find(start, work=os.path.join(paths.ROOT, "work.md")):
-    """(title, size, kind) of the work.md item whose title starts so; (start, "", "") when none does."""
+    """(title, size, kind) of the work.md item whose title starts so (work.md on origin/main, else the file here);
+    (start, "", "") when none does."""
+    shown = subprocess.run(["git", "-C", os.path.dirname(work), "show", "origin/main:./work.md"], capture_output=True,
+                           text=True)
     try:
-        text = open(work).read()
+        text = shown.stdout if shown.returncode == 0 else open(work).read()
     except OSError:
         text = ""
     found = [m for m in ITEM.findall(text) if m[0].startswith(start.rstrip("."))]

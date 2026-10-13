@@ -1,6 +1,6 @@
 // The daily groom session (runner/ts/groom.ts) on a made-up world: the feature runner only, once a day, marked as
-// begun before its session, its record afresh, its two queue.log lines, the tools' work.md committed after it, even
-// when the session did not finish; its task names the runner's folders. The bash side:
+// begun before its session, its record afresh, its two queue.log lines, even when the session did not finish (its drops
+// reach every queue, the tools' too, through the runners' inboxes); its task names the runner's folders. The bash side:
 // devboard/tests/test_groomday.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -21,24 +21,23 @@ function world({ lane = '', ago = null, result = 'READY groom' } = {}) {
       w.task = task
       return { result, answer: '/t/sessions/x-groom.txt', limited: false, offline: false }
     },
-    commitWork: () => w.steps.push('commit'),
     say: (line) => w.steps.push(`say ${line}`),
   }
   return w
 }
 
-test('never groomed: marked first, its record afresh, one groom session, what it did said, work.md committed', async () => {
+test('never groomed: marked first, its record afresh, one groom session, what it did said', async () => {
   const w = world()
   assert.equal(await groomDay(w), true)
   assert.deepEqual(w.steps, ['groomed', 'begin', 'say groom: the daily look for what shipped or is there twice',
-    'session groom', 'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked', 'commit'])
+    'session groom', 'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
   assert.equal(w.task, groomPrompt('/t', '/r'))
 })
 
-test('a groom session that did not finish: what it did is still said, and what it dropped committed', async () => {
+test('a groom session that did not finish: what it did is still said', async () => {
   const w = world({ result: 'FAILED groom · no network' })
   await groomDay(w)
-  assert.deepEqual(w.steps.slice(-2), ['say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked', 'commit'])
+  assert.deepEqual(w.steps.slice(-1), ['say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
 })
 
 test('once a day: a groom 23 h ago does not run again, one 25 h ago does, and one a day ago does', async () => {
@@ -62,7 +61,7 @@ test('the bug runner and the tools runner never groom', async () => {
 test("the groom's task names the lists, the runner's folders and the one last line", () => {
   const task = groomPrompt('/t', '/r')
   assert.match(task, /git -C \/r show origin\/main:WORK\.md\), the inbox's pending items \(\/t\/inbox\/\*\.item, /)
-  assert.match(task, /the dev tools' own queue \(\/t\/work\.md, its "## Queue \(in order\)"\)/)
+  assert.match(task, /the dev tools' own queue \(git -C \/t show origin\/main:\.\/work\.md, its "## Queue \(in order\)"; \/t\/inbox\/tools\/\*\.item\)/)
   assert.match(task, /Drop only what you prove: \/t\/runner\/groom\.py drop <queue\|bugs\|waiting\|tools> /)
   assert.match(task, /End with exactly one last line: READY groom, or FAILED groom · <why>\.$/)
 })

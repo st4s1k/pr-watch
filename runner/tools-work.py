@@ -123,7 +123,7 @@ def park(text, title, why, branch):
     if block is None:
         return text, False
     when = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    kept = (f"Its branch: {branch} (git log -p main..{branch})." if branch != "none"
+    kept = (f"Its branch: {branch} (git log -p origin/main..{branch})." if branch != "none"
             else "Nothing was committed.")
     words = (f"- **{queuefile.title(block)}**{tag(block)} Parked by the tools runner on {when}: {why.rstrip('.')}. {kept} "
              f"Back into the Queue by hand once settled. The item: {own_text(block)}")

@@ -290,7 +290,7 @@ class Daily(unittest.TestCase):
         self.d = tempfile.mkdtemp()
         self.saved = (G.WORK_MD, G.RECORD, G.INBOX, G.text_of)
         G.RECORD = os.path.join(self.d, "groom.json")
-        G.INBOX = {k: os.path.join(self.d, "inbox", *(["bugs"] if k == "bugs" else [])) for k in ("queue", "bugs", "waiting")}
+        G.INBOX = {k: os.path.join(self.d, "inbox", *([k] if k in ("bugs", "tools") else [])) for k in ("queue", "bugs", "waiting", "tools")}
         tools = os.path.join(self.d, "tools")
         repo(tools, {"work.md": "# Tools queue\n\n## Queue (in order)\n\n1. **Shipped one.** *(S · polish)* x\n"
                                 "2. **Kept one.** *(M · feature)* x\n"})
@@ -301,17 +301,11 @@ class Daily(unittest.TestCase):
         G.WORK_MD, G.RECORD, G.INBOX, G.text_of = self.saved
         shutil.rmtree(self.d)
 
-    def test_a_tools_item_proved_shipped_leaves_work_md_and_the_record_says_why(self):
+    def test_a_tools_item_proved_shipped_leaves_through_the_tools_inbox_and_the_record_says_why(self):
         G.main(["drop", "tools", "Shipped", "in abc1234"])
-        self.assertEqual(open(G.WORK_MD).read(), "# Tools queue\n\n## Queue (in order)\n\n1. **Kept one.** *(M · feature)* x\n")
+        self.assertEqual(open(os.path.join(G.INBOX["tools"], "remove-groom-shipped-one.txt")).read(), "Shipped one\n")
+        self.assertIn("Shipped one", open(G.WORK_MD).read())                                  # the tools runner drops it
         self.assertEqual(json.load(open(G.RECORD))["dropped"], [{"list": "tools", "title": "Shipped one", "why": "in abc1234"}])
-
-    def test_while_work_md_is_being_edited_a_drop_is_asked_instead(self):
-        with open(G.WORK_MD, "a") as f:
-            f.write("3. **Being written.** *(S · bug)* x\n")
-        G.main(["drop", "tools", "Shipped", "in abc1234"])
-        self.assertIn("Shipped one", open(G.WORK_MD).read())
-        self.assertEqual([a["title"] for a in json.load(open(G.RECORD))["asks"]], ["Shipped one"])
 
     def test_the_next_groom_clears_the_last_ones_questions(self):
         G.main(["ask", "tools", "Kept", "maybe in abc1234"])

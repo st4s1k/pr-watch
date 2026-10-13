@@ -43,7 +43,8 @@ test('nothing done today: none', () => {
 test("read from the tools' main in their live folder, since the day began", async () => {
   const io = fakeIo({ now: NOW, runs: (argv) => (isLog(argv) ? LOG : undefined) })
   expect((await toolsDone(io)).map((x) => x.sha)).toEqual(['fabd493', '5f87349', 'abc1234', 'fe251d2'])
-  expect(io.ran.find(isLog)).toEqual(['git', '-C', TOOLS, 'log', 'main', '--since=2026-10-12T00:00:00', '--format=%cI%x09%s'])
+  expect(io.ran.find(isLog)).toEqual(['git', '-C', TOOLS, 'log', '--branches=main', '--remotes=origin/main',
+    '--since=2026-10-12T00:00:00', '--format=%cI%x09%s'])
   expect((await tools(io, filesOf(io), [], [])).done?.map((x) => x.time)).toEqual(['15:30', '14:48', '14:10', '13:57'])
   const none = fakeIo({ now: NOW })                                          // git said nothing, or failed
   expect((await tools(none, filesOf(none), [], [])).done).toEqual([])

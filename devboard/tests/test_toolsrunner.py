@@ -1,13 +1,15 @@
 """The tools runner (runner/tools-runner.sh loop, run by node: runner/ts/toolsloop.ts and toolsland.ts, the
-real world in toolsworld.mjs; runner/tools-work.py): work.md's first item built by one session in a fresh worktree of
-the tools' main, the runner's own check, one fix session, the fast-forward merge, the item under Done with its commit,
-a park under "Waiting for the maintainer" with its branch kept, a rebase on a main that moved, the restart after runner
-files, a merge that waits for the live folder's own edits, work.md groomed (an item written as a bullet numbered), a
-Queue line it cannot read said (never "empty"), no node said. Each test runs the loop
-for one item: the fake claude presses STOP-tools as it runs. The parts on made-up worlds: runner/ts/tests/toolsloop and
-toolsland.test.mjs. Everything in a temp HOME: a made-up tools repo (its check.sh a fake that fails while a file
-BROKEN is there, each run counted, main moved while it runs when a test says so), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
-folder, its state/ or sessions/.
+real world in toolsworld.mjs; runner/tools-work.py): the tools are a pr-watch clone's dev/; work.md's first item (on
+main as its origin has it) built by one session in a fresh worktree of the clone (../pr-watch-work/tools, the session
+in its dev/), the runner's own check, one fix session, the item under Done with its commit, both pushed to main, the
+clone taking main (or waiting, its own edits in the way), a park under "Waiting for the maintainer" (pushed) with its
+branch kept, a rebase on a main that moved, the restart after runner files, the tools' inbox put in work.md and
+work.md groomed (an item written as a bullet numbered), pushed alone, a Queue line it cannot read said (never
+"empty"), no node said. Each test runs the loop for one item: the fake claude presses STOP-tools as it runs. The parts
+on made-up worlds: runner/ts/tests/toolsloop and toolsland.test.mjs. Everything in a temp HOME: a made-up pr-watch
+clone and its bare origin (the tools' check.sh a fake that fails while a file BROKEN is there, each run counted, main
+moved on the origin while it runs when a test says so), a fake claude first on PATH that follows a plan, a fake tmux
+that starts nothing. Never the live folder, its state/ or sessions/.
 
     /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
@@ -43,10 +45,11 @@ Intro.
 CHECK = """#!/bin/bash
 cd "$(dirname "$0")/.."
 echo checked >> "$HOME/checks"
-if [ -n "${MOVE_MAIN:-}" ] && [ ! -f "$HOME/moved" ]; then   # main gains $MOVE_MAIN while the first check runs: a
-  touch "$HOME/moved"; set -- $MOVE_MAIN                    # file changed, or "<from> <to>": a file moved
-  if [ $# = 2 ]; then mkdir -p "$TOOLS/$(dirname "$2")"; git -C "$TOOLS" mv "$1" "$2"; else echo "changed on main" >> "$TOOLS/$1"; git -C "$TOOLS" add -- "$1"; fi
-  git -C "$TOOLS" commit -q -m "Main moved"
+if [ -n "${MOVE_MAIN:-}" ] && [ ! -f "$HOME/moved" ]; then   # main gains $MOVE_MAIN on the origin while the first
+  touch "$HOME/moved"; set -- $MOVE_MAIN                    # check runs: a tools file changed, or "<from> <to>" moved
+  other="$HOME/other"; git clone -q "$ORIGIN" "$other"; o="$other/dev"
+  if [ $# = 2 ]; then mkdir -p "$o/$(dirname "$2")"; git -C "$o" mv "$1" "$2"; else echo "changed on main" >> "$o/$1"; git -C "$o" add -- "$1"; fi
+  git -C "$o" commit -q -m "Main moved"; git -C "$o" push -q origin HEAD:main
 fi
 [ -f BROKEN ] && { echo "FAIL  tests"; echo "FAILED: tests"; exit 1; }
 echo "ALL BOARD CHECKS PASSED (fake)"
@@ -89,7 +92,10 @@ elif kind == "park":
     result = "PARKED " + arg
 elif kind == "moves":
     mine, theirs = arg.split()
-    commit({theirs: "main\n"}, cwd=os.environ["TOOLS"], subject="Main moved", body="")
+    other = os.path.join(os.environ["HOME"], "other-" + str(os.getpid()))
+    subprocess.run(["git", "clone", "-q", os.environ["ORIGIN"], other], check=True)
+    commit({theirs: "main\n"}, cwd=os.path.join(other, "dev"), subject="Main moved", body="")
+    git("push", "-q", "origin", "HEAD:main", cwd=other)
     result = "READY " + commit({mine: "built\n"}) + " The item"
 print(json.dumps({"type": "system", "subtype": "init", "session_id": "s1", "model": "claude-opus-5-5"}))
 if result:
@@ -239,7 +245,47 @@ class Home(unittest.TestCase):
         return bare
 
 
-class Loop(Home):
+class ToolsHome(Home):
+    """A temp HOME with a pr-watch clone at ~/Workspace/pr-watch whose dev/ holds the tools (Home's), its bare origin,
+    its work folders in ~/Workspace/pr-watch-work, and the fakes on PATH."""
+
+    def setUp(self):
+        super().setUp()
+        made = self.t
+        self.repo = os.path.join(self.home, "Workspace", "pr-watch")
+        self.origin = os.path.join(self.home, "origin.git")
+        self.t = os.path.join(self.repo, "dev")
+        self.wt = os.path.join(self.home, "Workspace", "pr-watch-work", "tools")
+        shutil.copytree(made, self.t, ignore=shutil.ignore_patterns(".git"))
+        write(os.path.join(self.t, ".gitignore"), "state/\nsessions/\ninbox/\n")
+        write(os.path.join(self.repo, "WORK.md"), "# pr-watch\n")                     # pr-watch's own file
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "start")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.origin], check=True)
+        git(self.repo, "remote", "add", "origin", self.origin)
+        git(self.repo, "push", "-q", "-u", "origin", "main")
+        self.env.update(TOOLS=self.t, ORIGIN=self.origin)
+
+    def pushed(self, files, message):
+        """<files> (paths from the tools root: text) committed in the clone and pushed: main moves on the origin."""
+        for path, text in files.items():
+            write(os.path.join(self.t, path), text)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", message)
+        git(self.repo, "push", "-q", "origin", "main")
+
+    def main_work(self):
+        return git(self.origin, "show", "main:dev/work.md")
+
+    def main_log(self, n, ref="main"):
+        return git(self.origin, "log", "--format=%s", f"-{n}", ref).splitlines()
+
+    def short(self, ref):
+        return git(self.origin, "rev-parse", "--short", ref)
+
+
+class Loop(ToolsHome):
     """One pass of tools-runner.sh loop: the fake claude presses STOP-tools, so the loop ends after its item."""
 
     def setUp(self):
@@ -258,20 +304,20 @@ class Loop(Home):
 
 
 class Built(Loop):
-    def test_an_item_is_built_in_its_worktree_checked_merged_and_put_under_done(self):
+    def test_an_item_is_built_in_its_worktree_checked_put_under_done_pushed_and_taken_by_the_clone(self):
         self.plan("build devboard/x.ts")
         self.loop()
-        built = git(self.t, "rev-parse", "--short", "main~1")
-        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines(),
-                         [f"work.md: First item. done ({built})", "The item", "start"])        # a fast-forward, then work.md
+        built = self.short("main~1")
+        self.assertEqual(self.main_log(3), [f"work.md: First item. done ({built})", "The item", "start"])   # on GitHub
+        self.assertEqual(git(self.repo, "rev-parse", "main"), git(self.origin, "rev-parse", "main"))   # the clone took it
         work = self.main_work()
         self.assertNotIn("**First item.**", work.split("## Done")[0])
         self.assertIn("1. **Second item.**", work)
         self.assertTrue(work.endswith(f"- **First item.** *(S · feature)* {built}: What it did, in *plain* words."))   # its trailer left out
         self.assertFalse(os.path.exists(self.wt))                                           # the worktree and branch gone
-        self.assertEqual(git(self.t, "branch", "--list", "tools/*"), "")
+        self.assertEqual(git(self.repo, "branch", "--list", "tools/*"), "")
         call = self.calls()[0]
-        self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(self.wt))           # the session ran in its worktree
+        self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(os.path.join(self.wt, "dev")))   # in its worktree's tools
         prompt = after_charter(call["argv"][1])
         self.assertTrue(prompt.startswith("You are the tools runner's build session"))       # never "a fresh pr-watch" (the
         self.assertIn("on branch tools/first-item", prompt)                                  # feature runner's build reader)
@@ -281,13 +327,15 @@ class Built(Loop):
         log = self.log()
         for line in ("[tools] started: work.md's queue, one item at a time", "[tools] start: First item.",
                      "[tools]   build session: READY", "[tools]   check passed (ALL BOARD CHECKS PASSED (fake))",
-                     f"[tools]   merged {built} into the tools' main"):
+                     f"[tools]   pushed {built} to main"):
             self.assertIn(line, log)
         hows = [n for n in os.listdir(os.path.join(self.t, "sessions")) if n.endswith(".how")]
         with open(os.path.join(self.t, "sessions", hows[0])) as h:
             self.assertEqual(h.read().splitlines()[1], "tools")                              # the lane's settings, its .how
         self.assertNotIn("pr-watch-restart", self.tmux())                                    # board files: no restart
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".tools-land.lock")))  # let go
+        self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".ship.lock")))
+        self.assertEqual(git(self.origin, "tag"), "")                                         # a tools change: no release
 
     def test_runner_files_restart_every_runner_that_runs_and_the_item_is_live_once_they_did(self):
         # STOP-tools, pressed by the fake claude, is there before the restart: the tools runner stays stopped
@@ -313,27 +361,26 @@ class Built(Loop):
         self.loop()
         calls = self.calls()
         self.assertTrue(after_charter(calls[1]["argv"][1]).startswith("You are the tools runner's fix session"))
-        self.assertEqual(os.path.realpath(calls[1]["cwd"]), os.path.realpath(self.wt))
+        self.assertEqual(os.path.realpath(calls[1]["cwd"]), os.path.realpath(os.path.join(self.wt, "dev")))
         self.assertIn("devboard/check.sh failed (tests)", calls[1]["argv"][1])
         log = self.log()
         self.assertIn("[tools]   check failed: (tests)", log)
         self.assertIn("[tools]   fix session: READY", log)
-        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["Fix the check", "The item"])
+        self.assertEqual(self.main_log(3)[1:], ["Fix the check", "The item"])
         self.assertIn("What it did, in *plain* words.", self.main_work())                      # the first commit's words
 
     def test_a_main_that_moved_meanwhile_is_built_on_by_a_rebase(self):
         self.plan("moves devboard/z.ts notes.md")
         self.loop()
         self.assertIn("[tools]   rebased on main", self.log())
-        self.assertEqual(git(self.t, "log", "--format=%s", "-4", "main").splitlines(),
-                         [f"work.md: First item. done ({git(self.t, 'rev-parse', '--short', 'main~1')})", "The item", "Main moved", "start"])
+        self.assertEqual(self.main_log(4), [f"work.md: First item. done ({self.short('main~1')})", "The item", "Main moved", "start"])
 
-    def test_main_gaining_only_work_md_after_the_check_passed_merges_with_no_new_check(self):
+    def test_main_gaining_only_work_md_after_the_check_passed_lands_with_no_new_check(self):
         self.plan("build devboard/x.ts")
         self.loop(MOVE_MAIN="work.md")
         self.assertEqual(self.checks(), 1)
-        self.assertIn("[tools]   no new check: since it passed, main gained only work.md, specs or notes", self.log())
-        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["The item", "Main moved"])
+        self.assertIn("[tools]   no new check: since it passed, main gained only words or pr-watch's own files", self.log())
+        self.assertEqual(self.main_log(3)[1:], ["The item", "Main moved"])
         self.assertIn("changed on main", self.main_work())
 
     def test_main_gaining_a_runner_file_after_the_check_passed_checks_again(self):
@@ -341,31 +388,28 @@ class Built(Loop):
         self.loop(MOVE_MAIN="runner/new.py")
         self.assertEqual(self.checks(), 2)
         self.assertNotIn("no new check", self.log())
-        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["The item", "Main moved"])
+        self.assertEqual(self.main_log(3)[1:], ["The item", "Main moved"])
 
     def test_main_moving_a_code_file_into_notes_after_the_check_passed_checks_again(self):
-        write(os.path.join(self.t, "devboard", "old.ts"), "export const old = 1\n")
-        git(self.t, "add", "-A")
-        git(self.t, "commit", "-q", "-m", "old")
+        self.pushed({"devboard/old.ts": "export const old = 1\n"}, "old")
         self.plan("build devboard/x.ts")
         self.loop(MOVE_MAIN="devboard/old.ts notes/old.ts")
         self.assertEqual(self.checks(), 2)                                                   # the code is gone from devboard/
-        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["The item", "Main moved"])
+        self.assertEqual(self.main_log(3)[1:], ["The item", "Main moved"])
 
-    def test_the_merge_waits_for_the_live_folders_own_edits_in_the_way_and_names_them(self):
+    def test_the_clone_takes_main_later_while_its_own_edits_are_in_the_way_and_names_them(self):
         self.plan("build devboard/x.ts")
         write(os.path.join(self.t, "devboard", "x.ts"), "mine, not committed\n")
-        p = subprocess.Popen(["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=self.env,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        self.addCleanup(lambda: p.poll() is None and (os.killpg(p.pid, signal.SIGKILL), p.wait()))
-        waits = "your edits to devboard/x.ts in the live folder"
-        for _ in range(600):                                                                 # said, then in flight
-            if (self.flight() or {}).get("note") == "waits: " + waits:
-                break
-            time.sleep(0.1)
-        self.assertEqual(self.flight()["note"], "waits: " + waits)
-        self.assertIn(f"[tools]   the merge waits: {waits}\n", self.log())
-        self.assertEqual(git(self.t, "log", "--format=%s", "-1", "main"), "start")           # nothing merged meanwhile
+        self.loop()
+        waits = "your edits to dev/devboard/x.ts in the clone"
+        self.assertEqual((self.flight()["stage"], self.flight()["note"]), ("live", "waits: " + waits))
+        self.assertIn(f"[tools]   the clone takes it later: {waits}\n", self.log())
+        self.assertEqual(self.main_log(2)[1], "The item")                                    # on main all the same
+        self.assertEqual(git(self.repo, "log", "--format=%s", "-1", "main"), "start")       # the clone left as it is
+        os.remove(os.path.join(self.t, "devboard", "x.ts"))
+        self.loop(GATE_RC="1", GATE_STOP=self.env["STOP_FILE"])                              # the next pass: taken
+        self.assertEqual(git(self.repo, "rev-parse", "main"), git(self.origin, "rev-parse", "main"))
+        self.assertEqual(self.flight()["stage"], "done")
 
 
 class Parked(Loop):
@@ -380,8 +424,8 @@ class Parked(Loop):
         self.assertIn("devboard/check.sh failed (tests) after a fix session", " ".join(waiting.split()))
         self.assertIn("Its branch: tools/first-item", waiting)
         self.assertIn("The item: Build the first thing. More words.", " ".join(waiting.split()))
-        self.assertEqual(git(self.t, "log", "--format=%s", "-1", "tools/first-item"), "The item")   # kept for a look
-        self.assertEqual(git(self.t, "log", "--format=%s", "-1", "main"), "work.md: parked First item.")
+        self.assertEqual(git(self.repo, "log", "--format=%s", "-1", "tools/first-item"), "The item")   # kept for a look
+        self.assertEqual(self.main_log(1), ["work.md: parked First item."])                  # pushed
         self.assertFalse(os.path.exists(self.wt))
         self.assertIsNone(self.flight())                                                     # nothing in flight
         self.assertIn('[tools]   parked "First item."', self.log())
@@ -391,7 +435,7 @@ class Parked(Loop):
         self.loop()
         waiting = self.main_work().split("## Waiting for the maintainer")[1]
         self.assertIn("the build session says: the look is not settled: two mockups wait. Nothing was committed.", " ".join(waiting.split()))
-        self.assertEqual(git(self.t, "branch", "--list", "tools/*"), "")
+        self.assertEqual(git(self.repo, "branch", "--list", "tools/*"), "")
 
     def test_a_clash_with_main_parks_it(self):
         self.plan("moves devboard/z.ts devboard/z.ts")
@@ -400,7 +444,7 @@ class Parked(Loop):
         self.assertEqual(len(self.calls()), 1)                                               # no fix session for a clash
 
     def test_a_session_with_no_answer_parks_it_and_a_parked_branch_name_is_never_taken_again(self):
-        git(self.t, "branch", "tools/first-item")                                           # a parked one keeps it
+        git(self.repo, "branch", "tools/first-item")                                        # a parked one keeps it
         self.plan("nothing")
         self.loop()
         self.assertIn("on branch tools/first-item-2", self.calls()[0]["argv"][1])
@@ -414,38 +458,49 @@ class Pass(Loop):
         self.assertRegex(self.log(), r"\[tools\] started: .*\n.*\[tools\] stopped \(STOP-tools file\)\n$")
 
     def test_the_first_item_is_read_from_mains_work_md_a_wrapped_title_whole(self):
-        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n1. **A title that runs\n   onto its next line.** *(S · bug)* x\n")
-        git(self.t, "commit", "-qam", "edit")
+        self.pushed({"work.md": "## Queue (in order)\n\n1. **A title that runs\n   onto its next line.** *(S · bug)* x\n"}, "edit")
         self.plan("park not now")
         self.loop()
         self.assertIn("[tools] start: A title that runs onto its next line.\n", self.log())
 
-    def test_work_md_is_groomed_and_committed_before_its_first_item_is_built(self):
-        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n1. **Big.** *(M · feature)* x\n2. **Small.** *(S · bug)* x\n")
-        git(self.t, "commit", "-qam", "unsorted")
+    def test_the_queue_is_mains_on_github_never_a_commit_only_the_clone_has(self):
+        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n1. **Not pushed.** *(S · bug)* x\n")
+        git(self.repo, "commit", "-qam", "not pushed")
         self.plan("park not now")
         self.loop()
-        self.assertEqual(git(self.t, "log", "--format=%s", "-2", "main").splitlines(),
-                         ["work.md: parked Small.", "work.md: groomed by the runner (the queue rule)"])
-        self.assertIn("[tools]   groomed the tools' queue: 2 → 1 Small.", self.log())
+        self.assertIn("[tools] start: First item.\n", self.log())
+        self.assertNotIn("Not pushed", self.log())
+
+    def test_work_md_is_groomed_and_pushed_before_its_first_item_is_built(self):
+        self.pushed({"work.md": "## Queue (in order)\n\n1. **Big.** *(M · feature)* x\n2. **Small.** *(S · bug)* x\n"}, "unsorted")
+        self.plan("park not now")
+        self.loop()
+        self.assertEqual(self.main_log(2), ["work.md: parked Small.", "work.md: groomed: 1 moved by the queue rule"])
+        self.assertIn("[tools]   groomed: 2 → 1 Small.", self.log())
         self.assertIn("[tools] start: Small.", self.log())
 
-    def test_a_queue_of_two_bullet_items_is_numbered_by_the_groom_and_its_first_one_built(self):
-        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n- **First bullet.** *(S · bug)* x\n  more.\n"
-                                               "- **Second bullet.** *(S · bug)* y\n\n## Done\n")
-        git(self.t, "commit", "-qam", "bullets")
+    def test_the_tools_inbox_is_put_in_work_md_pushed_and_its_file_done(self):
+        write(os.path.join(self.t, "inbox", "tools", "01-new.item"), "**New one.** *(S · bug)* From the inbox.\n")
         self.plan("park not now")
         self.loop()
-        self.assertIn("[tools]   groomed the tools' queue: numbered (it was a bullet): First bullet.\n", self.log())
-        self.assertIn("[tools]   groomed the tools' queue: numbered (it was a bullet): Second bullet.\n", self.log())
+        self.assertEqual(self.main_log(2)[1], "work.md: queued New one.")
+        self.assertIn("[tools] start: New one.", self.log())                                  # S · bug: first by the rule
+        self.assertEqual(os.listdir(os.path.join(self.t, "inbox", "tools", "done")), ["01-new.item"])
+
+    def test_a_queue_of_two_bullet_items_is_numbered_by_the_groom_and_its_first_one_built(self):
+        self.pushed({"work.md": "## Queue (in order)\n\n- **First bullet.** *(S · bug)* x\n  more.\n"
+                                "- **Second bullet.** *(S · bug)* y\n\n## Done\n"}, "bullets")
+        self.plan("park not now")
+        self.loop()
+        self.assertIn("[tools]   groomed: numbered (it was a bullet): First bullet.\n", self.log())
+        self.assertIn("[tools]   groomed: numbered (it was a bullet): Second bullet.\n", self.log())
         self.assertIn("## Queue (in order)\n\n1. **First bullet.** *(S · bug)* x\n   more.\n2. **Second bullet.** *(S · bug)* y\n",
-                      git(self.t, "show", "main~1:work.md"))                                # the groom's commit
+                      git(self.origin, "show", "main~1:dev/work.md"))                     # the groom's commit
         self.assertIn("[tools] start: First bullet.\n", self.log())
         self.assertNotIn("is empty", self.log())
 
     def test_a_queue_line_it_cannot_read_is_said_never_empty(self):
-        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n**No number.** *(S · bug)* x\n\n## Done\n")
-        git(self.t, "commit", "-qam", "unreadable")
+        self.pushed({"work.md": "## Queue (in order)\n\n**No number.** *(S · bug)* x\n\n## Done\n"}, "unreadable")
         self.loop(GATE_STOP=self.env["STOP_FILE"])
         self.assertIn("[tools] the tools' queue has a line it cannot read as an item (one begins \"1. **<title>**\"): "
                       "**No number.** *(S · bug)* x\n", self.log())
@@ -453,8 +508,7 @@ class Pass(Loop):
         self.assertNotIn("is empty", self.log())
 
     def test_an_empty_queue_waits_said_once(self):
-        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n## Done\n")
-        git(self.t, "commit", "-qam", "empty")
+        self.pushed({"work.md": "## Queue (in order)\n\n## Done\n"}, "empty")
         self.loop(GATE_STOP=self.env["STOP_FILE"])
         self.assertIn("[tools] the tools' queue is empty: waiting for an item\n", self.log())
         self.assertTrue(os.path.exists(os.path.join(self.t, "state", ".tools-idle")))

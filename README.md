@@ -106,11 +106,11 @@ Layout:
   ("▸ DEV TOOLS  building: <item>     1 parked · 3 waiting", folded at first; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
-  its stages Build, Check (tests and the type check), Merge (into the live folder) and Live (the runners after their
-  restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
+  its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
+  after their restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
   work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
   gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
-  fold's head: the tools' main's "work.md: <title> done (<sha>)" commits, `hooks/reader/toolsdone.ts`). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  fold's head: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
@@ -349,24 +349,35 @@ queues, the inbox, the logs, the branches. Never touched: your own sessions. Spe
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner". tmux `pr-watch-tools-runner`
 (`runner/tools-runner.sh loop`, LANE=tools, run by node: `runner/ts/toolsloop.ts`; `run-queue.sh start` starts it,
-`stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time: the same waits as the others (STOP-tools, Pause, the health check,
-the usage gate), work.md put in order (`groomTools`, its alone now; an item written as a bullet, "- **title** …", is
-numbered first), then the first item, or a Queue line it cannot read said in queue.log (never "empty"; 2026-10-08: six
-items written as bullets waited six hours): a fresh worktree of the
-tools' main at `../pr-watch-work/tools` on branch `tools/<slug>` (the board's types copied in), one
-build session there (`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or
-`PARKED`; then the runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that
-moved; after a passed check, a main that gained only work.md, specs/, notes/, mockups/ or runner/charter.md gets no
-new check), one fix session when it fails, `git merge --ff-only` into main (held while the live folder's own edits are
-in the way), the item under work.md's Done with its commit and the commit's paragraph (`runner/tools-work.py`), the
-worktree and branch gone. Still failing, a clash with main or a session that asks: the item goes under work.md's
-"Waiting for the maintainer", its branch kept. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/, and the board's reader and statefiles.ts, which
-the runner's TypeScript reads with):
-`run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files, one you stopped
-stays stopped; restart-wait runs in its own tmux session, so the tools runner never waits on itself); the board reloads by itself. Each stage in
-`state/tools-flight.json`, each step in queue.log ("[tools] "). The watchdog starts a tools runner that ended with no
-word of its own again, and gives one that stopped with a reason a doctor (at most 3 in 12 h). Spec:
-`specs/tools-runner.md`.
+`stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time. The tools are the pr-watch
+repo's `dev/` (2026-10-13: "I want to be able to continue development from any github host or machine, so
+pr-watch-tools has to become part of the repo"), and their queue is `dev/work.md` on main as GitHub has it
+(origin/main): an item lands on main and is pushed, from any Mac. Each pass: the clone takes main when nothing is in
+the way (below); the same waits as the others (STOP-tools, Pause, the health check, the usage gate); the tools' inbox
+(`inbox/tools/`: `<NN>-<name>.item` and `remove-<name>.txt`, as the feature runner's; the daily groom's drops and a
+doctor's items come this way, and so can yours) put in work.md and work.md put in order (`groomTools`, inbox.ts's
+apply; an item written as a bullet, "- **title** …", is numbered first), in a worktree at main, pushed to main alone,
+its inbox files moved to `done/` once there; then the first item, or a Queue line it cannot read said in queue.log
+(never "empty"; 2026-10-08: six items written as bullets waited six hours): a fresh worktree of the repo at main,
+`../pr-watch-work/tools`, on branch `tools/<slug>` (the board's types copied in), one build session in its `dev/`
+(`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or `PARKED`; then the
+runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that moved; after a passed
+check, a main that gained only work.md, specs/, notes/, mockups/, memory/, runner/charter.md or pr-watch's own files
+outside `dev/` gets no new check), one fix session when it fails; then under the land lock the item under work.md's
+Done with its commit and the commit's paragraph (`runner/tools-work.py`), both pushed to main under the ship lock
+every runner pushes with (a main that moved meanwhile: the Done line taken back, rebased, checked again unless only
+words; GitHub not reachable: the push waits, as the others'), the worktree and branch gone. A change only under
+`dev/` makes no release: the tools runner never cuts one, and the feature and bug runners replay their items over
+it. Then the clone (the live folder the runners run from) takes main by a fast-forward, never over its own commits
+or edits: while it cannot, the item stays Live, why in its note ("waits: your edits to dev/x in the clone"), and each
+pass tries again. Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting for
+the maintainer", pushed too, its branch kept. Runner files the clone took (run-queue.sh, runner/, board/, usage/,
+hooks/, and the board's reader and statefiles.ts, which the runner's TypeScript reads with), also ones that came from
+another Mac: `run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files, one
+you stopped stays stopped; restart-wait runs in its own tmux session, so the tools runner never waits on itself); the
+board reloads by itself. Each stage in `state/tools-flight.json`, each step in queue.log ("[tools] "). The watchdog
+starts a tools runner that ended with no word of its own again, and gives one that stopped with a reason a doctor (at
+most 3 in 12 h). Spec: `specs/tools-runner.md`.
 
 ## Adding to the queue while the runner works (2026-10-01)
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
@@ -386,11 +397,11 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
   rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); an item written as a bullet ("- **title** …") is
   numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md
-  (committed in the tools' git, never over an edit in progress or a merge). `queue-add.py` places a new item by the
+  (with its inbox, `inbox/tools/`, in a worktree at main, pushed alone). `queue-add.py` places a new item by the
   same order. Once a day (24 h after the last, `state/.groomed`; the maintainer, 2026-10-07: "once a week is too
   slow") the feature runner starts one short `groom` session: it drops only what it proves shipped or duplicated in
-  the Queue, the Bugs, Waiting for the maintainer and the tools' queue (`groom.py drop`: through the inbox for
-  WORK.md, straight from work.md for the tools), and asks you about the rest (`groom.py ask`): `state/groom.json`, on
+  the Queue, the Bugs, Waiting for the maintainer and the tools' queue (`groom.py drop`: through each runner's inbox,
+  the tools' `inbox/tools/` too), and asks you about the rest (`groom.py ask`): `state/groom.json`, on
   the dev board's Waiting on the side ("Groom") and in /progress, each ask only while its item is still in a list
   (dropped by hand: gone; the next groom starts the record afresh).
 - `run-queue.sh start [sha]`: with a sha, that built commit is tested and shipped while the next item builds on it.

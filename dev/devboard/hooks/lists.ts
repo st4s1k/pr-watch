@@ -69,11 +69,21 @@ export function picksOf(kept: unknown): Picks {
 // The rows a list showed as the board last drew it (fit.ts); a list not drawn shows its LISTS rows
 export type Rows = Partial<Record<ListKey, number>>
 
-// Each queue's items its runner takes in turn: none for a runner stopped, off or paused by you
+// Where in queue <key> the item titled <title> is: -1 when none
+const plain = (t: string) => t.replace(/\s+/g, ' ').trim().replace(/\.$/, '')
+const placeOf = (d: BoardData | null, key: QueueKey, title?: string) =>
+  (title ? LISTS[key].items(d).findIndex((i) => plain(i.title) === plain(title)) : -1)
+
+// Each queue's items its runner takes in turn: none for a runner stopped, off or paused by you, and none from its pause
+// here on (the maintainer, 2026-10-14: "manual pauses should affect that estimate"): the other queues get the room
 export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
   const running = { queue: d?.runner?.running, bugs: d?.bugs?.runner?.running, tools: d?.tools?.runner?.running }
   const takes = (k: QueueKey) => !!d && !!running[k] && !heldByYou(d, k)
-  return Object.fromEntries(QUEUES.map((k) => [k, takes(k) ? LISTS[k].items(d) : []])) as Record<QueueKey, QueueItem[]>
+  const upTo = (k: QueueKey) => {
+    const at = placeOf(d, k, d?.pause_at?.[k])
+    return at < 0 ? LISTS[k].items(d) : LISTS[k].items(d).slice(0, at)
+  }
+  return Object.fromEntries(QUEUES.map((k) => [k, takes(k) ? upTo(k) : []])) as Record<QueueKey, QueueItem[]>
 }
 
 // The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped,
@@ -89,11 +99,9 @@ export type Previews = Partial<Record<QueueKey, string>>
 // its own that fades nothing (the maintainer, 2026-10-14: "insert the preview as a new row in the queue"); before the
 // item a pause stands before already, the pointer is on that pause's ‖: it says what a click does
 function withPauses(all: Cuts, d: BoardData | null, previews: Previews): Cuts {
-  const plain = (t: string) => t.replace(/\s+/g, ' ').trim().replace(/\.$/, '')
   for (const key of ['queue', 'bugs', 'tools'] as const) {
-    const where = (title?: string) => (title ? LISTS[key].items(d).findIndex((i) => plain(i.title) === plain(title)) : -1)
-    const at = where(d?.pause_at?.[key])
-    const before = where(previews[key])
+    const at = placeOf(d, key, d?.pause_at?.[key])
+    const before = placeOf(d, key, previews[key])
     if (!all[key]) continue
     const undo = before >= 0 && before === at ? { undo: true as const } : {}   // the pointer on its ‖
     if (at >= 0) all[key] = [...all[key], { at, words: 'paused here by you', faint: 'window' as const, pause: true as const, ...undo }]

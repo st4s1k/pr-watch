@@ -82,9 +82,13 @@ WRITERS: Dict[str, Callable[[List[str]], List[str]]] = {
 }
 
 
-def written(words: List[str], redirects: List[Tuple[str, str]]) -> List[str]:
+def redirected(redirects: List[Tuple[str, str]]) -> List[str]:
+    """The targets of a simple command's redirects that it writes (as written: paths.py resolves them)."""
+    return [target for operator, target in redirects if operator not in READS
+            and not (operator in DUPLICATES and (target.isdigit() or target == "-"))]
+
+
+def written(words: List[str]) -> List[str]:
     """The words of one simple command that name a path it writes (as written: paths.py resolves them)."""
-    found = [target for operator, target in redirects if operator not in READS
-             and not (operator in DUPLICATES and (target.isdigit() or target == "-"))]
     program = os.path.basename(words[0]) if words else ""
-    return found + (WRITERS[program](words[1:]) if program in WRITERS else [])
+    return WRITERS[program](words[1:]) if program in WRITERS else []

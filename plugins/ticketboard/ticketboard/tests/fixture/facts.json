@@ -1,0 +1,350 @@
+{
+  "repo": "acme-invoices",
+  "siblings": [
+    "acme-invoices",
+    "acme-platform"
+  ],
+  "head": "feature/ABC-102",
+  "local": [
+    "feature/ABC-102",
+    "feature/ABC-99",
+    "feature/ABC-98",
+    "feature/ABC-111",
+    "main"
+  ],
+  "refs": {
+    "acme-invoices": [
+      "feature/ABC-102",
+      "feature/ABC-99",
+      "feature/ABC-98",
+      "main"
+    ],
+    "acme-platform": [
+      "feature/ABC-101",
+      "main"
+    ]
+  },
+  "prs": {
+    "feature/ABC-101": {
+      "number": 353,
+      "state": "OPEN",
+      "baseRefName": "main",
+      "headRefOid": "4be82f84",
+      "title": "[ABC-101] Add optional revision to InvoiceIssued",
+      "url": "https://github.example/acme/acme-platform/pull/353"
+    },
+    "feature/ABC-102": {
+      "number": 152,
+      "state": "OPEN",
+      "baseRefName": "feature/ABC-99",
+      "headRefOid": "637f1c83",
+      "title": "[ABC-102] Publish revision from invoices.revision",
+      "url": "https://github.example/acme/acme-invoices/pull/152"
+    },
+    "feature/ABC-99": {
+      "number": 150,
+      "state": "OPEN",
+      "baseRefName": "feature/ABC-98",
+      "headRefOid": "40cba4da",
+      "title": "[ABC-99] Correct an issued invoice",
+      "url": "https://github.example/acme/acme-invoices/pull/150"
+    },
+    "feature/ABC-98": {
+      "number": 149,
+      "state": "OPEN",
+      "baseRefName": "main",
+      "headRefOid": "c49c5d77",
+      "title": "[ABC-98] Corrected invoice",
+      "url": "https://github.example/acme/acme-invoices/pull/149"
+    }
+  },
+  "checks": {
+    "353": [
+      {
+        "name": "build",
+        "bucket": "pass",
+        "required": true
+      },
+      {
+        "name": "validate-schemas",
+        "bucket": "pass",
+        "required": true
+      },
+      {
+        "name": "Code Quality",
+        "bucket": "pass"
+      }
+    ],
+    "152": [
+      {
+        "name": "labeler",
+        "bucket": "pass"
+      },
+      {
+        "name": "scan",
+        "bucket": "fail"
+      },
+      {
+        "name": "stale-main",
+        "bucket": "pass",
+        "required": true
+      }
+    ]
+  },
+  "runs": {
+    "feature/ABC-102": [
+      {
+        "databaseId": 402668,
+        "status": "in_progress",
+        "conclusion": "",
+        "workflowName": "ci-deploy",
+        "headSha": "637f1c83",
+        "event": "workflow_dispatch"
+      }
+    ]
+  },
+  "reviews": {
+    "353": {
+      "decision": "APPROVED",
+      "approvals": 1
+    }
+  },
+  "sessions_dir": "sessions",
+  "own_pid": 101,
+  "alive": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    107,
+    108,
+    109
+  ],
+  "now_ms": 1000000,
+  "git": {
+    "/work/acme-platform": [
+      "acme-platform",
+      "feature/ABC-101"
+    ],
+    "/work/tools": [
+      "tools",
+      "main"
+    ],
+    "/work/acme-invoices": [
+      "acme-invoices",
+      "feature/ABC-102"
+    ],
+    "/work/acme-invoices-ABC-103": [
+      "acme-invoices",
+      "feature/ABC-103"
+    ]
+  },
+  "jira": {
+    "issues": {
+      "ABC-100": {
+        "key": "ABC-100",
+        "summary": "InvoiceIssued Reports the Revision It Reflects",
+        "type": "Story",
+        "status": "In Progress",
+        "assignee": "dev.one",
+        "updated": "2026-10-06T08:00:00+0000",
+        "links": [
+          "ABC-200"
+        ],
+        "how": {
+          "ABC-200": "relates to"
+        }
+      },
+      "ABC-101": {
+        "key": "ABC-101",
+        "summary": "Schema dry-run",
+        "type": "Sub-task",
+        "status": "Done",
+        "assignee": "dev.one",
+        "updated": "2026-10-05T12:00:00+0000",
+        "links": []
+      },
+      "ABC-102": {
+        "key": "ABC-102",
+        "summary": "Publish revision",
+        "type": "Sub-task",
+        "status": "In Review",
+        "assignee": "dev.one",
+        "updated": "2026-10-06T09:05:00+0000",
+        "links": []
+      },
+      "ABC-103": {
+        "key": "ABC-103",
+        "summary": "Tests",
+        "type": "Sub-task",
+        "status": "Open",
+        "assignee": "you",
+        "updated": "2026-10-06T10:20:00+0000",
+        "links": []
+      },
+      "ABC-200": {
+        "key": "ABC-200",
+        "summary": "Consumer of the revision",
+        "type": "Task",
+        "status": "In QA",
+        "assignee": "qa.one",
+        "updated": "2026-10-06T09:30:00+0000",
+        "links": [
+          "ABC-100"
+        ]
+      }
+    },
+    "events": {
+      "ABC-102": [
+        {
+          "at": "2026-10-06T09:00:00+0000",
+          "who": "rev.one",
+          "kind": "change",
+          "field": "status",
+          "from": "In Progress",
+          "to": "In Review",
+          "url": "https://jira.example/browse/ABC-102"
+        },
+        {
+          "at": "2026-10-06T09:05:00+0000",
+          "who": "qa.one",
+          "kind": "comment",
+          "what": "QA passed on dev",
+          "url": "https://jira.example/browse/ABC-102?focusedCommentId=1"
+        }
+      ],
+      "ABC-200": [
+        {
+          "at": "2026-10-06T09:30:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "assignee",
+          "from": "dev.two",
+          "to": "qa.one",
+          "url": "https://jira.example/browse/ABC-200"
+        }
+      ],
+      "ABC-103": [
+        {
+          "at": "2026-10-06T10:00:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "status",
+          "from": "Closed",
+          "to": "Reopened",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:00:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "status",
+          "from": "Reopened",
+          "to": "In Progress",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:01:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "status",
+          "from": "In Progress",
+          "to": "Open",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:10:00+0000",
+          "who": "you",
+          "kind": "comment",
+          "what": "Picking this up",
+          "url": "https://jira.example/browse/ABC-103?focusedCommentId=7"
+        },
+        {
+          "at": "2026-10-06T10:15:00+0000",
+          "who": "you",
+          "kind": "change",
+          "field": "status",
+          "from": "Open",
+          "to": "In Progress",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:20:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "assignee",
+          "from": "dev.two",
+          "to": "you",
+          "url": "https://jira.example/browse/ABC-103"
+        }
+      ]
+    }
+  },
+  "key_prs": {
+    "ABC-200": [
+      {
+        "number": 41,
+        "url": "https://github.example/acme/acme-ledger/pull/41",
+        "title": "[ABC-200] Read the revision from InvoiceIssued",
+        "state": "MERGED",
+        "headRefName": "feature/ABC-200",
+        "baseRefName": "main",
+        "mergedAt": "2026-10-06T09:20:00Z"
+      },
+      {
+        "number": 44,
+        "url": "https://github.example/acme/acme-ledger/pull/44",
+        "title": "Show the revision on the ledger page",
+        "state": "OPEN",
+        "headRefName": "feature/ABC-200-page",
+        "baseRefName": "main",
+        "mergedAt": ""
+      },
+      {
+        "number": 150,
+        "url": "https://github.example/acme/acme-invoices/pull/150",
+        "title": "[ABC-99] Revision column",
+        "state": "OPEN",
+        "headRefName": "feature/ABC-99",
+        "baseRefName": "main",
+        "mergedAt": ""
+      }
+    ]
+  },
+  "push_runs": {
+    "github.example/acme/acme-ledger": [
+      {
+        "databaseId": 902,
+        "status": "completed",
+        "conclusion": "success",
+        "workflowName": "Code Quality",
+        "headSha": "c2",
+        "createdAt": "2026-10-06T09:20:30Z",
+        "url": "https://github.example/acme/acme-ledger/actions/runs/902"
+      },
+      {
+        "databaseId": 901,
+        "status": "completed",
+        "conclusion": "success",
+        "workflowName": "CI / Deploy",
+        "headSha": "c2",
+        "createdAt": "2026-10-06T09:20:30Z",
+        "url": "https://github.example/acme/acme-ledger/actions/runs/901"
+      },
+      {
+        "databaseId": 880,
+        "status": "completed",
+        "conclusion": "failure",
+        "workflowName": "CI / Deploy",
+        "headSha": "c1",
+        "createdAt": "2026-10-05T16:00:00Z",
+        "url": "https://github.example/acme/acme-ledger/actions/runs/880"
+      }
+    ]
+  },
+  "http_codes": {
+    "https://registry.example/schemas/invoice/issued/0.1.60": "404",
+    "https://registry.example/schemas/invoice/issued/0.1.60/revision": "200"
+  }
+}

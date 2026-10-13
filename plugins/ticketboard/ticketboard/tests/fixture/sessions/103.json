@@ -1,0 +1,1 @@
+{"pid": 103, "sessionId": "s-tools", "cwd": "/work/tools", "kind": "interactive", "entrypoint": "cli", "name": "tools", "status": "busy", "statusUpdatedAt": 990000, "messagingSocketPath": "/tmp/s/103.sock", "startedAt": 200}

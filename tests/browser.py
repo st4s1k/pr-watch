@@ -262,6 +262,10 @@ class Browser:
         self.wait(f"!!document.querySelector({json.dumps(selector)})")
         x, y = self.js(f"(e => (e.scrollIntoView({{block: 'center'}}), (r => [r.left + r.width / 2, r.top + r.height / 2])"
                        f"(e.getBoundingClientRect())))(document.querySelector({json.dumps(selector)}))")
+        self.move(x, y)
+
+    def move(self, x, y):
+        """A real move of the mouse to x, y in the window."""
         self.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
 
     def tap(self, selector):

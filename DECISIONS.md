@@ -2157,6 +2157,13 @@ shipped is in `CHANGELOG.md`.
   scroll that brought the cell into view. The page grows 723 bytes: `dashboard_bytes` raised by that alone.
   Why: the maintainer (2026-10-09), on a right-hand cell's tooltip cut mid-word at the Settings pane's edge:
   "tooltips get cut".
+  A "?" shows its words only for what the person did: a hover once the mouse really moved on the page (to another
+  point than where it rested when the page loaded or showed; a finger's swipe is no hover), a focus only after a key
+  (`ui/realinput/`). A focus by a script or by the window shows nothing: WebKit puts a window's first focus on the
+  page's first "?" as a Tab would, and `:focus-visible` may match that too, so a key pressed on the page is the test.
+  The dashboard window also makes its web view its first responder from the start, so WebKit gives no such focus. A
+  tap is unchanged. The page grows about 2 KB: `dashboard_bytes` raised by that alone.
+  Why: the maintainer (2026-10-13): "when app restarts (from an update for example) it always shows a tooltip".
 - **A folded row lights up a little under the mouse; an opened card does not.** My PRs' folded rows and a long
   band's one-line rows: a faint wash under the row (the theme's text at 5 %, no new token), 6 px in from the
   surface's sides with 8 px corners, and the faint lines over and under it fade. On My PRs the › turns from grey to

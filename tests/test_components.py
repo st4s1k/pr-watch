@@ -2427,6 +2427,12 @@ class Components(unittest.TestCase):
         return min(page.js(f"(() => {{ const t = performance.now(); {code}; return performance.now() - t; }})()")
                    for _ in range(TRIES))
 
+    def move_the_mouse(self, page):
+        """Real moves of the mouse in the window's corner, so a hover counts from then on (ui/realinput/). Three
+        points: the first the page sees is only where the mouse rests, and Chrome may skip one where it already is."""
+        for at in (1, 2, 3):
+            page.move(at, at)
+
     def test_a_switch_s_question_circle_shows_what_it_does_and_never_flips_it(self):
         """Item: a "?" after each switch's name (ui/switchhelp/). Hover, keyboard focus or a tap shows its words (on,
         off, its default) in one tooltip inside the window; leaving, Escape or a tap elsewhere hides it; a click on
@@ -2437,6 +2443,7 @@ class Components(unittest.TestCase):
         over = "{0}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0"
         count = "(() => { window.posts = 0; const realPost = post; post = (...a) => (posts++, realPost(...a)); })(); 0"
         page = self.dashboard()
+        self.move_the_mouse(page)
         words = page.js("switchHelp.text('notifications')")
         self.assertEqual([line[:5] for line in words.split("\n")[:2]] + words.split("\n")[2:], ["On: A", "Off: ", "On by default."])
         auto = "document.querySelector('#autoSw .swhelp')"   # Automatic review, on the Repos heading
@@ -2457,6 +2464,8 @@ class Components(unittest.TestCase):
         self.assertFalse(page.js(tip)[0], "a tap elsewhere hides it")
 
         page.js(f"{auto}.focus(); 0")
+        page.key("Tab", 9)
+        page.key("Tab", 9, shift=True)
         self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('auto_review')")], "keyboard focus shows it")
         page.key("Escape", 27)
         self.assertFalse(page.js(tip)[0], "Escape hides it")
@@ -2471,6 +2480,7 @@ class Components(unittest.TestCase):
         self.assertTrue(page.js("!!document.querySelector('#everyMenu .pm-hours .swhelp')"))
 
         panel = self.page("/panel", "!!state && document.body.classList.contains('panel')")
+        self.move_the_mouse(panel)
         last = "document.querySelector('#panelMineReviewSw .swhelp')"   # Auto-review my PRs: the last switch row
         panel.js(over.format(last))
         self.assertEqual(panel.js(tip), [True, panel.js("switchHelp.text('mine_review')")])
@@ -2482,6 +2492,53 @@ class Components(unittest.TestCase):
         self.assertEqual(panel.js("[document.querySelector('#panelMineReviewSw input').checked, posts]"), [True, 0],
                          "a click on the row's ? does not flip the row")
         self.assertEqual(page.errors() + panel.errors(), [])
+
+    def test_a_question_circle_shows_nothing_by_itself_after_the_page_loads(self):
+        """Bug: after the app restarted, Automatic review's "?" words showed with nobody pointing at it. A page loaded
+        under a resting mouse, or focused by its window or a script, shows none: a hover counts once the mouse really
+        moved, a focus only after a key (ui/realinput/). A move onto it, and Tab, show it as before."""
+        tip = "(t => [!!t && !t.hidden, t ? t.textContent : ''])(document.getElementById('swtip'))"
+        auto = "document.querySelector('#autoSw .swhelp')"   # Automatic review, on the Repos heading
+        page = self.dashboard()
+        x, y = page.js(f"(r => [r.left + r.width / 2, r.top + r.height / 2])({auto}.getBoundingClientRect())")
+        page.move(x, y)
+        page.open(f"{self.base}/?t={self.token}")             # loaded again under the mouse resting on the ?
+        page.wait("document.querySelectorAll('#repoList .repo-line').length > 1 && !!state")
+        words = page.js("switchHelp.text('auto_review')")
+        self.assertTrue(page.js(f"document.elementFromPoint({x}, {y}).closest('.swhelp') === {auto}"), "the mouse rests on it")
+        self.assertEqual(page.js(tip), [False, ""], "the page loaded under the mouse shows nothing")
+        page.move(x, y)                                 # WebKit's move at the same point after a layout
+        page.js(f"{auto}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")   # the page drawn again under it
+        self.assertEqual(page.js(f"[{tip}[0], realInput.moved()]"), [False, False], "no move, no words")
+
+        page.js(f"{auto}.focus(); 0")
+        self.assertFalse(page.js(tip)[0], "a focus by a script, or by the window, shows nothing")
+        page.key("Tab", 9)
+        page.key("Tab", 9, shift=True)
+        self.assertEqual(page.js(tip), [True, words], "Tab onto it shows its words")
+        page.js(f"dispatchEvent(new FocusEvent('blur')); {auto}.blur(); {auto}.focus(); 0")   # another app, then back
+        self.assertFalse(page.js(tip)[0], "the focus the window puts back shows nothing")
+
+        for step in (2, 3):                                   # the mouse moves, still on the ? (Chrome may skip the
+            page.move(x + step, y + step - 1)           # rest point: then the first of these is where it rests)
+        self.assertEqual(page.js(tip), [True, words], "the first real move shows the words of the ? under it")
+        page.key("Escape", 27)
+        self.assertFalse(page.js(tip)[0])
+        page.move(2, 2)
+        page.move(x, y)
+        self.assertEqual(page.js(tip), [True, words], "a move onto it shows them")
+
+        page.key("Escape", 27)
+        page.js("document.dispatchEvent(new Event('visibilitychange')); 0")   # hidden, then shown again under the mouse
+        page.js(f"{auto}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
+        self.assertFalse(page.js(tip)[0], "shown again, the page waits for a move once more")
+        for step in (2, 3):
+            page.move(x + step, y + step - 1)
+        self.assertEqual(page.js(tip), [True, words])
+        page.key("Escape", 27)
+        page.js(f"dispatchEvent(new PointerEvent('pointerdown')); {auto}.blur(); {auto}.focus(); 0")
+        self.assertFalse(page.js(tip)[0], "after a key, a press of the mouse: a focus shows nothing")
+        self.assertEqual(page.errors(), [])
 
     def test_my_tickets_flow_is_the_same_stepper_with_its_words_after_it(self):
         """Item "Plan, Build and Ready: My tickets' flow runs by itself", part 2 (specs/mytickets-design.png,
@@ -2577,11 +2634,14 @@ class Components(unittest.TestCase):
         review, fix = (f"{frame}.querySelectorAll('.flowstep b')[{at}]" for at in (0, 1))
         words = page.js("switchHelp.text('mine_review')")
         self.assertTrue(words)
+        self.move_the_mouse(page)
         page.js(f"{review}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
         self.assertEqual(page.js(tip), [True, words], "hover on Review's name shows its words")
         page.js(f"{review}.dispatchEvent(new MouseEvent('mouseout', {{bubbles: true, relatedTarget: document.body}})); 0")
         self.assertFalse(page.js(tip)[0], "leaving hides them")
         page.js(f"{fix}.focus(); 0")
+        page.key("Tab", 9)
+        page.key("Tab", 9, shift=True)
         self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('auto_fix')")], "keyboard focus on Fix's name shows its words")
         self.assertEqual(page.errors(), [])
 

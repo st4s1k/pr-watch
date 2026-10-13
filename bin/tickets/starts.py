@@ -8,7 +8,8 @@ was in at its start (left.py: out of it, it stops before the push). "waiting": t
 pressed Start on (or My tickets' Plan put there), while this one holds the story (holds()); "after": the subtask the
 session took this one after (subtasks.py). "auto": "plan" when My tickets' Plan started it, not your Start
 (autoplan.py), and "byPlan" the waiting ones Plan put there; "ready": when its Ready marked the draft PR ready for
-review (autoready.py)."""
+review (autoready.py). "from": while a start moves the session to the repo your user named, the old session's
+{repo, tmux, where, session}, which that start ends (repomove.py)."""
 from __future__ import annotations
 
 import os
@@ -37,10 +38,15 @@ def working_in(state_dir: str, repo: str) -> list:
                   if isinstance(record, dict) and record.get("repo") == repo and record.get("state") in RUNNING)
 
 
+def drafted(said: dict) -> bool:
+    """True once the ticket's draft PR is open (said: work.record() of the ticket, at step "pr" and not stopped)."""
+    return said.get("step") == "pr" and not said.get("stopped")
+
+
 def holds(record: dict, said: dict) -> bool:
     """True while the story's record keeps its other subtasks waiting: its session starts or runs, or its ticket's
-    draft PR is open (said: work.record() of its ticket, at step "pr" and not stopped)."""
-    return record.get("state") in RUNNING or (said.get("step") == "pr" and not said.get("stopped"))
+    draft PR is open (drafted())."""
+    return record.get("state") in RUNNING or drafted(said)
 
 
 def of(state_dir: str, key: str, story: str | None = None) -> tuple:

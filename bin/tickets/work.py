@@ -4,7 +4,8 @@ reports there with two commands (bin/ticketctl.py: pr-watch-ctl.sh step and ask)
 the ticket's card (answer.py) takes the question's place: "asked" (the question), "answer", "answeredAt", and
 "answerHeld" while Claude Code holds it for your approval, until its next step or question. A ticket that left you
 before the push (left.py) adds "stopped" (why) and "stoppedAt", until a next step. Its plan is plan.md
-beside it (plan.py reads it for the row and the card). Its notes.md is the session's alone. A ticket you claimed
+beside it (plan.py reads it for the row and the card). Its notes.md is the session's alone. A session that moves to
+the repo your user named (repomove.py) starts over there: its plan, step and question go (moved()). A ticket you claimed
 (claims.py), or a subtask of a story you claimed (its story from the kept Jira read), takes neither a step nor a
 question: the session stops before its next step."""
 from __future__ import annotations
@@ -71,6 +72,17 @@ def stop(state_dir: str, key: str, why: str, at: datetime) -> dict:
     """The session stopped before the push: the ticket left you (left.py), `why` in the row's words. Kept with its
     time until its next step."""
     return _write(state_dir, key, {"stopped": why, "stoppedAt": at.strftime(clock.STAMP)})
+
+
+def moved(state_dir: str, key: str) -> None:
+    """Its session moves to another repo: plan.md goes (it was for the old repo), and so do its step, question, answer
+    and stop. Its notes and your instructions stay."""
+    _write(state_dir, key, {name: None for name in ("step", "stepAt", "question", "askedAt", "stopped", "stoppedAt",
+                                                    *ANSWERED)})
+    try:
+        os.remove(os.path.join(folder(state_dir, key), plan.FILE))
+    except FileNotFoundError:
+        pass
 
 
 def record(state_dir: str, key: str) -> dict:

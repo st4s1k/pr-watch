@@ -66,7 +66,9 @@ hover says what its switch does.
   of your active sprints that nobody is on and nothing blocks, in the order of the rows. A story counts as one
   session. The ones it starts next say *"Queued · 1st"*.
 - **Build** presses Build it for you on a ready plan, for a ticket of up to 3 points. A ticket with no points waits.
-- **Ready** marks the draft PR ready for review once its private review leaves nothing open and the tests ran.
+- **Ready** marks the draft PR ready for review once it is into main, its checks passed and its private review
+  leaves nothing open. Until then the row says why: *"waits for CI to run"*. A test CI does not run holds it: the
+  session lists it in the PR under "Not run by CI".
 
 Settings › [Tickets](../configuration/tickets/README.md) holds the points Build takes and how many sessions work at
 once (1 to 4, default 1). Its **Your instructions** add your own rules on top of PR Watch's skill: a file on your Mac,

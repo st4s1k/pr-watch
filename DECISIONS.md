@@ -2387,9 +2387,12 @@ shipped is in `CHANGELOG.md`.
   One of its starts that fails holds Plan, and is tried again an hour later.
   Build (`auto_build`) says Build it for you to a plan that is ready, for a ticket of up to `build_max_points` (3);
   one with no points never builds by itself. Ready (`auto_ready`) runs `gh pr ready` on the draft PR, once. That is
-  when My PRs' private review has read its head and left nothing open, by Merge's own rules. Every criterion of the
-  plan must be done, with no "Tests not run here:". Neither acts on a ticket you claimed; Ready not on one you
-  stopped.
+  when My PRs' private review has read its head and left nothing open, by Merge's own rules. The PR must be into the
+  repo's default branch, with at least one check run on its head, all done and none failed (Merge's reading of
+  checks). Every criterion of the plan must be done. "Tests not run here:" holds it only for tests CI does not run:
+  the session lists those in plan.md's "Not run by CI:" and in the PR's description. While Ready is on, a draft that
+  waits says why on its row: "waits until its base is main", "waits for CI to run", "waits: a check failed".
+  Neither acts on a ticket you claimed; Ready not on one you stopped.
   The switches are a stepper at the top of My tickets, under its line, with a Jira login: My PRs' flow
   (`ui/mineflow/`) with Plan, Build and Ready, then "then My PRs: Review, Fix, Push, Merge" in a column twice as wide.
   A switch turns as My PRs' do (`pr-watch-ctl.sh ticket-plan-on`, …), so each keeps a settings.log line and its "?"
@@ -2406,6 +2409,9 @@ shipped is in `CHANGELOG.md`.
   stories, and "Queued · 1st" shows on the story's row. It takes the story's subtasks that are To Do in an active
   sprint, nobody is on, and only the story's own subtasks block. Why: the maintainer, 2026-10-12: "when I auto-start
   wokring on a ticket, its the parent, subtasks go along with it".
+  Then (2026-10-13) Ready waits for the PR into the default branch with its checks passed. Why: a stacked PR, its
+  review clear, was marked ready with no CI run on it; its repo's CI runs only on PRs into main. Teammates heard it
+  was ready.
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

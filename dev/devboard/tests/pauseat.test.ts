@@ -101,6 +101,6 @@ test("a read that holds a pause here draws its line right before that item, as a
   const layer = findAll(b, 'Client').find((n) => n.props?.key === 'hit-queue')
   expect((layer?.props?.props as { rows: unknown[] }).rows[1]).toEqual({ pause: true })
   expect(findAll(b, 'Client').find((n) => n.props?.key === 'hit-bugs')?.props?.props).not.toMatchObject({ rows: [{ pause: true }] })
-  const after = findAll(must(b, 'queue'), 'Text').find((n) => said(n) === ' · the runner stops before this item')
+  const after = findAll(must(b, 'queue'), 'Text').find((n) => said(n) === ' · the runner stops before 2')   // its number: "this item" said not which
   expect([after?.props?.color, after?.props?.dimColor]).toEqual([hex(PALETTES.dark.warningLo), undefined])   // faded amber, not grey
 })

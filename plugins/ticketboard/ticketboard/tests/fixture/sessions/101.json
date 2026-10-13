@@ -1,0 +1,1 @@
+{"pid": 101, "sessionId": "s-own", "cwd": "/work/acme-invoices", "kind": "interactive", "entrypoint": "cli", "name": "ABC-100", "status": "busy", "statusUpdatedAt": 999000, "messagingSocketPath": "/tmp/s/101.sock", "startedAt": 200}

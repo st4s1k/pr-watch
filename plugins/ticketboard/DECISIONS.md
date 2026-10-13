@@ -1,0 +1,458 @@
+# Ticket board: what was decided while building, version by version
+
+Moved out of SPEC.md on 2026-10-07 (the maintainer: "feel free to create work.md or claude.md decisions.md"). Each
+entry: what changed, the maintainer's words that asked for it, and why. Newest at the end. A new version adds its entry
+here in the same commit.
+
+## 0.1.0 and on
+
+The spec check found three gaps; the maintainer moved on, so these defaults were built. Each is one place to change.
+
+- **Other repo, draft.** A subtask whose Where names another repo (platform) is read there, through the channel's
+  participant path: a branch and an open PR there count. A `draft-ABC-n/` folder (or a `**Drafted` line) counts as
+  Code and Tests done, Branch not cut. Fixture: 4271 is 5/6, 4273 is 2/6.
+- **Bar, active, blocked.** The bar counts steps (3 subtasks × 6 = 18), the same cells as the rows; done steps take
+  their row's colour. Active follows the rule above (4271 and 4272 in the fixture, not the mockup's 4273). "Blocked"
+  only when WORK.md's blocker section names the subtask; a drafted subtask that waits for a PR or a release is
+  "waiting" (amber).
+- **Verify and CI.** Verify is the local build (done once a PR exists, or its box is ticked). CI goes on the Hand
+  over line: Hand over is done when the PR is open and CI is green, blue while CI runs, red when it fails.
+- **Opened by the skill.** The mod adds a tool, `mcp__ticketboard__open {key}`; the ticket-workflow skill calls it when
+  a ticket starts or resumes. So the mod runs in any interactive session in a service repo (its name has a folder under
+  the tickets folder), not only on a ticket branch; timers read only once a story is found. Opened by the tool, the
+  pane shows only in a terminal of 144 columns or more (110 once opened by hand); narrower, a toast says
+  `/ticketboard`. Before WORK.md exists the board shows the planning steps 1–6 from the folder.
+- **0.2.0 look** (the maintainer: "please make a better UI something more modern"), still no boxes: a gradient story
+  bar with its percentage, a segmented six-step track per subtask, a dot and a word for the state with the PR in its
+  own column, rows light up under the pointer, opened steps as a small tree, keycap buttons (w, p, c, r). Spinners
+  only on what runs (CI running, a GitHub refresh). Text-only fallback on Desktop.
+- **0.3.0 cards** (the maintainer: "would be nice to have some structure inside, cards, padding around the edges"):
+  this replaces the "no boxes" rule above. Rounded dim cards for story, planning, subtasks, acceptance and next, two
+  columns of padding at the pane's edge, one row between cards, the buttons under them.
+- **0.4.0 PRs and stack** (the maintainer: "I wish I could click on each pr next to the subtask", "if the story
+  branches have a chain structure I want to see it as well"): each subtask lists every PR it has, its own and the
+  follow-ups on `feature/ABC-n-<suffix>`, open or merged (one `gh pr list --search head:<branch>`), as clickable
+  numbers in its row and as lines with title and CI when opened. No story-wide PR button. A Stack card draws the
+  chain of open PRs based on other branches, followed through each PR's base down to main, other stories' PRs dim.
+- **0.5.0 reviews** (the maintainer: "I also want to see if there are required CI failures, approves, and
+  unaddressed comments in my PRs"): one GraphQL query per open PR gives its checks (which are required), reviews and
+  unresolved threads. Only a required check failing (or a hand-started test run) makes CI red; a check that is not
+  required is noted as "optional failed". A PR's word, worst first: CI failed, changes asked, N comments (unresolved,
+  last word not the author's), CI running, approved, waits review. Each PR number carries a dot in that colour; the
+  Next card has "Needs you" and "Approved" lines with clickable numbers.
+- **0.6.0 channels** (the maintainer: "ticket board should list joined channels in current session"): a Channels card
+  lists the channels this session joined, opened or wrote to, spotted in its transcript at load and in its tool calls
+  and prompts since (`/open-channel join <name> [alias]`, the Skill tool, a Monitor on a channel file, a write to
+  one); names resolve through the open-channel registry. Each row: the name (opens the file), the sides with this
+  session's own in full colour, the last message, and "N new for you" since this side last wrote (or nothing new,
+  you left, closed). The story folder's channels not joined follow, dim.
+- **0.7.0 watching and rejoin** (the maintainer: "why does it show that I'm connected to the channel when I'm not",
+  "can there be a button to rejoin? or even better automatically join?", "auto join toggle off by default"): a joined
+  channel shows "watching" only while this session's own watch runs (a process under its Claude process whose command
+  names the file); else "not watching" and a rejoin button, which runs `/open-channel join <name> <side>` with
+  `$.command.run` (a plugin's prompt may not start with "/"). The "a: auto-rejoin" toggle, off by default and kept in
+  `$.store` for every session, rejoins by itself every channel joined in this session that is still open and not
+  watched, at most once per channel every 10 minutes (0.7.2: the earlier "checked-out work and a waiting message"
+  rule is gone; the maintainer: "autorejoin doesn't seem to work").
+- **0.8.0 sessions** (HANDOVER-sessions.md, from the pr-watch session; the maintainer: "connect two sessions via
+  ticketboard UI, without channels"): a Sessions card lists the other live interactive Claude sessions on this Mac
+  (Claude Code's `sessions/<pid>.json`; not headless, not "review …", not under PR Watch's state folder), this story's
+  repos first. "message" opens a box (Enter adds a line, Enter on an empty line sends); the mod sends it with
+  `$.session.send` as "Typed by the user in the ticket board of <session> (<repo> <branch>), story <key>:". Each
+  peer's conversation, both ways (Claude's own SendMessage too, via `session.send` / `session.receive`), is kept in
+  `$.store` under `peers:<session id>`: the last message on the row, all of it when the name is clicked; a delivery
+  notice (held for approval) shows amber. "close" (0.8.2; first named disconnect, renamed because nothing connects:
+  sessions can always message each other, the board only keeps the record) tells the other side no reply is needed
+  and puts the conversation away; the next message either way reopens it. Channels and auto-rejoin stay until the pr-watch session says its
+  channel-free release is out.
+- **0.10.0 Jira and Slack** (asked by the billing session; the maintainer: yes to both, seen on a press): a Jira card
+  for the story, its subtasks and the tickets they link to: status, assignee, and every change and comment since the
+  board's own "seen" (else since the story's last Jira sync), each linked. Read only, with the jira-ticket skill's
+  credentials; never the shared `.jira-seen.json`. read.py `--jira` runs on the board's own 2-minute timer, apart from
+  the main read (a cold Jira is ~15 s); answers cached 2 minutes. "seen" is kept in `$.store` for every session. The
+  status line adds "N new on Jira". A Slack card lists the thread links in WORK.md, SLACK-*.md and JIRA-*.md with their
+  file; reading replies needs a Slack token, the maintainer's call.
+- **The branch decides the story, a pick overrides it** (2026-10-06): by default the board follows the branch checked
+  out in the session's folder. The first fix for "BIL-013 shows BIL-018's board" was one session per worktree, with a
+  0.11.0 worktrees view; the maintainer dropped it the same day: "I don't like worktrees, cause they open new intellij
+  idea instances with no sessions and configs may be off".
+- **0.12.0 stories view** (the maintainer: "I want to see in the same manner parent tickets that are in this repo, and
+  view ticketboard for the selected one, the default should be the current branch"): `s: stories` replaces the
+  worktrees view. One row per story folder under `tickets/<service>/` (any depth; epics, subtasks, `_…` and
+  `no-ticket/` left out): key and Jira title, "this branch" and the other sessions sitting on its branches, the Jira
+  status as last synced (Blocked amber). Order: the branch's story, then the most recently committed branches, then
+  the newest key; closed ones fold into "▸ N closed". A press pins that story for this session (the 0.1.0 pin: it ends
+  when another story's branch is checked out); pressing the branch's own story, or `c: back to branch`, follows the
+  branch again. A pick with no board keeps the old one and says why. With no story on the branch, `/ticketboard`
+  opens on the list.
+- **0.13.0 Jira card, readable** (the maintainer, on the 0.10.0 card: "I don't understand this jira board", "don't
+  understand it UX-wise"; the redesign shown and approved): the header names the story, "N new · mark read" (was
+  "seen"). Two parts under their own headings. NEW SINCE YOU LAST LOOKED: what others changed, one line each (key, the
+  change in plain words, who, the time today or the day before), newest last, the 8 newest with "+N earlier" above, so
+  the count matches; your own changes and comments are left out; one field changed several times in a row by one person
+  within 10 minutes is one line from the first value to the last (there and back lists every stop); "assigned to you".
+  TICKETS: story, open subtasks, linked tickets with status (Blocked amber) and assignee ("you", "nobody"); closed ones
+  fold into "N closed" with their keys as links.
+- **0.14.0 one key, several repos** (the maintainer: "there are branches related to the same ticket but in different
+  projects, how shall we represent them?", then "it can have suffixes"; the proposal shown and approved): no list of
+  branches in WORK.md. `Where` names every repo, home first (`pricing, platform`); a later word that is no repo beside
+  this one is a note. One row per repo (`ABC-4546` for pricing, `ABC-4546@platform`), the repo before the title, each with
+  its own steps and PR; only the home row takes the blocker, drafts and In progress notes; a Todo heading naming a
+  repo is that repo's. In each repo the subtask's branch is `feature/KEY`, else a suffixed or other stem carrying the
+  key (`feature/KEY-x`, `fix/KEY`), else its first PR's. `push only after platform #358 merges` names the repo. The
+  Branches card keys nodes by repo and branch (the same name in two repos). "Not listed" in the Next card: a branch
+  with a story key in a repo beside this one that no row reads, found from each `.git` folder (~50 ms, no git process).
+- **0.15.0 stories of the local branches; a pick holds** (the maintainer: "by stories in the repo, I mean local
+  branches, may belong to different stories, I have two sessions BIL-018 and BIL-013 in billing repo, I want to be
+  able to switch ticketboard view to BIL-013 in the BIL-013 session from that page", "it was just an example"): this
+  replaces 0.12.0's list of every story folder. One row per story of a local branch (a subtask's export leads to its
+  story's folder, one walk of the tickets folder), its branches under it; the story shown is listed even with no
+  branch; branches whose key has no export go on one "No story folder" line. A session is listed on a story when its
+  name carries the story's key, a subtask's key or its code, else by its branch: sessions sharing a folder share its
+  branch. A pick holds until the next pick or `c: back to branch` (0.1.0's "ends when another story's branch is
+  checked out" is gone): with two sessions in one folder, a checkout may be the other session's.
+- **0.16.0 TypeScript, components** (asked by the pr-watch session, the maintainer's yes; the create-mod skill's
+  shape): TypeScript and TSX; `model.ts` types read.py's JSON, `state.ts` holds what the module keeps; the layout is
+  pure files in `rows/`, one per card, put together by `lines.ts`; the drawing is components (`Pane`, `Card`, `Line`,
+  `Segment`) behind `ui/context.ts`; the talks (`talk.ts`), the channels (`channels.ts`) and the Jira read (`jira.ts`)
+  have hooks of their own, their buttons reached through `ui.press` and `ui.input` hooks matched by element key;
+  `register.tsx` keeps the board's own events. Files of at most 300 lines; tests split per area with a kit, the pure
+  files tested without stubs, widths checked at 80 to 140 columns; `check.sh` runs the tests, tsc, validate and the
+  reader's tests. No change in look: the pane's drawn trees, old and new, are the same in six scenarios but for the
+  press handles. Found on the way: at 60 columns (the pane's floor) the subtasks card overflows (it needs about 76).
+- **0.16.1 branches card, clearer** (the maintainer: "would be nice to have a separation between branches, or coloring,
+  blue for main, it's unclear a bit when you look at it the first time"): the default branch at each tree's root is
+  blue, the repo before it stays plain, and a blank line parts one repo's tree from the next.
+- **0.17.0 the pick is kept; every repo named** (the maintainer: "it would be nice to persist the state of the opened
+  story, it resets to branch by default"; "if we have multiple repos involved, mention the name of the repo always in
+  stack"): a story picked in the Stories view, by `/ticketboard KEY` or by the tool is kept in `$.store` under
+  `pick:<session id>` (read.py's `me`, now in a no-board answer too) and read again after the module's first read, so a
+  reload (every merge into the linked folder) or a resume shows it; "back to branch" keeps ''. The branches card names
+  every tree's repo, this one's too, whenever it holds more than one.
+- **0.18.0 every repo with the key is read** (the maintainer: "don't understand why BIL-013 new branches are displayed
+  like this", "the ticket is in pending and the subtask too, but the ticketboard shows 100% green", then yes to the
+  fix): the "Not listed" line is gone. A subtask gets a row in every repo beside this one with a branch carrying its
+  key, after the repos its Where names, named by what the repo's name adds (`acme-platform` beside
+  `acme-svc-billing`: platform). BIL-013: ABC-3853's architecture #5 and platform #359 show, the bar 41/42.
+- **0.19.0 Jira tickets as a tree** (the maintainer: "in BIL-018 it's unclear what's up with so many tickets", "would
+  like to see tickets and subtasks displayed in a tree", then yes to the mockup and to leaving roadmap moves out): the
+  story; its open subtasks, each with the tickets it links; the closed subtasks folded into one line; then the story's
+  links, each after Jira's own word for it, read from the linking side ("implements XY-18", "blocked by ABC-3326"). A
+  linked ticket's news is its status, assignee and comments only: another team's field moves (Rank, Roadmap) are left
+  out. read.py keeps each link's words (`how`) and where a ticket hangs (`via`); no extra Jira calls.
+- **Status line** reads `⚠ ticketboard: ABC-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.
+- **0.20.0 the reader in TypeScript** (the maintainer: "I'm fine with the cost, 1800 lines is worth converting into a
+  filestructure with typescript"): read.py and its 71 tests are gone. The reader is `hooks/reader/`, eleven files of at
+  most 300 lines, run inside the mod: no Python and no Node to find. It reads through one `Facts` interface;
+  `reader/real.ts` implements it once over a small `Io` (run a program, read, write, list and stat a file, fetch, three
+  variables, the clock), which `hooks/facts.ts` builds from `$` and `tools/compare.mjs` from Node. gh answers are cached
+  30 s and Jira's 2 minutes in the temp folder, as before; one gh call at a time per module (read.py's lock across
+  processes is gone). Proof: on the fixture the board is read.py's to the last field, and on four real stories (BIL-018,
+  BIL-013, ABC-4546, ABC-3654) board and Jira card were the same as read.py's, after one fix (a Slack note's leading
+  "- "). Tests: read.py's tests moved over (`reader-*.test.ts`, against a fake made from the fixture, which
+  `tools/fixture.mjs` turns into a module since a test has no file system); the pane tests now answer the engine's own
+  calls (git, gh, find, ps, the files, Jira) from the fixture (`tests/engine.ts`), so they run the real reader end to
+  end. A press now hands its work back, so a test waits for it.
+- **0.21.0 a pick is seen at once, and reads are faster** (the maintainer: "stories open very slow, when I switched from
+  BIL-018 to BIL-013 I've waited quite a bit without any indication of something happening, as if clicking on the story
+  ignored me"): a pick switches the pane at once to "Opening ABC-3334  BIL-013: …" with a spinner and "reading WORK.md,
+  git and GitHub…", then draws the board; a pick that finds no board goes back to the stories. The reader runs gh 4 at
+  a time (was 1), lists every neighbouring repo's refs with one `find` (was one per repo), keeps whether a test is in a
+  commit for a day, and looks the other sessions up in parallel: BIL-013 cold 17 s → 8 s, warm 2.2 s → 0.5 s.
+- **0.22.0 a chosen story names the session** (the maintainer: "choosing a ticket in the board automatically renames
+  the session with /rename to the parent ticket number", then "it's just a command"): after a pick, Follow branch,
+  `/ticketboard KEY` or the open tool shows a story, the board runs `/rename <story key>` through `$.command.run`, the
+  story's key also for a subtask key. Once per story while the module is loaded, so a second pick of the same story
+  adds no line to the transcript. Opening the board without a choice, and a kept pick restored after a reload, rename
+  nothing.
+- **0.22.1 the rename runs** (0.22.0 never renamed live: the error was swallowed): `$.command.run` refused with
+  "called from a command.run hook, it would wait on the…", also from a timer started inside `/ticketboard`'s hook.
+  Now a choice leaves the key in `board.nameDue` and `rename.ts` runs `/rename` from its own timer, started at session
+  start; a failure shows as a toast. Checked live: `/ticketboard ABC-3334` renamed a fresh billing session to
+  ABC-3334.
+- **0.22.2 the session takes the ticket number** (the maintainer: "can the rename be the ticket number like BIL-018
+  instead of ABC-... if possible? ABC as a fallback", then "it can be different not just api you know? it should be
+  generalizable"): the name is the story's code, the `LETTERS-number:` its title starts with (WORK.md's H1
+  `# KEY — CODE: title`, else the Jira summary), any project's; with none, the Jira key. The code pattern now takes
+  digits after the first letter (`P2-5:`), as the sessions reader already did. ticket-workflow's table row for the H1
+  says the board renames the session with it.
+- **0.23.0 a merged PR is told to the session** (the maintainer: "ticketboard should notify session when a PR is
+  merged"): `merges.ts` keeps the URLs of the story's open PRs from read to read; one that a later read shows merged
+  goes to Claude by `$.prompt.submit`, framed as the ticketboard plugin's message, a turn of its own once the session
+  is idle. The notice names the PR, its repo, subtask, title and base, and the subtasks whose wait named it ("ABC-103
+  waited for it"); what to do next stays with Claude and the ticket-workflow skill. The first read only learns what
+  is open, so a reload, a new session or a pick never announces an old merge; a merge while the module was not
+  loaded is not told. Sent from the file's own timer, as `/rename` is, because a read can run inside `/ticketboard`'s
+  command hook. Not yet seen live on a real merge.
+- **0.24.0 a ticket can be started from the board, asked first** (the maintainer: "I want to be able to open a
+  ticketboard even if there are no branches", "what if I want to start working on a ticket, it should trigger the
+  ticket workflow, but be careful, maybe update ticketworkflow, because it also opens the ticket board, chicken and the
+  egg", "it should show only the story view, for me to choose, and I want a confirmation dialog in this case, so that I
+  won't start a ticket workflow by accident on the wrong ticket", "a story can be implemented already, or partially,
+  ticketworkflow skill should be able to handle that"): with no story on the branch, `/ticketboard` opens the Stories
+  view instead of a message. The view now also lists the repo's story folders that have no local branch ("no branch
+  yet"; an epic's folder is none), and ends with a box for a ticket key. A story with no branch, a typed key, or a key
+  given to `/ticketboard` with no story folder asks in Claude Code's own question dialog: "Start the workflow", "Show
+  the board only" (when there is a board to show), "Cancel". Start shows the story, or "Starting KEY" until the skill's
+  step 1 saves the export, and runs `/ticket-workflow start KEY`. A story with a branch opens at once, as before. The
+  question waits on `start.ts`'s own timer, because a hook may not wait on a person. No loop: only the person's answer
+  starts the skill, and the skill's `mcp__ticketboard__open` call only reads. ticket-workflow now says, on every start,
+  to find what is already done (story folder, branches, PRs, code) and begin at the first step not done; and how a
+  start from the board works. The view's layout options moved to `state.ts` (`viewNow`), so `register.tsx` stays
+  under 300 lines.
+- **0.24.1 the session is named first; Start is the last answer** (the maintainer: "the rename should go before ticket
+  workflow command, first thing"): on Start the board runs `/rename` (the story's ticket number, else the key) and then
+  `/ticket-workflow start KEY`; both wait for an idle session and run in that order, and the pick that follows names
+  it no more. A key with no story folder is named by the key, and by its ticket number once the export is read. The
+  question lists Cancel first and Start last, so a quick Enter never starts a workflow (seen live: Start was the
+  highlighted first answer). The Stories view hides "board" when there is no board to show. Seen live in
+  acme-accounts on main: `/ticketboard` opened the Stories view with its seven story folders as "no branch
+  yet", and `/ticketboard ABC-9999` asked; Cancel started nothing.
+- **0.24.2 the session's name ends with the repo** (the maintainer: "rename should include a repo suffix, to stop
+  confusing sessions"): `BIL-013-billing`. The repo part is what its name does not share with the folders beside it
+  (`repoPart`): acme-svc-billing is "billing", acme-platform-team "dotnet", and the two report
+  builders keep "daily-builder" and "weekly-builder" apart (the reader's `repoAlias` would give both "builder").
+  A repo with no neighbour like it keeps its whole name. The reader hands it over as `repo`; ticket-workflow's table
+  row for the H1 says so.
+- **0.24.3 sessions named the old way take the new name** (the maintainer: "notify sessions with same names to apply
+  the rename"): every session in a service repo runs the board, and the board knows its own session's name (`me`), so
+  no message is sent. A session whose name is the bare number of the story it shows (`BIL-018`, what 0.22 gave) is
+  renamed to the number with the repo (`BIL-018-billing`) by itself, once, after the reload this release brings.
+  Any other name is left alone until a story is picked.
+- **0.24.4 every old-style name takes the repo** (after 0.24.3, seen live: ABC-4546, OPS-022 and one BIL-013 were
+  renamed; another BIL-013, both BIL-018 processes, ABC-4654 and an OPS-022 on main were not, because their board showed
+  another story than their name, or nothing): the rule is now a name equal to the old name of any story the board
+  lists or shows (its ticket number, else its key), whichever is shown; it keeps its number and adds the repo. A
+  session in a service repo now reads once at start even with no story on its branch (no GitHub call on that path),
+  so it is renamed without `/ticketboard`; the pane stays closed.
+- **0.25.0 every shown and printed text follows the writing standard** (asked by pr-watch-dev, from
+  pr-watch-tools' `specs/writing-standard.md`; the maintainer approved the lines before and after): buttons
+  say what they do ("Open WORK.md", "Show stories", "Show board", "Follow branch", "Open thread"; the rest capitalised);
+  card headings in sentence case (Subtask, Branches, Jira, …); one word for one thing (pinned → picked, waits review →
+  in review, waits #353 → waits for #353, not cut yet → no branch yet, CI green / failing → CI passed / failed, open →
+  to do, N optional failed → N optional checks failed); each Next line starts with its verb, and planning names the
+  step to do ("Brief the ticket"); every error says what to do next ("This branch has no ticket key. Check out a
+  ticket's branch, or type /ticketboard with a key.", "Press Refresh to try again.", "The board asks again in 2
+  minutes."); hints in plain sentences, no colons. Long reasons now wrap instead of being cut. Kept: check.sh's "ALL
+  CHECKS PASSED" (create-mod's contract), the " · " between facts on a row (the board splits a state on it), and no
+  backticks (rule 13), since the pane would show them as typed.
+- **0.26.0 the Sessions card scrolls, and folds what ended** (the maintainer, 2026-10-08: "there are too many sessions
+  on screen add spoiler in the card and scrolling", then, after devboard's way was described, "yes, with the wheel
+  too, like devboard"): six sessions at a time from a first one; ▲ ▼ in the title move a page and show "1–6 of 14";
+  the ended conversations fold into "▸ N ended" (closed by default). Like devboard's lists: the card carries a hit
+  layer (`hit.tsx`, a Client that draws nothing and posts the pointer going down and the keys), its buttons and the
+  message box drawn over it where their room is (`Card.tsx`); a click selects it (blue edge), then the wheel over it
+  moves it a session a step (no faster than one every 90 ms) and the arrow and page keys a session or a page, at its
+  ends keeping the tick so the pane does not jump. A click elsewhere or another button (the focus ring moving, 400 ms
+  after the click) lets it go, and Escape lets it go before it closes the pane. Where the wheel is over comes from
+  `cardBox` (the pane's layout is a column of cards a line apart) and the pane's scroll as last drawn. `scroll.ts` holds
+  the hooks and the pure `wheel()`.
+- **0.26.1 a click anywhere off the Sessions card lets it go** (the maintainer: "clicking out of the card should deselect
+  same as devboard"): 0.26.0 let it go only when the focus ring moved, so a click on text or blank room did nothing.
+  Now every card and the button row carry a hit layer over them, their buttons and the message box drawn over that
+  (`ui/HitLayer.tsx`), and the gaps and margins are boxes with layers of their own; a click on any layer but the
+  card's lets it go. Seen live: a layer under the others (devboard's `bg-root`) hears nothing in the pane, since what
+  is drawn over it takes the click; a click on another card's text, on the gap above the card and on a button
+  (Message, then Cancel) all behaved. A layer holding the keyboard moves the pane with the scroll keys, to a row marker
+  (`boardRow`). Rows no longer light up under the pointer, as on devboard. The auto-rejoin test, which runs 100 s of
+  the board's timers, gets 20 s: it once passed 5 s on a busy machine.
+- **0.26.2 a typed /ticket-workflow KEY names the session at once** (the maintainer: "your rename is still waiting for
+  it's turn even though it should've been the first thing to do in the session, maybe update the ticket-workflow
+  skill"): the skill's open call left the name to `/rename`, which waits for an idle session, so it ran after the
+  skill's whole turn (seen live: queued 13:06, ran 13:17). Now the prompt's own hook (`classic.UserPromptSubmit`)
+  answers with `sessionTitle`, which writes the same title and agent name as `/rename` (checked with a settings hook
+  in a headless run, also on a typed skill command, whose hook sees the raw `/name KEY`). The name is the shown story's
+  number for its key or a subtask's, a listed story's number, else the key; the open call that follows names it no
+  more. No skill change: Claude cannot run `/rename`. A start in plain words ("let's work on KEY") still names the
+  session after the turn.
+- **0.27.0 channels are gone** (pr-watch-dev, 2026-10-08: "PR Watch is done with channels; you may retire the Channels
+  card and auto-rejoin", "PR Watch has used no channels since v1.91.0 (2026-10-07). Findings and replies go straight
+  to the session on the PR's branch"; the maintainer, 2026-10-06: "open-channel will be retired after PR-watch
+  finishes removing the open-channel dependency and cleaning up it's usage, it will message you"). Removed: the
+  Channels card, auto-rejoin and its toggle, join detection (`joins.ts`, `channels.ts`), the reader's channel files,
+  joined channels and the check for this session's watch process (`reader/chans.ts`, `watched`), the channel button.
+  The Sessions card and session messaging stay. A Where cell's repo is now found among the folders beside the repo
+  only, no longer through a channel file's participants; the fixture lists acme-platform beside acme-invoices, as a
+  real workspace does, so its session names end "-invoices". The pr-watch config is read through jira-ticket's
+  `config.sh` (open-channel's gave the same values), so deleting the open-channel skill breaks nothing here.
+  ticket-workflow: the `CHANNEL-*.md` row left "What the ticket board reads", and steps 6 and 11 no longer offer a
+  channel file. Then, in pr-watch-dev's words, the rule on private review findings: they live on the My PRs page,
+  reach the session only with the PR's Auto-fix on or Send to my session, are answered with `pr-watch-ctl.sh reply`,
+  and the self-review file's `head` must match before a review is called clear. pr-watch-dev removed the open-channel
+  skill itself (no longer shipped since v1.91.0).
+- **0.28.0 the board is calmer** (the maintainer: "I want this prettier, more modern, better UI/UX", shown a preview
+  page drawn by the board's own layout code, then "keep all four"): four changes.
+  1. Next comes first: its card sits right under the story, no longer fifth.
+  2. Quiet cards shut to one line: Jira with nothing new ("nothing new · 4 open · 1 blocked") and Sessions with no
+     conversation ("14 on this Mac · 2 busy"). A press on the heading (`▸`/`▾`) opens or shuts the card; the choice
+     is kept until the module reloads (`board.fold`), and a card with news or a conversation opens by itself until
+     then. A click in the shut Sessions card selects it, which opens it while it is selected. Mark read leaves Jira
+     open when the person opened it, else it shuts with nothing new.
+  3. The Jira card: a title after each key; the story's open links grouped under Jira's word, said once, blockers
+     first; every closed ticket, subtask or link, folded into the last line ("8 closed  ABC-101 …"); "Tickets" is
+     a sub-heading only when news sits above it. On ABC-3334's shape: 14 rows to 9 open, 3 shut.
+  4. One colour per meaning on every card: Jira's statuses now take the board's colours (red blocked, blue in
+     progress, review, testing or QA, amber pending or on hold, dim closed, to do plain; `statusTone`).
+  The view-only presses (view, closed stories, a subtask's steps, fold) moved out of register.tsx into `viewPress`
+  in state.ts, which keeps register.tsx under 300 lines. No ticket-workflow change: the board reads nothing new.
+- **0.28.1 the planning steps follow the session** (the maintainer, 2026-10-08: "isn't it kinda out of sync?", on a
+  board saying "Next: Brief the ticket" while its session had loaded check-architecture and was surveying the repo):
+  steps 2 to 4 leave no file until WORK.md is written. Now loading the skill a step uses marks it done at once
+  (`planning.ts`, on `skill.prompt`): check-architecture or check-reference the architecture, ticket-briefing the
+  brief ("briefing" until BRIEFING.md is there). Kept in `$.store` under `planned` by story key, for every session, and
+  handed to the reader as `planned`. Next leaves the brief out, since it is only for a ticket that is not obvious, and
+  a brief not written shows "skipped" once a later step is done. Survey still waits for WORK.md (no skill marks it),
+  so after the architecture Next says "Survey the repo". Also: no "0 of 0 steps" before there are subtasks, and a shut
+  Jira card says no "0 open". ticket-workflow's table row for planning steps 1-6 names the skills.
+- **0.28.2 Refresh in the Stories view is seen** (the maintainer: "is this refresh a button? no reaction from it"): it
+  read again, but the Stories view drew nothing while it read and nothing changed after. Now a press shows at once,
+  and the Stories card's corner says "refreshing" with a spinner until the read ends, as the story card's does.
+- **0.28.3 The buttons under the cards take clicks**: Refresh in the Stories view still took no hover or click in the
+  real pane. The box of a loose row (`LayeredLine`, ui/HitLayer.tsx) had no width, so its hit layer and the buttons
+  lifted over it had no room. It now takes the card's width, as devboard's `block()` does. A test pins the width;
+  the tests press by key, so only a real click proves it.
+- **0.28.4 Refresh in the Stories view takes clicks, and spins where it is pressed** (the maintainer: "refresh still
+  doesn't highlight and click and no spinner"). 0.28.3's width was not the cause. Found by driving a second Claude Code
+  in tmux with real mouse events: the engine draws a Client whose top is scrolled out of the pane at its whole height
+  from the window's top, so a tall card scrolled down reaches that many rows past its bottom. The Stories card's hit
+  layer took Refresh's hover and click; the ticket view's cards rarely scroll that far. Each card's hit layer now
+  starts under its scrolled-away rows (`hiddenRows`, lines.ts; the pane redraws on every scroll). And a spinner after
+  the buttons while a read runs (`buttonRow`, rows/text.ts): with Refresh in view, the card's "refreshing" is not.
+- **0.29.0 The start question is asked in the pane, and `/ticketboard KEY` asks too** (the maintainer:
+  "/ticketboard ABC-3940 doesn't ask me to start the workflow, just opens the board", then "maybe make the dialog with
+  choices in the ticketboard view?"). The command asked only for a key with no story folder; a story with a folder but
+  no branch opened at once, though its Stories row asks. Now both follow one rule (`unstarted`, start.ts). The question
+  was a `$.ui.ask` dialog in the conversation column, away from the pane; now the pane shows it in place of the board
+  (`offerNodes`, rows/stories.ts): the story, what Start does, and [ Cancel ] [ Show the board only ] [ Start the
+  workflow ], no hotkeys. No timer waits on the person any more. Cancel leaves the board as it was; a key with no folder
+  still lands on the Stories view. Closing the pane drops the question. The skill's MCP tool still never asks.
+  ticket-workflow's "Started from the board" note names `/ticketboard KEY` too; what the board reads is unchanged.
+- **0.29.1 A subtask's state says what is true** (the maintainer: "those states are unclear, either name them better,
+  or add a legend"). An active subtask's word was its next step made a verb: "branching" for one with no branch,
+  "handing over" for one with every box ticked and no PR. Both read as something running. Now "no branch" ("drafted"
+  when it has a draft) and "ready for PR"; coding, testing and verifying stay. Better words, no legend: a legend
+  costs rows on every board.
+- **0.30.0 A click on any card's heading folds the card** (the maintainer, on the dev board, 2026-10-09: "I don't want
+  show/hide I want to be able to click the header of any card and collapse it", then "tell it to the ticketboard
+  session as well"; pr-watch-dev brought it). Only Jira and Sessions folded, by a ▾/▸ button on their title, and the
+  choice lasted until a reload. Now every card folds, Story, Next, Planning, Subtasks, Branches, Acceptance, Jira,
+  Slack, Sessions and the Stories view's card, by a click anywhere on its heading line or the border over it. The
+  card's hit layer says which row was clicked (hit.tsx posts y); fold.ts's `headClick` counts the rows scrolled away,
+  since the layer starts under them (0.28.4). The mark is dim text, not a button, so the whole line is the target and
+  the heading's own buttons keep their clicks. A folded heading keeps a summary. The folds are kept in $.store, as
+  Mark read is, for every session. The ▸ on a subtask row and "▸ N ended" stay: they open rows inside a card, not the
+  card. Checked with real mouse clicks in tmux: a heading folds and opens, its top border too, Mark read and ▼ do not
+  fold, a row lower down does not, a heading whose border is scrolled away folds, and the folds come back after a
+  reload.
+- **0.31.0 The Sessions card shows only sessions that run** (the maintainer: "ticketboard shows 22 sessions in the
+  session view, kinda useless, some of them are obsolete, some of them have duplicate names, collaborate with
+  pr-watch-dev on that"). 16 of the 22 were Claude processes whose IntelliJ terminal tab was closed: no terminal, ps
+  state E (stuck exiting), no memory, never reaped by the IDE. `kill -0` still answered for them, so they looked
+  live. Each shared its name with the session restarted after the IDE restart, which made the repeated names. The rule,
+  agreed with pr-watch-dev for the ticket board, the dev board and PR Watch's sessionlist.py: the process runs, has no
+  E state and is no zombie, and its start (ps lstart, C locale) matches the file's procStart. The file keeps that in
+  UTC, so starts a whole number of quarter hours apart, within a day, are one; a reused pid fails it. One `ps` call
+  replaces a `kill -0` per file. One row per session id, the one updated last (it was started last). A name that
+  still repeats gets the folder's part, or when each opened. pr-watch-dev checked the dead ones refuse their message
+  socket and the live ones accept, as ListAgents shows; the board does not use that socket, which is Claude Code's.
+  Checked on the real card: 6 sessions, as ListAgents lists.
+- **0.31.1 The Sessions card says how many closed terminals it hid** (the maintainer, through pr-watch-dev: "need a
+  button in ticketboard to clear sessions for terminals that were closed, or do it automatically, cause it's no
+  bueno"). 0.31.0 already hides them by itself, so no button: the board cannot end them either, only the terminal
+  app that holds them can. One dim line at the card's end says how many and why, so a shorter list is not a mystery.
+  Counted as the card's own sessions are (not headless, not PR Watch's, not this one). Checked on the real card: 17.
+- **0.32.0 /ticketboard KEY works outside a service repo** (the maintainer, 2026-10-12, in acme-architecture:
+  "Unknown command: /ticketboard"; offered a one-line why, a story by key, or no change, chose the story by key). The
+  mod added nothing in a repo whose name has no folder under the tickets folder. Now it adds `/ticketboard` in any git
+  repo. There `/ticketboard KEY` finds the story folder, takes the service from its first folder
+  (`tickets/acme-orders/…`) and reads the story from that repo beside this one, as that repo's own session
+  would: its branches, PRs and CI, and its checked-out branch ("acme-orders on main" on the story card). With
+  no key it says to give one; a key with no story folder says so and the story shown stays; the pick is kept, as in a
+  service repo. The board only shows the story there: no open tool (the skill's, for service repos), no Stories
+  view (no branch to follow, and nothing to start in the wrong repo), no start question, no /rename (the session keeps
+  its own name), no merge notice and no planning step marked (both are for the session doing the work). Checked in
+  tmux in acme-architecture: no key, ABC-4429 (orders), a wrong key, ABC-4766 (pricing). ticket-workflow's table
+  gains the row for the story folder's first folder.
+- **0.32.1 Outside a service repo the pick names the session after its own repo** (the maintainer: "why didn't it
+  rename", then "yes, name it after its own repo"). 0.32.0 left the name alone, so as not to give the session the
+  service's suffix, the name of the session doing the work. Now the rule is the one a service repo has, with this
+  session's own repo: `/ticketboard ABC-4766` in acme-architecture renames it `ABC-4766-architecture`. The reader's
+  `repo` is the session's own repo's part; a typed `/ticket-workflow KEY` and an old bare name follow it too. Still no
+  merge notice and no planning step there. Checked in tmux in acme-architecture.
+- **0.33.0 A ticket with no subtasks is its own one subtask** (the maintainer, on ABC-4766's board: "what is this
+  planning"). ABC-4766 is a task with no subtasks, PR #198 open, and the board said planning 1 of 6. It read
+  branches and PRs only through subtasks, so a ticket with none had no rows, nothing "started", and its ACs said
+  "its subtask is not in this story". Now, with no subtask table in WORK.md and no subtasks in the export, the ticket
+  is its own one subtask: its `feature/KEY` branch and PRs, in this repo and in any repo beside it with the key, make
+  its rows; Acceptance rows `In` the ticket's key follow its PR; planning is over once its branch exists, the WORK.md
+  step too (a hand-written WORK.md has no Todo). The story card says "no subtasks" (and "1 subtask", no longer "1
+  subtasks"). Read on the real ABC-4766: planning done, #198 (pricing) and #8 (architecture) in review, AC 1–4 tested
+  in #198. ticket-workflow's table gains the row.
+- **0.34.0 A subtask closed in Jira is done** (brought by the ABC-4655-billing session: "a Closed bug that was
+  fixed under other tickets' PRs shows as 0/6, not as done"). ABC-4655, a bug, was fixed by billing #88 (ABC-4542)
+  and #90 (ABC-3855); no branch or PR carries its key, QA closed it. The board read a subtask's steps only from its
+  branch and PRs, never from Jira. Now a subtask whose own export says Closed, Done, Resolved, Won't do or Cancelled
+  (words.ts's CLOSED, as the Stories view and the Jira card use) and that has no PR of its own open is done: every step,
+  "closed in Jira", in the merged group, never active; its ACs follow (met, "not a test" for a QA proof). An open PR
+  still says where it stands. The board does not follow the other tickets' PRs: Jira says the ticket is closed, which
+  is what counts, and their keys are the other tickets'. The export's status is as fresh as its last jira-ticket sync.
+  Read on the real ABC-4655: 6/6, AC 1 met. WORK.md needs no other shape; ticket-workflow's table gains the row.
+- **0.35.0 A linked ticket's new status is told to the session** (the maintainer: "any change in status of those
+  tickets, even if they're not mine, should notify the session", then "the ticket workflow can update statuses of the
+  tickets it works on, I'm interested in tickets that are dependencies"). The Jira card already holds every ticket the
+  story or a subtask links to, one step out, with its status. Now `notices.ts` (was `merges.ts`: one file and one timer
+  for what the board tells the session) keeps those statuses from Jira read to Jira read; one that changed goes to
+  Claude as the plugin's message, as a merged PR does: the key, title, old and new status, who moved it when the card's
+  news says, and the link's words. The story and its subtasks are not told. The first read of a story only learns, so
+  a reload or a pick tells no old move; a move while no session ran is not told. Jira is read every 2 minutes with
+  answers cached 2 minutes, so a move reaches the session within about 4. Not yet seen live on a real move. WORK.md
+  needs no other shape; the skill is unchanged.
+- **0.36.0 A linked ticket's PRs and their deploy** (ABC-4766-pricing: ABC-4766 is blocked by ABC-4788, another team's
+  ticket whose code goes in a repo we do not watch; AC 5 waits for its PR to merge and its deploy run on main to put it
+  in dev, and Jira's status says so late or never; it ran its own 15-minute poller. The maintainer chose its a) and b)).
+  The Jira read now asks GitHub, once per linked ticket, for PRs in any repo naming its key: one GraphQL search (state,
+  branch, base, merge time in one answer). The search also finds PRs that only mention the key in their body
+  (ABC-4788's search found ABC-4766's platform #362), so only a PR whose title or branch names the key is the ticket's.
+  For a PR merged in the last 3 days it reads that repo's push runs on the PR's base; a run whose workflow's name says
+  deploy, started after the merge, gives deploying, deployed (one ended green) or deploy failed. The card shows each
+  PR under its open linked ticket; `notices.ts` tells an opened, merged, closed or reopened PR and a deploy that ends
+  green or red, with the run's page when red. A ticket whose PRs GitHub did not answer keeps what was known, so a
+  failed read never tells a PR again. The link's words now name both keys ("ABC-100 links ABC-200 as …"). Jira's half
+  of `reader/real.ts` moved to `reader/jirahttp.ts`, to keep both under 300 lines. Not yet seen live on a real merge.
+- **0.37.0 A check WORK.md declares** (ABC-4766-pricing's c), confirmed by the maintainer: "the last step of a story
+  often happens outside Jira and GitHub. A DevOps hand edit, a schema registry delete, a topic purge. Today every
+  session writes its own poller for that, and the poller dies with the session"; ABC-4766's AC 5 waits on three dev
+  schema registry artifacts answering 404). A line `Check: <what> waits on <code> from <urls>`, anywhere in WORK.md,
+  a bullet or not; the URLs go on in the lines right under it that hold nothing but URLs, since three long URLs
+  never fit one wrapped line. `checks.ts` reads them every 15 minutes (the peer's own pace) with curl, not `$.http.fetch`, for its
+  20-second limit: the registry is internal and off the VPN never answers. Each URL's code is kept in $.store under
+  checks:<session id>, unlike the merge and linked-ticket notices, which only learn on a reload: a check runs every 15
+  minutes and the mod reloads at every save here, so a change between the last read and a reload would be lost. A code
+  that changed goes to Claude through `notices.ts`'s send (`wire.tell`); no answer is no change. The acceptance card
+  shows each check under the ACs, and shows with no Acceptance table too. ticket-workflow gains the table row and the
+  rule: write a check instead of a poller, delete it once the AC is met. Read on the real registry: 200, as the peer
+  sees. The Jira card's row there now also names the linked PRs and the messages of 0.35.0 and 0.36.0. register.tsx's
+  pick save became one line, to stay under 300.
+- **0.37.1 A check is read every 2 minutes**, not 15. The maintainer: "isn't 15m too much?" 15 was the peer's poller's
+  pace, copied. A GET with no credentials costs nothing next to the gh and Jira reads, and the step it waits on is
+  told the moment it is seen, so the board reads checks at Jira's pace. Off the VPN a round still waits 20 s per URL,
+  four at a time, and never overlaps the next one (`checks.running`).
+- **0.37.2 A read asked for while one runs is followed by one more** (pr-watch-dev, 2026-10-13: on the dev board a
+  press's result showed, the old state came back from a timer read that began before the press, then the result
+  again). Here no press writes the board's data itself, so it never flickered back, but the same cause lost a read:
+  `refresh()` and `refreshJira()` handed back the read under way, which began before the change. After a pick, the
+  Jira card waited up to 2 minutes for the next Jira read; a planning step marked mid-read showed at the next local
+  read, 10 s on (60 s with the pane closed). Now a read asked for meanwhile sets `again`, and one more read runs right
+  after. A read for a story no longer pinned still drops its answer (the pin is this board's change counter, which
+  the dev board builds in general). And "Starting KEY" held only while the board's data was not ok: start.ts's tick
+  took the last story's board, still read, as the started one, and the pane showed it. Now both wait for the started
+  key's own story. Tests hold the fake answers (`world.hold`) and fail without the fix.
+- **0.37.3 No real names, no machine paths** (pr-watch-dev, 2026-10-13: the board moves into the pr-watch repo as an
+  optional plugin, with its history; the maintainer: "add ticket-workflow and ticket-board, sanitized, as optional
+  skills plugins to enable/install in PR Watch", "Into pr-watch"). Current files only; the history stays as it was.
+  Real ticket keys, repos, services, a product and the author's name became made-up ones everywhere, this file too
+  (ABC-, BIL-, PRC-, OPS-, XY- keys; acme-* repos; billing and pricing for the two services; "schema registry"). The
+  mockups went: a real story's data in HTML and PNG (in the history). Paths: Claude Code's own folder is
+  CLAUDE_CONFIG_DIR, else $HOME/.claude, for the jira-ticket skill's config.sh and the sessions folder, as the dev
+  board does; the tickets folder with no pr-watch config is $HOME/tickets. plugin.json has no author;
+  marketplace.json's owner is PR Watch.

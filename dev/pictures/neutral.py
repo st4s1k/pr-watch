@@ -6,7 +6,9 @@ text and in a field's shown value, never in its tags, styles or scripts:
 - PR Watch's config: each repo's name, GitHub name and owner, your login, the GitHub host, the Jira site and team,
   the reference repos' folders;
 - the words in neutral-words.txt and in this Mac's neutral-words.local.txt (git ignores it): teammates' names,
-  the company's words.
+  the company's words;
+- each login and name in PR Watch's authors.json (in the config's state_dir): a gallery one (dora-ivy, Dora Ivy);
+  found 2026-10-13: a teammate's login was only there.
 A picture inside the page (a screenshot) is blurred: its words cannot be swapped."""
 import json
 import os
@@ -15,10 +17,14 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORDS = os.path.join(HERE, "neutral-words.txt")                     # in git: its form, and no real word
 LOCAL = os.environ.get("NEUTRAL_WORDS") or os.path.join(HERE, "neutral-words.local.txt")   # this Mac's real words
-CONFIG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "config.json")   # the clone's (the tools are its dev/)
+CONFIG = (os.environ.get("NEUTRAL_CONFIG")                            # the tests' own
+          or os.path.join(os.path.dirname(os.path.dirname(HERE)), "config.json"))   # the clone's, whose dev/ this is
 REPOS = ["api", "web", "billing", "ledger", "jobs", "search", "auth", "reports"]   # the gallery's first
+PEOPLE = ["dora-ivy", "ana-lee", "bo-reid", "dan-moss", "eli-park", "fay-wu", "mia-kos", "nico-ray", "sam-oak",
+          "tia-park", "zoe-hart"]                                    # the gallery's logins (dashboard/ui/dropdown)
 KEY = re.compile(r"(?<![\w-])([A-Z][A-Z0-9]{1,9})-(\d+)(?!\w)")       # XYZ-3937, XYZ-023
-KEPT = {"API", "ABC", "UTF", "ISO", "SHA", "RFC", "HTTP", "TLS"}      # neutral keys, and names that only look like one
+KEPT = {"API", "ABC", "PAY", "UTF", "ISO", "SHA", "RFC", "HTTP", "TLS", "ADR"}   # the gallery's and the tour's keys,
+                                                                                 # and names that only look like one
 TAG = re.compile(r"(<[^>]*>)")
 SHOWN = re.compile(r'(\b(?:value|placeholder)\s*=\s*")([^"]*)(")', re.I)   # a tag's words that show on screen
 COMMON = {"www", "github", "com", "net", "org", "io", "atlassian"}    # a host's words that name nobody
@@ -47,12 +53,25 @@ def hosts(address, neutral):
     return [(name, neutral)] + [(word, "acme") for word in name.split(".") if word.lower() not in COMMON]
 
 
-def configured(path=CONFIG):
-    """The real words in PR Watch's config, each with its neutral one; none when there is no config."""
+def read_json(path):
+    """A JSON file's object; {} when there is none, or it is broken."""
     try:
         with open(path) as source:
-            config = json.load(source)
+            found = json.load(source)
     except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def words_only(pairs):
+    """The pairs whose real word is long enough to swap: a word of 1 or 2 letters is in too many others."""
+    return [(real, neutral) for real, neutral in pairs if isinstance(real, str) and len(real) >= 3]
+
+
+def configured(path=CONFIG):
+    """The real words in PR Watch's config, each with its neutral one; none when there is no config."""
+    config = read_json(path)
+    if not config:
         return []
     pairs = hosts(config.get("jira_site"), "example.atlassian.net") + hosts(config.get("github_host"),
                                                                          "github.example.com")
@@ -65,7 +84,54 @@ def configured(path=CONFIG):
     for at, folder in enumerate(config.get("reference_repos") or []):
         if isinstance(folder, str):
             pairs.append((os.path.basename(folder.rstrip("/")), "reference" if at == 0 else f"reference-{at + 1}"))
-    return [(real, neutral) for real, neutral in pairs if isinstance(real, str) and len(real) >= 3]
+    return words_only(pairs)
+
+
+def people(data):
+    """authors.json's logins, each with its display name (None when it has none), a login once in any case:
+    {"names": {"<host>/<login>": {"name"}}, "prs": [["<repo>#<n>", login]]} (bin/authors.py)."""
+    found, seen = {}, set()
+
+    def add(login, name):
+        if isinstance(login, str) and login and login.lower() not in seen:
+            seen.add(login.lower())
+            found[login] = name if isinstance(name, str) else None
+    names, prs = data.get("names"), data.get("prs")
+    for key, value in names.items() if isinstance(names, dict) else ():
+        add(key.rpartition("/")[2], value.get("name") if isinstance(value, dict) else None)
+    for pair in prs if isinstance(prs, list) else ():
+        if isinstance(pair, list) and len(pair) == 2:
+            add(pair[1], None)
+    return found
+
+
+def authors(path=CONFIG):
+    """Each login and name in PR Watch's authors.json with a gallery one, in the logins' order: the first login
+    becomes dora-ivy, its name Dora Ivy. Your own login is the config's ("you"), and so is your name."""
+    config = read_json(path)
+    folder = config.get("state_dir")
+    if not isinstance(folder, str) or not folder:
+        return []
+    found = people(read_json(os.path.join(os.path.expanduser(folder), "authors.json")))
+    me = config.get("me") if isinstance(config.get("me"), str) else ""
+    logins, pairs = {login.lower() for login in found}, []
+
+    def named(login, neutral):                         # a name the cache could not read is the login itself
+        name = found[login]
+        return [(name, neutral)] if name and name.lower() not in logins else []
+    others = sorted((login for login in found if login.lower() != me.lower()), key=str.lower)
+    for at, login in enumerate(others):
+        neutral = PEOPLE[at] if at < len(PEOPLE) else f"user-{at + 1}"
+        pairs += [(login, neutral)] + named(login, " ".join(part.capitalize() for part in neutral.split("-")))
+    for login in found:
+        if me and login.lower() == me.lower():
+            pairs += named(login, "you")
+    return words_only(pairs)
+
+
+def pairs(path=CONFIG):
+    """Every real word with its neutral one: the word lists', the config's and authors.json's."""
+    return known() + configured(path) + authors(path)
 
 
 def same_case(found, neutral):

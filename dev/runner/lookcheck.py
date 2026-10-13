@@ -33,12 +33,16 @@ def is_png(path):
         return False
 
 
+def pictures(wt):
+    """The side-by-side pictures the build adds or changes: tests/looks/*.png, real PNGs."""
+    return sorted(name for name in builddiff.changed(wt)
+                  if name.startswith(LOOKS) and name.endswith(".png") and is_png(os.path.join(wt, name)))
+
+
 def refusal(wt, item):
     """What ship.py says when the item names a mockup, shows a part and the build has no side-by-side picture, else
     None."""
     named = sorted(set(MOCKUP.findall(item)))
     if not named or SHOWS_NOTHING.search(item):         # no mockup, or nothing built to put next to it
         return None
-    pictures = [name for name in builddiff.changed(wt)
-                if name.startswith(LOOKS) and name.endswith(".png") and is_png(os.path.join(wt, name))]
-    return None if pictures else RULES.format(named=", ".join(named), wt=wt, TOOLS=TOOLS)
+    return None if pictures(wt) else RULES.format(named=", ".join(named), wt=wt, TOOLS=TOOLS)

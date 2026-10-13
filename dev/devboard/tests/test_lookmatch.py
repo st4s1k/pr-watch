@@ -2,7 +2,8 @@
 the mockup style it's cleaner, more modern"). runner/prompt.md names the step; ship.py --remove refuses an item that
 names a mockup when the build has no side-by-side picture in tests/looks/ (runner/lookcheck.py), unless the item says
 "Nothing visible yet"; and pictures/side-by-side.py puts the two pictures in one, each at its real size, shot by a fake
-Chrome here. Everything runs in temp folders: a git folder stands for ../pr-watch-work/dev.
+Chrome here. Both refuse a picture that shows a real word, naming it and its half; its words come from a made-up reader
+(wordskit.py). Everything runs in temp folders: a git folder stands for ../pr-watch-work/dev.
 
     /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_lookmatch.py'
 """
@@ -13,8 +14,11 @@ import struct
 import subprocess
 import sys
 import tempfile
+import json
 import unittest
 import zlib
+
+import wordskit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -90,12 +94,30 @@ class ThePrompt(unittest.TestCase):
                       "any difference it can see fails the review",
                       "Give it the whole accepted picture, not a crop",
                       "with neutral names, since tracked files keep no",
-                      "--redraw <its built width> --out <that picture>"):
+                      "--redraw <its built width> --out <that picture>",
+                      "It refuses a picture that still shows a real word, naming the word and its half",
+                      "or `--blur-built` blurs the built half's"):
             self.assertIn(words.lower(), text.lower())
 
 
 class Built(Folder):
-    """A git folder that stands for ../pr-watch-work/dev: WORK.md with this first item, committed; ship.py run on it."""
+    """A git folder that stands for ../pr-watch-work/dev: WORK.md with this first item, committed; ship.py run on it,
+    its real words from a config and a word list in another temp folder, with the made-up reader's."""
+    def setUp(self):
+        super().setUp()
+        self.fakes = tempfile.mkdtemp(prefix="lookmatch-words-")
+        self.addCleanup(shutil.rmtree, self.fakes)
+        os.makedirs(os.path.join(self.fakes, "state"))
+        with open(os.path.join(self.fakes, "state", "authors.json"), "w") as out:
+            json.dump({"names": {"github.corp.com/bsilva": {"name": "Bruno Silva"}}}, out)
+        with open(os.path.join(self.fakes, "config.json"), "w") as out:
+            json.dump({"me": "jdoe", "state_dir": os.path.join(self.fakes, "state")}, out)
+        with open(os.path.join(self.fakes, "words.txt"), "w") as out:
+            out.write("Lindqvist = Lane\n")
+        wordskit.lines(self.fakes)                                  # a clean picture: only its name lines
+        self.env = dict(os.environ, NEUTRAL_CONFIG=os.path.join(self.fakes, "config.json"),
+                        NEUTRAL_WORDS=os.path.join(self.fakes, "words.txt"), **wordskit.fake_tools(self.fakes))
+
     def git(self, *args):
         return subprocess.run(["git", "-C", self.dir, *args], env=GIT, capture_output=True, text=True, check=True)
 
@@ -105,8 +127,9 @@ class Built(Folder):
         self.git("add", "-A")
         self.git("commit", "-qm", "base")
 
-    def ship(self, title, *more):
-        return subprocess.run([sys.executable, SHIP, self.dir, "--remove", title, *more], capture_output=True, text=True)
+    def ship(self, title, *more, **env):
+        return subprocess.run([sys.executable, SHIP, self.dir, "--remove", title, *more], capture_output=True, text=True,
+                              env=dict(self.env, **env))
 
 
 class ShipLook(Built):
@@ -178,6 +201,57 @@ class ShipLook(Built):
         self.git("add", "-A")
         self.assertEqual(self.ship("The My PRs header takes the mockup's look.").returncode, 0)
 
+    def test_a_picture_that_shows_a_real_word_is_refused_naming_it_and_its_half(self):
+        self.start(LOOK)
+        self.write("tests/looks/mineheader.png", png(4, 2))
+        wordskit.lines(self.fakes, ("Built · built.png", 48, 48), ("XYZ-4672 by bsilva", 100, 120),
+                       ("Lindqvist, Bruno Silva", 700, 120))
+        run = self.ship("The My PRs header takes the mockup's look.")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("ship.py: tests/looks/mineheader.png still shows real words, and PR Watch's tracked files keep "
+                      "none:\n  XYZ-4672, in the built half\n  bsilva, in the built half\n  Lindqvist, in the mockup half"
+                      "\n  Bruno Silva, in the mockup half", run.stderr)
+        self.assertIn("--blur-built blurs the built half's words", run.stderr)
+        self.assertEqual(self.read("WORK.md"), work(LOOK))
+
+    def test_a_clean_picture_ships(self):
+        self.start(LOOK)
+        self.write("tests/looks/mineheader.png", png(4, 2))
+        wordskit.lines(self.fakes, ("API-4672 by dora-ivy", 100, 120))
+        run = self.ship("The My PRs header takes the mockup's look.")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(wordskit.logged(self.fakes, "read"), [os.path.join(self.dir, "tests/looks/mineheader.png")])
+
+    def test_only_the_builds_own_pictures_are_read(self):
+        self.start(PLAIN)
+        self.write("tests/looks/rules.png", png(4, 2))            # in git before the build
+        self.git("add", "-A")
+        self.git("commit", "-qm", "the item before")
+        wordskit.lines(self.fakes, ("XYZ-1", 100, 120))
+        self.assertEqual(self.ship("A fix with no look.").returncode, 0)
+        self.assertEqual(wordskit.logged(self.fakes, "read"), [])
+
+    def test_a_picture_whose_words_cannot_be_read_is_refused(self):
+        self.start(LOOK)
+        self.write("tests/looks/mineheader.png", png(4, 2))
+        run = self.ship("The My PRs header takes the mockup's look.", FAKE_READ_FAIL="1")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("the words of tests/looks/mineheader.png could not be read, so real names cannot be ruled out: "
+                      "readwords: Vision is not there", run.stderr)
+        self.assertEqual(self.read("WORK.md"), work(LOOK))
+
+    def test_a_shot_from_before_the_build_is_read_whole(self):
+        self.start(LOOK)
+        self.write("tests/looks/mineheader.png", png(4, 2))
+        self.write("tests/looks/mineheader-before.png", png(4, 2))
+        wordskit.lines(self.fakes, ("waits for XYZ-1", 100, 120), name_line=False)
+        run = self.ship("The My PRs header takes the mockup's look.")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("tests/looks/mineheader-before.png still shows real words, and PR Watch's tracked files keep "
+                      "none:\n  XYZ-1, in the picture", run.stderr)
+        wordskit.lines(self.fakes, ("waits for API-1", 100, 120), name_line=False)
+        self.assertEqual(self.ship("The My PRs header takes the mockup's look.").returncode, 0)
+
     def test_the_missing_picture_and_a_bad_changelog_are_named_together(self):
         self.start(LOOK)
         self.write("CHANGELOG.md", "# Changelog\n\nThe intro.\n\n## v1.0.0\n\n### Old\n\n- **Fixed** Old.\n")
@@ -214,12 +288,18 @@ PAGE = """<html><head><style>.comet { color: red }</style></head><body><b class=
 
 
 class SideBySide(Folder):
-    def side(self, built, mockup, *more, fail=""):
+    def setUp(self):
+        super().setUp()
+        wordskit.lines(self.dir)                                    # a clean picture: only its name lines
+
+    def side(self, built, mockup, *more, fail="", **more_env):
         chrome = self.write("chrome", FAKE_CHROME)
         os.chmod(chrome, 0o755)
-        config = self.write("config.json", '{"me": "jdoe", "repos": [{"repo": "Corp/svc-comet", "name": "comet"}]}')
+        config = self.write("config.json", json.dumps({"me": "jdoe", "state_dir": os.path.join(self.dir, "state"),
+                                                       "repos": [{"repo": "Corp/svc-comet", "name": "comet"}]}))
         words = self.write("words.txt", "Bruno = Lena\n")             # this Mac's real words (neutral-words.local.txt)
-        env = dict(os.environ, CHROME=chrome, FAKE_DIR=self.dir, FAKE_FAIL=fail, NEUTRAL_WORDS=words)
+        env = dict(os.environ, CHROME=chrome, FAKE_DIR=self.dir, FAKE_FAIL=fail, NEUTRAL_WORDS=words,
+                   **wordskit.fake_tools(self.dir), **more_env)
         out = os.path.join(self.dir, "repo", "tests", "looks", "item.png")
         return subprocess.run([sys.executable, SIDE, os.path.join(self.dir, built), os.path.join(self.dir, mockup),
                                "--out", out, "--config", config, *more], env=env, capture_output=True, text=True)
@@ -352,6 +432,98 @@ class SideBySide(Folder):
                 with open(os.path.join(self.dir, "repo", "tests", "looks", "item.png"), "rb") as kept:
                     self.assertEqual(kept.read(), before)
                 self.assertEqual(self.looks(), ["item.png"])
+
+    def pair(self):
+        """A built shot and a mockup with its page: the picture is 744 CSS px wide, its halves meet at 576 device px."""
+        self.write("built.png", png(200, 100))
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mock.html", PAGE)
+
+    def test_a_built_half_with_a_teams_key_is_refused_naming_it_and_its_half(self):
+        self.pair()
+        wordskit.lines(self.dir, ("Built · built.png", 48, 48), ("waits for XYZ-1", 100, 160),
+                       ("API-1 by dora-ivy", 640, 160))
+        run = self.side("built.png", "mock.png")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("The picture still shows real words, and PR Watch's tracked files keep none:\n"
+                      "  XYZ-1, in the built half\nA word in the built half", run.stderr)
+        self.assertIn("--blur-built blurs it", run.stderr)
+        self.assertEqual(self.looks(), [])
+        self.assertEqual(wordskit.logged(self.dir, "read"), [os.path.join(self.dir, "repo/tests/looks/.item.png.png")])
+
+    def test_blur_built_blurs_the_built_halfs_words_so_they_no_longer_read(self):
+        self.pair()
+        wordskit.lines(self.dir, ("waits for XYZ-1", 100, 160), ("API-1 by dora-ivy", 640, 160))
+        run = self.side("built.png", "mock.png", "--blur-built")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(wordskit.logged(self.dir, "blurred"),
+                         [os.path.join(self.dir, "repo/tests/looks/.item.png.png") + " 200,160,50,20"])
+        self.assertEqual(len(wordskit.logged(self.dir, "read")), 2)          # read again after the blur
+        self.assertEqual(self.looks(), ["item.png"])
+
+    def test_a_real_word_in_the_mockup_half_is_refused_and_never_blurred(self):
+        self.pair()
+        wordskit.lines(self.dir, ("Bruno: why?", 640, 160))
+        run = self.side("built.png", "mock.png", "--blur-built")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("  Bruno, in the mockup half", run.stderr)
+        self.assertIn("put it in pictures/neutral-words.local.txt", run.stderr)
+        self.assertEqual(wordskit.logged(self.dir, "blurred"), [])
+        self.assertEqual(self.looks(), [])
+
+    def test_a_clean_pair_passes(self):
+        self.pair()
+        wordskit.lines(self.dir, ("Built · built.png", 48, 48), ("API-1 waits for dora-ivy · api", 100, 160),
+                       ("API-1 waits for dora-ivy · api", 640, 160))
+        run = self.side("built.png", "mock.png")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.looks(), ["item.png"])
+
+    def test_a_picture_whose_words_cannot_be_read_is_refused(self):
+        self.pair()
+        run = self.side("built.png", "mock.png", FAKE_READ_FAIL="1")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("the picture's words could not be read, so real names cannot be ruled out", run.stderr)
+        self.assertEqual(self.looks(), [])
+
+    def test_the_name_lines_show_the_files_with_neutral_names(self):
+        self.write("Bruno-card.png", png(200, 100))
+        self.write("XYZ-12-mock.png", png(400, 160, dpi=144))
+        self.write("XYZ-12-mock.html", PAGE)
+        run = self.side("Bruno-card.png", "XYZ-12-mock.png")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        page = self.read("page.html")
+        self.assertIn("Built · Lena-card.png · 200 px wide", page)
+        self.assertIn("Mockup · API-12-mock.png · 200 px wide", page)
+        self.assertNotIn("Bruno", page)
+
+    def test_a_redraw_whose_kept_built_half_shows_a_real_word_is_refused_or_blurred_at_its_width(self):
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mock.html", PAGE)
+        before = png(1200, 400, dpi=144)
+        self.write("repo/tests/looks/item.png", before)              # its halves meet at 680 device px
+        wordskit.lines(self.dir, ("XYZ-123456", 600, 160))
+        run = self.side("repo/tests/looks/item.png", "mock.png", "--redraw", "300")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("  XYZ-123456, in the built half", run.stderr)
+        with open(os.path.join(self.dir, "repo", "tests", "looks", "item.png"), "rb") as kept:
+            self.assertEqual(kept.read(), before)
+        run = self.side("repo/tests/looks/item.png", "mock.png", "--redraw", "300", "--blur-built")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(wordskit.logged(self.dir, "blurred"),
+                         [os.path.join(self.dir, "repo/tests/looks/.item.png.png") + " 600,160,80,20"])
+
+    def test_a_mockup_with_a_login_from_authors_json_comes_out_with_a_gallery_login(self):
+        self.write("state/authors.json", json.dumps({"names": {"github.corp.com/kwong": {"name": "Kim Wong"}}}))
+        self.write("built.png", png(200, 100))
+        self.write("mock.png", png(400, 160, dpi=144))
+        self.write("mock.html", PAGE.replace("</body>", "opened by kwong (Kim Wong)</body>"))
+        run = self.side("built.png", "mock.png")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        copy = self.read("pages/.item.png.mockup.png.html")
+        self.assertIn("opened by dora-ivy (Dora Ivy)", copy)
+        for real in ("kwong", "Kim Wong"):
+            self.assertNotIn(real, copy)
 
     def test_the_scale_comes_from_the_dpi(self):
         spec = importlib.util.spec_from_file_location("side_by_side", SIDE)

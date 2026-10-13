@@ -12,12 +12,15 @@
 --in-progress sets only this runner's own line of "## In progress" to TEXT: "Next bug: TEXT" from ../pr-watch-work/bugs (the
              bug runner's build folder), "Next: TEXT" from any other; the other line and the rest stay (nextline.py)
 Each run refuses, writing nothing, a build that adds `cursor: pointer` under dashboard/ (dashboard/vendor/ aside), and
-names its lines: a plain control has the arrow, as in a Mac app (handcheck.py)"""
+names its lines: a plain control has the arrow, as in a Mac app (handcheck.py); and a build whose tests/looks/ picture
+shows a real word (a team's ticket key, a listed word, a login or name from PR Watch's authors.json), naming the word
+and its half (namecheck.py)"""
 import re
 import sys
 
 import handcheck
 import lookcheck
+import namecheck
 import nextline
 import queuefile
 import writingcheck
@@ -52,7 +55,7 @@ def untagged(text, everywhere=True):
 def main():
     wt, args = sys.argv[1], sys.argv[2:]
     opts = dict(zip(args[::2], args[1::2]))
-    refused = [handcheck.refusal(wt)]                   # the hand cursor, copied from a mockup
+    refused = [handcheck.refusal(wt), namecheck.refusal(wt)]   # the hand cursor, copied from a mockup; real names
     work = open(f'{wt}/WORK.md').read() if '--remove' in opts or '--in-progress' in opts else None
     if '--remove' in opts:                              # a look item without its side-by-side picture
         refused.append(lookcheck.refusal(wt, queuefile.find(work, opts['--remove'], exact=True)))

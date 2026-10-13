@@ -39,8 +39,10 @@ Layout:
   with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
   and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
   says "Nothing visible yet": `lookcheck.py`; and a build that adds `cursor: pointer` under `dashboard/` (`vendor/`
-  aside), naming its lines, since a plain control has the arrow, as in a Mac app: `handcheck.py`; both read what the
-  build adds, not committed yet, through `builddiff.py`; and sets only its own runner's "Next:" or "Next bug:" line of
+  aside), naming its lines, since a plain control has the arrow, as in a Mac app: `handcheck.py`; and a build whose
+  `tests/looks/` picture shows a real word (a team's ticket key, a listed word, a login or name in PR Watch's
+  `authors.json`), naming the word and its half: `namecheck.py`; all three read what the build adds, not committed
+  yet, through `builddiff.py`; and sets only its own runner's "Next:" or "Next bug:" line of
   WORK.md's "## In progress", the bug runner's from `../pr-watch-work/bugs`: `nextline.py`;
   when the two runners' ships meet, `workmd-merge.py` keeps both new lines with it),
   `prompt.md` (the build sessions' prompt; a changed skill gets update-skill's check script by its path, and
@@ -68,8 +70,11 @@ Layout:
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
   headless Chrome of mock and side-by-side, `neutral.py` and `neutral-words.txt`, the neutral names side-by-side
-  draws its mockup with (PR Watch's tracked files keep no real names: ticket keys, repos, teammates, the company;
-  a picture inside the mockup is blurred), `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
+  draws its mockup with (PR Watch's tracked files keep no real names: ticket keys, repos, teammates, the company,
+  the logins and names in PR Watch's `authors.json`; a picture inside the mockup is blurred), `realwords.py`, the
+  real words a finished picture still shows, read by `readwords.swift` (the Mac's own text reading, headless, in
+  tiles of 1000 device px) and blurred by `blurboxes.swift`, each built once into `~/.cache/pr-watch-pictures/` by
+  `swifttool.py`, `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
   `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
   it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
@@ -222,7 +227,8 @@ Layout:
   in one picture, each at its real size and named ("Built", "Mockup", its file and width). A 144 dpi picture counts as
   a 2x shot (`--built-scale`, `--mockup-scale` for a 2x shot with no dpi). A build that changes the look puts it in
   its commit, in `tests/looks/` (`runner/prompt.md`), and the
-  review fails any difference it shows. The maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern".
+  review fails any difference it shows. The picture is refused while either half shows a real word, each named with
+  its half; `--blur-built` blurs the built half's instead. The maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern".
 
 - `pictures/panel-states.py [--variant NAME=FILE.js] [--only 1,2] [--no-now] [--rows N] [--out DIR]`: the real menu-bar panel
   in every state of its top line as one sheet (sandbox + headless Chrome, no tokens); variants are JS files run on the

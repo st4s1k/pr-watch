@@ -1,9 +1,9 @@
 // The reader's Facts answered from the fixture: git and gh from facts.json (refs per
 // repo, PRs per branch or per repo, checks, reviews, runs), files from tests/fixture/ under /fixture, sessions and Jira
 // from facts.json. A test changes either with `with`: facts merged, files added, changed or removed (null).
-import { JiraError, type Check, type Entry, type Facts, type GhPr, type JiraEvent, type JiraIssue, type Review, type Run } from '../hooks/reader/facts.ts'
+import { JiraError, type Check, type Entry, type Facts, type GhPr, type JiraEvent, type JiraIssue, type KeyPr, type Review, type Run } from '../hooks/reader/facts.ts'
 import { NO_REVIEW } from '../hooks/reader/ci.ts'
-import { basename, dirname, join, keyOf } from '../hooks/reader/words.ts'
+import { basename, dirname, join, keyOf, namesKey } from '../hooks/reader/words.ts'
 import DATA from './fixture/data.js'
 
 export type FactsFile = {
@@ -15,6 +15,8 @@ export type FactsFile = {
   exiting?: number[]                                  // processes stuck exiting: there for kill -0, not running
   starts?: Record<string, string>                     // a pid's start as ps says it; else STARTED
   jira?: { issues?: Record<string, JiraIssue>; events?: Record<string, JiraEvent[]> } | null
+  key_prs?: Record<string, KeyPr[]> | null             // a ticket key's PRs in any repo; null: GitHub does not answer
+  push_runs?: Record<string, Run[]>                    // by host/owner/name: its runs of pushes to main, newest first
 }
 
 export const ROOT = '/fixture'
@@ -91,6 +93,8 @@ export class FakeFacts implements Facts {
   }
   async nowMs() { return this.f.now_ms || 0 }
   async config() { return '' }
+  async keyPrs(key: string) { return this.f.key_prs === null ? null : (this.f.key_prs?.[key] || []).filter((p) => namesKey(p.title + ' ' + p.headRefName, key)) }
+  async pushRuns(repo: string, _branch: string) { return this.f.key_prs === null ? null : this.f.push_runs?.[repo] || [] }
   async jiraSite() { return 'https://jira.example' }
   async jiraIssues(keys: string[]) {
     if (!this.f.jira) throw new JiraError('No Jira credentials.')

@@ -10,7 +10,12 @@ export type GhPr = {
 export type Check = { name: string; bucket: string; required?: boolean }
 // A PR's checks, review decision, approvals, change requests, unresolved threads and the comments to answer
 export type Review = { checks: Check[]; decision: string; approvals: number; changes: number; threads: number; comments: number }
-export type Run = { databaseId?: number; status?: string; conclusion?: string; workflowName?: string; headSha?: string; event?: string }
+export type Run = {
+  databaseId?: number; status?: string; conclusion?: string; workflowName?: string; headSha?: string; event?: string
+  createdAt?: string; url?: string
+}
+// A PR found by a ticket's key in any repo: state OPEN, CLOSED or MERGED
+export type KeyPr = { number: number; url: string; title: string; state: string; headRefName: string; baseRefName: string; mergedAt: string }
 
 export type JiraIssue = {
   key: string; summary: string; type: string; status: string; assignee: string; updated: string
@@ -39,6 +44,8 @@ export interface Facts {
   prsFor(repo: string, branch: string): Promise<GhPr[]>
   prInfo(repo: string, pr: GhPr): Promise<Review>
   runs(repo: string, branch: string): Promise<Run[]>
+  keyPrs(key: string): Promise<KeyPr[] | null>              // PRs in any repo whose title or branch names `key`; null: no answer
+  pushRuns(repo: string, branch: string): Promise<Run[] | null>   // `host/owner/name`'s runs of pushes to `branch`, newest first
   // files
   read(path: string): Promise<string | null>                // null when it cannot be read
   list(dir: string): Promise<Entry[] | null>                // null when it is no folder

@@ -118,8 +118,9 @@ export async function sees(ui: Pick<Ui, 'find'>, clock: { advance: (ms: number) 
   await has(ui, text)
 }
 
-// GitHub asked: the gh calls made so far (the reader caches them 30 s; a fresh read asks again)
-export const ghAsked = (calls: Calls) => calls.runs.filter((r) => r[0] === 'gh').length
+// GitHub asked: the board's own gh calls so far (the reader caches them 30 s; a fresh read asks again); the Jira card's,
+// a linked ticket's PRs and their deploy runs on Jira's own timer, left out
+export const ghAsked = (calls: Calls) => calls.runs.filter((r) => r[0] === 'gh' && !r.includes('-R') && !r.some((a) => a.startsWith('q='))).length
 
 // Reads of the laid-out board: a card by key, a row's text (button labels in place)
 export const cardOf = (nodes: BoardNode[], key: string): Row[] => {

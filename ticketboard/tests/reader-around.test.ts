@@ -2,6 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { adfFirstLine, chains, wording } from '../hooks/reader/jira.ts'
 import { jiraOnly } from '../hooks/reader/build.ts'
+import { prState } from '../hooks/reader/linked.ts'
 import { listSessions, slackLinks, storyList } from '../hooks/reader/sessions.ts'
 import { readTickets } from '../hooks/reader/tickets.ts'
 import type { JiraEvent } from '../hooks/reader/facts.ts'
@@ -44,6 +45,19 @@ test('jira: a linked ticket shows its status, assignee and comments, not its fie
   expect(said).not.toContain('ABC-200 Rank: - → Ranked higher')
   expect(said).toContain('ABC-102 Roadmap: - → Now')                        // a subtask's: kept
   expect(said).toContain('ABC-200 assigned to qa.one')
+})
+
+test('jira: a merged PR\'s deploy is a deploy run after the merge: green, running, red, none yet', () => {
+  const pr = { state: 'MERGED', mergedAt: '2026-10-06T09:20:00Z' }
+  const run = (conclusion: string, at = '2026-10-06T09:21:00Z', status = 'completed', name = 'CI / Deploy') =>
+    ({ workflowName: name, status, conclusion, createdAt: at, url: 'https://github.example/acme/acme-ledger/actions/runs/' + at.slice(11, 16) })
+  expect(prState(pr, [])).toEqual({ state: 'merged', run: '' })
+  expect(prState(pr, [run('failure', '2026-10-06T09:00:00Z')]).state).toBe('merged')              // before the merge
+  expect(prState(pr, [run('success', undefined, undefined, 'Code Quality')]).state).toBe('merged')  // no deploy
+  expect(prState(pr, [run('', undefined, 'in_progress')]).state).toBe('deploying')
+  expect(prState(pr, [run('failure')])).toEqual({ state: 'deploy failed', run: 'https://github.example/acme/acme-ledger/actions/runs/09:21' })
+  expect(prState(pr, [run('failure', '2026-10-06T10:00:00Z'), run('success')]).state).toBe('deployed')   // a later push's red
+  expect([prState({ state: 'OPEN', mergedAt: '' }, []).state, prState({ state: 'CLOSED', mergedAt: '' }, []).state]).toEqual(['open', 'closed'])
 })
 
 test('jira: a status there and back shows every stop; a late change stands alone; plain words', () => {

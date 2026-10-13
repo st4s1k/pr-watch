@@ -4,7 +4,7 @@ import type { Tone } from './model.ts'
 
 const TOOLS_STATE: Record<string, [string, Tone?]> = {
   building: ['building'], running: ['running'], waiting: ['waiting for an item'],
-  paused: ['paused by the usage gate', 'warning'], stopping: ['stops after this item', 'warning'],
+  paused: ['waits for room', 'warning'], stopping: ['stops after this item', 'warning'],
   stopped: ['stopped', 'error'], off: ['not running', 'warning'], restarting: ['restarts after this item'],
 }
 

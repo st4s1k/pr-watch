@@ -1,4 +1,5 @@
 // The one line under the prompt (it takes no colour): the same words as the pane, a stop or a pause first. Pure, no $.
+import { roomWait } from './gate.ts'
 import type { BoardData, Stage } from './model.ts'
 import { cut, plainBar, shortTest } from './text.ts'
 
@@ -14,7 +15,7 @@ export function statusLine(d: BoardData) {
     return '✕ runner stopped: ' + cut(s.item || 'no item', 45) + ', ' + cut(failed ? shortTest(failed.test) : s.why || 'see /devboard', 50)
   }
   const parts = d.pause ? [d.pause.by === 'you' ? '‖ paused by you' : '‖ paused: no network']
-    : r.paused ? ['◐ paused by the usage gate' + (r.paused.until ? ' until about ' + r.paused.until : '')]
+    : r.paused ? ['◐ ' + roomWait(r.paused)]
     : r.stopping ? ['‖ stops after this item'] : []
   const f = d.flight
   const run = f && f.stages.find((x) => x.state === 'running')

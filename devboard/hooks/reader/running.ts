@@ -2,6 +2,7 @@
 // does in one line, a second line only for what more there is. A stop or a pause first, then Build (the feature
 // runner), Tests (the tests job), Tools (the tools runner), Bugs (the bug runner), and Errors when an error came back
 // after its fix shipped.
+import { roomWait } from '../gate.ts'
 import type { BoardData, Bugs, Building, Flight, GatePause, Pause, Stage, Stopped, Tools } from '../model.ts'
 import { stopWords } from './stop.ts'
 import { words as jobWords } from './testsjob.ts'
@@ -59,7 +60,7 @@ function lane(l: Lane, byYou: boolean): string[] {
   if (l.state === 'stopped' && l.stopped) state = stoppedWords(l.stopped)
   else if (l.state === 'off' && byYou) state = 'stopped by you'
   else if (l.state === 'waiting' && l.idle) state = l.idle
-  else if (l.state === 'paused') state = 'paused by the usage gate' + (l.paused?.until ? ' until about ' + l.paused.until : '')
+  else if (l.state === 'paused') state = roomWait(l.paused || { next_look: '' })
   const waits = l.count || l.inbox ? [(l.count ? l.count + ' in its list' : 'nothing in its list')
     + (l.inbox ? ', ' + l.inbox + (l.count ? ' more' : '') + ' in the inbox' : '')] : []
   const lines = l.doing.length ? [...l.doing, ...(state && l.state !== 'waiting' ? [state] : [])] : [state || 'running', ...waits]

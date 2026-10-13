@@ -144,8 +144,8 @@ test('a planned restart is no mark: the states line says it restarts, no amber b
 })
 
 test('the status line and the banner say a pause by the gate, and a build as the pane does', () => {
-  expect(statusLine(GATED)).toBe('◐ paused by the usage gate until about Tue 14:00 · build █████───── 15/~30 min · release ~12:10 · week 20 %')
-  expect(said(must(board(GATED, 80), 'b1'))).toMatch(/^ ◐  The usage gate pauses builds until about Tue 14:00 · looks again 11:02/)
+  expect(statusLine(GATED)).toBe('◐ waits for room · about Tue 14:00 · build █████───── 15/~30 min · release ~12:10 · week 20 %')
+  expect(said(must(board(GATED, 80), 'b1'))).toMatch(/^ ◐  Builds wait for room · about Tue 14:00 · looks again 11:02/)
 })
 
 test('Show opens the sessions in two groups with End on the runner\'s own, none of PR Watch\'s; Log opens the log', async ($, on) => {

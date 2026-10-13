@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Messages to PR Watch's own fixer no longer offer `wait` and `unwait`
+- **Fixed** PR Watch's own fixer was told it could run `pr-watch-ctl.sh wait` and `unwait`. It may not run them, so
+  each try was refused and left a line in Errors. Its messages now leave both out. Your own sessions still get them.
+
 ## v1.168.4 · 2026-10-13
 
 ### A review of someone else's PR never asks about its description

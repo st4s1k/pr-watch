@@ -6,6 +6,8 @@ dev session when we have those turned on", then "go with your pick". No sandbox:
 (temporary folders, a fake session list, fake windows, the clock given)."""
 import json
 import os
+import re
+import shlex
 import sys
 import unittest
 from datetime import timedelta
@@ -20,9 +22,11 @@ import claims  # noqa: E402
 import commentreport  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
+import fixtools  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
 import threadcarry  # noqa: E402
+import threadhint  # noqa: E402
 import threadreply  # noqa: E402
 import ticketsession  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
@@ -66,6 +70,21 @@ class Takeover(devstart_tests.Setup):
             json.dump({"api#199": {"threads": [{"id": "T1", "path": "src/retry.py", "line": 3, "outdated": False,
                                                 "url": said["url"], "by": "lena", "answered": False,
                                                 "resolved": False, "comments": [said]}]}}, out)
+
+    def ctl_words(self, text):
+        """The pr-watch-ctl.sh words a message names, as devtell.ctl() writes them."""
+        return set(re.findall(re.escape(shlex.quote(devtell.CTL)) + r" (\S+)", text))
+
+    def runs_only_its_words(self, text, what):
+        """A message to PR Watch's own fixer names pr-watch-ctl.sh only with words it may run (fixtools.CTL_WORDS)."""
+        self.assertIn("ack api 199", text, f"{what}: how to answer")
+        self.assertEqual(self.ctl_words(text) - set(fixtools.CTL_WORDS), set(), f"{what}: a word it may not run")
+        self.assertNotIn(" wait api 199", text, what)
+        self.assertNotIn("unwait", text, what)
+
+    def sender(self, sent):
+        """A send that keeps (session, text) in `sent` and says it went."""
+        return lambda config, target, text: sent.append((target["session"], text)) or ("sent", "")
 
     def settle_findings(self):
         review = selfreview.read(self.config, "api", 199)
@@ -192,6 +211,48 @@ class Takeover(devstart_tests.Setup):
         self.assertEqual([m["ids"] for m in thread.of(self.config["state_dir"], "api", 199)["log"]
                           if m["kind"] == thread.NUDGE], [["f1", "f2"]], "it gets the reminder")
 
+    # ---------- the words it may run ----------
+
+    def test_pr_watchs_own_fixer_is_never_told_to_run_wait_or_unwait(self):
+        """Found by the review of "PR Watch's own fixer may run only the pr-watch-ctl.sh words pr-fix answers with"
+        (2026-10-13): every message ended with wait and unwait, which its list and its guard refuse."""
+        failingchecks.change(self.config["state_dir"], "api", 199, {"head": "1" * 40, "failing": [{"name": "test"}]})
+        self.told(["f1", "f2", "check:test"])
+        launched = self.take(T0 + 10 * MIN)
+        self.assertIn("2 open findings", launched["text"])
+        self.runs_only_its_words(launched["text"], "its first prompt")
+        own = session("ABC-120 · Auto-fix", self.where, sid=launched["session"])
+        self.found.append(own)
+        sent = []
+        threadcarry.run(self.config, "api", 199, T0 + 12 * MIN, send=self.sender(sent), found=self.found,
+                        look=self.look, review=False)
+        self.assertEqual([who for who, _ in sent], [launched["session"]])
+        self.assertIn("check:test", sent[0][1])
+        self.runs_only_its_words(sent[0][1], "a carried message")
+        answer = {"kind": thread.REPLY, "who": "the review", "ids": ["f1"], "text": "Checked the staged fix: agreed."}
+        text_of = threadcarry.carried_text(self.config, "api", 199)    # an answer to its own reply (threadsender)
+        self.runs_only_its_words(text_of([answer], own), "an answer to its reply")
+        self.assertIn("unwait api 199", text_of([answer], YOURS), "a session of yours may still mark the story")
+        devtell.change(self.config, "api", 199, {"told": None})       # its messages did not reach it: the hook's way
+        kept = ticketsession.read(self.config)["ABC-120"]
+        with mock.patch.object(threadhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
+                mock.patch.object(threadhint.devsession, "branch_of", return_value=RETRY):
+            heard = threadhint.line(self.config, launched["session"], self.where, T0 + 13 * MIN)
+            self.assertIn("The retry never stops.", heard)
+            self.runs_only_its_words(heard, "the hook's line")
+            ticketsession.change(self.config, "ABC-120", dict(kept, session="id-cleared"))   # a /clear: a new id
+            heard = threadhint.line(self.config, "id-cleared", self.where, T0 + 14 * MIN)
+            self.assertIn("The retry never stops.", heard)
+            self.runs_only_its_words(heard, "the hook's line after a /clear")
+
+    def test_a_session_of_yours_is_still_told_how_to_mark_the_story_waiting(self):
+        sent = []
+        threadcarry.run(self.config, "api", 199, T0, send=self.sender(sent), found=self.found, look=self.look,
+                        review=False)
+        self.assertEqual([who for who, _ in sent], ["id-API-12"])
+        for word in ('wait api 199 "<who>" "<what>" [--link <url>]', "unwait api 199"):
+            self.assertIn(word, sent[0][1])
+
     # ---------- your session gone ----------
 
     def test_the_tickets_session_of_yours_ended_and_pr_watchs_own_takes_it_after_the_wait(self):
@@ -228,7 +289,7 @@ class Takeover(devstart_tests.Setup):
         text = hands.launched[0]["text"]
         self.assertIn("Teammates' comments wait for you (c14701)", text)
         self.assertNotIn("0 open findings", text)
-        self.assertIn("ack api 199", text, "how to answer")
+        self.runs_only_its_words(text, "its first prompt, a comment alone")
         self.assertEqual(self.tell()["ids"], ["c14701"])
         self.assertEqual(teamcomments.pending(self.config["state_dir"], "api", 199), ["c14701"],
                          "told by the carry once it is listed, never marked told by the start")

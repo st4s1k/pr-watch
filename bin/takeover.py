@@ -154,12 +154,12 @@ def instead(config, repo_name, number, ids):
 
 def first(repo_name, number, review, branch, ids, labels, push):
     """Its first prompt after the intro: the open findings (`review`: settle.work()'s), the comments that come next,
-    and how to answer when there are comments alone."""
-    said = [devtell.first(repo_name, number, review, branch, True, push=push)] if ids else []
+    and how to answer when there are comments alone, all in the words it may run (devtell.protocol())."""
+    said = [devtell.first(repo_name, number, review, branch, True, push=push, fixer=True)] if ids else []
     if labels:
         said.append(COMMENTS.format(labels=", ".join(labels)))
     if not ids:
-        said.append(devtell.protocol(repo_name, number))
+        said.append(devtell.protocol(repo_name, number, fixer=True))
     return "\n\n".join(said)
 
 

@@ -13,8 +13,8 @@ a press, until you pick it again), owed: a line owed to it ("stop"), findings: t
 refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go
 (bin/answers.py, bin/claims.py): nothing more goes to them}}. A message sent that its session's log did not take
 within DELIVERY s is "not delivered" (settle()). Every message says how to claim the PR and how to answer: ack,
-not-mine or a reply; and how to mark the story as waiting for someone outside GitHub: wait and unwait
-(bin/waitmark.py). The card's telling line and its presses: bin/tellcard.py.
+not-mine or a reply; and, but to PR Watch's own fixer, which may not run them, how to mark the story as waiting for
+someone outside GitHub: wait and unwait (bin/waitmark.py). The card's telling line and its presses: bin/tellcard.py.
 """
 import json
 import os
@@ -57,9 +57,11 @@ PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking i
             "PR: PR Watch asks the person where it goes and tells you nothing more about it) or a reply. No answer: "
             "one reminder at 10 minutes, and at 20 the card turns red. With the PR's Auto-fix on, PR Watch's own "
             "session takes the PR from a session of the person's at 10 minutes instead. {claim} makes this PR yours, "
-            "so PR Watch tells you and only you; {unclaim} lets it go. When the work waits for an answer from someone "
-            "outside GitHub (on Slack, in Jira), {wait} \"<who>\" \"<what>\" [--link <url>] marks every PR of the "
-            "story: Merge holds them until {unwait}.")
+            "so PR Watch tells you and only you; {unclaim} lets it go.")
+# the protocol's end for a session of yours: PR Watch's own fixer may not run wait and unwait (bin/fixtools.py
+# CTL_WORDS), so a message to it leaves this out
+WAITS = (" When the work waits for an answer from someone outside GitHub (on Slack, in Jira), {wait} \"<who>\" "
+         "\"<what>\" [--link <url>] marks every PR of the story: Merge holds them until {unwait}.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 NO_LINE = "on no line of the diff"                   # COMMENT's what: a comment in the conversation, a review's text
@@ -178,15 +180,18 @@ def comment_command(repo_name, number):
     return ctl("comment", repo_name, number)
 
 
-def answer(repo_name, number):
-    """How to answer: per finding, then the protocol's ack, not-mine and claim."""
-    return ANSWER.format(command=command(repo_name, number)) + "\n\n" + protocol(repo_name, number)
+def answer(repo_name, number, fixer=False):
+    """How to answer: per finding, then the protocol's ack, not-mine and claim (protocol())."""
+    return ANSWER.format(command=command(repo_name, number)) + "\n\n" + protocol(repo_name, number, fixer)
 
 
-def protocol(repo_name, number):
-    return PROTOCOL.format(ack=ctl("ack", repo_name, number), not_mine=ctl("not-mine", repo_name, number),
-                           claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number),
-                           wait=ctl("wait", repo_name, number), unwait=ctl("unwait", repo_name, number))
+def protocol(repo_name, number, fixer=False):
+    """The protocol: ack, not-mine or a reply, claim and unclaim; then wait and unwait (bin/waitmark.py), but for
+    PR Watch's own fixer (`fixer`: bin/devcheckouts.py is_fixer()), which may not run them."""
+    said = PROTOCOL.format(ack=ctl("ack", repo_name, number), not_mine=ctl("not-mine", repo_name, number),
+                           claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number))
+    return said if fixer else said + WAITS.format(wait=ctl("wait", repo_name, number),
+                                                  unwait=ctl("unwait", repo_name, number))
 
 
 def opening(sentence, intro):
@@ -194,15 +199,17 @@ def opening(sentence, intro):
     return sentence + (f"\n{intro}" if intro else "")
 
 
-def first(repo_name, number, review, branch, auto, ids=None, push=False, intro=""):
+def first(repo_name, number, review, branch, auto, ids=None, push=False, intro="", fixer=False):
     """The open findings (ids: those alone, sent from the card), for a session told the first time; push: it pushes
-    the settled fixes itself (findingwords.ask()); intro: why the PR is its own and where to fix it (opening())."""
+    the settled fixes itself (findingwords.ask()); intro: why the PR is its own and where to fix it (opening());
+    fixer: it is PR Watch's own fixer (protocol())."""
     findings = [item for item in findingwords.open_findings(review) if ids is None or str(item.get("id")) in ids]
     count = ("" if ids is None else "sent from its My PRs card, ") + \
         f"{len(findings)} {'open ' if ids is None else ''}finding{'' if len(findings) == 1 else 's'}"
     return (opening(f"{head(repo_name, number, branch)}: {count} of the private review at "
                     f"{str(review.get('head') or '')[:7]}.", intro)
-            + f"\n\n{findingwords.by_id(findings)}\n\n{findingwords.ask(auto, push)}\n\n{answer(repo_name, number)}")
+            + f"\n\n{findingwords.by_id(findings)}\n\n{findingwords.ask(auto, push)}\n\n"
+            + answer(repo_name, number, fixer))
 
 
 def message_text(message):
@@ -222,13 +229,13 @@ def topics(message):
     return {thread.CHECK if thread.is_check(one) else FINDINGS for one in message.get("ids") or []} or {FINDINGS}
 
 
-def carried(repo_name, number, branch, messages, auto, push=False, intro=""):
+def carried(repo_name, number, branch, messages, auto, push=False, intro="", fixer=False):
     """The threads' messages to your side: the review's answers, a review's result, a mark set on the card, a debate
     gone to the person or their pick (alone with Auto-fix off: no "change nothing" line, the pick is their say),
     Auto-push's word (with it: no finding's line, it says itself to push now), a teammate's comment on GitHub (what to
     do with it and the command that says what was done; only those: no finding's line, no reply command), a failing
-    check (its own word, CHECK_ANSWER; only those: no finding's line either). Each ends with the protocol. intro: for a
-    session not told about the PR before (opening())."""
+    check (its own word, CHECK_ANSWER; only those: no finding's line either). Each ends with the protocol (fixer: to
+    PR Watch's own fixer, protocol()). intro: for a session not told about the PR before (opening())."""
     kinds, about = {one.get("kind") for one in messages}, set().union(*(topics(one) for one in messages))
     alone = thread.PUSH in kinds or not auto and kinds == {thread.SETTLE}
     findings = FINDINGS in about
@@ -238,7 +245,7 @@ def carried(repo_name, number, branch, messages, auto, push=False, intro=""):
         if thread.CHECK in about else []
     ends = ([findingwords.ask(auto, push)] if findings and not alone else []) + teammate \
         + ([ANSWER.format(command=command(repo_name, number))] if findings else []) + checks \
-        + [protocol(repo_name, number)]
+        + [protocol(repo_name, number, fixer)]
     return (opening(f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'}"
                     " for you.", intro) + "\n\n" + "\n\n".join([message_text(one) for one in messages] + ends))
 

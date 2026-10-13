@@ -1,6 +1,6 @@
 """Activity's numbers of the week: one line per kind of session and the model it ran with (bin/reviews/models.py), so
 the trial of a cheaper model can be judged. From sessions.log (bin/reviews/history.py) and each session's own log
-(bin/sessionfile.py), the sessions started in the last DAYS days, each once (a reopened one has its pass's id):
+(bin/core/sessionfile.py), the sessions started in the last DAYS days, each once (a reopened one has its pass's id):
 passes, new findings a pass (private passes only: bin/passfound.py), the findings later passes raised on code it had
 read (missed), its use in units a pass and its share of all these sessions' units. PR Watch cannot read your plan's
 5-hour window: units weigh tokens as the plan does (Sonnet 0.6 of Opus), so the shares compare. A session resumed
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import sessionfile  # noqa: E402
+from core import sessionfile  # noqa: E402
 
 DAYS = 7
 ORDER = [kind for kind, _ in reviews.SESSION_KINDS]

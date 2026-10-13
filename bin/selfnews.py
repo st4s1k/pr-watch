@@ -9,7 +9,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 
 
 def seen_path(config, repo_name, number):

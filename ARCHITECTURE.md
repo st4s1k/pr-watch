@@ -18,7 +18,8 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · (the rest)
                            |
          ----------------- core -------------------
-   clock · commands · files · runlocks · log · github · git · jira · installed · reviewbody · words · host · fakes
+   clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
+     · sidebyside · checkstate · reviewdecision · sessionfile · caller · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -40,10 +41,16 @@ import that goes up, into a feature's insides, or round in a circle.
 | `runlocks.py` | what runs now, told by lock files in the state folder: a check (`CHECK`), an update (`UPDATE`); one this process holds (`ours`) | a test's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, a host out of reach, what a failure means; who gh posts as (`gh_login`, `login_problem`), a PR's address, a remote's host | `fakes.GitHub` |
+| `ghreads.py` | GitHub's kept reads: a plain REST read asked with the ETag of its last answer, GitHub's 304 the kept answer (`conditional`); kept in the state folder the top gives (prwatch wires `github.KEPT`) | none: a test gives a state folder of its own, and the sandbox's fake gh answers `-i` and `If-None-Match` |
 | `git.py` | git in PR Watch's own clones and the reference folders: `run` never raises, `must` raises in git's words; gh's login for an https origin; a PR's head fetched; PR Watch's clone of a repo made with git's own tidy-up off (`clone_folder`, `own_clone`, `auto_gc_off`), the tidy-up run when PR Watch says (`tidy`) | none: a test runs git in a folder of its own |
 | `jira.py` | where PR Watch's code reaches Jira (the jira-ticket skill's scripts still reach it themselves): your saved login (`saved`, `login`) and one REST call (`call`); `Refused` (401, 403) and `Failed` say what went wrong | `fakes.Jira` |
 | `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
 | `words.py` | words every part writes the same way: a place in a queue (`ordinal`: "1st", "2nd") | none: plain text |
+| `sidebyside.py` | calls side by side, their answers in order; the first failure stops the calls not started (`answers`) | none: a test gives calls of its own |
+| `checkstate.py` | a check's state in one word, red, running or green, for a check run or a commit status (`of`) | none: plain values |
+| `reviewdecision.py` | which of a reviewer's reviews GitHub counts (`decisive_of`), and the approval a lock took out of the count (`dropped_by`) | none: plain values |
+| `sessionfile.py` | what a Claude Code session's own log says: the steps it refused (`refused_steps`), its actions and usage (`tally`), the question its last words ask (`question`) | none: a test writes a log of its own in a temporary folder |
+| `caller.py` | the Claude session that runs a pr-watch command, found by its process (`who`); Claude Code's session list comes in as an argument (`Sessions`: `bin/health/`'s api) | none: a test gives its own process table and session list |
 | `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), the app's own folder (`APP_SUPPORT`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values; a test names its config with `PR_WATCH_CONFIG` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
@@ -188,12 +195,10 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/background.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/buildcommands.py` | `bin/guard/` | the guard, the rest |
 | `bin/busyfront.py` | `bin/reviews/` | reviews, the rest |
-| `bin/caller.py` | `bin/core/` | core takes the last adapters |
 | `bin/cardread.py` | `bin/cards/` | wave 2 (cards) |
 | `bin/channelsgone.py` | `bin/skills/` | skills, the rest |
 | `bin/checkpass.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/checkread.py` | `bin/failingchecks/` | failing checks, the rest |
-| `bin/checkstate.py` | `bin/core/` | core takes the last adapters |
 | `bin/checktell.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/claims.py` | `bin/devsession/` | the dev session |
 | `bin/claimwait.py` | `bin/devsession/` | the dev session |
@@ -213,7 +218,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/devtell.py` | `bin/devsession/` | the dev session |
 | `bin/errorsctl.py` | the host | none: it stays |
 | `bin/eventnews.py` | the host | wave 3 (the watcher) |
-| `bin/filelock.py` | `bin/core/` | core takes the last adapters |
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/fixhold.py` | `bin/devsession/` | the dev session |
@@ -222,7 +226,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/follow.py` | the host | wave 3 (the watcher) |
 | `bin/fullreview.py` | `bin/reviews/` | reviews, the rest |
 | `bin/ghbrowser.py` | `bin/guard/` | the guard, the rest |
-| `bin/ghreads.py` | `bin/core/` | core takes the last adapters |
 | `bin/gitreads.py` | `bin/guard/` | the guard, the rest |
 | `bin/interdiff.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/jarentry.py` | `bin/guard/` | the guard, the rest |
@@ -273,7 +276,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/refs.py` | `bin/refs/` | the reference repos |
 | `bin/refusals.py` | `bin/guard/` | the guard, the rest |
 | `bin/review-status.py` | `bin/reviews/` | reviews into a plugin, part 2 |
-| `bin/reviewdecision.py` | `bin/core/` | core takes the last adapters |
 | `bin/reviewmarks.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewowes.py` | `bin/thread/` | the threads, the rest |
 | `bin/reviewqueues.py` | `bin/reviews/` | reviews, the rest |
@@ -290,7 +292,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/sessionenv.py` | `bin/core/` | reviews into a plugin, part 2 |
-| `bin/sessionfile.py` | `bin/core/` | core takes the last adapters |
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
 | `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
@@ -300,7 +301,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/shortevent.py` | `bin/shortpasses/` | the short passes |
 | `bin/shortlooks.py` | `bin/shortpasses/` | the short passes |
 | `bin/shortpass.py` | `bin/shortpasses/` | the short passes |
-| `bin/sidebyside.py` | `bin/core/` | core takes the last adapters |
 | `bin/skillauthor.py` | `bin/skills/` | skills, the rest |
 | `bin/skillclash.py` | `bin/skills/` | skills, the rest |
 | `bin/skillfiles.py` | `bin/skills/` | reviews into a plugin, part 2 |
@@ -370,7 +370,7 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 
 - reviews into a plugin, part 2 (L), queued.
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
-- core takes the last adapters (M); then main's red dot, the rest (S).
+- main's red dot, the rest (S).
 - the short passes (M); then rebase, the rest (S).
 - the phone (M); the reference repos (M).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
@@ -382,8 +382,8 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 - After the dev session too: Auto-push, the rest (M); failing checks, the rest (M); waits, the rest (S).
 - After the dev session too: tickets, the rest (L); then the terminal (M).
 
-Core imports only core. Where a file bound for core reads a plugin today (`caller.py` and `messenger.py` read
-`bin/health/`'s session list), its move-out passes that in as an argument.
+Core imports only core. Where a file bound for core reads a plugin today (`messenger.py` reads `bin/health/`'s
+session list), its move-out passes that in as an argument, as `core/caller.py` takes it.
 
 A knot to untie: My PRs' private review, the threads, the dev session and Auto-push import each other today
 (`selfreview.py` → `threadsays.py` → `pushfixes.py` → `takeover.py` → `selfreview.py`). Tickets and the dev session

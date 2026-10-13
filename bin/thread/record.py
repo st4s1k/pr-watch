@@ -19,7 +19,7 @@ each finding it names), RESULT (a private review's result), MARK (a mark set on 
 person, or the person's pick: bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on:
 bin/teamcarry.py), CHECK (a failing check of your PR), NUDGE (an item that waits for an answer: bin/answerclock.py)
 or REBASE (pr-watch rebased the PR, or skipped it: bin/rebasetell.py; it asks no answer);
-who: the name the card shows for its sender, the session that ran the command (bin/caller.py). A reply of your side
+who: the name the card shows for its sender, the session that ran the command (bin/core/caller.py). A reply of your side
 keeps "session", the id of that session when known; the review's answer to it keeps that id as "for" (asker()), and
 "went" once it went to that session (bin/threadsender.py): due() passes it. What your session answered per item
 beside its replies: answers.py."""

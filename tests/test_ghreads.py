@@ -1,4 +1,4 @@
-"""Conditional GitHub reads (bin/ghreads.py): a plain REST read through prwatch.gh goes with the ETag of its last
+"""Conditional GitHub reads (bin/core/ghreads.py): a plain REST read through prwatch.gh goes with the ETag of its last
 answer, and GitHub's 304 for an unchanged one gives the kept answer (tiny, and not counted against the API limit).
 Through the fake gh in a sandbox: it answers -i with the head and an ETag, and an If-None-Match of that ETag with a
 304 and gh's exit 1 (tests/fake-gh/fakegh.py). Real gh's head (CRLF lines) as plain functions."""
@@ -21,7 +21,7 @@ atexit.register(shutil.rmtree, UNIT_HOME, True)
 os.environ["HOME"] = UNIT_HOME                         # nothing here may read or write the real home folder
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
-import ghreads  # noqa: E402
+from core import ghreads  # noqa: E402
 import prwatch  # noqa: E402
 from core import github  # noqa: E402
 
@@ -114,9 +114,9 @@ class ConditionalReads(unittest.TestCase):
                      ["api", "repos/acme/api/pulls/214/commits", "--paginate"], ["api", "-i", "repos/acme/api"],
                      ["api", "repos/acme/api", "-H", "Accept: application/vnd.github.diff"],
                      ["pr", "list", "-R", "acme/api"]):
-            self.assertIsNone(ghreads.conditional("github.com", args), args)
+            self.assertIsNone(ghreads.conditional("github.com", args, self.box.state), args)
         for args in (["api", "repos/acme/api"], ["api", "user", "--jq", ".login"], ["api", REVIEWS, "-q", ".[].id"]):
-            self.assertIsNotNone(ghreads.conditional("github.com", args), args)
+            self.assertIsNotNone(ghreads.conditional("github.com", args, self.box.state), args)
         write = ["api", "repos/acme/api/issues/215/comments", "-f", "body=hello"]
         prwatch.gh("github.com", *write)
         self.assertEqual(self.asked("repos/acme/api/issues/215/comments"), [write], "sent as it is")
@@ -160,40 +160,39 @@ class Answers(unittest.TestCase):
     304, with exit 1 and, with --jq, a JSON error)."""
 
     def setUp(self):
-        self.folder = tempfile.mkdtemp(dir=UNIT_HOME)
-        self.addCleanup(shutil.rmtree, self.folder, True)
-        for patch in (mock.patch.object(ghreads, "folder", lambda: self.folder),
-                      mock.patch.object(ghreads, "PRUNED", set())):
-            patch.start()
-            self.addCleanup(patch.stop)
+        self.state = tempfile.mkdtemp(dir=UNIT_HOME)    # a state folder of its own: the top gives it
+        self.addCleanup(shutil.rmtree, self.state, True)
+        patch = mock.patch.object(ghreads, "PRUNED", set())
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def done(self, read, code, out, err=""):
         return read.answer(subprocess.CompletedProcess(["gh", *read.args], code, out, err))
 
     def test_a_200_s_head_is_taken_off_and_its_answer_kept(self):
-        read = ghreads.conditional("github.com", ["api", "user", "--jq", ".login"])
+        read = ghreads.conditional("github.com", ["api", "user", "--jq", ".login"], self.state)
         got = self.done(read, 0, 'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\nEtag: W/"abc"\r\n\r\nlena\n')
         self.assertEqual((got.returncode, got.stdout), (0, "lena\n"))
-        again = ghreads.conditional("github.com", ["api", "user", "--jq", ".login"])
+        again = ghreads.conditional("github.com", ["api", "user", "--jq", ".login"], self.state)
         self.assertEqual(again.args, ["api", "user", "--jq", ".login", "-i", "-H", 'If-None-Match: W/"abc"'])
         got = self.done(again, 1, 'HTTP/2.0 304 Not Modified\r\nEtag: W/"abc"\r\n\r\n', "unexpected end of JSON input")
         self.assertEqual((got.returncode, got.stdout, got.stderr), (0, "lena\n", ""))
 
     def test_no_head_is_left_as_it_is_and_a_failure_keeps_its_error(self):
-        read = ghreads.conditional("github.com", ["api", "repos/acme/api"])
+        read = ghreads.conditional("github.com", ["api", "repos/acme/api"], self.state)
         offline = subprocess.CompletedProcess(["gh"], 1, "", "dial tcp 10.0.0.1:443: i/o timeout")
         self.assertIs(read.answer(offline), offline, "the network failed before GitHub answered")
         got = self.done(read, 1, 'HTTP/2.0 404 Not Found\r\nEtag: W/"x"\r\n\r\n{"message": "Not Found"}',
                         "gh: Not Found (HTTP 404)")
         self.assertEqual((got.returncode, got.stdout, got.stderr),
                          (1, '{"message": "Not Found"}', "gh: Not Found (HTTP 404)"))
-        self.assertEqual(os.listdir(self.folder), [], "only a 200 is kept")
-        self.assertIsNone(ghreads.conditional("github.com", ["api", "repos/acme/api"]).kept)
+        self.assertEqual(os.listdir(self.state), [], "only a 200 is kept")
+        self.assertIsNone(ghreads.conditional("github.com", ["api", "repos/acme/api"], self.state).kept)
 
     def test_a_200_without_an_etag_is_not_kept(self):
-        read = ghreads.conditional("github.com", ["api", "repos/acme/api"])
+        read = ghreads.conditional("github.com", ["api", "repos/acme/api"], self.state)
         self.assertEqual(self.done(read, 0, "HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{}").stdout, "{}")
-        self.assertEqual(os.listdir(self.folder), [])
+        self.assertEqual(os.listdir(self.state), [])
 
     def test_what_is_a_write(self):
         self.assertFalse(github.is_write(["api", "repos/a/b/pulls/1/reviews"]))

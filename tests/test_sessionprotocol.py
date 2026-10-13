@@ -1,4 +1,4 @@
-"""Review and dev sessions follow one protocol (bin/caller.py, bin/claims.py, bin/answers.py, bin/answerclock.py,
+"""Review and dev sessions follow one protocol (bin/core/caller.py, bin/claims.py, bin/answers.py, bin/answerclock.py,
 bin/owners.py, bin/checktell.py, bin/claimwait.py, bin/teamcomments/ told.waiting()): a session claims its PR, every
 message gets an answer or turns red, and every open item has an owner. The maintainer (2026-10-08): "I see yellow and
 red, and I don't see anybody fixing it", "I don't see a robust communication protocol between review and dev
@@ -20,14 +20,14 @@ sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import answerclock  # noqa: E402
 import answers  # noqa: E402
 from myprs import api as myprs  # noqa: E402
-import caller  # noqa: E402
 import checkpass  # noqa: E402
 import checktell  # noqa: E402
 import claims  # noqa: E402
 import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
-from health import sessionlist  # noqa: E402
+from core import caller  # noqa: E402
+from health import api as health, sessionlist  # noqa: E402
 import messenger  # noqa: E402
 import owners  # noqa: E402
 import selfreview  # noqa: E402
@@ -172,12 +172,12 @@ class Protocol(Setup):
         with open(os.path.join(folder, "4000.json"), "w") as out:
             json.dump({"pid": 4000, "sessionId": "id-API-7"}, out)
         table = {os.getpid(): 5000, 5000: 4000, 4000: 3000, 3000: 1}
-        self.assertEqual(caller.session_id({}, table), "id-API-7")
-        self.assertEqual(caller.session_id({"CLAUDE_CODE_SESSION_ID": "id-env"}, {os.getpid(): 1}), "id-env",
+        self.assertEqual(caller.session_id(health, {}, table), "id-API-7")
+        self.assertEqual(caller.session_id(health, {"CLAUDE_CODE_SESSION_ID": "id-env"}, {os.getpid(): 1}), "id-env",
                          "no session file above it: Claude Code's own variable")
-        self.assertIsNone(caller.session_id({}, {os.getpid(): 1}), "a terminal")
+        self.assertIsNone(caller.session_id(health, {}, {os.getpid(): 1}), "a terminal")
         rows = [dict(session("API-7", pid=4000, started=1), name="old name"), session("API-7", pid=4100, started=2)]
-        self.assertEqual(caller.who(rows, {}, table)["name"], "API-7", "the newest process names it")
+        self.assertEqual(caller.who(health, rows, {}, table)["name"], "API-7", "the newest process names it")
 
     # ---------- address by session ----------
 

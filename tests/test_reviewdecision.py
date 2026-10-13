@@ -1,4 +1,4 @@
-"""Which of a reviewer's reviews GitHub counts in a PR's review decision (bin/reviewdecision.py): the latest
+"""Which of a reviewer's reviews GitHub counts in a PR's review decision (bin/core/reviewdecision.py): the latest
 decisive one. No sandbox: plain functions."""
 import os
 import sys
@@ -7,7 +7,7 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import reviewdecision  # noqa: E402
+from core import reviewdecision  # noqa: E402
 
 
 def review(number, state, login="octo", minute=0):

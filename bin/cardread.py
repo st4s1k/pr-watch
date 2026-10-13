@@ -20,13 +20,11 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import authors  # noqa: E402
 from myprs import api as myprs  # noqa: E402
-import checkstate  # noqa: E402
 import mainci  # noqa: E402
 import minechecks  # noqa: E402
 import minecommits  # noqa: E402
 import prwatch  # noqa: E402
-import reviewdecision  # noqa: E402
-from core import clock  # noqa: E402
+from core import checkstate, clock, reviewdecision  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: the six steps the lock names)
 
 FILE = "dashboard-cards.json"
@@ -108,7 +106,7 @@ def write(config, data):
 
 
 def reviews_of(repo, number, timeout=120):
-    """A PR's reviews, as the look, a pass and the cards read them: one call, so its kept answer (bin/ghreads.py) and
+    """A PR's reviews, as the look, a pass and the cards read them: one call, so its kept answer (core/ghreads.py) and
     the look's reading of it (looked()) serve them all."""
     return gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100", timeout=timeout) or []
 

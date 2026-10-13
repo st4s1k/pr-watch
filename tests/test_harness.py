@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
 import budget  # noqa: E402
 import bytecode  # noqa: E402
-import filelock  # noqa: E402
+from core.files import locked  # noqa: E402
 import installs  # noqa: E402
 import prwatch  # noqa: E402
 import parallel  # noqa: E402
@@ -518,7 +518,7 @@ class BusyMac(unittest.TestCase):
         path = os.path.join(self.box.state, "background", "queue.json")
         self.box.put_state("background/queue.json", [{"repo": "api", "pr": 215}])
         put = threading.Thread(target=self.box.put_state, args=("background/queue.json", [{"repo": "api", "pr": 209}]))
-        with filelock.locked(path):                       # pr-watch's writer (bin/background.py queue()): it has read
+        with locked(path):                       # pr-watch's writer (bin/background.py queue()): it has read
             with open(path) as source:
                 kept = [entry for entry in json.load(source) if entry["pr"] != 215]
             put.start()

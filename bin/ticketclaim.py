@@ -6,7 +6,7 @@
     pr-watch-ctl.sh unclaim-ticket <KEY>   PR Watch may start on it again
 
 My tickets' row then says "You claimed it", with who ran the command in its hover: the Claude session that runs it
-(bin/caller.py), else the tool that set PR_WATCH_BY, else "a terminal". A key that is no Jira key: exit 2 and why.
+(bin/core/caller.py), else the tool that set PR_WATCH_BY, else "a terminal". A key that is no Jira key: exit 2 and why.
 
 Why: the maintainer, 2026-10-09, on Start on a ticket: "I'll leave it up to you to improve and brainstorm about it";
 a critic and a rival designer argued over the first draft and put a claim before any PR exists, so PR Watch never
@@ -17,8 +17,8 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import caller  # noqa: E402
-from core import clock  # noqa: E402
+from core import caller, clock  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
@@ -62,7 +62,7 @@ def run(state_dir, args, at, by):
 
 
 def main():
-    code, said = run(prwatch.load()["state_dir"], sys.argv[1:], clock.clock(), claimer(session=caller.who()))
+    code, said = run(prwatch.load()["state_dir"], sys.argv[1:], clock.clock(), claimer(session=caller.who(health)))
     print(said)
     sys.exit(code)
 

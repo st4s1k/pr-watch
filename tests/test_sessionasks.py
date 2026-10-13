@@ -1,4 +1,4 @@
-"""The question a session's last words ask, read from its Claude Code log (bin/sessionfile.py question()): a review
+"""The question a session's last words ask, read from its Claude Code log (bin/core/sessionfile.py question()): a review
 answering your session that ends its turn with a question in its own window, which nobody reads. 2026-10-07, a private
 review agreed with your session's fix, then asked "Send it to API-12 and mark f1?" there; the card said "did not
 answer (idle)" for good. No sandbox: a temporary log."""
@@ -13,7 +13,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import devsession  # noqa: E402
-import sessionfile  # noqa: E402
+from core import sessionfile  # noqa: E402
 
 REPLY = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/threadreply.py api 199 f1 \"read it\""
 

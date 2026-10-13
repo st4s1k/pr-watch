@@ -9,7 +9,7 @@ when main goes red or green again (bin/mainred/): green, or red since when and w
      None, and then "failedAt": when its reads began to fail}
 
 One read per repo: the check runs on the default branch's newest commit, GitHub's latest of each name. A plain REST
-read, so it goes with the ETag of its last answer (bin/ghreads.py): an unchanged main costs no rate. A read that
+read, so it goes with the ETag of its last answer (bin/core/ghreads.py): an unchanged main costs no rate. A read that
 fails keeps the last state and says so (error). Commit statuses (the older API) are not read, nor the repo's Stale
 main check, as on the cards.
 """
@@ -18,9 +18,8 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import checkstate  # noqa: E402
 import prwatch  # noqa: E402
-from core import clock  # noqa: E402
+from core import checkstate, clock  # noqa: E402
 
 RUNS = ("[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, "
         "started: .started_at, completed: .completed_at}]")

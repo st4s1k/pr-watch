@@ -37,7 +37,7 @@ from thread import api as thread  # noqa: E402
 T0, RETRY, TIE = devstart_tests.T0, devstart_tests.RETRY, devstart_tests.TIE
 FakeHands, session = devstart_tests.FakeHands, devstart_tests.session
 MIN = timedelta(minutes=1)
-YOURS = {"session": "id-API-12", "name": "API-12", "pid": 1500}   # the session of yours, as bin/caller.py finds it
+YOURS = {"session": "id-API-12", "name": "API-12", "pid": 1500}   # the session of yours, as bin/core/caller.py finds it
 
 
 class Takeover(devstart_tests.Setup):

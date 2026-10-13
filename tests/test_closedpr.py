@@ -142,7 +142,7 @@ class ClosedPr(unittest.TestCase):
         with mock.patch.object(sys, "argv", ["x"] + argv), mock.patch.object(prwatch, "load", lambda: self.config), \
                 mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": window}), \
                 mock.patch.object(github, "once", read or github_says("MERGED")), \
-                mock.patch.object(answers.caller, "who", lambda: dict(WHO)), \
+                mock.patch.object(answers.caller, "who", lambda listed: dict(WHO)), \
                 mock.patch.object(claims.threadcarry, "spawn"), redirect_stdout(printed), \
                 self.assertRaises(SystemExit) as stopped:
             module.main()

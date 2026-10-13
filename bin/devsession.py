@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
-import sessionfile  # noqa: E402
+from core import sessionfile  # noqa: E402
 
 LOOK_FOR = 15                                          # s a folder's repo and branch are kept
 TAIL = 262144                                          # bytes of a session's log read for its latest request

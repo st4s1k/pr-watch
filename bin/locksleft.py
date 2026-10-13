@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cardread  # noqa: E402
 from core import files  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 import passapproval  # noqa: E402
 import prwatch  # noqa: E402
 

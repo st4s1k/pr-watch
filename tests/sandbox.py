@@ -57,7 +57,7 @@ import installs
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import filelock  # noqa: E402                         # pr-watch's own lock on a state file: put_state() takes it too
+from core.files import locked  # noqa: E402  # pr-watch's own lock on a state file: put_state() takes it too
 FAKE_BIN = os.path.join(TESTS, "fake-gh")
 FIXTURES = os.path.join(TESTS, "fixtures")
 PLACEHOLDER = re.compile(r"\{\{(now|hhmm)(?:-(\d+)([smh]))?\}\}")
@@ -460,13 +460,13 @@ class Sandbox:
         write_whole(self.config, data, indent=2)
 
     def put_state(self, name, data):
-        """A JSON file of the state folder written as pr-watch writes it: under its lock (bin/filelock.py), then whole.
+        """A JSON file of the state folder written as pr-watch writes it: under its lock (core/files.py), then whole.
         For a file pr-watch changes under <file>.lock (background/queue.json, background/sessions.json): a running
         dashboard or watcher that reads, changes and writes it meanwhile (a start step taking its PR off the queue)
         never writes back what it read before the test's data. For any state file a running dashboard reads
         (rebase/<repo>.json): a reader never sees half of it (write_whole())."""
         path = os.path.join(self.state, name)
-        with filelock.locked(path):
+        with locked(path):
             write_whole(path, data)
 
     def background_on(self):

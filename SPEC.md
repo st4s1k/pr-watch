@@ -92,6 +92,9 @@ and Jira cache in the temp folder).
   ("16 closed terminals hidden: the terminal app keeps them until it quits"); no button clears them.
 - A PR of the story that the board saw open and then sees merged is told to the session's Claude, once, as the
   plugin's message: `PR #353 in acme-platform (ABC-101: …) is merged into main. ABC-103 waited for it.`
+- A ticket the story or a subtask links to in Jira (a blocker, any linked ticket), read with one status and later
+  with another, is told the same way: `ABC-200 (Consumer of the revision) moved from In QA to Done, by qa.one.
+  ABC-100 links it as "relates to".` The story and its subtasks are not told: the workflow moves those itself.
 - Runs only in interactive sessions in a git repo; anywhere else it does nothing (no command, no timers). All of the
   above is in a service repo, one whose name has a folder under the tickets folder. In any other repo (the
   architecture repo, say) `/ticketboard KEY` shows the story, read from the repo beside it that the story folder's

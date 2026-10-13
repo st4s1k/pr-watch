@@ -1,4 +1,4 @@
-// ---------- the dot before a repo's name on the Repos list: main's own CI (bin/mainci.py, the cards' mainCi) ----------
+// ---------- the dot before a repo's name on the Repos list: main's own CI (bin/mainred/mainci.py, the cards' mainCi) --
 // The accepted look: specs/main-ci-dot-accepted.png (mockups/repos-cidot2). Dim green: main's checks passed; red with a
 // halo: one failed; blue: they run; a grey ring: not read yet, or main has none. With a mouse, its hover or keyboard
 // focus shows what the colour means under the row. A click on a red dot opens the failing check's page; on a green or

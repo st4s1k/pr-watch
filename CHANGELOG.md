@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Main's own CI moves into the main-red feature
+
+- **Changed** Nothing changes for you, only where the code lives. `bin/mainci.py` is now `bin/mainred/mainci.py`,
+  typed, with its own fast tests.
+- **Changed** The cards' read gets main's CI through the feature's `main_ci`. The name of the `Stale main` check now
+  comes from core, for every reader.
+
 ## v1.171.1 · 2026-10-14
 
 ### Your answer on a ticket's card leaves the box at once

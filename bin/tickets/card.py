@@ -59,6 +59,7 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
     "asks": (asks, "Yours to answer."),
     "answer held": (lambda record, said, pr: f"Your answer {HELD}", "Yours to approve."),
     "build held": (lambda record, said, pr: f"Build it {HELD}", "Yours to approve."),
+    "prompt": (lambda record, said, pr: f"It {HELD}", "Yours to approve."),
     "plan ready": (lambda record, said, pr: f"Its plan is ready: {plans.criteria(len(criteria(said)))}. "
                    "Build it starts the build.", "Yours to decide."),
     "answered": (lambda record, said, pr: "It has your answer and goes on.", ""),

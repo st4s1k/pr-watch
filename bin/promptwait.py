@@ -26,16 +26,23 @@ from thread import api as thread  # noqa: E402
 LINE = "waits for your approval in its window"         # the call's words, after the session's name
 
 
+def prompted(session, found=None):
+    """The row of Claude Code's list (health.sessions()) of `session` while it shows it waiting on a prompt in its
+    window, else None; also for PR Watch's session on a ticket (bin/ticketstart.py: its row says "Approve in its
+    session"). found: health.sessions(), or a function that gives it (asked only for a session), None to read it
+    here."""
+    if not session:
+        return None
+    row = health.newest(session, found() if callable(found) else health.sessions() if found is None else found)
+    return row if row and row.get("waiting") else None
+
+
 def waiting(config, repo_name, number, found=None):
     """{"session", "name", "since"} of the session told about the PR while Claude Code's list shows it waiting
-    on a prompt in its window, else None. found: health.sessions(), or a function that gives it (asked only when a
-    session was told), None to read it here."""
+    on a prompt in its window (prompted()), else None. found: as prompted() takes it."""
     told = devtell.of(config, repo_name, number).get("told") or {}
-    if not told.get("session"):
-        return None
-    rows = found() if callable(found) else health.sessions() if found is None else found
-    row = health.newest(told["session"], rows)
-    if not row or not row.get("waiting"):
+    row = prompted(told.get("session"), found)
+    if not row:
         return None
     return {"session": row["session"], "name": health.label(row, told.get("name") or ""), "since": row.get("since")}
 

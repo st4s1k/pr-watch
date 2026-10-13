@@ -59,7 +59,7 @@ class FakeActs:
     sessions ended for the story's next subtask, with why."""
 
     def __init__(self, told=("sent", "")):
-        self.launched, self.messages, self.told, self.gone, self.closed = [], [], told, {}, []
+        self.launched, self.messages, self.told, self.gone, self.closed, self.prompts = [], [], told, {}, [], set()
 
     def launch(self, config, story):
         self.launched.append((config["state_dir"], story))
@@ -76,6 +76,9 @@ class FakeActs:
 
     def runs(self, record):
         return False
+
+    def prompted(self, record):
+        return record.get("session") in self.prompts
 
 
 class Setup(unittest.TestCase):
@@ -341,6 +344,18 @@ class BuildIt(Setup):
         self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (409, {"ok": False, "message": (
             "Its session did not get Build it: the session list does not read")}))
         self.assertNotIn("build", starts.kept(self.state)["ABC-8"], "Build it shows again")
+
+    def test_a_prompt_in_its_sessions_window_says_approve_in_its_session(self):
+        """Bug (2026-10-13): PR Watch's session on a ticket runs in auto mode, which still falls back to a prompt after
+        3 blocks in a row or 20 in all. The tab asks the record's session (Acts' prompted): the row is amber."""
+        kit = self.kit([row("ABC-8")], repos=REPOS[:1])
+        self.started(kit, "build")
+        table = api.routes(kit, lambda config: {}, self.acts)
+        self.assertEqual(table["GET", api.TICKETS]({}, self.state)[1]["groups"][0]["rows"][0]["now"]["text"],
+                         "Building · the change")
+        self.acts.prompts.add("s1")
+        now = table["GET", api.TICKETS]({}, self.state)[1]["groups"][0]["rows"][0]["now"]
+        self.assertEqual((now["kind"], now["tone"], now["text"]), ("asks", "you", "Approve in its session"))
 
     def test_only_a_plan_waiting_for_it_and_only_a_session_of_pr_watchs(self):
         kit = self.kit([row("ABC-8")])

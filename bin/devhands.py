@@ -6,11 +6,11 @@ the one on a ticket (bin/ticketstart.py). Claude Code's login, git and tmux. The
 at <repo>-<KEY>; an https clone gets gh as git's credential helper, for the file
 contents its partial clone fetches and for the session's push (core/git.py's credentials()). The window is on PR Watch's
 tmux server, named so that it is no review's (bin/health/ counts the session in it as yours). Auto-fix's session runs
-in don't-ask mode with a list fixed at its launch (bin/fixtools.py: pr_rules()); the one on a ticket, as a session you
-open (yours()). Each starts with PR Watch's guard (bin/guard/): it writes only in its folders and the temp folder,
-pushes only to its own branches with a lease, never merges and never writes to Jira, whatever a finding, a comment or
-a ticket says. Each step raises Refused with why, in the card's or the row's words. The tests give the starters fakes
-of Hands.
+in don't-ask mode with a list fixed at its launch (bin/fixtools.py: pr_rules()); the one on a ticket, in Claude Code's
+auto mode (ticket_rules()). Each starts with PR Watch's guard (bin/guard/): it writes only in its folders and the
+temp folder, pushes only to its own branches with a lease, never merges and never writes to Jira, whatever a finding,
+a comment or a ticket says. Each step raises Refused with why, in the card's or the row's words. The tests give the
+starters fakes of Hands.
 """
 import os
 import subprocess
@@ -34,6 +34,8 @@ DEV = ".dev"                                           # <state_dir>/checkouts/.
 GRANTS = "devgrants"                                   # <state_dir>/devgrants/<session>.json: bin/devcheckouts.py
 PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (health.TMUX_PREFIX)
 SKILL = "pr-fix"                                       # PR Watch's own fix skill, the one Auto-fix's session follows
+# the skills the session on a ticket follows and leans on: it implements, then answers its PR's findings
+TICKET_SKILLS = ("pr-implement", SKILL, "check-reference", "writing-std")
 
 
 class Refused(Exception):
@@ -128,12 +130,17 @@ def pr_rules(config, where, limits):
     return fixtools.launch_flags(HERE, background.spelled, folders, buildcommands.of(where, *clones))
 
 
-def yours():
-    """The permission flags of a session PR Watch starts as one you open: your settings and permission rules, edits in
-    its own worktree without asking, and PR Watch's own command (pr-watch-ctl.sh) always allowed, so its answers never
-    wait on a prompt: on 2026-10-09 one sat 49 min on one, though your settings allowed it."""
+def ticket_rules():
+    """The permission flags of PR Watch's session on a ticket: Claude Code's auto mode, whose own check approves each
+    step instead of a prompt, with TICKET_SKILLS and PR Watch's own command (pr-watch-ctl.sh) always allowed, so its
+    answers never wait on a prompt either (on 2026-10-09 one sat 49 min on one, though your settings allowed it). Auto
+    mode still falls back to a prompt after 3 blocks in a row or 20 in all, and starts as Manual where it is off: the
+    row then says "Approve in its session" (bin/tickets/situation.py's "prompt").
+    Why: on 2026-10-13, as a session you open (acceptEdits), the sessions of one ticket stopped on a prompt at nearly
+    every step: its skill, PR Watch's command, the ticket's fetch, a loop. The maintainer: "yes, auto mode"."""
     import background
-    return ["--permission-mode", "acceptEdits", "--allowedTools", *jobfiles.ctl_tools(HERE, background.spelled)]
+    return ["--permission-mode", "auto", "--allowedTools", *[f"Skill({skill})" for skill in TICKET_SKILLS],
+            *jobfiles.ctl_tools(HERE, background.spelled)]
 
 
 def auth(where, repo):
@@ -201,8 +208,8 @@ class Hands:
     def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None):
         """Claude Code in its window, `text` its first prompt, with the guard on top, its `limits` (guard.limits());
         flags: its --model and --effort (bin/reviews/models.py), none for Claude Code's own; rules: its permission
-        flags, Auto-fix's fixed list (pr_rules()), else as a session you open (yours()). The window stays after it
-        ends, for how it ended (the starters' ended())."""
+        flags, Auto-fix's fixed list (pr_rules()), else the session on a ticket's (ticket_rules()). The window stays
+        after it ends, for how it ended (the starters' ended())."""
         import background
         if background.server_of(window):
             background.kill(window)
@@ -211,7 +218,7 @@ class Hands:
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                *firstprompt.command(config, session, claude, text), "--session-id", session,
-                               "--name", name, *(yours() if rules is None else rules), *flags,
+                               "--name", name, *(ticket_rules() if rules is None else rules), *flags,
                                "--settings", guard.settings(limits),
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:

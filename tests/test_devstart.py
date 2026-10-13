@@ -415,6 +415,7 @@ class Guard(unittest.TestCase):
         where, args = self.WHERE, self.launched(rules=devhands.pr_rules(self.CONFIG, self.WHERE, limits))
         self.assertEqual(args[args.index("--permission-mode") + 1], "dontAsk", "its fixed list, not your settings")
         self.assertEqual(args.count("--permission-mode"), 1)
+        self.assertNotIn("Skill(pr-implement)", args, "never the ticket session's auto mode and skills")
         hooks = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"]
         self.assertEqual([hook["matcher"] for hook in hooks], [guard.MATCHER])
         program, limits = shlex.split(hooks[0]["hooks"][0]["command"])
@@ -428,10 +429,19 @@ class Guard(unittest.TestCase):
             "command": f"git push --force-with-lease={RETRY}:{'1' * 40} origin HEAD:{RETRY}"}}, limits), "",
             "pr-fix's push with a lease goes")
 
-    def test_the_session_on_a_ticket_runs_as_one_you_open(self):
-        """The session on a ticket (bin/ticketstart.py) launches with no rules of its own."""
-        args = self.launched()
-        self.assertEqual(args[args.index("--permission-mode") + 1], "acceptEdits", "as a session you open")
+    def test_the_session_on_a_ticket_runs_in_auto_mode_with_its_skills_and_pr_watch_ctl(self):
+        """Bug (2026-10-13): as a session you open (acceptEdits), the sessions of one ticket stopped on a prompt at
+        nearly every step: Skill(pr-implement), PR Watch's command, the ticket's fetch, a loop. The maintainer: "yes,
+        auto mode". The session on a ticket (bin/ticketstart.py) launches with no rules of its own: these."""
+        args = self.launched(("--model", "opus"))
+        self.assertEqual(args[args.index("--permission-mode") + 1], "auto")
+        self.assertEqual(args.count("--permission-mode"), 1)
+        start = args.index("--allowedTools") + 1
+        rules = args[start:next(at for at in range(start, len(args)) if args[at].startswith("--"))]
+        self.assertEqual(rules[:4], ["Skill(pr-implement)", "Skill(pr-fix)", "Skill(check-reference)",
+                                     "Skill(writing-std)"])
+        self.assertEqual(rules[4:], jobfiles.ctl_tools(devhands.HERE, background.spelled), "PR Watch's command")
+        self.assertNotIn("--disallowedTools", args, "no fixed list: auto mode's own check")
 
     def test_its_launch_allows_pr_watch_ctl_as_each_message_spells_it(self):
         """Bug (2026-10-09): an Auto-fix session sat 49 min on a permission prompt for `pr-watch-ctl.sh ack`, though

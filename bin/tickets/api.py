@@ -67,7 +67,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
         return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config))
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
-    mine = {**autoplan.queued(config, state_dir, kept, found), **own.lines(state_dir, found)}
+    mine = {**autoplan.queued(config, state_dir, kept, found), **own.lines(state_dir, found, acts.prompted)}
     menus = mysession.menus(state_dir, [head for head, _ in family.opened(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
     return dict(view.view(kept, login, found, host.clock(), mine, menus, heads), flow=flow.switches(config))

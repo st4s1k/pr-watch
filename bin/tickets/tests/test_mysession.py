@@ -50,6 +50,9 @@ class FakeActs:
     def ended(self, config, record):
         return ""
 
+    def prompted(self, record):
+        return False
+
 
 class Setup(unittest.TestCase):
     """A kit with a Jira login and a read of two tickets, and a home with two skills installed (one PR Watch's)."""

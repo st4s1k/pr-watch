@@ -2,6 +2,7 @@
 from work.py), and the one button the row then has. Its words, in the order the session goes: "Starting its session";
 "Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your
 answer for your approval); "Plan ready · 4 criteria" with Build it ("Approve Build it in its session", the same);
+"Approve in its session" while any other prompt in its window waits for you (its auto mode fell back to asking);
 "Building · tests, 3 of 4 criteria"; "Draft PR #201
 · private review", a link to its card ("PR #201 · on My PRs" once you mark it ready); "Stopped before the push:
 reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start; one whose
@@ -13,6 +14,7 @@ by situation.py's name. Each ticket a start holds also gets its card's words (ca
 from __future__ import annotations
 
 import sys
+from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from tickets import card, plan, situation, starts, work  # noqa: E402
@@ -22,6 +24,7 @@ BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr":
 START, BUILD = "start", "build"                        # the row's acts: POST /api/tickets/start, /api/tickets/build
 TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run", "waits": ""}   # amber yours, blue running
 STOPPED = "Its branch, worktree and plan stay: Resume goes on from its plan"   # the hover of one you stopped
+PROMPT = "A prompt waits for your approval: Open terminal on its card · its window: "   # the hover of a prompt
 
 
 def button(label: str, act: str, primary: bool = False) -> dict:
@@ -69,6 +72,8 @@ WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind,
                                       "title": said["question"]},
     "answer held": lambda record, said, pr: held("your answer", said["answerHeld"], record),
     "build held": lambda record, said, pr: held("Build it", record["held"], record),
+    "prompt": lambda record, said, pr: {"kind": "asks", "text": "Approve in its session",
+                                        "title": PROMPT + (record.get("tmux") or "")},
     "plan ready": lambda record, said, pr: {
         "kind": "asks", "text": f"Plan ready · {plan.criteria(len((said.get('plan') or {}).get('criteria') or []))}",
         "button": button("Build it", BUILD, primary=True)},
@@ -100,13 +105,16 @@ def waiting(record: dict) -> dict:
             for key in record.get("waiting") or []}
 
 
-def lines(state_dir: str, found: dict) -> dict:
+def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
-    it while it holds its story (starts.holds()); found: who.facts() (your PR of the key)."""
+    it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
+    while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs."""
     shown = {}
     for record in starts.kept(state_dir).values():
         if not record.get("key"):
             continue
+        if record.get("state") == "started" and prompted(record):
+            record = dict(record, prompt=True)
         said, pr = work.record(state_dir, record["key"]), (found.get(record["key"]) or {}).get("pr")
         if starts.holds(record, said):
             shown.update(waiting(record))

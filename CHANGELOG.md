@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The short passes' frame moves into a plugin
+- **Changed** Nothing changes for you, only where the code lives. The short passes' frame is now a plugin,
+  `bin/shortpasses/`: the kinds' table, their commands, the decision as an event and the looks.
+- **Changed** Each kind registers in the table and runs its own commands. The conflict pass and the failing-check
+  pass stay at the top for now, and `bin/shortpass.py` registers them.
+- **Changed** `bin/shortcommands.py`, `bin/shortevent.py` and `bin/shortlooks.py` are gone. What the plugin takes of
+  the top reaches it through its `Top`, `bin/shorttop.py`.
+
 ## v1.172.0 · 2026-10-14
 
 ### When you name another repo, PR Watch's session on a ticket moves there

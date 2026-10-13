@@ -108,6 +108,19 @@ class PassFolder(unittest.TestCase):
                                                              "head": reviewed}, API))
         self.assertEqual(git(path, "rev-parse", "HEAD"), reviewed)
 
+    def test_a_short_pass_works_in_its_own_copy_else_pr_watch_s_clone_never_your_folder(self):
+        clone = os.path.join(self.config["state_dir"], "checkouts", "api")
+        os.makedirs(background.home(self.config), exist_ok=True)
+        for record, expected in (({"checks": {"head": "a"}, "copy": "/copy"}, "/copy"),
+                                 ({"checks": {"head": "a"}, "where": "/yours"}, clone),   # your folder: never
+                                 ({"conflict": {"files": ["a"]}, "copy": "/copy"}, clone),   # another kind's
+                                 ({"checks": {"head": "a"}, "copy": "/copy", "session": "another"}, clone)):
+            with open(background.home(self.config, "sessions.json"), "w") as out:
+                json.dump({background.session_name("api", 74): dict({"session": SESSION}, **record)}, out)
+            with self.subTest(record=record):
+                self.assertEqual(passfolder.short_folder(self.config, dict(API, folder="/yours"), 74, SESSION,
+                                                         "checks"), expected)
+
     def test_the_start_lines_name_the_folder_of_the_passs_own_session_only(self):
         path = self.copy(74)
         os.makedirs(background.home(self.config), exist_ok=True)

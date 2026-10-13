@@ -25,11 +25,12 @@ import conflictpass  # noqa: E402
 import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import launches  # noqa: E402
+import passfolder  # noqa: E402
 import permrules  # noqa: E402
 import prwatch  # noqa: E402
-import shortcommands  # noqa: E402
 import shortpass  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
+from shortpasses import api as shortpasses  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 HEAD, NEXT = "1990000aaaa", "2000000bbbb"
@@ -721,7 +722,7 @@ class Session(unittest.TestCase):
                           "/h/watch-prs.py checks-log api 74 s1 <run> --whole (it prints the file's path; not gh run "
                           "view).", text)
             self.assertNotIn("--log-failed", text, "one spelling for a whole log")
-        fits = lambda *more: shortcommands.COMMANDS["checks-log"][2](["api", "74", "s1", *more])   # noqa: E731
+        fits = lambda *more: shortpasses.command_of("checks-log")[2](["api", "74", "s1", *more])   # noqa: E731
         self.assertTrue(fits("405552", "--whole"))
         self.assertTrue(fits("405552"))
         self.assertTrue(fits("405552", "--attempt", "2"))
@@ -742,10 +743,11 @@ class Session(unittest.TestCase):
         self.assertEqual(shortpass.launch_flags(conflictpass, background.spelled), [])
 
     def test_its_commands_on_the_list_are_the_ones_watch_prs_runs_and_each_read_checks_its_arguments(self):
-        self.assertEqual(set(checkpass.COMMANDS),
-                         {name for name, (kind, _, _) in shortcommands.COMMANDS.items() if kind == "checks"})
+        self.assertEqual([(shortpasses.command_of(name) or ("none",))[0] for name in checkpass.COMMANDS],
+                         ["checks"] * len(checkpass.COMMANDS))
+        self.assertEqual(set(checkread.READS), set(checkpass.READ_COMMANDS))
         self.assertEqual(set(checkread.READS), set(checkpass.COMMANDS) - {"checks-start", "checks-end"})
-        fits = lambda action, *more: shortcommands.COMMANDS[action][2](["api", "86", "s1", *more])
+        fits = lambda action, *more: shortpasses.command_of(action)[2](["api", "86", "s1", *more])
         self.assertTrue(fits("checks-runs", "code-quality.yml"))
         self.assertTrue(fits("checks-runs", "7"))
         for wrong in ("../x.yml", ".github/workflows/code-quality.yml", "a;b", "-x"):
@@ -820,6 +822,39 @@ class Launch(Base):
         self.assertLess(args.index("--allowedTools"), args.index("--disallowedTools"))
         self.assertEqual(args[args.index("--disallowedTools") + 1:args.index(";")],
                          checkpass.denied_tools(background.spelled))
+
+
+class Commands(unittest.TestCase):
+    """Its commands, as bin/shortpasses/ runs them: checks-start in the pass's own folder, a read, checks-end on yours
+    or another's PR; a gh failure is said, never raised."""
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.config, self.own = {"state_dir": self.state, "repos": [API]}, os.path.join(self.state, "own")
+
+    def command(self, action, *more):
+        return checkpass.command(self.config, action, ["api", "12", "s1", *more], API, 12, "s1", self.own)
+
+    def test_its_start_makes_its_own_folder_and_reads_where_the_pass_works(self):
+        with mock.patch.object(passfolder, "short_folder", return_value="/work") as folder, \
+                mock.patch.object(checkpass, "start_info", return_value=0) as started:
+            self.assertEqual(self.command("checks-start"), (0, ""))
+        folder.assert_called_once_with(self.config, API, 12, "s1", "checks")
+        started.assert_called_once_with(self.config, API, 12, self.own, "/work")
+        self.assertTrue(os.path.isdir(self.own))
+
+    def test_a_read_prints_what_it_read(self):
+        with mock.patch.dict(checkread.READS, {"checks-summary": lambda repo, args, own: f"summary of {args[0]}"}):
+            self.assertEqual(self.command("checks-summary", "405077"), (0, "summary of 405077"))
+
+    def test_its_end_keeps_yours_on_the_card_and_a_failure_is_said(self):
+        failingchecks.change(self.state, "api", 12, {"mine": True, "head": "1990000"})
+        with mock.patch.object(checkpass, "end", return_value=(0, "kept")) as ended:
+            self.assertEqual(self.command("checks-end", "--none"), (0, "kept"))
+        ended.assert_called_once_with(self.config, API, 12, self.own, True, none=True)
+        with mock.patch.object(checkpass, "end", side_effect=RuntimeError("HTTP 502")):
+            self.assertEqual(self.command("checks-end"), (1, "checks-end failed: HTTP 502"))
 
 
 class Kinds(unittest.TestCase):

@@ -632,14 +632,14 @@ def run_background(current):
 
 
 def run_short_looks():
-    """The short passes' looks (bin/shortlooks.py), after the check's reads and before the review starts: the conflict
+    """The short passes' looks (bin/shortpasses/), after the check's reads and before the review starts: the conflict
     check and the failing checks. Not shut down."""
     if dry_run or off_meanwhile() or netpause.on(STATE):   # no network: they wait for the pause's end
         return
-    import shortlooks                                  # loaded only by this step
+    import shorttop, shortpasses.api as shortpasses    # noqa: E401  (loaded only by this step)
     prs = {repo["name"]: CONFLICTS.get(repo["name"], (repo, []))[1] for repo in CONFIG["repos"]}
-    shortlooks.run(CONFIG, {"prs": prs, "cards": CARDS}, AUTO["background"], RAN_OK, FULL_LIST,
-                   lambda text: append("events.log", text), codeswap.end_if_swapped, now())
+    shortpasses.run_looks(prwatch.HOST, shorttop, CONFIG, {"prs": prs, "cards": CARDS}, AUTO["background"], RAN_OK,
+                          FULL_LIST, lambda text: append("events.log", text), codeswap.end_if_swapped, now())
 
 
 def run_mine_steps():

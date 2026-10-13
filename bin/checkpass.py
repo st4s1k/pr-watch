@@ -5,7 +5,7 @@ checks (bin/cardread.py, "ci"), others' PRs and yours, required or not.
 The check (look(), after each repo's cards' read): a check failing at a PR's head that no pass was queued for at that
 head is one event line ("test failed") and, once per (head, check) of a check GitHub requires, a failing-check pass in
 line (your PR: once per failure, a new attempt or run that fails again on the same head is another; bin/background.py,
-the queue and workers of its kind, after the full reviews there: bin/shortpass.py). One GitHub does not require blocks
+the queue and workers of its kind, after the full reviews there: bin/shortpasses/). One GitHub does not require blocks
 no merge: its event line only, no pass and no fold (the maintainer: "CI red should ignore PR size labeler, its non
 blocking"), and no pass ever suggests splitting the PR. Decided as an event: automatic review, the working hours, its
 repo's Auto review, the size limit and the daily limit (counted). The setting
@@ -36,14 +36,16 @@ import checkread  # noqa: E402
 import checktell  # noqa: E402
 import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
+import passfolder  # noqa: E402
 import prwatch  # noqa: E402
-import shortevent  # noqa: E402
+import shorttop  # noqa: E402
 import triagenote  # noqa: E402
 from core import git  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
+from shortpasses import api as shortpasses  # noqa: E402
 
 SOURCE = "failing-check investigation"
-NOUN = "failing-check pass"                            # how the logs name it (bin/shortpass.py)
+NOUN = "failing-check pass"                            # how the logs name it (bin/shortpasses/)
 GONE = "the checks went green, the PR moved on, or the investigation is off"   # why one in line did not start
 AGAIN = "A new failing check, or a push that fails one, starts another."       # after one that died
 KEPT = ("name", "required", "url", "at")               # a failing check as the record keeps it
@@ -91,8 +93,8 @@ def look(config, repo, cards, background_on, posts=True, forget=True, queue=None
         line = f"PR {number} ({pr.get('lines')} lines): {failed_text(fresh)}"
         names = [check["name"] for check in failingchecks.required(failing)]
         if set(fresh) & set(names):
-            decision = shortevent.decide(config, repo, pr, SETTING, NOUN, background_on, queue,
-                                         {"head": head, "names": names})
+            decision = shortpasses.decide(shorttop, config, repo, pr, SETTING, NOUN, background_on, queue,
+                                          {"head": head, "names": names})
         else:                                          # only checks GitHub does not require: no pass
             decision = f"no {NOUN} (not required)"
         if log:
@@ -252,7 +254,8 @@ def prompt(config, repo, number, session, name, own, private, limit, stay, here)
                          stay=stay, **WORDS[bool(private)])
 
 
-COMMANDS = ("checks-start", "checks-log", "checks-runs", "checks-summary", "checks-artifact", "checks-end")
+READ_COMMANDS = checkread.ARGS                          # its session's reads between checks-start and checks-end
+COMMANDS = ("checks-start", *READ_COMMANDS, "checks-end")
 PR_READ = "baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup"   # its gh pr view, as written
 
 
@@ -270,6 +273,22 @@ def denied_tools(spelled):
     """What it may never run, also after an allowed start: git's options that run a command or write a file, and gh's
     --web (-w), which opens a browser on the person's screen (bin/ghbrowser.py)."""
     return gitreads.denied() + ghbrowser.denied()
+
+
+def command(config, action, args, repo, number, session, own):
+    """Its commands, as bin/shortpasses/ runs them: checks-start prints what the session needs, a read what it read
+    (bin/checkread.py), checks-end keeps the verdicts and posts them. (exit code, what to print)."""
+    try:
+        if action == "checks-start":
+            os.makedirs(own, exist_ok=True)
+            return start_info(config, repo, number, own, passfolder.short_folder(config, repo, number, session,
+                                                                                 "checks")), ""
+        if action in checkread.READS:
+            return 0, checkread.READS[action](repo, args[3:], own)
+        private = bool(failingchecks.of(config["state_dir"], repo["name"], number).get("mine"))   # yours: the card
+        return end(config, repo, number, own, private, none=len(args) == 4)
+    except Exception as failure:                          # gh: not read, or not posted
+        return 1, f"{action} failed: {prwatch.one_line(failure, 200)}"
 
 
 def start_info(config, repo, number, own, folder):

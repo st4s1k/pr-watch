@@ -165,7 +165,7 @@ import passverdict  # noqa: E402
 import selfreview  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: `reviews` here is a PR's reviews on GitHub)
 import selfstart  # noqa: E402
-import shortcommands  # noqa: E402
+import shorttop, shortpasses.api as shortpasses  # noqa: E402,E401  (the short passes: bin/shortpasses/, its Top)
 from core import git, reviewbody, sidebyside  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
@@ -1068,14 +1068,14 @@ def self_main(config, action, args):
 
 
 def main():
+    if len(sys.argv) > 1 and shortpasses.command_of(sys.argv[1]):   # a short pass's command (bin/shortpasses/)
+        shortpasses.run_command(shorttop, prwatch.load(), sys.argv[1], sys.argv[2:], pr_args, session_arg)
     if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner",
                                                 "hide", "resolve", "threads", "tidy", "start-pass", "end-pass",
-                                                "self-start", "self-end", *shortcommands.COMMANDS):
+                                                "self-start", "self-end"):
         sys.exit(__doc__)
     config = prwatch.load()
-    if sys.argv[1] in shortcommands.COMMANDS:
-        shortcommands.main(config, sys.argv[1], sys.argv[2:], pr_args, session_arg)
-    elif sys.argv[1] in ("self-start", "self-end"):
+    if sys.argv[1] in ("self-start", "self-end"):
         self_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] in ("start-pass", "end-pass"):
         pass_main(config, sys.argv[1], sys.argv[2:])

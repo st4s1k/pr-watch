@@ -14,7 +14,7 @@ import { drawCells } from '../hooks/paint.ts'
 import { mix, PALETTES } from '../hooks/palette.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { usage } from '../hooks/reader/usage.ts'
-import { drawsPictures } from '../hooks/terminal.ts'
+import { drawsBlocks, drawsPictures } from '../hooks/terminal.ts'
 import { pauseLine, weekPicture, weekPixels } from '../hooks/weekchart.ts'
 import { JOURNEY, SHIPPING } from './fixtures.ts'
 import { board, colours, findAll, fits, must, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
@@ -28,20 +28,22 @@ const AHEAD: Usage = { ...SHIPPING.usage!, week: 44, calendar: 28, pace: '16 % a
 const BEHIND: Usage = { ...AHEAD, calendar: 50, pace: '6 % behind' }
 const chars = (cells: { 0: string }[]) => cells.map((c) => c[0]).join('')
 
-test('the terminal: Ghostty draws pictures, the others not; with no TERM_PROGRAM, Ghostty by its own variable', () => {
-  expect(drawsPictures('ghostty')).toBe(true)
-  for (const term of ['Apple_Terminal', 'vscode', 'tmux', '', undefined]) expect(drawsPictures(term)).toBe(false)
+test('the terminal: Ghostty draws block bars and pictures, the others not; with no TERM_PROGRAM, block bars alone', () => {
+  expect([drawsBlocks('ghostty'), drawsPictures('ghostty')]).toEqual([true, true])
+  for (const term of ['Apple_Terminal', 'vscode', 'tmux', '', undefined]) expect([drawsBlocks(term), drawsPictures(term)]).toEqual([false, false])
   const dir = '/Applications/Ghostty.app/Contents/Resources/ghostty'
-  expect(drawsPictures(undefined, dir)).toBe(true)                          // a session Claude Code's daemon runs
-  expect(drawsPictures('tmux', dir)).toBe(false)                            // tmux in Ghostty: tmux says so
+  expect([drawsBlocks(undefined, dir), drawsPictures(undefined)]).toEqual([true, false])   // a session Claude Code's daemon runs
+  expect(drawsBlocks('tmux', dir)).toBe(false)                              // tmux in Ghostty: tmux says so
 })
 
-test('a session with no TERM_PROGRAM, Ghostty\'s own variable set, draws the week as a chart', async ($, on) => {
-  // the maintainer, 2026-10-14: "for some reason usage graph is gone": Claude Code moved the session into a process its
-  // daemon started, with GHOSTTY_RESOURCES_DIR in its environment and no TERM_PROGRAM
+test('a session with no TERM_PROGRAM, Ghostty\'s own variable set: block bars, the week as one row, not a chart', async ($, on) => {
+  // the maintainer, 2026-10-14: Claude Code moved the session into a process its daemon started, with
+  // GHOSTTY_RESOURCES_DIR in its environment and no TERM_PROGRAM; there Claude Code shows a picture's words, not it
   stubs(on, [{ ...SHIPPING, usage: AHEAD }], { ghostty: true })
   const ui = await opened($, 140)
-  expect((await ui.find({ key: 'week-chart' }))?.type).toBe('Image')
+  expect(colours(String((await ui.find({ key: 'journey' }))?.props.cells)).map((c) => c[0]).join('')).toMatch(/^▄+ /)
+  expect(await ui.find({ key: 'week-chart' })).toBeUndefined()
+  expect(await ui.find({ key: 'week' })).toBeDefined()
 })
 
 test('block bars in Ghostty: half blocks, the fill ending at half a cell, thin marks in their colours; elsewhere today\'s', () => {

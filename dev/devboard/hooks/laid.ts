@@ -26,7 +26,7 @@ let kept: { key: Key; laid: Laid } | null = null
 const keyNow = (width: number, d: Drawing): Key => ({
   data: board.data,
   rest: JSON.stringify([board.problem, width, view.toggles, view.folds, view.tops, view.selected, view.picks, view.previews, view.chart,
-    d.dropdowns?.open ?? null, board.notes, look.models, board.updated?.version ?? null, look.surface, d.terminal, d.pictures ?? false,
+    d.dropdowns?.open ?? null, board.notes, look.models, board.updated?.version ?? null, look.surface, d.terminal, d.pictures ?? false, d.blocks ?? false,
     d.moves, look.theme, d.frame]),
 })
 

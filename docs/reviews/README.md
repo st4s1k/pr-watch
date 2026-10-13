@@ -210,6 +210,10 @@ that PR, with the claim and release steps and the session's id.
 - A pass the network cut off is paused, as **Pause** pauses one: its window stays open, and on someone else's PR its
   "reviewing" lock stays and says **paused: no network**, so nothing merges half-reviewed. Once GitHub and Claude
   answer again, PR Watch types `continue` into its session and it goes on, before any new pass starts.
+- A pass that meets your Claude plan's limit ends at once. Its lock comes off and says it goes on after the reset.
+  It waits in the queue at its place, with no try counted. No review starts until the reset Claude Code named, or for
+  1 h when it named none. Its card says **waits: your plan's limit · goes on about 03:00**. **Errors** has one line
+  per reset, not one per pass.
 - After its pass, a session stays open `stay_open_minutes` (30) for your questions, then closes. A private review
   that owes your session an answer stays open until it answers. Its card then says **review done · open until it
   answers your session**, not a time.

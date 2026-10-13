@@ -23,6 +23,9 @@ def next_start(config, key, short, first):
     place, queue = mine.get("place") or 1, queue_of(mine)   # its place counts in its own queue
     ahead = [other.replace("#", " #") for other, entry in found["queue"].items()
              if entry.get("place") == place - 1 and queue_of(entry) == queue]
+    if mine.get("planUntil"):                             # Claude's plan limit (bin/planlimit.py): none starts
+        return f"{short} is queued: it waits for your Claude plan's limit and starts about " \
+               f"{prwatch.when(mine['planUntil'])}, after its reset", False
     if mine.get("folderBusy"):                            # your folder takes one pass at a time
         return (f"{short} is queued: it starts at {first} after {mine['folderBusy'].replace('#', ' #')}, which works "
                 f"in {key.split('#')[0]}'s own folder"), False

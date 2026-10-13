@@ -9817,6 +9817,29 @@ class Pages(unittest.TestCase):
                          [True, "Power on", "Nothing is checked, reviewed or updated until you power it on.", "pdot off"])
         self.assertEqual(page.errors(), [])
 
+    def test_a_review_held_by_claudes_plan_limit_says_when_it_goes_on(self):
+        """bin/planlimit.py: a pass that met Claude's plan limit waits in line for the reset. Its card's stage line,
+        Review now's answer, its My PRs row and its Review queue row say so, with the time; over an author's wait or
+        your pushes, which end sooner."""
+        page = self.page()
+        page.js("window.planAt = new Date(Date.now() + 3 * 3600000).toISOString(); 0")
+        words = page.js("`waits: your plan's limit · goes on about ${when(planAt)}`")
+        text = "(html => document.createRange().createContextualFragment(html).textContent)"
+        got = page.js("(() => { const q = {why: 'auto', planUntil: planAt, quietUntil: planAt, pushes: true,"
+                      " unanswered: 1, open: 2}, pr = {repo: 'web', number: 81, queued: q, lines: 12};"
+                      " const author = {why: 'auto', planUntil: planAt, quietUntil: planAt, unanswered: 1, open: 2};"
+                      " return [queueRow.planWait(q), queueLineText(q), stageProps(pr, 'prs').queueWords,"
+                      f" {text}(queuedHtml(pr)), {text}(queueRow.row({{pr, running: false, n: 1}}, 0)),"
+                      " queueRow.planWait({why: 'auto'}), stageProps({repo: 'web', number: 82, queued: author}, 'prs').queueWords,"
+                      " mineSay.sentence({repo: 'api', number: 199, mine: true, queued: q}, {kind: 'queued', when: '#199'})]; })()")
+        self.assertEqual(got[:4], [words, f"Queued · {words}", words, f"Review queued · {words}"])
+        self.assertIn(words, got[4], "the Review queue's row")
+        self.assertEqual(got[5], "", "no hold: no words")
+        self.assertEqual(got[6], words, "over the wait for its author")
+        self.assertEqual(got[7], page.js("`Its private review waits for your plan's limit, and goes on about ${when(planAt)}.`"),
+                         "My PRs' sentence")
+        self.assertEqual(page.errors(), [])
+
     # "line" for a PR waiting for a review; a line of text ("the line under it", "the line on GitHub") stays
     OLD_WORD = re.compile(r"\bin line\b|\breview line\b|\bthe line\b(?! (under|on GitHub|on the setup|on top|goes at))", re.I)
 

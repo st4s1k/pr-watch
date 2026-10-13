@@ -32,6 +32,7 @@ SessionLog, actions_per_step = actions.SessionLog, actions.per_step
 load_starts, save_starts, lock_shows = stepsfile.load_starts, stepsfile.save_starts, stepsfile.shown
 running_body, final_steps, final_body, finished_steps = (lockbody.running_body, lockbody.final_steps,
                                                          lockbody.final_body, lockbody.finished_steps)
+utc_time = lockbody.utc_time                           # a time every reader of a PR shares: "08:57 UTC (11:57 GMT+3)"
 workflow_tables = workflows.workflow_tables
 # what the reviewing card shows of a pass this Mac runs, never from GitHub: while it runs, and once it ended
 pass_progress, pass_reviewed = passcard.progress, passcard.reviewed

@@ -135,8 +135,8 @@ def short_log(repo, run, attempt=None):
 
 def log_args(args):
     """checks-log's arguments after <session>, `<run> [--attempt <n>] [--whole]`: (run, attempt or None, whole), or
-    None when they do not fit (shortcommands refuses them). An attempt before a run's newest: a run whose newest
-    attempt is still queued has no log of its own yet."""
+    None when they do not fit (ARGS: bin/shortpasses/ refuses them). An attempt before a run's newest: a run whose
+    newest attempt is still queued has no log of its own yet."""
     given = list(args[:-1] if list(args[-1:]) == ["--whole"] else args)
     attempt = given[2] if len(given) == 3 and given[1] == "--attempt" and given[2].isdigit() else ""
     fits = given[:1] and given[0].isdigit() and (len(given) == 1 or int(attempt or 0) > 0)
@@ -261,4 +261,13 @@ READS = {   # the session's reads after checks-start, by command: what each prin
     "checks-runs": lambda repo, args, own: workflow_runs(repo, args[0]),
     "checks-summary": lambda repo, args, own: summary(repo, int(args[0])),
     "checks-artifact": artifact_read,
+}
+ARTIFACT = re.compile(r"[\w][\w .-]*")                 # an artifact's name: a folder of the session's own
+WORKFLOW = re.compile(r"[\w][\w.-]*")                  # a workflow's file name (code-quality.yml) or its id
+ARGS = {   # each read's arguments for bin/shortpasses/: (its usage after <session>, its check of them all)
+    "checks-log": (" <run> [--attempt <n>] [--whole]", lambda args: log_args(args[3:]) is not None),
+    "checks-runs": (" <workflow>", lambda args: len(args) == 4 and bool(WORKFLOW.fullmatch(args[3]))),
+    "checks-summary": (" <run>", lambda args: len(args) == 4 and args[3].isdigit()),
+    "checks-artifact": (" <run> <name>",
+                        lambda args: len(args) == 5 and args[3].isdigit() and bool(ARTIFACT.fullmatch(args[4]))),
 }

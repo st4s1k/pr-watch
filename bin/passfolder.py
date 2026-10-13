@@ -70,6 +70,16 @@ def record_of(config, repo, number, session):
     return record if session and record.get("session") == session else {}
 
 
+def short_folder(config, repo, number, session, kind):
+    """The folder a short pass of `kind` (bin/shortpasses/) works in: its own copy of pr-watch's clone, or the clone;
+    never yours."""
+    import background
+    record = record_of(config, repo, number, session)
+    found = background.folder_of(config, record) if record.get(kind) else None
+    return found if found and found != repo.get("folder") else os.path.join(config["state_dir"], "checkouts",
+                                                                           repo["name"])
+
+
 def say(config, repo, number, session, head):
     """Prints line() for the folder the pass of `session` works in; nothing for a pass run by hand."""
     import background

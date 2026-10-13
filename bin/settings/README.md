@@ -54,13 +54,13 @@ typed.
 | `load(host, allow_missing)`, `last_good(host)`, `settings_or_defaults(host)` | the config filled in; the version before the last save while config.json does not read; the one or the other | the host's `config()`; prwatch (kept): nearly every part of the top |
 | `config_broken(host)` | what keeps config.json from being read, in one line, or None | prwatch (kept): `bin/setup.py`, `dashboard/server.py`, `dashboard/settingsread.py`, … |
 | `expand(host, raw)`, `repo_entry(config, entry)` | a raw config filled in; one repo's entry filled in | prwatch (kept): `bin/minereview.py`, … |
-| `reread(host, config, repo)` | the switches read again during a check, the rest as the check began | prwatch (kept): `bin/pr-watchd.py`, `bin/background.py`, `bin/shortlooks.py`, … |
+| `reread(host, config, repo)` | the switches read again during a check, the rest as the check began | prwatch (kept): `bin/pr-watchd.py`, `bin/background.py`, …; `bin/shortpasses/` |
 | `HOURS_RULE`, `hhmm`, `hours_of`, `hours_on`, `hours_moved` | the working hours as saved, and the rule of a time of day | prwatch (kept): `dashboard/server.py`, `dashboard/settingsread.py`, prwatch's hours |
 | `FIELDS`, `broken(key, value)` | the rules of the settings' own fields; the rule a value breaks | `bin/setup.py` (`RULES`), `dashboard/intervals.py`, `dashboard/server.py` (presets) |
 | `SaveParts`, `validate(host, parts, raw, remote)` | Save's check of every field: the errors by field, and the config as Save writes it | `bin/setup.py` `validate()`, with the top's parts |
 | `ROW_RULES`, `HOST_OK`, `NAME_OK`, `REPO_OK`, `one_of`, `review_rules` | the rule each row keeps; the patterns of a host, a short name, owner/name; a list's values as a pattern; the groups and rules as Save writes them | `dashboard/settingsread.py`, `dashboard/server.py` (presets), `bin/busyfront.py`, `bin/setup.py` (the reviews' model rules) |
 | `LEVEL_NAMES`, `RULE_KEYS`, `RULE_SWITCHES`, `SWITCH_WORDS`, `AUTO`, `ASKED` | the four answers, the keys a rule may set, its switches and their words, the key of "reviewed by itself", why one waits | prwatch (kept): `bin/watch-prs.py`, `bin/pr-watchd.py`, `dashboard/server.py`, `dashboard/pages.py` |
-| `pr_settings`, `auto_off`, `anyone_on` | a PR's settings and what decided each; why it waits for you to ask; whether any PR starts by itself | prwatch (kept): `bin/background.py`, `bin/watch-prs.py`, `bin/autotakes.py`, `bin/conflictpass.py`, … |
+| `pr_settings`, `auto_off`, `anyone_on` | a PR's settings and what decided each; why it waits for you to ask; whether any PR starts by itself | prwatch (kept): `bin/background.py`, `bin/watch-prs.py`, `bin/autotakes.py`, `bin/conflictpass.py`, …; `bin/shortpasses/` |
 | `RULE_PAGE`, `rules_table(config)` | the page's words for the four groups; the rules' check and the effective grid | `dashboard/pages.py`, `tests/test_rules.py` |
 | `SWITCH_ACTIONS`, `flip`, `PAGE_SWITCHES` | the switches the commands flip, the flip, the pages' names of them | `prwatch.py set-auto-…`, `dashboard/server.py` |
 | `switch_words()` | each switch's name and "?" words | `dashboard/pages.py` |

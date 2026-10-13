@@ -151,7 +151,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
 there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`,
 `updates`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`,
-`rebase`, `reviews`) is used through its api alone.
+`rebase`, `reviews`, `shortpasses`) is used through its api alone.
 
 Wave 1 of the move-outs (four built side by side, then merged):
 
@@ -173,6 +173,12 @@ Wave 1 of the move-outs (four built side by side, then merged):
   `home`, `load` and `session_name` under its names. Left at the top: the queue, the starts, the turn, reopen and the
   tmux calls (`bin/background.py`), `bin/review-status.py`'s loop, `bin/readsnow.py`, `bin/startsoon.py`,
   `bin/sessionend.py`, `bin/rogue.py`: they move in its next part, with tmux in core first.
+
+The short passes (`bin/shortpasses/`): the kinds' table, their commands as `watch-prs.py` runs them, a pass decided
+as an event and the looks, a step of the watcher's check. Each kind registers in the table, and its own pass stays
+with its feature. The top registers the conflict pass and the failing-check pass until they move (`bin/shortpass.py`,
+which keeps the table's old names for their callers). What the plugin takes of the top comes in as a `Top`
+(`bin/shortpasses/top.py`), which the app gives as `bin/shorttop.py`.
 
 Next: the move-outs in "Where each file goes", below. Every step: no visible change.
 
@@ -296,10 +302,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
 | `bin/settlefinding.py` | `bin/settle/` | settle, the rest |
 | `bin/setup.py` | the host | none: it stays |
-| `bin/shortcommands.py` | `bin/shortpasses/` | the short passes |
-| `bin/shortevent.py` | `bin/shortpasses/` | the short passes |
-| `bin/shortlooks.py` | `bin/shortpasses/` | the short passes |
-| `bin/shortpass.py` | `bin/shortpasses/` | the short passes |
+| `bin/shortpass.py` | the host | its kinds with rebase, the rest and failing checks, the rest; its old names with reviews into a plugin, part 2 |
+| `bin/shorttop.py` | the host | none: it stays |
 | `bin/skillauthor.py` | `bin/skills/` | skills, the rest |
 | `bin/skillclash.py` | `bin/skills/` | skills, the rest |
 | `bin/skillfiles.py` | `bin/skills/` | reviews into a plugin, part 2 |
@@ -369,7 +373,7 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 
 - reviews into a plugin, part 2 (L), queued.
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
-- the short passes (M); then rebase, the rest (S).
+- rebase, the rest (S).
 - the phone (M); the reference repos (M).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
 - After reviews part 2 too: the guard, the rest (M); skills, the rest (M); settings, the rest (S); Activity, Logs and

@@ -80,9 +80,9 @@ typed. The functions that need the host take it first.
 | `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |
 | `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |
 | `look_conflicts(host, config, repo, prs, background_on, pass_, posts, forget, log)` | the conflict check of one repo at the watcher's check; its `actions.log` lines | `bin/conflictpass.py` |
-| `conflict_of(config, repo_name, number)` | a PR's conflict record | `bin/conflictpass.py`, `bin/shortcommands.py` |
+| `conflict_of(config, repo_name, number)` | a PR's conflict record | `bin/conflictpass.py` |
 | `conflict_card(config, repo_name, number, head)` | your card's conflict while it conflicts at this head, with its suggestions | `dashboard/mine.py` |
-| `conflict_start(config, repo, number, own)`, `conflict_end(host, config, repo, number, own, private, none)` | the conflict pass's two steps: what the session needs, printed; its suggestions posted as one comment, or kept for your card | `bin/shortcommands.py` |
+| `conflict_start(config, repo, number, own)`, `conflict_end(host, config, repo, number, own, private, none)` | the conflict pass's two steps: what the session needs, printed; its suggestions posted as one comment, or kept for your card | `bin/conflictpass.py` (its commands) |
 | `CONFLICT_FILE` | the suggestions file the session writes, in its own folder | `bin/conflictpass.py` (the prompt) |
 
 ## The files it owns
@@ -113,8 +113,8 @@ install, the fake gh and the fake claude: `tests/test_rebase.py`, `tests/test_re
 
 - `bin/rebasenow.py`: Rebase now's run keeps its path and command line (a press starts it; the tests run it). It
   reads the config and passes the review sessions and the private review's carry-over in.
-- `bin/conflictpass.py`: the conflict pass is a short pass of the review sessions (`bin/shortpass.py`, as
-  `bin/checkpass.py` is for the failing checks): its decision as an event (`bin/shortevent.py`, the review rules),
-  its prompt and its allowed commands. The check it decides on, and both of its steps, are here.
+- `bin/conflictpass.py`: the conflict pass is a kind of short pass (`bin/shortpasses/`, as `bin/checkpass.py` is
+  for the failing checks): its decision as an event (the plugin's `decide`, the review rules), its prompt, its
+  allowed commands and what they run. The check it decides on, and both of its steps, are here.
 - `bin/selfcarry.py`: what becomes of your PR's private review after a rebase (`review_after_rebase()`,
   `carried()`): the private review's record is My PRs' (it moves with that feature's later parts).

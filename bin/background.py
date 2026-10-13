@@ -1976,7 +1976,7 @@ def listing(config):
                 **({"private": True} if record.get("private") else {}), **shortpass.taken(record)}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
-    waiting, apart, places = {}, {kind: {} for kind in shortpass.KINDS}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
+    waiting, apart, places = {}, {kind: {} for kind in shortpass.kinds()}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
     plan = planlimit.until(config)                        # Claude's plan limit: nothing starts before its reset
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
@@ -2021,7 +2021,7 @@ def listing(config):
     runs = {queue: [key for key in running if queue_of(sessions[key]) == queue] for queue in prwatch.AT_ONCE_QUEUES}
     return {"active": on, "asks": active(config, asked=True)[0], "why": why, "failing": failing, "held": holds,
             "sessions": sessions,
-            "queue": waiting, "running": running, **{shortpass.LISTED[kind]: found for kind, found in apart.items()},
+            "queue": waiting, "running": running, **{shortpass.listed(kind): found for kind, found in apart.items()},
             "runs": runs, "atOnce": {queue: prwatch.at_once(config, queue) for queue in prwatch.AT_ONCE_QUEUES}}
 
 

@@ -417,7 +417,7 @@ The end, in one call, after the findings' review is up: `end-pass` stops the loo
 dismisses the lock (kept shown: the record of what the review did), posts the verdict and the triage note (a file you
 wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `--verdict approve` when
 nothing is outstanding (an empty approval; refused when the head moved or the PR is not open: it says so, and the
-rest still happens); `request` when your findings stand (never for asks on the description or title
+rest still happens); `request` when your findings stand (never for asks on the title
 alone: §4, refused); `comment` where the
 PR's settings keep the approval from the pass (below); `--no-mark` only on an early stop (a gate, an error). A pass
 that ran to its end marks, also when it found nothing new since the last pass at the same head (a reply that asks
@@ -594,8 +594,9 @@ It reads only a jar in `~/.m2/repository`; no `unzip`: it is not on the list.
 ## 4. Find, disprove, then check it is not a decision already taken
 
 **What to raise: logic and flow, not small stuff.** Raise what changes behaviour or misleads: an acceptance criterion
-not met, wrong or missing logic, a broken flow, data loss, races, security, a test that cannot fail, and a PR
-description that misstates what the code does, what was tested or what is risky to merge. Two kinds of text must
+not met, wrong or missing logic, a broken flow, data loss, races, security, a test that cannot fail, and what the
+merge itself breaks (a setting renamed while an override still sets the old name, a migration that loses or locks
+data, a contract a caller still uses). Two kinds of text must
 match the ticket exactly and are findings when they do not: the format of a log line the ticket asks for, and a
 metric's name, type and labels. Everything else about form is not raised, not in a comment, not in the triage
 note, not in a private review: code style and formatting, naming, wording, the order of imports, how the
@@ -603,11 +604,20 @@ description is phrased. Why: the maintainer (2026-10-03): "we try to not annoy o
 logic and flow stuff, I close my eyes on code style sometimes, and wording, it is important that log format matches
 the ticket requested format, as well as metrics, but other namings/wordings, not as critical".
 
-**An ask on the description or the title holds nothing.** It goes in the triage note only, in words (the text has
-no line for a thread), and in the record's Findings marked "(description)" or "(title)". When it is all that is open
-(no thread of yours open, no other ask in the note), the note's first line says so:
-`**Triage — head \`abc1234\`.** One ask on the description.` ("Two asks on the title.", "… on the description and
-the title."), the ask under it, and the pass ends as with nothing outstanding: `--verdict approve` where
+**Someone else's PR: its description is not reviewed.** Never an ask about it, empty or not: no thread, no ask in
+the triage note, no "(description)" finding in the record; also on a recheck. What it should have warned about is
+raised as itself when it is a real merge risk: a thread on the line that makes it, or, with no line, an ask in the
+note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize override stops working on deploy"). It is an
+ask like any other, under the rule above. With no ticket, the description still says what the PR means to do: review
+the code against it. Your own PR (private mode) is the exception: its review still reads the description against
+the code, and one that misstates what the code does, what was tested or what is risky to merge is a minor finding
+(`"where": "description"`). Why: a pass asked for an empty description to be filled in, the code right; the
+maintainer, 2026-10-13: "since when it's so important that a PR has a description, that we are reviewing?".
+
+**An ask on the title holds nothing.** It goes in the triage note only, in words (the text has no line for a
+thread), and in the record's Findings marked "(title)". When it is all that is open (no thread of yours open, no
+other ask in the note), the note's first line says so: `**Triage — head \`abc1234\`.** One ask on the title.`
+("Two asks on the title."), the ask under it, and the pass ends as with nothing outstanding: `--verdict approve` where
 start-pass's `verdict:` line allows it, else `--verdict comment` ("ready for approval"). `end-pass` refuses
 `--verdict request` then (exit 4, nothing done). A PR not into `main` keeps its change request: it is never
 approved (§5). Why: a pass held a PR with a change request for a description that did not name its new migration,
@@ -987,10 +997,11 @@ triage notes". So:
   fix snippet in the triage note — it points at the inline comment by file and line instead.
 - The verdict must agree with what is open. **Never approve while any ask is open**, inline or in the
   note. Open means **our threads that are still unresolved**, plus asks in the triage note; a thread the
-  author resolved is closed, whatever the reason. Asks on the description or the title hold nothing (§4, "What to
-  raise"): with only them open, the note's first line says "One ask on the description." and the pass ends as with
-  nothing outstanding. If a new finding turns up on a PR already approved, withdraw the approval first (dismiss it,
-  message `approval withdrawn <UTC>: <one line>`), then post the inline comment. An approval plus a note
+  author resolved is closed, whatever the reason. Asks on the title hold nothing (§4, "What to raise"): with only
+  them open, the note's first line says "One ask on the title." and the pass ends as with nothing outstanding. The
+  description is never an ask (§4). If a new finding turns up on a PR already approved, withdraw the
+  approval first (dismiss it, message `approval withdrawn <UTC>: <one line>`), then post the inline
+  comment. An approval plus a note
   asking for a code change was posted once and was called out as wrong.
 - Then, after the review is posted, the triage note: which open item matters most and what goes wrong if
   it is not done. One or two sentences per item, no code.
@@ -1000,7 +1011,8 @@ triage notes". So:
   commit messages go in `WORK.md` only.
 - An ask that has no line to anchor on (push again so CI runs, get a registry fixed) goes in the note
   only, in words. It is still an open ask, so no approval while it stands (an approval was removed for
-  exactly this once); an ask on the description or the title is the one exception (above).
+  exactly this once); an ask on the title is the one exception (above). A merge risk the description left out
+  is such an ask when it has no line (§4).
 - **Exactly one triage note per PR, and it is the last thing in the timeline.** Any action after it — an
   approval withdrawn, a new review, a dismissal — means repost the note and delete the old one, so the
   latest note always sits at the end. "Remove old triage, only one triage at the end, the latest triage."
@@ -1159,7 +1171,7 @@ mutation once and confirm it now goes red.
 ## Ticket vs PR    | AC | Ticket says | PR does | Verdict |   met / partly / missed / out of scope
 ## Findings        numbered, one problem each, its title (its point in at most 8 words) first, what was posted;
                   UNVERIFIED labelled, never posted;
-                  one on the PR's description or title marked "(description)" or "(title)"
+                  one on the PR's title marked "(title)"; none on its description (§4)
 ## Checked and clean   what was suspected and disproved, with the evidence
 ## Todo            what is left, and who has to answer
 ```
@@ -1175,7 +1187,8 @@ zero and does not re-chase a ghost.
       and say so); `end-pass` at the end of the pass (also when it found nothing new: no `--no-mark`), and on
       every early stop after it (`--no-mark`)
 - [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
-      `approve` while Approve by itself is off; never `request` for asks on the description or title alone
+      `approve` while Approve by itself is off; never `request` for asks on the title alone
+- [ ] No ask about the description, empty or not; a merge risk it leaves out raised as itself (§4)
 - [ ] `REQUEST_CHANGES` "Reviewing · step N of 6" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated

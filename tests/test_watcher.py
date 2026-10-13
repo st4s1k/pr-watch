@@ -558,6 +558,24 @@ class Watcher(unittest.TestCase):
             self.assertTrue(events()[-1].endswith(" api PR 203 (8 lines): pushed 2030000 -> 3333333 · review: auto"),
                             events())
 
+    def test_an_edit_of_the_title_or_description_is_news_only_on_your_own_pr(self):
+        """Item: a review of someone else's PR never asks about its description, so an edit of only its title or
+        description at the head reviewed starts no pass; on your own PR it still gets the short pass on the text
+        (bin/mineevent.py reads the `# mine` line's last field)."""
+        with Sandbox() as box:
+            look = lambda: box.run(WATCH + ["check", "api"], env={"PR_WATCH_COUNT": "1"}).stdout
+            text_of_yours = lambda out: next(line for line in out.splitlines()
+                                             if line.startswith("# mine 199 ")).split()[-1]
+            before = look()
+            self.assertNotIn("PR 203 ", before, "#203 is quiet: approved by you, nothing new")
+            for number in (203, 199):                                       # someone else's and yours, same heads
+                box.repo("acme/api", lambda r: next(pr for pr in r["prs"] if pr["number"] == number).update(
+                    title="Rename BatchSize to MaxRowsPerRun", body="Starts the job. Adds migration 018."))
+            after = look()
+            self.assertNotIn("PR 203 ", after, "someone else's PR: an edited title or description is no news")
+            self.assertNotEqual(text_of_yours(after), text_of_yours(before),
+                                "your own PR: the edit is news for its private review's short pass on the text")
+
     def test_another_reviewers_approval_with_no_text_is_not_news(self):
         """Item: on a Comments-only PR another reviewer's bare approval started a second pass that found nothing new,
         and the card sat in Your turn with "<them> replied" and Review now. Nor is one GitHub dismissed since. An

@@ -1093,13 +1093,14 @@ shipped is in `CHANGELOG.md`.
   hash counts as unchanged. A finding about them shows under "The PR description". Others' PRs: unchanged.
   Why: the maintainer: "pushed changes but still my prs show outdated suggestions" (both findings were about the
   description, fixed by editing it; the head stayed, so nothing was new).
-- **An edit of only the title or description gets a short pass on the text, not a full review.** At the head already
-  reviewed, the pass reads the new text against the review it has, checks the claims it makes (tests, commits, the
-  ticket's acceptance criteria), marks the findings about the text fixed or open, and adds findings about the text
-  only; the code's findings stay as they are. One event toward the daily limit. A push still gets a review of its
-  code (a recheck after the first review, above), also one that comes before the short pass starts (its queue entry
-  becomes one) or after (self-start refuses it and queues that review in its place); Review now on a PR with nothing
-  queued is a full review.
+- **An edit of only the title or description gets a short pass on the text, not a full review.** Your own PRs only: on
+  someone else's PR such an edit is no news and starts no pass, as neither holds anything there: the description is
+  not reviewed and an ask on the title holds nothing. At the head already reviewed, the pass reads the new text
+  against the review it has, checks the claims it makes (tests, commits, the ticket's acceptance criteria), marks the
+  findings about the text fixed or open, and adds findings about the text only; the code's findings stay as they are.
+  One event toward the daily limit. A push still gets a review of its code (a recheck after the first review, above),
+  also one that comes before the short pass starts (its queue entry becomes one) or after (self-start refuses it and
+  queues that review in its place); Review now on a PR with nothing queued is a full review.
   Why: on 2026-10-03, 8 full private reviews in one afternoon came from description edits alone, the head unchanged;
   the maintainer: "I wish to automate what can be automated" and "be more conservative on the token usage".
 - **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless you
@@ -2045,15 +2046,21 @@ shipped is in `CHANGELOG.md`.
   `dashboard_bytes` raised by that alone.
   Why: the maintainer (2026-10-13), "I think your picks are reasonable": putting the approval back over findings that
   stand would be a false "approved".
-- **A finding about the PR's description or title alone never holds the approval.** On others' PRs it is said in the
-  triage note (its first line "One ask on the description.") and the review record, never as a thread; with nothing
+- **A finding about the PR's description or title alone never holds the approval.** On others' PRs the description
+  is not reviewed at all: no ask about it, empty or not, in a thread, the triage note or the record (also on a
+  recheck). What it should have warned about is raised as itself when it is a real merge risk: a thread on the line
+  that makes it, or an ask in the note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize override stops
+  working on deploy"), under the usual rule (logic, flow, data, deploy risk; not form). An ask on the title is said
+  in the triage note (its first line "One ask on the title.") and the review record, never as a thread; with nothing
   else open the pass ends as with nothing outstanding: an approval with Approve by itself on, else "ready for
-  approval". end-pass refuses `--verdict request` (exit 4, nothing done) when the note's first line says so, no
-  thread of the reviewer's is open and the PR is into the repo's default branch (a stacked PR is never approved, so
-  its change request stays); start-pass's verdict line says it. Your own PRs: unchanged.
+  approval". end-pass refuses `--verdict request` (exit 4, nothing done) when the note's first line says so (also
+  an older note's "on the description"), no thread of the reviewer's is open and the PR is into the repo's default
+  branch (a stacked PR is never approved, so its change request stays); start-pass's verdict line says it. Your own
+  PRs: unchanged (their private review reads the description against the code).
   Why: a pass found the code right and held a PR with a change request because its description did not name the new
   migration; the maintainer: "the reviewer session didn't approve cause of the PR description, it's not that
-  critical should be a blocker".
+  critical should be a blocker". Then, 2026-10-13, on a triage note that asked to fill an empty description: "since
+  when it's so important that a PR has a description, that we are reviewing?", and "yes" to dropping it.
 - **The approval is said in two words: auto approve and manual approve.** A rule's sentence says "approval auto",
   "approval manual" or "approval default (manual)", and shows it only where a review can approve (Full review or
   default); a value on a Comments only or Not reviewed rule is dropped on Save. "as above" became "default (<the value

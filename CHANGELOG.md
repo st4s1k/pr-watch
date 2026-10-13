@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review of someone else's PR never asks about its description
+
+- **Changed** A review of someone else's PR no longer asks about its description, empty or not.
+- **Changed** A merge risk the description leaves out is raised as itself. It goes on the line that makes it, or
+  as an ask in the triage note.
+- **Changed** An ask on the title still holds nothing. The note's first line then says "One ask on the title.",
+  and the pass approves or says "ready for approval".
+- **Changed** An edit of only the title or description of someone else's PR starts no pass. Your own PRs are
+  unchanged: their private review still reads the description against the code.
+
 ## v1.168.3 · 2026-10-13
 
 ### Your reply in a PR's conversation answers only the comment it names

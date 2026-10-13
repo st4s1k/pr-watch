@@ -1,13 +1,16 @@
 """The triage note's words (bin/watch-prs.py end-pass): the head that marks our notes, the line added when the
 approval waits for the branch's update, and what a note says is open.
 
-Asks on the PR's own text, its description or title, hold nothing. The pass says them in the note, and only them:
-its first line then reads "One ask on the description." (or "Two asks on the title.", "… on the description and
-the title."). With no thread of the reviewer's open, nothing else is: end-pass refuses a change request
-(request_refused()) and the pass ends as with nothing outstanding, an approval with Approve by itself on, else
-"ready for approval". A PR not into the default branch keeps its change request: it is never approved. Why: the
-maintainer, after a pass held a PR for a description that did not name a new migration: "the reviewer session
-didn't approve cause of the PR description, it's not that critical should be a blocker"."""
+Asks on the PR's title hold nothing. The pass says them in the note, and only them: its first line then reads "One
+ask on the title." (or "Two asks on the title."). With no thread of the reviewer's open, nothing else is: end-pass
+refuses a change request (request_refused()) and the pass ends as with nothing outstanding, an approval with Approve
+by itself on, else "ready for approval". A PR not into the default branch keeps its change request: it is never
+approved. Why: the maintainer, after a pass held a PR for a description that did not name a new migration: "the
+reviewer session didn't approve cause of the PR description, it's not that critical should be a blocker".
+The description of someone else's PR is not reviewed at all, so start-pass's verdict line (ALONE) names the title
+only; a note that still says "on the description" holds nothing either (ON_TEXT). Why: the maintainer, 2026-10-13,
+on an ask for an empty description: "since when it's so important that a PR has a description, that we are
+reviewing?"."""
 import re
 import sys
 
@@ -20,8 +23,8 @@ TEXT = r"(?:the )?(?:PR(?:'s)? )?(?:description|title)"
 ON_TEXT = re.compile(rf"(?:one|two|three|four|five|\d+) asks? on {TEXT}(?: and (?:on )?{TEXT})?(?:\.|:\s.*)?",
                      re.IGNORECASE)
 HELD = "Approval after the branch is updated"
-ALONE = ("; asks on the description or title alone hold nothing: as nothing outstanding, the note's first "
-         "line \"One ask on the description.\"")   # start-pass's verdict line ends so
+ALONE = ("; asks on the title alone hold nothing: as nothing outstanding, the note's first line \"One ask on the "
+         "title.\"; the description is not reviewed: never an ask about it")   # start-pass's verdict line ends so
 
 
 def held(text, head, why):

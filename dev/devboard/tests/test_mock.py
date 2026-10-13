@@ -97,7 +97,7 @@ print(html[html.index("<style>") + 7:html.index("</style>")], end="")
 class LooksLikeThePage(Folder):
     @classmethod
     def setUpClass(cls):
-        cls.browser = browser() if os.path.exists(os.path.join(PRWATCH, "dashboard", "pages.py")) else None
+        cls.browser = browser(cls) if os.path.exists(os.path.join(PRWATCH, "dashboard", "pages.py")) else None
         if cls.browser is None:
             raise unittest.SkipTest("no PR Watch dashboard or no headless Chrome here")
 

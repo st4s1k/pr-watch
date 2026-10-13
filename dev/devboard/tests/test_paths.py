@@ -11,8 +11,9 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import unittest
+
+import cleanup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(os.path.dirname(HERE))
@@ -21,15 +22,12 @@ TAKEN = ("PR_WATCH_REPO", "PR_WATCH_WORK", "LANE")
 
 class Folders(unittest.TestCase):
     def setUp(self):
-        self.top = os.path.realpath(tempfile.mkdtemp())
+        self.top = os.path.realpath(cleanup.temp_folder(self))
         self.clone = os.path.join(self.top, "src", "prw")                        # any name, anywhere
         self.t = os.path.join(self.clone, "dev")
         shutil.copytree(os.path.join(TOOLS, "runner"), os.path.join(self.t, "runner"), ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(os.path.join(TOOLS, "devboard", "hooks"), os.path.join(self.t, "devboard", "hooks"))
         self.env = {k: v for k, v in os.environ.items() if k not in TAKEN}
-
-    def tearDown(self):
-        shutil.rmtree(self.top)
 
     def python(self, **env):
         code = ("import json, paths; print(json.dumps({'root': paths.ROOT, 'repo': paths.REPO, 'work': paths.WORK, "

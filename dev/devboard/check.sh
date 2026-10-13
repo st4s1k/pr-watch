@@ -7,12 +7,15 @@
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
 # typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the
 # next run. A failed check says so with the end of its output; a failed type check names the TypeScript version that
-# raised it. Exits 0 when every check passed. --no-update: no look at npm.
+# raised it. Each test part (tests, readers, runner) runs with a temp folder of its own (TMPDIR): a process or a folder
+# it left behind fails the run, is named and is stopped or deleted (devboard/leftovers.sh). Exits 0 when every check
+# passed. --no-update: no look at npm.
 set -u
 D=$(cd "$(dirname "$0")" && pwd)    # the board's folder (devboard/)
 T=$(dirname "$D")                   # the tools root
 MARK="$T/state/.tsc-updated"
 . "$T/runner/ts.sh"                 # find_node: the runner's own way to node
+. "$D/leftovers.sh"                 # left_behind: what a test part left in its temp folder
 
 tsc_version() { tsc --version 2>/dev/null | awk '{print $NF}'; }
 
@@ -49,15 +52,24 @@ done
 [ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner)
 [ -n "$update" ] && update_tsc
 
+# the test parts' temp folders, one each; pwd -P: the folder as their processes see it (/private/var)
+RUN=$(mktemp -d "${TMPDIR:-/tmp}/devboard-check.XXXXXX") && RUN=$(cd "$RUN" && pwd -P) || exit 1
+trap 'left_stop $(left_pids "$RUN"); rm -rf "$RUN"' EXIT   # also after Ctrl-C
+trap 'exit 130' INT TERM
+tmp_for() { mkdir "$RUN/$1" && echo "$RUN/$1"; }
+
 failed=""
 for c in "${picked[@]}"; do
   case "$c" in
-    tests) run_check tests claude plugin test "$D" ;;
+    tests) TMPDIR=$(tmp_for tests) run_check tests claude plugin test "$D" ;;
     types) run_check types tsc -p "$D" --noEmit ;;
     plugin) run_check plugin claude plugin validate "$D" ;;
-    readers) run_check readers /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py' ;;
-    runner) run_check runner "$(find_node || echo node)" --no-warnings --test "$T"/runner/ts/tests/*.test.mjs ;;
+    readers) TMPDIR=$(tmp_for readers) run_check readers \
+      /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py' ;;
+    runner) TMPDIR=$(tmp_for runner) run_check runner \
+      "$(find_node || echo node)" --no-warnings --test "$T"/runner/ts/tests/*.test.mjs ;;
   esac || failed="$failed $c"
+  [ -d "$RUN/$c" ] && { left_behind "$c" "$RUN/$c" || failed="$failed $c-left-behind"; }
 done
 [ -z "$failed" ] && { echo "ALL BOARD CHECKS PASSED (TypeScript $(tsc_version))"; exit 0; }
 echo "FAILED:$failed"; exit 1

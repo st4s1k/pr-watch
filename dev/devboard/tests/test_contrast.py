@@ -41,7 +41,7 @@ def contrast(a, b):
 class ColorMix(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.browser = browser()
+        cls.browser = browser(cls)
         if cls.browser is None:
             raise unittest.SkipTest("no PR Watch headless Chrome here")
 

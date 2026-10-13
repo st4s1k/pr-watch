@@ -9,7 +9,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { PAD, paneRows } from './components/Pane.tsx'
 import { folded, keptWith } from './folds.ts'
 import { FOLDS_KEY } from './foldsio.ts'
-import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
+import { gapOf, gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
@@ -140,14 +140,17 @@ export function registerInput(on: On) {
       await hit($, e.element.slice(4), d)
       return {}
     }
-    if (e.element !== 'gate-box') return next(e)
+    if (e.element !== 'gate-box' && e.element !== 'resume-box') return next(e)
     if (clicked(null, 0)) $.ui.invalidate('ui.render')
-    const points = Math.round(Number(d.points))
-    if (!Number.isFinite(points) || points < MIN || points > MAX) return next(e)
-    const want = { points, on: d.on !== false }
+    const n = Math.round(Number(d.points))
+    if (!Number.isFinite(n) || n < MIN || n > MAX) return next(e)
     const u = board.data?.usage
-    if (!u || u.gate_points !== want.points || (u.gate_on !== false) !== want.on) setGate($, want)
-    return { props: want }
+    const was: GateValue = { points: u?.gate_points ?? 0, on: u?.gate_on !== false, gap: gapOf(u || {}) }
+    // the gate's box sets the points and the switch, the gap kept; the resume line's box sets the gap under them
+    const want = e.element === 'gate-box' ? { ...was, points: n, on: d.on !== false } : { ...was, gap: was.points - Math.min(n, was.points) }
+    if (!u || want.points !== was.points || want.on !== was.on || want.gap !== was.gap) setGate($, want)
+    return { props: e.element === 'gate-box' ? { points: want.points, on: want.on }
+      : { points: Math.max(0, want.points - want.gap), on: true, bare: true, max: want.points } }
   })
 
   // The pane's ✕ or Escape: an open dropdown shuts first, then a selected list lets go; the next closes the pane

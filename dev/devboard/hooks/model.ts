@@ -141,6 +141,8 @@ export type Usage = {
   gate_back?: string                               // usage.py: "Thu 14:20", when the week is on pace again ('' when not ahead)
   gate_opens?: string                              // "Sun 20:00", where the week's last 12 h start: no pause from then
   gate_free?: boolean                              // in the week's last 12 h now: no pause
+  gate_gap?: number                                // the resume line under the pause line, in points (gate.json, 5 by default)
+  gate_held?: boolean                              // a wait holds: builds go on only under the resume line (state/gate-held.json)
   estimated?: boolean
   week_used?: number                               // the live week with its tenths, as the gate reads it (usage.py)
   week_unit?: number                               // M units in 1 % of the week (usage.py's calibration)

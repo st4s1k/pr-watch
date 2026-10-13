@@ -2,7 +2,7 @@
 // the week, the pace line and the gate's times), run at most once a minute and kept in state/.progress-usage between:
 // its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
 // the points). For Ghostty's chart, the week hour by hour (usage.py --series, kept so in state/.progress-series). The
-// gate is state/gate.json.
+// gate is state/gate.json; a wait that holds until the resume line, state/gate-held.json (usage.py --gate writes it).
 import type { LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
@@ -11,6 +11,7 @@ import { PAUSE_LANES, pauseFile } from './watchlanes.ts'
 import { calibrationOf, paceLine } from './weekstart.ts'
 
 const KEEP_MS = 60000
+export const GAP = 5                                   // the resume line's gap when gate.json says none (usage.py's GAP)
 
 // The runners' pause (run-queue.sh ready): by the maintainer (PAUSED, the board's Pause; it waits for Resume) or by
 // the health check (health.json: GitHub, Claude's servers or Claude's login not answering; it goes on by itself once
@@ -83,10 +84,13 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const rule = asRecord(await readJson(io, f.gate))
   const points = typeof rule.points === 'number' ? rule.points : 0
   const on = typeof rule.points === 'number' ? rule.on !== false : true
+  const gap = typeof rule.gap === 'number' && rule.gap >= 0 ? rule.gap : GAP
+  const holds = iso(asRecord(await readJson(io, f.at('gate-held.json'))).week_reset)   // a wait of this week holds
   const time = (words: string) => new RegExp(words + ' (\\w+ \\d\\d:\\d\\d)').exec(line)?.[1] || ''
   const tenths = /(\d+\.\d) % with this Mac's use since it reached/.exec(line)   // the shown % stays whole
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
     calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_on: on,
+    gate_gap: gap, gate_held: !!holds && holds.getTime() > io.now.getTime(),
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
     estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...await unitsOf(io, f),
     ...await lineOf(io, f), ...(series ? await seriesOf(io, f) : {}) }

@@ -88,29 +88,34 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
    mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
    --blur-built its words no longer read; a clean pair passes.
-6. **Every dev board card is one Card that owns its title line, its fold and what it says while folded.** *(M · feature)*
+6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
-   should contain title and info or something". Today the fold is drawn in many places: ui/layers.tsx BoardCard and
-   EdgeCard each hide the body, Sessions.tsx has its own folded return, ToolsFold.tsx builds its own title line and
-   mark, about 12 cards pass `fold=` to Eyebrow by hand, and Errors, Notifications and List.tsx hide their own buttons
-   when folded. Expected: ui/Card.tsx takes `title`, `info` (the words beside it, with their tone), `buttons` and
-   `folded` (one line) next to its body. It draws the ▾/▸ mark, the title in faint capitals, the info and the buttons.
-   Open, it draws the body; folded, the folded line under the title, or the title alone when there is no folded line.
-   A button marked open-only (Clear done, Mark all as seen, ▲ ▼) shows only while open; Pause, Watch, Log and the
-   dropdown always show. BoardCard, EdgeCard and ListCard keep only layout and hit layers. No component outside Card
-   checks shut() for its body or draws foldMark; Eyebrow stays only for title lines that are not a card's. Each
-   folded line is one line, cut with … to width, and holds the card's most useful fact the title does not say. In
-   flight and Bugs in flight: the step's mark, step and time, then the item ("⠋ Release 2 of ~4 min · The tests
-   never…"). Queue: "next: <title>". Bugs: the building one, then "next: <title>". Tests job: "⠋ v1.72.3 · 10 of ~38
-   min · ends ~11:43". Released: the newest ("● v1.72.3 00:36 · <title>"). Waiting on the side: the rows above 0
-   ("Inbox 1 · Flaky 1 · Doctors 1 / 3"). Errors, Stuck and Notifications: the newest one's line. Sessions: the
-   blocked one and why, else none. Dev tools: its In flight's step and time. Watch and Log: the last line. Usage: its
-   percent and pace. The tools' Queue and Done: the next one and the newest done. Tests: every foldable card in every
-   fixture, folded, draws its title line and exactly its folded line from Card; no file outside ui/Card.tsx imports
-   foldMark or tests shut() for a body; open-only buttons go when folded; preview.txt gains a fully folded board.
-   Board minor version. Confirmed: the maintainer, 2026-10-13, the folded mock in this session ("▸ QUEUE 3 waiting /
-   next: …") and "also Card should contain title and info or something".
+   should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
+   (picked over a second line under the title), and "allow it to be colored, for example for usage can be useful".
+   Today the fold is drawn in many places: ui/layers.tsx BoardCard and EdgeCard each hide the body, Sessions.tsx has
+   its own folded return, ToolsFold.tsx builds its own title line and mark, about 12 cards pass `fold=` to Eyebrow by
+   hand, and Errors, Notifications and List.tsx hide their own buttons when folded. Expected: ui/Card.tsx takes
+   `title`, `status` (text segments, each with its own tone or color) and `buttons`, next to its body. It draws the
+   ▾/▸ mark, the title in faint capitals and the buttons. Open: the title line without the status, then the body.
+   Folded: the status beside the title on that one line, cut with … to fit before the buttons; no line under it.
+   The status is colored where the color says something, in the tones the open card uses for the same fact: Usage's
+   percent and pace in its chart's colors, a running step's mark green, "in progress" or a stuck thing amber, an
+   error red; the rest dim. A button marked open-only (Clear done, Mark all as seen, ▲ ▼) shows only while open;
+   Pause, Watch, Log and the dropdown always show. BoardCard, EdgeCard and ListCard keep only layout and hit layers.
+   No component outside Card checks shut() for its body or draws foldMark; Eyebrow stays only for title lines that
+   are not a card's. Each status holds the card's most useful facts: Queue "3 waiting · next: <title>"; In flight and
+   Bugs in flight "⠋ Release 2 of ~4 min · <item>"; Bugs "1 building · 5 waiting · next: <title>"; Tests job "⠋
+   v1.72.3 · 10 of ~38 min · ends ~11:43"; Released "1 new · v1.72.3 00:36 · <title>"; Waiting on the side the rows
+   above 0 ("Inbox 1 · Flaky 1 · Doctors 1 / 3"); Errors "3 handled today · 2 in progress · newest: <line>"; Stuck
+   and Notifications the count and the newest one; Sessions "1 busy · 0 idle · 1 blocked: <session>"; Dev tools its
+   In flight's step and time and its waiting count; Watch and Log the last line; Usage "20 % · on pace · pause at
+   45 %"; the tools' Queue and Done the next one and the newest done. Tests: every foldable card in every fixture,
+   folded, draws one line, its title and status, from Card, and open draws no status; a status segment keeps its
+   tone; no file outside ui/Card.tsx imports foldMark or tests shut() for a body; open-only buttons go when folded;
+   preview.txt gains a fully folded board. Board minor version. Confirmed: the maintainer, 2026-10-13, the one-line
+   mock in this session ("▸ QUEUE  3 waiting · next: A push the channel's re…", "▸ TESTS JOB  ⠋ v1.72.3 · 10 of ~38
+   min · ends ~11:43") and the quotes above.
 
 ## Waiting for the maintainer
 

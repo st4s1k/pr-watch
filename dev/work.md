@@ -10,15 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The dev board's and the runner's own tests leave no process and no temp folder behind.** *(S · bug)*
-   The maintainer, 2026-10-14: "yes" to ending six idle `node runner/ts/cli.mjs tests` loops left from test runs of
-   2026-10-13 20:06–20:25 (each in a temp HOME holding Workspace/pr-watch-tools, origin.git and bin/: test_testsjob.py's
-   world, from before the move) and queueing the leak. $TMPDIR also held 10,837 tmp* folders. Expected: each test that
-   starts a loop or a process ends it in tearDown (or addCleanup), also when it fails; each temp HOME and mkdtemp
-   folder is removed the same way. Tests: a check like pr-watch's test_harness.Cleanup for devboard/tests and
-   runner/ts/tests: after the run, no process whose command names the run's temp folders, and no new tmp* folder in
-   $TMPDIR. Confirmed: the maintainer, 2026-10-14: "yes and yes".
-2. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+1. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
@@ -32,7 +24,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
    go-on time alone; the from time equals the Day view's for the same usage.
    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
-3. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+2. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
    Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
    only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
    Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -46,7 +38,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
    mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
    --blur-built its words no longer read; a clean pair passes.
-4. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
+3. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
    The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc".
    Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page that
    names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
@@ -60,7 +52,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
    for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
    drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
-5. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+4. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -73,7 +65,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -106,6 +98,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 ## Waiting for the maintainer
 
 Nothing waits.
+- **The dev board's and the runner's own tests leave no process and no temp folder behind.** *(S · bug)* Parked by the
+  tools runner on 2026-10-14 01:00: it clashes with main (devboard/.claude-plugin/plugin.json): rebase it by hand. Its
+  branch: tools/the-dev-board-s-and-the-runner-s-own-tes (git log -p
+  origin/main..tools/the-dev-board-s-and-the-runner-s-own-tes). Back into the Queue by hand once settled. The item: The
+  maintainer, 2026-10-14: "yes" to ending six idle `node runner/ts/cli.mjs tests` loops left from test runs of
+  2026-10-13 20:06–20:25 (each in a temp HOME holding Workspace/pr-watch-tools, origin.git and bin/: test_testsjob.py's
+  world, from before the move) and queueing the leak. $TMPDIR also held 10,837 tmp* folders. Expected: each test that
+  starts a loop or a process ends it in tearDown (or addCleanup), also when it fails; each temp HOME and mkdtemp folder
+  is removed the same way. Tests: a check like pr-watch's test_harness.Cleanup for devboard/tests and runner/ts/tests:
+  after the run, no process whose command names the run's temp folders, and no new tmp* folder in $TMPDIR. Confirmed:
+  the maintainer, 2026-10-14: "yes and yes".
 
 ## Done
 

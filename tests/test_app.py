@@ -389,6 +389,14 @@ class Source(unittest.TestCase):
         for piece in ('api("/api/errors"', "htmlEscaped($0)", 'self.showPlain("Errors", body, errors: false)'):
             self.assertIn(piece, errors)
 
+    def test_the_window_gives_its_page_no_first_focus(self):
+        """The maintainer: "when app restarts (from an update for example) it always shows a tooltip". The window
+        made key stepped into its web view as a Tab does, and WebKit focused the page's first item: Automatic review's
+        "?". The web view is the window's first responder from the start (app/DashboardWindow.swift)."""
+        build = self.method("buildWindow")
+        self.assertIn("window.initialFirstResponder = web", build)
+        self.assertLess(build.index("window.contentView = web"), build.index("window.initialFirstResponder = web"))
+
     def test_the_panel_opens_over_a_full_screen_app_without_leaving_its_space(self):
         """The panel never activates the app (which took you to the dashboard window's Space, the desktop): a
         non-activating panel on every Space, also over a full-screen app, that still takes the keys. It closes on a

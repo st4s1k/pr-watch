@@ -6,10 +6,10 @@ import { drawing } from './context.ts'
 import { Words } from './Words.tsx'
 
 export function Painted({ key, draw, columns }: { key: string; draw: Draw; columns: number }) {
-  const { el, terminal, palette, frame, moving, pictures } = drawing()
+  const { el, terminal, palette, frame, moving, blocks } = drawing()
   if (terminal) {
     if (moves(draw)) moving.push({ key, draw, columns })
-    return <el.Raster key={key} columns={columns} rows={1} cells={encode(drawCells(draw, columns, palette, frame, pictures))} />
+    return <el.Raster key={key} columns={columns} rows={1} cells={encode(drawCells(draw, columns, palette, frame, blocks))} />
   }
   const words = drawText(draw, columns)
   if (draw.kind === 'spin' || draw.kind === 'dot') return <Words seg={words[0] || { t: '' }} />

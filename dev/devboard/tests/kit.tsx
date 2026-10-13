@@ -43,6 +43,7 @@ type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; m
   world?: { files: Record<string, string>; runs?: (argv: string[]) => string }   // no read given: the reader reads these
   version?: string      // plugin.json's version on disk (no fs.read answered without it or sessions)
   term?: string         // TERM_PROGRAM: the terminal the session runs in (unset: one that draws no pictures)
+  ghostty?: boolean     // GHOSTTY_RESOURCES_DIR set: Ghostty's own variable, kept where TERM_PROGRAM is not
   sessions?: SessionRecord[]; gone?: number[]    // the records in ~/.claude/sessions; the pids whose process ended
   slowRead?: number }   // ms a read takes: its answer is what holds when it starts
 export type Calls = {
@@ -93,7 +94,8 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     return { text: '' }
   })
   const clock = mock.clock(on)
-  mock.env(on, { ...(opts.world ? { HOME } : { HOME, DEVBOARD_READ: READ }), ...(opts.term ? { TERM_PROGRAM: opts.term } : {}) })
+  mock.env(on, { ...(opts.world ? { HOME } : { HOME, DEVBOARD_READ: READ }), ...(opts.term ? { TERM_PROGRAM: opts.term } : {}),
+    ...(opts.ghostty ? { GHOSTTY_RESOURCES_DIR: '/Applications/Ghostty.app/Contents/Resources/ghostty' } : {}) })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', ($, e) => {
     calls.registered.push(e.name)

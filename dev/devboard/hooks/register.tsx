@@ -25,7 +25,7 @@ import { afterVersionRead, registerVersion } from './version.ts'
 import { registerSessionName } from './sessionname.ts'
 import { registerSwitches } from './switches.ts'
 import { registerMotion } from './motion.ts'
-import { knowTerminal, registerTerminal, terminalAsked } from './terminal.ts'
+import { registerTerminal } from './terminal.ts'
 import { boardRead, progressText } from './boardread.ts'
 import { memo, type Io } from './reader/io.ts'
 import { suiteLog } from './reader/suitelog.ts'
@@ -321,7 +321,6 @@ export function register(on: On) {
     if (e.requestId !== PANE) return next(e)
     board.isOpen = true                        // drawn means open, also after a reload reset the variable
     look.surface = e.surface
-    if (e.surface === 'terminal' && !terminalAsked()) knowTerminal(await $.env.get('TERM_PROGRAM'))   // reloaded since it started
     const cols = Math.max(40, e.props?.bodyColumns || e.viewport?.columns || 80)
     view.paneOffset = e.props?.scroll?.offset || 0
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows

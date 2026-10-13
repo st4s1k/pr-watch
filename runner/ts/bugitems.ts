@@ -1,5 +1,7 @@
 // The tests job's bug items (run-queue.sh's queue_bugs and queue_flakes). A test that failed on a release and fails
-// alone too becomes an S · bug item, "<test> fails on vX.Y.Z."; a test that failed in the full run and passed alone
+// alone too becomes an S · bug item, "<test> fails on vX.Y.Z."; two or more in one test file become one item for the
+// file, "<file> fails on vX.Y.Z: <n> tests." (M past 3 tests; the maintainer, 2026-10-13: one build per failing test
+// file, "yes I want fast development"); a test that failed in the full run and passed alone
 // goes in flaky.log and becomes one too, "<test_name> passes every time." (DECISIONS "A flaky test is a bug",
 // 2026-10-04: the maintainer's "gotta fix the flakiness"). A test queued already is said, not queued again, and takes
 // none of a run's 8 places. Pure: the runner's world (its files, git, queue-add.py) comes in as a World, the real one
@@ -52,6 +54,25 @@ export function bugItem(f: Failed, tag: string, at: string): Item {
   return { name: 'bug-' + f.test.replaceAll('.', '-'), title, text: `**${title}** *(S · bug)* ${why}\n` }
 }
 
+// The test file of <test>: module.Class.test_name's module (a.b.C.test_x: a.b); a check (check.x) is its own
+export function fileOf(test: string): string {
+  if (test.startsWith('check.')) return test
+  const parts = test.split('.')
+  return parts.length >= 3 ? parts.slice(0, -2).join('.') : parts[0]!
+}
+
+// The bug item of the failures <fs> in one test file, two or more, found on release <tag> at <at>
+export function fileItem(file: string, fs: Failed[], tag: string, at: string): Item {
+  const title = `${file} fails on ${tag}: ${fs.length} tests.`
+  const tests = fs.map((f) => `\`tests/run.sh ${f.test}\` (${f.error})`).join('; ')
+  const text = `**${title}** *(${fs.length > 3 ? 'M' : 'S'} · bug)* Found by the tests job, the full suite on release ` +
+    `${tag} (${at}), and each fails alone too. One build for the file (the maintainer, 2026-10-13: "yes I want fast ` +
+    'development"): run each test alone, find why (the item that brought it: its release notes, a test written but ' +
+    'never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions ' +
+    `stay unless the feature changed them on purpose. The tests: ${tests}.\n`
+  return { name: 'bug-' + file.replaceAll('.', '-'), title, text }
+}
+
 // The days flaky.log names <test> on ("2026-10-07 14:41 abc1234 a.B.test_x" a line), each once, oldest first
 export function flakyDays(flakyLog: string, test: string): string[] {
   const days = flakyLog.split('\n').map((l) => l.trim().split(/\s+/)).filter((w) => w.slice(3).includes(test))
@@ -70,15 +91,27 @@ export function flakyItem(f: Failed, sha: string, at: string, before: string[]):
   return { name: 'flaky-' + name, title, text: text + '\n' }
 }
 
-// queue_bugs <tag> <log>: each test in <failed> (failedLines of <log>, the rerun's) still fails alone; each becomes a
-// bug item, at most MOST_BUGS new ones (one queued already takes no place: the list comes in the same order each run,
-// so the first 8 would hide the rest until fixed); it stops at MOST_BUGS refused too (a broken queue-add.py);
-// tests-job.json names each failed, and queued once queue-add.py took it
+// queue_bugs <tag> <log>: each test in <failed> (failedLines of <log>, the rerun's) still fails alone; the new ones
+// become bug items, one per test file (fileOf: a file with one new failure keeps that test's own item), at most
+// MOST_BUGS new items (a test queued already takes no place: the list comes in the same order each run, so the first
+// 8 would hide the rest until fixed); it stops at MOST_BUGS refused too (a broken queue-add.py); tests-job.json names
+// each failed, and queued once queue-add.py took its item
 export function queueBugs(w: World, tag: string, log: string, failed: string[]) {
   let added = 0, refused = 0        // new items queue-add.py took, and those it refused: each counts to 8 on its own
-  for (const line of failed) {
-    const f = failedOf(line)
-    const queued = inQueue(w.queue(), `**${f.test} fails on`)   // on this release or one before
+  const isQueued = (test: string) =>  // on this release or one before: its own item, or a file's item that lists it
+    inQueue(w.queue(), `**${test} fails on`) || inQueue(w.queue(), `\`tests/run.sh ${test}\``)
+  const fs = failed.map(failedOf)
+  const fresh = new Map<string, Failed[]>()         // the new failures by test file, in the order they came
+  for (const f of fs) if (!isQueued(f.test)) fresh.set(fileOf(f.test), [...(fresh.get(fileOf(f.test)) ?? []), f])
+  const done = new Map<string, boolean>()           // a file's item tried: true when queue-add.py took it
+  for (const f of fs) {
+    const file = fileOf(f.test)
+    if (done.has(file) && fresh.get(file)?.includes(f)) {
+      w.testsJob('failed', tag, f.test)
+      if (done.get(file)) w.testsJob('queued', tag, f.test)
+      continue
+    }
+    const queued = isQueued(f.test)
     if (!queued && (added >= MOST_BUGS || refused >= MOST_BUGS)) {
       const why = added >= MOST_BUGS ? `more than ${MOST_BUGS} new failures` : `${MOST_BUGS} refused by queue-add.py`
       w.say(`  tests ${tag}: ${why}: the rest are in ${log}`)
@@ -89,8 +122,11 @@ export function queueBugs(w: World, tag: string, log: string, failed: string[]) 
       w.say(`  tests ${tag}: ${f.test} already queued`)
       continue
     }
-    const took = w.add(bugItem(f, tag, ymdhm(w.now())))
-    w.say(`  tests ${tag}: ${f.test}: ${took.said}`)
+    const group = fresh.get(file)!
+    const at = ymdhm(w.now())
+    const took = w.add(group.length > 1 ? fileItem(file, group, tag, at) : bugItem(f, tag, at))
+    w.say(`  tests ${tag}: ${group.length > 1 ? `${file} (${group.length} tests)` : f.test}: ${took.said}`)
+    done.set(file, took.ok)
     if (!took.ok) {
       refused++
       continue

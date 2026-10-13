@@ -210,7 +210,7 @@ class ErrorLog(unittest.TestCase):
 
 
 class Ctl(unittest.TestCase):
-    """pr-watch-ctl.sh errors and errors-ack (bin/errorsctl.py): the records listed and acknowledged from a terminal
+    """pr-watch-ctl.sh errors and errors-ack (bin/errors/ctl.py): the records listed and acknowledged from a terminal
     or a script, through prwatch's own read and acknowledge. Nothing here reaches launchctl or gh."""
     CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 

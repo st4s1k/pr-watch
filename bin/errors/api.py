@@ -5,7 +5,7 @@ register(host) plugs it in. The rest is what other parts may call: the functions
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from errors import announcing, history, model, records, routes  # noqa: E402
+from errors import announcing, ctl, history, model, records, routes  # noqa: E402
 
 DEFAULTS = announcing.DEFAULTS                         # config.json's "errors" block
 # the records, read and said: no host needed
@@ -20,11 +20,15 @@ SCRIPTS_GONE = model.SCRIPTS_GONE                     # the LaunchAgent's guard 
 # the model: on the host it was registered with
 acknowledge, announce_recovered, scripts_back = model.acknowledge, model.announce_recovered, model.scripts_back
 recovered_if = model.recovered_if                     # open records picked by what they say
+# pr-watch-ctl.sh's errors, errors-ack and report on the host (bin/errorsctl.py: their command line, and their Top);
+# who runs report, as its environment names it
+run_ctl, caller = ctl.main, ctl.caller
 
 
 def register(host):
     """Takes every failure reported to the host (errors), says "works again" after each check of the watcher
-    (check), serves the Errors panel's addresses (routes) and brings its block of config.json (settings)."""
+    (check), serves the Errors panel's addresses and the one a page that could not start posts to (routes) and
+    brings its block of config.json (settings)."""
     kinds = {"report": model.report, "recovered": model.recovered}
     host.on("errors", lambda kind, *args, **fields: kinds[kind](host, *args, **fields))
     host.on("check", lambda config, state_dir, at: model.announce_recovered(host, state_dir, at=at))

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The error commands and a page's start error move into the errors plugin
+- **Changed** Nothing changes for you, only where the code lives. `pr-watch-ctl.sh errors`, `errors-ack` and
+  `report` now run in the errors plugin, `bin/errors/ctl.py`. `bin/errorsctl.py` is only their command line.
+- **Changed** A page that could not start still leaves one record in Errors. Its address, `POST /api/page-error`, is
+  now the errors plugin's own, in `bin/errors/pagestart.py`.
+
 ## v1.170.1 · 2026-10-13
 
 ### Ready by itself waits for a PR into main whose checks passed

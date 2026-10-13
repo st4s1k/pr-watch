@@ -291,7 +291,6 @@ import modelweek  # noqa: E402
 import minethread  # noqa: E402
 import needsyou  # noqa: E402
 import newcode  # noqa: E402
-import pagestart  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import fontfiles, refs  # noqa: E402,E401,F401   (fontfiles: its routes, on import)
 import approvepress  # noqa: E402
@@ -2615,9 +2614,6 @@ class Handler(BaseHTTPRequestHandler):
                 report("dashboard", "warning", f"ui.json (the theme, What's new seen) could not be written: {failure}",
                        traceback.format_exc(), "Check that the state folder can be written.")
             self.send(200 if result["ok"] else 400, result)
-            return
-        if path == "/api/page-error":                   # the page could not start (startguard.js)
-            self.send(200, pagestart.failed(request, report))
             return
         if ("POST", path) in ROUTES:                    # a feature's own address
             self.send(*ROUTES["POST", path](request, WATCH_DIR))

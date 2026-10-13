@@ -1,10 +1,10 @@
-"""pr-watch-ctl.sh report (bin/errorsctl.py): any session, a terminal or a script reports a PR Watch problem it noticed
-with one command, and nothing in PR Watch names who calls it. One warning record in errors.log, "reported by" the
-caller its environment names (a session pr-watch started: its tmux session; a Claude Code session: its name in Claude
-Code's list; else "a terminal"), never a notification by itself; --pr links the PR. The review sessions may run it
-(their allowed lists, only that one of pr-watch-ctl.sh's commands), the private review's prompt and the skills say
-so. The maintainer (2026-10-07): sessions bring the content, PR Watch owns how it travels. A sandbox HOME; nothing
-reaches launchctl or gh."""
+"""pr-watch-ctl.sh report (bin/errors/ctl.py; its command line bin/errorsctl.py): any session, a terminal or a script
+reports a PR Watch problem it noticed with one command, and nothing in PR Watch names who calls it. One warning record
+in errors.log, "reported by" the caller its environment names (a session pr-watch started: its tmux session; a Claude
+Code session: its name in Claude Code's list; else "a terminal"), never a notification by itself; --pr links the PR.
+The review sessions may run it (their allowed lists, only that one of pr-watch-ctl.sh's commands), the private
+review's prompt and the skills say so. The maintainer (2026-10-07): sessions bring the content, PR Watch owns how it
+travels. A sandbox HOME; nothing reaches launchctl or gh."""
 import atexit
 import json
 import os
@@ -32,6 +32,7 @@ for variable in CALLER_VARIABLES:
     os.environ.pop(variable, None)
 import background  # noqa: E402
 import errorsctl  # noqa: E402
+from errors import api as errors_api  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
 import permrules  # noqa: E402
 import prwatch  # noqa: E402
@@ -79,7 +80,7 @@ class Report(unittest.TestCase):
                           "message": "start-pass printed no ticket line", "detail": "exit 0, 3 lines", "link": None,
                           "count": 1})
         self.assertFalse(os.path.exists(NOTIFIED), "never a notification by itself")
-        self.assertEqual(errorsctl.as_text([record]).splitlines()[0],
+        self.assertEqual(errors_api.error_text(record).splitlines()[0],
                          "[warning] reported by a terminal: start-pass printed no ticket line", "the Errors panel's")
 
     def test_the_same_text_twice_is_one_record_counted_twice(self):
@@ -137,11 +138,11 @@ class Caller(unittest.TestCase):
 
     def test_pr_watch_s_session_first_then_the_claude_session_s_name_else_a_terminal(self):
         write_session(self.folder, 4242, SESSION, "api-fix-74")
-        self.assertEqual(errorsctl.caller({"PR_WATCH_BACKGROUND": "pr-watch-api-74",
-                                           "CLAUDE_CODE_SESSION_ID": SESSION}), "pr-watch-api-74")
-        self.assertEqual(errorsctl.caller({"CLAUDE_CODE_SESSION_ID": SESSION}), "api-fix-74")
-        self.assertEqual(errorsctl.caller({"CLAUDE_CODE_SESSION_ID": "other"}), "a terminal")
-        self.assertEqual(errorsctl.caller({}), "a terminal")
+        self.assertEqual(errors_api.caller(errorsctl, {"PR_WATCH_BACKGROUND": "pr-watch-api-74",
+                                                      "CLAUDE_CODE_SESSION_ID": SESSION}), "pr-watch-api-74")
+        self.assertEqual(errors_api.caller(errorsctl, {"CLAUDE_CODE_SESSION_ID": SESSION}), "api-fix-74")
+        self.assertEqual(errors_api.caller(errorsctl, {"CLAUDE_CODE_SESSION_ID": "other"}), "a terminal")
+        self.assertEqual(errors_api.caller(errorsctl, {}), "a terminal")
 
     def test_a_session_file_without_a_name_and_no_list_name_nobody(self):
         write_session(self.folder, 4242, SESSION, "")

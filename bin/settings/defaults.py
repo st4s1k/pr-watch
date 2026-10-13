@@ -35,7 +35,7 @@ DEFAULTS: Dict[str, Any] = {
     "repos": [],
     "review_level": DEFAULT_LEVEL,                      # what a review may do: EVERYONE_LEVELS; rules: LEVELS
     "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
-    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflictpass.py)
+    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/rebase/)
     "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]

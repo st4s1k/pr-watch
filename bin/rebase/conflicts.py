@@ -1,6 +1,6 @@
 """The conflict check: a conflict with main gets a short pass that suggests the resolution, and finding it is code.
 At the watcher's check each open PR based on the default branch is trial-merged into main here (no Claude); only a PR
-in conflict gets a short session, the conflict pass, which the top runs (bin/conflictpass.py: `pass_`).
+in conflict gets a short session, the conflict pass (conflictpass.py: Decided, given as `pass_`).
 
 look(), after the check's reads: in pr-watch's own clone (clone.py: <state_dir>/checkouts/<repo>, never your folder),
 for each open PR whose (main head, PR head) pair it has not looked at yet, `git merge-tree --write-tree --name-only
@@ -31,7 +31,7 @@ from rebase import clone, conflictrecord  # noqa: E402
 
 
 class Pass(Protocol):
-    """The conflict pass, as the top runs it (bin/conflictpass.py): whether a PR may get one at all (its setting on,
+    """The conflict pass's decision (conflictpass.py: Decided): whether a PR may get one at all (its setting on,
     and not a Not reviewed PR of someone else), its decision as an event in the event line's words (the pass put in
     line when it is due; None: Not reviewed, nothing at all), and one in line taken off."""
 

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The conflict pass moves into the rebase plugin
+- **Changed** Nothing changes for you, only where the code lives. The conflict pass is now part of the rebase
+  plugin, in `bin/rebase/conflictpass.py`. `bin/conflictpass.py` is gone.
+- **Changed** The pass gets the host and the short passes' `Top` from `bin/shortpass.py`, which registers it.
+- **Changed** The rebase plugin now gives `conflict_pass(host, top)`. The five names only the pass used left its api.
+
 ## v1.172.1 · 2026-10-14
 
 ### The short passes' frame moves into a plugin

@@ -1,4 +1,4 @@
-"""A conflict with main gets a short pass that suggests the resolution (bin/conflictpass.py; the check: bin/rebase/):
+"""A conflict with main gets a short pass that suggests the resolution (bin/rebase/: conflictpass.py, the check):
 the watcher's check trial-merges each open PR into main in pr-watch's own clone (no Claude); only a conflict queues a
 short session, which posts one PR comment (yours: kept for the My PRs card). Against a local bare remote, the fake gh
 and the fake claude."""
@@ -175,8 +175,8 @@ class Session(unittest.TestCase):
     def setUp(self):
         sys.path.insert(0, os.path.join(REPO, "bin"))
         import background
-        import conflictpass
-        self.background, self.conflicts = background, conflictpass
+        import shortpass
+        self.background, self.conflicts = background, shortpass.module({"conflict": {"files": ["a.py"]}})
         self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "lena"}
 
     def step3(self, private):

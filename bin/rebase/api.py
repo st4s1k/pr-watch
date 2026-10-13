@@ -5,12 +5,12 @@ trial-merged into main so that only one in conflict gets a short pass that sugge
 
 It hooks no point: the top calls what it gives here. The functions that need the host take it first; what they need
 of the rest of PR Watch comes in as arguments (a private review after a push, the review sessions that run now, the
-conflict pass's decisions); each push or skip fires the host's rebase.done point (outcome.py). Each name is typed
-where it is defined; tests/typecheck.py checks the types."""
+short passes' Top for the conflict pass); each push or skip fires the host's rebase.done point (outcome.py). Each
+name is typed where it is defined; tests/typecheck.py checks the types."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from rebase import auto, clone, conflictrecord, conflicts, conflictsteps, linemap, now, outcome  # noqa: E402
+from rebase import auto, clone, conflictpass, conflictrecord, linemap, now, outcome  # noqa: E402
 from rebase import localbranch, rangediff, samepatches, stack, words  # noqa: E402
 from rebase.results import results  # noqa: E402,F401   (what it last did to each PR, by number)
 
@@ -31,6 +31,6 @@ clone_holding = clone.holding                          # pr-watch's clone with t
 range_diff, holds_merges, line_map = rangediff.compare, rangediff.merges, linemap.line_map
 RANGE_PAIRED = rangediff.PAIRED                        # range-diff's flag: a rewritten commit paired with its old self
 same_patches = samepatches.same_patches
-# the conflict check: its look at the watcher's check, a PR's record, your card's part; the pass's two steps, its file
-look_conflicts, conflict_of, conflict_card = conflicts.look, conflictrecord.of, conflictrecord.card
-conflict_start, conflict_end, CONFLICT_FILE = conflictsteps.start_info, conflictsteps.end, conflictsteps.FILE_NAME
+# the conflict check: your card's part of a PR's record; the conflict pass, a kind of short pass (bin/shortpasses/)
+# built with the host and the top's Top: its look at the watcher's check, its two commands, its prompt
+conflict_card, conflict_pass = conflictrecord.card, conflictpass.kind

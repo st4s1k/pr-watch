@@ -11,10 +11,9 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from rebase import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["busy", "clone_holding", "conflict_card", "conflict_end", "conflict_of", "conflict_start", "default_branch",
-         "holds_merges", "line_map", "local_folder", "local_problem", "local_tip", "look_conflicts", "now_state", "on",
-         "press", "range_diff", "result_card", "results", "run_now", "run_repo", "same_patches", "session_line",
-         "turn", "waits_on"]
+GIVES = ["busy", "clone_holding", "conflict_card", "conflict_pass", "default_branch", "holds_merges", "line_map",
+         "local_folder", "local_problem", "local_tip", "now_state", "on", "press", "range_diff", "result_card",
+         "results", "run_now", "run_repo", "same_patches", "session_line", "turn", "waits_on"]
 
 
 class Contract(unittest.TestCase):
@@ -24,7 +23,6 @@ class Contract(unittest.TestCase):
                                 if callable(value) and not name.startswith("_") and not isinstance(value, type(api))),
                          GIVES, "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
-        self.assertEqual(api.CONFLICT_FILE, "conflicts.md", "the file the conflict pass's prompt names")
 
     def test_it_hooks_no_point(self):
         """The top calls what it gives (bin/minesteps.py, bin/rebasenow.py, the dashboard): no register(host)."""

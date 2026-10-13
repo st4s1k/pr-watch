@@ -141,7 +141,7 @@ def private(prompt, mode):
 
 
 def conflict(prompt, mode):
-    """A conflict pass (bin/conflictpass.py): conflict-start, then (pass) one "## <path>" section per conflicting file and
+    """A conflict pass (bin/rebase/conflictpass.py): conflict-start, then (pass) one "## <path>" section per conflicting file and
     conflict-end; hang: conflict-start, then it waits."""
     start = shlex.split(found(r"1\. Run (.+?): per conflicting file", prompt)[0])
     end = shlex.split(found(r"3\. Run (.+?) \(", prompt)[0])

@@ -257,6 +257,8 @@ The body is a markdown ticket body: a `# <summary>` line, then the text; the fie
 
 Exceptions a ticket-delivery skill may make unasked: Open → In Progress when work on a ticket starts, a subtask
 to Closed once all its PRs merged, the story to Ready to Test after its last merge. Any other move waits for the user.
+The subtask's close comment (what merged, where it is deployed) goes up with its Closed move, also unasked: the user,
+2026-10-13, "close the subtask without asking from now on". Story comments and new tickets still wait for their word.
 
 ```bash
 ~/.claude/skills/jira-ticket/jira-transition.py <site> ABC-123        # status + allowed moves (id: name -> status)

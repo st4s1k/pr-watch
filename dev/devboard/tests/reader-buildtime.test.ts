@@ -1,11 +1,12 @@
-// How long each queued item's build is expected to take: its runner's usual build; the item being built with how long
-// it ran (the tools' one in its check: all of it); nothing for a runner with no build to go by.
+// How long each queued item's build is expected to take: past builds of its size and kind, else of its size
+// (reader/expected.ts minutesOf), else its runner's usual build; the item being built with how long it ran (the tools'
+// one in its check: all of it); nothing for a runner with no build to go by.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { timed } from '../hooks/reader/buildtime.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
 
-const q = (title: string, building = false): QueueItem => ({ n: 1, title, size: 'S', kind: 'bug', building })
+const q = (title: string, building = false, size = 'S'): QueueItem => ({ n: 1, title, size, kind: 'bug', building })
 
 test("each queue's items with their runner's usual build; the items being built with how long they ran", () => {
   const d = {
@@ -24,4 +25,13 @@ test("each queue's items with their runner's usual build; the items being built 
   const none = { queue: { next: [q('a', true)] }, building: { minutes: 12 } } as unknown as BoardData
   timed(none, { queue: null, bugs: null, tools: null })
   expect([none.queue!.next[0]!.minutes, none.queue!.next[0]!.ran]).toEqual([undefined, undefined])   // it starts the others now
+})
+
+test('an item with past builds of its size takes their time, not its runner\'s usual build', () => {
+  const d = { building: { minutes: 50 }, queue: { next: [q('m', true, 'M'), q('s')] } } as unknown as BoardData
+  timed(d, { queue: 9, bugs: null, tools: null }, [{ units: 1, size: 'M', kind: 'feature', minutes: 47 }])
+  expect(d.queue!.next.map((i) => [i.minutes, i.ran])).toEqual([[47, 50], [9, undefined]])
+  const noUsual = { bugs: { queue: { next: [q('m', false, 'M')] } } } as unknown as BoardData
+  timed(noUsual, { queue: null, bugs: null, tools: null }, [{ units: 1, size: 'M', kind: 'bug', minutes: 31 }])
+  expect(noUsual.bugs!.queue!.next[0]!.minutes).toBe(31)                    // no usual build: its size's still counts
 })

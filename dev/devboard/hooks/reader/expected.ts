@@ -1,7 +1,8 @@
 // What each queued item is expected to cost (the maintainer, 2026-10-10: "based on estimated build time, do we have
 // such estimates?"): the middle own cost of the last 10 builds of its size and kind, else of its size, else of all
 // (buildcosts.ts), in M units and in ≈ % of the 5-hour window; the item being built also what it spent so far. For the
-// fade under each queue (../forecast.ts). Pure, no $.
+// fade under each queue (../forecast.ts). How long it takes the same way, never of all builds (the maintainer,
+// 2026-10-14: "yes" to an M bug's time from builds of its size, not the ~9 min of the bug runner's S builds). Pure, no $.
 import type { QueueKey } from '../lists.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { Built } from './buildcosts.ts'
@@ -9,12 +10,26 @@ import { median, round } from './clock.ts'
 
 const LAST = 10
 
+// The builds like it, the closest first: of its size and kind, of its size, all
+const likeIt = (size: string, kind: string) =>
+  [(b: Built) => !!size && b.size === size && b.kind === kind, (b: Built) => !!size && b.size === size, () => true]
+
 // The middle cost of the last builds like it, M units; null with no build to go by
 export function expected(builds: Built[], size: string, kind: string): number | null {
-  const likeIt = [(b: Built) => !!size && b.size === size && b.kind === kind, (b: Built) => !!size && b.size === size, () => true]
-  for (const like of likeIt) {
+  for (const like of likeIt(size, kind)) {
     const found = builds.filter(like).slice(-LAST)
     if (found.length) return round(median(found.map((b) => b.units)), 2)
+  }
+  return null
+}
+
+// How long the last builds like it took, the middle, minutes: of its size and kind, else of its size; null with none
+// (its runner's usual build then, shipping.ts buildMinutes: an M is not an S)
+export function minutesOf(builds: Built[], size: string, kind: string): number | null {
+  const timed = builds.filter((b) => typeof b.minutes === 'number')
+  for (const like of likeIt(size, kind).slice(0, 2)) {
+    const found = timed.filter(like).slice(-LAST)
+    if (found.length) return round(median(found.map((b) => b.minutes!)))
   }
   return null
 }

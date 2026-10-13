@@ -16,7 +16,7 @@ import { costs, stuck } from '../hooks/reader/stuck.ts'
 import { parse } from '../hooks/reader/testsjob.ts'
 import { text } from '../hooks/reader/words.ts'
 import { BUGS_BUILDING } from './fixtures.ts'
-import { at, fakeIo, STATE } from './world.ts'
+import { at, fakeIo, STATE, TOOLS as TOOLS_DIR } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
 const WORK_MD = '/check/WORK.md'                       // another WORK.md, as --work gives it
@@ -146,6 +146,17 @@ test('one whole read of another log and WORK.md: the bug runner builds, its item
   expect(data.bugs?.queue?.next.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])
   expect(data.queue?.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
   expect([data.building, data.ship?.commit, data.bugs?.ship?.commit]).toEqual([null, 'fedcba9', '1234567'])
+})
+
+test("the bug build's usual time is the middle of past builds of its size and kind, else its runner's own builds", async () => {
+  const past = { '20261005-1000-build.txt': { units: 1, size: 'S', kind: 'bug', minutes: 40 },
+    '20261005-1100-build.txt': { units: 1, size: 'S', kind: 'bug', minutes: 50 },
+    '20261005-1200-build.txt': { units: 9, size: 'M', kind: 'feature', minutes: 90 } }
+  const sids = Object.fromEntries(Object.keys(past).map((n) => [TOOLS_DIR + '/sessions/' + n + '.sid', 's\n']))
+  const bugsWork = filesOf(fakeIo()).workDir('pr-watch-bugs') + '/WORK.md'   // the bug build's WORK.md: its size and kind
+  const data = await wholeRead({ ...sids, [STATE + '/.build-costs.json']: JSON.stringify(past), [bugsWork]: WORK })
+  expect(data.bugs?.building?.expected).toBe(45)                            // its S bugs' 40 and 50
+  expect((await wholeRead()).bugs?.building?.expected).toBe(15)             // none: the bug runner's builds
 })
 
 test("one whole read: each queued item with its runner's usual build, the bug being built with how long it ran", async () => {

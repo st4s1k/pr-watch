@@ -14,7 +14,7 @@ import { building, bugRunner, inbox, planned, releasing, rerunning, suites, test
 import { defaults } from './defaultmodel.ts'
 import { doctors, down } from './doctors.ts'
 import { errors } from './errors.ts'
-import { price } from './expected.ts'
+import { minutesOf, price } from './expected.ts'
 import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
 import { originLock } from './originlock.ts'
@@ -143,10 +143,13 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const which = await defaults(io, f.answers, set)
   data.default_model = which.model                          // and which model and effort "default" is
   data.default_effort = which.effort
+  const built = opts.json ? await builds(io, f) : []        // the builds that finished: cost, minutes, size and kind
   if (build) {
-    build.expected = buildMinutes(items)
     ;[build.size, build.kind] = await sizeKind(io, build.item)
+    build.expected = minutesOf(built, build.size, build.kind) ?? buildMinutes(items)   // builds like it, else the runner's
   }
+  const bugBuild = bugs.building
+  if (bugBuild) bugBuild.expected = minutesOf(built, bugBuild.size || '', bugBuild.kind || '') ?? bugBuild.expected
   data.suite_minutes = suiteMinutes(log)
   data.ship = await shipping(io, items, test ? test.commit : '', data.releasing ?? null, shipRun(table, queueTree))
   const watch = { held: !!data.pause, watched: data.watchdog.running,   // a stuck stage's words (reader/stuckstage.ts),
@@ -173,10 +176,9 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
       r.cost = each.some((c) => c) ? round(each.reduce<number>((a, c) => a + (c || 0), 0), 2) : null
     }
     data.stuck = stuck(data)
-    const built = await builds(io, f)
     price(data, built)                                     // what each queued item is expected to cost, for the fade
     const usual = { queue: buildMinutes(items), bugs: bugBuildMinutes(bugLines, items), tools: buildMinutes(tagged(log, TOOLS)) }
-    timed(data, usual)                                     // and how long each takes to build, for the pause line
+    timed(data, usual, built)                              // and how long each takes to build, for the pause line
     const own = await shares(io, f)                        // each runner's use of the week, by its own sessions
     data.shares = own.shares
     ownCosts(data, own.answered, built)                    // each In flight card's build alone

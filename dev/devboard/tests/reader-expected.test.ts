@@ -1,9 +1,10 @@
 // What a queued item is expected to cost: the middle of the last 10 builds of its size and kind, else of its size, else
 // of all; each item of the three queues priced, in ≈ % of the 5-hour window too; the item being built with what it spent.
+// How long it is expected to take: the same middle of their minutes, never of all (its runner's usual build then).
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Built } from '../hooks/reader/buildcosts.ts'
-import { expected, price } from '../hooks/reader/expected.ts'
+import { expected, minutesOf, price } from '../hooks/reader/expected.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
 
 const built = (units: number, size: string, kind: string): Built => ({ units, size, kind })
@@ -15,6 +16,16 @@ test('by its size and kind, else its size, else all; none with no build to go by
   expect(expected(BUILDS, 'XL', 'feature')).toBe(3)                         // all five: 9, 1, 3, 2, 5
   expect(expected(BUILDS, '', '')).toBe(3)                                  // no size: all
   expect(expected([], 'S', 'bug')).toBeNull()
+})
+
+test('how long by its size and kind, else its size; none when no build of its size, or none timed', () => {
+  const timed = (minutes: number, size: string, kind: string): Built => ({ units: 1, size, kind, minutes })
+  const all = [timed(60, 'M', 'feature'), timed(31, 'M', 'feature'), timed(8, 'S', 'bug'), timed(10, 'S', 'bug'), timed(22, 'M', 'docs')]
+  expect(minutesOf(all, 'S', 'bug')).toBe(9)                                // 8 and 10
+  expect(minutesOf(all, 'M', 'bug')).toBe(31)                               // no M bug: all three M, 60, 31, 22
+  expect(minutesOf(all, 'L', 'feature')).toBeNull()                         // no L: its runner's usual build, not all
+  expect(minutesOf(all, '', '')).toBeNull()
+  expect(minutesOf(BUILDS, 'S', 'bug')).toBeNull()                          // kept before their minutes were
 })
 
 test('only the last 10 builds like it count', () => {

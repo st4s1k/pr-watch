@@ -158,8 +158,9 @@ could choose which runners to leave going overnight"). One block each:
    under it dim grey. With the gate on, a line where builds pause, over the first item whose build does not fit under
    the pause (the gate looks before a build starts; one started under it runs to its end, and a build in flight goes on).
    The pause point climbs while the items before an item build: each item starts when the items before it in its own
-   runner are built, each in its runner's usual build time (the In flight card's "of ~N min", the middle of its last
-   10 builds; once for each part left; the item being built its time left), and is under the line only when the use
+   runner are built, each in the time the last 10 builds of its size and kind took, else of its size, else in its
+   runner's usual build time (the middle of its last 10 builds; the In flight card's "of ~N min" the same: an M bug is
+   no S; once for each part left; the item being built its time left), and is under the line only when the use
    before it (what the builds that start before it cost, in any runner, the builds in flight first, each part of an
    item at its own start) plus its own build's cost no longer fits under the pause point at that start, as the
    runners' gate (`hooks/gateroom.ts`: room for the next build, the maintainer, 2026-10-13: "yes"); none that

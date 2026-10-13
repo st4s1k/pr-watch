@@ -3,15 +3,17 @@
 // line), each one's transcript and its agents' logs in usage.py's units: usage/buildcost.py's way, never queue.log's
 // "M units since" (that counts every session on the Mac at once). The size and kind from WORK.md or work.md as the
 // build found it (git history). A build is read once, when its answer says READY, and kept in state/.build-costs.json
-// with the newest KEPT; a long log takes a few reads, so a read takes at most NEW of them.
+// with the newest KEPT; a long log takes a few reads, so a read takes at most NEW of them. How long each took: from its
+// answer file's name (when its session started) to the answer's last write (when it said READY).
 import { tagOf } from './items.ts'
 import { sizeKind } from './shipping.ts'
 import { unitsOf } from './cost.ts'
+import { round } from './clock.ts'
 import { asRecord, out, readJson, replace, splitLines, type Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { logsOf } from './transcript.ts'
 
-export type Built = { units: number; size: string; kind: string }
+export type Built = { units: number; size: string; kind: string; minutes?: number | null }   // null: its answer gone
 type Kept = Built | { units: null }                 // no build to go by: parked, cut short, gone, or its logs not read whole
 
 const KEPT = 60                                     // the newest builds kept
@@ -21,6 +23,15 @@ const ENDED_MS = 12 * 3600 * 1000                   // no answer 12 h on: a sess
 const lastLine = (text: string) => splitLines(text.trim()).at(-1)?.trim() ?? ''
 // Its result, as the runner takes it (runner/ts/session.ts): the last READY, WAITING, FAILED or PARKED line
 export const resultOf = (answer: string) => splitLines(answer).filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
+
+// How long the build of <answer> (sessions/20261013-231107-build.txt) took, minutes; null with its answer gone
+async function took(io: Io, answer: string): Promise<number | null> {
+  const m = /(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)?-[^/]*$/.exec(answer)
+  const at = await io.stat(answer)
+  if (!m || !at) return null
+  const [y, mo, d, h, mi, sec] = m.slice(1).map((x) => Number(x || 0)) as [number, number, number, number, number, number]
+  return round((at.mtimeMs - new Date(y, mo - 1, d, h, mi, sec).getTime()) / 60000, 1)
+}
 
 // The item's size and kind: pr-watch's builds from WORK.md (shipping.ts), the tools' from work.md, as each was built
 async function tagged(io: Io, f: Files, lane: string, sha: string, item: string): Promise<[string, string]> {
@@ -52,10 +63,10 @@ async function readBuild(io: Io, f: Files, answer: string): Promise<Kept | null>
   if (!logs.length) return { units: null }
   const lane = (splitLines((await io.read(answer + '.how')) ?? '')[1] ?? '').trim()
   const [size, kind] = await tagged(io, f, lane, sha, item)
-  return { units: units / 1e6, size, kind }
+  return { units: units / 1e6, size, kind, minutes: await took(io, answer) }
 }
 
-// The builds that finished, oldest first, each one's own cost in M units with its size and kind
+// The builds that finished, oldest first, each one's own cost in M units with its size and kind, and how long it took
 export async function builds(io: Io, f: Files): Promise<Built[]> {
   const file = f.at('.build-costs.json')
   const store = asRecord(await readJson(io, file)) as Record<string, Kept>
@@ -63,6 +74,13 @@ export async function builds(io: Io, f: Files): Promise<Built[]> {
     .filter((n) => n.endsWith('-build.txt.sid') && !n.startsWith('.')).map((n) => n.slice(0, -4)).sort().slice(-KEPT)
   let read = 0
   let changed = Object.keys(store).some((n) => !names.includes(n))
+  for (const name of names) {                       // kept before their minutes were: once each
+    const kept = store[name]
+    if (kept && kept.units !== null && kept.minutes === undefined) {
+      kept.minutes = await took(io, f.answers + '/' + name)
+      changed = true
+    }
+  }
   for (const name of [...names].reverse()) {
     if (name in store || read >= NEW) continue
     const kept = await readBuild(io, f, f.answers + '/' + name)

@@ -314,7 +314,9 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - **A session held by a prompt.** A session that waits at a prompt in its window gets no reminder, and PR Watch does
   not take its PR. Its items say *"Waits for your approval in its window"*, and the card needs your call. Its 10 and
   20 min count again once you answer the prompt. **Open terminal** shows the prompt of a session PR Watch started.
-  PR Watch's own sessions may always run `pr-watch-ctl.sh`, so their answers never wait on a prompt.
+  PR Watch's own sessions may always run `pr-watch-ctl.sh`, so their answers never wait on a prompt. Its own fixer
+  runs only the words pr-fix answers with, such as `ack`, `reply` and `report`: a comment cannot make it turn on
+  Auto-merge.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.

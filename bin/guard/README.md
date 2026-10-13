@@ -14,6 +14,9 @@ session cannot do these, and a refused call tells it why:
   the usual file commands (`rm`, `cp`, `mv`, `tee`, `sed -i` …), git that changes another folder, and the edit tools.
 - Write to Jira: the jira-ticket skill's writing scripts and its sync, `curl` or `wget` sending to Jira, `acli jira`
   changes. Also a Jira tool (MCP) named for a change. PR Watch makes the one move to In Progress itself.
+- Run PR Watch's own command, `pr-watch-ctl.sh`, with a word it was not given. The own fixer gets pr-fix's words
+  only (`ack`, `reply`, `report` …), so a comment cannot talk it into `auto-merge-on`, also where an allow rule in
+  your settings lets every word through.
 
 It reads plain commands the way Bash reads them: quotes, heredocs, `$(…)`, `bash -c`, `xargs`, `cd`, `NAME=value`.
 It reads the Bash and Monitor tools' commands. It is no sandbox. A path it cannot tell (an unknown `$X`) is refused for
@@ -29,7 +32,7 @@ cannot read, or fails on, is refused.
 
 | Name | What it does | Who calls it |
 |---|---|---|
-| `limits(folders, branches, keys, jira_site, more)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name; `more`: the file of what PR Watch gives it after its launch | `bin/devhands.py`, `bin/ticketstart.py` |
+| `limits(folders, branches, keys, jira_site, more, ctl_words)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name; `more`: the file of what PR Watch gives it after its launch; `ctl_words`: the only words of `pr-watch-ctl.sh` it may run (none: every word) | `bin/devhands.py`, `bin/ticketstart.py` |
 | `grown(limits)` | the limits with the folder and branch of each entry of their `more` file, read at each call | `bin/sessionguard.py` |
 | `settings(limits)` | the `--settings` JSON for the launch: one PreToolUse hook that runs `bin/sessionguard.py` with the limits | `bin/devhands.py` |
 | `check(call, limits, env)` | why one tool call is refused, `""` when it may run | `bin/sessionguard.py` |
@@ -45,6 +48,7 @@ Its modules have one job each:
 - `pushes.py`: where a push may go.
 - `github.py`: merges and branch changes through `gh` or a GitHub tool.
 - `jira.py`: Jira writes.
+- `ctlcall.py`: PR Watch's own command with a word the session was not given.
 - `bashcall.py`: a Bash call checked command by command, the rules in turn.
 
 ## The files it owns

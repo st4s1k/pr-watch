@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's own fixer runs only the pr-watch-ctl.sh words pr-fix needs
+- **Fixed** A teammate's comment can no longer make PR Watch's own fixer turn on Auto-merge or shut PR Watch down.
+- **Changed** The fixer runs `pr-watch-ctl.sh` only with `ack`, `not-mine`, `reply`, `comment`, `claim`, `unclaim`,
+  `post-replies` and `report`. Each word is its own rule, and its list refuses the rest.
+- **Changed** PR Watch's guard refuses the other words too, even where your settings allow every word. A refused
+  word is one line in Errors, as before.
+- **Changed** Review sessions still run only `report`, and a session on a ticket still runs every word.
+
 ## v1.168.0 · 2026-10-13
 
 ### A review with findings that stand says it dropped your approval, and offers Approve again

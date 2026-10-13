@@ -109,9 +109,10 @@ def how_ended(name):
 
 def pr_limits(config, where, branch, session=""):
     """The guard's limits for Auto-fix's session: its worktree, and the PR's branch as its own; with its `session` id,
-    the worktrees of the ticket's other PRs it is given later (grants_path())."""
+    the worktrees of the ticket's other PRs it is given later (grants_path()); pr-watch-ctl.sh only with pr-fix's
+    words (fixtools.CTL_WORDS), also where an allow rule in your settings lets every word through."""
     return guard.limits([where], branches=[branch], jira_site=config.get("jira_site") or "",
-                        more=grants_path(config, session) if session else "")
+                        more=grants_path(config, session) if session else "", ctl_words=fixtools.CTL_WORDS)
 
 
 def pr_rules(config, where, limits):

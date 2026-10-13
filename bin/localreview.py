@@ -45,7 +45,7 @@ import pushseen  # noqa: E402
 import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from settle import api as settle  # noqa: E402

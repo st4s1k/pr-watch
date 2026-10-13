@@ -14,7 +14,7 @@ refused: "Say where the fix is: --folder <your worktree> or --diff <file>".
 
 Run in a window pr-watch started (PR_WATCH_BACKGROUND: its review sessions), it is the review's answer and goes to
 your session; anywhere else it is your session's and goes to the review, named on the card by the session that ran
-it (bin/caller.py), never by the one PR Watch told, and the review's answer goes back to that session
+it (bin/core/caller.py), never by the one PR Watch told, and the review's answer goes back to that session
 (bin/threadsender.py). Either way it is kept under each id it names, shown under each finding on the PR's My PRs card,
 and given at once (bin/threadcarry.py, in a process of its own), not at the timer's next turn. Its ids: findings of the
 PR's private review, also one a pass has since recorded fixed (its answer about it still goes); "all": every open one.
@@ -33,7 +33,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import caller  # noqa: E402
+from core import caller  # noqa: E402
 import closedpr  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
@@ -184,7 +184,7 @@ def main():
     repo = prwatch.find_repo(config, args[0])
     sender = thread.REVIEW if os.environ.get("PR_WATCH_BACKGROUND") else thread.YOU
     closedpr.refuse(config, repo, int(args[1]), others=sender == thread.YOU)
-    session = caller.who() if sender == thread.YOU else None
+    session = caller.who(health) if sender == thread.YOU else None
     code, said = reply(config, repo["name"], int(args[1]), args[2], args[3], sender, diff=diff, session=session,
                        folder=folder, here=os.getcwd())
     print(said)

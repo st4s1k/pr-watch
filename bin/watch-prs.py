@@ -157,7 +157,7 @@ import commentfooter  # noqa: E402
 import fullreview  # noqa: E402
 import locksleft  # noqa: E402
 from locksleft import LOCK_LEFT_HINT, LOCK_OFF, PASSES, lock_group  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 import prwatch  # noqa: E402
 import passapproval  # noqa: E402
 import passfolder  # noqa: E402
@@ -166,12 +166,11 @@ import selfreview  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: `reviews` here is a PR's reviews on GitHub)
 import selfstart  # noqa: E402
 import shortcommands  # noqa: E402
-from core import git, reviewbody  # noqa: E402
+from core import git, reviewbody, sidebyside  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
 from reviewthreads import my_threads, open_comments, thread_marks  # noqa: E402
 import triagenote  # noqa: E402
-import sidebyside  # noqa: E402
 
 LOOK_AT_ONCE = 8                                       # PRs a look reads side by side: reviews, comments, threads
 

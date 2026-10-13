@@ -94,7 +94,7 @@ from datetime import date, timedelta, timezone
 sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
 # Core and the features (ARCHITECTURE.md): what moved out of this module, under its old names, so every caller and
 # test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
-from core import github, jira, pagelink, runlocks  # noqa: E402
+from core import ghreads, github, jira, pagelink, runlocks  # noqa: E402
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
 from core.commands import outside  # noqa: E402,F401
 from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_text  # noqa: E402,F401
@@ -105,7 +105,7 @@ from core.installed import APP, APP_PART, APP_SUPPORT, REPO_DIR, app_of  # noqa:
 from core.log import SETTINGS_LOG, log_action, one_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
                              is_lock)
-from reviewdecision import by_time, decisive_of  # noqa: E402,F401
+from core.reviewdecision import by_time, decisive_of  # noqa: E402,F401
 from settings.api import (ASKED, AT_ONCE_MOST, AT_ONCE_QUEUES, AUTO_DEFAULTS, DEFAULTS, HOURS_RULE,  # noqa: E402,F401
                           LEVEL_NAMES, RULE_KEYS, RULE_SWITCHES, SETUP_HINT, SWITCH_WORDS, anyone_on, auto_off,
                           config_path, hhmm, hours_moved, hours_of, hours_on, pr_settings, read_raw, repo_entry)
@@ -1724,9 +1724,8 @@ def print_health():
 # ---------- the host: core's services and the features plugged into it (ARCHITECTURE.md) ----------
 
 def kept_answers(host, args):
-    """core.github's kept answers of plain REST reads: ghreads (it imports this module back: here, not at the top)."""
-    import ghreads
-    return ghreads.conditional(host, args)
+    """core.github's kept answers of plain REST reads (core/ghreads.py), in the state folder."""
+    return ghreads.conditional(host, args, settings_or_defaults()["state_dir"])
 
 
 def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None, card=None):

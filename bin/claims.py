@@ -4,7 +4,7 @@
     pr-watch-ctl.sh claim <repo> <pr>       the PR's ticket in its repo is this session's: PR Watch tells it alone
     pr-watch-ctl.sh unclaim <repo> <pr>     this session lets it go: PR Watch never picks it for the PR again
 
-The session is the one that runs the command, found by its process (bin/caller.py), never by its folder, branch or
+The session is the one that runs the command, found by its process (bin/core/caller.py), never by its folder, branch or
 name. A claim beats PR Watch's own pick ("picked by PR Watch" on the card) and another session's claim
 (bin/ticketsession.py); the next message goes to it. Run from a terminal (no session), or a claim of a PR merged or
 closed (bin/closedpr.py: it says where the ticket's open items are): exit 1 and why.
@@ -19,7 +19,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import caller  # noqa: E402
+from core import caller  # noqa: E402
+from health import api as health  # noqa: E402
 import closedpr  # noqa: E402
 import devtell  # noqa: E402
 import prwatch  # noqa: E402
@@ -58,7 +59,7 @@ def main():
     repo = prwatch.find_repo(config, args[1])
     if args[0] == "claim":                              # letting a merged PR go stays allowed
         closedpr.refuse(config, repo, int(args[2]))
-    code, said = COMMANDS[args[0]](config, repo["name"], int(args[2]), caller.who())
+    code, said = COMMANDS[args[0]](config, repo["name"], int(args[2]), caller.who(health))
     print(said)
     if code == 0:
         threadcarry.spawn(repo["name"], int(args[2]))   # what waits for the PR's session goes now

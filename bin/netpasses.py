@@ -15,7 +15,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 import pausepass  # noqa: E402
 import prwatch  # noqa: E402
 from netpause import api as netpause  # noqa: E402

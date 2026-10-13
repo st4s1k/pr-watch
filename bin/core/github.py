@@ -2,8 +2,8 @@
 posts as (gh_login, login_problem) and a PR's page (pr_url).
 
 A call that fails on the network is tried again; in a check of the watcher a host out of reach is given up on
-(OUT_OF_REACH). A plain REST read goes through the kept answers the top plugs in (KEPT: bin/ghreads.py, which needs
-the state folder from the config, not yet in core). Also what gh -i printed (head: its status and ETag) and a git
+(OUT_OF_REACH). A plain REST read goes through the kept answers the top plugs in (KEPT: core/ghreads.py, given the
+state folder from the config, which is not core's). Also what gh -i printed (head: its status and ETag) and a git
 remote's host and owner/name (remote_address). A feature's tests use the fake beside it (core/fakes.py: GitHub)."""
 import json
 import os
@@ -127,7 +127,7 @@ UNREACHED_FOR = 60                                     # seconds the other calls
 # every later call to that host in the same check fails at once with it (no wait, no retries). None: not in a check
 # (the dashboard, a pass). The watcher sets it for its check; its watch-prs.py gets PR_WATCH_GIVE_UP=1.
 OUT_OF_REACH = {} if os.environ.get("PR_WATCH_GIVE_UP") == "1" else None
-# The kept answers of plain REST reads, plugged in by the top (prwatch: bin/ghreads.py): (host, args) -> a read with
+# The kept answers of plain REST reads, plugged in by the top (prwatch: core/ghreads.py): (host, args) -> a read with
 # .args (the call to make) and .answer(result) (a 304 turned into the kept answer), or None: the call goes as it is.
 KEPT = None
 

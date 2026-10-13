@@ -10,7 +10,7 @@ open (bin/owners.py open_now(): no finding fixed, marked or settled, no check th
 word of the session yet); an item answered and settled keeps its answer. A not-mine with nothing open still refuses
 the PR, on every known id. Either stops the clock (bin/answerclock.py).
 After not-mine nothing more about the PR goes to that session, PR Watch never picks it for the PR again, and the card
-asks you where the items go. The session is the one that runs the command (bin/caller.py), and the card names it;
+asks you where the items go. The session is the one that runs the command (bin/core/caller.py), and the card names it;
 only the session PR Watch told, or the ticket's own, may answer (another claims the PR first); while a session
 Auto-fix started has the PR's ticket, another is told it is taken (bin/takeover.py). Exit 1 and why from a terminal,
 from another session, for an unknown PR or id, for none or "all" when nothing is open, and for a PR merged or closed
@@ -27,7 +27,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import caller  # noqa: E402
+from core import caller  # noqa: E402
+from health import api as health  # noqa: E402
 import closedpr  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
@@ -105,7 +106,7 @@ def main():
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[1])
     closedpr.refuse(config, repo, int(args[2]))
-    code, printed = answer(config, repo["name"], int(args[2]), word, said, why, caller.who())
+    code, printed = answer(config, repo["name"], int(args[2]), word, said, why, caller.who(health))
     print(printed)
     sys.exit(code)
 

@@ -26,7 +26,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import caller  # noqa: E402
+from core import caller  # noqa: E402
+from health import api as health  # noqa: E402
 import cardread  # noqa: E402
 import devtell  # noqa: E402
 import fixplace  # noqa: E402
@@ -118,7 +119,7 @@ def main():
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
     code, said = report(config, repo["name"], int(args[1]), args[2], args[3], args[4], reply or "",
-                        session=(caller.who() or {}).get("session"), diff=diff, folder=folder, here=os.getcwd())
+                        session=(caller.who(health) or {}).get("session"), diff=diff, folder=folder, here=os.getcwd())
     print(said)
     told = code == 0 and args[3] == teamcomments.FIXED
     if told and thread.claim(config["state_dir"], repo["name"], int(args[1]), prwatch.clock()):

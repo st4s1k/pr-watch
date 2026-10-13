@@ -7,20 +7,26 @@ Usage is counted in units, as the maintainer's usage meter counts them: each tok
 prices, relative): output 5, input 1, cache write 1.25 (5 min) or 2 (1 h), cache read 0.1; Sonnet 0.6 of Opus, Haiku
 0.2. Each reply once (its message id and request id): Claude Code writes a reply's usage on each of its blocks.
 """
+from __future__ import annotations
+
 import json
 import os
 import re
 import sys
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, TypeVar
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core.log import one_line  # noqa: E402
+
+Entry = Dict[str, Any]                                 # one line of the log, parsed
+Block = Dict[str, Any]                                 # one content block of an entry: text, tool_use, tool_result
+Read = TypeVar("Read")
 
 DENIED = re.compile(r"Permission to use \w+\b[^\n]*?has been denied")   # Claude Code's whole answer to a refused step
 NAMED_BY = ("file_path", "path", "url", "query")   # what names a refused step other than Bash: a file, a page, a search
 MODEL = {"opus": 1.0, "fable": 1.0, "sonnet": 0.6, "haiku": 0.2}         # a model's units, of Opus's
-TALLIED = {}                                           # path -> ((size, mtime), tally): a log read once per change
-ASKED = {}                                             # path -> ((size, mtime), question): the same
+TALLIED: Dict[str, Any] = {}                           # path -> ((size, mtime), tally): a log read once per change
+ASKED: Dict[str, Any] = {}                             # path -> ((size, mtime), question): the same
 LAST_TURN = 524288                                     # bytes of the log's end read for its last words
 QUEUED = "queued_command"                              # Claude Code's entry for a message typed while it was busy
 QUESTION = 200                                         # a question on the card, at most
@@ -29,14 +35,19 @@ ASIDE = re.compile(r"\s*\([^()]*\)$")                  # "(yes/no)" after a ques
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
-def text_of(content):
+def fields(value: Any) -> Dict[str, Any]:
+    """`value` when it is a JSON object, else {}: a log line's parts may be missing or of another shape."""
+    return value if isinstance(value, dict) else {}
+
+
+def text_of(content: Any) -> str:
     """A tool result's text: a string, or a list of text blocks."""
     if isinstance(content, list):
         return " ".join(block.get("text") or "" for block in content if isinstance(block, dict))
     return content if isinstance(content, str) else ""
 
 
-def blocks(path, marks):
+def blocks(path: str, marks: Sequence[str]) -> Iterator[Tuple[Entry, List[Block]]]:
     """Each (entry, its content blocks) of the log at `path` whose line holds one of `marks` (a cheap look before the
     parse); none when it cannot be read."""
     try:
@@ -54,24 +65,25 @@ def blocks(path, marks):
         return
 
 
-def entry_blocks(entry):
+def entry_blocks(entry: Entry) -> List[Block]:
     """A log entry's content blocks; a message given as one string is one text block."""
-    message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
-    content = message.get("content")
+    content = fields(entry.get("message")).get("content")
     if isinstance(content, str):
         return [{"type": "text", "text": content}]
     return [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
 
 
-def tail(path, size, marks=()):
+def tail(path: Optional[str], size: int, marks: Sequence[bytes] = ()) -> List[Entry]:
     """The entries in the last `size` bytes of the log at `path`, only the lines holding one of `marks` (bytes) when
     given (a cheap look before the parse), the side chains left out; none when it cannot be read."""
+    if not path:
+        return []
     try:
         with open(path, "rb") as log:
             end = log.seek(0, os.SEEK_END)
             log.seek(max(0, end - size))
             lines = log.read().split(b"\n")                # a line cut at the start never parses
-    except (OSError, TypeError):
+    except OSError:
         return []
     found = []
     for line in lines:
@@ -86,11 +98,11 @@ def tail(path, size, marks=()):
     return found
 
 
-def typed(entry):
+def typed(entry: Entry) -> str:
     """The text of a message the session was given, from one log entry (its first prompt, one typed into it, one
     queued while it was busy), or "": the results of its own calls and Claude Code's own entries are none."""
     if entry.get("type") == "attachment":
-        attached = entry.get("attachment") if isinstance(entry.get("attachment"), dict) else {}
+        attached = fields(entry.get("attachment"))
         return str(attached.get("prompt") or "").strip() if attached.get("type") == QUEUED else ""
     if entry.get("type") != "user" or entry.get("isMeta"):
         return ""
@@ -98,13 +110,14 @@ def typed(entry):
                      if block.get("type") == "text").strip()
 
 
-def refused_steps(path):
+def refused_steps(path: str) -> List[str]:
     """What Claude Code refused in one session's log, in order, each once: the Bash command, else "<tool> <what it
     named>" (its file, its URL or its search: NAMED_BY)."""
-    asked, found = {}, []
+    asked: Dict[Any, Optional[str]] = {}
+    found: List[str] = []
     for _, content in blocks(path, ('"tool_use"', '"tool_result"')):
         for block in content:
-            given = block.get("input") if isinstance(block.get("input"), dict) else {}
+            given = fields(block.get("input"))
             if block.get("type") == "tool_use":
                 asked[block.get("id")] = given.get("command") if block.get("name") == "Bash" else \
                     f"{block.get('name')} {next((given[key] for key in NAMED_BY if given.get(key)), '')}".strip()
@@ -115,9 +128,9 @@ def refused_steps(path):
     return found
 
 
-def units(usage, model):
+def units(usage: Dict[str, Any], model: Optional[str]) -> float:
     """One reply's units: its tokens weighed by what they cost, then by its model."""
-    cache = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+    cache = fields(usage.get("cache_creation"))
     written_1h = cache.get("ephemeral_1h_input_tokens") or 0
     written_5m = (usage.get("cache_creation_input_tokens") or 0) - written_1h
     raw = ((usage.get("input_tokens") or 0) + 1.25 * written_5m + 2 * written_1h
@@ -125,12 +138,15 @@ def units(usage, model):
     return raw * next((factor for name, factor in MODEL.items() if name in str(model or "")), 1.0)
 
 
-def per_change(kept, path, read, none=None):
+def per_change(kept: Dict[str, Any], path: Optional[str], read: Callable[[str], Read],
+               none: Optional[Read] = None) -> Optional[Read]:
     """read(path), kept in `kept` ({path: ((size, mtime), what it read)}) and done again only when the log changed;
     `none` when there is no log."""
+    if not path:
+        return none
     try:
         seen = os.stat(path)
-    except (OSError, TypeError):
+    except OSError:
         return none
     mark = (seen.st_size, seen.st_mtime)
     if kept.get(path, (None,))[0] != mark:
@@ -138,18 +154,18 @@ def per_change(kept, path, read, none=None):
     return kept[path][1]
 
 
-def tally(path):
+def tally(path: Optional[str]) -> Optional[Dict[str, Any]]:
     """{"actions": the tool calls it made, "units": its usage} of one session's log; None when there is none. Read
     again only when the log changed."""
     return per_change(TALLIED, path, counted)
 
 
-def counted(path):
+def counted(path: str) -> Dict[str, Any]:
     """tally() of the log at `path`, read now."""
     actions, total, replies = 0, 0.0, set()
     for entry, content in blocks(path, ('"tool_use"', '"usage"')):
         actions += sum(1 for block in content if block.get("type") == "tool_use")
-        message = entry["message"] if isinstance(entry.get("message"), dict) else {}
+        message = fields(entry.get("message"))
         usage, reply = message.get("usage"), (message.get("id"), entry.get("requestId"))
         if isinstance(usage, dict) and reply not in replies:
             replies.add(reply)
@@ -157,13 +173,13 @@ def counted(path):
     return {"actions": actions, "units": round(total)}
 
 
-def question(path):
+def question(path: Optional[str]) -> str:
     """The question the last words of the log at `path` ask, in one line, or "" (they ask nothing, or no log). Read
     again only when the log changed."""
-    return per_change(ASKED, path, lambda log: asked(last_words(tail(log, LAST_TURN))), "")
+    return per_change(ASKED, path, lambda log: asked(last_words(tail(log, LAST_TURN)))) or ""
 
 
-def last_words(entries):
+def last_words(entries: Iterable[Entry]) -> str:
     """The text the session wrote last, or "" when a message it was given, or a call of its own, came after it."""
     last = ""
     for entry in entries:
@@ -178,7 +194,7 @@ def last_words(entries):
     return last
 
 
-def asked(text):
+def asked(text: str) -> str:
     """The question that ends `text`, or "": the last sentence of its last line, when that ends with a question mark
     (a "(yes/no)" after it, or on a line of its own, left out)."""
     lines = [ASIDE.sub("", line.strip(AROUND)).strip(AROUND) for line in text.splitlines()]

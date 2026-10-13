@@ -25,7 +25,7 @@ from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
 import sessionenv  # noqa: E402
-import sessionfile  # noqa: E402
+from core import sessionfile  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -111,7 +111,7 @@ def answering(config, repo_name, number, listed):
 
 def asks(session):
     """The question the review's session ended its turn with in its window, which nobody reads, or "" (its log:
-    bin/sessionfile.py)."""
+    bin/core/sessionfile.py)."""
     return sessionfile.question(health.transcript(session)) if session else ""
 
 

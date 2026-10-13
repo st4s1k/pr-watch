@@ -22,7 +22,7 @@ from datetime import timedelta, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 import limitsaid  # noqa: E402
 import passstop  # noqa: E402
 import pausepass  # noqa: E402

@@ -18,9 +18,11 @@ def pyright():
     return os.environ.get("PYRIGHT") or shutil.which("pyright")
 
 
-def check(feature):
-    """(exit code, what pyright said) for the code of bin/<feature>/: its modules, not its tests."""
-    paths = sorted(glob.glob(os.path.join(REPO, "bin", feature, "*.py")))
+def check(feature, names=None):
+    """(exit code, what pyright said) for the code of bin/<feature>/: its modules, not its tests; only the modules
+    `names` when given (core's typed ones)."""
+    paths = sorted(os.path.join(REPO, "bin", feature, f"{name}.py") for name in names) if names else \
+        sorted(glob.glob(os.path.join(REPO, "bin", feature, "*.py")))
     done = subprocess.run([pyright(), "--project", CONFIG, *paths], cwd=REPO, capture_output=True, text=True,
                           timeout=120)
     return done.returncode, done.stdout + done.stderr

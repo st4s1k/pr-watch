@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from health import api as health  # noqa: E402
-import sessionfile  # noqa: E402
+from core import sessionfile  # noqa: E402
 
 EDITS = ("Edit", "Write", "MultiEdit")                 # Claude Code's tools that change a file
 LOGS = ("*.jsonl", os.path.join("*", "subagents", "*.jsonl"))   # a session's, and its subagents' (under the session)

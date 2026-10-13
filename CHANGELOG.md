@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Six more adapters move into core
+- **Changed** Nothing changes for you, only where the code lives. Six modules move from `bin/` into `bin/core/`:
+  `ghreads.py`, `sidebyside.py`, `checkstate.py`, `reviewdecision.py`, `sessionfile.py` and `caller.py`.
+- **Changed** Core now imports only core. `ghreads.py` gets the state folder from the app, and `caller.py` gets
+  Claude Code's session list.
+- **Changed** `bin/filelock.py` is gone. Its callers import `locked` from `core.files`.
+- **Added** A test checks that the six have types and that pyright finds no fault in them. A check's state in one
+  word has its own test now.
+
 ## v1.170.7 · 2026-10-13
 
 ### PR Watch's guard refuses launchctl load and bootstrap

@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
-import reviewdecision  # noqa: E402
+from core import reviewdecision  # noqa: E402
 import reviewmarks  # noqa: E402
 
 ALREADY = "already approved at this head"
@@ -31,7 +31,7 @@ class NotPutBack(Exception):
 
 def problem(repo, number, pr, head):
     """Why no approval may go up now, or None: its head moved since the pass read it, or ours is already there and
-    counts (end-pass run again; not when the pass's own lock was dismissed after it: bin/reviewdecision.py)."""
+    counts (end-pass run again; not when the pass's own lock was dismissed after it: bin/core/reviewdecision.py)."""
     if pr["headRefOid"] != head:
         return f"its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}: review the push first"
     mine = reviewdecision.decisive_of(cardread.reviews_of(repo, number), repo["me"])

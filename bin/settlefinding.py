@@ -27,7 +27,7 @@ import prwatch  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
-from filelock import locked  # noqa: E402
+from core.files import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 

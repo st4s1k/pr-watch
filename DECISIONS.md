@@ -589,7 +589,7 @@ shipped is in `CHANGELOG.md`.
   Open terminal shows it"); "noted, ready to push" asks nothing, so nobody waits. The review runs the reply and its
   marks itself, in the turn the message came, and never asks in its window (nobody reads it); a finding still waiting
   while the review's session is idle with a question as its last words shows that question at once: "the review
-  asks: <its question> · Open terminal to answer it" (bin/sessionfile.py reads it from its Claude Code log), never
+  asks: <its question> · Open terminal to answer it" (core/sessionfile.py reads it from its Claude Code log), never
   "did not answer". Gone: channel files, join, watch, leave, close, acks, the registry, `channel_hours`,
   `auto_review.open_channel`, the channel box and its sides line, Open channel; the first update without them closes
   each channel an older version opened, with a last message in it saying why (bin/channelsgone.py). A PR's threads go
@@ -673,7 +673,7 @@ shipped is in `CHANGELOG.md`.
   (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. A session claims it with
   `pr-watch-ctl.sh claim <repo> <pr>` (`unclaim` lets it go): the session is the one that runs the command, found by its
   process (the nearest ancestor with `~/.claude/sessions/<pid>.json`, then the newest file of that session id:
-  bin/caller.py), never by folder, branch or name. A claim, or your pick on the card (the session's name's menu, Give #N
+  core/caller.py), never by folder, branch or name. A claim, or your pick on the card (the session's name's menu, Give #N
   to it), ties the ticket to it for all its PRs in that repo (bin/ticketsession.py); a PR of the story in another repo
   keeps its own session. Until then PR Watch picks the first of your sessions that works on the ticket (on the PR's
   branch, on a branch of the ticket, or with its key in its name), one in a clone of the PR's repo before the others,
@@ -1605,7 +1605,7 @@ shipped is in `CHANGELOG.md`.
   dashboard", "time limit", "died: exit 1", "replaced by a newer review"); a start in a window that
   still has one ends the older ("replaced"), and each check ends one no record holds. The Sessions sheet, beside
   Activity (dashboard/sessionsheet.py, `ui/sessions/`), shows them live first, with the state now, the actions and
-  the units of usage from the session's own file (bin/sessionfile.py, the maintainer's usage meter's weights), and
+  the units of usage from the session's own file (core/sessionfile.py, the maintainer's usage meter's weights), and
   the card's own buttons; its link and the panel's Sessions row count the live ones, red with the rogue ones. Rogue
   (bin/rogue.py): a window on PR Watch's tmux server or a Claude process of this install (its hook in its own jobs
   folder) that no record holds, a record whose window is gone, a window past its time limit and its time open for

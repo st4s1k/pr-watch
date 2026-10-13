@@ -125,6 +125,7 @@ Nothing waits.
 
 ## Done
 
+- **Pause here on hover over a queue's number: the amber ‖ and the line it would make; a click places it, a second takes it away.** *(S · bug)* 9caed7de: built by hand by the dev session on 2026-10-14; queuehit.tsx, its hover and clicks tested through the kit's pointer events. Board 1.29.1.
 - **Pause here: a dim ‖ on every queue's row, the pause line it makes shown under the pointer, its runner pausing before that item.** *(M · feature)* 7edaba64: built by hand by the dev session on 2026-10-13 (the maintainer: "ok"); runner/ts/pauseat.ts and the board's QueueList, tests first. The hover preview is the surface's (plugin tests cannot see hover): check it in a real terminal. Board 1.29.0.
 - **Every change on main is on the Released card with a notification: a board by its version, the rest Tools.** *(M · feature)* b609e53b: built by hand by the dev session on 2026-10-13 (the maintainer: "ok"); reader/boardreleases.ts, its test first. Board 1.28.0.
 - **A runner session opens live in a Ghostty window: Session on its In flight card, or a click on its name in Sessions, lit under the pointer.** *(M · feature)*

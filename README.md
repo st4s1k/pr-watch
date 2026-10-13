@@ -95,7 +95,7 @@ Layout:
   stopped, off or paused by you takes none; Resume gives it its turns again):
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
   left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
-  flaky tests, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
+  the flaky tests of the last 7 days, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
@@ -388,7 +388,8 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
 - Flaky tests (2026-10-04, DECISIONS "A flaky test is a bug"): a test that fails in the full run and passes alone
   (in the rerun, or 3 of 3 alone after a fix session) goes into `state/flaky.log` and becomes an S · bug queue item at once
   (`runner/ts/suite.ts` and `runner/ts/bugitems.ts`, through `runner/queue-add.py`: "<test> passes every time."); a test
-  flaky before gets "rewrite it or delete it". The rerun after a failed full run takes only the failed tests by name (their class when a setUpClass
+  flaky before gets "rewrite it or delete it". The board's Waiting card counts only the last 7 days of flaky.log, each
+  test once (2026-10-13; `devboard/hooks/reader/flaky.ts`); the file keeps every line. The rerun after a failed full run takes only the failed tests by name (their class when a setUpClass
   broke or a part hung); full runs and quick checks at TEST_JOBS=4.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test

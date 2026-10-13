@@ -97,7 +97,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    its own folded return, ToolsFold.tsx builds its own title line and mark, about 12 cards pass `fold=` to Eyebrow by
    hand, and Errors, Notifications and List.tsx hide their own buttons when folded. Expected: ui/Card.tsx takes
    `title`, `status` (text segments, each with its own tone or color) and `buttons`, next to its body. It draws the
-   ▾/▸ mark, the title in faint capitals and the buttons. Open: the title line without the status, then the body.
+   ▾/▸ mark, the title in faint capitals and the buttons. Open: the title line without the status, then the body; a fact today's title words alone say ("not running", "waits for the next release", "1 new since you last looked") shows in the body instead.
    Folded: the status beside the title on that one line, cut with … to fit before the buttons; no line under it.
    The status is colored where the color says something, in the tones the open card uses for the same fact: Usage's
    percent and pace in its chart's colors, a running step's mark green, "in progress" or a stuck thing amber, an

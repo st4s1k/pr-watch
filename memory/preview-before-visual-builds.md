@@ -1,0 +1,24 @@
+---
+name: preview-before-visual-builds
+description: "For any look/colour/layout choice, render quick mockup screenshots and open them before a full build"
+metadata:
+  node_type: memory
+  type: feedback
+  originSessionId: 21bee1ae-0c72-4649-8d6e-f8f12cadcf70
+  modified: 2026-10-08T12:00:40.887Z
+---
+
+Before building a visual change (theme palette, picture layout, UI look), render one or more quick mockups (CSS overrides on a scratch copy, shot with headless Chrome) and `open` them on the user's screen; build only after they pick.
+
+**Why:** the user said "gotta see at least one result before deciding" and "I'd like a preview"; two full theme builds (Vintage, bronze) were thrown away because the palette was only described in words.
+
+**How to apply:** mockups take ~15 s each and cost far less than a build + review; offer 2-4 variants side by side, name them (A/B/M1...), recommend one. See [[autonomous-queue-work]].
+
+**Format the user liked (2026-10-01):** one picture with every state side by side, numbered, each with a one-line
+caption (mockups/panel/panel.png: empty, each tile picked, errors, the question, shut down), rendered at real size
+(PNG at 144 dpi so Preview shows it 1:1), one file, older variants deleted. They also want that kind of sheet in the
+docs for finished parts.
+
+**mock.py loads the dashboard's real CSS:** prefix a mockup's own classes (sp-, mk-…); a plain `.row` took the
+dashboard's raised-box style and the maintainer asked "did it render correctly?" (2026-10-08). Draw on the real
+card's look (their phone screenshots), not a made-up card; check the PNG's bottom is not cut (--height).

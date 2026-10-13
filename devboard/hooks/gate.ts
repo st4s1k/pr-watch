@@ -1,9 +1,10 @@
 // The usage gate: what it does this week, and the board's writes of it. Pure, no $: input.ts writes, register.tsx reads.
 // gate.json holds { points } (on) or { points, on: false } (off); usage.py reads it before every build. A build waits
 // while the week used is over the pace line (the calendar, or from a refill) plus `points`, never in the week's last
-// 12 h (the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of claude for the whole week").
+// 12 h (the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of claude for the whole week");
+// with the builds running and its own cost counted (gateroom.ts: room for it).
 import type { Timer } from 'claude-code'
-import type { BoardData, Usage } from './model.ts'
+import type { BoardData, GatePause, Usage } from './model.ts'
 import { iso } from './reader/clock.ts'
 
 export type GateValue = { points: number; on: boolean }
@@ -69,6 +70,11 @@ export function gateParts(u: Week & Pick<Usage, 'gate_back' | 'gate_opens'>): st
   if (g.waits) return [ahead + ' % ahead', ...(u.gate_back ? ['on pace again about ' + u.gate_back] : []), ...opens]
   return [ahead > 0 ? ahead + ' % ahead (' + u.gate_points + ' % allowed)' : 'on pace', ...opens]
 }
+
+// A runner's wait at the gate in words (the maintainer, 2026-10-13: room for the next build): "waits for room · about
+// 02:10", the time usage.py said its room comes (today's without its day); `roomAbout` the time's part alone
+export const roomAbout = (p: GatePause) => (p.until ? ' · about ' + p.until : '')
+export const roomWait = (p: GatePause) => 'waits for room' + roomAbout(p)
 
 // The gate as its box set it, and its writes: GATE_MS after the last of a run of presses, one at a time, the latest
 // last. `seq` counts the presses, `written` the last one on disk

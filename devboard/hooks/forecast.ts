@@ -9,10 +9,12 @@
 // the week (the maintainer, 2026-10-12: "really 10 items for the whole week?"). The gate looks before a build starts,
 // so a build started under it runs to its end. Each item starts when the items before it in its own runner are built
 // (their usual build time, reader/buildtime.ts), and the line climbs meanwhile: an item is under it only when the use
-// before it (what the items that start before it cost, in any runner) is still above the line at its start (the
-// maintainer, 2026-10-13: "ok" to each item's expected start, the line only where use is still above it then, its time
-// when that item really starts). A second line where the week really runs out, as with the gate off. Pure, no $.
+// before it (what the items that start before it cost, in any runner) and its own build's cost no longer fit under the
+// line at its start, as the runners' gate (gateroom.ts; the maintainer, 2026-10-13: "ok" to each item's expected
+// start, its time when that item really starts, then "yes" to room for the next build). A second line where the week
+// really runs out, as with the gate off. Pure, no $.
 import { calendarOf, gateOf, goOn, pauseAt } from './gate.ts'
+import { fits, stillSpends } from './gateroom.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
 import { dayHm } from './reader/clock.ts'
@@ -26,17 +28,21 @@ export type Cuts = Record<QueueKey, Cut[]>
 // week's end); words: the line's over an item that starts then with <before> M units used before it
 type Limit = { room: (start: number) => number; words: (before: number, start?: number) => string; faint: Cut['faint']; gate?: boolean }
 // An item's turn: its runner and place, the M units used before it and after it in turn, when it starts (minutes from
-// now), and what the items that start before it cost, in any runner (`begun`, the use the gate sees then)
-type Turn = { lane: QueueKey; at: number; before: number; after: number; start: number; building: boolean; begun: number }
+// now), what its next build costs, and what the items that start before it cost, in any runner (`begun`, the use the
+// gate sees then)
+type Turn = { lane: QueueKey; at: number; before: number; after: number; start: number; cost: number; building: boolean; begun: number }
+// One build in the order the gate sees them: when it starts (minutes from now), what it spends, whether it is in
+// flight, and the turn it opens (an item's first build; the parts after it open none)
+type Spend = { start: number; units: number; building: boolean; turn?: Turn }
 
 const TURNS: QueueKey[] = ['queue', 'bugs', 'tools']   // the runners, in the order their turns are counted
 const NONE = (): Cuts => ({ queue: [], bugs: [], tools: [] })
 
-// What an item still costs, M units: a waiting one its cost for each part left; the one being built its cost less
-// what it spent (at least a quarter of its cost), and the parts after it
+// What an item still costs, M units: a waiting one its cost for each part left; the one being built what it still
+// spends (gateroom.ts), and the parts after it
 export function need(i: QueueItem) {
   const cost = i.cost || 0
-  return (i.building ? Math.max(cost - (i.spent || 0), cost / 4) : cost) + (partsLeft(i) - 1) * cost
+  return (i.building ? stillSpends(i) : cost) + (partsLeft(i) - 1) * cost
 }
 
 // How long an item still takes to build, minutes: a waiting one its usual time for each part left; the one being built
@@ -48,6 +54,16 @@ export function takes(i: QueueItem) {
 
 // How many builds an item still needs: one, or one for each part left
 const partsLeft = (i: QueueItem) => (i.parts ? Math.max(1, i.parts.total - i.parts.shipped) : 1)
+
+// Each build an item still needs, from <start>: the first (the one being built: what it still spends), then each part
+// after it once the one before is built
+function spends(i: QueueItem, start: number, turn: Turn): Spend[] {
+  const cost = i.cost || 0
+  const minutes = i.minutes || 0
+  const first = i.building ? Math.max(0, minutes - (i.ran || 0)) : minutes
+  return [{ start, units: i.building ? stillSpends(i) : cost, building: i.building, turn },
+    ...Array.from({ length: partsLeft(i) - 1 }, (_, k) => ({ start: start + first + k * minutes, units: cost, building: false }))]
+}
 
 // "Mon 12 08:00" as "Mon 08:00"
 const day = (resets: string) => resets.replace(/^(\w+) \d+ /, '$1 ')
@@ -90,12 +106,14 @@ function paused(u: Usage, used: number, start: number) {
   return 'builds pause here' + (at ? ' · go on ≈ ' + dayHm(at) : u.gate_opens ? ' · no pause from ' + u.gate_opens : '')
 }
 
-// Each queue's lines: the window's over the first item it does not reach, the pause's over the first that would start
-// above it (the line where it is at that item's start), the week's over the first the week does not reach; a line
-// left out when a later one of these comes first or on the same item. None when everything fits, or with no cost known
+// Each queue's lines: the window's over the first item it does not reach, the pause's over the first whose build
+// does not fit under it (the line where it is at that item's start), the week's over the first the week does not
+// reach; a line left out when a later one of these comes first or on the same item. None when everything fits, or
+// with no cost known
 export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | undefined): Cuts {
   const found = NONE()
   const turns: Turn[] = []
+  const builds: Spend[] = []
   const most = Math.max(...TURNS.map((l) => lists[l].length))
   const clock: Record<QueueKey, number> = { queue: 0, bugs: 0, tools: 0 }   // when each runner's next item starts
   let sum = 0
@@ -103,18 +121,20 @@ export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | und
     for (const lane of TURNS) {
       const i = lists[lane][at]
       if (!i) continue
-      turns.push({ lane, at, before: sum, after: (sum += need(i)), start: clock[lane], building: i.building, begun: 0 })
+      const turn = { lane, at, before: sum, after: (sum += need(i)), start: clock[lane], cost: i.cost || 0, building: i.building, begun: 0 }
+      turns.push(turn)
+      builds.push(...spends(i, clock[lane], turn))
       clock[lane] += takes(i)
     }
   }
   if (!sum) return found
-  begunBefore(turns)
+  begunBefore(builds)
   for (const limit of limits(u)) {
-    const stops = (t: Turn) => (limit.gate ? !t.building && t.begun > limit.room(t.start) : t.after > limit.room(t.start))
+    const stops = (t: Turn) => (limit.gate ? !t.building && !fits(t.begun, t.cost, limit.room(t.start)) : t.after > limit.room(t.start))
     for (const lane of TURNS) {
       const first = turns.find((t) => t.lane === lane && stops(t))
       if (!first) continue
-      const before = limit.gate ? first.begun : first.before
+      const before = limit.gate ? first.begun + first.cost : first.before
       found[lane].push({ at: first.at, words: limit.words(before, first.start), faint: limit.faint })
     }
   }
@@ -122,13 +142,14 @@ export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | und
   return found
 }
 
-// Each turn's `begun`: what the items that start before it cost, in any runner: by start, the builds in flight first,
-// then in turn (with no build time known, all start now)
-function begunBefore(turns: Turn[]) {
+// Each turn's `begun`: what the builds that start before it cost, in any runner, each part of an item at its own
+// start, as the gate counts them: by start, the builds in flight first, then in turn (with no build time known, all
+// start now)
+function begunBefore(builds: Spend[]) {
   let used = 0
-  for (const t of [...turns].sort((a, b) => a.start - b.start || Number(b.building) - Number(a.building))) {
-    t.begun = used
-    used += t.after - t.before
+  for (const b of [...builds].sort((x, y) => x.start - y.start || Number(y.building) - Number(x.building))) {
+    if (b.turn) b.turn.begun = used
+    used += b.units
   }
 }
 

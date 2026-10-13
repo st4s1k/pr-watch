@@ -44,7 +44,7 @@ test('each wait in its own words', () => {
     ['Not running.'],
     ['Paused by you.', 'No build starts until Resume.'],
     ['Paused: no network.', 'It goes on by itself when the health check is green.'],
-    ['Paused by the usage gate until about Tue 14:00.', 'Looks again 11:02.'],
+    ['Waits for room · about Tue 14:00.', 'Looks again 11:02.'],
     [],
   ])
 })

@@ -214,11 +214,15 @@ test('the plain gate words say where builds pause, the gate\'s times, the last 1
   expect(usage({ calendar: null })).toEqual(['  20 % of the week'])            // no calendar: no pace and no gate
 })
 
-test("the gate's pause says until when: on pace again, or the week's last 12 h when they come first", () => {
+test("the gate's pause says until when: room for the build, or the week's last 12 h when they come first", () => {
   const log = (note: string) => [note, '2026-10-07 12:00 paused by the usage gate; looking again in 30 min']
-  expect(paused(log('Build paused: 55 % ... (5 % ahead). On pace again about Thu 14:20, no pause from Sun 20:00. Small'))).toEqual(
-    { until: 'Thu 14:20', next_look: '12:30' })
-  expect(paused(log('Build paused: 95 % ... (45 % ahead). No pause from Sun 20:00. Small'))?.until).toBe('Sun 20:00')
+  expect(paused(log('Build waits for room: 37 % ... about 0.2 %. Room about 02:10, no pause from Sun 20:00. Small'))).toEqual(
+    { until: '02:10', next_look: '12:30' })                                  // today's time without its day
+  expect(paused(log('Build waits for room: 55 % ... (5 % ahead). Room about Thu 14:20, no pause from Sun 20:00.'))?.until)
+    .toBe('Thu 14:20')
+  expect(paused(log('Build waits for room: 95 % ... (45 % ahead). No pause from Sun 20:00. Small'))?.until).toBe('Sun 20:00')
+  expect(paused(log('Build paused: 55 % ... (5 % ahead). On pace again about Thu 14:20, no pause from Sun 20:00. Small'))?.until)
+    .toBe('Thu 14:20')                                                      // as usage.py said it before
 })
 
 test("the Bugs row says the bug runner's state, and what waits when it builds nothing", () => {

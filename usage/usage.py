@@ -2,9 +2,11 @@
 """Claude usage on this Mac, from the session logs (~/.claude/projects/**/*.jsonl): every reply records its tokens.
 
     usage.py                  last 5 h, today, last 7 days, per day, and the biggest users this week
-    usage.py --gate [POINTS]  exit 2 (a build waits) when gate.json's "on" is not false and the week used is over the
-                              pace line plus its points (0 by default), never in the last 12 h before the weekly
-                              reset; POINTS only without gate.json
+    usage.py --gate [POINTS] [--cost C] [--running R]
+                              exit 2 (a build waits) when gate.json's "on" is not false and the week used, plus R
+                              (what the builds running in the other runners still spend) and C (this build's
+                              expected cost), both in % of the week, is over the pace line plus its points (0 by
+                              default), never in the last 12 h before the weekly reset; POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
     usage.py --series         the week hour by hour, for the dev board's chart in Ghostty (JSON, series() below)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
@@ -194,21 +196,50 @@ def gate_points():
         return 0.0, rule
 
 
-def gate(used, week_reset, now, points):
+def gate(used, week_reset, now, points, need=0.0):
     """What the gate does now. The pace line runs from the week's start (or a refill) to its reset, 0 to 100 %; a
-    build waits while the week used is over the line plus `points`, never in the last 12 h before the reset.
+    build waits while the week used plus `need` (what the builds running still spend and its own cost, in %) is over
+    the line plus `points`, never in the last 12 h before the reset: room for the next build (the maintainer,
+    2026-10-13: "yes"), as the dev board's devboard/hooks/gateroom.ts says it.
     {"calendar": the line now in %, "start": a refill's moment or None, "waits", "free": the last 12 h,
-    "back": when the line reaches used - points if nothing more is used, None when not before "opens",
+    "back": when the line reaches used + need - points if nothing more is used, None when not before "opens",
     "opens": where the last 12 h start}"""
     start = line_start(week_reset, now)
     span = week_reset - start
     calendar = (now - start) / span * 100
     opens = week_reset - timedelta(hours=FREE_HOURS)
     free = now >= opens
-    over = used > calendar + points
-    back = start + span * (used - points) / 100 if over else None
+    over = used + need > calendar + points
+    back = start + span * (used + need - points) / 100 if over else None
     return {"calendar": calendar, "start": start if span < timedelta(days=7) else None, "waits": over and not free,
             "free": free, "back": back if back and back < opens else None, "opens": opens}
+
+
+def gate_args(argv):
+    """--gate's own words: POINTS (None when not given), --cost C and --running R in % of the week (0 when not given
+    or not a number: the gate then looks at the week alone, never at a figure it cannot read)."""
+    figures, rest, i = {"--cost": 0.0, "--running": 0.0}, [], 0
+    while i < len(argv):
+        if argv[i] in figures and i + 1 < len(argv):
+            try:
+                figures[argv[i]] = max(0.0, float(argv[i + 1]))
+            except ValueError:
+                pass
+            i += 2
+        else:
+            rest.append(argv[i])
+            i += 1
+    try:
+        points = float(rest[0]) if rest else None
+    except ValueError:
+        points = None
+    return points, figures["--cost"], figures["--running"]
+
+
+def when(at, now):
+    """A time the gate says: "02:10" today, else "Tue 02:10"."""
+    local = at.astimezone()
+    return f"{local:%H:%M}" if local.date() == now.astimezone().date() else f"{local:%a %H:%M}"
 
 
 def ahead(used, calendar):
@@ -217,13 +248,17 @@ def ahead(used, calendar):
     return math.ceil(used - calendar) if used > calendar else round(used - calendar)
 
 
+def side(used, calendar):
+    """The week against the line in words: "on pace", "2 % ahead" or "3 % behind"."""
+    gap = ahead(used, calendar)
+    return "on pace" if not gap else f"{abs(gap)} % {'ahead' if gap > 0 else 'behind'}"
+
+
 def pace(used, week_reset, now, points):
     """The week's use against the pace line, then the gate's times: "calendar 74 %, 2 % ahead, on pace again about
     Thu 14:20, no pause from Sun 20:00"; after a refill "... ahead since the refill of Wed 10:00, ..."."""
     g = gate(used, week_reset, now, points)
-    gap = ahead(used, g["calendar"])
-    side = "on pace" if not gap else f"{abs(gap)} % {'ahead' if gap > 0 else 'behind'}"
-    words = f"calendar {g['calendar']:.0f} %, {side}"
+    words = f"calendar {g['calendar']:.0f} %, {side(used, g['calendar'])}"
     if g["start"]:
         words += f" since the refill of {g['start'].astimezone():%a %H:%M}"
     if g["back"]:
@@ -330,8 +365,9 @@ def main(argv):
         return
     if argv[:1] == ["--gate"]:                          # before a build: exit 2 and it waits
         points, rule = gate_points()                     # the board's Gate box sets them (the maintainer, 2026-10-07:
-        if not rule and len(argv) > 1:                   # "a pacing mechanism, so that we could stretch the use of
-            points = float(argv[1])                      # claude for the whole week")
+        given, cost, running = gate_args(argv[1:])       # "a pacing mechanism, so that we could stretch the use of
+        if not rule and given is not None:               # claude for the whole week")
+            points = given
         if rule.get("on") is False:                      # the devboard's Gate switch off: builds never pause
             return                                       # (the maintainer, 2026-10-06: "how about adding a toggle for the gate?")
         override = paths.state("gate-override")
@@ -341,12 +377,14 @@ def main(argv):
         if not week:
             return                                       # no calibration: no gate (say so elsewhere)
         used, week_reset = week
-        g = gate(used, week_reset, now, points)
+        g = gate(used, week_reset, now, points, cost + running)
         if g["waits"]:
             slack = f", {points:.0f} % allowed" if points else ""
-            back = f"On pace again about {g['back'].astimezone():%a %H:%M}, n" if g["back"] else "N"
-            sys.stderr.write(f"Build paused: {used:.0f} % of the week is used, the calendar is at {g['calendar']:.0f} % "
-                             f"({ahead(used, g['calendar'])} % ahead{slack}). {back}o pause from "
+            needs = (f" The builds running still need about {running:.1f} % and this one about {cost:.1f} %."
+                     if cost or running else "")
+            back = f"Room about {when(g['back'], now)}, n" if g["back"] else "N"
+            sys.stderr.write(f"Build waits for room: {used:.0f} % of the week is used, the calendar is at "
+                             f"{g['calendar']:.0f} % ({side(used, g['calendar'])}{slack}).{needs} {back}o pause from "
                              f"{g['opens'].astimezone():%a %H:%M}. Small fixes can go on; the maintainer lifts it for "
                              f"today with: date +%Y-%m-%d > {override}\n")
             sys.exit(2)

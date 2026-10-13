@@ -1,7 +1,8 @@
-"""The usage gate keeps the week on pace (usage/usage.py --gate): a build starts only while the week used is at or under
-the pace line plus gate.json's points (0 by default), never waits in the last 12 h before the weekly reset, waits at a
-high % mid-week too, and after a refill (the week's % drops, the same reset) the line starts again from it; --series
-gives the week hour by hour for the dev board's chart in Ghostty. A copy of
+"""The usage gate keeps the week on pace (usage/usage.py --gate): a build starts only while the week used, plus what the
+builds running still spend and its own cost (--running, --cost), is at or under the pace line plus gate.json's points
+(0 by default): room for it; never waits in the last 12 h before the weekly reset, waits at a high % mid-week too,
+and after a refill (the week's % drops, the same reset) the line starts again from it; --series gives the week hour
+by hour for the dev board's chart in Ghostty. A copy of
 usage.py in a temp folder, its reading written beside it (no keychain, no network: a made-up `security` on PATH), a
 temp HOME: never the live state/.
 
@@ -36,6 +37,11 @@ def hm(at):
     return f"{at.astimezone():%a %H:%M}"
 
 
+def room(at, now):
+    """The time the gate says its room comes: today's without its day."""
+    return f"{at.astimezone():%H:%M}" if at.astimezone().date() == now.astimezone().date() else hm(at)
+
+
 class Gate(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -62,8 +68,8 @@ class Gate(unittest.TestCase):
         return subprocess.run([sys.executable, os.path.join(self.d, "usage", "usage.py"), *args],
                               capture_output=True, text=True, env=self.env)
 
-    def gate(self):
-        r = self.run_usage("--gate")
+    def gate(self, *figures):
+        r = self.run_usage("--gate", *figures)
         return r.returncode, r.stderr
 
     def test_under_the_line_a_build_starts_over_it_it_waits(self):
@@ -76,7 +82,36 @@ class Gate(unittest.TestCase):
         self.assertEqual(rc, 2)
         back = reset - 7 * DAY + 7 * DAY * 0.55                           # where the line reaches 55 %
         self.assertIn("55 % of the week is used, the calendar is at 50 % (5 % ahead).", said)
-        self.assertIn(f"On pace again about {hm(back)}, no pause from {hm(reset - timedelta(hours=12))}.", said)
+        self.assertIn(f"Room about {room(back, self.now)}, no pause from {hm(reset - timedelta(hours=12))}.", said)
+
+    def test_three_runners_at_the_line_each_with_a_small_build_one_starts_the_others_wait_for_room(self):
+        reset = self.now + 3.5 * DAY                                      # the calendar at 50 %
+        start = reset - 7 * DAY
+        self.rule(points=0)
+        self.reading(49.7, reset)                                         # room for one 0.2 % build
+        self.assertEqual(self.gate("--cost", "0.2", "--running", "0"), (0, ""))   # the first: nothing runs yet
+        rc, said = self.gate("--cost", "0.2", "--running", "0.2")         # the second counts the first one's build
+        self.assertEqual(rc, 2)
+        self.assertIn("Build waits for room: 50 % of the week is used, the calendar is at 50 % (on pace).", said)
+        self.assertIn("The builds running still need about 0.2 % and this one about 0.2 %.", said)
+        self.assertIn(f"Room about {room(start + 7 * DAY * 0.501, self.now)}, no pause from", said)   # the line at 50.1 %
+        rc, said = self.gate("--cost", "0.2", "--running", "0.4")         # the third: both builds running
+        self.assertEqual(rc, 2)
+        self.assertIn(f"Room about {room(start + 7 * DAY * 0.503, self.now)}, no pause from", said)
+
+    def test_a_build_that_fits_under_the_line_starts(self):
+        reset = self.now + 3.5 * DAY
+        self.rule(points=1)                                               # the line at 51 %
+        self.reading(50, reset)
+        self.assertEqual(self.gate("--cost", "0.5", "--running", "0.4"), (0, ""))   # its top at 50.9 %
+        self.assertEqual(self.gate("--cost", "0.5", "--running", "0.6")[0], 2)      # at 51.1 %
+        self.assertEqual(self.gate()[0], 0)                               # no figures: the week alone, as before
+
+    def test_figures_it_cannot_read_count_as_none_and_points_still_come_first(self):
+        reset = self.now + 3.5 * DAY
+        self.reading(52.5, reset)                                         # no gate.json: the points given, 3
+        self.assertEqual(self.gate("3", "--cost", "x", "--running", "-4")[0], 0)   # read as 0 and 0: 52.5 under 53
+        self.assertEqual(self.gate("3", "--cost", "x", "--running", "1")[0], 2)    # 53.5 over 53
 
     def test_the_points_are_the_slack_above_the_line_and_none_by_default(self):
         reset = self.now + 3.5 * DAY
@@ -95,6 +130,7 @@ class Gate(unittest.TestCase):
         self.rule(points=0)
         self.reading(99, self.now + timedelta(hours=6))
         self.assertEqual(self.gate(), (0, ""))
+        self.assertEqual(self.gate("--cost", "5", "--running", "5"), (0, ""))   # however big the builds
         self.assertIn("no pause now (the week's last 12 h)", self.run_usage().stdout)
 
     def test_a_high_week_mid_week_still_waits(self):
@@ -114,7 +150,7 @@ class Gate(unittest.TestCase):
         self.reading(20, reset)                                           # under the week's 50 %, over the refill's line
         rc, said = self.gate()
         self.assertEqual(rc, 2)
-        self.assertIn(f"On pace again about {hm(refill + (reset - refill) * 0.2)}", said)
+        self.assertIn(f"Room about {room(refill + (reset - refill) * 0.2, self.now)}", said)
         self.assertIn(f"since the refill of {hm(refill)}", self.run_usage().stdout)
         write(os.path.join(self.state, "usage-refill.json"),              # a refill of last week: the week's line
               {"at": (refill - 7 * DAY).isoformat(), "week_reset": (reset - 7 * DAY).isoformat()})
@@ -177,7 +213,7 @@ class Gate(unittest.TestCase):
         self.reading(99, reset)                                           # on pace again 1.7 h before the reset
         rc, said = self.gate()
         self.assertEqual(rc, 2)
-        self.assertNotIn("On pace again", said)
+        self.assertNotIn("Room about", said)
         self.assertIn(f"(7 % ahead). No pause from {hm(reset - timedelta(hours=12))}.", said)
 
     def test_the_series_hour_by_hour_ends_at_the_week_as_the_board_shows_it(self):

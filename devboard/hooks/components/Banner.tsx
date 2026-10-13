@@ -3,6 +3,7 @@
 // runner, the bug runner, the tools runner) and the watchdog's states. Each runner's own use of the week follows its
 // state, then the other sessions' (the maintainer, 2026-10-10: "I want token consumption percentages on all 3
 // runners"); where one line cannot hold them all, they go on more lines, each runner whole
+import { roomAbout } from '../gate.ts'
 import type { BoardData, Shares, Tone } from '../model.ts'
 import { heldByYou, type PauseLane } from '../reader/watchlanes.ts'
 import { pad, segsWidth, type Seg, type TextSeg } from '../text.ts'
@@ -139,12 +140,12 @@ function Paused({ data: d, width }: BannerProps) {
   )
 }
 
-// Paused by the usage gate, or stopping after this item: what holds it, on one line with the states when they fit
+// Waiting for room at the usage gate, or stopping after this item: what holds it, on one line with the states when they fit
 function held(d: BoardData): TextSeg[] | null {
   const r = d.runner
   if (r.paused) {
-    return [chip('◐', 'warning'), { t: ' ' }, { t: 'The usage gate pauses builds', c: 'warning', b: true },
-      { t: (r.paused.until ? ' until about ' + r.paused.until : '') + ' · looks again ' + r.paused.next_look, c: 'inactive' }]
+    return [chip('◐', 'warning'), { t: ' ' }, { t: 'Builds wait for room', c: 'warning', b: true },
+      { t: roomAbout(r.paused) + ' · looks again ' + r.paused.next_look, c: 'inactive' }]
   }
   if (r.stopping) {
     return [chip('‖', 'warning'), { t: ' ' }, { t: 'The runner stops after this item.', c: 'warning', b: true },

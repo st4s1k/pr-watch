@@ -83,7 +83,7 @@ own [ Pause ] beside [ Watch ]: that runner only (`run-queue.sh pause <runner>`)
 card saying "‖ Paused by you since 21:04 · goes on where it stopped at Resume" (the maintainer, 2026-10-09: "I wish I
 could choose which runners to leave going overnight"). One block each:
 
-1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
+1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, waiting at the gate for room and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3, the lane with
    most), its last line (specs/watchdog.md). Each lane that used all 3 is a Stuck line: "tests job: 3 of 3 doctors
    used, next free at 17:09", amber while that lane runs, red (and a toast) only while it is stopped or stuck, as the
@@ -144,16 +144,18 @@ could choose which runners to leave going overnight"). One block each:
    there should be more faded in one runner"). Where the sum
    passes what is left of the 5-hour window, a dim line "── window resets 03:50 · ≈ 6 % left ──", the items under
    it dim; where it passes what is left of the week, "── the week runs out here · resets Mon 08:00 ──", the items
-   under it dim grey. With the gate on, a line where builds pause, over the first item that would start past the
-   pause (the gate looks before a build starts; one started under it runs to its end, and a build in flight goes on).
+   under it dim grey. With the gate on, a line where builds pause, over the first item whose build does not fit under
+   the pause (the gate looks before a build starts; one started under it runs to its end, and a build in flight goes on).
    The pause point climbs while the items before an item build: each item starts when the items before it in its own
    runner are built, each in its runner's usual build time (the In flight card's "of ~N min", the middle of its last
    10 builds; once for each part left; the item being built its time left), and is under the line only when the use
-   before it (what the items that start before it cost, in any runner, the builds in flight first) is still above the
-   pause point at that start; none that starts in the week's last 12 h (the maintainer,
-   2026-10-13: "ok" to each item's expected start, the line only where use is still above it then, its time when that
-   item really starts). It says when builds go on: "── builds pause here · go on ≈ Tue 09:00 ──", when the pause
-   point (the calendar plus the points, about 14 % a day) climbs over what the items above it cost, to the nearest 10
+   before it (what the builds that start before it cost, in any runner, the builds in flight first, each part of an
+   item at its own start) plus its own build's cost no longer fits under the pause point at that start, as the
+   runners' gate (`hooks/gateroom.ts`: room for the next build, the maintainer, 2026-10-13: "yes"); none that
+   starts in the week's last 12 h (the maintainer,
+   2026-10-13: "ok" to each item's expected start, its time when that item really starts). It says when builds go
+   on: "── builds pause here · go on ≈ Tue 09:00 ──", when the pause point (the calendar plus the points, about 14 %
+   a day) climbs over what the items above it and its own build cost, to the nearest 10
    minutes, never before that item's start; each queue its own time; the calendar exact from the pace line (where it starts and ends), as usage.py's gate looks, not the
    whole % it prints. "· no pause from Sun 20:00" instead when the week's last 12 h come first, or with no calibration (the
    maintainer, 2026-10-12: "really 10 items for the whole week?"). The week's line stays, only over the first item
@@ -249,8 +251,8 @@ the maintainer, on that line while the runner waited for the bug runner's releas
 "Stopped by you.", "Not running."); the ship lock ("Waits for the bug runner's release v1.154.3." over "Since 13:25.
 Then it pushes the queue change."); nothing more when its own Pause line says it; paused by you ("Paused by you."
 over "No build starts until Resume."); the health check red ("Paused: no network." over "It goes on by itself when
-the health check is green."); the usage gate ("Paused by the usage gate until about Tue 09:00." over "Looks again
-14:05."). Each line whole on a card 60 columns wide. "Nothing builds or ships now." only when it has nothing to do.
+the health check is green."); the usage gate ("Waits for room · about 09:00." over "Looks again 14:05.", the
+time's day only when it is not today). Each line whole on a card 60 columns wide. "Nothing builds or ships now." only when it has nothing to do.
 The bug runner's card says its lock wait the same way (its state then "running", never "waiting for a bug"). The
 lock wait is read from the runner's own last line in queue.log (`hooks/reader/lockwait.ts`): the runner says it once
 ("  waits for the bug runner's release v1.154.3, then pushes the queue change"), again only when another took the
@@ -303,7 +305,7 @@ for an hour (2026-10-08, specs/watchdog.md).
 
 And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
-<test>" or "builds paused by the gate until <time>".
+<test>" or "waits for room · about <time>".
 
 Its session's name (2026-10-07; the maintainer: "can the devboard upon start run /rename pr-watch-dev?"): a second
 after an interactive session starts in those two folders, the board runs /rename pr-watch-dev (`$.command.run`), so

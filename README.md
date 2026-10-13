@@ -36,7 +36,7 @@ Layout:
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
-  `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, …).
+  `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
   headless Chrome of mock and side-by-side, `neutral.py` and `neutral-words.txt`, the neutral names side-by-side
@@ -60,7 +60,7 @@ Layout:
   runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
   restarts, red only when it stopped; with nothing in flight, what its runner waits for: the ship lock ("Waits for the
   bug runner's release v1.154.3." "Since 13:25. Then it pushes the queue change."), stopped and why, paused by you or
-  by the health check, the usage gate (`hooks/runnerwait.ts`), "Nothing builds or ships now." only when it has
+  by the health check, the usage gate ("Waits for room · about 02:10.", `hooks/runnerwait.ts`), "Nothing builds or ships now." only when it has
   nothing to do; the bug runner's and the tools' In flight the same, one card for every lane
   (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
   of them, its stages as cards where wide, as lines where narrow); an item built in parts names
@@ -87,7 +87,8 @@ Layout:
   $.state, `hooks/listsio.ts`; each queue, the tools' too, dims the items the 5-hour window will not reach under a
   line "── window resets 03:50 · ≈ 6 % left ──" and fades those the week will not reach under "── the week runs out
   here · resets Mon 08:00 ──", with the gate on also "── builds pause here · go on ≈ Tue 09:00 ──" (over the first
-  item whose use before it (what starts before it, in any runner) is still above the pause point when it starts,
+  item whose build does not fit under the pause point when it starts, with what starts before it in any runner, as
+  the runners' gate: `hooks/gateroom.ts`,
   after its runner's items before it built in their usual time, `hooks/reader/buildtime.ts`; when the calendar
   lifts the pause point over it; "no pause from Sun 20:00" when that comes first, the pace line from `hooks/reader/weekstart.ts`, the time from `hooks/gate.ts`); each item expected to
   cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
@@ -191,11 +192,18 @@ Automate what repeats (the maintainer, 2026-10-02: "if your doing something mult
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
 script here (or a pr-watch command, when it runs inside a review pass).
 
-Rules: check `usage/usage.py` before each build; a build starts only while the week's use is at or under the pace
-line plus the gate's points (0 by default), and never waits in the last 12 h before the weekly reset (`usage/usage.py
---gate`, its points in `state/gate.json`; the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the
-use of claude for the whole week"; it replaced "no pause from 100 − points % of the week", which replaced 15 % ahead
-and a 4 %-a-day cap). The pace line runs from the week's start to its reset; after a refill (the week's % drops with
+Rules: check `usage/usage.py` before each build; a build starts only when there is room for it under the pace line
+plus the gate's points (0 by default): the week's use, what the builds running in the other runners still spend and
+its own expected cost together at or under it; it never waits in the last 12 h before the weekly reset (`usage/usage.py
+--gate --cost --running`, its points in `state/gate.json`; the figures from the dev board's own read,
+`runner/ts/gateask.mjs` and `devboard/hooks/gateroom.ts`, so the board's pause line and the runners never differ; the
+runners ask one at a time, and one the gate lets go leaves a claim on its item in `state/.gate-claims.json` that the
+others count until its build shows, at most an hour; a board read that fails is said in queue.log;
+the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of claude for the whole week", and
+2026-10-13: "yes" to room for the next build, counting the running ones: with the week alone, all three runners
+started the moment use dropped to the line and their builds pushed it back over; it replaced "no pause from 100 −
+points % of the week", which replaced 15 % ahead and a 4 %-a-day cap). A build that waits says so in queue.log
+("Build waits for room: ... Room about 02:10"), the board "waits for room · about 02:10". The pace line runs from the week's start to its reset; after a refill (the week's % drops with
 the same reset time) it starts again from the refill, kept in `state/usage-refill.json`; report
 each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions cost more per reply).
 

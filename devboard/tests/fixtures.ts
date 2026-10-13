@@ -151,7 +151,7 @@ export const FILLED: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, usage: null
 export const BY_YOU: BoardData = { ...SHIPPING, pause: { by: 'you', since: '17:42', waiting_for: [] } }
 export const NO_NET: BoardData = { ...SHIPPING, pause: { by: 'network', since: '17:40', waiting_for: ['GitHub', "Claude's servers"] } }
 
-// Paused by the usage gate: no build starts until the week is on pace again
+// Waiting at the usage gate: no build starts until there is room under the pause line for it
 export const GATED: BoardData = { ...RUNNING, runner: { ...RUNNING.runner, paused: { until: 'Tue 14:00', next_look: '11:02' } } }
 
 export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: 'build', pid: '99104', minutes: 12, cost: 1.4, lane: '',

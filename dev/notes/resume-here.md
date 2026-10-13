@@ -604,3 +604,99 @@ writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.10
 - Committed as f741245b on `one-look-sections-rows-switches` in `../pr-watch-work/dev` (not pushed: the runner checks,
   pushes and releases it). The item left the queue; In progress says next: "Long bands fold to one-line rows by
   themselves." Nothing of it is left in flight. Not run: the new test and the suite (the tests job runs them).
+
+## Carried over at the move (2026-10-13 22:55: notes not yet committed in pr-watch-tools then)
+
+
+## Hand-over: 2026-10-12 13:20 (pr-watch-dev, before /clear)
+
+In flight:
+- Groom 13:13 done: 1 dropped (the Ratchet dashboard-bytes test bug: passed in v1.152.1 and v1.153.1), 0 asks.
+  The diff-read bug shipped in v1.153.1 (3a60f2f); "reads only the fix the reply names" builds on it.
+- Runners: all three run (bug runner resumed by the maintainer 11:01). Tools build: "Each runner shows what it used".
+
+Queued today by this session (PR Watch inbox or WORK.md; tools work.md): Your instructions as rules only adds checks;
+My tickets groups by where the work is (+ Done by past sprint) and then subtasks under their story; One caret for
+every fold (mockups/carets, column A); the session's first message says why a PR is its own; no Updating cover unless
+it swaps; the review reads only the fix the session's reply names (replaces the worktree patch; builds on the diff
+item in flight); the lock on GitHub: words line + math stepper, steps table goes (mockups/lockstepper, A4/A6b) and
+the questions item re-queued to use it; a story "waits for" mark (Merge holds). Tools: paused runner takes no turn
+(shipped), errors triage marks "came back", In flight bar unbroken with air. Hand fixes in tools: short Usage line
+"N % behind" (18abd9f), blank line between the 5-hour bar and Week (6c3a406), runner step 0 records skill take-ins
+(a4fda94: ends the "kept both versions" warnings).
+
+Left on GitHub on purpose: a team repo's #97 review 48146 holds the mockup of the whole new lock (the maintainer: "leave
+the mockup there"); its original body: mockups/lockstepper/review-48146-original.md.
+
+Waits for the maintainer: nothing open from this session.
+
+## Hand-over, 2026-10-13 ~01:45 (the maintainer clears the session)
+
+- Done tonight: session start 28 s → 8 s (v1.161.2); a teammate's conversation comment shows (v1.161.1); runners run.
+- Queued, main: ticket colours (C), PR number first (C), Settings GitHub tab + save keeps it open, new installs on
+  Claude Code's own model, the Usage tab (L, 2 parts, specs/usage-tab.md, mockups/usage-tab; "not priority": place 7).
+- Queued, bugs: #196's comment read once after the update, word labels in the criteria fold, tests/looks redraw, a pass
+  at the plan's limit ends and lifts its lock, the "?" help after a relaunch.
+- Queued, tools (work.md): Errors card follows a dropped bug, pause time in tenths, long notes wrap, the board reads
+  wrapped titles, the gate's room rule, the yellow pause line, the Runners card (NOW + SETTINGS, Pause/Stop on its
+  title line), both times on the pause line. Titles in work.md must keep title and tag on one line (the board's parser).
+- Open questions: memory open-questions.md (claim per story, the five parked picks, the flaky count).
+
+## Hand-over, 2026-10-13 ~14:50
+
+- Runners: all three wait for room (usage 30 points ahead, pause past 29); main build expected about 14:49 then later.
+  Background watcher b51kgbdwo still watches queue.log and errors.log.
+- Queued today (main queue): no description asks on others' PRs (place 2); rebase/retarget line to the PR's
+  session (3); My tickets key column is the Jira link, the rest of a story's row folds (4); `pr-watch-ctl.sh switches`
+  (6). On ship of `switches`, tell the trading ticket-workflow session (API-023-trading) to use it instead of reading
+  config.json.
+- Agreed with API-023-trading (memory github-side-split): PR Watch rebases, retargets, merges; the session fixes,
+  pushes only after "push the fixes", runs post-replies, owns Jira. ticket-workflow §7 and §11 changed to match.
+- Waits for the maintainer: trading #197 c14886 "not changed" reply (Opened API-4900) waits for their Post on the
+  card, or their own word to the trading session. Parked tools item "A click on any dev board card's header folds
+  the card" still needs a hand rebase.
+- Open question to the maintainer: My tickets shows a new Jira ticket up to ~6 min late (Jira read every 300 s,
+  tab re-reads the kept read every 60 s); queued "My tickets reads Jira at every check" (the maintainer: "just make it a part of check job").
+
+## Hand-over, 2026-10-13 ~21:00 (pr-watch-dev, before /clear)
+
+In flight:
+- Move into pr-watch (memory tools-local-only): a background agent (a88a305496a165d19) does a trial in
+  scratchpad/into-repo/ (clones only): pr-watch-tools -> pr-watch/dev with full history; ticket-board (head e9b50ec,
+  cleaned by ticket-board-76) -> plugins/ticketboard with history; this Mac's paths derived from the clone; the 12
+  work folders grouped under ~/Workspace/pr-watch-work/<short> ("yes group them"); memory -> dev/memory, cleaned, symlinked
+  ("In the repo"); dev/setup.sh + README "Continue on another Mac"; tools lane builds in a pr-watch worktree, a
+  dev/-only change never releases the app. It writes scratchpad/into-repo/cutover.sh, NOT run. When it reports: review,
+  then run the cutover with the tools runner paused (the maintainer paused it 19:34 and agreed it stays paused until the
+  move is done; then tell them to press Resume). Re-point ~/.claude/skills/ticketboard to plugins/ticketboard/ticketboard.
+  Push only after showing the maintainer the result. Then tell ticket-board-76 where it works now.
+- History is NOT rewritten: the git host is the company's own; the public copy is a later filtered export.
+
+Done this session (2026-10-13 evening):
+- Grooming applied (inbox + inbox/bugs, by the groom agent): 2 bugs dropped, 16 test bugs merged into groups, TDD +
+  plan.md lines merged, 17 items rewritten to today's decisions (Auto-fix on by default, ⌘Return, one status comment
+  from the first PR, ticket wins, Automation tab switches on by default).
+- Tools: fold-by-header rebased by hand and merged (c2212ba, board 1.26.7, arrow on every card, folds.test.ts); old
+  parked branch deleted (maintainer's yes). work.md queued: 1 flicker after a press (stale read; ticket-board-76 told),
+  6 Card owns title + fold, folded = one line with a colored status, 7 one runner per Mac via a lock ref on origin.
+
+Queued after that (21:15): PR Watch inbox/26-optional-plugins.item (L · feature: ticket-workflow one source + TEAM.md,
+ticket board via the repo's marketplace, two Extras switches, "How it works ›" panel per skill
+(mockups/skill-howto), the board's preview picture, docs page). Tools work.md 7: the daily docs sweep (memory
+docs-follow-features). Waits for the maintainer: nothing; the move agent's report is next.
+
+## Hand-over, 2026-10-13 ~22:00 (pr-watch-dev, after /clear at ~20:10)
+
+Done by hand (the maintainer: "yes I want fast development"; memory build-small-tools-here): tools f96211d move-outs
+first (groom rule flipped) + move-out builders run the tests of the code they move; ea51ee8 TDD in the build note;
+b73ec0c S items skip the review; 10d8328 the tests job queues one item per failing test file (22 test bugs merged to
+12 via inbox/bugs); 20d8e2e board read-across-a-press dropped (gate ▲▼ and Pause flicker; board 1.26.8; ticket-board-76
+told); 002e713 Session button + a click on a runner's name in Sessions open runner/follow.py in Ghostty (board 1.27.0).
+pr-watch: "Move-out: the map" queued first (built as 366a31ed); DECISIONS "Move-outs come first"; WORK.md Later: Rust
+item with its stack (Tauri, Preact TSX, Vite, tsgo), Windows, public copy (tests on GitHub; drop old pictures).
+The move agent's trial is done (scratchpad e6cf8865.../into-repo/cutover.sh, --check passed on 20d8e2e). Waiting for
+the maintainer: run the cutover now? (it stops every runner after its item, the tests job too); add "trading"/"API-"
+to tests/run.sh's word check? (my answer: no); the push after they see the result. The tools runner stays paused.
+After the cutover: re-point create-mod, get-usage, ticket-workflow, the progress skill, ~/.claude/settings.json
+extraKnownMarketplaces, known_marketplaces.json, two ~/.claude.json project entries, 25 live memory notes; then tell
+ticket-board-76 where it works now; then the maintainer presses Resume.

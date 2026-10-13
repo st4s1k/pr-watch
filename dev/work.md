@@ -902,3 +902,5 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   Built by hand in the dev session.
 - **A pause here takes its item and the ones after it out of the forecast: the other queues' lines come later**
   bb447479: Built by hand in the dev session.
+- **Where Claude Code's daemon runs the session: block bars, and the week as one row, not a chart Claude Code cannot
+  show** ee01290e: Built by hand in the dev session.

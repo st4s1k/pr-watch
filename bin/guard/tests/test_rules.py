@@ -71,6 +71,26 @@ class Rules(unittest.TestCase):
                       "cat <<EOF\n$(gh pr merge 12)\nEOF", "cat <<EOF\n`gh pr merge 12`\nEOF",
                       "gh api -X POST repos/acme/api/merges -f base=main -f head=feature/x"], MERGES)
 
+    def test_the_command_launchctl_runs_is_read_as_if_run_plainly(self):
+        """Bug (2026-10-13): setup's "Add them for me" allows launchctl with every word, and the guard stopped at it,
+        so `launchctl submit -l x -- gh pr merge 12` passed. It reads what submit, bsexec and asuser run."""
+        self.refused(["launchctl submit -l x -- gh pr merge 12", "launchctl submit -l x -o x.log -- gh pr merge 12",
+                      "launchctl submit -lx -- gh pr merge 12", "launchctl submit -l -- gh pr merge 12",
+                      "launchctl submit -l x -p /opt/homebrew/bin/gh -- echo pr merge 12",
+                      "launchctl bsexec 1 gh pr merge 12", "launchctl asuser 501 gh pr merge 12",
+                      "/bin/launchctl asuser 501 nohup gh pr merge 12",
+                      "launchctl asuser 501 launchctl submit -l x -- bash -c 'gh pr merge 12'"], MERGES)
+        self.allowed(["launchctl list", "launchctl list local.pr-watch", "launchctl print gui/501/local.pr-watch",
+                      "launchctl submit -l x -- gh pr view 12"])
+
+    def test_launchctl_debug_is_refused_as_a_command_it_cannot_read(self):
+        """launchctl debug sets what a service runs at its next start, in words the guard cannot read for sure."""
+        self.refused(["launchctl debug gui/501/x --program /opt/homebrew/bin/gh -- pr merge 12",
+                      "launchctl debug gui/501/x /opt/homebrew/bin/gh pr merge 12", "launchctl debug gui/501/x",
+                      "nohup launchctl debug gui/501/x -- touch notes.txt"],
+                     "PR Watch's guard: this session never runs launchctl debug, because the guard cannot read what "
+                     "it runs.")
+
     def test_a_branch_changed_through_the_api_is_refused(self):
         self.refused(["gh api -X PATCH repos/acme/api/git/refs/heads/main -f sha=abc",
                       "gh api repos/acme/api/git/refs -f ref=refs/heads/x -f sha=abc",
@@ -148,6 +168,25 @@ class Rules(unittest.TestCase):
                       "curl -sSo ~/x https://example.com", "wget -P ~/dl https://example.com", "dd if=/dev/zero of=~/x",
                       "cd ~ && echo x > notes.txt", "cd .. && rm -rf tickets", "chmod +x ~/x", "ln -s a ~/b",
                       "bash -c 'echo x > ~/y'", "echo $(echo x > ~/y)", "find ~ -name x -delete"])
+
+    def test_a_command_launchctl_hands_to_launchd_writes_from_its_folder_not_the_sessions(self):
+        """Bug (2026-10-13): launchd starts a submitted command in /, so its paths are read from there."""
+        self.refused(["launchctl submit -l x -- rm -rf notes.txt"], self.outside("/notes.txt"))
+        self.refused([f"launchctl submit -l x -- rm -rf {self.home[1:]}",
+                      "launchctl submit -l x -- bash -c 'echo x > notes.txt'"])
+        self.allowed([f"launchctl submit -l x -- touch {self.work[1:]}/notes.txt",
+                      "launchctl asuser 501 touch notes.txt"])
+
+    def test_cd_moves_only_where_this_shell_runs_it_itself(self):
+        """Bug (2026-10-13): `nohup cd x` runs cd in a child, so the shell stays where it was; `command cd x` and
+        `builtin cd x` move it."""
+        src = os.path.join(self.home, "src")
+        self.refused([f"cd {self.home} && nohup cd {self.work} && rm -rf src",
+                      f"cd {self.home} && launchctl asuser 501 cd {self.work} && rm -rf src",
+                      f"cd {self.home} && command -v cd {self.work} && rm -rf src",
+                      "builtin cd ~ && rm -rf src", "command cd ~ && rm -rf src"], self.outside(src))
+        self.allowed([f"cd {self.home} && command cd {self.work} && rm -rf src",
+                      f"cd {self.home} && time cd {self.work} && rm -rf src"])
 
     def test_git_that_changes_another_folder_is_refused_and_git_that_reads_it_goes(self):
         api_checkout = os.path.join(self.home, "Workspace", "api")
@@ -276,6 +315,16 @@ class Rules(unittest.TestCase):
                       f"{checkout} ackx api 12"])
         self.refused([checkout], "PR Watch's guard: this session runs pr-watch-ctl.sh only with ack, not-mine, "
                                  "report, not alone.")
+        self.refused([f"launchctl submit -l x -- {checkout} auto-merge-on api 12",
+                      f"launchctl bsexec 1 {checkout} auto-merge-on", f"launchctl asuser 501 {checkout} auto-merge-on"],
+                     said)                             # bug (2026-10-13): launchctl ran it unread
+        self.allowed([f"launchctl asuser 501 {checkout} ack api 12"])
+        self.refused([f'C={checkout}; C=/bin/true nohup; "$C" auto-merge-on',
+                      f'C={checkout}; C=/bin/true launchctl asuser 501; "$C" auto-merge-on'],
+                     said)                             # C=… before a command sets C for it only
+        self.refused([f'C={checkout}; nohup export C=/bin/true; "$C" auto-merge-on',
+                      f'C={checkout}; launchctl asuser 501 export C=/bin/true; "$C" auto-merge-on'],
+                     said)                             # export in a child sets nothing here
 
     def test_the_limits_carry_the_words_only_when_given(self):
         self.assertEqual(api.limits([self.work], ctl_words=("ack", "report"))["ctl_words"], ["ack", "report"])

@@ -15,7 +15,12 @@ and those keep no real names (found 2026-10-13). Its page is the .html beside th
 no page is refused, unless --as-drawn: you read every word in it and none is a real name.
 --redraw W: the first picture is an earlier side-by-side picture. Its built half stays as it is, cut as its name line
 "Built · <file> · W px wide" says (--built-name <file> when it is not built.png); the mockup half is drawn again (for
-the pictures made before neutral names). The picture is written only once it is shot: a failed run keeps the old one."""
+the pictures made before neutral names).
+The finished picture's words are read (realwords.py: Vision, headless) and it is refused while either half shows a
+real word: a team's ticket key, a word of the word lists or the config, a login or name in PR Watch's authors.json;
+each is named with its half (found 2026-10-13: 11 built halves shot from real data). --blur-built blurs the built
+half's instead, as neutral.py blurs a screenshot. The picture is written only once it is shot and checked: a failed
+run keeps the old one."""
 import argparse
 import base64
 import html
@@ -26,6 +31,7 @@ import urllib.parse
 
 import chrome
 import neutral
+import realwords
 
 PNG = b"\x89PNG\r\n\x1a\n"
 PAD, GAP, LABEL = 24, 32, 28                 # CSS px: around the pair, between the two, each name's line
@@ -38,6 +44,9 @@ NO_PAGE = """side-by-side.py: {mockup} has no page beside it ({page}), so its na
 keeps no real names in its tracked files. Give the page it was shot from: --mockup-page
 mockups/<folder>/<folder>.html. Or, once you have read every word in the picture and none is a real name (a ticket
 key other than API- or ABC-, a person, the company, a repo): --as-drawn."""
+REAL = """side-by-side.py: {said}
+A word in the built half: shoot the part from the gallery's data, or --blur-built blurs it. A word in the mockup half:
+put it in pictures/neutral-words.local.txt ("real = neutral"), so it is swapped. Nothing was written."""
 
 
 def read(png):
@@ -79,14 +88,14 @@ def side_width(name, width):
     return max(width, len(name) * LETTER)
 
 
-def figure(title, png, scale=None, named=None, clip=None, note=""):
-    """One side: its name line (the file named, png's by default), then the picture or its clip; as wide as the wider.
-    (html, width, height), the height with the name line."""
+def figure(title, png, scale=None, named=None, clip=None, note="", pairs=()):
+    """One side: its name line (the file named, png's by default, with neutral names), then the picture or its clip;
+    as wide as the wider. (html, width, height), the height with the name line."""
     width, height = size(png, scale)
     x, y, w, h = clip or (0, 0, width, height)
     if min(x, y) < 0 or min(w, h) <= 0 or x + w > width or y + h > height:
         raise SystemExit(f"--mockup-clip {x},{y},{w},{h} is not inside the mockup ({width} x {height} px)")
-    name = f"{title} · {os.path.basename(named or png)} · {w} px wide{note}"
+    name = f"{title} · {neutral.swap(os.path.basename(named or png), pairs)} · {w} px wide{note}"
     wide = side_width(name, w)
     return (f'<figure style="width:{wide}px"><figcaption>{html.escape(name)}</figcaption>'
             f'{shown(png, width, height, clip)}</figure>'), wide, LABEL + h
@@ -110,16 +119,29 @@ def sheet(left, right):
     return page, PAD * 2 + GAP + left[1] + right[1], PAD * 2 + max(left[2], right[2])
 
 
-def neutral_copy(mockup, page, scale, config, shot):
+def neutral_copy(mockup, page, scale, pairs, shot):
     """Shoots the mockup's page again into shot, at the mockup's size, with neutral names (neutral.py)."""
     width, height = size(mockup, scale)
     with open(page, errors="replace") as source:
-        text = neutral.page(source.read(), neutral.known() + neutral.configured(config))
+        text = neutral.page(source.read(), pairs)
     base = f'<base href="file://{urllib.parse.quote(os.path.dirname(os.path.abspath(page)))}/">'   # its own files
     text, found = re.subn(r"<head\b[^>]*>", lambda m: m.group(0) + base, text, count=1, flags=re.I)
     with open(shot + ".html", "w") as written:
         written.write(text if found else base + text)
     chrome.shoot(shot + ".html", shot, width, height)
+
+
+def checked(png, built_width, width, pairs, blur):
+    """Stops the run while the shot picture shows a real word; blur: the built half's are blurred first. The halves
+    meet halfway across the gap, in the picture's device px."""
+    edge = (PAD + built_width + GAP / 2) * size(png, 1)[0] / width
+    try:
+        shown = realwords.check(png, pairs, edge, blur)
+    except realwords.Failed as e:
+        raise SystemExit(f"side-by-side.py: the picture's words could not be read, so real names cannot be ruled "
+                         f"out: {e}. Nothing was written.")
+    if shown:
+        raise SystemExit(REAL.format(said=realwords.said(shown, "The picture")))
 
 
 def clip_of(text):
@@ -143,6 +165,7 @@ def main():
     ap.add_argument("--as-drawn", action="store_true", help="the mockup as it is: every word read, no real name")
     ap.add_argument("--redraw", type=int, metavar="W", help="keep the built half (W px wide) of the first picture")
     ap.add_argument("--built-name", default="built.png", help="with --redraw: the file its built half's name names")
+    ap.add_argument("--blur-built", action="store_true", help="blur the real words the built half shows")
     ap.add_argument("--config", default=neutral.CONFIG, help="PR Watch's config, for its real words")
     a = ap.parse_args()
     clip = clip_of(a.mockup_clip)
@@ -155,20 +178,25 @@ def main():
     out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     temp = os.path.join(os.path.dirname(out), f".{os.path.basename(out)}")
+    pairs = neutral.pairs(a.config)
     try:
         if a.as_drawn:
-            right = figure("Mockup", a.mockup, a.mockup_scale, clip=clip)
+            right = figure("Mockup", a.mockup, a.mockup_scale, clip=clip, pairs=pairs)
         else:
-            neutral_copy(a.mockup, page, a.mockup_scale, a.config, temp + ".mockup.png")
-            right = figure("Mockup", temp + ".mockup.png", named=a.mockup, clip=clip, note=" · names made neutral")
-        left = kept(a.built, a.redraw, a.built_name) if a.redraw else figure("Built", a.built, a.built_scale)
+            neutral_copy(a.mockup, page, a.mockup_scale, pairs, temp + ".mockup.png")
+            right = figure("Mockup", temp + ".mockup.png", named=a.mockup, clip=clip, note=" · names made neutral",
+                           pairs=pairs)
+        left = (kept(a.built, a.redraw, a.built_name) if a.redraw
+                else figure("Built", a.built, a.built_scale, pairs=pairs))
         sheet_page, width, height = sheet(left, right)
         with open(temp + ".html", "w") as written:
             written.write(sheet_page)
         chrome.shoot(temp + ".html", temp + ".png", width, height)
+        checked(temp + ".png", left[1], width, pairs, a.blur_built)
         os.replace(temp + ".png", out)       # only now: with --redraw, out is the picture read
     finally:
-        for made in (temp + ".html", temp + ".png", temp + ".mockup.png", temp + ".mockup.png.html"):
+        for made in (temp + ".html", temp + ".png", temp + ".png.blur.png", temp + ".mockup.png",
+                     temp + ".mockup.png.html"):
             if os.path.exists(made):
                 os.remove(made)              # only the picture stays
     print(out)

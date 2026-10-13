@@ -433,3 +433,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   rule: write a check instead of a poller, delete it once the AC is met. Read on the real registry: 200, as the peer
   sees. The Jira card's row there now also names the linked PRs and the messages of 0.35.0 and 0.36.0. register.tsx's
   pick save became one line, to stay under 300.
+- **0.37.1 A check is read every 2 minutes**, not 15. The maintainer: "isn't 15m too much?" 15 was the peer's poller's
+  pace, copied. A GET with no credentials costs nothing next to the gh and Jira reads, and the step it waits on is
+  told the moment it is seen, so the board reads checks at Jira's pace. Off the VPN a round still waits 20 s per URL,
+  four at a time, and never overlaps the next one (`checks.running`).

@@ -2,9 +2,10 @@
 starts it in /; `launchctl bsexec <pid> <command>` and `launchctl asuser <uid> <command>` run it at once, in the
 folder they are run in. The guard reads that command as it reads one after env or nohup (bashcall.py): setup's "Add
 them for me" allows launchctl with every word, so a session could otherwise merge through it. `launchctl debug` sets
-what a service runs at its next start, in words the guard cannot read for sure: it is refused. Any other launchctl
-word (list, print …) runs no command. launchd also writes the files submit's -o and -e and debug's --stdout and
---stderr name: the guard reads them as writes, submit's from /, debug's from a folder it cannot know."""
+what a service runs at its next start, in words the guard cannot read for sure, and `load` and `bootstrap` start what
+a plist names, which the guard never reads: they are refused. Any other launchctl word (list, print …) runs no
+command. launchd also writes the files submit's -o and -e and debug's --stdout and --stderr name: the guard reads them
+as writes, submit's from /, debug's from a folder it cannot know."""
 from __future__ import annotations
 
 import os
@@ -19,7 +20,7 @@ LAUNCHD = "/"                                          # the folder launchd star
 SUBMIT_VALUED = "lpoe"                                 # submit's option letters, each with a value: -l x or -lx
 SUBMIT_LOGS = "oe"                                     # submit's options whose value is a file launchd writes
 DEBUG_LOGS = ("--stdout", "--stderr")                  # debug's, each with a file or none (the terminal)
-UNREAD = ("debug",)                                    # sets what a service runs, as the guard cannot read
+UNREAD = ("debug", "load", "bootstrap")                # set or start what a service runs, unread by the guard
 
 Launched = Tuple[List[str], Optional[str]]             # the command, and its folder (None: not known)
 Written = List[Tuple[str, Optional[str]]]              # the files, each with the folder it is read from

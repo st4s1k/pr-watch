@@ -91,6 +91,17 @@ class Rules(unittest.TestCase):
                      "PR Watch's guard: this session never runs launchctl debug, because the guard cannot read what "
                      "it runs.")
 
+    def test_launchctl_load_and_bootstrap_are_refused_as_commands_it_cannot_read(self):
+        """Bug (2026-10-13): `launchctl load` and `bootstrap` start what a plist names, which the guard never reads,
+        so a session could write a plist whose program is `gh pr merge 12` and load it."""
+        for word, commands in (("load", ["launchctl load x.plist", "launchctl load -w ~/Library/LaunchAgents/x.plist",
+                                         "/bin/launchctl load x.plist", "nohup launchctl load x.plist"]),
+                               ("bootstrap", ["launchctl bootstrap gui/502 x.plist",
+                                              "launchctl asuser 502 launchctl bootstrap gui/502 x.plist"])):
+            self.refused(commands, f"PR Watch's guard: this session never runs launchctl {word}, because the guard "
+                                   "cannot read what it runs.")
+        self.allowed(["launchctl list", "launchctl print gui/502/local.pr-watch"])
+
     def test_a_branch_changed_through_the_api_is_refused(self):
         self.refused(["gh api -X PATCH repos/acme/api/git/refs/heads/main -f sha=abc",
                       "gh api repos/acme/api/git/refs -f ref=refs/heads/x -f sha=abc",

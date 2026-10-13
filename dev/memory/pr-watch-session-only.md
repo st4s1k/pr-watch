@@ -1,6 +1,6 @@
 ---
 name: pr-watch-session-only
-description: "The pr-watch session works on PR Watch only; other projects (ticket board, ticket-workflow) get their own folder and session"
+description: "Since 2026-10-13 the ticket board is built from the pr-watch-dev sessions, in the same repo; no session of its own"
 metadata:
   node_type: memory
   type: feedback
@@ -8,8 +8,11 @@ metadata:
   modified: 2026-10-05T09:55:42.770Z
 ---
 
-This session (opened in ~/Workspace/pr-watch) is for PR Watch and its dev tools only. Work outside PR Watch's domain gets its own folder and is built from a session opened there; here, at most write its handover spec.
+Since 2026-10-13 the ticket board (plugins/ticketboard) is built from the pr-watch-dev sessions. The maintainer, after
+the move: "from now on I'll work on ticketboard from pr-watch-dev, no need for another session, given that we have the
+same repo". This replaces 2026-10-05's rule that the ticket board gets its own folder and session ("separate
+responsibilities, the devboard is for pr-watch development").
 
-**Why:** the maintainer (2026-10-05), when the ticket board mod was being built from here: "separate responsibilities, the devboard is for pr-watch development", "this is not a pr-watch domain task, so it shouldn't be in it's tools", "the goal is to move ticket board development to another session and keep this session for pr-watch only".
-
-**How to apply:** pr-watch-tools holds only what builds PR Watch (runner, devboard, specs of queue items). The ticket board lives in ~/Workspace/pr-watch/plugins/ticketboard (SPEC.md there). Don't spawn agents from here for non-PR-Watch work; point the maintainer to a session in that folder. See [[no-rushed-deletes]].
+**How to apply:** take ticket board work here; follow plugins/ticketboard/CLAUDE.md for it (its own check.sh, version,
+DECISIONS.md, made-up names in tests; it changes together with skills/ticket-workflow's "What the ticket board reads").
+Don't ask the maintainer to open a ticket board session. See [[ticketboard-joins-tools-queue]], [[no-rushed-deletes]].

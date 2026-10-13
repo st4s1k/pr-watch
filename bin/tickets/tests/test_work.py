@@ -107,7 +107,7 @@ class Plan(unittest.TestCase):
 
     def test_its_lines_and_each_criterion_with_its_test_and_status(self):
         self.assertEqual(plan.read(PLAN), {
-            "repo": "api", "why": "the parent's other PRs are there", "needs": None, "untested": None,
+            "repo": "api", "why": "the parent's other PRs are there", "needs": None, "untested": None, "notByCi": None,
             "criteria": [{"text": "A pending order is cancelled.", "test": "OrderTest.cancelsAPendingOrder",
                           "status": "planned"},
                          {"text": "A shipped order is refused.", "test": "OrderIT.refusesAShippedOrder",
@@ -124,15 +124,16 @@ class Plan(unittest.TestCase):
                          [("A pending order is cancelled.", None), ("C", None)], "none under an item not read")
 
     def test_the_first_of_a_line_counts(self):
-        found = plan.read("Repo: api\nRepo: web\nTests not run here: no database\nAlso needs: a PR in web: a button\n")
-        self.assertEqual((found["repo"], found["untested"], found["needs"]),
-                         ("api", "no database", "a PR in web: a button"))
+        found = plan.read("Repo: api\nRepo: web\nTests not run here: no database\nAlso needs: a PR in web: a button\n"
+                          "Not run by CI: OrderIT, it needs Docker\nNot run by CI: another\n")
+        self.assertEqual((found["repo"], found["untested"], found["needs"], found["notByCi"]),
+                         ("api", "no database", "a PR in web: a button", "OrderIT, it needs Docker"))
 
     def test_the_skills_own_example_reads_whole(self):
         with open(os.path.join(REPO, "skills", "pr-implement", "SKILL.md")) as source:
             example = re.search(r"```markdown\n(.*?)```", source.read(), re.S).group(1)
         found = plan.read(example)
-        self.assertTrue(all(found[name] for name in ("repo", "why", "needs", "untested")), found)
+        self.assertTrue(all(found[name] for name in ("repo", "why", "needs", "untested", "notByCi")), found)
         self.assertEqual([(one["status"], bool(one["test"])) for one in found["criteria"]],
                          [("planned", True), ("test written", True)], "the shape the skill gives is the one read")
 

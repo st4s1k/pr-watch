@@ -335,14 +335,16 @@ class WhatIsOnATicket(unittest.TestCase):
 
     def test_a_pr_of_yours_then_a_session_of_yours(self):
         files.write_json(os.path.join(self.state, "dashboard-cards.json"), {"repos": {
-            "api": {"mine": [{"number": 210, "title": "Fix it", "branch": "feature/api-7-retry"},
-                             {"number": 199, "title": "API-7 and API-8: two at once", "branch": "x"}]},
+            "api": {"branch": "main", "mine": [{"number": 210, "title": "Fix it", "branch": "feature/api-7-retry"},
+                                               {"number": 199, "title": "API-7 and API-8: two at once", "branch": "x",
+                                                "base": "main", "ci": {"state": "green", "passed": 3}}]},
             "web": {"mine": [{"number": 5, "title": "WEB-1: a page", "branch": "main-fix"}]}}})
         config = {"state_dir": self.state}
-        self.assertEqual(ticketfacts.prs(config), {"API-7": {"pr": {"repo": "api", "number": 199, "draft": False}},
-                                                 "API-8": {"pr": {"repo": "api", "number": 199, "draft": False}},
-                                                 "WEB-1": {"pr": {"repo": "web", "number": 5, "draft": False}}},
-                         "the lowest number first")
+        api = {"repo": "api", "number": 199, "draft": False, "base": "main", "main": "main", "checks": "green"}
+        self.assertEqual(ticketfacts.prs(config), {"API-7": {"pr": api}, "API-8": {"pr": api},
+                                                 "WEB-1": {"pr": {"repo": "web", "number": 5, "draft": False,
+                                                                  "base": None, "main": None, "checks": None}}},
+                         "the lowest number first; its base, the repo's default branch and its checks for Ready")
         found = [{"session": "s1", "name": "API-9 notes", "cwd": "/a"}, {"session": "s2", "name": "", "cwd": "/b"},
                  {"session": "s3", "name": "API-7 fix", "cwd": "/c"}, {"session": "s4", "name": "API-5", "cwd": "/d",
                                                                        "pr_watch": True}]
@@ -371,7 +373,8 @@ class WhatIsOnATicket(unittest.TestCase):
                           "API-9": {"teammate": {"repo": "api", "number": 205, "author": "sam"}}}, "the lowest number first")
         with unittest.mock.patch.object(ticketfacts, "sessions", return_value={"API-1": {"session": "api-1"}}):
             found = ticketfacts.on(config)
-        self.assertEqual(found["API-7"], {"pr": {"repo": "api", "number": 199, "draft": False},
+        self.assertEqual(found["API-7"], {"pr": {"repo": "api", "number": 199, "draft": False, "base": None,
+                                                 "main": None, "checks": None},
                                           "teammate": {"repo": "api", "number": 211, "author": "Alex Doe"}})
         self.assertEqual(found["API-1"], {"session": "api-1", "work": "API-1"}, "every kind kept: the row picks")
         self.assertEqual(ticketfacts.works({"state_dir": self.state}), {}, "no tickets folder: none")

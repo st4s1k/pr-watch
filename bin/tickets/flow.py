@@ -1,9 +1,10 @@
 """My tickets' flow: Plan, Build and Ready run by themselves, each while its switch is on (all off by default), in
 config.json's block "tickets". Plan (`auto_plan`): PR Watch plans each To Do ticket of your active sprints that nobody
 is on and nothing blocks (autoplan.py). Build (`auto_build`): a plan that is ready is built without your Build it, for
-a ticket of up to `build_max_points` points (autobuild.py). Ready (`auto_ready`): a draft PR is marked ready once My
-PRs' private review leaves nothing open and the tests ran (autoready.py). `at_once`, 1 to 4: how many of PR Watch's
-sessions on your tickets may plan or build at once. Each runs inside the working hours only: it is automatic work.
+a ticket of up to `build_max_points` points (autobuild.py). Ready (`auto_ready`): a draft PR is marked ready once it
+is into main with its checks passed and My PRs' private review leaves nothing open (autoready.py). `at_once`, 1 to
+4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
+only: it is automatic work.
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them), the two
 numbers are in Settings › Tickets (RULES). What the plugin cannot read itself comes from the top (Facts)."""
 from __future__ import annotations

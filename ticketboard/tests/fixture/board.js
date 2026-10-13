@@ -635,7 +635,27 @@ export default {
     "assignee": "qa.one",
     "updated": "2026-10-06T09:30:00+0000",
     "closed": false,
-    "url": "https://jira.example/browse/ABC-200"
+    "url": "https://jira.example/browse/ABC-200",
+    "prs": [
+     {
+      "number": 44,
+      "url": "https://github.example/acme/acme-ledger/pull/44",
+      "repo": "acme-ledger",
+      "title": "Show the revision on the ledger page",
+      "base": "main",
+      "state": "open",
+      "run": ""
+     },
+     {
+      "number": 41,
+      "url": "https://github.example/acme/acme-ledger/pull/41",
+      "repo": "acme-ledger",
+      "title": "[ABC-200] Read the revision from InvoiceIssued",
+      "base": "main",
+      "state": "deployed",
+      "run": "https://github.example/acme/acme-ledger/actions/runs/901"
+     }
+    ]
    }
   ]
  },

@@ -42,7 +42,16 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
     }
     if (cmd === 'gh') {
       if (rest[0] === 'pr') return ran(JSON.stringify(await f().prsFor(cwd, after(argv, '--search').replace(/^head:/, ''))))
+      if (rest[0] === 'run' && argv.includes('-R')) {
+        const found = await f().pushRuns(after(argv, '-R'), after(argv, '--branch'))
+        return found ? ran(JSON.stringify(found)) : ran('', 1)
+      }
       if (rest[0] === 'run') return ran(JSON.stringify(await f().runs(cwd, after(argv, '--branch'))))
+      const q = argv.find((a) => a.startsWith('q='))
+      if (rest[0] === 'api' && q) {                 // a search by key: q="ABC-200" type:pr
+        if (f().f.key_prs === null) return ran('', 1)
+        return ran(JSON.stringify({ data: { search: { nodes: f().f.key_prs?.[/"([^"]+)"/.exec(q)![1]!] || [] } } }))   // as found: any mention
+      }
       if (rest[0] === 'api') {
         const n = Number(argv.find((a) => a.startsWith('number='))!.slice(7))
         const rv = await f().prInfo(cwd, { number: n } as never)

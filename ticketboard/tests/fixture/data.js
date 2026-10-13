@@ -306,6 +306,68 @@ export default {
      }
     ]
    }
+  },
+  "key_prs": {
+   "ABC-200": [
+    {
+     "number": 41,
+     "url": "https://github.example/acme/acme-ledger/pull/41",
+     "title": "[ABC-200] Read the revision from InvoiceIssued",
+     "state": "MERGED",
+     "headRefName": "feature/ABC-200",
+     "baseRefName": "main",
+     "mergedAt": "2026-10-06T09:20:00Z"
+    },
+    {
+     "number": 44,
+     "url": "https://github.example/acme/acme-ledger/pull/44",
+     "title": "Show the revision on the ledger page",
+     "state": "OPEN",
+     "headRefName": "feature/ABC-200-page",
+     "baseRefName": "main",
+     "mergedAt": ""
+    },
+    {
+     "number": 150,
+     "url": "https://github.example/acme/acme-invoices/pull/150",
+     "title": "[ABC-99] Revision column",
+     "state": "OPEN",
+     "headRefName": "feature/ABC-99",
+     "baseRefName": "main",
+     "mergedAt": ""
+    }
+   ]
+  },
+  "push_runs": {
+   "github.example/acme/acme-ledger": [
+    {
+     "databaseId": 902,
+     "status": "completed",
+     "conclusion": "success",
+     "workflowName": "Code Quality",
+     "headSha": "c2",
+     "createdAt": "2026-10-06T09:20:30Z",
+     "url": "https://github.example/acme/acme-ledger/actions/runs/902"
+    },
+    {
+     "databaseId": 901,
+     "status": "completed",
+     "conclusion": "success",
+     "workflowName": "CI / Deploy",
+     "headSha": "c2",
+     "createdAt": "2026-10-06T09:20:30Z",
+     "url": "https://github.example/acme/acme-ledger/actions/runs/901"
+    },
+    {
+     "databaseId": 880,
+     "status": "completed",
+     "conclusion": "failure",
+     "workflowName": "CI / Deploy",
+     "headSha": "c1",
+     "createdAt": "2026-10-05T16:00:00Z",
+     "url": "https://github.example/acme/acme-ledger/actions/runs/880"
+    }
+   ]
   }
  }
 }

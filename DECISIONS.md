@@ -407,3 +407,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   a reload or a pick tells no old move; a move while no session ran is not told. Jira is read every 2 minutes with
   answers cached 2 minutes, so a move reaches the session within about 4. Not yet seen live on a real move. WORK.md
   needs no other shape; the skill is unchanged.
+- **0.36.0 A linked ticket's PRs and their deploy** (API-4766-trading: API-4766 is blocked by API-4788, another team's
+  ticket whose code goes in a repo we do not watch; AC 5 waits for its PR to merge and its deploy run on main to put it
+  in dev, and Jira's status says so late or never; it ran its own 15-minute poller. The maintainer chose its a) and b)).
+  The Jira read now asks GitHub, once per linked ticket, for PRs in any repo naming its key: one GraphQL search (state,
+  branch, base, merge time in one answer). The search also finds PRs that only mention the key in their body
+  (API-4788's search found API-4766's platform #362), so only a PR whose title or branch names the key is the ticket's.
+  For a PR merged in the last 3 days it reads that repo's push runs on the PR's base; a run whose workflow's name says
+  deploy, started after the merge, gives deploying, deployed (one ended green) or deploy failed. The card shows each
+  PR under its open linked ticket; `notices.ts` tells an opened, merged, closed or reopened PR and a deploy that ends
+  green or red, with the run's page when red. A ticket whose PRs GitHub did not answer keeps what was known, so a
+  failed read never tells a PR again. The link's words now name both keys ("ABC-100 links ABC-200 as …"). Jira's half
+  of `reader/real.ts` moved to `reader/jirahttp.ts`, to keep both under 300 lines. Not yet seen live on a real merge.

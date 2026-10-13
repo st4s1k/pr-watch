@@ -3,7 +3,7 @@
 // assignee, the closed ones folded into one line. Every key opens it on Jira. With nothing new it is one line, until
 // opened (the maintainer, 2026-10-08: "I want this prettier, more modern, better UI/UX"). And the Slack card: the
 // thread links in the story's notes. Pure.
-import type { Jira, JiraTicket, SlackLink, Tone } from '../model.ts'
+import type { Jira, JiraTicket, LinkedPr, SlackLink, Tone } from '../model.ts'
 import { blank, fit, heading, label, link, pad, plural, spread, T, tone, widthOf, type Row, type Seg } from './text.ts'
 
 const NEWS_SHOWN = 8
@@ -50,13 +50,18 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
 
 // The tickets as a tree (the maintainer, 2026-10-07: "would like to see tickets and subtasks displayed in a tree"): the
 // story; its open subtasks, each with the tickets it links; then the open tickets the story links, grouped under Jira's
-// own word for the link, blockers first ("blocked by API-3326"); every closed one folded into the last line. Each line:
-// the key (a link to Jira), its title, then status and assignee, each in one column for the whole tree.
-type Branch = { lead: string; how: string; t?: JiraTicket; closed?: JiraTicket[] }
+// own word for the link, blockers first ("blocked by API-3326"), each over its PRs in any repo; every closed one folded
+// into the last line. Each line: the key (a link to Jira), its title, then status and assignee, each in one column for
+// the whole tree; a PR's line: its number (a link), repo and title, and one word for where it stands.
+type Branch = { lead: string; how: string; t?: JiraTicket; closed?: JiraTicket[]; pr?: LinkedPr }
+const PR_TONE: Record<string, Tone> = { open: 'blue', deploying: 'blue', merged: 'amber', deployed: 'green', 'deploy failed': 'red', closed: 'dim' }
+const prLines = (t: JiraTicket, lead: string): Branch[] =>
+  (t.prs || []).map((pr, j, all) => ({ lead: lead + (j === all.length - 1 ? '╰─ ' : '├─ '), how: '', pr }))
 const LINK_ORDER = ['blocked by', 'is blocked by', 'implements', 'relates to']
 const howOf = (t: JiraTicket) => (t.how || 'linked').toLowerCase()
 const rank = (t: JiraTicket) => (LINK_ORDER.includes(howOf(t)) ? LINK_ORDER.indexOf(howOf(t)) : LINK_ORDER.length)
 const byHow = (a: JiraTicket, b: JiraTicket) => rank(a) - rank(b) || howOf(a).localeCompare(howOf(b))
+const prKey = (pr: LinkedPr) => 'jira-pr-' + pr.repo + '-' + pr.number
 function ticketTree(tickets: JiraTicket[], w: number): Row[] {
   const story = tickets.find((t) => t.rel === 'story')
   const open = tickets.filter((t) => t.rel === 'subtask' && !t.closed)
@@ -69,22 +74,34 @@ function ticketTree(tickets: JiraTicket[], w: number): Row[] {
   const lines: Branch[] = story ? [{ lead: '', how: '', t: story }] : []
   kids.forEach((k, i) => {
     const last = i === kids.length - 1
+    const down = last ? '   ' : '│  '
     const again = i > 0 && k.how !== '' && kids[i - 1]!.how === k.how                 // the word once per group
     lines.push({ lead: story ? (last ? '╰─ ' : '├─ ') : '', how: again ? ' ' : k.how, t: k.t, closed: k.closed })
-    k.under.forEach((t, j) => lines.push({ lead: (last ? '   ' : '│  ') + (j === k.under.length - 1 ? '╰─ ' : '├─ '),
-      how: j > 0 && howOf(k.under[j - 1]!) === howOf(t) ? ' ' : howOf(t), t }))
+    if (k.t && k.t.rel === 'linked') lines.push(...prLines(k.t, story ? down : ''))
+    k.under.forEach((t, j) => {
+      const end = j === k.under.length - 1
+      lines.push({ lead: down + (end ? '╰─ ' : '├─ '), how: j > 0 && howOf(k.under[j - 1]!) === howOf(t) ? ' ' : howOf(t), t })
+      lines.push(...prLines(t, down + (end ? '   ' : '│  ')))
+    })
   })
   const howW = Math.min(16, Math.max(0, ...lines.map((b) => b.how.length))) + 2
   const head = (b: Branch): Seg[] => [T('  ' + b.lead, { d: true }), ...(b.how ? [T(pad(b.how, howW), { d: true })] : []),
-    b.t ? link('jira-' + b.t.key, b.t.key, b.t.url) : T(b.closed!.length + ' closed', { d: true })]
+    b.t ? link('jira-' + b.t.key, b.t.key, b.t.url) : b.pr ? link(prKey(b.pr), '#' + b.pr.number, b.pr.url)
+      : T(b.closed!.length + ' closed', { d: true })]
   const live = tickets.filter((t) => !t.closed || t.rel === 'story')
-  const statusW = Math.min(14, Math.max(0, ...live.map((t) => t.status.length))) + 2
+  const statusW = Math.min(14, Math.max(0, ...live.map((t) => t.status.length), ...lines.map((b) => b.pr?.state.length || 0))) + 2
   const whoW = Math.min(16, Math.max(6, ...live.map((t) => (t.assignee || 'nobody').length)))
   const col = Math.min(Math.floor(w / 2), Math.max(...lines.map((b) => widthOf(head(b)))) + 2)   // where the titles start
   const titleW = w - col - statusW - whoW
   return lines.map((b): Row => {
     const left = head(b)
     const segs: Seg[] = [...left, T(' '.repeat(Math.max(1, col - widthOf(left))))]
+    if (b.pr) {
+      if (titleW >= 8) segs.push(T(pad(b.pr.repo + ' · ' + b.pr.title, titleW - 2) + '  ', { d: true }))
+      const c = PR_TONE[b.pr.state]
+      segs.push(T(fit(b.pr.state, w - widthOf(segs)), c ? tone(c) : {}))
+      return { key: 'jira-t-' + prKey(b.pr), segs }
+    }
     if (b.t) {
       const title = b.t.rel === 'story' ? 'story' : b.t.summary || ''
       if (titleW >= 8) segs.push(T(pad(title, titleW - 2) + '  ', { d: true }))

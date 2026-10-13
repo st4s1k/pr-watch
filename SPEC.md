@@ -25,8 +25,10 @@ Earlier tries and why they were dropped: `ticketboard.html` (boxes everywhere: "
   WORK.md, PR (open the file or URL).
 - The Jira card: what others changed since Mark read, then the tickets as a tree, each with its key, title, status
   and assignee. The story's links are grouped under Jira's word for them, blockers first, the word said once. Every
-  closed ticket folds into the last line. With nothing new the card is one line ("nothing new · 4 open · 1 blocked")
-  until its heading opens it.
+  closed ticket folds into the last line. Under an open linked ticket, its PRs in any repo, found by its key in the
+  PR's title or branch: number, repo, title and one word, open, closed, merged, deploying, deployed or deploy failed (a
+  deploy run, a push run on the PR's base whose workflow's name says deploy, started after the merge; followed for 3
+  days). With nothing new the card is one line ("nothing new · 4 open · 1 blocked") until its heading opens it.
 - Every card folds (0.30.0). A click anywhere on its heading line folds it to that line, another opens it; a dim ▾
   (open) or ▸ (folded) before the title says so. No Show or Hide buttons. A button on the heading (Mark read, ▲ ▼)
   keeps its own click. A folded heading still says what the card holds ("61% · 11 of 18 steps", "2 merged · 1
@@ -94,7 +96,10 @@ and Jira cache in the temp folder).
   plugin's message: `PR #353 in acme-platform (ABC-101: …) is merged into main. ABC-103 waited for it.`
 - A ticket the story or a subtask links to in Jira (a blocker, any linked ticket), read with one status and later
   with another, is told the same way: `ABC-200 (Consumer of the revision) moved from In QA to Done, by qa.one.
-  ABC-100 links it as "relates to".` The story and its subtasks are not told: the workflow moves those itself.
+  ABC-100 links ABC-200 as "relates to".` The story and its subtasks are not told: the workflow moves those itself.
+  So is such a ticket's PR that opens, merges or closes, and a merged one's deploy that ends green or red:
+  `ABC-200's PR #44 in acme-ledger (…) is merged into main, and its deploy run on main ended green. ABC-100 links
+  ABC-200 as "relates to".`
 - Runs only in interactive sessions in a git repo; anywhere else it does nothing (no command, no timers). All of the
   above is in a service repo, one whose name has a folder under the tickets folder. In any other repo (the
   architecture repo, say) `/ticketboard KEY` shows the story, read from the repo beside it that the story folder's

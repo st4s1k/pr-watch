@@ -1,7 +1,7 @@
 // The Usage card's Day view as a picture (its numbers: dayview.ts): a faint line at every hour and a stronger one every
 // 3 h, what was used so far with the area under it and a dot at now in the week's tone, the calendar as a grey line,
-// where builds pause as an amber dashed line, and the last 3 h's pace dotted from now: up to where it meets that line
-// (a ring there, a dotted drop under it), else to the day's end. The gate's room at now (dayroom.ts) as a bar on the
+// where builds pause as an amber dashed line, where they go on after a wait as a green one, and the zig-zag dotted
+// from now (zigzag.ts), a ring where it first meets the pause line (a dotted drop under it), to the day's end. The gate's room at now (dayroom.ts) as a bar on the
 // dot at true size: what the builds running still spend in the week's tone, the next build's cost on top, green when
 // it fits under the pause line, red when it waits, then a dotted line from its top to an amber ring where builds go on
 // and a dotted drop under it. No words in it: the hours are a text row under it. Pure, no $.
@@ -30,8 +30,9 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   area(cv, used, foot, tone, 0.25)
   draw(day.calendar, mix(p.track, p.tick, 0.45), 0)
   if (day.line) draw(day.line, p.warning, 8)
+  if (day.resume) draw(day.resume, p.success, 8)
   const now = used[used.length - 1]!
-  if (!day.over) draw([day.used[day.used.length - 1]!, day.end], tone, 3)                 // the pace
+  for (let i = 1; i < day.zig.length; i++) draw([day.zig[i - 1]!, day.zig[i]!], tone, 3)   // the zig-zag
   if (day.cross) marked(cv, at(day.cross), foot, tone)
   polyline(cv, used, tone, 3)
   dot(cv, now, 5, tone)

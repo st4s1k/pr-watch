@@ -58,8 +58,9 @@
 #                                        checked now, or its diff, the only one the review reads
 #                   post-replies <repo> <pr>             after the push Auto-push asked for, your session posts the
 #                                        replies it drafted to the comments that push fixed (bin/postreplies.py)
-#                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket)
-#                                        or lets it go (bin/claims.py): PR Watch tells the session that claimed it
+#                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket
+#                                        in that repo) or lets it go (bin/claims.py): PR Watch tells the session that
+#                                        claimed it
 #                   wait <repo> <pr> "<who>" "<what>" [--link <url>] | unwait <repo> <pr>   the PR's ticket waits
 #                                        for someone outside GitHub (bin/waitmark.py): every PR of it amber, Merge holds
 #                                        them until unwait

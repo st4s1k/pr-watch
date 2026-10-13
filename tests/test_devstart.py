@@ -40,6 +40,7 @@ from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 7, 9, 0, tzinfo=timezone.utc)
 RETRY = "feature/ABC-121-retry"                        # a subtask of the story ABC-120
+TIE = "ABC-120 in api"                                 # the story's session in api (bin/tiekey.py)
 
 
 def session(name, cwd, sid=None, **more):
@@ -294,21 +295,22 @@ class DevStart(Setup):
     def test_three_running_or_starting_are_the_limit_and_a_reason(self):
         for n, (ticket, state) in enumerate((("ABC-1", "started"), ("ABC-2", "started"), ("ABC-3", "starting"))):
             self.alive.add(f"pr-watch+dev-api-{n}")
-            devstart.change(self.config, ticket, {"pr": f"api#{n}", "state": state, "at": "2026-10-07T08:55:00Z",
-                                                  "tmux": f"pr-watch+dev-api-{n}", "session": f"s{n}"})
+            devstart.change(self.config, f"{ticket} in api", {"pr": f"api#{n}", "state": state,
+                                                              "at": "2026-10-07T08:55:00Z",
+                                                              "tmux": f"pr-watch+dev-api-{n}", "session": f"s{n}"})
         self.due()
         self.assertEqual(self.started, [], "decided at the claim, not in each start's process")
-        kept = devstart.read(self.config)["ABC-120"]
+        kept = devstart.read(self.config)[TIE]
         self.assertEqual((kept["state"], kept["why"]), ("failed", "3 sessions Auto-fix started run already: end one, "
                                                                   "or open one yourself on ABC-120"))
         needsyou.announce.assert_called_once_with(self.config, "api", 199)
-        devstart.change(self.config, "ABC-3", None)
+        devstart.change(self.config, "ABC-3 in api", None)
         self.due(T0 + devstart.AGAIN + timedelta(minutes=1))
         self.assertEqual(self.started, [("api", 199)], "a slot freed: tried again")
 
     def test_a_start_that_finds_a_session_of_yours_on_the_ticket_by_then_stops_quietly(self):
         self.due()
-        meanwhile = lambda: ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+        meanwhile = lambda: ticketsession.change(self.config, TIE, {"session": "id-API-12", "name": "API-12"})
         hands = FakeHands(meanwhile=meanwhile)
         self.assertEqual(devstart.run(self.config, "api", 199, T0, hands), (False, "no longer wanted"))
         self.assertEqual(hands.launched, [])
@@ -331,12 +333,12 @@ class DevStart(Setup):
         hands = FakeHands(alive=self.alive)
         devstart.run(self.config, "api", 199, T0, hands)
         sid = hands.launched[0]["session"]
-        ticketsession.change(self.config, "ABC-120", {"session": sid, "name": "ABC-120 · Auto-fix"})   # seen once
+        ticketsession.change(self.config, TIE, {"session": sid, "name": "ABC-120 · Auto-fix"})   # seen once
         with mock.patch.object(background, "dead", return_value="exited with status 1"):
             said = devstart.due(self.config, T0 + timedelta(minutes=1), lambda: None)
         self.assertEqual(self.alive, set(), "its window, kept for its last screen, closes")
         self.assertEqual(said, ["api#199: the session Auto-fix started for ABC-120 ended (exited with status 1)"])
-        kept = devstart.read(self.config)["ABC-120"]
+        kept = devstart.read(self.config)[TIE]
         self.assertEqual((kept["state"], kept["why"]), ("failed", "its session ended at once (exited with status 1)"))
         self.assertEqual(ticketsession.read(self.config), {}, "else the card would ask which session is next")
         self.assertEqual(devtell.of(self.config, "api", 199).get("told"), None, "the findings it carried are untold")
@@ -349,13 +351,13 @@ class DevStart(Setup):
         devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
         self.alive.clear()
         devstart.due(self.config, T0 + timedelta(hours=1), lambda: None)   # never seen running: however late
-        self.assertEqual(devstart.read(self.config)["ABC-120"]["state"], "failed")
-        kept = dict(devstart.read(self.config)["ABC-120"], state="started", session="s9", tmux="pr-watch+dev-api-199",
+        self.assertEqual(devstart.read(self.config)[TIE]["state"], "failed")
+        kept = dict(devstart.read(self.config)[TIE], state="started", session="s9", tmux="pr-watch+dev-api-199",
                     at="2026-10-07T09:00:00Z")
-        devstart.change(self.config, "ABC-120", kept)
-        ticketsession.change(self.config, "ABC-120", {"session": "s9", "name": "ABC-120 · Auto-fix"})
+        devstart.change(self.config, TIE, kept)
+        ticketsession.change(self.config, TIE, {"session": "s9", "name": "ABC-120 · Auto-fix"})
         devstart.due(self.config, T0 + timedelta(hours=1), lambda: None)   # its window is gone, the ticket's for long
-        self.assertEqual(devstart.read(self.config)["ABC-120"]["state"], "ended")
+        self.assertEqual(devstart.read(self.config)[TIE]["state"], "ended")
         self.assertEqual(self.due(T0 + timedelta(hours=2)), [], "an ended one is not started again by itself")
         self.assertEqual(self.started, [("api", 199)])
 
@@ -368,14 +370,14 @@ class DevStart(Setup):
         self.assertIsNone(devstart.window(self.config, "api", 199))
 
     def test_a_merged_pr_drops_its_start_but_never_a_running_session(self):
-        devstart.change(self.config, "ABC-120", {"pr": "api#199", "state": "failed", "at": "2026-10-07T08:00:00Z",
+        devstart.change(self.config, TIE, {"pr": "api#199", "state": "failed", "at": "2026-10-07T08:00:00Z",
                                                  "why": "x"})
         devstart.drop(self.config, ["api#199"])
         self.assertEqual(devstart.read(self.config), {})
-        devstart.change(self.config, "ABC-120", {"pr": "api#199", "state": "started", "at": "2026-10-07T08:00:00Z",
+        devstart.change(self.config, TIE, {"pr": "api#199", "state": "started", "at": "2026-10-07T08:00:00Z",
                                                  "tmux": "pr-watch+dev-api-199", "session": "s1"})
         devstart.drop(self.config, ["api#199"])
-        self.assertTrue(devstart.read(self.config)["ABC-120"]["gone"], "the ticket's: its other PRs")
+        self.assertTrue(devstart.read(self.config)[TIE]["gone"], "the ticket's: its other PRs")
 
     def test_the_threads_turn_starts_it_and_a_merged_pr_forgets_it(self):
         started = []

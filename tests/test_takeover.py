@@ -30,7 +30,7 @@ from myprs import api as myprs  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
-T0, RETRY = devstart_tests.T0, devstart_tests.RETRY
+T0, RETRY, TIE = devstart_tests.T0, devstart_tests.RETRY, devstart_tests.TIE
 FakeHands, session = devstart_tests.FakeHands, devstart_tests.session
 MIN = timedelta(minutes=1)
 YOURS = {"session": "id-API-12", "name": "API-12", "pid": 1500}   # the session of yours, as bin/caller.py finds it
@@ -83,7 +83,7 @@ class Takeover(devstart_tests.Setup):
         self.assertIn("Auto-fix is on for api #199 and API-12, the person's session, did not answer in 10 min.",
                       launched["text"])
         self.assertIn("2 open findings of the private review at 1111111.", launched["text"])
-        kept = ticketsession.read(self.config)["ABC-120"]
+        kept = ticketsession.read(self.config)[TIE]
         self.assertEqual((kept["session"], kept["claimed"]), (launched["session"], ticketsession.STARTED),
                          "the ticket is its now, in place of yours")
         tell = self.tell()
@@ -113,7 +113,7 @@ class Takeover(devstart_tests.Setup):
                                    f"person's session, did not answer in 10 min. Leave {RETRY} to it: change nothing "
                                    "there and answer nothing for it. The person can give it back to you on its My PRs "
                                    "card.")
-        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], launched["session"], "still its")
+        self.assertEqual(ticketsession.read(self.config)[TIE]["session"], launched["session"], "still its")
         own = {"session": launched["session"], "name": "ABC-120 · Auto-fix", "pid": 1700}
         self.assertEqual(answers.answer(self.config, "api", 199, thread.ACK, "f1", "", own, late)[0], 0,
                          "the one that took it answers")
@@ -135,7 +135,7 @@ class Takeover(devstart_tests.Setup):
                       T0 + 10 * MIN + timedelta(seconds=30))
         hands = FakeHands(alive=self.alive)
         self.assertEqual(devstart.run(self.config, "api", 199, T0 + 11 * MIN, hands), (False, "no longer wanted"))
-        self.assertEqual((hands.launched, ticketsession.read(self.config)["ABC-120"]["session"]), ([], "id-API-12"))
+        self.assertEqual((hands.launched, ticketsession.read(self.config)[TIE]["session"]), ([], "id-API-12"))
 
     def test_a_session_you_give_the_pr_to_has_its_own_10_min(self):
         """What the one before was told and never answered is not the new one's silence."""
@@ -200,7 +200,7 @@ class Takeover(devstart_tests.Setup):
         hands = FakeHands(alive=self.alive)
         self.assertEqual(devstart.run(self.config, "api", 199, T0 + MIN, hands)[0], True)
         self.assertIn("and API-12 ended.", hands.launched[0]["text"])
-        kept = ticketsession.read(self.config)["ABC-120"]
+        kept = ticketsession.read(self.config)[TIE]
         self.assertEqual((kept["session"], kept.get("ended")), (hands.launched[0]["session"], None),
                          "the card no longer asks which session is next")
         self.assertEqual(self.tell()["because"], "API-12 ended")
@@ -218,7 +218,7 @@ class Takeover(devstart_tests.Setup):
     def test_a_teammates_comment_alone_starts_it_and_its_first_prompt_names_the_comment(self):
         self.settle_findings()
         self.comment()
-        ticketsession.change(self.config, "ABC-120", None)           # nobody on the ticket
+        ticketsession.change(self.config, TIE, None)           # nobody on the ticket
         self.found = []
         self.assertEqual(self.due(T0 + MIN), ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"],
                          "a comment alone starts one now")
@@ -248,7 +248,7 @@ class Takeover(devstart_tests.Setup):
         self.take(T0 + 10 * MIN)
         self.alive.clear()
         devstart.due(self.config, T0 + 60 * MIN, lambda: None)      # never seen running: however late
-        self.assertEqual(devstart.read(self.config)["ABC-120"]["state"], "failed")
+        self.assertEqual(devstart.read(self.config)[TIE]["state"], "failed")
         self.assertEqual(ticketsession.read(self.config), {}, "the ticket chooses again")
 
 

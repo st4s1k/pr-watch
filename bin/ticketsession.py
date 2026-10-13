@@ -1,32 +1,34 @@
 #!/usr/bin/python3
-"""One dev session per ticket: every PR of a ticket tells the same Claude session, chosen once (bin/devtell.py tells
-it). The PR's ticket is the story of the key it names (its review's, else its branch's or title's: bin/ticketkey.py; a
-subtask's story: bin/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>"). The ticket's sessions:
-yours that run on the PR's branch, on a branch of the ticket (a key in it whose story is the ticket), or whose name
-carries the ticket's key, its story's label (bin/ticketlabels.py) or the PR's own key; the most recent discussion
-first (bin/devsession.py). One named for another story is none of them. The first one seen, one named for the ticket
-before the others, becomes the ticket's session and keeps it, also on another branch, until you pick another (Change
-session on a card); another on the ticket gets nothing. The first choice after an update keeps the session the PR
-told before.
+"""One dev session per ticket and repo: every PR of a ticket in a repo tells the same Claude session, chosen once
+(bin/devtell.py tells it); a story with PRs in several repos has one session per repo (bin/tiekey.py). The PR's ticket
+is the story of the key it names (its review's, else its branch's or title's: bin/ticketkey.py; a subtask's story:
+bin/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>"). The ticket's sessions: yours that run on
+the PR's branch, on a branch of the ticket (a key in it whose story is the ticket), or whose name carries the ticket's
+key, its story's label (bin/ticketlabels.py) or the PR's own key; the most recent discussion first
+(bin/devsession.py). One named for another story is none of them. The first one seen, one in a clone of the PR's repo
+before the others, then one named for the ticket, becomes the ticket's session in that repo and keeps it, also on
+another branch, until you pick another (Change session on a card); another on the ticket gets nothing. The first choice
+after an update keeps the session the PR told before.
 While Jira is asked for a subtask's story nobody is chosen; a choice kept under the subtask's own key (its story was
 not known then) moves to the story. A session that gets a new id in the same process (/clear) stays the ticket's.
 When it ends, PR Watch says so once (actions.log) and every card of the ticket asks which one is told next; nothing is
 told meanwhile. One that comes back is the ticket's again.
 
-A session claims a PR with `pr-watch-ctl.sh claim <repo> <pr>` (bin/claims.py), or you give it one on the card
-(the session's name's menu, "Give #N to it"): either ties the ticket to it, and PR Watch's own pick ("the first on it") only
-proposes until then: the card says "picked by PR Watch". A pick never replaces a claim; a claim replaces anything. A
-session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is never picked for it again; a pick
-of one named for another story is dropped at the next send, and the ticket chooses again.
+A session claims a PR with `pr-watch-ctl.sh claim <repo> <pr>` (bin/claims.py), or you give it one on the card (the
+session's name's menu, "Give #N to it"): either ties the ticket in that repo to it, and PR Watch's own pick ("the first
+on it") only proposes until then: the card says "picked by PR Watch". A pick never replaces a claim; a claim replaces
+anything. A session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is never picked for it
+again; a pick of one named for another story is dropped at the next send, and the ticket chooses again; so is a pick
+outside the PR's repo once one in a clone of it is on the ticket.
 
-Kept in <state_dir>/ticketsessions.json: {ticket: {"session", "name", "pid", "at", "why", "claimed": "session" (it ran
-claim), "card" (you gave it) or "start" (a session Auto-fix started has it from its launch: bin/takeover.py; until
-it is first seen running, nobody is told and it is not seen gone), "ended": when it was seen gone}}; name and pid
-follow the session's newest process (a rename, a resume: follow()). While one Auto-fix started has the ticket,
-another's claim is refused: it is taken.
+Kept in <state_dir>/ticketsessions.json: {ticket in a repo (bin/tiekey.py): {"session", "name", "pid", "at", "why",
+"claimed": "session" (it ran claim), "card" (you gave it) or "start" (a session Auto-fix started has it from its launch:
+bin/takeover.py; until it is first seen running, nobody is told and it is not seen gone), "ended": when it was seen
+gone}}; name and pid follow the session's newest process (a rename, a resume: follow()). While one Auto-fix started has
+the ticket, another's claim is refused: it is taken.
 
 Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
-changed which got the findings: "this is error prone", then "one dev session per ticket".
+changed which got the findings: "this is error prone", then "one dev session per ticket". Per repo: bin/tiekey.py.
 """
 import os
 import sys
@@ -42,6 +44,7 @@ import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
 import ticketlabels  # noqa: E402
 import ticketroot  # noqa: E402
+import tiekey  # noqa: E402
 from core import files  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -54,12 +57,12 @@ def path(config):
 
 
 def read(config):
-    return files.read_tables(path(config))
+    return tiekey.read(path(config))
 
 
 def change(config, key, value):
     """One ticket's record replaced by `value` (None: none), under its file's lock."""
-    files.put_key(path(config), key, value)
+    tiekey.put(path(config), key, value)
 
 
 def drop(config, keys):
@@ -70,15 +73,17 @@ def drop(config, keys):
 # ---------- which ticket ----------
 
 def of_pr(config, repo_name, number, review):
-    """{key: what the session is kept under (None while Jira is asked for the story), ticket: the story shown on the
-    card or None, keys: the keys that name it} of a PR, from its private review (review: selfreview.read())."""
+    """{key: what the session is kept under, the ticket in the PR's repo (bin/tiekey.py; None while Jira is asked for
+    the story), ticket: the story shown on the card or None, keys: the keys that name it, repo: the PR's} of a PR,
+    from its private review (review: selfreview.read())."""
     review = review or {}
     named = ticketkey.find(review.get("branch"), review.get("title"), None, config.get("jira_team"))
     own = review.get("ticket") or (named[0] if named else None)
     if not own:
-        return {"key": thread.key_of(repo_name, number), "ticket": None, "keys": set()}
+        return {"key": thread.key_of(repo_name, number), "ticket": None, "keys": set(), "repo": repo_name}
     story = ticketroot.story(config, own)
-    return {"key": story, "ticket": story or own, "keys": {story or own, own}}
+    return {"key": story and tiekey.of(story, repo_name), "ticket": story or own, "keys": {story or own, own},
+            "repo": repo_name}
 
 
 def names_it(config, ticket, where, text):
@@ -151,12 +156,12 @@ def on_ticket(config, ticket, repo_name, branch, found, look):
 # ---------- its session ----------
 
 def kept_for(config, ticket):
-    """The ticket's record, or None. One kept under the PR's own key while its story was not known moves to the
-    story."""
+    """The ticket's record in the PR's repo, or None. One kept under the PR's own key while its story was not known
+    moves to the story; one kept per story before that names no repo moves to the repo of its session's folder."""
     data = read(config)
     if data.get(ticket["key"]):
         return data[ticket["key"]]
-    moved = next((key for key in sorted(ticket["keys"] - {ticket["key"]}) if data.get(key)), None)
+    moved = tiekey.taken_over(config, data, ticket)
     if not moved:
         return None
     change(config, ticket["key"], data[moved])
@@ -202,9 +207,25 @@ def unless_another(config, ticket, kept, name):
     stays: that was a word, not a guess."""
     if not kept or kept.get("claimed") or not for_another(config, ticket, name):
         return kept
-    change(config, ticket["key"], None)
-    prwatch.log_action(config["state_dir"], f"{ticket['key']}: {name} is named for another story, so it is no "
-                                            "longer its dev session; PR Watch chooses again")
+    return dropped(config, ticket["key"], name, "is named for another story")
+
+
+def unless_elsewhere(config, ticket, kept, running, there, look):
+    """The ticket's record, or None once it is dropped: PR Watch's own pick of a session whose folder is not a clone of
+    the PR's repo goes once one in a clone of it may be picked (there: proposed()), and the ticket chooses again. A
+    claim, or one you gave it on the card, stays."""
+    one = running.get(kept.get("session")) or {}
+    if kept.get("claimed") or not one.get("cwd") or look(one["cwd"])[0] == ticket["repo"] \
+            or not any(other["repo"] == ticket["repo"] for other in there):
+        return kept
+    return dropped(config, ticket["key"], one.get("name"), f"works outside {ticket['repo']}")
+
+
+def dropped(config, key, name, why):
+    """PR Watch's pick of the session `name` goes, said once (actions.log): None."""
+    change(config, key, None)
+    prwatch.log_action(config["state_dir"], f"{key}: {name} {why}, so it is no longer its dev session; PR Watch "
+                                            "chooses again")
     return None
 
 
@@ -214,9 +235,10 @@ def same_process(kept, running):
 
 
 def first(config, ticket, repo_name, number, there):
-    """The session the ticket gets first: of those named for it (its story's label, its key or the PR's own), else of
-    all on it, the one this PR told before (its telling from before one session per ticket, or its old pick on the
-    card), else the most recent discussion."""
+    """The session the ticket gets first in the PR's repo: of those in a clone of it, else of all on it; of those
+    named for it (its story's label, its key or the PR's own), else of all; the one this PR told before (its telling
+    from before one session per ticket, or its old pick on the card), else the most recent discussion."""
+    there = [one for one in there if one.get("repo") == repo_name] or there
     there = named_for_it(config, ticket, there) or there
     tell = devtell.of(config, repo_name, number)
     before = [tell.get("pick"), (tell.get("told") or {}).get("session")]
@@ -250,6 +272,9 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
         kept = read(config)[ticket["key"]]
     if kept:                                              # a pick named for another story goes: chosen again
         kept = unless_another(config, ticket, kept, (running.get(kept.get("session")) or kept).get("name"))
+    picks = proposed(config, repo_name, number, there)
+    if kept:                                              # a pick in another repo goes once one in this one may be
+        kept = unless_elsewhere(config, ticket, kept, running, picks, look)
     if kept and kept.get("claimed") == STARTED and not kept.get("pid") and kept.get("session") not in running:
         return shown                                      # Auto-fix's own, not listed yet: nobody is told meanwhile
     if kept and kept.get("session") in running:
@@ -265,7 +290,6 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
     if kept:
         kept = ended(config, ticket["key"], kept, now)
         return dict(shown, sessions=there, ended={"name": kept["name"], "at": kept["ended"]})
-    picks = proposed(config, repo_name, number, there)
     if not picks:                                         # those on it said no: the card offers them, tells none
         return dict(shown, near=there)
     own = first(config, ticket, repo_name, number, picks)
@@ -326,7 +350,7 @@ def hears(config, repo_name, number, review, session, now=None):
 
 def switch(config, repo_name, number, session, name=None, found=None, now=None):
     """A session picked in a card's name menu: (ok, message). The session picked becomes the ticket's own for every PR of
-    it; it must be one of yours that runs now."""
+    it in the PR's repo; it must be one of yours that runs now."""
     running = devsession.by_id(health.sessions() if found is None else found)
     if session not in running:
         return False, f"{name or 'That session'} no longer runs: pick another"
@@ -335,7 +359,7 @@ def switch(config, repo_name, number, session, name=None, found=None, now=None):
         return False, f"{ticket['ticket']}'s story is being read from Jira: try again in a minute"
     row = devsession.row(running[session])
     give_to(config, repo_name, number, ticket, row, "card", f"given on {repo_name} #{number}'s card", now)
-    about = f"every PR of {ticket['ticket']} tells it" if ticket["ticket"] else "this PR tells it"
+    about = f"every PR of {ticket['ticket']} in {repo_name} tells it" if ticket["ticket"] else "this PR tells it"
     return True, f"{health.label(row, 'That session')} is the session from now on: {about}"
 
 
@@ -347,8 +371,9 @@ def give_to(config, repo_name, number, ticket, row, by, why, now=None):
 
 
 def take(config, repo_name, number, row, now=None):
-    """`pr-watch-ctl.sh claim`: the session `row` ({session, name, pid}) runs the PR's ticket from now on, over PR
-    Watch's pick and over another's claim, but not over a session Auto-fix started (bin/takeover.py): (ok, message)."""
+    """`pr-watch-ctl.sh claim`: the session `row` ({session, name, pid}) runs the PR's ticket in its repo from now on,
+    over PR Watch's pick and over another's claim, but not over a session Auto-fix started (bin/takeover.py): (ok,
+    message)."""
     import takeover                                       # here: it imports this module
     ticket = of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))
     if not ticket["key"]:
@@ -357,7 +382,7 @@ def take(config, repo_name, number, row, now=None):
     if taken:
         return False, taken
     give_to(config, repo_name, number, ticket, row, "session", f"claimed by it for {repo_name} #{number}", now)
-    about = f"every PR of {ticket['ticket']}" if ticket["ticket"] else f"{repo_name} #{number}"
+    about = f"every PR of {ticket['ticket']} in {repo_name}" if ticket["ticket"] else f"{repo_name} #{number}"
     return True, f"{row.get('name') or 'This session'} has claimed {about}: PR Watch tells it, and only it"
 
 

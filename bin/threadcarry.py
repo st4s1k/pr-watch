@@ -4,8 +4,8 @@ session says (bin/threadreply.py) goes to the review (bin/threadreview.py), and 
 result and a mark you set on the card go to the PR's ticket's Claude session through Claude Code's messaging
 (bin/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/myprs/): the open findings when a session is
 first told (or you turn it on), then each new message. Off: only the findings you send from the card (Send to my
-session) and the review's answers to what your session said. The one told is the session of the PR's ticket, the
-same for all its PRs (bin/ticketsession.py); the review's answer to a reply goes back to the session that sent it
+session) and the review's answers to what your session said. The one told is the session of the PR's ticket, the same
+for all its PRs in the repo (bin/ticketsession.py); the review's answer to a reply goes back to the session that sent it
 (bin/threadsender.py).
 
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed

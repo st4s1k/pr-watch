@@ -138,10 +138,11 @@ def read_tables(path):
     return {key: value for key, value in read_json(path).items() if isinstance(value, dict)}
 
 
-def put_key(path, key, value):
-    """One entry of such a file replaced by `value` (None: it goes), under its lock."""
+def put_key(path, key, value, shape=None):
+    """One entry of such a file replaced by `value` (None: it goes), under its lock; shape(entries), when given, is
+    written for the entries read (a file whose keys changed form: bin/tiekey.py)."""
     with locked(path):
-        data = read_tables(path)
+        data = (shape or dict)(read_tables(path))
         data.pop(key, None)
         write_json(path, {**data, **({key: value} if value else {})})
 

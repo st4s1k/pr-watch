@@ -4,13 +4,13 @@
     pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>]   every PR of the ticket waits for them
     pr-watch-ctl.sh unwait <repo> <pr>                                 the mark goes
 
-The ticket is the PR's story, as one dev session per ticket keys it (bin/ticketsession.py of_pr()); a PR with no
-ticket is its own. While Jira is still asked for a subtask's story, wait and unwait are refused (a mark kept under
-the subtask would cover that PR alone; the story's is not found by it) and the card offers no form. While the mark
-is set, every PR of yours on the ticket shows "Waits for Lena" in amber on My PRs and the panel, and Merge holds
-them ("held: waits for Lena"); Review, Fix and Push go on. Each command is one line in actions.log. A PR that is not
-one of your open PRs at the last check: exit 1 and why. A mark goes when it is cleared (the command, Clear on the
-card), or once no open PR of yours is on its ticket (forget()).
+The ticket is the PR's story (bin/ticketsession.py of_pr()), in every repo; a PR with no ticket is its own. While Jira
+is still asked for a subtask's story, wait and unwait are refused (a mark kept under the subtask would cover that PR
+alone; the story's is not found by it) and the card offers no form. While the mark is set, every PR of yours on the
+ticket shows "Waits for Lena" in amber on My PRs and the panel, and Merge holds them ("held: waits for Lena"); Review,
+Fix and Push go on. Each command is one line in actions.log. A PR that is not one of your open PRs at the last check:
+exit 1 and why. A mark goes when it is cleared (the command, Clear on the card), or once no open PR of yours is on its
+ticket (forget()).
 
 Why: the maintainer, 2026-10-12, on three PRs of one story green "Nothing open · waits for an approval" with Merge
 on, while a question to a teammate on Slack was open: "we are waiting on something to be clarified, but the UI shows
@@ -37,8 +37,9 @@ def ticket(config, repo_name, number, review):
     """(the PR's ticket: its story, or "<repo>#<PR>" for a PR that names none; None while Jira is asked for the story;
     every key it goes by, the story first). review: its private review, else its card's facts (branch and title)."""
     found = ticketsession.of_pr(config, repo_name, number, review)
-    keys = [key for key in (found["key"], found["ticket"], *sorted(found["keys"])) if key]
-    return found["key"], list(dict.fromkeys(keys))
+    mark = found["key"] and (found["ticket"] or found["key"])   # the story's, not its session's in one repo
+    keys = [key for key in (mark, found["ticket"], *sorted(found["keys"])) if key]
+    return mark, list(dict.fromkeys(keys))
 
 
 def facts_of(config, repo_name, number, facts):

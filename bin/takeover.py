@@ -5,11 +5,11 @@ when nobody is on the ticket (as before), when the ticket's session, one of your
 which a session may claim it (bin/claimwait.py), or when it has not answered an item told to it since it has the
 ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's clock, whose reminder it replaces then);
 never while a prompt in its window holds it (bin/promptwait.py): it waits for you.
-A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended by itself
-is not started again by itself. The one it starts has the ticket from its launch (handover()); for every PR of the
-ticket, the failing checks yours was told and the teammates' comments that wait for a word go to it again, and the carry
-holds what goes to your side until it is first seen running (bin/threadcarry.py). Its card line: "PR Watch's own
-session fixes this: no session of yours answered in 10 min".
+A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended by itself is
+not started again by itself. The one it starts has the ticket in its repo from its launch (handover()); for every PR of
+the ticket there, the failing checks yours was told and the teammates' comments that wait for a word go to it again, and
+the carry holds what goes to your side until it is first seen running (bin/threadcarry.py). Its card line: "PR Watch's
+own session fixes this: no session of yours answered in 10 min".
 
 While a session Auto-fix started has the ticket, another session that claims one of its PRs or answers for one (ack,
 not-mine, a reply, a word on a teammate's comment) is told it is taken (refusal()): one writer on a branch. You can
@@ -165,10 +165,10 @@ def first(repo_name, number, review, branch, ids, labels, push):
 
 def handover(config, ticket, row, because, now):
     """At the launch of a session Auto-fix started (row: {session, name}): it has the ticket from now on, marked so
-    (nothing is told until it is first seen running), in place of any session of yours; for every PR of the ticket with
-    Auto-fix on, the failing checks still owed and the teammates' comments that wait for a word go to it again (its
-    first prompt has the findings of its own PR; the carry tells the others theirs). A step that breaks is a warning:
-    the session runs."""
+    (nothing is told until it is first seen running), in place of any session of yours; for every PR of the ticket in
+    its repo with Auto-fix on, the failing checks still owed and the teammates' comments that wait for a word go to it
+    again (its first prompt has the findings of its own PR; the carry tells the others theirs). A step that breaks is a
+    warning: the session runs."""
     try:
         ticketsession.claim(config, ticket, row, f"PR Watch's own session: {because}", now, by=ticketsession.STARTED)
     except Exception as failure:
@@ -190,7 +190,7 @@ def handover(config, ticket, row, because, now):
 
 
 def prs_of(config, ticket):
-    """[(repo, PR, its private review)] of the ticket's PRs with Auto-fix on."""
+    """[(repo, PR, its private review)] of the ticket's PRs with Auto-fix on (ticket: of_pr()'s key, in one repo)."""
     found = []
     for key in sorted(myprs.auto_fixes(config)):
         repo_name, number = thread.pr_of(key)

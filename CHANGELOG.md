@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.170.0 · 2026-10-13
 
 ### PR Watch's session on a ticket runs in Claude Code's auto mode
 - **Changed** PR Watch's session on a ticket no longer stops to ask at each step. It runs in Claude Code's auto mode,

@@ -156,7 +156,7 @@ class DevCheckouts(devstart_tests.Setup):
         row = dict(self.found[0], messaging=True)
         answer = {"kind": "answer", "for": self.sid, "who": "review", "text": "Fixed?"}
         with mock.patch.object(devhands, "Hands", return_value=self.hands):
-            threadsender.give(self.config, "api", 200, [(row, [answer])], lambda answers: "review: Fixed?", None,
+            threadsender.give(self.config, "api", 200, [(row, [answer])], lambda answers, row: "review: Fixed?", None,
                               send=lambda config, target, text: self.sent.append(text) or ("sent", ""))
         self.assertEqual(self.sent, [f"Work on api #200 only in {self.other}, a worktree of its branch {DB} made for "
                                      "you.\n\nreview: Fixed?"])

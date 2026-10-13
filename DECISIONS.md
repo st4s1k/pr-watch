@@ -801,13 +801,15 @@ shipped is in `CHANGELOG.md`.
   Claude Code version reads them. PR Watch's own fixer, in don't-ask mode (bin/fixtools.py), gets only the words pr-fix
   answers with, each its own rule: `ack`, `not-mine`, `reply`, `comment`, `claim`, `unclaim`, `post-replies` and
   `report`; any other word is refused, one line in Errors as today. Its guard (bin/guard/ctlcall.py) refuses the other
-  words too: setup's "Add them for me" allows every word in your settings. A session told about a PR that Claude Code's
-  list shows waiting on a prompt (bin/promptwait.py), with an open item of it that waits on it (not answered yet, or
-  taken with no question to the review since): each such item says "Waits for your approval in its window", amber, with
-  Open terminal for a window PR Watch started; the card has a call, notified once per prompt however many PRs it holds;
-  no reminder goes to it, nothing turns red and PR Watch's own session does not take the PR meanwhile. Those items count
-  again from the last time the prompt was seen: the time it waited for you is not its silence. The page grows by 540
-  bytes for it: tests/architecture.json's dashboard_bytes raised.
+  words too: setup's "Add them for me" allows every word in your settings. PR Watch's messages to its own fixer name
+  only those words: they leave out `wait` and `unwait`, which a session of yours is still offered (bin/devtell.py
+  protocol()). A session told about a PR that Claude Code's list shows waiting on a prompt (bin/promptwait.py), with an
+  open item of it that waits on it (not answered yet, or taken with no question to the review since): each such item
+  says "Waits for your approval in its window", amber, with Open terminal for a window PR Watch started; the card has a
+  call, notified once per prompt however many PRs it holds; no reminder goes to it, nothing turns red and PR Watch's own
+  session does not take the PR meanwhile. Those items count again from the last time the prompt was seen: the time it
+  waited for you is not its silence. The page grows by 540 bytes for it: tests/architecture.json's dashboard_bytes
+  raised.
   Why: on 2026-10-09 an Auto-fix session sat from 22:55 on a permission prompt for `pr-watch-ctl.sh ack`, though the
   user's settings allowed it, and three cards said "Stuck 49 min: … has not answered · nudged at 23:10": nothing said
   it waited for the maintainer. The maintainer: "maybe PR watch should allow sessions to use it's own commands?".

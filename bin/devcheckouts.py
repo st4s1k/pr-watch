@@ -26,6 +26,7 @@ import devhands  # noqa: E402
 import devstart  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import ticketsession  # noqa: E402
 from core import files  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -42,6 +43,21 @@ def own(config, target):
     session, window = target.get("session"), target.get("tmux")
     return next((kept for kept in devstart.read(config).values() if kept.get("state") == "started"
                  and (session and kept.get("session") == session or window and kept.get("tmux") == window)), None)
+
+
+def fixer(config, repo_name, number, target):
+    """is_fixer() for the PR's ticket's record now (ticketsession.current())."""
+    return bool(target) and is_fixer(config, ticketsession.current(config, repo_name, number) or {}, target)
+
+
+def is_fixer(config, kept, target):
+    """True when `target` (a row of Claude Code's session list, or None) is PR Watch's own fixer: the session Auto-fix
+    started has the ticket (`kept`: its record) under the target's id, or the target runs as one (own(): also by its
+    window, after a /clear gave it a new id). A message to it names only the words it may run (devtell.protocol())."""
+    if not target:
+        return False
+    return kept.get("claimed") == ticketsession.STARTED and kept.get("session") == target.get("session") \
+        or bool(own(config, target))
 
 
 def folder(config, repo_name, number, kept, now, hands=None):

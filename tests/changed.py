@@ -51,6 +51,8 @@ PARTS = {                                              # files no import names: 
     "tests/slowest.py": RUNNER,
     "tests/layers.py": ("test_changed",),
     "bin/updates/": ("test_update", "test_app", "test_newcode", "test_updaterestart"),   # run bin/update.py by path
+    "dev/memory/": ("test_devmemory",),                # the rest of dev/ and plugins/: their own checks, never the app's
+    "bin/build-app.sh": ("test_devtree",),
 }
 
 

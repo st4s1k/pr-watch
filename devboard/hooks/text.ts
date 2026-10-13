@@ -81,6 +81,25 @@ export function pack(parts: string[], w: number, max = 2) {
   return lines.map((l) => cut(l, w))
 }
 
+// A text on as many lines of `w` as it needs, whole: broken between its words, a word longer than a line broken in it
+export function wrap(s: string, w: number) {
+  if (w < 1) return [s]
+  const lines: string[] = []
+  let line = ''
+  for (const word of s.split(/\s+/).filter(Boolean)) {
+    const joined = line ? line + ' ' + word : word
+    if (width(joined) <= w) {
+      line = joined
+      continue
+    }
+    if (line) lines.push(line)
+    let rest = [...word]
+    for (; rest.length > w; rest = rest.slice(w)) lines.push(rest.slice(0, w).join(''))
+    line = rest.join('')
+  }
+  return [...lines, line]
+}
+
 // Spans as pr-watch says them: min, h, d, then w (never months)
 export function span(minutes: number) {
   if (minutes < 60) return minutes + ' min'

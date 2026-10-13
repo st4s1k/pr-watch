@@ -895,3 +895,5 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **SETTINGS: what each runner's sessions are shows whole or not at all, the same on the three lines** 99975133: Built
   by hand in the dev session.
 - **A pause line's words after its name are a faded amber, not dim grey** bf7d88ac: Built by hand in the dev session.
+- **The board knows Ghostty by GHOSTTY_RESOURCES_DIR where TERM_PROGRAM is missing: the week's chart is back** de1c8e93:
+  Built by hand in the dev session.

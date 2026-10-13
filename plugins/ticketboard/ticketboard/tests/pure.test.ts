@@ -1,0 +1,71 @@
+// The small pure pieces every card is built from: text fitting (rows/text.ts), PR segments (rows/prs.ts), the painted
+// cells (paint.ts). No stubs.
+import { expect, test } from 'claude-code/testing'
+import type { Pr } from '../hooks/model.ts'
+import { barCells, barParts, encode, paletteFor, PALETTES, spinCells } from '../hooks/paint.ts'
+import { chips, rowId, stateParts } from '../hooks/rows/prs.ts'
+import { ago, fit, pad, segWidth, spread, T, widthOf, wrap } from '../hooks/rows/text.ts'
+import { repoPart } from '../hooks/reader/words.ts'
+
+test('text: fit cuts with …, pad fills, wrap breaks at words, ago says how long in a few characters', () => {
+  expect(fit('abcdef', 4)).toBe('abc…')
+  expect(fit('abc', 4)).toBe('abc')
+  expect(fit('abc', 0)).toBe('')
+  expect(pad('ab', 4)).toBe('ab  ')
+  expect(wrap('one two three four', 9)).toEqual(['one two', 'three', 'four'])
+  expect(wrap('', 9)).toEqual([])
+  expect([ago(40), ago(12 * 60), ago(3 * 3600), ago(2 * 86400)]).toEqual(['40s', '12m', '3h', '2d'])
+})
+
+test('widths: a button counts its keycap, a painted strip its columns; spread pushes the right part to the edge', () => {
+  expect(segWidth({ btn: { key: 'k', label: 'go', press: 'x' } })).toBe(6)                           // [ go ]
+  expect(segWidth({ btn: { key: 'k', label: 'go', press: 'x', plain: true } })).toBe(2)
+  expect(segWidth({ btn: { key: 'k', label: 'go', press: 'x', plain: true, hotkey: 'g' } })).toBe(5)   // 1: go
+  expect(segWidth({ paint: { key: 'b', kind: 'bar', columns: 12, parts: [], total: 1 }, alt: [] })).toBe(12)
+  const row = spread([T('left')], [T('right')], 20)
+  expect(widthOf(row)).toBe(20)
+  expect(widthOf(spread([T('a'.repeat(30))], [T('b')], 20))).toBe(32)   // never less than one space between
+})
+
+test('a subtask\'s state splits into its word and its detail; a row\'s id is its key or key@repo', () => {
+  expect(stateParts('waits merge · PR #353')).toEqual(['waits merge', '#353'])
+  expect(stateParts('drafted · waits for #353')).toEqual(['drafted', 'waits for #353'])
+  expect(stateParts('to do')).toEqual(['to do', ''])
+  expect(rowId({ key: 'ABC-1' })).toBe('ABC-1')
+  expect(rowId({ key: 'ABC-1', id: 'ABC-1@platform' })).toBe('ABC-1@platform')
+})
+
+test('PR chips: as many as fit, then +n', () => {
+  const pr = (number: number): Pr => ({ number, url: 'https://github.example/acme/x/pull/' + number, state: 'OPEN', title: '', follow: false,
+    ci: '', ci_state: '', ci_failed: [], ci_optional: 0, branch: '', base: '', status: '', tone: 'green', todo: '', approvals: 0, changes: 0, comments: 0, threads: 0 })
+  const three = chips([pr(1), pr(22), pr(333)], 9, '')
+  expect(three.width).toBeLessThan(10)
+  expect(three.segs.map((s) => ('btn' in s ? s.btn.label : 't' in s ? s.t : '')).join('')).toBe('•#1 +2')
+  expect(chips([pr(1)], 9, 'row-x-').segs.find((s) => 'btn' in s)).toEqual({ btn: { key: 'pr-row-x-1', label: '#1', press: 'url:' + pr(1).url, plain: true, dim: false } })
+})
+
+test('paint: the bar shares its columns by steps, a gradient each, the track after; the spinner turns; cells encode', () => {
+  expect(barParts([{ tone: 'green', steps: 1 }, { tone: 'blue', steps: 1 }], 4, 8)).toEqual([{ tone: 'green', n: 2 }, { tone: 'blue', n: 2 }])
+  const p = PALETTES.dark
+  const cells = barCells([{ tone: 'green', steps: 2 }], 4, 6, p)
+  expect(cells.length).toBe(6)
+  expect(cells.map((c) => c[0]).join('')).toBe('━━━━━━')
+  expect(cells[2]).toEqual(['━', p.green])                                // a part ends on its bright colour
+  expect(cells.at(-1)).toEqual(['━', p.track])
+  expect(spinCells(p, 0)[0]![0]).not.toBe(spinCells(p, 1)[0]![0])
+  expect(paletteFor('light-daltonized')).toBe(PALETTES.light)
+  expect(paletteFor('dark')).toBe(PALETTES.dark)
+  const words = new Uint32Array(Uint8Array.from(atob(encode([['━', null]])), (c) => c.charCodeAt(0)).buffer)
+  expect([...words]).toEqual(['━'.codePointAt(0), 0x01000000, 0x01000000])
+})
+
+test('a repo\'s part of its name: what its neighbours do not share, never empty, the whole name when alone', () => {
+  const beside = ['acme-svc-invoices', 'acme-orders', 'acme-platform', 'acme-platform-team', 'acme-svc-report-daily-builder',
+    'acme-svc-report-weekly-builder', 'tickets', 'notes.md']
+  expect(repoPart('acme-svc-invoices', beside)).toBe('invoices')
+  expect(repoPart('acme-platform', beside)).toBe('platform')                    // its whole name starts another: its last word
+  expect(repoPart('acme-platform-team', beside)).toBe('dotnet')
+  expect(repoPart('acme-svc-report-daily-builder', beside)).toBe('daily-builder')   // "builder" alone would be two repos
+  expect(repoPart('acme-invoices', ['tickets', 'acme-invoices'])).toBe('acme-invoices')   // no neighbour like it
+})
+

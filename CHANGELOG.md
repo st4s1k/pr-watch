@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An approving review's note that your session left unchanged no longer holds Merge
+- **Fixed** **Merge** no longer waits on a note in an approving review that your session said "not changed" of.
+  GitHub cannot resolve such a note, and no reply goes under it, so it stayed open for good.
+- **Changed** On the card, that note now shows "not changed" with your session's why. It is muted, not counted, and
+  has no owner.
+- **Changed** A reply your session drafted for it still waits with **Post**. A note in a review that asks for changes,
+  or only comments, stays open as before.
+
 ## v1.170.2 · 2026-10-13
 
 ### The error commands and a page's start error move into the errors plugin

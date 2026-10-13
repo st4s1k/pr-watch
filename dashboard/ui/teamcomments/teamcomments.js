@@ -7,21 +7,22 @@
 // conversation", "in a review", its comment on GitHub; GitHub cannot resolve one, so Done or Not relevant closes it
 // here, and Post replies in the conversation), the status menu, which marks it here only, and Copy as prompt. Your
 // reply last: "answered, waits for <login>"; resolved on GitHub: "resolved"; either muted and not counted, its draft
-// and Post gone (replied: your reply is on GitHub). The card's word counts the open ones with the private review's
-// ("2 findings"); a change request outranks it: amber "Changes requested by <login>" until that reviewer approves or
-// dismisses. Your session's word on a comment (bin/teamcomments/said.py, `pr-watch-ctl.sh comment`) shows under it
-// as a finding's settle line: "fixed, staged" (green; "fixed, pushed 4a1b2c3 · replied" once Auto-push's push
-// carried it and its reply is up), "your call" (amber: the card needs your call), "not changed", each with why; the
-// reply it drafted shows under that with Post (for a fix, once it is pushed) until a reply of yours is on GitHub;
-// Post posts it there in your name, once (Auto-push on: your session posts a fix's). Your session's ack: an owner
-// line under it, "API-12 is on it" (ui/owner/, by label). The page's esc, api, toast, threadUi, findingsUi and
-// ownerUi; Copy as prompt is the page's (data-copy); threadUi.bind() opens the older replies' folds as a finding's;
-// when, the prompt's icon and a view are props.
+// and Post gone (replied: your reply is on GitHub). So is an approval's note said "not changed" (noted), Post kept.
+// The card's word counts the open ones with the private review's ("2 findings"); a change request outranks it: amber
+// "Changes requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
+// (bin/teamcomments/said.py, `pr-watch-ctl.sh comment`) shows under it as a finding's settle line: "fixed, staged"
+// (green; "fixed, pushed 4a1b2c3 · replied" once Auto-push's push carried it and its reply is up), "your call" (amber:
+// the card needs your call), "not changed", each with why; the reply it drafted shows under that with Post (for a fix,
+// once it is pushed) until a reply of yours is on GitHub; Post posts it there in your name, once (Auto-push on: your
+// session posts a fix's). Your session's ack: an owner line under it, "API-12 is on it" (ui/owner/, by label). The
+// page's esc, api, toast, threadUi, findingsUi and ownerUi; Copy as prompt is the page's (data-copy); threadUi.bind()
+// opens the older replies' folds as a finding's; when, the prompt's icon and a view are props.
 const teamUi = (() => {
   const MARKS = [["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const threads = pr => (pr.fromReviewers || {}).threads || [];
-  const open = pr => threads(pr).filter(t => !t.mark && !t.answered);
+  const wordOf = t => t.mark || (t.resolved ? "resolved" : t.noted ? "not changed" : t.answered ? "answered" : "");   // "": open
+  const open = pr => threads(pr).filter(t => !wordOf(t));
   const ON_NO_LINE = {conversation: "in the conversation", review: "in a review"};   // by its kind: conversation.py
   const placeOf = t => ON_NO_LINE[t.kind] || `${t.path || "the PR"}${t.line ? ":" + t.line : ""}`;
   const waitsFor = t => ([...t.comments].reverse().find(c => !c.mine) || {by: t.by}).by;   // the one you answered
@@ -55,7 +56,7 @@ const teamUi = (() => {
   const shownOf = t => ({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at, parts: [{kind: "text", text: c.text}]}))}});
   function state(pr, t) {                               // "outdated", "answered, waits for <login>", your session's word
     const words = `${t.outdated ? '<span class="tout">outdated</span>' : ""}${t.resolved ? '<span class="tanswered">resolved</span>'
-      : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}`;
+      : t.answered && !t.noted ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}`;
     return words ? `<div class="ftext">${words}</div>` : "";
   }
   function one(pr, t, when, icon = "", view) {         // a comment: in full, its state, owner, replies, row, draft
@@ -73,7 +74,7 @@ const teamUi = (() => {
   }
 
   function prompted(pr) {                               // each thread as the page's Copy as prompt takes a finding (promptOf)
-    return threads(pr).map(t => ({id: t.id, file: t.path || "", line: t.line, mark: t.mark || (t.resolved ? "resolved" : t.answered ? "answered" : ""),
+    return threads(pr).map(t => ({id: t.id, file: t.path || "", line: t.line, mark: wordOf(t),
       problem: `A teammate's comment${t.kind ? " " + placeOf(t) : ""}, from ${t.by} on GitHub (${t.url})${t.outdated ? ", on an outdated line" : ""}:\n`
         + t.comments.map(c => `${c.by}: ${c.text}`).join("\n")}));
   }
@@ -122,5 +123,5 @@ const teamUi = (() => {
     "your call": {list: [thread({said: {state: "your call", why: "it asks for a new table: the ticket does not say", reply: "", at: at("15", "10")}})]},
     "not changed, reply posted": {list: [thread({answered: true, said: {state: "not changed", why: "the retry already wraps it",
       reply: "The retry wraps this call already, so it stays.", at: at("15", "10"), posted: at("15", "20")}})]},
-  }}), {threads, open, over, one, prompted, bind});
+  }}), {threads, open, wordOf, over, one, prompted, bind});
 })();

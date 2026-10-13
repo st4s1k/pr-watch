@@ -28,7 +28,9 @@ Each comment then takes a finding's settle flow. The session says what it did wi
 `pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"] [--folder <path>
 | --diff <file>|-]` (`bin/commentreport.py`), shown under the comment as a finding's line: "fixed, staged" (green;
 "fixed, pushed 4a1b2c3" once the push Auto-push asked for carried it, "· replied" once its reply is up), "your call"
-(amber: the card needs your call, `bin/needsyou.py`), "not changed", each with why. A fix names where it is, as a
+(amber: the card needs your call, `bin/needsyou.py`), "not changed", each with why. An approving review's note your
+session said "not changed" is settled by that word (`settled.noted()`): muted, not counted, Merge does not wait on it,
+its drafted reply keeps Post; GitHub cannot resolve it and no reply goes under it. A fix names where it is, as a
 finding's reply does (`bin/fixplace.py`): its folder, its diff, or with neither the folder the command runs in, refused
 at once when that cannot hold the fix. It goes to the review as "fixed locally" with that place, so the review reads
 that local work again; Auto-push waits for every open comment as for every finding (`bin/pushready.py`). The reply the

@@ -1326,7 +1326,10 @@ shipped is in `CHANGELOG.md`.
   "from <login>", path:line opening the thread, its comments (the last 3, older folded), "outdated" when GitHub says
   so, Copy as prompt, and the status menu (Open, Done, Not relevant, Left as is), which marks it here only. Your reply
   last: "answered, waits for <login>", muted and not counted; resolved on GitHub, "resolved", muted and not counted
-  (2026-10-08: it shows as resolved, no longer leaves the card). The card's word
+  (2026-10-08: it shows as resolved, no longer leaves the card). An approving review's note your session said "not
+  changed" is settled by that word: muted, not counted, Merge does not wait on it, a drafted reply keeps Post; GitHub
+  cannot resolve it nor take a reply under it (the maintainer, 2026-10-13, on a card held by one: "I don't understand
+  why this is stuck"). The card's word
   counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
   requested by <login>" until that reviewer approves or dismisses (a pr-review lock or the old guard's hold is none:
   core/reviewbody.py, moved out of prwatch.py for it). Copy all as prompt takes them with their URL and

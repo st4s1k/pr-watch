@@ -212,6 +212,9 @@ row, its name after its switch; every phone keeps the row.
   hidden comments, PR Watch's own notes and a review that says only *"LGTM"* do not show.
 - Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
   GitHub: *"resolved"* within 10 minutes, muted, not counted.
+- A note in an approving review that your session left as it is: *"not changed"* with its why, muted, not counted.
+  **Merge** does not wait on it. GitHub cannot resolve such a note, and no reply goes under it. A reply your session
+  drafted still waits with **Post**.
 - The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks
   it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"Reviewing ·
   …"*) is no change request.

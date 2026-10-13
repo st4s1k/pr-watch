@@ -48,8 +48,9 @@ FAILED = "Teammates' comments not read"
 SAID_BY_THE_CHECK = {"auth", "rate", "down", "offline"}   # the check's own chip says these: no record here
 TIMEOUT = 30                                           # s: the check ends with this read, it never waits long
 AGAIN = 600                                            # s: a PR with something open is read again this often
-SHAPE = 3                                              # what one() reads: 2 since it takes the comments on no line,
-#                                                        3 since a reply of yours answers only the say it names
+SHAPE = 4                                              # what one() reads: 2 since it takes the comments on no line,
+#                                                        3 since a reply of yours answers only the say it names,
+#                                                        4 since a review's text says whether it approves
 
 
 def path(state_dir):

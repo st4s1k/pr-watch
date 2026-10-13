@@ -72,6 +72,20 @@ class Waits(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertEqual(api.waits(ready(**changes), "main"), ("waits", words))
 
+    def test_a_pr_github_blocks_while_nothing_else_holds_it_says_why(self):
+        """The maintainer, 2026-10-13, on a PR approved, its checks green, nothing open, that GitHub blocked: "now
+        what's holding the merge?". It had been opened into a feature branch: the checks a PR into main gets never ran."""
+        missing = ready(mergeState="BLOCKED", missingChecks=["test", "Code Quality", "secrets scanning"])
+        self.assertEqual(api.waits(missing, "main"),
+                         ("blocked", "GitHub blocks the merge: test, Code Quality, secrets scanning never ran on this PR"))
+        self.assertEqual(api.waits(ready(mergeState="BLOCKED", missingChecks=[]), "main"),
+                         ("blocked", "GitHub blocks the merge: a rule of the repo PR Watch cannot read"), "nothing to compare")
+        self.assertEqual(api.waits(dict(missing, reviewDecision="REVIEW_REQUIRED"), "main"), ("waits", "waits for an approval"),
+                         "a reason of its own card is said first: GitHub blocks for it too")
+        for state in ("CLEAN", "UNSTABLE", "HAS_HOOKS", None):
+            with self.subTest(state=state):
+                self.assertEqual(api.waits(ready(mergeState=state), "main"), ("ready", "merges when approved and green"))
+
     def test_a_story_that_waits_for_someone_is_held_before_anything_else(self):
         self.assertEqual(api.waits(ready(waitsFor="Lena"), "main"), ("held", "held: waits for Lena"))
         self.assertEqual(api.waits(ready(waitsFor="Lena", draft=True, findings=2, reviewDecision=None), "main"),
@@ -171,7 +185,7 @@ class Merge(unittest.TestCase):
         lines = self.run_once(kit, ready(71, base="feature/x"), ready(72, draft=True), ready(74, findings=1),
                               ready(75, ci={"state": "red"}), ready(76, comments=1), ready(77, calls=1),
                               ready(78, reviewDecision="REVIEW_REQUIRED"), ready(79, behind=2),
-                              ready(80, behind=None))
+                              ready(80, behind=None), ready(81, mergeState="BLOCKED"))
         self.assertEqual((self.merges(kit), lines, kit.messages), ([], [], []))
 
     def test_one_merge_per_repo_at_a_check_the_others_are_compared_with_the_new_main_at_the_next(self):
@@ -226,6 +240,8 @@ class Merge(unittest.TestCase):
         self.assertEqual(self.line(kit, ready(reviewDecision="REVIEW_REQUIRED")), {"kind": "waits", "text": "waits for an approval"})
         self.assertEqual(self.line(kit, ready(base="feature/x")), {"kind": "base", "text": "not merged: its base is feature/x"})
         self.assertEqual(self.line(kit, ready(behind=4)), {"kind": "waits", "text": "waits: behind main"})
+        self.assertEqual(self.line(kit, ready(mergeState="BLOCKED", missingChecks=["test"])),
+                         {"kind": "blocked", "text": "GitHub blocks the merge: test never ran on this PR"})
         running = {"state": "running", "runningChecks": [{"name": "test", "required": True, "since": None}]}
         self.assertEqual(self.line(kit, ready(ci=running)), {"kind": "checks", "text": "waits for test"},
                          "only the check: the card says Merge merges it then")

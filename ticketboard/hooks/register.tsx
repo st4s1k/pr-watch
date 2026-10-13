@@ -186,7 +186,7 @@ export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     if (!e.isInteractive || !wire.io) return next(e)
     const facts = makeFacts(wire.io)
-    board.tickets = (await facts.config('tickets_dir')) || (await wire.io.vars()).HOME + '/Workspace/tickets'
+    board.tickets = (await facts.config('tickets_dir')) || (await wire.io.vars()).HOME + '/tickets'
     const found = await probe(facts, e.cwd, board.tickets).catch(() => null)
     if (!found || !found.service) return next(e)
     board.service = found.service

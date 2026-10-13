@@ -65,21 +65,21 @@ test('the jira card says why when Jira cannot be read', () => {
 test('the tickets as a tree: the story, its open subtasks with their links, the closed ones folded, then the story\'s links in Jira\'s words', () => {
   const t = (key: string, rel: string, status: string, more: Partial<JiraTicket> = {}): JiraTicket =>
     ({ key, rel, status, assignee: 'you', updated: '', closed: status === 'Closed', url: 'https://jira.example/browse/' + key, ...more })
-  const tickets = [t('API-8018', 'story', 'Pending'), t('API-8028', 'subtask', 'Closed', { via: 'API-8018' }),
-    t('API-8029', 'subtask', 'Pending', { via: 'API-8018' }), t('API-8030', 'subtask', 'Pending', { via: 'API-8018' }),
-    t('API-8031', 'subtask', 'Closed', { via: 'API-8018' }),
-    t('XY-18', 'linked', 'In Progress', { via: 'API-8018', how: 'implements', assignee: '' }),
-    t('API-8012', 'linked', 'Closed', { via: 'API-8018', how: 'blocked by', assignee: 'someone' }),
-    t('API-8036', 'linked', 'Open', { via: 'API-8030', how: 'relates to', assignee: 'someone' })]
+  const tickets = [t('ABC-7064', 'story', 'Pending'), t('ABC-7288', 'subtask', 'Closed', { via: 'ABC-7064' }),
+    t('ABC-7304', 'subtask', 'Pending', { via: 'ABC-7064' }), t('ABC-7340', 'subtask', 'Pending', { via: 'ABC-7064' }),
+    t('ABC-7347', 'subtask', 'Closed', { via: 'ABC-7064' }),
+    t('XY-18', 'linked', 'In Progress', { via: 'ABC-7064', how: 'implements', assignee: '' }),
+    t('ABC-7043', 'linked', 'Closed', { via: 'ABC-7064', how: 'blocked by', assignee: 'someone' }),
+    t('ABC-4000', 'linked', 'Open', { via: 'ABC-7340', how: 'relates to', assignee: 'someone' })]
   const rows = cardOf(board(BOARD, 95, [], '', { jira: { ok: true, new: 0, events: [], tickets }, fold: { jira: true } }), 'jira')
   const tree = rows.slice(1).map((r) => said(r).replace(/ {2,}/g, '  ').trimEnd())
   expect(tree).toEqual([
-    '  API-8018  story  Pending  you',
-    '  ├─ API-8029  Pending  you',
-    '  ├─ API-8030  Pending  you',
-    '  │  ╰─ relates to  API-8036  Open  someone',
+    '  ABC-7064  story  Pending  you',
+    '  ├─ ABC-7304  Pending  you',
+    '  ├─ ABC-7340  Pending  you',
+    '  │  ╰─ relates to  ABC-4000  Open  someone',
     '  ├─ implements  XY-18  In Progress  nobody',
-    '  ╰─ 3 closed  API-8028  API-8031  API-8012',
+    '  ╰─ 3 closed  ABC-7288  ABC-7347  ABC-7043',
   ])
   fits({ ...BOARD, jira: { ok: true, new: 0, events: [], tickets } })
 })

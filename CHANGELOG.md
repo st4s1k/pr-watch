@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.172.0 · 2026-10-14
 
 ### When you name another repo, PR Watch's session on a ticket moves there
 - **Fixed** A ticket's session that asked which repo can now move. Name a repo PR Watch watches in your answer, and

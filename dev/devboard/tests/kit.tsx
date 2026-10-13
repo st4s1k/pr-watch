@@ -173,7 +173,8 @@ export const scrollTo = (ui: Ui, offset: number, columns = 140) =>
 export const has = async (ui: Pick<Mounted, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 // A click on a hit layer, at its row `y`: the second row of a card's layer is its title line (it folds the card), so a
 // click in a card is on its third
-export const click = (ui: Ui, key: string, y = 2) => ui.pointer({ type: 'down', x: 1, y, button: 'left', in: 'hit-' + key })
+// x 6: past a queue's numbers, where a click places a pause here (queuehit.tsx)
+export const click = (ui: Ui, key: string, y = 2) => ui.pointer({ type: 'down', x: 6, y, button: 'left', in: 'hit-' + key })
 export const clickTitle = (ui: Ui, key: string) => click(ui, key, 1)
 // A dropdown's pick, as the person makes it: a click on its face opens its list, a click on the option picks it
 export async function pick(ui: Ui, key: string, value: string) {
@@ -185,9 +186,7 @@ export const face = (b: Node) => (b.props?.plain ? String(b.props?.label) : '[ '
 // A list's title line as the terminal lays it: its parts one column apart, the words padded to their room
 export const titleLine = (head: Node) =>
   inFlow(head).map((k) => (k.type === 'Button' ? face(k) : said(k).padEnd(Number(k.props?.width)))).join(' ')
-// What the screen shows of <key>, the queues' ‖ and the pause line each shows only under the pointer left out
-export const drawn = async (ui: Ui, key: string) => unhovered((await ui.find({ key }))?.text || '')
-export const unhovered = (text: string) => text.replace(/‖?‖ ── pause here: [^─]*─*…?/g, '')
+export const drawn = async (ui: Ui, key: string) => (await ui.find({ key }))?.text || ''
 export const edge = async (ui: Ui, key: string) => (await ui.find({ key }))?.props.borderColor
 
 // A Raster's cells: [character, colour] each
@@ -208,7 +207,7 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {},
-  end: () => {}, session: () => {}, pauseAt: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, suiteLog: () => {}, setting: () => {} }
+  end: () => {}, session: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, suiteLog: () => {}, setting: () => {} }
 
 // What a test opens: Sessions, Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
 // (their buttons'); `folded`: the cards it folds

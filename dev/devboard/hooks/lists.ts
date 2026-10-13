@@ -6,6 +6,7 @@ import { heldByYou } from './reader/watchlanes.ts'
 
 export type ListKey = 'queue' | 'bugs' | 'tools' | 'released' | 'done'
 export type QueueKey = Exclude<ListKey, 'released' | 'done'>
+export const isQueue = (key: ListKey): key is QueueKey => key === 'queue' || key === 'bugs' || key === 'tools'
 // `lines`: an item's lines on the card, when more than one (Released: its tag, then its titles)
 type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string; lines?: number }
 

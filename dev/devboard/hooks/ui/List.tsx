@@ -26,6 +26,7 @@ export type PickProps = { pick: string; onPick: (pick: string) => void }
 export type ListOf<T> = ListProps & PickProps & {
   list: ListKey; title: string; items: T[]; empty: string; row: (item: T, at: number, k: number) => RenderElement | RenderElement[]
   words?: (range: string) => string[]; fill?: number
+  hit?: (shown: T[]) => RenderElement   // a hit layer of its own over the rows shown (a queue's: QueueList.tsx), else the card's
 }
 
 const scrollButtons = (list: ListKey, onScroll: ListProps['onScroll']): Press[] =>
@@ -49,13 +50,13 @@ function head(list: ListKey, title: string, words: string[], iw: number, select:
   )
 }
 
-export function List<T>({ list, title, items, empty, row, words = () => [], fill, width, top, selected, onScroll, pick, onPick }: ListOf<T>) {
+export function List<T>({ list, title, items, empty, row, words = () => [], fill, hit, width, top, selected, onScroll, pick, onPick }: ListOf<T>) {
   const iw = inside(width)
   const rows = rowsFor(pick, items.length, fill)
   const { from, shown, scrolls, range } = page(items, top, rows)
   const select = <Dropdown key={'rows-' + list} options={CHOICES.map((value) => ({ value }))} value={pick} none={String(rows)} onPick={onPick} />
   return (
-    <ListCard key={list} width={width} selected={selected}
+    <ListCard key={list} width={width} selected={selected} layer={hit && shown.length ? hit(shown) : undefined}
       head={head(list, title, words(range), iw, select, scrolls && !shut(list) ? scrollButtons(list, onScroll) : [])}>
       {shown.length ? shown.flatMap((x, k) => row(x, from + k, k)) : <Line key={list + '-empty'} width={iw} segs={[{ t: empty, d: true }]} />}
     </ListCard>

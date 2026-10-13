@@ -10,27 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The usage gate lets a build start only if there is room under the pause line for it, counting the builds still running.** *(S · bug)*
-   The maintainer, 2026-10-13: "how about hysteresis, in devboard and pr watch?", then "yes" to room for the next
-   one rather than a fixed band. Today usage/usage.py gate() waits only while the week used is over the pace line
-   plus gate.json's points (over = used > calendar + points), and each runner asks it alone before its item
-   (runner/ts/waitsworld.mjs gate: usage.py --gate): the moment use drops to the line all three runners start, their
-   builds (about 0.1 to 0.3 % of the week each) push use back over it, and the gate flips between waiting and open
-   all day. Expected: --gate takes the build's expected cost in % of the week (--cost, the board's own figure for
-   that item: reader/expected.ts, its size and kind, or its parts' cost) and counts the expected cost still left of
-   the builds running in the other lanes (their cost less what they spent, as forecast.ts need() does); a build
-   starts only when used + left of the running ones + its cost <= the line + points, else it waits and its back time
-   is when the line reaches that sum. The week's last 12 h stay free; a cost not known counts as its size's usual.
-   The board's waiting lane says "waits for room · about 02:10". The same rule drives forecast.ts's pause line (item
-   1 of this queue): one function for both, so the board and the runners never differ. Tests: three runners at the
-   line each with a 0.2 % build: one starts, the others wait with a back time; a build that fits under the line
-   starts; the last 12 h start everything; a missing cost uses its size's usual.
-   Confirmed: the maintainer, 2026-10-13: "yes" (room for the next build, counting the running ones, not a fixed
-   band).
-   Pinned: first (the maintainer, 2026-10-13 01:50: "we need devboard hysteresis tonight, cause we already approached the
-   limit (almost)").
-
-2. **Usage's Day chart shows the gate's room at now: the running builds and the next one stacked on your use, green when it fits, red with a ring when it waits.** *(S · polish)*
+1. **Usage's Day chart shows the gate's room at now: the running builds and the next one stacked on your use, green when it fits, red with a ring when it waits.** *(S · polish)*
    The maintainer, 2026-10-13: "would be nice to see the hysteresis visualized in the chart", then "the mockup looks
    fine for now" (~/Workspace/pr-watch-tools/mockups/gate-room/gate-room.png: A room, B no room). Needs "The usage
    gate lets a build start only if there is room under the pause line for it" (its figures: what the running builds
@@ -47,7 +27,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "the mockup looks fine for now".
    Pinned: after "The usage gate lets a build start only if there is room under the pause line for it, counting the builds still running."
 
-3. **Usage's "builds pause at about 03:00" can be 30 min off either way: the week's % it starts from is a whole number.** *(S · bug)*
+2. **Usage's "builds pause at about 03:00" can be 30 min off either way: the week's % it starts from is a whole number.** *(S · bug)*
    The maintainer, 2026-10-13: "can the extrapolated pause line time be more accurate?", then "queue the pause-
    time". At 00:51 Anthropic's live week was 37 % (usage-live.json: "week": 37.0); the last 3 h's pace 32.5 → 37 %,
    1.5 % an hour, against the pause line's 0.6; the gap 2.0 points, so they meet in about 2.2 h: 03:00. The true
@@ -63,7 +43,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "queue the pause-time" (to: tenths from the replies since the live % last
    went up, the time to the nearest 10 min).
 
-4. **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S · bug)*
+3. **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S · bug)*
    The maintainer, 2026-10-13: "can't see what's written when lines are long", a screenshot of the Notifications
    card: the costly note (toasts.ts: who + the item cut at 60 + " has cost N M, twice a usual build (U M)") is cut
    again at the line's end by ui/Line.tsx (one line, cut with …), so "has cost …" is lost. Expected: in the opened
@@ -72,7 +52,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    longer cuts the item's title at 60 (the wrap shows it all). Tests (devboard/tests): a 200-character note at 80
    columns opens on 3 lines whose words add up to the whole text, the × on line one; the folded card is one line.
 
-5. **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
+4. **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
    Found 2026-10-13: three items queued in work.md with their title wrapped at 116 columns were missing from the Dev
    tools fold's Queue (the maintainer: "I see 3 queues on the devboard and none of them mention what you say"),
    while runner/queuefile.py read all five. devboard/hooks/reader/queue.ts LISTED (/^\d+\. \*\*(.+?)\*\* \*\((\w+) ·
@@ -82,7 +62,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    before "** *(S · bug)*" lists it with its whole title, size and kind; the board's count and the runner's
    queuefile.read agree on the same text.
 
-6. **The Waiting card's Flaky count holds every flaky test ever logged; it counts only the last 7 days.** *(S · bug)*
+5. **The Waiting card's Flaky count holds every flaky test ever logged; it counts only the last 7 days.** *(S · bug)*
    The maintainer, 2026-10-13, a board screenshot: "Flaky 5 · last 10-06 21:47 ·
    test_rebase_now_asks_first_and_the_one_switch_in_the_panel" ("I wonder what these are"); state/flaky.log's lines
    are from 10-05 and 10-06, none of those tests failed since in about 60 full runs, and since both of DECISIONS "A
@@ -94,7 +74,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "I think your picks are reasonable" (the pick: count only the last 7
    days).
 
-7. **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.** *(S · bug)*
+6. **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.** *(S · bug)*
    Seen 2026-10-10 ("/devboard: Unknown command" in a session whose folder had drifted into pr-watch/bin across a
    reload); devboard/hooks/register.tsx registers only when the session's cwd is exactly ~/Workspace/pr-watch or
    ~/Workspace/pr-watch-tools (PLACES, cwd === home + p). Expected: their subfolders count too (cwd is the place or
@@ -103,7 +83,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    and pr-watch-tools/runner register; pr-watch-dev and pr-watch-tools.wt do not; the exact places still do.
    Confirmed: the maintainer, 2026-10-13: "I think your picks are reasonable" (the pick: accept their subfolders).
 
-8. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
+7. **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)*
    The maintainer, 2026-10-13: "make the line saying builds pause here in the queues also yellow, to have a visual
    association of meaning". Today devboard/hooks/components/QueueList.tsx cutLine() draws every cut dim; Usage draws
    the pause amber (the chart's dashed line in p.warning, "28 % ahead", the "go on" time). Expected: the pause's
@@ -113,7 +93,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (devboard/tests): the pause's cut row is drawn in warning, the window's and the week's are not, in each theme.
    Confirmed: the maintainer, 2026-10-13 (the request itself).
 
-9. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+8. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
    The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
    make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
    rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
@@ -139,22 +119,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
    Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
 
-10. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
-    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
-    tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
-    02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
-    start to wait), each queue's when its item under the line can start again (the line has climbed to the use after
-    the items above it), later in the Queue because more build cost runs before its item. Today
-    devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here
-    from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting
-    point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the
-    pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting
-    point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests):
-    a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
-    go-on time alone; the from time equals the Day view's for the same usage.
-    Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
+9. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+   The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
+   tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
+   02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
+   start to wait), each queue's when its item under the line can start again (the line has climbed to the use after
+   the items above it), later in the Queue because more build cost runs before its item. Today
+   devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here
+   from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting
+   point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the
+   pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting
+   point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests):
+   a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
+   go-on time alone; the from time equals the Day view's for the same usage.
+   Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
 
-11. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+10. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
     Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
     only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
     Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
@@ -879,3 +859,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   no new item says "dropped" and counts as done, so × clears it. The groom's removals never pair with an item.
   errorwatch.py --list and --clear say the same (runner/requeued.py, the board's reader/requeued.ts). Trading #196's two
   errors will show their new titles and releases. The board reloads by itself; errorwatch.py uses it at its next run.
+- **The usage gate lets a build start only if there is room under the pause line for it, counting the builds still
+  running.** *(S · bug)* 0e37bcb: A build now starts only when there is room for it under the pause line. Room counts
+  the week used, what the other runners' builds still need, and its own expected cost. A runner the gate lets go leaves
+  a claim that the others count until its build starts, and the runners ask one at a time. So three runners no longer
+  all start the moment use drops to the line. A waiting runner shows "waits for room · about 02:10" on the board, and
+  the board's pause line follows the same rule. Live at the runners' restart; the board reloads by itself.

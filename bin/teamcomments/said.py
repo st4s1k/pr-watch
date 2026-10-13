@@ -22,7 +22,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
-from teamcomments import read  # noqa: E402
+from teamcomments import named, read  # noqa: E402
 
 FIXED, CALL, UNCHANGED = "fixed", "your call", "not changed"
 STATES = (FIXED, CALL, UNCHANGED)                      # the command's words, in its usage's order
@@ -96,14 +96,19 @@ def unsure(state_dir):
 
 def landed(state_dir, found):
     """The check's turn: each post that may not have landed, read since it was sent, is settled by that read. Your
-    reply with its text in the thread: posted; none: it did not land, and Post is back. found: read.read()."""
+    reply in the thread as Post sent it, or in the conversation ending with its draft (Post sends it after the
+    comment's link and quote, named.reply_to(), and the quote follows an edit of the comment): posted; none: it did
+    not land, and Post is back. found: read.read()."""
     for key, words in of(state_dir).items():
         record = found.get(key) or {}
         for thread in record.get("threads") or []:
             word = words.get(thread["id"]) or {}
             if not word.get("unsure") or str(record.get("readAt") or "") <= str(word.get("posted") or ""):
                 continue
-            there = any(one.get("mine") and one.get("text") == word["reply"].strip()[:read.TEXT]
+            draft = word["reply"].strip()
+            sent = named.reply_to(thread, draft).strip()[:read.TEXT]     # a reply past read.TEXT is read cut
+            there = any(one.get("mine") and (one.get("text") == sent or thread.get("kind")
+                                             and str(one.get("text") or "").endswith(draft))
                         for one in thread.get("comments") or [])
             if there:
                 change(state_dir, key, thread["id"], lambda last: {one: value for one, value in last.items()

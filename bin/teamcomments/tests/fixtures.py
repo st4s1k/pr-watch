@@ -59,11 +59,12 @@ def on_github(kit, *threads):
         kit.github.answers[FRESH + ("-f", f"thread={one['id']}")] = {"data": {"node": one}}
 
 
-def no_line_on_github(kit, said_now, *conversation):
+def no_line_on_github(kit, said_now, *conversation, reviews=()):
     """GitHub's answer to the read of one comment in the conversation (talk()) or one review (review()) just before a
-    post (fresh.py), with the PR's conversation now."""
+    post (fresh.py), with the PR's conversation and its reviews now."""
     kind = "PullRequestReview" if "state" in said_now else "IssueComment"
-    node = dict(said_now, __typename=kind, **{fresh.ON[kind]: {"comments": {"nodes": list(conversation)}}})
+    node = dict(said_now, __typename=kind, **{fresh.ON[kind]: {"comments": {"nodes": list(conversation)},
+                                                               "reviews": {"nodes": list(reviews)}}})
     kit.github.answers[FRESH + ("-f", f"thread={said_now['id']}")] = {"data": {"node": node}}
 
 

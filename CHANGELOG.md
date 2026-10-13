@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your reply in a PR's conversation answers only the comment it names
+
+- **Fixed** A second reply drafted for a comment in a PR's conversation now posts. Before, one reply marked every
+  earlier comment answered, so the next Post was refused.
+- **Changed** Your reply answers only the comment it names: by its link, its quote, or its author's `@login`. A reply
+  that names nothing answers only the latest comment before it.
+- **Changed** Post starts a reply in the conversation with the comment's link and first line. An example is
+  `> [lena](…): Rename the flag.` So the reply answers that comment, whatever came after it.
+- **Changed** Each of your PRs is read once more after the update. A comment that an earlier reply did not name shows
+  open again.
+
 ## v1.168.2 · 2026-10-13
 
 ### A claim takes the story's PRs in its own repo only

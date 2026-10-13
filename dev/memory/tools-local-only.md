@@ -23,6 +23,11 @@ moves into the repo as dev/memory, cleaned, linked by setup.sh ("In the repo"); 
 lock ref on origin ("Lock on origin", tools queue item 7). The ticket board moves in too, as plugins/ticketboard
 with history, and ticket-workflow as skills/ticket-workflow with the company parts in a local TEAM.md ("One source").
 
-**How to apply:** until the move ships, the old folder ~/Workspace/pr-watch-tools still runs. After it, every
-~/Workspace/pr-watch-tools path in memory, skills and docs means <pr-watch>/dev. Keep the old folder as the archive
+**Shipped 2026-10-13 22:55** (cutover.sh, pushed as d5cbb490 on the maintainer's "yes"): the tools are dev/, the ticket
+board plugins/ticketboard, the work folders ~/Workspace/pr-watch-work/, this memory a link to dev/memory (Claude
+Code's own copy kept as memory.before-move). The skills, the progress skill and both marketplace entries were
+re-pointed the same night. A tools item counts once it is on GitHub: push dev/work.md, or drop it in dev/inbox/tools/.
+
+**How to apply:** every old ~/Workspace/pr-watch-tools path in memory, skills and docs means <pr-watch>/dev, and
+~/Workspace/ticket-board means <pr-watch>/plugins/ticketboard. Keep the old folder as the archive
 until the maintainer says to delete it ([[no-rushed-deletes]]). Related: [[tools-queue]], [[board-depends-one-way]].

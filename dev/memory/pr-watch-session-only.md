@@ -12,4 +12,4 @@ This session (opened in ~/Workspace/pr-watch) is for PR Watch and its dev tools 
 
 **Why:** the maintainer (2026-10-05), when the ticket board mod was being built from here: "separate responsibilities, the devboard is for pr-watch development", "this is not a pr-watch domain task, so it shouldn't be in it's tools", "the goal is to move ticket board development to another session and keep this session for pr-watch only".
 
-**How to apply:** pr-watch-tools holds only what builds PR Watch (runner, devboard, specs of queue items). The ticket board lives in ~/Workspace/ticket-board (SPEC.md there). Don't spawn agents from here for non-PR-Watch work; point the maintainer to a session in that folder. See [[no-rushed-deletes]].
+**How to apply:** pr-watch-tools holds only what builds PR Watch (runner, devboard, specs of queue items). The ticket board lives in ~/Workspace/pr-watch/plugins/ticketboard (SPEC.md there). Don't spawn agents from here for non-PR-Watch work; point the maintainer to a session in that folder. See [[no-rushed-deletes]].

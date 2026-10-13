@@ -119,6 +119,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    mock in this session ("▸ QUEUE  3 waiting · next: A push the channel's re…", "▸ TESTS JOB  ⠋ v1.72.3 · 10 of ~38
    min · ends ~11:43") and the quotes above.
 
+7. **The dev board's and the runner's own tests leave no process and no temp folder behind.** *(S · bug)*
+   The maintainer, 2026-10-14: "yes" to ending six idle `node runner/ts/cli.mjs tests` loops left from test runs of
+   2026-10-13 20:06–20:25 (each in a temp HOME holding Workspace/pr-watch-tools, origin.git and bin/: test_testsjob.py's
+   world, from before the move) and queueing the leak. $TMPDIR also held 10,837 tmp* folders. Expected: each test that
+   starts a loop or a process ends it in tearDown (or addCleanup), also when it fails; each temp HOME and mkdtemp
+   folder is removed the same way. Tests: a check like pr-watch's test_harness.Cleanup for devboard/tests and
+   runner/ts/tests: after the run, no process whose command names the run's temp folders, and no new tmp* folder in
+   $TMPDIR. Confirmed: the maintainer, 2026-10-14: "yes and yes".
+
 ## Waiting for the maintainer
 
 Nothing waits.

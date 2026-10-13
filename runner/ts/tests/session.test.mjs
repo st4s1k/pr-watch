@@ -269,5 +269,6 @@ test("both build prompts' step 4 start the review agent in the foreground", () =
     const text = readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8')
     const step4 = text.slice(text.indexOf('\n4. Review:'), text.indexOf('\n5. '))
     assert.match(step4.replace(/\s+/g, ' '), /Start it with run_in_background false and wait for its answer/, name)
+    assert.match(step4.replace(/\s+/g, ' '), /^\s*4\. Review: an S item skips this step/, name)   // 2026-10-13
   }
 })

@@ -59,7 +59,7 @@ and never start anything with run_in_background.
    needs no picture. An earlier picture of your item in tests/looks/ whose mockup half shows real names (drawn
    before 2026-10-13) is drawn again in your commit, its built half kept: `side-by-side.py <that picture>
    <mockup.png> --redraw <its built width> --out <that picture>`.
-4. Review. An S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
+4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
    want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
    the house rules. Start it with run_in_background false and wait for its answer: claude -p stops what still runs
    10 min after your last turn (2026-10-09: a build lost its review so, and ended with no READY line). Fix what it

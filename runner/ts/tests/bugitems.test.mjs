@@ -98,11 +98,11 @@ test('a test queued already, on an older release and its title wrapped, is said 
   assert.ok(!inQueue('**test_x.A.test_ab fails', '**test_x.A.test_a fails on'))
 })
 
-// <n> failures of tests m.K.test_0 on, and the queue's lines for the ones in <queued>
-const failures = (n) => Array.from({ length: n }, (_, i) => `FAIL m.K.test_${i}: AssertionError: no`)
-const queuedOf = (ids) => ids.map((i) => `1. **m.K.test_${i} fails on v1.0.0.** *(S · bug)* Found ...`).join('\n')
+// <n> failures, each in a file of its own (m0.K.test_a on), and the queue's lines for the ones in <queued>
+const failures = (n) => Array.from({ length: n }, (_, i) => `FAIL m${i}.K.test_a: AssertionError: no`)
+const queuedOf = (ids) => ids.map((i) => `1. **m${i}.K.test_a fails on v1.0.0.** *(S · bug)* Found ...`).join('\n')
 
-test('at most 8 new a run: the rest are in the log', () => {
+test('at most 8 new items a run: the rest are in the log', () => {
   const w = world()
   queueBugs(w, 'v2.0.0', '/s/suite-abc1234.log.rerun', failures(10))
   assert.equal(w.added.length, 8)
@@ -113,29 +113,29 @@ test('at most 8 new a run: the rest are in the log', () => {
 test('a test queued already takes none of the 8: 12 failures, the first 6 queued, the other 6 are queued', () => {
   const w = world({ queue: queuedOf([0, 1, 2, 3, 4, 5]) })
   queueBugs(w, 'v2.0.0', 'log', failures(12))
-  assert.deepEqual(w.added.map((i) => i.name), [6, 7, 8, 9, 10, 11].map((i) => `bug-m-K-test_${i}`))
-  assert.deepEqual(w.said.slice(0, 6), [0, 1, 2, 3, 4, 5].map((i) => `  tests v2.0.0: m.K.test_${i} already queued`))
+  assert.deepEqual(w.added.map((i) => i.name), [6, 7, 8, 9, 10, 11].map((i) => `bug-m${i}-K-test_a`))
+  assert.deepEqual(w.said.slice(0, 6), [0, 1, 2, 3, 4, 5].map((i) => `  tests v2.0.0: m${i}.K.test_a already queued`))
   assert.ok(!w.said.some((l) => l.includes('more than')))
 })
 
 test('after 8 new: one queued already is still said, the next new one stops the run', () => {
   const w = world({ queue: queuedOf([3, 9]) })
   queueBugs(w, 'v2.0.0', 'log', failures(12))
-  assert.deepEqual(w.added.map((i) => i.name), [0, 1, 2, 4, 5, 6, 7, 8].map((i) => `bug-m-K-test_${i}`))
-  assert.deepEqual(w.said.slice(-2), ['  tests v2.0.0: m.K.test_9 already queued',
+  assert.deepEqual(w.added.map((i) => i.name), [0, 1, 2, 4, 5, 6, 7, 8].map((i) => `bug-m${i}-K-test_a`))
+  assert.deepEqual(w.said.slice(-2), ['  tests v2.0.0: m9.K.test_a already queued',
     '  tests v2.0.0: more than 8 new failures: the rest are in log'])
-  assert.ok(!w.steps.includes('failed v2.0.0 m.K.test_10'))
+  assert.ok(!w.steps.includes('failed v2.0.0 m10.K.test_a'))
 })
 
 test('8 new and the rest queued already: no "more than 8" line', () => {
   const w = world({ queue: queuedOf([8, 9]) })
   queueBugs(w, 'v2.0.0', 'log', failures(10))
   assert.equal(w.added.length, 8)
-  assert.deepEqual(w.said.slice(-2), [8, 9].map((i) => `  tests v2.0.0: m.K.test_${i} already queued`))
+  assert.deepEqual(w.said.slice(-2), [8, 9].map((i) => `  tests v2.0.0: m${i}.K.test_a already queued`))
 })
 
 test('an item queue-add.py refuses takes none of the 8 queued', () => {
-  const w = world({ refuse: (item) => item.name === 'bug-m-K-test_0' })
+  const w = world({ refuse: (item) => item.name === 'bug-m0-K-test_a' })
   queueBugs(w, 'v2.0.0', 'log', failures(10))
   assert.equal(w.added.length, 9)                   // test_0 refused, test_1 to test_8 queued, test_9 not tried
   assert.equal(w.steps.filter((s) => s.startsWith('queued')).length, 8)
@@ -154,6 +154,38 @@ test('an item queue-add.py refuses is said with its reason, and not marked queue
   queueBugs(w, 'v1.2.0', 'log', PRINTED.slice(0, 1))
   assert.deepEqual(w.said, ['  tests v1.2.0: test_x.A.test_a: not queued: its bold title has no closing **'])
   assert.deepEqual(w.steps, ['failed v1.2.0 test_x.A.test_a'])
+})
+
+test('failures in one test file become one item, each test with its error; one alone keeps its own item', () => {
+  const w = world()
+  queueBugs(w, 'v1.2.0', 'log', ['FAIL test_x.A.test_a: AssertionError: one', 'ERROR test_x.B.test_b: KeyError: two',
+    'FAIL check.syntax: a file does not parse', 'FAIL test_z.C.test_c: AssertionError: three',
+    'FAIL pkg.test_w.D.test_d: AssertionError: four', 'FAIL pkg.test_w.D.test_e: AssertionError: five'])
+  assert.deepEqual(w.added.map((i) => i.name), ['bug-test_x', 'bug-check-syntax', 'bug-test_z-C-test_c', 'bug-pkg-test_w'])
+  assert.equal(w.added[0].title, 'test_x fails on v1.2.0: 2 tests.')
+  assert.equal(w.added[0].text, '**test_x fails on v1.2.0: 2 tests.** *(S · bug)* Found by the tests job, the full suite on' +
+    ' release v1.2.0 (2026-10-07 14:41), and each fails alone too. One build for the file (the maintainer, 2026-10-13:' +
+    ' "yes I want fast development"): run each test alone, find why (the item that brought it: its release notes, a' +
+    ' test written but never run, or a real break), and fix the code or the test so it passes for the right reason;' +
+    ' its assertions stay unless the feature changed them on purpose. The tests: `tests/run.sh test_x.A.test_a`' +
+    ' (AssertionError: one); `tests/run.sh test_x.B.test_b` (KeyError: two).\n')
+  assert.equal(w.added[3].title, 'pkg.test_w fails on v1.2.0: 2 tests.')
+  assert.deepEqual(w.said, ["  tests v1.2.0: test_x (2 tests): bugs place 1 of 3: after '(top)', before '(end)'",
+    "  tests v1.2.0: check.syntax: bugs place 2 of 3: after '(top)', before '(end)'",
+    "  tests v1.2.0: test_z.C.test_c: bugs place 3 of 3: after '(top)', before '(end)'",
+    "  tests v1.2.0: pkg.test_w (2 tests): bugs place 4 of 3: after '(top)', before '(end)'"])
+  assert.deepEqual(w.steps.slice(0, 4), ['failed v1.2.0 test_x.A.test_a', 'queued v1.2.0 test_x.A.test_a',
+    'failed v1.2.0 test_x.B.test_b', 'queued v1.2.0 test_x.B.test_b'])
+})
+
+test('more than 3 tests in a file make it an M item; a test such an item lists is queued already', () => {
+  const w = world()
+  queueBugs(w, 'v1.2.0', 'log', [1, 2, 3, 4].map((i) => `FAIL test_p.P.test_${i}: AssertionError: no`))
+  assert.match(w.added[0].text, /^\*\*test_p fails on v1\.2\.0: 4 tests\.\*\* \*\(M · bug\)\*/)
+  const again = world({ queue: w.queued })
+  queueBugs(again, 'v1.2.1', 'log', ['FAIL test_p.P.test_2: AssertionError: no'])
+  assert.deepEqual(again.added, [])
+  assert.deepEqual(again.said, ['  tests v1.2.1: test_p.P.test_2 already queued'])
 })
 
 test('a flake: a line in flaky.log and an item; a class, a setUpClass and a check are no test to name', () => {

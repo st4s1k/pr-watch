@@ -909,13 +909,15 @@ class Components(unittest.TestCase):
 
     LONG = """(() => { const seed = state.repos.flatMap(r => r.prs).find(p => p.number === 77);
         const at = h => new Date(Date.now() - h * 3600e3).toISOString();
-        window.setLong = (author = 6, me = 6) => {                     // set again before each look: a status read replaces them
+        window.setLong = (author = 6, me = 6, reviewing = 0) => {     // set again before each look: a status read replaces them
           const pr = (number, turn, hours) => Object.assign({}, seed, {repo: 'web', number, turn, title: 'PR ' + number,
             activeAt: at(hours), reason: 'Waiting on the author', changesRequested: false, mergeable: 'MERGEABLE',
             ci: {state: 'green'}, background: null, queued: null, lock: null, claim: null, past: null});
           state.repos.forEach(r => { r.prs = []; });
           state.repos.find(r => r.name === 'web').prs = Array.from({length: me}, (_, i) => pr(100 + i, 'me', i))
-            .concat(Array.from({length: author}, (_, i) => pr(200 + i, 'author', i)));
+            .concat(Array.from({length: author}, (_, i) => pr(200 + i, 'author', i)))
+            .concat(Array.from({length: reviewing}, (_, i) => Object.assign(pr(300 + i, 'reviewing', i),   // a lock read from GitHub
+              {liveLock: true, lock: {step: 2, of: 6, name: 'Code'}})));
           renderPrs(); return 0; };
         return 0; })()"""
     KINDS = ("['me', 'author'].map(b => [...document.querySelectorAll(`#prs > .band.${b} > :not(h2)`)]"
@@ -975,6 +977,44 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("[document.documentElement.scrollWidth <= document.documentElement.clientWidth,"
                                  " getComputedStyle(document.querySelector('#pr-web-200 .onum')).display]"), [True, "none"],
                          "nothing runs off; the repo and number are the card's")
+        self.assertEqual(page.errors(), [])
+
+    # the boxes that cut the mark q finds within its glow (a 3 px ring and a 10 px blur: 13 px): each box from the
+    # mark up to its row r, on a side whose overflow is not visible; null: no such mark
+    CLIPS = """((q, r) => { const mark = document.querySelector(q);
+        if (!mark) return null;
+        const row = mark.closest(r), at = mark.getBoundingClientRect(), near = (a, b) => a - b < 13, cut = [];
+        for (let el = mark.parentElement; el; el = el === row ? null : el.parentElement) {
+          const s = getComputedStyle(el), box = el.getBoundingClientRect();
+          if (s.overflowX !== 'visible' && (near(at.left, box.left) || near(box.right, at.right))) cut.push(el.className);
+          if (s.overflowY !== 'visible' && (near(at.top, box.top) || near(box.bottom, at.bottom))) cut.push(el.className);
+        }
+        return cut; })"""
+    # the words after the mark q finds, made too long for their column: [their text-overflow, cut, inside the column]
+    LONG_WORDS = """(q => { const words = document.querySelector(q).parentElement.querySelector(':scope > :not(.mk)');
+        words.textContent = 'Reviewing · step 2 of 6 · reads every changed file at the PR head, then every comment';
+        return [getComputedStyle(words).textOverflow, words.scrollWidth > words.clientWidth,
+          words.getBoundingClientRect().right <= words.closest('.pstate').getBoundingClientRect().right + 0.5]; })"""
+
+    def test_a_running_rows_mark_shows_its_round_glow_and_long_words_still_end_in_dots(self):
+        """Bug: a running row's blue dot showed a dark square cut out of its glow, as its line's overflow cut it. On a
+        My tickets row and a one-line row of My PRs no box around the dot cuts it within its glow; a long state still
+        ends in "…" inside its column, and the line keeps its height."""
+        ticket = "#gallery > [data-part=mytickets] .gstate .tkrow .pstate.m-run .mk"
+        page = self.page("/gallery", f"!!document.querySelector({ticket!r})")
+        self.assertEqual(page.js(f"{self.CLIPS}({ticket!r}, '.tkrow')"), [], "a running ticket row: its glow round")
+        self.assertEqual(page.js(f"{self.LONG_WORDS}({ticket!r})"), ["ellipsis", True, True], "its long words end in …")
+        self.assertEqual(page.errors(), [])
+        page = self.dashboard()
+        page.js(self.LONG)
+        line = "#prs > .band.reviewing > .onerow .pstate.m-run .mk"
+        self.assertEqual(page.js(f"setLong(6, 0, 6), {self.CLIPS}({line!r}, '.onerow')"), [],
+                         "a running one-line PR: its glow round")
+        self.assertEqual(page.js("setLong(6, 0, 6), (h => Math.round(h('.reviewing') - h('.author')))"
+                                 "(b => document.querySelector(`#prs > .band${b} > .onerow`).getBoundingClientRect().height)"), 0,
+                         "a running line as high as a quiet one")
+        self.assertEqual(page.js(f"setLong(6, 0, 6), {self.LONG_WORDS}({line!r})"), ["ellipsis", True, True],
+                         "its long words end in …")
         self.assertEqual(page.errors(), [])
 
     # the wash under a row (the theme's text at 5 %), the text's colour and the muted one, from a probe on the page

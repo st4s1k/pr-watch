@@ -2173,6 +2173,7 @@ class ReviewSettings(unittest.TestCase):
             self.assertEqual((pr(d, "api", 214)["level"], pr(d, "api", 214)["levelWhy"]), ("comments", "api · frontend"))
             self.assertEqual(pr(d, "api", 215)["turn"], "ready")
             self.assertEqual(pr(d, "api", 215)["reason"], "Reviewed at 2150000: nothing outstanding, ready for your approval")
+            self.assertIsNone(pr(d, "api", 215)["approvalDropped"], "nothing outstanding: no Approve again")
 
             code, answer = api.call("/api/approve", {"repo": "api", "pr": 209, "head": "2090000"})
             self.assertEqual((code, answer["ok"]), (409, False), "no pass left it ready")
@@ -2236,6 +2237,35 @@ class ReviewSettings(unittest.TestCase):
             self.assertEqual(code, 409)
             self.assertIn("a new push (2151111) since the review at 2150000: not approved", answer["message"])
             self.assertFalse([m for m in box.mutations() if m["method"] == "POST"], "nothing posted")
+
+    def dropped_mark(self, box):
+        """The mark a pass leaves whose findings stand and whose lock took your approval at its head out of the
+        count (bin/watch-prs.py end-pass --verdict request)."""
+        marks = json.loads(box.state_file("review/api.json"))
+        marks["215"] = {"at": stamp(datetime.now(timezone.utc)), "head": self.HEAD, "main": "a0" * 20,
+                        "dropped": self.HEAD}
+        with open(os.path.join(box.state, "review", "api.json"), "w") as out:
+            json.dump(marks, out)
+
+    def test_approve_again_after_a_review_whose_findings_stand_posts_only_on_the_press(self):
+        """The maintainer (2026-10-13): your approval the lock dropped stays gone while the findings stand (putting it
+        back would be a false "approved"); the card says so and Approve again posts it at that head."""
+        with Sandbox() as box:
+            self.dropped_mark(box)
+            proc, base, token = box.start_server()
+            api = Client(base, token)
+            card = pr(api.status(), "api", 215)
+            self.assertEqual((card["approvalDropped"], card["readyAt"]), ("2150000", None))
+            self.assertNotEqual(card["turn"], "ready", "the findings stand: not Ready for your approval")
+            self.assertFalse([m for m in box.mutations() if m["method"] == "POST"], "nothing approved by itself")
+            code, answer = api.call("/api/approve", {"repo": "api", "pr": 215, "head": "2150000"})
+            self.assertEqual((code, answer["message"]), (200, "api #215 approved at 2150000"), answer)
+            [approval] = [m for m in box.mutations() if m["method"] == "POST"]
+            self.assertEqual((approval["path"], approval["fields"]["event"], approval["fields"]["commit_id"]),
+                             ("repos/acme/api/pulls/215/reviews", "APPROVE", self.HEAD))
+            mark = json.loads(box.state_file("review/api.json"))["215"]
+            self.assertEqual((mark.get("dropped"), mark["approved"]), (None, self.HEAD))
+            self.assertIsNone(pr(answer["status"], "api", 215)["approvalDropped"], "approved: the line and button go")
 
 
 class TeamPresets(unittest.TestCase):

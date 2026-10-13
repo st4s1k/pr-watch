@@ -1082,8 +1082,8 @@ function cardOf(pr) {
     notes.push((pr.review.auto ? "review: " : "") + pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
-  const session = sessionLine.buttons(pr);              // the bar: Approve, Review now, the session's; the rare ones in ⋯
-  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + reviewNowHtml(pr, asked, "Review now") + session.main, more: session.more}));
+  const session = sessionLine.buttons(pr);              // the bar: Approve (or again), Review now, the session's; the rare ones in ⋯
+  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + session.main, more: session.more}));
   const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
   const card = `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
   if (pr.turn === "reviewing") return card + lockHtml(pr, facts) + bar + cardSteps.running(key, pr.lock) + "</div>";
@@ -1092,7 +1092,7 @@ function cardOf(pr) {
   const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
   const meta = notes.map(n => ' <span class="msep">·</span> ' + (n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)).join("");
   return card + prRow.html(pr, {kind: prRow.mark(pr.turn, fix), state: prRow.why(`<span>${esc(short)}${asOf}</span>`, full) + facts, notes: meta, time: ageHtml(pr)})
-    + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr, "", pr.autoHandled ? stageLine.result(pr) : null) + bar
+    + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr, "", pr.autoHandled ? stageLine.result(pr) : null) + approveButton.gone(pr) + bar
     + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed, stageLine.result(pr)) + "</div>";
 }
 function reviewNowHtml(pr, asked, label) {              // Review now on each card no review runs on, and on its row in the panel

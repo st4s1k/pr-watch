@@ -2018,6 +2018,16 @@ shipped is in `CHANGELOG.md`.
   lost answer.
   Why: Errors record 974fdf82e2be (2026-10-12): a Comments-only pass dropped the approval that stood at its head,
   and the person had to approve again. Then the review of that fix (2026-10-12): a Stop dropped it the same way.
+- **Findings that stand keep your dropped approval gone; the card says so and offers Approve again.** end-pass
+  `--verdict request` writes the head of the approval its lock dropped in the PR's mark (`dropped`), and so does the
+  one more try of a lock it left on (bin/locksleft.py). On a Full review the card says "Your approval of <commit> was
+  dropped by this review: its findings stand" and has Approve again, but not while a review runs: Approve's press,
+  at that head, only when you press it (dashboard/approvepress.py). Both go with a new push, after the press, or once
+  GitHub counts an approval of yours there again (cardread's `myApproval`). A later pass at that head with no
+  verdict, or with findings again, keeps the mark. The page grows 1.6 KB (the line, the button, the tour stop):
+  `dashboard_bytes` raised by that alone.
+  Why: the maintainer (2026-10-13), "I think your picks are reasonable": putting the approval back over findings that
+  stand would be a false "approved".
 - **A finding about the PR's description or title alone never holds the approval.** On others' PRs it is said in the
   triage note (its first line "One ask on the description.") and the review record, never as a thread; with nothing
   else open the pass ends as with nothing outstanding: an approval with Approve by itself on, else "ready for

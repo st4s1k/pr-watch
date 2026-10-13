@@ -21,6 +21,7 @@ export const board = {
   data: null as Data | null,           // the reader's last answer
   problem: '',                         // why the last read failed, if it did
   inflight: null as Promise<void> | null,   // the read that runs now: one at a time
+  again: false,                        // a read was asked for while one ran: one more follows it (register.tsx refresh)
   opened: [] as string[],              // subtasks whose steps are shown
   view: 'board',                       // what the pane shows: the board, or the repo's stories to pick one from
   opening: null as { key: string; title: string } | null,   // a story picked a moment ago, while it is read
@@ -40,6 +41,7 @@ export const jira = {
   last: null as Jira | null,           // the last Jira read, apart from the board's own read
   seen: {} as Record<string, string>,  // the person's own "seen": ticket key → Jira updated; in $.store, for every session
   inflight: null as Promise<void> | null,
+  again: false,                        // as board.again, for the Jira read
 }
 
 // The URLs WORK.md's checks wait on (checks.ts): each one's last status code; in $.store under checks:<session id>

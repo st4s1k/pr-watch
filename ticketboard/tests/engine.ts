@@ -13,6 +13,8 @@ export type World = {
   fake: FakeFacts
   state?: string                                    // pr-watch's state folder, as config.sh says it
   written: Map<string, { text: string; mtimeMs: number }>
+  hold?: { run?: Promise<void>; http?: Promise<void> }   // the reader's or Jira's answers wait until the test lets go
+  fetched?: string[]                                     // the URLs asked over http.fetch
 }
 
 const ran = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: exitCode ? 'no' : '', isStdoutTruncated: false, isStderrTruncated: false } }) as never
@@ -29,6 +31,7 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
   on('process.run', async ($, e) => {
     const argv = [...e.argv]
     runs.push(argv)
+    if (world.hold?.run) await world.hold.run
     const cwd = e.init?.cwd || CWD
     const [cmd, ...rest] = argv
     if (cmd === 'git') {
@@ -116,6 +119,8 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
   on('env.get', ($, e) => ({ value: { HOME, TMPDIR: '/tmp' }[e.name] }) as never)
   on('http.fetch', async ($, e) => {
     const url = new URL(e.url)
+    world.fetched?.push(e.url)
+    if (world.hold?.http) await world.hold.http
     const json = (value: unknown, status = 200) => ({ value: { status, ok: status < 400, headers: {}, text: JSON.stringify(value) } }) as never
     if (!f().f.jira) return json({ errorMessages: ['no'] }, 401)
     if (url.pathname.endsWith('/myself')) return json({ accountId: 'me' })

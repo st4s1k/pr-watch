@@ -437,3 +437,13 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   pace, copied. A GET with no credentials costs nothing next to the gh and Jira reads, and the step it waits on is
   told the moment it is seen, so the board reads checks at Jira's pace. Off the VPN a round still waits 20 s per URL,
   four at a time, and never overlaps the next one (`checks.running`).
+- **0.37.2 A read asked for while one runs is followed by one more** (pr-watch-dev, 2026-10-13: on the dev board a
+  press's result showed, the old state came back from a timer read that began before the press, then the result
+  again). Here no press writes the board's data itself, so it never flickered back, but the same cause lost a read:
+  `refresh()` and `refreshJira()` handed back the read under way, which began before the change. After a pick, the
+  Jira card waited up to 2 minutes for the next Jira read; a planning step marked mid-read showed at the next local
+  read, 10 s on (60 s with the pane closed). Now a read asked for meanwhile sets `again`, and one more read runs right
+  after. A read for a story no longer pinned still drops its answer (the pin is this board's change counter, which
+  the dev board builds in general). And "Starting KEY" held only while the board's data was not ok: start.ts's tick
+  took the last story's board, still read, as the started one, and the pane showed it. Now both wait for the started
+  key's own story. Tests hold the fake answers (`world.hold`) and fail without the fix.

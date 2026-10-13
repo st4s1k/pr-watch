@@ -57,7 +57,7 @@ export function registerStart(on: On) {
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     $.clock.every(TICK_MS, async () => {
       if (board.starting && board.pinned !== board.starting) board.starting = ''        // another story was picked meanwhile
-      if (board.starting && board.data && board.data.ok) {
+      if (board.starting && board.data && board.data.ok && board.data.story.key === board.starting) {   // not the last story's
         board.starting = ''
         await wire.keepPick()
       }

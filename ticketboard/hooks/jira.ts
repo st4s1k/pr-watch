@@ -28,7 +28,8 @@ async function readJira($: EngineInterface) {
 }
 
 function refreshJira($: EngineInterface) {
-  if (!jira.inflight) jira.inflight = readJira($).catch(() => {}).finally(() => { jira.inflight = null })
+  if (jira.inflight) jira.again = true      // a pick while one runs: its answer is the last story's, dropped; read again
+  else jira.inflight = (async () => { do { jira.again = false; await readJira($) } while (jira.again) })().catch(() => {}).finally(() => { jira.inflight = null })
   return jira.inflight
 }
 

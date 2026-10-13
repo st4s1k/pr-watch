@@ -10,9 +10,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 
 - **Other repo, draft.** A subtask whose Where names another repo (platform) is read there, through the channel's
   participant path: a branch and an open PR there count. A `draft-ABC-n/` folder (or a `**Drafted` line) counts as
-  Code and Tests done, Branch not cut. Fixture: 4271 is 5/6, 4273 is 2/6.
+  Code and Tests done, Branch not cut. Fixture: 7395 is 5/6, 7412 is 2/6.
 - **Bar, active, blocked.** The bar counts steps (3 subtasks × 6 = 18), the same cells as the rows; done steps take
-  their row's colour. Active follows the rule above (4271 and 4272 in the fixture, not the mockup's 4273). "Blocked"
+  their row's colour. Active follows the rule above (7395 and 7409 in the fixture, not the mockup's 7412). "Blocked"
   only when WORK.md's blocker section names the subtask; a drafted subtask that waits for a PR or a release is
   "waiting" (amber).
 - **Verify and CI.** Verify is the local build (done once a PR exists, or its box is ticked). CI goes on the Hand
@@ -140,7 +140,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   links, each after Jira's own word for it, read from the linking side ("implements XY-18", "blocked by ABC-7043"). A
   linked ticket's news is its status, assignee and comments only: another team's field moves (Rank, Roadmap) are left
   out. read.py keeps each link's words (`how`) and where a ticket hangs (`via`); no extra Jira calls.
-- **Status line** reads `⚠ ticketboard: ABC-7080 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.
+- **Status line** reads `⚠ ticketboard: ABC-7080 · 11/18 · 7395 waits merge · …`: Claude Code adds the `⚠` and name.
 - **0.20.0 the reader in TypeScript** (the maintainer: "I'm fine with the cost, 1800 lines is worth converting into a
   filestructure with typescript"): read.py and its 71 tests are gone. The reader is `hooks/reader/`, eleven files of at
   most 300 lines, run inside the mod: no Python and no Node to find. It reads through one `Facts` interface;

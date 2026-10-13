@@ -72,7 +72,7 @@ and Jira cache in the temp folder).
 
 ## Mod
 
-- `/ticketboard` opens the pane; a status line `ABC-7080 · 7/16 · 4272 verifying · 4273 blocked`.
+- `/ticketboard` opens the pane; a status line `ABC-7080 · 7/16 · 7409 verifying · 7412 blocked`.
 - Choosing a story (a pick in the Stories view, Follow branch, `/ticketboard KEY`, the open tool) renames the session
   with `/rename` to the ticket number its title starts with (`BIL-641:`, any `ABC-7:`), else to its Jira key, plus the
   repo: `BIL-641-billing`; once per name. A session still named the old way (`BIL-641`, the bare number of any

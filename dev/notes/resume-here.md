@@ -717,3 +717,20 @@ Queued: dev/work.md 6 the tests job runs only what changed (nightly full, reruns
 process or temp folder; WORK.md "One server per test class for read-only page tests". Waiting for the maintainer:
 nothing. Lesson: commit first, then `git fetch && git rebase origin/main`, never `pull --autostash` over edits (it
 committed conflict markers once, fixed in 8a3e40ca).
+
+## Hand-over, 2026-10-14 ~01:20 (pr-watch-dev, before the maintainer restarts the terminal)
+
+Built by hand and pushed, each with its "work.md: … done" line (dev board 1.29.2 to 1.30.7): a build's "~N min" and
+each queued item's time come from past builds of its size and kind (buildcosts.ts keeps each build's minutes); pause
+here under the pointer is a row of its own before the item, none where a pause stands, the placed line shows
+"✕ Remove pause" on its ‖ (no ×), its words a faded amber (palette warningLo) and the item's number ("stops before
+25"); SETTINGS words whole or none; a pause here takes its items out of the forecast (turnLists); block bars by
+GHOSTTY_RESOURCES_DIR, pictures only by TERM_PROGRAM.
+Found: at 00:29:59 this session became a Claude Code background session (claude daemon, bg-spare): no TERM_PROGRAM
+and, per the docs, no pictures there ever. `"disableAgentView": true` set in ~/.claude/settings.json on the
+maintainer's yes; ← tested in a throwaway tmux session: it stays in the terminal. memory/terminals.md has it.
+Answered: "ahead" falls about 14 points a day with no use; the queues' lines add all runners' builds in turn; with
+the three pause-heres now, only the runner builds and stays under the gate, so no estimate lines (correct).
+Lesson: two check.sh runs at once break the one-suite rule (load hit 160); edits under dev/devboard reload the live
+board on each save, and a $ passed across an import breaks it for every session until fixed.
+Waiting for the maintainer: nothing.

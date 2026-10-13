@@ -11,6 +11,7 @@
 // sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
 import type { Elements, EngineInterface, On } from 'claude-code'
+import type { QueueKey } from './lists.ts'
 import type { RunnerSession } from './model.ts'
 import { Board, type BoardActions } from './components/Board.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
@@ -160,6 +161,22 @@ async function openSession($: EngineInterface, s: RunnerSession) {
   }
 }
 
+// A queue's ‖ (QueueList.tsx): run-queue.sh pause-at <lane> <title> (runner/ts/pauseat.ts), that runner pausing before
+// the item; no title takes it away (its line's ×). Shown at once; a read that ran across it is dropped (changedByPress)
+async function pauseAt($: EngineInterface, list: QueueKey, title: string) {
+  if (board.data) board.data = { ...board.data, pause_at: { ...board.data.pause_at, [list]: title || undefined } }
+  changedByPress()
+  $.ui.invalidate('ui.render')
+  try {
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, 'pause-at', list, ...(title ? [title] : [])],
+      { cwd: board.tools, timeoutMs: 20000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || r.stdout.trim() || 'exit ' + r.exitCode)
+  } catch (err) {
+    $.ui.toast('Could not set the pause here: ' + message(err))
+  }
+  await refresh($, true)
+}
+
 // × and Clear done on the Errors card (runner/errorwatch.py --clear <id> | --clear-done): gone at once, then read again
 async function clearErrors($: EngineInterface, id: string) {
   const gone = (e: { id: string; done: boolean }) => e.done && (id === '*' || e.id === id)
@@ -244,6 +261,10 @@ function actions($: EngineInterface): BoardActions {
     session: (s) => {
       if (letGo()) $.ui.invalidate('ui.render')
       return openSession($, s)
+    },
+    pauseAt: (list, title) => {
+      letGo()
+      return pauseAt($, list, title)
     },
     setting: (lane, part, value) => {        // shown at once; settingsio.ts writes it
       letGo()

@@ -10,7 +10,7 @@ import { lengths, queueCuts } from '../hooks/lists.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
 import { PALETTES } from '../hooks/palette.ts'
 import { LONG, RUNNING } from './fixtures.ts'
-import { board, drawBoard, findAll, must, said } from './kit.tsx'
+import { board, drawBoard, findAll, must, said, shownAll } from './kit.tsx'
 
 const item = (title: string, cost: number, more: Partial<QueueItem> = {}): QueueItem =>
   ({ n: 1, title, size: 'S', kind: 'bug', building: false, cost, ...more })
@@ -210,9 +210,10 @@ test("with the gate on, the week's line only over the first item 100 % of the we
 const FADED: BoardData = { ...LONG, usage: usage(95, 99),
   queue: { ...LONG.queue!, next: LONG.queue!.next.map((i) => ({ ...i, cost: 2 })) } }
 
-// Each Text of a row that says <words>: whether it is dim, and its colour
+// Each Text of a row that says <words>: whether it is dim, and its colour (what is drawn hidden, a row's pause line
+// shown under the pointer, left out)
 const look = (row: ReturnType<typeof must>, words: RegExp) =>
-  findAll(row, 'Text').filter((t) => words.test(said(t))).map((t) => [t.props?.dimColor, t.props?.color])
+  shownAll(row, 'Text').filter((t) => words.test(said(t))).map((t) => [t.props?.dimColor, t.props?.color])
 
 test("the Queue card draws both lines as rows, the items under the window dim, under the week dim grey; the window's and the week's lines never amber", () => {
   for (const cols of [60, 140]) {

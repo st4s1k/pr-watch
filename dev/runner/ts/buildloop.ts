@@ -155,7 +155,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         return item ? 'stopping' : 'done'
       }
       w.pull()
-      if (!ready(w, w.stop, '')) {                  // paused, or the health check red: a STOP meanwhile ends it
+      if (w.pauseHere(item) || !ready(w, w.stop, '')) {   // its "pause here", paused, or the health check red: a STOP
+        // meanwhile ends it
         start = used
         continue
       }

@@ -65,6 +65,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     setIdle: (on) => {
       w.idling = on
     },
+    pauseHere: (item) => (w.pauseHereAt ? item === w.pauseHereAt : false),
     pull: () => {},
     prompt: () => 'PROMPT\n',
     testLater: () => false,

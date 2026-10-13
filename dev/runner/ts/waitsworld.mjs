@@ -5,8 +5,12 @@ import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { askGate } from './gateask.mjs'
+<<<<<<< Updated upstream
 import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
+=======
+import { pauseHere } from './pauseat.ts'
+>>>>>>> Stashed changes
 import { nap } from './waits.ts'
 import { python, pythonLogged, readText, sayer } from './world.mjs'
 
@@ -58,5 +62,8 @@ export function passWorld(f, idle) {
     lock: () => take(originLockWorld(f)),
     idle: () => existsSync(mark),
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),
+    pauseHere: (item) => !!f.pauses && pauseHere({ read: (name) => readText(join(f.s, name)),
+      write: (name, text) => writeFileSync(join(f.s, name), text), remove: (name) => rmSync(join(f.s, name), { force: true }),
+      say: waits.say, now: () => new Date() }, f.pauses, item),
   }
 }

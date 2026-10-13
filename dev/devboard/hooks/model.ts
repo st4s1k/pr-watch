@@ -164,6 +164,8 @@ export type Pause = { by: string; since: string; waiting_for: string[] }
 // Each runner paused by you on its own (its In flight card's Pause): since when ("21:04"), by its name (queue, bugs,
 // tools: reader/watchlanes.ts's PAUSE_LANES); a runner not in it is not
 export type LanePauses = { queue?: string; bugs?: string; tools?: string }
+// Each runner's "pause here" (the board's ‖ on a queue's row; runner/ts/pauseat.ts): the item's title it pauses before
+export type PauseAts = Partial<Record<'queue' | 'bugs' | 'tools', string>>
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,
 // what it waits for while it stops, and when everything ended ("" while it stops)
 export type Stop = { how: string; since: string; waits: string; ended: string }
@@ -285,6 +287,7 @@ export type BoardData = {
   shares?: Shares | null        // each runner's own use of the week so far (reader/shares.ts)
   pause?: Pause | null
   lane_pauses?: LanePauses
+  pause_at?: PauseAts                 // each runner's "pause here": the title it pauses before (state/PAUSE-AT-<lane>)
   stop?: Stop | null
   origin_lock?: string          // why no build starts here: another Mac holds the lock on origin (reader/originlock.ts)
   bugs?: Bugs | null

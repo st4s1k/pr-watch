@@ -3,7 +3,7 @@
 // its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
 // the points). For Ghostty's chart, the week hour by hour (usage.py --series, kept so in state/.progress-series). The
 // gate is state/gate.json.
-import type { LanePauses, Pause, Usage, WeekSeries } from '../model.ts'
+import type { LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
@@ -33,6 +33,16 @@ export async function lanePauses(io: Io, f: Files): Promise<LanePauses> {
     if (since !== null) paused[lane] = since.trim().slice(11, 16) || hm(io.now)
   }
   return paused
+}
+
+// Each runner's "pause here" (state/PAUSE-AT-<lane>, the board's ‖ on a queue's row): the title it pauses before
+export async function pauseAts(io: Io, f: Files): Promise<PauseAts> {
+  const at: PauseAts = {}
+  for (const lane of PAUSE_LANES) {
+    const title = ((await io.read(f.at('PAUSE-AT-' + lane))) ?? '').trim()
+    if (title) at[lane] = title
+  }
+  return at
 }
 
 // What usage.py says with `args`, the part `pick` takes: the one kept in state/<name> when younger than a minute (and

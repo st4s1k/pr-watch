@@ -16,7 +16,7 @@
 - [Observer during live use](observer-during-live-use.md) — when the maintainer works PRs via channels: watch and queue fixes, never act in channels
 - [Clear-session reminder](clear-session-reminder.md) — past 15 MB: save progress to resume-here.md/memory, then suggest /clear
 - [No rushed deletes](no-rushed-deletes.md) — delete only on the maintainer's word; then outright, no backup folders (git is the backup)
-- [PR Watch session only](pr-watch-session-only.md) — non-PR-Watch work (ticket board) gets its own folder and session; here only a handover spec
+- [Ticket board built here](pr-watch-session-only.md) — since 2026-10-13 the pr-watch-dev sessions build plugins/ticketboard; no session of its own
 - [Devboard scope](devboard-scope.md) — the dev board shows only the development pipeline: no PR Watch app sessions, no service work; one board only, the pane
 - [Tools move into the repo](tools-local-only.md) — pr-watch-tools becomes pr-watch/dev with its full history (2026-10-13); app never ships dev/
 - [Tests job](test-later-mode.md) — items ship after a parse check; a tests job runs the full suite on each release and queues failures as bug items

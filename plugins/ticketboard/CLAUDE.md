@@ -34,5 +34,6 @@ by WORK.md carrying a fact, change that table and the skill's instructions in th
 
 ## Other sessions
 
-- pr-watch-dev (the pr-watch-tools repo) keeps the create-mod skill and devboard; it sends requests here.
+- The pr-watch-dev sessions build the board, in this repo (the maintainer, 2026-10-13: "no need for another session,
+  given that we have the same repo"). The create-mod skill and the devboard are in dev/.
 - Find sessions with ListAgents; show the maintainer a request before sending it (global CLAUDE.md).

@@ -44,8 +44,6 @@ an old read never replaces a press's result; the pin guard and 0.37.2's read-aga
 - A linked ticket's PRs (0.36.0), known limits, left until a real case (the maintainer, 2026-10-13: "skip it"): the
   search asks gh's default host only, so a repo on another GitHub address shows no PRs; a deploy is only a workflow
   whose name says deploy; the search is not limited to an org.
-- The move into the pr-watch repo (agreed with pr-watch-dev, 2026-10-13): this repo, with its history, goes to
-  pr-watch/plugins/ticketboard/ with the tools move; pr-watch-dev says when it is done, and work goes on there after.
-  Its cutover script re-points Claude Code's `skills/ticketboard` link; PR Watch's own marketplace lists the plugin
-  (`./plugins/ticketboard/ticketboard`), nothing is installed from a marketplace on this Mac. After the move: delete
-  `.claude-plugin/marketplace.json` (ticket-tools). The config stays read through jira-ticket's `config.sh`.
+- Moved into the pr-watch repo 2026-10-13 22:55 (pushed as d5cbb490), with its history. Keep
+  `.claude-plugin/marketplace.json`: the ticket-tools registration uses it, and PR Watch will later install the board
+  through its own marketplace (pr-watch-dev). The config stays read through jira-ticket's `config.sh`.

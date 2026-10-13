@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.167.9 · 2026-10-13
 
 ### A switch's "?" help no longer shows by itself after the app restarts
 - **Fixed** After the app restarted, for example after an update, Automatic review's "?" help showed with nobody pointing at it. Now a "?" shows its help only when you move the mouse onto it, press Tab to reach it, or tap it.

@@ -17,6 +17,8 @@ import tempfile
 import time
 import unittest
 
+import cleanup
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(TOOLS, "runner"))
@@ -187,14 +189,11 @@ class Sort(unittest.TestCase):
 
 class Inbox(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp()
+        self.d = cleanup.temp_folder(self)
         self.inbox = os.path.join(self.d, "inbox")
         os.makedirs(self.inbox)
         self.work = os.path.join(self.d, "WORK.md")
         open(self.work, "w").write(WORK)
-
-    def tearDown(self):
-        shutil.rmtree(self.d)
 
     def put(self, name, text, ago=0):
         path = os.path.join(self.inbox, name)
@@ -287,7 +286,7 @@ class Inbox(unittest.TestCase):
 
 class Daily(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp()
+        self.d = cleanup.temp_folder(self)
         self.saved = (G.WORK_MD, G.RECORD, G.INBOX, G.text_of)
         G.RECORD = os.path.join(self.d, "groom.json")
         G.INBOX = {k: os.path.join(self.d, "inbox", *([k] if k in ("bugs", "tools") else [])) for k in ("queue", "bugs", "waiting", "tools")}
@@ -299,7 +298,6 @@ class Daily(unittest.TestCase):
 
     def tearDown(self):
         G.WORK_MD, G.RECORD, G.INBOX, G.text_of = self.saved
-        shutil.rmtree(self.d)
 
     def test_a_tools_item_proved_shipped_leaves_through_the_tools_inbox_and_the_record_says_why(self):
         G.main(["drop", "tools", "Shipped", "in abc1234"])

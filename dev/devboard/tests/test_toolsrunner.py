@@ -23,6 +23,8 @@ import tempfile
 import time
 import unittest
 
+import cleanup
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(os.path.dirname(HERE))
 WORK_TOOL = os.path.join(TOOLS, "runner", "tools-work.py")
@@ -148,7 +150,7 @@ class Home(unittest.TestCase):
     named by PR_WATCH_REPO), and the fakes on PATH."""
 
     def setUp(self):
-        self.home = os.path.realpath(tempfile.mkdtemp())                                  # /private/var: as the scripts see it
+        self.home = os.path.realpath(cleanup.temp_folder(self))                             # /private/var: as the scripts see it
         self.t = os.path.join(self.home, "Workspace", "pr-watch-tools")
         self.wt = os.path.join(self.home, "Workspace", "pr-watch-work", "tools")   # the tools runner's work folder
         os.makedirs(os.path.join(self.home, "Workspace", "pr-watch"))
@@ -178,18 +180,15 @@ class Home(unittest.TestCase):
         write(os.path.join(self.t, "state", "health.json"),
               json.dumps({"green": True, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "failing": [], "red_since": None}))
 
-    def tearDown(self):
-        shutil.rmtree(self.home)
-
     def run_queue(self, *args, **env):
         """run-queue.sh <args>, as the maintainer, the board or a tmux session runs it: by node (runner/ts/cli.mjs)."""
-        return subprocess.run(["/bin/bash", "./run-queue.sh", *args], cwd=self.t, env=dict(self.env, **env),
-                              capture_output=True, text=True, timeout=120)   # a wait that never ends fails, not hangs
+        return cleanup.run(self, ["/bin/bash", "./run-queue.sh", *args], cwd=self.t,
+                           env=dict(self.env, **env))                   # a wait that never ends fails, not hangs
 
     def part(self, *args, **env):
         """One of the runner's parts alone (node runner/ts/cli.mjs <args>), node found as run-queue.sh finds it."""
-        return subprocess.run(["/bin/bash", "-c", 'T="$PWD"; . runner/ts.sh; run_node "$@"', "part", *args], cwd=self.t,
-                              env=dict(self.env, **env), capture_output=True, text=True, timeout=120)
+        return cleanup.run(self, ["/bin/bash", "-c", 'T="$PWD"; . runner/ts.sh; run_node "$@"', "part", *args], cwd=self.t,
+                           env=dict(self.env, **env))
 
     def ok(self, ran):
         """<ran> exited 0: its output, else its errors and queue.log said."""
@@ -296,8 +295,7 @@ class Loop(ToolsHome):
 
     def loop(self, **env):
         self.env.update(env)
-        r = subprocess.run(["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=self.env, capture_output=True,
-                           text=True, timeout=120)
+        r = cleanup.run(self, ["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=self.env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(self.log().endswith("[tools] stopped (STOP-tools file)\n"), self.log())
         self.assertFalse(os.path.exists(self.env["STOP_FILE"]))
@@ -515,14 +513,13 @@ class Pass(Loop):
         self.assertTrue(os.path.exists(os.path.join(self.t, "state", ".tools-idle")))
 
     def test_no_node_is_said_and_nothing_runs(self):
-        r = subprocess.run(["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=dict(self.env, PATH=self.bare_path()),
-                           capture_output=True, text=True, timeout=120)
+        r = cleanup.run(self, ["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=dict(self.env, PATH=self.bare_path()))
         self.assertEqual(r.returncode, 1)
         self.assertIn("[tools] no node that runs TypeScript (22.18 or newer): loop did not run\n", self.log())
         self.assertEqual(self.calls() if os.path.exists(self.env["CALLS"]) else [], [])
 
     def test_anything_but_loop_says_what_it_does(self):
-        r = subprocess.run(["/bin/bash", "runner/tools-runner.sh", "start"], cwd=self.t, env=self.env, capture_output=True, text=True)
+        r = cleanup.run(self, ["/bin/bash", "runner/tools-runner.sh", "start"], cwd=self.t, env=self.env)
         self.assertEqual(r.returncode, 2)
         self.assertIn("tools-runner.sh loop      the loop", r.stdout)
 

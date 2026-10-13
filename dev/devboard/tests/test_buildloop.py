@@ -17,6 +17,8 @@ import re
 import subprocess
 import unittest
 
+import cleanup
+
 from test_shipping import ShipHome
 from test_toolsrunner import git, task, write
 
@@ -75,8 +77,7 @@ class BuildLoop(ShipHome):
 
     def loop(self, rc=0, **env):
         self.env.update(env)
-        r = subprocess.run(["/bin/bash", "./run-queue.sh", "loop"], cwd=self.t, env=self.env, capture_output=True,
-                           text=True, timeout=120)
+        r = cleanup.run(self, ["/bin/bash", "./run-queue.sh", "loop"], cwd=self.t, env=self.env)
         self.assertEqual(r.returncode, rc, r.stdout + r.stderr + self.log())
         return self.log()
 

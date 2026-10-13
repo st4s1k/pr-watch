@@ -151,6 +151,7 @@ class Stop(Home):
     def test_start_lets_an_end_that_runs_finish_first(self):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\nending\n")
         end = subprocess.Popen(["/bin/bash", "-c", f'sleep 2; echo "ended 2026-10-07T18:03:00" >> "{self.state("STOPPED")}"'])
+        self.addCleanup(lambda: end.poll() is None and (end.kill(), end.wait()))
         began = time.time()
         self.ok(self.run_queue("start"))
         self.assertGreater(time.time() - began, 1.5)

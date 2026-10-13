@@ -13,8 +13,9 @@ import plistlib
 import re
 import shutil
 import subprocess
-import tempfile
 import unittest
+
+import cleanup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(os.path.dirname(HERE))
@@ -37,7 +38,7 @@ def git(folder, *args):
 
 class Setup(unittest.TestCase):
     def setUp(self):
-        self.top = os.path.realpath(tempfile.mkdtemp())
+        self.top = os.path.realpath(cleanup.temp_folder(self))
         self.home = os.path.join(self.top, "home")
         self.clone = os.path.join(self.top, "src", "pr-watch")
         self.t = os.path.join(self.clone, "dev")
@@ -68,9 +69,6 @@ class Setup(unittest.TestCase):
         path = ":".join([bin_, os.path.dirname(node)] if node else [bin_]) + ":/usr/bin:/bin"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("PR_WATCH_")}
         self.env.update(HOME=self.home, PATH=path, GIT_TERMINAL_PROMPT="0")
-
-    def tearDown(self):
-        shutil.rmtree(self.top)
 
     def setup(self, *parts):
         return subprocess.run(["/bin/bash", os.path.join(self.t, "setup.sh"), *parts], capture_output=True, text=True,

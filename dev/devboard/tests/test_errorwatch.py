@@ -11,8 +11,9 @@ import importlib.util
 import io
 import json
 import os
-import tempfile
 import unittest
+
+import cleanup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("errorwatch", os.path.join(HERE, "..", "..", "runner", "errorwatch.py"))
@@ -38,7 +39,7 @@ def record(i, failing="2026-10-06T17:00:00Z", **more):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = cleanup.temp_folder(self)
         self.sd = os.path.join(self.dir, "state")
         os.makedirs(self.sd)
         ew.STATE, ew.HEALTH = os.path.join(self.dir, "told.json"), os.path.join(self.dir, "health.json")

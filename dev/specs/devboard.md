@@ -384,7 +384,10 @@ maintainer ⌘Clicks one in Ghostty and in IntelliJ's terminal once it is live.
   check: those tests, the type check (`tsc -p devboard --noEmit`, TypeScript 7, the native compiler, updated to its
   latest release once a day when online, before a check and never during one), the plugin check, the Python
   parts' unittest and the runner's parts in TypeScript (`node --test runner/ts/tests/*.test.mjs`: the plugin's tests
-  cannot import from outside devboard/); a failed type check names the TypeScript version that raised it.
+  cannot import from outside devboard/); a failed type check names the TypeScript version that raised it. Each test
+  part runs with a temp folder of its own (TMPDIR): a process whose command names it or that works in it, or anything
+  still in it, fails the run as "<part> left behind", named, and is stopped or deleted (the maintainer, 2026-10-14:
+  "yes" to ending six runner loops left by a test run, and to this check).
 - Its words follow `specs/writing-std.md` (the maintainer, 2026-10-07: "you can apply those standards to the mods as
   well and skills, their outputs or displays"): what it draws, its toasts, its status line, its questions, /progress
   and board/progress.py's lines. A control says what it does, one word for one thing, an error says what to do next.

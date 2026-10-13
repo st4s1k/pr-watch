@@ -7,8 +7,7 @@
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { errorsWorld } from '../errorsworld.mjs'
@@ -18,6 +17,7 @@ import { testsWorld } from '../testsworld.mjs'
 import { nap, ready, stopsNow } from '../waits.ts'
 import { passWorld } from '../waitsworld.mjs'
 import { folders } from '../world.mjs'
+import { tempDir } from './tempdir.mjs'
 
 // A made-up world that changes as it sleeps: <looks>, one a sleep, each what is true at that look ({ paused, stopped,
 // red, came }); the last stays
@@ -64,8 +64,8 @@ test("Stop now is read from STOPPED's first line only", () => {
   assert.equal(stopsNow(''), false)
 })
 
-test("a runner's own Pause holds that runner only: its next item waits, the other runners' and the loops' do not", () => {
-  const s = mkdtempSync(join(tmpdir(), 'ownpause.'))
+test("a runner's own Pause holds that runner only: its next item waits, the other runners' and the loops' do not", (it) => {
+  const s = tempDir(it, 'ownpause')
   const at = (LANE) => ({ ...folders({ LANE, HOME: '/h' }), s })   // the real worlds, on state/ in a temp folder
   const runners = () => [passWorld(at(''), '').paused(), passWorld(at('bugs'), '.bugs-idle').paused(),
     passWorld(at('tools'), '.tools-idle').paused()]
@@ -75,13 +75,12 @@ test("a runner's own Pause holds that runner only: its next item waits, the othe
     writeFileSync(join(s, name), '')
     seen.push([...runners(), ...loops()])
   }
-  rmSync(s, { recursive: true })
   assert.deepEqual(seen, [[false, true, false, false, false], [true, true, false, false, false], [true, true, true, true, true]])
 })
 
 test("a session that holds the ship lock finishes first: a runner's own Pause neither ends nor holds it, the top line's does",
-  () => {
-    const s = mkdtempSync(join(tmpdir(), 'lockpause.'))
+  (it) => {
+    const s = tempDir(it, 'lockpause')
     writeFileSync(join(s, 'PAUSED-bugs'), '')
     const bugs = { ...folders({ LANE: 'bugs', HOME: '/h' }), s }
     const free = sessionWorld(bugs, s, '')
@@ -89,7 +88,6 @@ test("a session that holds the ship lock finishes first: a runner's own Pause ne
     const seen = [free.pauses, free.paused(), locked.pauses, locked.paused()]
     writeFileSync(join(s, 'PAUSED'), '')
     seen.push(locked.paused())
-    rmSync(s, { recursive: true })
     assert.deepEqual(seen, ['bugs', true, '', false, true])   // '': its pid is no bug runner's to end
   })
 

@@ -9,8 +9,7 @@
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pause, resume, startAll, status, stopAfter, turnOff } from '../control.ts'
@@ -18,6 +17,7 @@ import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
 import { folders } from '../world.mjs'
 import { controlWorld, marks } from './controlkit.mjs'
+import { tempDir } from './tempdir.mjs'
 
 const NICE = 'nice -n 10 caffeinate -i'
 
@@ -91,8 +91,8 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
   assert.deepEqual([w.printed.at(-1), marks(w)], ['no runner tests: queue, bugs or tools', ['PAUSED-tools']])
 })
 
-test("a runner's own Pause finds its sessions by their .how; each runner's lane names its Pause", () => {
-  const t = mkdtempSync(join(tmpdir(), 'lanepids.'))
+test("a runner's own Pause finds its sessions by their .how; each runner's lane names its Pause", (it) => {
+  const t = tempDir(it, 'lanepids')
   mkdirSync(join(t, 'sessions'))
   const session = (name, pid, how) => {
     writeFileSync(join(t, 'sessions', `${name}.txt.pid`), `${pid}\n`)
@@ -103,7 +103,6 @@ test("a runner's own Pause finds its sessions by their .how; each runner's lane 
   session('3-doctor', 703, 'opus · max · workflows off\nrunner\n\n')   // the watchdog's: no runner's Pause holds it
   const w = realControl({ t, s: join(t, 'state'), log: join(t, 'state', 'queue.log') })
   const got = [w.pids('bugs'), w.pids('queue'), w.pids('tools'), w.pids()]
-  rmSync(t, { recursive: true })
   assert.deepEqual(got, [['702'], ['701'], [], ['701', '702', '703']])
   assert.deepEqual(['', 'bugs', 'tools'].map((LANE) => folders({ LANE, HOME: '/h' }).pauses), ['queue', 'bugs', 'tools'])
 })

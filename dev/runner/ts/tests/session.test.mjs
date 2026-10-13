@@ -8,8 +8,7 @@
 // devboard/tests/test_session.py and test_settings.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
@@ -17,6 +16,7 @@ import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
 import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS,
   offline, resultOf, session, settingsOf, sinceOf, WORKFLOWS_NOTE } from '../session.ts'
+import { tempDir } from './tempdir.mjs'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
 const GUARD = '{"hooks":"the screen guard"}'
@@ -134,8 +134,8 @@ test('cut off by a Pause: it waits for Resume, then goes on at once, told the ma
 })
 
 test("pause bugs cuts only the bug runner's session, the build runner's goes on; resume bugs goes on in the same session id",
-  async () => {
-    const s = mkdtempSync(join(tmpdir(), 'lanepause.'))
+  async (it) => {
+    const s = tempDir(it, 'lanepause')
     const own = waitsWorld({ s, pauses: 'bugs' }).paused   // the files the runners read: state/PAUSED-<lane>
     const build = waitsWorld({ s, pauses: 'queue' }).paused
     const w = world({ lane: 'bugs', pauses: 'bugs', paused: own, runs: [{ answer: '', sid: 's9' }, { answer: 'READY abc1234 bug\n' }] })
@@ -153,7 +153,6 @@ test("pause bugs cuts only the bug runner's session, the build runner's goes on;
       rmSync(join(s, 'PAUSED-bugs'))
     }
     const end = await session(w, 'Do it.', 'build')
-    rmSync(s, { recursive: true })
     assert.equal(buildHeld, false)
     assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(true), '--resume', 's9'])
     assert.equal(w.said[0], '  build session cut off (paused by you): it goes on in the same session when it is green')

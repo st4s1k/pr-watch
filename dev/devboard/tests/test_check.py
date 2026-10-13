@@ -1,16 +1,20 @@
 """devboard/check.sh: the type check runs with the board's checks; tsc is updated once a day when online, before the
 checks and never during one; a failed type check names the TypeScript version; the runner's parts in TypeScript are
-tested by node's test runner. Runs a copy of check.sh in a temp folder with made-up npm, tsc, claude and node first on
-PATH, which log each call: nothing real is installed or run.
+tested by node's test runner; a test part that leaves a process or a folder in its temp folder fails the run, and the
+process is stopped. Runs a copy of check.sh in a temp folder with made-up npm, tsc, claude and node first on PATH, which
+log each call: nothing real is installed or run.
 
     /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
+import re
 import shutil
+import signal
 import subprocess
-import tempfile
 import time
 import unittest
+
+import cleanup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHECK = os.path.join(os.path.dirname(HERE), "check.sh")
@@ -36,6 +40,12 @@ echo "claude $*" >> "$CALLS"
     "node": """#!/bin/bash
 [ "$1" = -p ] && { echo strip; exit 0; }      # it runs .ts files (runner/ts.sh find_node asks)
 echo "node $*" >> "$CALLS"
+if [ -n "${LEAVE:-}" ]; then                  # a runner test that leaves two processes going, as a loop would
+  (cd "$TMPDIR" && exec sleep 60) >/dev/null 2>&1 &                                         # found by its folder
+  echo $! >> "$LEAVE"
+  /usr/bin/python3 -c 'import time; time.sleep(60)' "$TMPDIR/loop" >/dev/null 2>&1 &         # by its command
+  echo $! >> "$LEAVE"
+fi
 [ -z "${RUNNER_FAILS:-}" ]
 """,
 }
@@ -43,10 +53,11 @@ echo "node $*" >> "$CALLS"
 
 class Check(unittest.TestCase):
     def setUp(self):
-        self.root = tempfile.mkdtemp()
+        self.root = cleanup.temp_folder(self)
         os.makedirs(os.path.join(self.root, "devboard", "tests"))
         os.makedirs(os.path.join(self.root, "state"))
         shutil.copy(CHECK, os.path.join(self.root, "devboard", "check.sh"))
+        shutil.copy(os.path.join(os.path.dirname(CHECK), "leftovers.sh"), os.path.join(self.root, "devboard"))
         os.makedirs(os.path.join(self.root, "runner", "ts", "tests"))
         shutil.copy(os.path.join(os.path.dirname(os.path.dirname(HERE)), "runner", "ts.sh"), os.path.join(self.root, "runner"))
         self.runner_test = os.path.join(self.root, "runner", "ts", "tests", "a.test.mjs")
@@ -62,9 +73,6 @@ class Check(unittest.TestCase):
             f.write("7.0.2\n")
         self.calls = os.path.join(self.root, "calls.log")
         self.mark = os.path.join(self.root, "state", ".tsc-updated")
-
-    def tearDown(self):
-        shutil.rmtree(self.root)
 
     def run_check(self, *args, **env):
         e = {**os.environ, "PATH": self.bin + ":" + os.environ["PATH"], "BIN": self.bin, "CALLS": self.calls, "LATEST": "7.0.2", **env}
@@ -126,6 +134,59 @@ class Check(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("FAIL  runner", r.stdout)
         self.assertIn("FAILED: runner", r.stdout)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
+class LeftBehind(Check):
+    """Item: six runner loops from test_testsjob's world ran on for hours after their test run, and $TMPDIR held
+    10,837 tmp* folders (test_errorwatch left 27 a run)."""
+
+    def setUp(self):
+        super().setUp()
+        self.tmp = os.path.realpath(cleanup.temp_folder(self))   # the run's TMPDIR: empty again after it
+
+    def test_a_folder_a_test_leaves_fails_the_run_named_with_what_is_in_it(self):
+        with open(os.path.join(self.root, "devboard", "tests", "test_leaves.py"), "w") as f:
+            f.write("import os, tempfile, unittest\n\n\nclass Leaves(unittest.TestCase):\n    def test_leaves(self):\n"
+                    "        open(os.path.join(tempfile.mkdtemp(prefix='left-'), 'state.json'), 'w').close()\n")
+        r, _ = self.run_check("--no-update", "readers", TMPDIR=self.tmp)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("ok    readers", r.stdout)                                  # the tests themselves passed
+        self.assertIn("FAIL  readers left behind", r.stdout)
+        self.assertRegex(r.stdout, r"\n      left in its temp folder: left-\w+ \(state\.json\)\n")
+        self.assertIn("FAILED: readers-left-behind", r.stdout)
+        self.assertEqual(os.listdir(self.tmp), [])                                # deleted all the same
+
+    def test_a_process_a_test_leaves_fails_the_run_and_is_stopped(self):
+        pids = os.path.join(self.root, "left.pids")
+        self.addCleanup(lambda: os.path.exists(pids) and [os.kill(p, signal.SIGKILL) for p in self.pids(pids) if alive(p)])
+        r, _ = self.run_check("--no-update", "runner", TMPDIR=self.tmp, LEAVE=pids)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("FAIL  runner left behind", r.stdout)
+        self.assertIn("      a process, stopped now: sleep 60\n", r.stdout)                       # it works in the folder
+        self.assertRegex(r.stdout, r"a process, stopped now: Python -c import time; time\.sleep\(60\) "
+                         + re.escape(self.tmp) + r"/devboard-check\.\w+/runner/loop\n")     # its command names it
+        self.assertIn("FAILED: runner-left-behind", r.stdout)
+        self.assertEqual([p for p in self.pids(pids) if alive(p)], [])
+        self.assertEqual(os.listdir(self.tmp), [])
+
+    def test_a_run_that_leaves_nothing_passes_with_no_folder_of_its_own_left(self):
+        r, _ = self.run_check("--no-update", TMPDIR=self.tmp)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn("left behind", r.stdout)
+        self.assertEqual(os.listdir(self.tmp), [])
+
+    @staticmethod
+    def pids(path):
+        with open(path) as f:
+            return [int(p) for p in f.read().split()]
 
 
 if __name__ == "__main__":

@@ -73,6 +73,7 @@ class Runners(Home):
             self.ok(self.run_queue("restart-wait"))
         finally:
             doctor.kill()
+            doctor.wait()
         self.assertNotIn("kill-session", self.tmux())
 
     def test_restart_wait_lets_be_a_runner_that_runs_on_without_its_stop_file(self):

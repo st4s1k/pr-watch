@@ -789,19 +789,24 @@ shipped is in `CHANGELOG.md`.
   terminal session, no communication seems to be going on", then "queue it". A worktree per PR: on 2026-10-09 such
   a session, told the findings of three more PRs of its story once its first PR merged, had a checkout of the first
   one's branch only, and kept reading that PR.
-- **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.**
-  Every session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets
-  `--allowedTools` for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your
-  settings or on how a Claude Code version reads them. A session told about a PR that Claude Code's list shows
-  waiting on a prompt (bin/promptwait.py), with an open item of it that waits on it (not answered yet, or taken
-  with no question to the review since): each such item says "Waits for your approval in its window", amber, with
-  Open terminal for a window PR Watch started; the card has a call, notified once per prompt however many PRs it
-  holds; no reminder goes to it, nothing turns red and PR Watch's own session does not take the PR meanwhile. Those
-  items count again from the last time the prompt was seen: the time it waited for you is not its silence. The page
-  grows by 540 bytes for it: tests/architecture.json's dashboard_bytes raised.
+- **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.** Every
+  session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`
+  for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your settings or on how a
+  Claude Code version reads them. PR Watch's own fixer, in don't-ask mode (bin/fixtools.py), gets only the words pr-fix
+  answers with, each its own rule: `ack`, `not-mine`, `reply`, `comment`, `claim`, `unclaim`, `post-replies` and
+  `report`; any other word is refused, one line in Errors as today. Its guard (bin/guard/ctlcall.py) refuses the other
+  words too: setup's "Add them for me" allows every word in your settings. A session told about a PR that Claude Code's
+  list shows waiting on a prompt (bin/promptwait.py), with an open item of it that waits on it (not answered yet, or
+  taken with no question to the review since): each such item says "Waits for your approval in its window", amber, with
+  Open terminal for a window PR Watch started; the card has a call, notified once per prompt however many PRs it holds;
+  no reminder goes to it, nothing turns red and PR Watch's own session does not take the PR meanwhile. Those items count
+  again from the last time the prompt was seen: the time it waited for you is not its silence. The page grows by 540
+  bytes for it: tests/architecture.json's dashboard_bytes raised.
   Why: on 2026-10-09 an Auto-fix session sat from 22:55 on a permission prompt for `pr-watch-ctl.sh ack`, though the
   user's settings allowed it, and three cards said "Stuck 49 min: … has not answered · nudged at 23:10": nothing said
   it waited for the maintainer. The maintainer: "maybe PR watch should allow sessions to use it's own commands?".
+  The own fixer's words: with any word, a teammate's comment could talk it into `auto-merge-on`. The maintainer,
+  2026-10-13, on limiting it to pr-fix's words: "I think your picks are reasonable".
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs
@@ -905,18 +910,18 @@ shipped is in `CHANGELOG.md`.
   no session of yours answered in 10 min" (or "API-12 ended"). The page grows by 343 bytes for it (the line's words,
   a gallery state): dashboard_bytes raised by that.
   Then (2026-10-12) its command list is fixed at its launch, as a review pass's is (bin/fixtools.py). It runs in
-  don't-ask mode: what is not on the list is refused, and nothing waits for you. On it: the build and test commands
-  of the repos it may work in, read from their build files (bin/buildcommands.py). Never a step that deploys,
-  publishes or releases. Then git's reads, `git add`, `git commit --amend`, and `git push
-  --force-with-lease=<branch>:<old head> origin HEAD:<branch>`. Then gh's reads of the PR and its runs, and its
-  description and push note from a file. Then PR Watch's own command and reads, its threads listed and resolved
-  through `watch-prs.py`, and the ticket printed by its fetch. Only the skills pr-fix, check-reference and
-  writing-std load: a skill's own allowed-tools go without asking, and jira-ticket's run `curl` and `python3`. It
-  writes only in PR Watch's dev worktrees and the temp folders. The guard stays on top: the push goes only to its own
-  branches, also the ones given later. Allow rules in your settings and in the repo's own Claude settings still add
-  to the list, as for a review pass. The build and test commands run the repo's own code, which no list or guard
-  sees inside. A command it needs and is refused, it reports in Errors. The session on a ticket (pr-implement) still
-  runs as a session you open.
+  don't-ask mode: what is not on the list is refused, and nothing waits for you. On it: the build and test commands of
+  the repos it may work in, read from their build files (bin/buildcommands.py). Never a step that deploys, publishes
+  or releases. Then git's reads, `git add`, `git commit --amend`, and `git push --force-with-lease=<branch>:<old head>
+  origin HEAD:<branch>`. Then gh's reads of the PR and its runs, and its description and push note from a file. Then
+  PR Watch's own command (pr-fix's words only) and reads, its threads listed and resolved through `watch-prs.py`, and
+  the ticket printed by its fetch. Only the skills pr-fix, check-reference and writing-std load: a skill's own
+  allowed-tools go without asking, and jira-ticket's run `curl` and `python3`. It writes only in PR Watch's dev
+  worktrees and the temp folders. The guard stays on top: the push goes only to its own branches, also the ones given
+  later, and PR Watch's command only with pr-fix's words. Allow rules in your settings and in the repo's own Claude
+  settings still add to the list, as for a review pass. The build and test commands run the repo's own code, which no
+  list or guard sees inside. A command it needs and is refused, it reports in Errors. The session on a ticket
+  (pr-implement) still runs as a session you open.
   Why: the spec the maintainer said yes to (2026-10-09). "Its command list is fixed at start, like a review pass's:
   the repo's build and test commands, git add, commit --amend, push --force-with-lease to that branch only. Nothing
   else pushes."

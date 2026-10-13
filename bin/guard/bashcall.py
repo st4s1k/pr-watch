@@ -9,7 +9,7 @@ import sys
 from typing import Callable, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from guard import github, gitcall, jira, paths, pushes, shell, writes  # noqa: E402
+from guard import ctlcall, github, gitcall, jira, paths, pushes, shell, writes  # noqa: E402
 from guard.words import short, skip_options  # noqa: E402
 
 GUARD = paths.GUARD
@@ -108,6 +108,11 @@ def _jira(words, redirects, cwd, names, limits):
     return jira.refusal(words, limits.get("jira", ""))
 
 
+def _ctl(words, redirects, cwd, names, limits):
+    """pr-watch-ctl.sh with a word not given, its path and word as set before (CTL=…; "$CTL" shutdown)."""
+    return ctlcall.refusal([paths.expand(word, names) for word in words[:2]], limits.get("ctl_words", []))
+
+
 def _writes(words, redirects, cwd, names, limits):
     """A write outside the session's folders: a redirect, a file command, git in another folder."""
     targets = [(word, cwd) for word in writes.written(words, redirects)]
@@ -124,4 +129,4 @@ def _writes(words, redirects, cwd, names, limits):
 
 
 RULES: Tuple[Callable[[List[str], List[Tuple[str, str]], Optional[str], Dict[str, str], Dict], str], ...] = (
-    _github, _pushes, _jira, _writes)
+    _github, _pushes, _jira, _ctl, _writes)

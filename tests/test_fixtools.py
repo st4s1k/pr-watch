@@ -1,9 +1,10 @@
 """PR Watch's own fixer runs a list fixed at its start (bin/fixtools.py, bin/buildcommands.py): in don't-ask mode, the
 repo's build and test commands, git add, commit --amend and the push with a lease, gh's reads of the PR, its
-description and push note, and PR Watch's own commands; nothing else, and nothing waits on a prompt. The spec, the
-maintainer's yes of 2026-10-09: "Its command list is fixed at start, like a review pass's ... Nothing else pushes."
-No sandbox: temporary folders, the rules read as Claude Code reads them (tests/permrules.py)."""
+description and push note, and PR Watch's own command with pr-fix's words only; nothing else, and nothing waits on
+a prompt. The spec, the maintainer's yes of 2026-10-09: "Its command list is fixed at start, like a review pass's ...
+Nothing else pushes." No sandbox: temporary folders, the rules read as Claude Code reads them (tests/permrules.py)."""
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -18,6 +19,8 @@ import background  # noqa: E402
 import buildcommands  # noqa: E402
 import devhands  # noqa: E402
 import fixtools  # noqa: E402
+import reviewtools  # noqa: E402
+import selfreview  # noqa: E402
 from core.git import clone_folder  # noqa: E402
 from guard import api as guard  # noqa: E402
 from permrules import runs  # noqa: E402
@@ -25,6 +28,23 @@ from permrules import runs  # noqa: E402
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"   # a space: each path in both quotes
 DEV = "/Users/me/state/checkouts/.dev"
 BRANCH, OLD = "feature/ABC-121-retry", "1" * 40
+# the pr-watch-ctl.sh words pr-fix answers with (its "Your commands"), and only these: the maintainer, 2026-10-13
+PR_FIX_WORDS = ("ack", "not-mine", "reply", "comment", "claim", "unclaim", "post-replies", "report")
+# each with what pr-fix gives it
+PR_FIX_ANSWERS = ("ack api 199", 'not-mine api 199 "another story"', 'reply api 199 f1 "Fixed." --folder /x',
+                  'comment api 199 c4711 fixed "renamed" --reply "Done." --folder /x', "claim api 199",
+                  "unclaim api 199", "post-replies api 199", 'report "git stash was refused" --pr api 199')
+# commands of pr-watch-ctl.sh pr-fix never needs: a teammate's comment could ask for any of them
+OTHER_CTL_COMMANDS = ("auto-merge-on", "auto-merge-on api", "shutdown", "auto-push-on", "auto-fix-off", "quit",
+                      "review-now api 199", "errors-ack 3", "claim-ticket ABC-121", "notify-off")
+
+
+def ctl_words(rules, here=APP):
+    """The pr-watch-ctl.sh word of each rule of `rules` for the script in `here`, in each spelling of its path: "" for
+    a rule that lets every word through."""
+    starts = fixtools.quoted_too(background.spelled)(os.path.join(here, "pr-watch-ctl.sh"))
+    return sorted(rule[len(f"Bash({start}"):-len(" *)")].strip() for rule in rules for start in starts
+                  if rule.startswith(f"Bash({start} "))
 
 
 def folder_with(*names):
@@ -101,6 +121,36 @@ class FixedList(unittest.TestCase):
                         "~/.claude/skills/jira-ticket/jira-transition.py ABC-121 Done"):
             with self.subTest(command=command):
                 self.assertFalse(runs(command, self.allowed, self.denied))
+
+    def test_pr_watch_ctl_takes_only_the_words_pr_fix_answers_with(self):
+        """Bug (2026-10-12): every word of it went, so a teammate's comment could talk the fixer into `auto-merge-on`.
+        Each of pr-fix's words is its own rule, in both quotes; don't-ask mode refuses the rest."""
+        words = ctl_words(self.allowed)
+        self.assertEqual(set(words), set(PR_FIX_WORDS), "no rule lets every word through")
+        self.assertEqual(len(words), 2 * len(PR_FIX_WORDS), "each word once in each quote")
+
+    def test_pr_fix_s_words_run_and_pr_watch_ctl_s_others_are_refused(self):
+        for ctl in (shlex.quote(f"{APP}/pr-watch-ctl.sh"), f'"{APP}/pr-watch-ctl.sh"'):
+            for answer in PR_FIX_ANSWERS:
+                with self.subTest(command=f"{ctl} {answer}"):
+                    self.assertTrue(runs(f"{ctl} {answer}", self.allowed, self.denied))
+            for other in OTHER_CTL_COMMANDS:
+                with self.subTest(command=f"{ctl} {other}"):
+                    self.assertFalse(runs(f"{ctl} {other}", self.allowed, self.denied))
+
+    def test_the_words_on_the_list_are_the_ones_the_skill_runs(self):
+        """A word pr-fix starts to use and the list lacks would ship refused; one it stops using, allowed."""
+        with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md"), encoding="utf-8") as source:
+            used = set(re.findall(r"\$CTL ([a-z][a-z-]*)", source.read()))
+        self.assertEqual(used, set(fixtools.CTL_WORDS))
+
+    def test_the_review_sessions_still_run_only_its_report(self):
+        """A review pass's list (bin/reviewtools.py) and a private pass's (bin/selfreview.py) keep their one word."""
+        config = {"state_dir": "/Users/me/state", "tickets_dir": "/Users/me/tickets"}
+        self.assertEqual(ctl_words(reviewtools.allowed_tools(config, "/Users/me/own", APP, background.spelled)),
+                         ["report", "report"])
+        self.assertEqual(ctl_words(selfreview.allowed_tools(config, "api", background.spelled, APP)),
+                         ["report", "report"])
 
     def test_no_rule_lets_every_git_or_gh_command_through(self):
         self.assertFalse({"Bash(git *)", "Bash(gh *)", "Bash(gh api *)", "Bash(*)", "Bash"} & set(self.allowed))
@@ -205,6 +255,22 @@ class Launch(unittest.TestCase):
         self.assertTrue(runs(push, allowed, []), "the list allows the push's shape")
         self.assertTrue(guard.check({"tool_name": "Bash", "tool_input": {"command": push}, "cwd": self.where},
                                     self.limits), "the guard refuses a branch not its own")
+
+    def test_its_launch_refuses_pr_watch_ctl_s_words_pr_fix_never_needs(self):
+        """Its list, and its guard too: an allow rule in your settings adds to the list (setup's "Add them for me"
+        allows pr-watch-ctl.sh with every word), never to the guard."""
+        ctl = shlex.quote(os.path.join(devhands.HERE, "pr-watch-ctl.sh"))
+        allowed, denied = self.listed("--allowedTools"), self.listed("--disallowedTools")
+        self.assertEqual(set(ctl_words(allowed, devhands.HERE)), set(PR_FIX_WORDS))
+        for other in OTHER_CTL_COMMANDS:
+            with self.subTest(command=other):
+                self.assertFalse(runs(f"{ctl} {other}", allowed, denied))
+                self.assertTrue(guard.check({"tool_name": "Bash", "tool_input": {"command": f"{ctl} {other}"},
+                                             "cwd": self.where}, self.limits))
+        for answer in PR_FIX_ANSWERS:
+            with self.subTest(command=answer):
+                self.assertEqual(guard.check({"tool_name": "Bash", "tool_input": {"command": f"{ctl} {answer}"},
+                                              "cwd": self.where}, self.limits), "")
 
 
 if __name__ == "__main__":

@@ -49,8 +49,10 @@ async function read($: EngineInterface, fresh: boolean) {
 }
 
 function refresh($: EngineInterface, fresh = false) {
-  // a read nobody awaits never throws into nothing (a reload or a test's end unloads the module mid-read)
-  if (!board.inflight) board.inflight = read($, fresh).catch(() => {}).finally(() => { board.inflight = null })
+  // a read nobody awaits never throws into nothing (a reload or a test's end unloads the module mid-read). Asked while one
+  // runs, one more follows it: the one under way began before what the caller changed (pr-watch-dev, 2026-10-13)
+  if (board.inflight) board.again = true
+  else board.inflight = (async () => { do { board.again = false; await read($, fresh) } while (board.again) })().catch(() => {}).finally(() => { board.inflight = null })
   return board.inflight
 }
 

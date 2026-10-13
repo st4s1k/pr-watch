@@ -11,7 +11,7 @@ the last one. One not required gets no pass (`required`).
 
 - From core: `core.files` (written whole, one writer at a time), `core.log` (`one_line`).
 - Nothing from the host: it hooks nothing. The top calls its api: the watcher's look, the pass's commands and the
-  triage note's section (`bin/checkpass.py`, `bin/checkread.py`, `bin/shortcommands.py`), end-pass's note
+  triage note's section (`bin/checkpass.py`, `bin/checkread.py`, through `bin/shortpasses/`), end-pass's note
   (`bin/watch-prs.py`) and the My PRs card (`dashboard/mine.py` through `checkpass.card`).
 
 ## What it gives

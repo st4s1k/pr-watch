@@ -1,6 +1,7 @@
 """The conflict pass's two steps (the session's commands `watch-prs.py conflict-start` and `conflict-end`, which the
-top runs: bin/shortcommands.py). start_info(): what the session needs, printed: per conflicting file the PR's change,
-main's change since the PR's base and the merge's conflict hunks (conflicthunks.py), read in pr-watch's own clone.
+top runs: bin/conflictpass.py's command()). start_info(): what the session needs, printed: per conflicting file the
+PR's change, main's change since the PR's base and the merge's conflict hunks (conflicthunks.py), read in pr-watch's
+own clone.
 end(): the session's suggestions file (FILE_NAME, one "## <path>" per conflicting file) posted as ONE PR comment, the
 earlier one deleted; or, on your own PR, kept for the My PRs card (nothing on GitHub). No lock, approval, change
 request or triage note."""

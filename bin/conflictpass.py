@@ -1,15 +1,15 @@
-"""The conflict pass, a short pass (bin/shortpass.py) that suggests how to resolve a conflict with main. Finding the
+"""The conflict pass, a short pass (bin/shortpasses/) that suggests how to resolve a conflict with main. Finding the
 conflict is code: the conflict check (bin/rebase/: look_conflicts()) trial-merges each open PR into main in pr-watch's
-own clone at the watcher's check (bin/shortlooks.py), and only a PR in conflict gets a short session, decided here as
-an event (Pass): automatic review, the working hours, its repo's Auto review, the size limit (the PR's diff in the
-conflicting files only) and the daily limit (counted), after the full reviews in its queue (bin/background.py: PR
-reviews, or My PRs for yours). The setting suggest_conflicts (global, per repo, per author: prwatch.pr_settings) off,
-or a Not reviewed PR: no pass (Not reviewed: no event either).
+own clone at the watcher's check (bin/shortpasses/: the looks), and only a PR in conflict gets a short session,
+decided here as an event (Pass): automatic review, the working hours, its repo's Auto review, the size limit (the
+PR's diff in the conflicting files only) and the daily limit (counted), after the full reviews in its queue
+(bin/background.py: PR reviews, or My PRs for yours). The setting suggest_conflicts (global, per repo, per author:
+prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not reviewed: no event either).
 The pass (a session with only the two commands below, Read, Grep and Glob): `watch-prs.py conflict-start` prints, per
 file, the PR's change, main's change since the PR's base and the merge's conflict hunks; the session writes its
 suggestions into one file; `watch-prs.py conflict-end` posts them as ONE PR comment (replacing its earlier one), or,
 on your own PR, keeps them for the My PRs card (nothing on GitHub). No lock, approval, change request or triage note.
-Both steps and the record: bin/rebase/ (bin/shortcommands.py runs them)."""
+Both steps and the record: bin/rebase/ (command() runs them for bin/shortpasses/)."""
 import os
 import shlex
 import sys
@@ -17,31 +17,33 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
-import shortevent  # noqa: E402
+import shorttop  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from shortpasses import api as shortpasses  # noqa: E402
 
 SOURCE = "conflict suggestions"
-NOUN, AGAIN = "conflict pass", "A new conflict (main or the PR moved) starts another."   # bin/shortpass.py
+NOUN, AGAIN = "conflict pass", "A new conflict (main or the PR moved) starts another."   # bin/shortpasses/
 SETTING, FAILED, READS = "suggest_conflicts", "conflict check failed", "prs"   # its switch; its look's error, reads
 GONE = "the conflict changed or is gone, or its suggestions are off"   # why one in line did not start
 
 
 class Pass:
-    """The conflict check's pass (bin/rebase/: Pass), by the rules every event follows (bin/shortevent.py). queue:
-    bin/shortlooks.py's, which puts a pass in line or takes one off."""
+    """The conflict check's pass (bin/rebase/: Pass), by the rules every event follows (bin/shortpasses/: decide).
+    queue: the looks' (bin/shortpasses/), which puts a pass in line or takes one off."""
 
     def __init__(self, config, repo, background_on, queue):
         self.config, self.repo, self.background_on, self.queue = config, repo, background_on, queue
 
     def wanted(self, pr):
-        return shortevent.wanted(self.config, self.repo, pr.get("author"), pr.get("mine"), SETTING)
+        return shortpasses.wanted(self.config, self.repo, pr.get("author"), pr.get("mine"), SETTING)
 
     def decide(self, pr, conflict):
         level = prwatch.pr_settings(self.config, self.repo, pr.get("author"))["review_level"] if not pr.get("mine") \
             else None
         if level == "none":                            # Not reviewed: nothing at all
             return None
-        return shortevent.decide(self.config, self.repo, pr, SETTING, NOUN, self.background_on, self.queue, conflict)
+        return shortpasses.decide(shorttop, self.config, self.repo, pr, SETTING, NOUN, self.background_on, self.queue,
+                                  conflict)
 
     def drop(self, pr):
         if self.queue:
@@ -49,12 +51,26 @@ class Pass:
 
 
 def look(config, repo, prs, background_on, posts=True, forget=True, queue=None, log=None):
-    """bin/shortlooks.py's look at one repo: the conflict check (bin/rebase/), its passes decided here. queue(repo,
-    number, lines, why, conflict, private): puts a pass in line, or takes one off; log(line): one events.log line.
-    Returns what to say in actions.log."""
+    """The looks' look at one repo (bin/shortpasses/): the conflict check (bin/rebase/), its passes decided here.
+    queue(repo, number, lines, why, conflict, private): puts a pass in line, or takes one off; log(line): one
+    events.log line. Returns what to say in actions.log."""
     decided = Pass(config, repo, background_on, queue)
     return rebase.look_conflicts(prwatch.HOST, config, repo, prs, background_on, decided, posts=posts, forget=forget,
                                  log=log)
+
+
+def command(config, action, args, repo, number, session, own):
+    """Its two commands, as bin/shortpasses/ runs them: conflict-start prints what the session needs; conflict-end
+    posts its suggestions as one PR comment, or keeps them on your own PR's card. (exit code, what to print)."""
+    author = rebase.conflict_of(prwatch.HOST, config, repo["name"], number).get("author")
+    private = author == repo["me"]                     # yours: nothing on GitHub
+    if action == "conflict-start":
+        os.makedirs(own, exist_ok=True)
+        return rebase.conflict_start(prwatch.HOST, config, repo, number, own), ""
+    try:
+        return rebase.conflict_end(prwatch.HOST, config, repo, number, own, private, none=len(args) == 4)
+    except Exception as failure:                          # gh: the comment was not posted
+        return 1, f"not posted: {prwatch.one_line(failure, 200)}"
 
 
 def still_due(config, repo, entry):

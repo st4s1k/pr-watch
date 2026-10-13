@@ -1286,7 +1286,7 @@ shipped is in `CHANGELOG.md`.
   instead, once per head (`gh run rerun <run> --failed`, bin/checktell.py): "Judged flaky · PR Watch ran it again at
   14:50 · running"; one that fails again then goes to the session.
   No lock, approval or change request. `investigate_checks`, on by default, global
-  and per repo or author; Not reviewed: nothing. The short passes are kinds in one table (`bin/shortpass.py`). The
+  and per repo or author; Not reviewed: nothing. The short passes are kinds in one table (`bin/shortpasses/`). The
   card has no Send to channel: the channels are gone.
   Why: the maintainer: "if tests fail, comment with an investigation result and fix suggestion"; "can we include the
   failing checks in triage, does it make sense?", then "yes"; "details in a spoiler plz", then "make the title the

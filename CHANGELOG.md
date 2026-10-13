@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.170.3 · 2026-10-13
 
 ### An approving review's note that your session left unchanged no longer holds Merge
 - **Fixed** **Merge** no longer waits on a note in an approving review that your session said "not changed" of.

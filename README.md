@@ -438,4 +438,6 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   remove (the item from the Bugs, the Queue or Waiting for the maintainer).
 - `usage/usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
   (`usage/usage-anchor.json`), else from the calibration; `--series` the week hour by hour for the board's chart,
-  with when the week started (the Day view's hours).
+  with when the week started (the Day view's hours). Anthropic's week is a whole %: each reading keeps when it last
+  went up, and the gate, `--series` and the pace words add the tenths this Mac used since (`usage/tenths.py`, at
+  most x.9, also after a failed fetch); the % shown stays whole, the tenths said after it for the board's forecast.

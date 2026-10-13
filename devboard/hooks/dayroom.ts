@@ -2,7 +2,7 @@
 // hysteresis visualized in the chart", then "the mockup looks fine for now"): what the builds running still spend and
 // the next build's cost, in % of the week, as the runners' gate counts them (gateroom.ts); whether that build fits
 // under the pause line now, and when its room comes when it does not, as usage.py's gate says it. Pure, no $.
-import { calendarOf, gateOf, pauseAt, roomAt } from './gate.ts'
+import { calendarOf, gateOf, pauseAt, roomAt, usedOf } from './gate.ts'
 import { fits, inFlight } from './gateroom.ts'
 import { QUEUES, turnLists, type QueueKey } from './lists.ts'
 import type { BoardData, QueueItem } from './model.ts'
@@ -30,7 +30,7 @@ export function roomOf(d: BoardData | null): Room | null {
   const pause = u ? pauseAt(u, 0) : null
   if (!d || !u || !unit || !next || pause == null || !gateOf({ ...u, calendar: calendarOf(u) }).pauses) return null
   const [running, cost] = [inFlight(queuesOf(d)) / unit, (next.cost || 0) / unit]
-  const used = u.series?.points[u.series.points.length - 1]?.[1] ?? u.week
+  const used = u.series?.points[u.series.points.length - 1]?.[1] ?? usedOf(u)
   const room = fits(used + running, cost, pause)
   return { running, cost, fits: room, at: room ? null : roomAt(u, used + running + cost), opens: u.gate_opens || '' }
 }

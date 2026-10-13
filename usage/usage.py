@@ -13,10 +13,12 @@
                               window, and when each resets (ISO); later runs estimate both, and the daily pace
 
 The percentages come live from Anthropic when they can be read (live() below, the numbers /usage shows);
-otherwise they are estimated from units and one calibration. Units weigh each token by what it costs (list prices, relative): output 5, input 1, cache write 1.25 (5 min) or 2
-(1 h), cache read 0.1; Sonnet 0.6 of Opus, Haiku 0.2. Plan limits follow cost, so units track them; the percentages
-are only estimates from one calibration. Replies are counted once (message id + request id). A cache of per-file
-totals (by size and mtime) keeps reruns fast.
+otherwise they are estimated from units and one calibration. The live week's % is whole: the gate and --series add its
+tenths from the replies since it last went up (tenths.py); the plain run shows it whole, its pace with them, and says
+them after it. Units weigh each token by what it costs (list prices, relative): output 5, input 1, cache write 1.25
+(5 min) or 2 (1 h), cache read 0.1; Sonnet 0.6 of Opus, Haiku 0.2. Plan limits follow cost, so units track them; the
+percentages are only estimates from one calibration. Replies are counted once (message id + request id). A cache of
+per-file totals (by size and mtime) keeps reruns fast.
 """
 import glob
 import json
@@ -29,6 +31,7 @@ from datetime import datetime, timedelta, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))   # usage/: this file and its data (cache, calibration, readings)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
 import paths  # noqa: E402   gate.json, gate-override and usage-refill.json, in state/
+import tenths  # noqa: E402   the live week's tenths, from the replies since its whole % went up
 
 ROOT = os.path.expanduser("~/.claude/projects")
 CACHE = os.path.join(HERE, "usage-cache.json")
@@ -85,9 +88,10 @@ def load_all(since):
             entry = {"stamp": stamp, "replies": replies(path)}
         fresh[path] = entry
         rows += [(parse(t), u, o, path) for t, u, o in entry["replies"]]
-    with open(CACHE + ".tmp", "w") as out:
+    tmp = f"{CACHE}.{os.getpid()}.tmp"                 # its own: the gate and the board's run may write at once
+    with open(tmp, "w") as out:
         json.dump(fresh, out)
-    os.replace(CACHE + ".tmp", CACHE)
+    os.replace(tmp, CACHE)
     return [row for row in rows if row[0] >= since]
 
 
@@ -134,12 +138,19 @@ def same_reset(a, b):
     return abs((a - b).total_seconds()) < 3600       # the same weekly reset, give or take its seconds
 
 
-def note_refill(reading, now):
-    """A refill (the plan's Full reset): the week's % fell to under half of the last real reading's (more than a
+def last_reading():
+    """The last real reading (usage-anchor.json), or None."""
+    try:
+        return json.load(open(ANCHOR))
+    except (OSError, ValueError):
+        return None
+
+
+def note_refill(reading, last, now):
+    """A refill (the plan's Full reset): the week's % fell to under half of the `last` real reading's (more than a
     point), with the same reset time; a small dip is not one. Its moment goes to state/usage-refill.json, and the
     pace line starts again from it (the maintainer, 2026-10-07)."""
     try:
-        last = json.load(open(ANCHOR))
         week, was = reading["week"], last["week"]
         if same_reset(parse(reading["week_reset"]), parse(last["week_reset"])) and week < min(was / 2, was - 1):
             json.dump({"at": now.isoformat(), "week_reset": reading["week_reset"]}, open(REFILL, "w"))
@@ -148,9 +159,9 @@ def note_refill(reading, now):
 
 
 def live(now, max_age=300):
-    """The real numbers /usage shows (fetch() above): {"window": %, "window_reset": dt, "week": %, "week_reset": dt},
-    or None when they cannot be read (then the estimate below is used). Kept 5 min in usage-live.json (the numbers
-    only, never the token)."""
+    """The real numbers /usage shows (fetch() above): {"window": %, "window_reset": dt, "week": %, "week_reset": dt,
+    "rose": when the week's whole % last went up (tenths.py)}, or None when they cannot be read (then the estimate
+    below is used). Kept 5 min in usage-live.json (the numbers only, never the token)."""
     try:
         kept = json.load(open(LIVE))
         if (now - parse(kept["at"])).total_seconds() < max_age:
@@ -161,13 +172,41 @@ def live(now, max_age=300):
         reading = fetch()
         if not reading:
             return None
-        kept = dict(reading, at=now.isoformat())
-        note_refill(kept, now)                           # before the anchor moves on: it compares with it
+        kept, last = dict(reading, at=now.isoformat()), last_reading()
+        note_refill(kept, last, now)                     # before the anchor moves on: both compare with it
+        kept["rose"] = rise(last, kept, now)
         json.dump(kept, open(LIVE, "w"))
         json.dump(kept, open(ANCHOR, "w"))
         return dict(kept, window_reset=parse(kept["window_reset"]), week_reset=parse(kept["week_reset"]))
     except Exception:                                    # no network, logged out, the address changed: the estimate
         return None
+
+
+def rise(last, reading, now):
+    """When the week's whole % last went up (tenths.risen), from the `last` real reading to this one, read `now`; None
+    with no reading before, one it cannot read, or one of another week (its rises start afresh)."""
+    try:
+        if not same_reset(parse(last["week_reset"]), parse(reading["week_reset"])):
+            return None
+        return tenths.risen(last["week"], reading["week"], parse(last["at"]), now, last.get("rose"))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+
+
+def with_tenths(reading, rows, until, per_pct):
+    """A real reading's week with its tenths (tenths.finer): what this Mac used from when its whole % went up to
+    `until` (now, or the reading's own time); its whole % when that rise is not known."""
+    try:
+        since = parse(reading["rose"]["at"])
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return reading["week"]
+    return tenths.finer(reading["week"], reading["rose"], sum(r[1] for r in rows if since <= r[0] < until), per_pct)
+
+
+def said_tenths(used, week):
+    """The week with its tenths in words, after the pace: ", 37.4 % with this Mac's use since it reached 37 %"
+    (the dev board reads it); nothing when it has none."""
+    return f", {used:g} % with this Mac's use since it reached {week:.0f} %" if used != week else ""
 
 
 def line_start(week_reset, now):
@@ -279,7 +318,8 @@ def from_anchor(rows, cal, now):
         return None                                      # a new week: the calibration's estimate takes over
     after = sum(r[1] for r in rows if r[0] >= at)
     window = a["window"] + after / cal["window_per_pct"] if window_reset and now < window_reset else None
-    return {"week": a["week"] + after / cal["week_per_pct"], "week_reset": week_reset,
+    week = with_tenths(a, rows, at, cal["week_per_pct"])      # the reading's tenths, then what came after it
+    return {"week": week + after / cal["week_per_pct"], "week_reset": week_reset,
             "window": window, "window_reset": window_reset, "since": at}
 
 
@@ -299,12 +339,26 @@ def windows(rows, cal, now):
     return week_reset, start, end
 
 
-def week_now(now):
-    """(the week's % used, its reset): live, else the last reading plus what was used since, else the calibration's
-    estimate (after a refill, what was used since it); None with no calibration."""
+def live_week(real, now, rows=None):
+    """The live week's % with tenths (with_tenths), by the calibration; `rows` the last 7 days' replies when already
+    read. Its whole % with no rise seen, no calibration, or logs it cannot read."""
+    if not real.get("rose"):
+        return real["week"]
+    try:
+        per_pct = json.load(open(CALIBRATION))["week_per_pct"]
+        rows = load_all(now - timedelta(days=7)) if rows is None else rows   # 7 days as the plain run: the same cache
+    except (OSError, ValueError, KeyError, TypeError):  # a log gone while read, two runs at once: the whole %
+        return real["week"]
+    return with_tenths(real, rows, now, per_pct)
+
+
+def week_now(now, rows=None):
+    """(the week's % used, its reset): live with its tenths, else the last reading plus what was used since, else the
+    calibration's estimate (after a refill, what was used since it); None with no calibration. `rows`: the last 7
+    days' replies when already read."""
     real = live(now)
     if real:
-        return real["week"], real["week_reset"]
+        return live_week(real, now, rows), real["week_reset"]
     try:
         cal = json.load(open(CALIBRATION))
     except (OSError, ValueError):
@@ -321,10 +375,12 @@ def week_now(now):
 def series(now):
     """The week hour by hour, for the dev board's chart in Ghostty (specs/board-ghostty.md): {"points": [[x, y], ...]
     with x in % of the week's time from its start (Monday to Monday) and y in % of the week used, an hour apart from
-    where the pace line starts and the last one now, ending at the % the board shows; "from": where the pace line
-    starts (a refill, else 0); "opens": where the week's last 12 h start; "days": each day's name from the start;
-    "start": when the week started (ISO), for the Day view's hours}. None with no numbers."""
-    week = week_now(now)
+    where the pace line starts and the last one now, ending at the week as the gate reads it (live: the whole % with
+    its tenths); "from": where the pace line starts (a refill, else 0); "opens": where the week's last 12 h start;
+    "days": each day's name from the start; "start": when the week started (ISO), for the Day view's hours}. None
+    with no numbers."""
+    rows = load_all(now - timedelta(days=7))          # as the plain run each minute, so the cache keeps the same files
+    week = week_now(now, rows)
     if not week:
         return None
     used, week_reset = week
@@ -332,10 +388,9 @@ def series(now):
     span = (week_reset - start).total_seconds()
     def x(at):
         return round((at - start).total_seconds() / span * 100, 2)
-    rows = load_all(now - timedelta(days=7))          # as the plain run each minute, so the cache keeps the same files
     rows = sorted((r[0], r[1]) for r in rows if begin <= r[0] <= now)
     total = sum(u for _, u in rows)
-    scale = used / total if total else 0              # the replies' units in % of the week as the board shows it
+    scale = used / total if total else 0              # the replies' units in % of the week as the gate reads it
     points, spent, i, at = [], 0.0, 0, begin
     while at < now:
         while i < len(rows) and rows[i][0] <= at:
@@ -383,7 +438,7 @@ def main(argv):
             needs = (f" The builds running still need about {running:.1f} % and this one about {cost:.1f} %."
                      if cost or running else "")
             back = f"Room about {when(g['back'], now)}, n" if g["back"] else "N"
-            sys.stderr.write(f"Build waits for room: {used:.0f} % of the week is used, the calendar is at "
+            sys.stderr.write(f"Build waits for room: {round(used, 1):g} % of the week is used, the calendar is at "
                              f"{g['calendar']:.0f} % ({side(used, g['calendar'])}{slack}).{needs} {back}o pause from "
                              f"{g['opens'].astimezone():%a %H:%M}. Small fixes can go on; the maintainer lifts it for "
                              f"today with: date +%Y-%m-%d > {override}\n")
@@ -404,13 +459,14 @@ def main(argv):
     points = gate_points()[0]
     real = live(now)
     if real:
+        used = live_week(real, now, rows)                # the gate's figure: its pace and times, the shown % whole
         days_left = max((real["week_reset"] - now).total_seconds() / 86400, 0.01)
         in_win = (f"{real['window']:.0f} % of this 5 h window (resets {real['window_reset'].astimezone():%H:%M})"
                   if real["window_reset"] else "0 % of this 5 h window (none open)")
         est = (f"  {in_win} · "
                f"{real['week']:.0f} % of the week (resets {real['week_reset'].astimezone():%a %d %H:%M}), "
-               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {pace(real['week'], real['week_reset'], now, points)} "
-               f"(live, from Anthropic)")
+               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {pace(used, real['week_reset'], now, points)}"
+               f"{said_tenths(used, real['week'])} (live, from Anthropic)")
         try:                                             # keep the estimate honest for when live() fails
             week_units = total(line_start(real["week_reset"], now))   # after a refill, the % counts from it
             window_units = total(real["window_reset"] - timedelta(hours=5))

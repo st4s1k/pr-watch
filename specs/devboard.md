@@ -157,10 +157,12 @@ could choose which runners to leave going overnight"). One block each:
    on: "── builds pause here · go on ≈ Tue 09:00 ──", when the pause point (the calendar plus the points, about 14 %
    a day) climbs over what the items above it and its own build cost, to the nearest 10
    minutes, never before that item's start; each queue its own time; the calendar exact from the pace line (where it starts and ends), as usage.py's gate looks, not the
-   whole % it prints. "· no pause from Sun 20:00" instead when the week's last 12 h come first, or with no calibration (the
-   maintainer, 2026-10-12: "really 10 items for the whole week?"). The week's line stays, only over the first item
-   100 % of the week does not reach. A line is left out when a later one (window, pause, the week's end) falls on the
-   same item or before it. No line when everything fits; never amber (amber is waiting or blocked). The
+   whole % it prints; the week used with its tenths when usage.py says them ("37.4 % with this Mac's use since it
+   reached 37 %", as the gate counts it; 2026-10-13). "· no pause from Sun 20:00" instead when the week's last 12 h
+   come first, or with no calibration (the maintainer, 2026-10-12: "really 10 items for the whole week?"). The week's
+   line stays, only over the first item 100 % of the week does not reach. A line is left out when a later one
+   (window, pause, the week's end) falls on the same item or before it. No line when everything fits; never amber
+   (amber is waiting or blocked). The
    lines are rows of the list and scroll with it; a narrow card drops a line's last parts. Each item's ≈ % of the
    window is in the read (`window_pct`) for a surface with hovers; the board has none. Waiting on the side, under the two top
    columns: the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom

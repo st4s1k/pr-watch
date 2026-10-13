@@ -98,8 +98,8 @@ test('it waits: the red top, the ring at the gate\'s go-on time, that time in th
 })
 
 test("the room's time and the pace's both in the hour row when apart; the room's when they would touch", () => {
-  const day = dayFor(roomFor(world(200)))                          // the pace meets the pause line at 21:45
-  expect(text(hoursRow(day, 96, 'success')).slice(36, 64)).toBe('17       19:44   21:45  23  ')   // 20 under them
+  const day = dayFor(roomFor(world(200)))                          // the pace meets the pause line at 21:40
+  expect(text(hoursRow(day, 96, 'success')).slice(36, 64)).toBe('17       19:44   21:40  23  ')   // 20 under them
   expect(text(hoursRow(day, 48, 'success'))).toBe('08    11    14    17 19:44    23    02    05    ')
   for (const width of [33, 43, 56, 136]) expect(text(hoursRow(day, width, 'success')).length).toBe(width)
 })

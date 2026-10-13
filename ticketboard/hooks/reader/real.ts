@@ -194,6 +194,11 @@ export function makeFacts(io: Io, fresh = false): Facts {
       return gh<Run[]>(['run', 'list', '-R', repo, '--branch', branch, '--event', 'push', '--limit', '20', '--json',
         'databaseId,status,conclusion,workflowName,headSha,createdAt,url'], '')
     },
+    // curl, for its time limit: a host off the VPN never answers
+    async httpCode(url) {
+      const code = ((await ran(['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '20', url], undefined, 30000)) || '').trim()
+      return /^[1-5]\d\d$/.test(code) ? code : ''
+    },
     read: (path) => io.read(path),
     list: (dir) => io.list(dir),
     async files(r) {

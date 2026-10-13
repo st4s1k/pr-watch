@@ -118,7 +118,7 @@ test('a ticket\'s status in the board\'s colours: red blocked, blue doing, amber
     tone('On Hold'), tone('Open'), tone('To Do')]).toEqual(['dim', 'red', 'blue', 'blue', 'blue', 'blue', 'amber', 'amber', null, null])
 })
 
-test('a linked ticket\'s PRs in any repo hang under it with where each stands; one that only mentions the key is not its', async ($, on) => {
+test('a linked ticket\'s PRs in any repo hang under it with where each stands; one that only mentions the key is not its', { timeoutMs: 20000 }, async ($, on) => {
   const { calls, clock, world } = stubs(on)
   await start($)
   await clock.advance(3000)

@@ -100,6 +100,12 @@ and Jira cache in the temp folder).
   So is such a ticket's PR that opens, merges or closes, and a merged one's deploy that ends green or red:
   `ABC-200's PR #44 in acme-ledger (…) is merged into main, and its deploy run on main ended green. ABC-100 links
   ABC-200 as "relates to".`
+- A check WORK.md declares, `Check: AC 5 waits on 404 from <url>, <url>` (the URLs on that line or on the lines right
+  under it that hold only URLs): every 15 minutes the board GETs each URL with curl, no credentials, 20 s at most. The
+  acceptance card shows it ("○ AC 5  check: waits on 404 · 1 of 3 answer 404", ✓ once all do). Each URL's last code
+  is kept in $.store for the session, so a reload or a resume compares with it. A code that changed is told:
+  `WORK.md's check for AC 5: <url> answered 200, now 404. 1 of 3 answer 404.`, and `: the check is met.` once all
+  do. No answer (a timeout, off the VPN) is no change; a URL's first code only learns.
 - Runs only in interactive sessions in a git repo; anywhere else it does nothing (no command, no timers). All of the
   above is in a service repo, one whose name has a folder under the tickets folder. In any other repo (the
   architecture repo, say) `/ticketboard KEY` shows the story, read from the repo beside it that the story folder's

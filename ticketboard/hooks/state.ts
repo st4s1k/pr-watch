@@ -42,6 +42,12 @@ export const jira = {
   inflight: null as Promise<void> | null,
 }
 
+// The URLs WORK.md's checks wait on (checks.ts): each one's last status code; in $.store under checks:<session id>
+export const checks = {
+  codes: {} as Record<string, string>,
+  running: false,
+}
+
 export const look = {
   theme: 'dark',                       // /config's theme: the Raster colours follow it
   surface: '',
@@ -67,6 +73,7 @@ export const wire = {
   pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view
   keepPick: async (): Promise<void> => {},                 // register.tsx: keep the story shown now as the pick, name the session
   refreshJira: (): void => {},                             // jira.ts: read Jira again (a story was picked)
+  tell: async (text: string): Promise<void> => {},         // notices.ts: tell Claude, as the plugin's message
   afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (talk: load the conversations)
 }
 
@@ -83,7 +90,7 @@ export const sessionOf = () => (board.data && board.data.me ? board.data.me.sess
 
 // What the pane draws besides the board's data, from the state above
 export const viewNow = (): View => ({
-  left: board.left, checking: board.checking, jira: jira.last, view: board.view, showClosed: board.showClosed,
+  left: board.left, checking: board.checking, jira: jira.last, checks: checks.codes, view: board.view, showClosed: board.showClosed,
   opening: board.opening, starting: board.starting, offer: board.offer, fold: board.fold,
   talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft,
     top: sessionsView.top, showEnded: sessionsView.showEnded, selected: sessionsView.selected },

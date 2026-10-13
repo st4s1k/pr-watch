@@ -18,7 +18,7 @@ export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } f
 // What the board shows besides the reader's answer: the countdown, a refresh running, the last Jira read, the view
 // (board or stories), the closed stories folded or not, the talks, the cards the person opened or shut
 export type View = {
-  left?: number | null; checking?: boolean; jira?: Jira | null
+  left?: number | null; checking?: boolean; jira?: Jira | null; checks?: Record<string, string>
   view?: string; showClosed?: boolean; offer?: string; talk?: Partial<Talk>; opening?: { key: string; title: string } | null; starting?: string
   fold?: Record<string, boolean>
 }
@@ -49,7 +49,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   if (!data.planning.done) nodes.push(planningCard(data, w, open('planning')))
   if (data.subtasks.length) nodes.push(subtasksCard(data.subtasks, w, opened, open('subtasks')))
   if ((data.stack || []).length) nodes.push(stackCard(data.stack, data.subtasks, w, data.service, open('stack')))
-  if (data.acceptance.total) nodes.push(acceptanceCard(data.acceptance, w, open('acceptance')))
+  if (data.acceptance.total || (data.checks || []).length) nodes.push(acceptanceCard(data.acceptance, w, open('acceptance'), data.checks, view.checks))
   const more: [string, Row[]][] = [
     ['jira', jiraRows(view.jira || data.jira, w, data.story.key, fold.jira)],   // the story, its subtasks, links, what is new
     ['slack', slackRows(data.slack || [], w, open('slack'))],                 // the thread links in the notes

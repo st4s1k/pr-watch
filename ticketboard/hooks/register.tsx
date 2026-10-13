@@ -2,6 +2,7 @@
 // line; the story is the branch's until one is picked (Stories, command, tool), kept and naming the session. reader/ reads,
 // lines.ts lays out, components/ draw. The board's own events are here (validate follows $ within one file); features have theirs.
 import type { Elements, EngineInterface, Register } from 'claude-code'
+import { registerChecks } from './checks.ts'
 import { registerFacts } from './facts.ts'
 import { registerFold } from './fold.ts'
 import { registerJira } from './jira.ts'
@@ -91,12 +92,7 @@ async function spinFrame($: EngineInterface) {
 async function keepPick($: EngineInterface) {
   const name = board.data && board.data.ok ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
   if (name && name !== board.named) board.nameDue = board.named = name
-  if (!sessionOf()) return
-  try {
-    await $.store.set('pick:' + sessionOf(), board.pinned)
-  } catch {
-    // kept until the next reload only
-  }
+  if (sessionOf()) await $.store.set('pick:' + sessionOf(), board.pinned).catch(() => {})   // else kept until the next reload
 }
 
 // After the module's first read, once: the pick this session kept, when none was made since. True: read again for it.
@@ -180,6 +176,7 @@ export const register: Register = (on) => {
   registerRename(on)
   registerPlanning(on)
   registerNotices(on)
+  registerChecks(on)
   registerStart(on)
   registerScroll(on)
   registerFold(on)

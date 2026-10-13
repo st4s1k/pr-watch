@@ -17,6 +17,7 @@ export type FactsFile = {
   jira?: { issues?: Record<string, JiraIssue>; events?: Record<string, JiraEvent[]> } | null
   key_prs?: Record<string, KeyPr[]> | null             // a ticket key's PRs in any repo; null: GitHub does not answer
   push_runs?: Record<string, Run[]>                    // by host/owner/name: its runs of pushes to main, newest first
+  http_codes?: Record<string, string>                  // a URL's status code to a plain GET; none: no answer
 }
 
 export const ROOT = '/fixture'
@@ -95,6 +96,7 @@ export class FakeFacts implements Facts {
   async config() { return '' }
   async keyPrs(key: string) { return this.f.key_prs === null ? null : (this.f.key_prs?.[key] || []).filter((p) => namesKey(p.title + ' ' + p.headRefName, key)) }
   async pushRuns(repo: string, _branch: string) { return this.f.key_prs === null ? null : this.f.push_runs?.[repo] || [] }
+  async httpCode(url: string) { return this.f.http_codes?.[url] || '' }
   async jiraSite() { return 'https://jira.example' }
   async jiraIssues(keys: string[]) {
     if (!this.f.jira) throw new JiraError('No Jira credentials.')

@@ -114,6 +114,7 @@ Nothing waits.
 
 ## Done
 
+- **After a wait at the usage gate, builds go on only under a resume line 5 points lower, set on the board.** *(M · feature)* f2cee709: built by hand by the dev session on 2026-10-14 (the maintainer: "the unpause line … configurable as well with a gate", then "5"); usage.py --gate and state/gate-held.json, the board's gate.ts, gatebox.tsx (bare), Usage.tsx, weekchart.ts; tests first in test_usagegate.py. Board 1.32.0.
 - **The week's chart shows where the week runs out at the gate and when the calendar catches up, each time on its line.** *(M · feature)* 6697e138: built by hand by the dev session on 2026-10-14 (the maintainer: "lgtm" to mockups/usage-lines, then the red line thin and dashed as the Day view's); hooks/weekmarks.ts, its tests in tests/weekmarks.test.ts. The days start at midnight. Board 1.31.0.
 - **Pause here on hover over a queue's number: the amber ‖ and the line it would make; a click places it, a second takes it away.** *(S · bug)* 9caed7de: built by hand by the dev session on 2026-10-14; queuehit.tsx, its hover and clicks tested through the kit's pointer events. Board 1.29.1.
 - **Pause here: a dim ‖ on every queue's row, the pause line it makes shown under the pointer, its runner pausing before that item.** *(M · feature)* 7edaba64: built by hand by the dev session on 2026-10-13 (the maintainer: "ok"); runner/ts/pauseat.ts and the board's QueueList, tests first. The hover preview is the surface's (plugin tests cannot see hover): check it in a real terminal. Board 1.29.0.

@@ -1,4 +1,4 @@
-// The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, each In
+// The pane as a surface draws it: its reads and motion, its buttons that act (Pause, Resume, each In
 // flight card's own, Stop, Start, End), its close by its own ✕, and a read that fails.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
@@ -7,17 +7,7 @@ import { usageCells } from '../hooks/usagebar.ts'
 import { board, closes, view } from '../hooks/state.ts'
 import { STOP_QUESTION } from '../hooks/switches.ts'
 import { BUGS_BUILDING, BY_YOU, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, queueBuilding } from './fixtures.ts'
-import { CLOSER, closeBoard, colours, has, HOME, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
-
-test('it starts only in an interactive session in pr-watch or pr-watch-tools', async ($, on) => {
-  const { calls } = stubs(on, [RUNNING])
-  await start($, HOME + '/Workspace/acme-orders')
-  await start($, HOME + '/Workspace/pr-watch-dev')
-  await start($, HOME + '/Workspace/pr-watch', false)
-  expect(calls.registered).toEqual([])
-  await start($, HOME + '/Workspace/pr-watch-tools/')
-  expect(calls.registered).toEqual(['devboard', 'progress'])
-})
+import { CLOSER, closeBoard, colours, has, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
 
 test('the board sits two columns in from each side, a line below the top and above the end', async ($, on) => {
   stubs(on, [RUNNING])

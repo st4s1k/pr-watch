@@ -7,8 +7,9 @@
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box,
 // dropdownio.ts what opens and shuts a dropdown, motion.ts what moves, terminal.ts which terminal it draws in. The
 // pane redraws on a new read; a redraw that only scrolled it keeps the board laid out (laid.ts).
-// Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
-// (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
+// Only in an interactive session opened in ~/Workspace/pr-watch, ~/Workspace/pr-watch-tools or a folder under them
+// (places.ts); anywhere else (service repos, pr-watch's build folders, the runner's claude -p builds, PR Watch's review
+// sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
 import type { Elements, EngineInterface, On } from 'claude-code'
 import type { RunnerSession } from './model.ts'
@@ -35,9 +36,9 @@ import { endQuestion } from './prompts.ts'
 import { board, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickRows, select, shown, statusText, SUITE, toggle, view }
   from './state.ts'
 import { fresh, type Note } from './toasts.ts'
+import { isPlace } from './places.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
-const PLACES = ['/Workspace/pr-watch', '/Workspace/pr-watch-tools']
 const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
 const COMMANDS = [
@@ -228,8 +229,7 @@ function actions($: EngineInterface): BoardActions {
 export function register(on: On) {
   on('session.start', async ($, e, next) => {
     const home = await $.env.get('HOME')
-    const cwd = (e.cwd || '').replace(/\/+$/, '')
-    if (!e.isInteractive || !home || !PLACES.some((p) => cwd === home + p)) return next(e)
+    if (!e.isInteractive || !isPlace(home || '', e.cwd || '')) return next(e)
     board.tools = home + '/Workspace/pr-watch-tools'
     // One set of timers per loaded module; a reload stops them and the new module starts its own
     $.clock.every(OPEN_EVERY_MS, async () => {
@@ -252,7 +252,7 @@ export function register(on: On) {
   })
 
   on('command.run', { command: 'devboard' }, async ($) => {
-    if (!board.tools) return { text: 'devboard runs only in ~/Workspace/pr-watch and ~/Workspace/pr-watch-tools.' }
+    if (!board.tools) return { text: 'devboard runs only in ~/Workspace/pr-watch, ~/Workspace/pr-watch-tools and their folders.' }
     board.isOpen = true
     forgetLaid()                               // opened, it is laid out afresh
     refresh($)                                 // not awaited: a slow first read must not hold the command past its budget

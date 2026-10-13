@@ -35,8 +35,11 @@ chart (specs/board-ghostty.md, 2026-10-12); every other terminal keeps the box-d
   specs/runner-typescript.md): tests-job.json so far; a field of another type reads as none.
 - **Only where it belongs:** it registers its commands and starts its timers only in an interactive session whose
   folder is `~/Workspace/pr-watch` or `~/Workspace/pr-watch-tools` (`e.isInteractive`, `$.session.cwd()`; the
-  maintainer, 2026-10-05: "I hope I could open the dashboard from pr-watch-tools repo"). Anywhere else (service
-  repos, pr-watch's worktrees, the runner's `claude -p` builds, PR Watch's own review sessions) it does nothing.
+  maintainer, 2026-10-05: "I hope I could open the dashboard from pr-watch-tools repo"), or a folder under them
+  (`pr-watch/bin`, `pr-watch-tools/runner`; `hooks/places.ts`): a session whose folder had drifted into pr-watch/bin
+  lost /devboard (2026-10-10; the maintainer, 2026-10-13: "I think your picks are reasonable"). A sibling with the
+  same start stays out (`pr-watch-dev`, `pr-watch-bugs`, `pr-watch-tools.wt`: build folders). Anywhere else (service
+  repos, the runner's `claude -p` builds, PR Watch's own review sessions) it does nothing.
 - **Loaded:** while building, `claude --plugin-dir ~/Workspace/pr-watch-tools/devboard`. To keep: install it at user
   scope from a local marketplace in pr-watch-tools (the self-limit above keeps it out of other sessions); each
   change bumps `version`, since Claude Code runs an installed mod's cached copy.
@@ -321,7 +324,7 @@ And one line under the prompt (`$.ui.status`), in every pr-watch session even wi
 <test>" or "waits for room · about <time>".
 
 Its session's name (2026-10-07; the maintainer: "can the devboard upon start run /rename pr-watch-dev?"): a second
-after an interactive session starts in those two folders, the board runs /rename pr-watch-dev (`$.command.run`), so
+after an interactive session starts in those two folders or a folder under them, the board runs /rename pr-watch-dev (`$.command.run`), so
 messages from other sessions find it by name. A name another live session on this Mac carries is skipped: a second
 session there becomes pr-watch-dev-2, a third pr-watch-dev-3. Kept as it is: a session already named so (a reload, a
 resume) or named by hand. The names come from Claude Code's own records, `~/.claude/sessions/<pid>.json`

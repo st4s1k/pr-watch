@@ -143,7 +143,8 @@ Layout:
   in one line; a section with nothing in it left out; a line at most 100 columns). Only where the board runs; it remembers the time of the look,
   `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as progress.py took them (with `--all` or `--since`,
   Released counts from then). Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools or a folder under them (`hooks/places.ts`; never
+  pr-watch-dev or pr-watch-tools.wt); there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
   given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,

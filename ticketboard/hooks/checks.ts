@@ -1,4 +1,4 @@
-// The checks WORK.md declares (reader/checks.ts: "Check: AC 5 waits on 404 from <url>, <url>"), run every 15 minutes:
+// The checks WORK.md declares (reader/checks.ts: "Check: AC 5 waits on 404 from <url>, <url>"), run every 2 minutes:
 // a plain GET of each URL, no credentials, its status code kept in $.store for this session, so a reload or a resume
 // compares with the last code read. A code that changed goes to Claude as the plugin's message (notices.ts's), with
 // what the check gates and how many of its URLs answer the code it waits on. A URL that did not answer (a timeout, off

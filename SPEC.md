@@ -101,7 +101,7 @@ and Jira cache in the temp folder).
   `ABC-200's PR #44 in acme-ledger (…) is merged into main, and its deploy run on main ended green. ABC-100 links
   ABC-200 as "relates to".`
 - A check WORK.md declares, `Check: AC 5 waits on 404 from <url>, <url>` (the URLs on that line or on the lines right
-  under it that hold only URLs): every 15 minutes the board GETs each URL with curl, no credentials, 20 s at most. The
+  under it that hold only URLs): every 2 minutes the board GETs each URL with curl, no credentials, 20 s at most. The
   acceptance card shows it ("○ AC 5  check: waits on 404 · 1 of 3 answer 404", ✓ once all do). Each URL's last code
   is kept in $.store for the session, so a reload or a resume compares with it. A code that changed is told:
   `WORK.md's check for AC 5: <url> answered 200, now 404. 1 of 3 answer 404.`, and `: the check is met.` once all

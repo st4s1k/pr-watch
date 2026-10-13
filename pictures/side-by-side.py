@@ -135,7 +135,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("built", help="the shot of the part as built; with --redraw, the earlier side-by-side picture")
     ap.add_argument("mockup", help="the accepted mockup's picture, whole")
-    ap.add_argument("--out", required=True, help="the picture to write, e.g. ../pr-watch-dev/tests/looks/<item>.png")
+    ap.add_argument("--out", required=True, help="the picture to write, e.g. ../pr-watch-work/dev/tests/looks/<item>.png")
     ap.add_argument("--built-scale", type=int, help="the built shot's scale, when its dpi does not say it")
     ap.add_argument("--mockup-scale", type=int, help="the mockup's scale, when its dpi does not say it")
     ap.add_argument("--mockup-page", help="the page the mockup was shot from, when it is not beside the picture")

@@ -144,7 +144,8 @@ def git(folder, *args):
 
 
 class Home(unittest.TestCase):
-    """A temp HOME with the tools at ~/Workspace/pr-watch-tools, a git repo on main, and the fakes on PATH."""
+    """A temp HOME with the tools in a folder of their own beside ~/Workspace/pr-watch (a git repo on main, the clone
+    named by PR_WATCH_REPO), and the fakes on PATH."""
 
     def setUp(self):
         self.home = os.path.realpath(tempfile.mkdtemp())                                  # /private/var: as the scripts see it

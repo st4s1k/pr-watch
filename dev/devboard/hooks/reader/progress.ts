@@ -38,7 +38,7 @@ import { costs, stuck } from './stuck.ts'
 import { parse, suiteMinutes } from './testsjob.ts'
 import { tools } from './tools.ts'
 import { MOST } from './tries.ts'
-import { held, lanePauses, usage } from './usage.ts'
+import { held, lanePauses, pauseAts, usage } from './usage.ts'
 import { QUEUE_RUNS, type PauseLane } from './watchlanes.ts'
 
 export type Options = {
@@ -118,6 +118,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
     usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
+    pause_at: await pauseAts(io, f),
   }
   data.runner.stopping = running && (await exists(io, f.stop)) && !restarting
   const bugs: Bugs & { releasing?: unknown } = await bugRunner(io, bugLines, table, tree, people.own, items)

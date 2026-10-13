@@ -13,7 +13,7 @@
 // to that line (folds.ts; the drawing's folds, ui/context.ts).
 import type { Chart } from '../dayview.ts'
 import type { BoardData, RunnerSession } from '../model.ts'
-import type { ListKey, Picks } from '../lists.ts'
+import type { ListKey, Picks, QueueKey } from '../lists.ts'
 import type { Toggle } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
@@ -56,6 +56,7 @@ export type BoardActions = {
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
   session: (s: RunnerSession) => void    // a runner session followed in a window of its own (register.tsx openSession)
+  pauseAt: (list: QueueKey, title: string) => void   // a queue's ‖: its runner pauses before that item ('': none)
   scroll: (list: ListKey, dir: -1 | 1) => void
   rows: (list: ListKey, pick: string) => void    // a list card's dropdown: how many items it shows
   chart: (pick: Chart) => void            // the Usage card's dropdown: the week or the day
@@ -68,7 +69,8 @@ type Parts = BoardProps & { data: BoardData }
 
 // A list card's: its scroll, and its dropdown's pick
 const list = (key: ListKey, { view, on }: Parts) => ({ top: view.tops[key], selected: view.selected === key,
-  onScroll: (dir: -1 | 1) => on.scroll(key, dir), pick: view.picks[key], onPick: (pick: string) => on.rows(key, pick) })
+  onScroll: (dir: -1 | 1) => on.scroll(key, dir), pick: view.picks[key], onPick: (pick: string) => on.rows(key, pick),
+  onPauseAt: on.pauseAt })
 
 // The Usage card's: its chart's pick
 const usage = ({ view, on }: Parts) => ({ chart: view.chart, onChart: on.chart })

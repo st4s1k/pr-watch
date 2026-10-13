@@ -78,7 +78,20 @@ export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
 // The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped,
 // off or paused by you takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on two
 // runners, there should be more faded in one runner")
-export const queueCuts = (d: BoardData | null): Cuts => cuts(turnLists(d), d?.usage)
+export const queueCuts = (d: BoardData | null): Cuts => withPauses(cuts(turnLists(d), d?.usage), d)
+
+// Each queue's "pause here" (the board's ‖, d.pause_at) as one more line, right before the item it names, the items
+// under it faded: its runner builds none of them until Resume
+function withPauses(all: Cuts, d: BoardData | null): Cuts {
+  const plain = (t: string) => t.replace(/\s+/g, ' ').trim().replace(/\.$/, '')
+  for (const key of ['queue', 'bugs', 'tools'] as const) {
+    const title = d?.pause_at?.[key]
+    const at = title ? LISTS[key].items(d).findIndex((i) => plain(i.title) === plain(title)) : -1
+    if (at < 0 || !all[key]) continue
+    all[key] = [...all[key], { at, words: 'paused here by you', faint: 'window' as const, pause: true as const }].sort((a, b) => a.at - b.at)
+  }
+  return all
+}
 
 // Each list's length and window: what the wheel and the keys move within (a queue's lines are rows of it)
 export type Lengths = Record<ListKey, { n: number; rows: number }>

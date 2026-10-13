@@ -185,7 +185,9 @@ export const face = (b: Node) => (b.props?.plain ? String(b.props?.label) : '[ '
 // A list's title line as the terminal lays it: its parts one column apart, the words padded to their room
 export const titleLine = (head: Node) =>
   inFlow(head).map((k) => (k.type === 'Button' ? face(k) : said(k).padEnd(Number(k.props?.width)))).join(' ')
-export const drawn = async (ui: Ui, key: string) => (await ui.find({ key }))?.text || ''
+// What the screen shows of <key>, the queues' ‖ and the pause line each shows only under the pointer left out
+export const drawn = async (ui: Ui, key: string) => unhovered((await ui.find({ key }))?.text || '')
+export const unhovered = (text: string) => text.replace(/‖?‖ ── pause here: [^─]*─*…?/g, '')
 export const edge = async (ui: Ui, key: string) => (await ui.find({ key }))?.props.borderColor
 
 // A Raster's cells: [character, colour] each
@@ -206,7 +208,7 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {},
-  end: () => {}, session: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, suiteLog: () => {}, setting: () => {} }
+  end: () => {}, session: () => {}, pauseAt: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, suiteLog: () => {}, setting: () => {} }
 
 // What a test opens: Sessions, Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
 // (their buttons'); `folded`: the cards it folds
@@ -251,14 +253,18 @@ export const must = (n: Node, key: string) => {
   if (!found) throw new Error('nothing keyed ' + key)
   return found
 }
+// A part's texts, what is drawn hidden in it left out (shown only under the pointer: a queue's pause line)
 export const texts = (n: Node | undefined): string[] => (!n ? [] : n.type === 'Text' ? [textOf(n)]
-  : (n.children || []).flatMap((c) => (typeof c === 'string' ? [] : texts(c))))
+  : (n.children || []).flatMap((c) => (typeof c === 'string' || c.props?.display === 'none' ? [] : texts(c))))
 export const said = (n: Node | undefined) => texts(n).join('')
 export const isCard = (n: Node | undefined) => n?.props?.borderStyle === 'round'
 // A card's edge as the old board named it: dim, or the colour it is drawn in
 export const edgeOf = (n: Node | undefined) => (n?.props?.borderDimColor ? 'dim' : n?.props?.borderColor)
 // A line's runs of text, each as [text, colour]
-export const runs = (n: Node | undefined) => (n ? findAll(n, 'Text') : []).map((t) => [said(t), t.props?.color])
+export const runs = (n: Node | undefined) => (n ? shownAll(n, 'Text') : []).map((t) => [said(t), t.props?.color])
+// findAll, what is drawn hidden left out (shown only under the pointer)
+export const shownAll = (n: Node, type: string): Node[] => [...(n.type === type ? [n] : []),
+  ...(n.children || []).filter((c): c is Node => typeof c !== 'string' && c.props?.display !== 'none').flatMap((c) => shownAll(c, type))]
 export function findAll(n: Node, type: string): Node[] {
   const kids = (n.children || []).filter((c): c is Node => typeof c !== 'string')
   return [...(n.type === type ? [n] : []), ...kids.flatMap((c) => findAll(c, type))]

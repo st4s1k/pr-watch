@@ -7,13 +7,22 @@ import { buttonsWidth, fitLine, segsWidth, width as columns, type Seg } from '..
 import { drawing } from './context.ts'
 import { Segment } from './Segment.tsx'
 
-export type Press = { key: string; label: string; onPress: () => unknown }
+// A button; `plain`: its label alone, dim at rest and lit under the pointer, `scope` the hover group it lights (a queue's
+// ‖ shows its pause line over the row: QueueList.tsx)
+export type Press = { key: string; label: string; onPress: () => unknown; plain?: boolean; scope?: string }
 export type LineProps = { key: string; width: number; segs: Seg[]; right?: Seg[]; buttons?: Press[]; link?: Press }
+
+// A Press drawn: plain ones dim, lit under the pointer, in their hover group
+function button(b: Press) {
+  const { Button } = drawing().el
+  return b.plain ? <Button key={b.key} label={b.label} onPress={b.onPress} plain dimColor hover={b.scope ? { scope: b.scope } : undefined} />
+    : <Button key={b.key} label={b.label} onPress={b.onPress} />
+}
 
 export function Line({ key, width, segs, right, buttons = [], link }: LineProps) {
   const { Box, Button } = drawing().el
   if (link) {                                 // fixed widths, as fitLine's: a growing Box would put the lifted buttons off by one
-    const avail = width - buttonsWidth(buttons.map((b) => b.label))
+    const avail = width - buttonsWidth(buttons)
     const rightW = right ? segsWidth(right) : 0
     const label = fitLine([{ t: link.label }], Math.max(1, avail - segsWidth(segs) - (right ? rightW + 1 : 0)))
       .map((s) => ('t' in s ? s.t : '')).join('')
@@ -25,15 +34,15 @@ export function Line({ key, width, segs, right, buttons = [], link }: LineProps)
           <Button key={link.key} label={label} plain onPress={link.onPress} />
           {[{ t: ' '.repeat(gap) }, ...(right || [])].map((seg) => <Segment seg={seg} />)}
         </Box>
-        {buttons.map((b) => <Button key={b.key} label={b.label} onPress={b.onPress} />)}
+        {buttons.map(button)}
       </Box>
     )
   }
-  const fitted = fitLine(segs, width, right, buttons.map((b) => b.label))
+  const fitted = fitLine(segs, width, right, buttons)
   return (
     <Box key={key} flexDirection="row" columnGap={buttons.length ? 1 : 0}>
       <Box key="t" flexDirection="row" flexGrow={1} flexShrink={1}>{fitted.map((seg) => <Segment seg={seg} />)}</Box>
-      {buttons.map((b) => <Button key={b.key} label={b.label} onPress={b.onPress} />)}
+      {buttons.map(button)}
     </Box>
   )
 }

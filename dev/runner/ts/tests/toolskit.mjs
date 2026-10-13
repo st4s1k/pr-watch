@@ -75,6 +75,7 @@ export function toolsKit() {
     setIdle: (on) => {
       w.idling = on
     },
+    pauseHere: (item) => (w.pauseHereAt ? item === w.pauseHereAt : false),
     // the queue
     firstItem: () => {
       const item = w.items.shift()

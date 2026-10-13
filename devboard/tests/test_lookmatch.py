@@ -209,16 +209,17 @@ with open(arg["--screenshot"], "wb") as out:
     out.write(b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
               + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 """
-PAGE = """<html><head><style>.trading { color: red }</style></head><body><b class="trading">trading</b> #195 ·
-[API-4672] waits for API-3937-trading · Lena: why? · by jdoe · API-12 <img src="today.png"></body></html>"""
+PAGE = """<html><head><style>.comet { color: red }</style></head><body><b class="comet">comet</b> #195 ·
+[XYZ-4672] waits for XYZ-3937-comet · Bruno: why? · by jdoe · API-12 <img src="today.png"></body></html>"""
 
 
 class SideBySide(Folder):
     def side(self, built, mockup, *more, fail=""):
         chrome = self.write("chrome", FAKE_CHROME)
         os.chmod(chrome, 0o755)
-        config = self.write("config.json", '{"me": "jdoe", "repos": [{"repo": "Corp/trading", "name": "trading"}]}')
-        env = dict(os.environ, CHROME=chrome, FAKE_DIR=self.dir, FAKE_FAIL=fail)
+        config = self.write("config.json", '{"me": "jdoe", "repos": [{"repo": "Corp/svc-comet", "name": "comet"}]}')
+        words = self.write("words.txt", "Bruno = Lena\n")             # this Mac's real words (neutral-words.local.txt)
+        env = dict(os.environ, CHROME=chrome, FAKE_DIR=self.dir, FAKE_FAIL=fail, NEUTRAL_WORDS=words)
         out = os.path.join(self.dir, "repo", "tests", "looks", "item.png")
         return subprocess.run([sys.executable, SIDE, os.path.join(self.dir, built), os.path.join(self.dir, mockup),
                                "--out", out, "--config", config, *more], env=env, capture_output=True, text=True)
@@ -278,11 +279,11 @@ class SideBySide(Folder):
         run = self.side("built.png", "mocks/mock.png")
         self.assertEqual(run.returncode, 0, run.stderr)
         copy = self.read("pages/.item.png.mockup.png.html")
-        for words in ('<b class="trading">api</b> #195', "[API-4672] waits for API-3937-api", "Lena: why? · by you",
-                      "API-12", ".trading { color: red }", "filter: blur(5px)",
+        for words in ('<b class="comet">api</b> #195', "[API-4672] waits for API-3937-api", "Lena: why? · by you",
+                      "API-12", ".comet { color: red }", "filter: blur(5px)",
                       f'<head><base href="file://{os.path.join(self.dir, "mocks")}/">'):
             self.assertIn(words, copy)
-        for real in ("api", "Lena", "jdoe", ">trading<"):
+        for real in ("XYZ", "Bruno", "jdoe", ">comet<"):
             self.assertNotIn(real, copy)
         self.assertIn("Mockup · mock.png · 200 px wide · names made neutral", self.read("page.html"))
         self.assertIn('style="width:200px;height:80px"', self.read("page.html"))   # the copy, at the mockup's size

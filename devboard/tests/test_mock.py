@@ -75,9 +75,9 @@ class PageStyle(Folder):
 # The Merged list (ui/mergedlist/), as the page draws it: a heading with Clear all, two lines
 LIST = ('<div style="width:900px"><div class="band mergedlist"><div class="mhead"><h2>Merged today <span class="n">2</span>'
         '</h2><span class="mheadacts"><button class="mclear">Clear all</button></span></div>'
-        '<div class="mrow merged"><span class="mrepo">billing</span><a class="title" href="#">Send the batch again</a>'
+        '<div class="mrow merged"><span class="mrepo">jobs</span><a class="title" href="#">Send the batch again</a>'
         '<span class="mmeta">#90 · you · 17:15</span><span class="acts"><button class="linkbtn mx">×</button></span></div>'
-        '<div class="mrow merged"><span class="mrepo">trading</span><a class="title" href="#">Publish after the tombstone</a>'
+        '<div class="mrow merged"><span class="mrepo">api</span><a class="title" href="#">Publish after the tombstone</a>'
         '<span class="mmeta">#190 · you · 11:02</span><span class="acts"><button class="linkbtn mx">×</button></span></div>'
         '</div></div>')
 MEASURE = """(() => {

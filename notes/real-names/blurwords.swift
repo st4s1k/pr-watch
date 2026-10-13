@@ -4,11 +4,21 @@ import ImageIO
 import CoreImage
 import UniformTypeIdentifiers
 
-// blurwords <picture.png> <right edge, device px>: blurs each real word left of the edge (the built half), in place.
+// blurwords <picture.png> <right edge, device px> [words file]: blurs each real word left of the edge (the built
+// half), in place. A real word: one of the words file's "real = neutral" lines, a ticket prefix (XYZ) blurring its keys
+// too (default: pictures/neutral-words.local.txt, this Mac's own list, which git ignores).
 let a = CommandLine.arguments
 let path = a[1], edge = CGFloat(Double(a[2])!)
-let real = try! NSRegularExpression(pattern: "S?(BK|api|api|ORD)-\\d+|billing|ledger|acme|shop|cart|acme|acme|lena|sam|kim|alex|acme|mihail|dacosta",
-                                    options: [.caseInsensitive])
+let wordsFile = a.count > 3 ? a[3] : URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("../../pictures/neutral-words.local.txt").path
+let words = ((try? String(contentsOfFile: wordsFile, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { line -> String? in
+    let pair = line.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+    guard pair.contains("=") else { return nil }
+    let word = pair.split(separator: "=", maxSplits: 1).first?.trimmingCharacters(in: .whitespaces) ?? ""
+    return word.isEmpty ? nil : NSRegularExpression.escapedPattern(for: word)
+}
+if words.isEmpty { print("no real words in \(wordsFile): nothing to blur"); exit(1) }
+let real = try! NSRegularExpression(pattern: words.joined(separator: "|"), options: [.caseInsensitive])
 
 // Reads the picture in tiles of 1000 device px (overlapping by 150): on a wide picture, small text is missed whole.
 func lines(_ image: CGImage, right: Int) -> [(String, VNRecognizedText, CGRect)] {

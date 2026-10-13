@@ -114,7 +114,7 @@ def neutral_copy(mockup, page, scale, config, shot):
     """Shoots the mockup's page again into shot, at the mockup's size, with neutral names (neutral.py)."""
     width, height = size(mockup, scale)
     with open(page, errors="replace") as source:
-        text = neutral.page(source.read(), neutral.listed() + neutral.configured(config))
+        text = neutral.page(source.read(), neutral.known() + neutral.configured(config))
     base = f'<base href="file://{urllib.parse.quote(os.path.dirname(os.path.abspath(page)))}/">'   # its own files
     text, found = re.subn(r"<head\b[^>]*>", lambda m: m.group(0) + base, text, count=1, flags=re.I)
     with open(shot + ".html", "w") as written:

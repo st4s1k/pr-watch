@@ -1,6 +1,6 @@
 # A rebase that changes no patch keeps its review
 
-Seen 2026-10-02 right after Auto-rebase shipped (v1.53.0): it rebased billing #69 and #62 ("patches unchanged"),
+Seen 2026-10-02 right after Auto-rebase shipped (v1.53.0): it rebased jobs #69 and #62 ("patches unchanged"),
 and the watcher's next check saw two pushes ("pushed e3c40d4: private review queued", "pushed 908adf4: …") and started
 two full private reviews of identical code (the second was stopped by hand). Every move of main would do this again
 for every PR of yours: the token cost the maintainer keeps asking to cut ("code instead of ai, saving the tokens").

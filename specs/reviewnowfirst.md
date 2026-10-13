@@ -1,6 +1,6 @@
 # Review now: never held by the working hours, and says at once when there is nothing to review
 
-The maintainer: "that's weird" (orders#142 card, 2026-09-30 23:5x: "Author must rebase: CI ran on old main",
+The maintainer: "that's weird" (web#142 card, 2026-09-30 23:5x: "Author must rebase: CI ran on old main",
 "Review queued · starts at 08:00", a "Queued ✓" button, and "notify only (outside 08:00–23:00)").
 From the logs: Review now pressed at 20:51:28Z → queued with why "hours"; 20:51:54Z the watcher: "main moved to 7fbec67
 after the approval · review: notify only (outside 08:00–23:00)"; 20:52:03Z the guard's hold. The head d55abef had

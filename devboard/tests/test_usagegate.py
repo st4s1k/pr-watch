@@ -47,7 +47,7 @@ class Gate(UsageCase):
         self.assertEqual(rc, 2)
         self.assertIn("Build waits for room: 49.7 % of the week is used, the calendar is at 50 % (on pace).", said)
         self.assertIn("The builds running still need about 0.2 % and this one about 0.2 %.", said)
-        self.assertIn(f"Room about {room(start + 7 * DAY * 0.501, self.now)}, no pause from", said)   # the line at 50.1 %
+        self.assertIn(f"Room about {room(start + 7 * DAY * 50.1 / 100, self.now)}, no pause from", said)   # the line at 50.1 %
         rc, said = self.gate("--cost", "0.2", "--running", "0.4")         # the third: both builds running
         self.assertEqual(rc, 2)
         self.assertIn(f"Room about {room(start + 7 * DAY * 0.503, self.now)}, no pause from", said)

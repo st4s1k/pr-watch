@@ -1,6 +1,6 @@
 # No approval on a branch that must be updated first
 
-The maintainer (2026-10-02), on billing (head 97e79af): the pass approved the PR while its triage note said "Update
+The maintainer (2026-10-02), on jobs (head 97e79af): the pass approved the PR while its triage note said "Update
 the branch: main moved to 302518f (PR 65), and GradeMarketIntegrationTestHelper.java L134 now conflicts with main's
 L134 ... Stale main is red for the same reason", and GitHub showed "This branch has conflicts that must be resolved":
 "the bot approved changes even with conflicts which is stupid, cause after rebase the approval will be dismissed".

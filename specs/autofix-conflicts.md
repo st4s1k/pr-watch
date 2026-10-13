@@ -1,6 +1,6 @@
 # Auto-fix also sends a conflict's suggested resolution to the session on the branch
 
-The maintainer (2026-10-06), on billing #62 (Conflicts, Auto-rebase and Enable Auto-fix on, "Not rebased:
+The maintainer (2026-10-06), on jobs #62 (Conflicts, Auto-rebase and Enable Auto-fix on, "Not rebased:
 conflicts with main", a "Suggested resolution · the choice is yours" under it): "why isn't this doing anything". Told
 that Auto-rebase never guesses and Auto-fix only sends review findings, and shown:
 

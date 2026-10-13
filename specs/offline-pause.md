@@ -17,7 +17,7 @@ The dev board and the runner got the same on 2026-10-06 (pr-watch-tools 967a299:
 
 ## Why
 
-errors.log on 2026-10-06 after a few VPN drops: the folded "Can't reach git.example.com" record (1666 hits) and,
+errors.log on 2026-10-06 after a few VPN drops: the folded "Can't reach github.example.com" record (1666 hits) and,
 beside it, one record per repo for each path that does not fold: "<repo>: GitHub read failed: … i/o timeout",
 "<repo> block failed: cannot tell who gh is logged in as … timed out", "<repo> watch failed: … TLS handshake
 timeout", "<repo>: auto-rebase failed: gh pr list: timed out after 60 s", "auth PR 208: reviewing lock not dismissed:

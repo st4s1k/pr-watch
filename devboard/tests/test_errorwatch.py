@@ -306,7 +306,7 @@ SHIP = [f"2026-10-06 21:40 [bugs] start: {NEW}", f"2026-10-06 21:50 [bugs]   bui
 
 
 class Requeued(Base):
-    """A bug dropped and queued again under a new title (2026-10-13: trading #196's two errors said "bug queued" for ever)."""
+    """A bug dropped and queued again under a new title (2026-10-13: api #196's two errors said "bug queued" for ever)."""
 
     def file(self, name, text, at=None, folder="done"):
         os.makedirs(os.path.join(ew.requeued.INBOX, folder), exist_ok=True)

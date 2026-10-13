@@ -85,7 +85,7 @@ test('one that came back is followed like a bug, and counted when it came back i
   expect(counts.came_back).toBe(1)                                              // b came back 8 days ago: not this week
 })
 
-// A bug dropped and queued again under a new title (2026-10-13: trading #196's two errors said "bug queued" for ever)
+// A bug dropped and queued again under a new title (2026-10-13: api #196's two errors said "bug queued" for ever)
 const OLD = 'A long message from your session still reaches the review.'
 const NEW = 'A review or a message from your session starts even when its text is long.'
 const ship = (title: string) => [`2026-10-06 21:40 [bugs] start: ${title}`,

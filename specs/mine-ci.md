@@ -1,6 +1,6 @@
 # Your PR's card says when its checks fail
 
-The maintainer, 2026-10-06, on trading #190's My PRs card (green "Nothing found" while its required `test` check
+The maintainer, 2026-10-06, on api #190's My PRs card (green "Nothing found" while its required `test` check
 was red: a compile error from the 1.7.0-SNAPSHOT pin): "ci failed, nothing here". Confirmed: "yes" (2026-10-06) to:
 
 - You'll see: your PR's card gets a red line, "test failed · required · 19:42", linking to the run. The card's edge

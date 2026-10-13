@@ -3,7 +3,7 @@
 2026-10-01 ~10:49 local: macOS showed "Privacy & Security: 'PR Watch' was prevented from modifying apps on your Mac"
 again (first seen 2026-09-29; "No writes into the app" shipped then). No update ran then (last at 07:04). Running at
 that time: the dashboard server (child of the app), the watcher, a My PRs private review session
-(tmux pr-watch-billing-61, started 10:36, open for questions). /Applications/PR Watch.app has no __pycache__ (the
+(tmux pr-watch-jobs-61, started 10:36, open for questions). /Applications/PR Watch.app has no __pycache__ (the
 write was blocked). Suspects: a script or module imported before `sys.dont_write_bytecode` is set (prwatch.py sets
 it while being imported, so its own .pyc may be written first), bin/qr.py (no setting), the private review
 session's environment (PYTHONDONTWRITEBYTECODE may be missing for My PRs sessions), anything new since v1.11 that

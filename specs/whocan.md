@@ -3,7 +3,7 @@
 The maintainer (2026-09-30, auth#208): "we have one repo with two subteams, one java, one dot net, we are all acme,
 but I can't approve their PRs cause I'm a java dev, pr watch can still review them, so we need to be able to
 configure what actions are possible per person, or list of people". On auth#208 (by a .NET developer) the pass
-approved at 14:35:15; the maintainer dismissed it by hand at 14:36:26: "I'm not part of iCore .NET Team".
+approved at 14:35:15; the maintainer dismissed it by hand at 14:36:26: "I'm not part of Orbit .NET Team".
 This item replaces the queued "Whose PRs get reviewed: Allow list or Deny list" (remove that one from WORK.md in
 this commit); its DECISIONS rule is rewritten here. Then: "this should be a situation of configs per repo & author,
 to generalize".
@@ -24,12 +24,12 @@ One of three, set by any rule layer (default Full review):
   REQUEST_CHANGES), never an approval, never a change request; its verdict is a plain COMMENT review ("Reviewed:
   2 comments, nothing blocking from me" / "Reviewed: nothing to add"). The Your turn card and notifications stay.
 - **Not reviewed**: no Your turn card, no pass, no review notifications; shown folded ("Not reviewed: 3"), never hidden.
-Groups are named sets of authors, defined once and used in any rule, any repo (e.g. "iCore .NET": riley-scott, morgan-hill, pat-chen, alex-kim).
+Groups are named sets of authors, defined once and used in any rule, any repo (e.g. "Orbit .NET": joe-park, mara-lind, tom-reed, alex-kim).
 A login in two groups in the same layer: the later rule in the list wins, and Settings warns. The old Allow/Deny wish is covered:
 "Only these" = default Not reviewed + a list at Full review; "Everyone but these" = a list at Not reviewed.
 - The Stale-main guard ignores the levels (merge safety, not reviews) while it exists.
-- Team presets carry the groups and levels. The built-in acme preset: auth → group "iCore .NET" (the four logins
-  above, from auth's PR history: their PRs touch svc-auth-icore/) at Comments only.
+- Team presets carry the groups and levels. The built-in Acme preset: auth → group "Orbit .NET" (the four logins
+  above, from auth's PR history: their PRs touch svc-auth-orbit/) at Comments only.
 
 ## Where it is read (one rule, one function)
 The watcher (cards, notifications, queueing a pass), the dashboard (card, folded line, Review now: a Comments-only PR
@@ -41,7 +41,7 @@ pr-review skill (a "comments only" mode: same method, COMMENT verdict, no lock).
 Settings → "Rules": a table, one row per rule: Repo (any / one) · Author (anyone / login / group) · what it sets
 (review level, auto review, notifications, size limit, …); Add rule; groups edited in one place (name + logins,
 with login autocomplete from the repos' recent authors). A card's hover says which rule decided its level
-("auth · iCore .NET → Comments only"). The per-repo switches in Repos stay as shortcuts that write repo rules.
+("auth · Orbit .NET → Comments only"). The per-repo switches in Repos stay as shortcuts that write repo rules.
 The setup page: the same, folded under "Advanced", filled by the preset.
 
 ## Tests (fake gh)

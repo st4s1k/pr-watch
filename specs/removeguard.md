@@ -3,7 +3,7 @@
 The maintainer: "can stale main be a github workflow yaml instead of a part of this app?", "it's unrelated to this
 app, create branches in each of acme repos with that workflow", then "queue top removal of this feature in the app
 ... after the branches are merged". The "Stale main" workflow (.github/workflows/stale-main.yml) was merged into
-billing#63, orders#145, trading#187, accounts#155, auth#209 on 2026-10-01; on the first push to main it marked the
+jobs#63, web#145, api#187, shop#155, auth#209 on 2026-10-01; on the first push to main it marked the
 open PRs red ("main moved to …: update this branch so the checks run on it").
 
 Remove, everywhere:

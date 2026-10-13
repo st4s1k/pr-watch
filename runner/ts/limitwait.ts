@@ -1,6 +1,6 @@
 // How long a runner waits after the account's usage limit stopped a session: until one minute after the limit resets
 // (the maintainer, 2026-10-08, when a build stopped at 20:26 on "resets 8:50pm" started again at 20:56: "30 min?").
-// The reset comes from the limit's message: its clock time and zone ("resets 8:50pm (Europe/Chisinau)": the next 20:50
+// The reset comes from the limit's message: its clock time and zone ("resets 8:50pm (Europe/Athens)": the next 20:50
 // there from now; no zone: the Mac's; "will reset at 3pm" too), or the time stamp of the older "usage limit
 // reached|1759845600". No time in it, or one more than 5 h away: 30 min, as before. Pure: the time comes in.
 

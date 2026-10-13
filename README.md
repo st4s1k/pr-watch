@@ -410,7 +410,7 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   it), else by the build's subject. When the runner parks a build and finds its item neither way, it parks it under
   that title anyway: nothing leaves the queue and the runner goes on. A session stopped by the account's usage limit
   is tried again a minute after the limit resets, never parked: the time its message names ("resets 8:50pm
-  (Europe/Chisinau)": "again at 20:51 (the limit resets 20:50)"), or 30 min when it names none or one more than 5 h
+  (Europe/Athens)": "again at 20:51 (the limit resets 20:50)"), or 30 min when it names none or one more than 5 h
   away (`runner/ts/limitwait.ts`; every runner and the ship's fix session; the watchdog's doctor at most 30 min
   later, so the watchdog keeps looking). /progress names parked items and flaky tests.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,

@@ -2,7 +2,7 @@
 
 The maintainer (2026-10-01), on a My PRs card with "Fixed since 2e15e05: 1" open: "this is ugly". The fixed item is a
 plain bullet: the full repo path plus ":646" in one unbreakable run that goes past the card's right edge over the side
-column (`infrastructure/adapters/persistence/src/test/java/.../BillingRecordRepositoryAdapterIntegrationTest.java:646`),
+column (`infrastructure/adapters/persistence/src/test/java/.../JobRecordRepositoryAdapterIntegrationTest.java:646`),
 then "· " and the text. The findings above it already have the clean form (item "My PRs: the findings panel reads
 cleanly"); this list was left out, and its test ran with the fold closed.
 

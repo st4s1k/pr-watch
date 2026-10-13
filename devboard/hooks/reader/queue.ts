@@ -12,20 +12,13 @@ import { itemsIn } from './parked.ts'
 import { queueParts } from './parts.ts'
 import { specsFound, withSpec } from './spec.ts'
 import type { Files } from './paths.ts'
-import { tagOf } from './shipping.ts'
-
-type Item = { title: string; size: string; kind: string }
-const ITEM = /^(?:\d+\. )?\*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*/m
-const LISTED = /^\d+\. \*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*/gm
+import { inboxItem, listed, tagOf, type Item } from './items.ts'
 
 const same = (a: string, b: string) => !!a && !!b && plain(a) === plain(b)
 
 // A WORK.md section's body, "" when it has none
 export const section = (text: string, head: string) =>
   text.includes('\n## ' + head) ? after(text, '\n## ' + head).split('\n## ')[0]! : ''
-
-// The numbered items of a list's body
-export const listed = (body: string): Item[] => [...body.matchAll(LISTED)].map((m) => ({ title: plain(m[1]!), size: m[2]!, kind: m[3]! }))
 
 // The *.item and remove-*.txt files of an inbox folder, in name order
 async function inboxFiles(io: Io, folder: string, test: (name: string) => boolean) {
@@ -50,10 +43,10 @@ async function laneList(io: Io, f: Files, head: string, folder: string, inbox: s
       titles = titles.filter((t) => !(start && t.startsWith(start)))
     }
     for (const it of await inboxFiles(io, inbox, (n) => n.endsWith('.item'))) {
-      const m = ITEM.exec(it.text)
+      const item = inboxItem(it.text)
       const pos = Number(it.name.split('-')[0])
-      if (m && Number.isInteger(pos)) found.splice(pos - 1, 0, { title: plain(m[1]!), size: m[2]!, kind: m[3]! })
-      titles.push(inboxTitle(it.text))
+      if (item && Number.isInteger(pos)) found.splice(pos - 1, 0, item)
+      titles.push(item ? item.title : inboxTitle(it.text))
     }
   }
   let now: Item | null = null

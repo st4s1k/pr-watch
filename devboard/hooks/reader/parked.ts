@@ -3,6 +3,7 @@
 // "Needs your answer" (specs/progress-format.txt): what waits under "## Waiting for the maintainer".
 import type { Parked } from '../model.ts'
 import { splitLines } from './io.ts'
+import { BULLETED } from './items.ts'
 
 const ENTRY = /^(?:- |\d+\. )\*\*(.+?)\*\*\s*(.*)$/
 
@@ -12,16 +13,16 @@ function asks(text: string) {
   return [...sentences].reverse().find((s) => s.endsWith('?')) ?? sentences[0] ?? ''
 }
 
-// The items of a list's body, each with its question; an item's text goes on in its indented lines
+// The items of a list's body, each with its question; an item's text, its title too, goes on in its indented lines
 export function itemsIn(body: string): Parked[] {
-  const items: { title: string; text: string[] }[] = []
+  const items: string[][] = []
   let open = false                                  // the next indented line goes on with the last item's text
   for (const l of splitLines(body)) {
-    const m = ENTRY.exec(l)
+    const starts = BULLETED.test(l)
     const more: boolean = open && /^\s+\S/.test(l)
-    if (m) items.push({ title: m[1]!, text: [m[2]!] })
-    else if (more) items[items.length - 1]!.text.push(l.trim())
-    open = !!m || more
+    if (starts) items.push([l])
+    else if (more) items[items.length - 1]!.push(l.trim())
+    open = starts || more
   }
-  return items.map((i) => ({ title: i.title, question: asks(i.text.join(' ')) }))
+  return items.map((b) => ENTRY.exec(b.join(' '))).filter((m) => m !== null).map((m) => ({ title: m[1]!, question: asks(m[2]!) }))
 }

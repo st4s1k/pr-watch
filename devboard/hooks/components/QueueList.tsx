@@ -30,6 +30,9 @@ export function counts(items: QueueItem[]) {
 
 const BUILDING = 'building'
 
+// "S · bug"; "" for an item with no tag (the runner builds it all the same)
+const tagWords = (i: QueueItem) => (i.size && i.kind ? i.size + ' · ' + i.kind : '')
+
 // "5 parts · 1 shipped", "5 parts" before the first ships; "" for an item not built in parts
 export const partsNote = (i: QueueItem) =>
   i.parts ? i.parts.total + ' parts' + (i.parts.shipped ? ' · ' + i.parts.shipped + ' shipped' : '') : ''
@@ -40,7 +43,7 @@ const FADE: Record<Cut['faint'], Partial<TextSeg>> = { window: { d: true }, week
 function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null) {
   const fade = faint ? FADE[faint] : null
   const kindSegment: TextSeg = i.building ? { t: pad(BUILDING, kindW), c: 'permission' }
-    : fade ? { t: pad(i.size + ' · ' + i.kind, kindW), ...fade } : { ...kindSeg(i.size, i.kind), t: pad(i.size + ' · ' + i.kind, kindW) }
+    : fade ? { t: pad(tagWords(i), kindW), ...fade } : { ...kindSeg(i.size, i.kind), t: pad(tagWords(i), kindW) }
   const note = partsNote(i)
   const right: TextSeg[] = note ? [{ t: note + '  ', d: true }, kindSegment] : [kindSegment]
   const lead: Seg[] = i.building ? [{ t: ' ' }, spinner('spin-' + list), { t: '  ' }] : [{ t: padStart(String(n), 2) + '  ', d: true }]
@@ -65,7 +68,7 @@ function QueueList({ list, title, items, lines = [], ...card }: QueueListProps) 
   for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c.words })   // the later first: places stay right
   let n = 0
   const numbers = items.map((i) => (i.building ? 0 : ++n))           // the item being built is not numbered
-  const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : i.size + ' · ' + i.kind)))   // all: no jump as it scrolls
+  const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : tagWords(i))))   // all: no jump as it scrolls
   return <List list={list} title={title} items={entries} words={() => [counts(items)]} {...card}
     row={(e, _, k) => 'line' in e ? cutLine(list, e.line, k, iw) : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at))} />
 }

@@ -3,11 +3,11 @@
 // list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue) is not shown; the next groom starts its
 // record afresh (runner/groom.py begin), so it is gone from state/groom.json then too.
 import type { Groom } from '../model.ts'
-import { itemsIn } from './parked.ts'
+import { blocks, BULLETED, itemOf } from './items.ts'
 import { plain } from './text.ts'
 
 // Every item's bold title in a list's body, its tag right after it or not (as runner/queuefile.py reads them)
-export const titlesIn = (body: string) => itemsIn(body).map((i) => plain(i.title))
+export const titlesIn = (body: string) => blocks(body, BULLETED).map(itemOf).filter((i) => i !== null).map((i) => i.title)
 
 // An inbox item's title: the first bold words of its file
 export const inboxTitle = (text: string) => plain(/\*\*(.+?)\*\*/.exec(text)?.[1] ?? '')

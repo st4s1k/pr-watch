@@ -154,7 +154,8 @@ Layout:
   lines, their processes and builds, the item in flight, the lists, releases, usage, sessions and their cost, the
   tests job, the tools, the stop, the errors, Stuck, which "default", the suite log; `progress.ts` puts it together,
   `words.ts` lays it out for /progress: `running.ts` its rows, `needs.ts` its questions, `parked.ts` what a parked
-  item asks), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
+  item asks; `items.ts` reads a list's items as `runner/queuefile.py` does, a title that runs onto its next line
+  too), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
   same read by node (`--peek`, `--json`, `--since`, `--all`, `--log`, `--work`, `--tests-job`, `--gate`); a read
   given whole in the file `DEVBOARD_READ` names is drawn instead (the tests, preview.mjs); `tsc -p devboard` checks
   it. Try it: `claude --plugin-dir

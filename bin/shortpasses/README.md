@@ -4,12 +4,13 @@ The frame each kind of short pass runs in. A short pass is a short session on a 
 review: no claim, no lock, no approval, no triage note of its own. It waits in line after the full reviews of its
 queue, apart from Review now, Go first and your order. Two kinds today:
 
-- the conflict pass: suggests how to resolve a conflict with main (`bin/conflictpass.py`; the check: `bin/rebase/`).
+- the conflict pass: suggests how to resolve a conflict with main (`bin/rebase/`: `conflictpass.py`, and the check).
 - the failing-check pass: investigates the failing checks at the PR's head and suggests a fix (`bin/checkpass.py`).
 
 Each kind registers in one table, by the key that carries its data in its queue entry and its session's record
-(`conflict`, `checks`). Its own pass stays with its feature. The top registers both until they move
-(`bin/shortpass.py`). The frame moved in from the top (the item "Move-out: the short passes").
+(`conflict`, `checks`). Its own pass stays with its feature. The top registers both (`bin/shortpass.py`): the
+conflict pass built with the host and the top's `Top`, the failing-check pass until it moves. The frame moved in
+from the top (the item "Move-out: the short passes").
 
 ## What it takes
 
@@ -64,4 +65,5 @@ None. The queue entries and session records with a kind's key are the review ses
 `test_shortpasses.py`: two kinds of the test's own, through the table, the commands, the decision and the looks, on
 the test kit. `test_api.py`: the contract, the names above, each typed, and pyright finds no fault in the modules
 (`tests/typecheck.py`, on this Mac only). The top keeps `tests/test_shorttop.py` (its `Top`, and the kinds it
-registers). The app's two kinds keep theirs: `tests/test_conflicts.py`, `tests/test_checkpass.py`.
+registers). The app's two kinds keep theirs: `bin/rebase/tests/test_conflictpass.py` and `tests/test_conflicts.py`,
+`tests/test_checkpass.py`.

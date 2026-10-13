@@ -105,7 +105,7 @@ Usage:
                                               again); --none: an early stop, nothing recorded. Either way the
                                               session's pass is over, as with release.
     watch-prs.py conflict-start <repo> <pr> <session>, conflict-end <repo> <pr> <session> [--none]
-                                              a conflict pass (bin/conflictpass.py): per conflicting file both sides'
+                                              a conflict pass (bin/rebase/): per conflicting file both sides'
                                               changes and the hunks (exit 3: no conflict now); its end posts the
                                               suggestions as one comment, or keeps them for your card.
     watch-prs.py checks-start|checks-end [--none]|checks-log <run> [--whole]|checks-runs <workflow>|

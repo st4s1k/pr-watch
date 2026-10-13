@@ -1,9 +1,9 @@
 """The conflict check on the test kit (bin/rebase/conflicts.py): each open PR trial-merged into main in pr-watch's own
-clone, in code; its first look at a repo only notes what conflicts, a conflict after that is the top's decision
-(Pass: bin/conflictpass.py's), and one gone takes its pass off the queue. And the pass's last step (conflictsteps.py):
-one comment through the host's GitHub, the earlier one deleted; your own PR's kept for its card. git in folders of the
-test's own, the kit's fake GitHub: no install, no gh, no Claude. Seconds. The whole pass, with the fake claude:
-tests/test_conflicts.py."""
+clone, in code; its first look at a repo only notes what conflicts, a conflict after that is its pass's decision
+(Pass: conflictpass.py's Decided), and one gone takes its pass off the queue. And the pass's last step
+(conflictsteps.py): one comment through the host's GitHub, the earlier one deleted; your own PR's kept for its card.
+git in folders of the test's own, the kit's fake GitHub: no install, no gh, no Claude. Seconds. The whole pass, with
+the fake claude: tests/test_conflicts.py."""
 import contextlib
 import io
 import os
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import github  # noqa: E402
 from kit import Kit  # noqa: E402
-from rebase import api, conflictrecord  # noqa: E402
+from rebase import api, conflictrecord, conflicts, conflictsteps  # noqa: E402
 
 ALONE = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",   # git without this Mac's own settings
          "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
@@ -34,7 +34,8 @@ def git(where, *args):
 
 
 class Told:
-    """The top's conflict pass, stood in for: what it was asked to decide and to take off the queue."""
+    """The conflict pass's decision (conflictpass.py: Decided), stood in for: what it was asked to decide and to take
+    off the queue."""
 
     def __init__(self, wanted=True):
         self.on, self.decided, self.dropped = wanted, [], []
@@ -90,9 +91,9 @@ class Look(unittest.TestCase):
     def look(self, told):
         prs = [{"number": 230, "head": self.head, "base": "main", "lines": 2, "author": "mia", "mine": False,
                 "draft": False}]
-        return api.look_conflicts(self.kit, self.config, API, prs, True, told, log=self.events.append)
+        return conflicts.look(self.kit, self.config, API, prs, True, told, log=self.events.append)
 
-    def test_a_first_look_notes_then_a_conflict_is_decided_by_the_top_and_one_gone_leaves_the_queue(self):
+    def test_a_first_look_notes_then_a_conflict_is_decided_by_its_pass_and_one_gone_leaves_the_queue(self):
         told = Told()
         main = self.main("one\ntwo-main\nthree\n", "Two on main (#12)")
         self.assertEqual((self.look(told), told.decided), ([], []), "the first look at a repo only notes")
@@ -109,7 +110,7 @@ class Look(unittest.TestCase):
         self.assertEqual((self.look(told), len(told.decided)), ([], 1), "nothing moved: nothing new, no fetch")
         self.main("one\ntwo-pr\nthree\n", "The PR's two on main")
         self.assertEqual(self.look(told), [], "no comment of its own to delete: nothing to say")
-        self.assertEqual((told.dropped, api.conflict_of(self.kit, self.config, "api", 230)["files"]), ([230], []),
+        self.assertEqual((told.dropped, conflictrecord.of(self.kit, self.config, "api", 230)["files"]), ([230], []),
                          "the conflict is gone: its pass leaves the queue")
         self.assertIsNone(api.conflict_card(self.kit, self.config, "api", 230, self.head))
 
@@ -131,11 +132,11 @@ class End(unittest.TestCase):
         self.addCleanup(kit.close)
         own = os.path.join(kit.folder, "own")
         os.makedirs(own)
-        with open(os.path.join(own, api.CONFLICT_FILE), "w") as out:
+        with open(os.path.join(own, conflictsteps.FILE_NAME), "w") as out:
             out.write(SUGGESTED)
         conflictrecord.update(kit, kit.config(), "api", 230, files=["a.py"], head="h1", main="m1")
         with mock.patch.object(github, "login_problem", return_value=None):
-            return kit, api.conflict_end(kit, kit.config(), API, 230, own, private)
+            return kit, conflictsteps.end(kit, kit.config(), API, 230, own, private)
 
     def test_the_answer_names_the_comments_link_and_a_delete_only_when_it_worked(self):
         posted = f"suggestions posted as one PR comment: {LINK}, the whole file"
@@ -144,7 +145,7 @@ class End(unittest.TestCase):
         deleted = [words[3] for _, words, _ in kit.github.calls if words[:3] == ("api", "-X", "DELETE")]
         self.assertEqual(deleted, ["repos/acme/api/issues/comments/5"], "yours only")
         self.assertEqual(kit.lines, ["api PR 230: conflict suggestions posted (replacing the earlier comment)"])
-        self.assertEqual(api.conflict_of(kit, kit.config(), "api", 230)["comment"]["id"], 6)
+        self.assertEqual(conflictrecord.of(kit, kit.config(), "api", 230)["comment"]["id"], 6)
         kit, said = self.end(RuntimeError("HTTP 404: Not Found"))
         self.assertEqual(said, (0, posted), "a delete that failed is not said")
         self.assertIn("api PR 230: older suggestion comment not deleted: HTTP 404: Not Found", kit.lines)
@@ -160,7 +161,7 @@ class End(unittest.TestCase):
         self.addCleanup(kit.close)
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            self.assertEqual(api.conflict_start(kit, kit.config(), API, 230, kit.folder), 3)
+            self.assertEqual(conflictsteps.start_info(kit, kit.config(), API, 230, kit.folder), 3)
         self.assertIn("stop with conflict-end --none", printed.getvalue())
 
 

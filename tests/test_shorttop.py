@@ -63,6 +63,12 @@ class Parts(unittest.TestCase):
         self.assertEqual(shortpasses.kinds(), ["conflict", "checks"])
         self.assertEqual(shortpasses.noun({"conflict": {"files": ["a"]}}), "conflict pass")
 
+    def test_the_conflict_pass_is_the_rebase_feature_s_built_with_the_app_s_host_and_this_top(self):
+        """Its kind moved into bin/rebase/: it gets the host and this Top from here, never by an import of the top."""
+        found = shortpasses.module({"conflict": {"files": ["a"]}})
+        self.assertEqual((type(found).__module__, found.host, found.top), ("rebase.conflictpass", prwatch.HOST,
+                                                                            shorttop))
+
 
 if __name__ == "__main__":
     unittest.main()

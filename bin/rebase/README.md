@@ -18,7 +18,9 @@ PR, and each open PR trial-merged into main so that only one in conflict gets a 
 - `samepatches.py`: whether a push to a PR of yours only rebased it (no patch changed).
 - `clone.py`: pr-watch's own clone of a repo, made the first time (git's own tidy-up off) and fetched; the repo's
   default branch; the clone holding given commits, fetched by their sha.
-- `conflicts.py`: the conflict check (`git merge-tree`, no Claude), decided as an event by the top's pass.
+- `conflicts.py`: the conflict check (`git merge-tree`, no Claude), decided as an event by its pass.
+- `conflictpass.py`: the conflict pass, a kind of short pass (`bin/shortpasses/`): its decision as an event, its
+  prompt, its allowed list, its check before a start and its two commands.
 - `conflictrecord.py`: the conflict check's record, your card's part of it, and its one comment on a PR.
 - `conflictsteps.py`, `conflicthunks.py`: the conflict pass's two steps, conflict-start and conflict-end.
 
@@ -40,15 +42,16 @@ suggests the resolution; finding it is code".
 - From core: `core.git` (git in pr-watch's clone, with gh as the login of an https origin; the fetch from origin),
   `core.files` (a state file written whole), `core.github` (`login_problem`: never a push where gh is someone else;
   `pr_url`), `core.clock`, `core.log`.
+- From the settings feature's api: `pr_settings` (the conflict pass's switch, and a PR that is Not reviewed).
+- From the short passes' api: `wanted` and `decide` (the conflict pass decided as an event) and `Top`'s type.
 - From the top, as arguments:
   - `review(config, repo, number, result, moved)`: what becomes of a PR's private review after the push
     (`bin/selfcarry.py`'s `review_after_rebase()`): `"carried"`, `"rebased"` or None. `moved(path, line)` is where
     main's changes put a line of the old head.
   - `sessions()`: the review sessions that run now (`bin/background.py`'s `listing()["sessions"]`), for Rebase now;
     the watcher passes `busy` (`busy()` of them) to `run_repo`.
-  - `pass_`: the conflict pass (`bin/conflictpass.py`'s `Pass`): `wanted(pr)` (its setting on, not Not reviewed),
-    `decide(pr, conflict)` (the event's words, the pass put in line when due; None: nothing at all), `drop(pr)` (one in
-    line taken off).
+  - `top`: the short passes' `Top` (`bin/shorttop.py`), given with the host to `conflict_pass` by
+    `bin/shortpass.py`: automatic review's decision and its daily count, the queue.
   - `stop()`: the watcher shut down meanwhile.
 - From the environment: `PR_WATCH_REBASE_CHECK_SECONDS` (the repo's check at most, 1800 s),
   `PR_WATCH_LOCAL_REMOTES_ONLY` (the test sandbox: no push to a real remote).
@@ -79,11 +82,8 @@ typed. The functions that need the host take it first.
 | `RANGE_PAIRED` | git range-diff's flag that pairs each commit with its old self, however much its patch changed | `bin/selfrecheck.py` (a recheck's range line) |
 | `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |
 | `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |
-| `look_conflicts(host, config, repo, prs, background_on, pass_, posts, forget, log)` | the conflict check of one repo at the watcher's check; its `actions.log` lines | `bin/conflictpass.py` |
-| `conflict_of(config, repo_name, number)` | a PR's conflict record | `bin/conflictpass.py` |
 | `conflict_card(config, repo_name, number, head)` | your card's conflict while it conflicts at this head, with its suggestions | `dashboard/mine.py` |
-| `conflict_start(config, repo, number, own)`, `conflict_end(host, config, repo, number, own, private, none)` | the conflict pass's two steps: what the session needs, printed; its suggestions posted as one comment, or kept for your card | `bin/conflictpass.py` (its commands) |
-| `CONFLICT_FILE` | the suggestions file the session writes, in its own folder | `bin/conflictpass.py` (the prompt) |
+| `conflict_pass(host, top)` | the conflict pass, a kind of short pass: its words, its look at the watcher's check, its two commands, its check before a start, its prompt and allowed list | `bin/shortpass.py` (it registers it) |
 
 ## The files it owns
 
@@ -105,16 +105,14 @@ clean at the old one.
 no gh, no Chrome. `test_api.py` checks the contract: the names above, each typed, and pyright finds no fault in the
 modules (`tests/typecheck.py`, on this Mac only). `test_auto.py` (a rebase pushed to a local bare remote, its skip,
 the review the top gives, Rebase now's question), `test_conflicts.py` (the check and the pass's end),
-`test_results.py`, `test_stack.py`, `test_linemap.py`, `test_words.py`. The top's parts keep their tests with an
-install, the fake gh and the fake claude: `tests/test_rebase.py`, `tests/test_rebasestack.py`,
-`tests/test_conflicts.py`.
+`test_conflictpass.py` (the pass built with a Top of the test's own: its decision, its commands, its check before a
+start, its prompt), `test_results.py`, `test_stack.py`, `test_linemap.py`, `test_words.py`. The top's parts keep
+their tests with an install, the fake gh and the fake claude: `tests/test_rebase.py`, `tests/test_rebasestack.py`,
+`tests/test_conflicts.py` (the whole conflict pass).
 
 ## Still at the top, and why
 
 - `bin/rebasenow.py`: Rebase now's run keeps its path and command line (a press starts it; the tests run it). It
   reads the config and passes the review sessions and the private review's carry-over in.
-- `bin/conflictpass.py`: the conflict pass is a kind of short pass (`bin/shortpasses/`, as `bin/checkpass.py` is
-  for the failing checks): its decision as an event (the plugin's `decide`, the review rules), its prompt, its
-  allowed commands and what they run. The check it decides on, and both of its steps, are here.
 - `bin/selfcarry.py`: what becomes of your PR's private review after a rebase (`review_after_rebase()`,
   `carried()`): the private review's record is My PRs' (it moves with that feature's later parts).

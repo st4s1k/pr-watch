@@ -1,7 +1,7 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
 // "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (dev/work.md, as main has
 // it on GitHub) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes
-// main when it can (toolsland.ts's settleLive), STOP-tools, the usage gate, the tools' inbox (inbox/tools/: items and
+// main when it can (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the tools' inbox (inbox/tools/: items and
 // removals, a groom's drop, a doctor's item) put in work.md and work.md put in order (runner/groom.py), pushed to main
 // alone; then its first item: a fresh worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
 // one build session there (runner/prompt-tools.md, the lane's settings), then toolsland.ts's check, landing or park.
@@ -9,7 +9,7 @@
 // ToolsWorld, the real one in toolsworld.mjs.
 import { applyInbox, type InboxWorld } from './inbox.ts'
 import { short } from './names.ts'
-import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
 
@@ -98,6 +98,7 @@ export async function buildItem(w: ToolsWorld, item: string): Promise<Built> {
 // The loop until STOP-tools, or an item that does not move
 export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   const built = tries()
+  const lock = lockGate()
   let heard = ''
   w.say("started: work.md's queue, one item at a time")
   for (;;) {
@@ -105,6 +106,10 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
     if (!w.gate()) {
       gateWait(w)
+      continue
+    }
+    if (!lock.take(w)) {                            // another Mac builds: its queue changes too
+      lock.wait(w)
       continue
     }
     groomTools(w)

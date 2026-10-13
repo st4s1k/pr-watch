@@ -9,11 +9,13 @@ import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { buildWorld } from './buildworld.mjs'
-import { pause, resume, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
+import { pause, resume, RUNNERS, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
 import { fixByHand } from './fix.ts'
+import { keepLock } from './originlock.ts'
+import { originLockWorld } from './originlockworld.mjs'
 import { park } from './park.ts'
 import { pushAndRelease, releaseAgain } from './push.ts'
 import { restart, restartWait } from './restart.ts'
@@ -24,6 +26,7 @@ import { startAgain, stopAll, stopWait } from './stop.ts'
 import { stopWorld } from './stopworld.mjs'
 import { testsJob } from './testsloop.ts'
 import { testsWorld } from './testsworld.mjs'
+import { tmuxWorld } from './tmux.mjs'
 import { toolsLoop } from './toolsloop.ts'
 import { toolsWorld } from './toolsworld.mjs'
 import { loopExit, untilStop } from './untilstop.ts'
@@ -41,10 +44,12 @@ const EXIT = { shipped: 0, parked: 2, stopping: 1 }   // ship's answer as its ex
 const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(toolsWorld(f))
   : buildLoop(buildWorld(f), process.env.FIRST ?? '')))
 
-// The health check every 30 s (runner/health.py writes state/health.json): the runners and the dev board read it
+// The health check every 30 s (runner/health.py writes state/health.json): the runners and the dev board read it;
+// and the lock on origin renewed while a runner runs, let go once none does (originlock.ts's keepLock)
 function health() {
   for (;;) {
     spawnSync('/usr/bin/python3', [join(f.t, 'runner', 'health.py')], { stdio: ['ignore', 'ignore', 'inherit'] })
+    keepLock(originLockWorld(f), RUNNERS.some((r) => tmuxWorld.has(r.name)))
     sleep(30)
   }
 }

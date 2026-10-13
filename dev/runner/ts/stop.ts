@@ -39,6 +39,7 @@ export type StopWorld = ControlWorld & Pick<KeepWorld, 'keepWork'> & {
   saveQueue(base: string): void                     // inbox.ts's: that base pushed when it is one WORK.md-only commit
   testsOff(): void                                  // tests-job.json: off
   clearFlight(): void                               // runner/tools-flight.py clear
+  freeOrigin(): void                                // the lock on origin let go (originlock.ts): another Mac may build
 }
 
 // run-queue.sh stop-all now|after; pressed again before the end, the latest way counts. Its exit status
@@ -107,12 +108,13 @@ function endSessions(w: StopWorld) {
   }
 }
 
-// Every loop ends, then what is left of the runners' sessions; the queue items a killed build had taken and its work
-// are kept; the tests job and the tools' In flight say nothing runs
+// Every loop ends, then what is left of the runners' sessions; the lock on origin is let go; the queue items a killed
+// build had taken and its work are kept; the tests job and the tools' In flight say nothing runs
 export function endAll(w: StopWorld) {
   w.append('STOPPED', 'ending')
   for (const name of [...LOOPS.map(([n]) => n), HEALTH]) w.kill(name)
   endSessions(w)
+  w.freeOrigin()
   for (const mark of ['.queue-base', '.queue-base-bugs']) {   // its base: the inbox items applied to WORK.md
     const base = w.read(mark).trim()
     if (base) w.saveQueue(base)

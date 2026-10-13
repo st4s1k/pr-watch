@@ -8,7 +8,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
+import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, groomTools, slugOf, toolsLoop, unreadSaid }
   from '../toolsloop.ts'
 import { toolsKit, WT } from './toolskit.mjs'
@@ -69,6 +69,24 @@ test('cut off by the usage limit or the network: nothing kept, the same item onc
   assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 3)   // twice cut, once merged
   assert.deepEqual(w.flights.filter((f) => f === 'clear'), ['clear', 'clear'])
   assert.equal(w.slept, 1500 + AGAIN_WAIT + 3 * 30)
+})
+
+test('another Mac holds the lock on origin: no queue change and no build while it does, said once; then the build', async () => {
+  const run = async (locks) => {
+    const w = toolsKit()
+    w.items = [ITEM]
+    w.locks = locks
+    w.sessions = [{ result: 'READY abc First item.' }]
+    assert.equal(await toolsLoop(w), 'stopped')
+    return w
+  }
+  const other = 'another Mac runs the builds: mac-b since 09:40'
+  const free = await run([])
+  const w = await run([other, other])
+  assert.deepEqual(w.said.slice(1, 3), [other, "the lock on origin is this Mac's: builds go on"])
+  const work = (k) => k.steps.filter((s) => s !== 'take main')   // the clone takes main at each pass's top
+  assert.deepEqual(work(w), work(free))             // the waits did nothing else: no groom, no worktree, no session
+  assert.equal(w.slept, free.slept + 2 * LOCK_WAIT)
 })
 
 test('no worktree: stopping, said', async () => {

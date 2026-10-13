@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import { buildLoop, buildPrompt, NET_WAIT } from '../buildloop.ts'
 import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
-import { GATE_WAIT, IDLE_WAIT } from '../pass.ts'
+import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { LOOK } from '../waits.ts'
 
 const STOP = '/s/STOP'
@@ -23,7 +23,7 @@ const DEV = '/w/pr-watch-work/dev'
 // build found (none left: nothing to keep); a session with stop: true presses STOP as it ends. What it did in w.steps,
 // said in w.said, slept in w.slept (seconds in all), each keep in w.kept
 function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], lane = '', inbox = [], queuePushes = [],
-  left = [] } = {}) {
+  left = [], locks = [] } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
@@ -40,6 +40,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     devTree: () => step('dev tree'),
     unstop: () => step('unstop'),
     gate: () => gates.shift() ?? true,
+    lock: () => locks.shift() ?? '',                 // the lock on origin: why it waits; none left: held
     gateFile: () => gateFiles.shift() ?? '',
     groom: async () => step('groom'),
     fetch: () => {},
@@ -276,6 +277,15 @@ test('the usage gate: the item being shipped waited for, then 30 min; asked agai
   assert.equal(await buildLoop(w, ''), 'done')
   assert.equal(w.said[0], 'paused by the usage gate; looking again in 30 min, or as soon as the gate changes')
   assert.equal(w.slept, GATE_WAIT)
+})
+
+test('another Mac holds the lock on origin: no build, said once while it stays, again 5 min later; then it builds', async () => {
+  const other = 'another Mac runs the builds: mac-b since 09:40'
+  const w = world({ items: ['First item.'], locks: [other, other], sessions: [{ ...ready('a'), stop: true }] })
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.deepEqual(w.said.slice(0, 3), [other, "the lock on origin is this Mac's: builds go on", 'start: First item.'])
+  assert.equal(w.slept, 2 * LOCK_WAIT)
+  assert.equal(w.tasks.length, 1)
 })
 
 test('the usage gate switched off while it waits: the wait ends at the next look, not after 30 min', async () => {

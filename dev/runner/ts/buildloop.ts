@@ -1,7 +1,8 @@
 // The feature and bug runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
-// while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the daily groom
-// (groom.ts), the inbox on the base (inbox.ts), the first item of the runner's list, the waits (waits.ts), one build
-// session in ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
+// while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the lock on origin
+// (originlock.ts: one Mac builds), the daily groom (groom.ts), the inbox on the base (inbox.ts), the first item of
+// the runner's list, the waits (waits.ts), one build session in ../pr-watch; READY ships it beside the next build
+// (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
 // after two parked items in a row; the bug runner waits for a bug instead of ending. A session stopped by the
 // account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
@@ -13,7 +14,7 @@
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown } from './names.ts'
-import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import type { SessionEnd } from './session.ts'
 import { nap, ready } from './waits.ts'
 
@@ -73,6 +74,7 @@ export const buildPrompt = (prompt: string, base: string, dev: string, bugs: boo
 // The loop until it ends; <first>: a built commit to ship first while the next item builds on it ('': none)
 export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> {
   const built = tries()
+  const lock = lockGate()
   let netWait = NET_WAIT
   let base = ''                                     // the item being shipped: the next one builds on it
   let start = ''                                    // a base not built on yet: the next pass starts on it
@@ -111,6 +113,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       if (!w.gate()) {
         if (!(await finish())) return 'stopping'
         gateWait(w)
+        continue
+      }
+      if (!lock.take(w)) {                          // another Mac builds: its queue changes too
+        if (!(await finish())) return 'stopping'
+        lock.wait(w)
         continue
       }
       await w.groom()                               // once a day: what shipped or is there twice leaves the lists

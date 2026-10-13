@@ -5,6 +5,8 @@ import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { askGate } from './gateask.mjs'
+import { take } from './originlock.ts'
+import { originLockWorld } from './originlockworld.mjs'
 import { nap } from './waits.ts'
 import { python, pythonLogged, readText, sayer } from './world.mjs'
 
@@ -42,7 +44,7 @@ export function loopWorld(f) {
 }
 
 // The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (world.mjs's folders), the usage gate (room for
-// the next build: gateask.mjs) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle)
+// the next build: gateask.mjs), the lock on origin (originlockworld.mjs) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle)
 export function passWorld(f, idle) {
   const mark = join(f.s, idle)
   const waits = waitsWorld(f)
@@ -53,6 +55,7 @@ export function passWorld(f, idle) {
     gate: () => askGate(f, waits, (figures) =>        // usage.py's errors in queue.log
       pythonLogged(f.log, join(f.t, 'usage', 'usage.py'), '--gate', ...figures).ok),
     gateFile: () => readText(join(f.s, 'gate.json')),   // the board's Gate box writes it
+    lock: () => take(originLockWorld(f)),
     idle: () => existsSync(mark),
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),
   }

@@ -47,10 +47,14 @@ export type StoryRow = {
 export type JiraEvent = { key: string; at: string; who: string; kind?: string; what: string; url: string }
 // via: the story's own ticket it hangs under in the tree (a linked ticket: the first that links it); how: Jira's words
 // for that link from the linking side ("implements", "blocked by")
+// prs: a linked ticket's PRs in any repo, absent when GitHub did not answer
 export type JiraTicket = {
   key: string; rel: string; summary?: string; status: string; assignee: string; updated: string; closed: boolean; url: string
-  via?: string; how?: string
+  via?: string; how?: string; prs?: LinkedPr[]
 }
+// A linked ticket's PR. state: open, closed, merged, or a merged one's deploy: deploying, deployed, deploy failed;
+// run: that deploy run's page
+export type LinkedPr = { number: number; url: string; repo: string; title: string; base: string; state: string; run: string }
 export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string }
 
 export type SlackLink = { url: string; file: string; what: string }

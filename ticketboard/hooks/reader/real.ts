@@ -1,11 +1,11 @@
 // The reader's Facts from the real world: git and gh by their commands, the files, this Mac's session files and
 // processes, Jira over HTTP. Everything goes through an Io (hooks/facts.ts makes one from $; tools/compare.mjs one from
-// Node), so this file holds the commands and their parsing once. gh answers are cached 30 s and Jira's 2 minutes in
-// the temp folder, shared by every session; one gh call at a time per module.
+// Node), so this file holds the commands and their parsing once; Jira's are in jirahttp.ts. gh answers are cached 30 s
+// in the temp folder, shared by every session; a few gh calls at a time per module.
 import { prInfo, PR_QUERY } from './ci.ts'
-import { JiraError, type Entry, type Facts, type GhPr, type JiraEvent, type JiraIssue, type Review, type Run } from './facts.ts'
-import { adfFirstLine } from './jira.ts'
-import { basename, dirname, join, keyOf, pool } from './words.ts'
+import type { Entry, Facts, GhPr, KeyPr, Review, Run } from './facts.ts'
+import { jiraFacts } from './jirahttp.ts'
+import { basename, dirname, join, keyOf, namesKey, pool } from './words.ts'
 
 export type Ran = { code: number; stdout: string; stderr: string }
 export type Io = {
@@ -20,8 +20,8 @@ export type Io = {
 }
 
 const GH_CACHE_S = 30
-const JIRA_CACHE_S = 120
-const NO_CREDENTIALS = 'No Jira credentials. Put JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials.'
+const KEY_PRS = 'query($q: String!) { search(query: $q, type: ISSUE, first: 20) { nodes { ... on PullRequest { number url title state ' +
+  'headRefName baseRefName mergedAt } } } }'
 const TEST_CACHE_S = 24 * 3600               // whether a test is in a commit never changes: a day, to stay small
 // gh calls run GH_AT_ONCE at a time per module: one at a time made a cold story wait some 17 s (2026-10-07)
 const GH_AT_ONCE = 4
@@ -90,37 +90,6 @@ export function makeFacts(io: Io, fresh = false): Facts {
     if (!claudePid) claudePid = Number((await ran(['/bin/sh', '-c', 'echo $PPID']))?.trim()) || -1
     return claudePid
   }
-  let login: Promise<[string, string]> | null = null
-  const jiraLogin = () => (login ||= (async (): Promise<[string, string]> => {
-    const path = (await vars()).JIRA_CREDENTIALS || join(await home(), '.config/jira/credentials')
-    const text = await io.read(path)
-    if (text === null) throw new JiraError(NO_CREDENTIALS)
-    const values: Record<string, string> = {}
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.includes('=') || line.trimStart().startsWith('#')) continue
-      const [k, ...v] = line.trim().split('=')
-      values[k!] = v.join('=').trim().replace(/^["']|["']$/g, '')
-    }
-    const site = ((await config('jira_site')) || values['JIRA_SITE'] || '').replace(/\/+$/, '')
-    if (!site || !values['JIRA_EMAIL'] || !values['JIRA_TOKEN']) throw new JiraError(NO_CREDENTIALS)
-    return [site, 'Basic ' + btoa(values['JIRA_EMAIL'] + ':' + values['JIRA_TOKEN'])]
-  })())
-  const jira = async <T>(path: string, params: Record<string, string | number>): Promise<T> => {
-    const value = await cached<T>(JSON.stringify(['jira', path, Object.entries(params).sort()]), JIRA_CACHE_S, async () => {
-      const [site, auth] = await jiraLogin()
-      const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
-      try {
-        const r = await io.fetch(site + path + (query ? '?' + query : ''), { Authorization: auth, Accept: 'application/json' })
-        if (r.status >= 400) throw new Error('HTTP ' + r.status)
-        return JSON.parse(r.text) as T
-      } catch (failure) {
-        throw new JiraError('Jira did not answer (' + String(failure instanceof Error ? failure.message : failure).slice(0, 100) + '). The board asks again in 2 minutes.')
-      }
-    })
-    if (value === null) throw new JiraError('Jira did not answer. The board asks again in 2 minutes.')
-    return value
-  }
-  const me = () => jira<{ accountId?: string }>('/rest/api/3/myself', {}).then((m) => m.accountId || '')
   const commits = new Map<string, Promise<string | null>>()   // a repo's ref → its commit, once per Facts
   const folders = new Map<string, Promise<[string, string]>>()  // a folder's repo and branch, once per Facts
   // Every repo's loose refs beside this one, from one `find` over all their .git folders, read once per Facts
@@ -216,6 +185,15 @@ export function makeFacts(io: Io, fresh = false): Facts {
     async runs(repo, branch) {
       return await gh<Run[]>(['run', 'list', '--branch', branch, '--limit', '10', '--json', 'databaseId,status,conclusion,workflowName,headSha,event'], repo) || []
     },
+    // GitHub's search finds a key anywhere in a PR, its body too: only a PR whose title or branch names it is the ticket's
+    async keyPrs(key) {
+      const found = await gh<{ data?: { search?: { nodes?: KeyPr[] } } }>(['api', 'graphql', '-f', 'query=' + KEY_PRS, '-f', `q="${key}" type:pr`], '')
+      return found && found.data ? (found.data.search?.nodes || []).filter((p) => p.url && namesKey(p.title + ' ' + p.headRefName, key)) : null
+    },
+    async pushRuns(repo, branch) {
+      return gh<Run[]>(['run', 'list', '-R', repo, '--branch', branch, '--event', 'push', '--limit', '20', '--json',
+        'databaseId,status,conclusion,workflowName,headSha,createdAt,url'], '')
+    },
     read: (path) => io.read(path),
     list: (dir) => io.list(dir),
     async files(r) {
@@ -243,51 +221,6 @@ export function makeFacts(io: Io, fresh = false): Facts {
     },
     nowMs: () => io.now(),
     config,
-    jiraSite: async () => (await jiraLogin())[0],
-    async jiraIssues(keys): Promise<JiraIssue[]> {
-      if (!keys.length) return []
-      const account = await me()
-      const found = await jira<{ issues?: Record<string, any>[] }>('/rest/api/3/search/jql', {
-        jql: 'key in (' + [...keys].sort().join(',') + ')', fields: 'summary,issuetype,status,assignee,updated,issuelinks', maxResults: keys.length })
-      return (found.issues || []).map((i) => {
-        const f = i.fields || {}
-        const links: string[] = []
-        const how: Record<string, string> = {}
-        for (const l of f.issuelinks || []) {
-          const other = (l.outwardIssue || l.inwardIssue || {}).key
-          if (!other) continue
-          // Jira's own words, read from this issue: "implements", "is blocked by", "relates to"
-          const words = (l.type || {})[l.outwardIssue ? 'outward' : 'inward'] || 'linked'
-          links.push(other)
-          if (!(other in how)) how[other] = words.replace(/^is\s+/, '')
-        }
-        return { key: i.key, summary: f.summary || '', type: f.issuetype?.name || '', status: f.status?.name || '',
-          assignee: account && f.assignee?.accountId === account ? 'you' : f.assignee?.displayName || '', updated: f.updated || '', links, how }
-      })
-    },
-    async jiraEvents(key): Promise<JiraEvent[]> {
-      const account = await me()
-      const site = (await jiraLogin())[0]
-      const who = (a: { accountId?: string; displayName?: string } | null) => (a?.accountId === account ? 'you' : a?.displayName || '?')
-      const events: JiraEvent[] = []
-      for (let start = 0; ;) {
-        const page = await jira<{ values?: Record<string, any>[]; isLast?: boolean }>(`/rest/api/3/issue/${key}/changelog`, { startAt: start, maxResults: 100 })
-        for (const h of page.values || []) {
-          for (const item of h.items || []) {
-            const to = item.field === 'assignee' && account && item.to === account ? 'you' : item.toString || ''
-            events.push({ at: h.created || '', who: who(h.author), kind: 'change', field: item.field || '', from: item.fromString || '', to, url: site + '/browse/' + key })
-          }
-        }
-        if (page.isLast ?? true) break
-        if (!(page.values || []).length) break
-        start += page.values!.length
-      }
-      const comments = await jira<{ comments?: Record<string, any>[] }>(`/rest/api/3/issue/${key}/comment`, { orderBy: '-created', maxResults: 30 })
-      for (const c of comments.comments || []) {
-        events.push({ at: c.updated || c.created || '', who: who(c.author), kind: 'comment', what: adfFirstLine(c.body),
-          url: `${site}/browse/${key}?focusedCommentId=${c.id || ''}` })
-      }
-      return events.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
-    },
+    ...jiraFacts(io, cached, config, home),
   }
 }

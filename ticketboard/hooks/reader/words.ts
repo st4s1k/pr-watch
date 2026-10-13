@@ -40,6 +40,9 @@ export function keyOf(branch: string, keys: readonly string[]): string {
   return keys.find((k) => new RegExp('(^|/)' + escapeRe(k) + '(-|$)').test(branch)) || ''
 }
 
+// Whether `text` names `key` as a whole key: "[ABC-12] Fix", "feature/ABC-12-retry"; not ABC-123, not XABC-12
+export const namesKey = (text: string, key: string) => new RegExp('(^|[^A-Za-z0-9])' + escapeRe(key) + '(?![0-9])', 'i').test(text)
+
 // feature/KEY-<suffix> → feature/KEY
 export function branchStem(branch: string, key: string): string {
   const m = new RegExp('(^|/)' + escapeRe(key) + '(?=-|$)').exec(branch)

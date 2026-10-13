@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
 import { statusTone } from '../hooks/rows/jira.ts'
-import { BOARD, cardOf, clickHead, command, fits, has, hasNot, mount, said, settle, start, stubs } from './kit.ts'
+import { BOARD, cardOf, clickHead, command, FIXTURE, fits, has, hasNot, mount, said, settle, start, stubs } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
   const saved = new Map<string, unknown>()
@@ -116,4 +116,21 @@ test('a ticket\'s status in the board\'s colours: red blocked, blue doing, amber
   const tone = (status: string, closed = false) => statusTone({ key: 'ABC-1', rel: 'linked', status, assignee: '', updated: '', closed, url: '' })
   expect([tone('Done', true), tone('Blocked'), tone('In Progress'), tone('In Review'), tone('Testing'), tone('In QA'), tone('Pending'),
     tone('On Hold'), tone('Open'), tone('To Do')]).toEqual(['dim', 'red', 'blue', 'blue', 'blue', 'blue', 'amber', 'amber', null, null])
+})
+
+test('a linked ticket\'s PRs in any repo hang under it with where each stands; one that only mentions the key is not its', async ($, on) => {
+  const { calls, clock, world } = stubs(on)
+  await start($)
+  await clock.advance(3000)
+  await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))
+  await command($)
+  const ui = await mount($, 110)                                            // news: the card is open
+  expect(await ui.find({ key: 'jira-pr-acme-ledger-41' })).toBeDefined()
+  expect(await ui.find({ key: 'jira-pr-acme-ledger-44' })).toBeDefined()     // its branch names the key
+  expect(await ui.find({ key: 'jira-pr-acme-invoices-150' })).toBeUndefined()  // found by the search, its body only
+  await has(ui, /^deployed/)
+  world.fake = FIXTURE.with({ key_prs: null })                              // GitHub does not answer: the tickets still show
+  await clock.advance(4 * 60 * 1000)
+  await settle(clock, () => false, 500)
+  expect(await ui.find({ key: 'jira-t-ABC-200' })).toBeDefined()
 })

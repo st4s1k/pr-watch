@@ -1,8 +1,10 @@
 // The Jira card's facts: the story, its subtasks and the tickets they link to, each with status, assignee ("you"),
-// where it hangs in the tree and Jira's words for the link; and what others changed since the board's "seen" for that
-// ticket (the person presses "mark read"), else since the story's last Jira sync. Read only.
+// where it hangs in the tree and Jira's words for the link, and a linked one's PRs in any repo (linked.ts); and what
+// others changed since the board's "seen" for that ticket (the person presses "mark read"), else since the story's last
+// Jira sync. Read only.
 import type { Jira, JiraTicket } from '../model.ts'
 import { JiraError, type Facts, type JiraEvent, type JiraIssue } from './facts.ts'
+import { linkedPrs } from './linked.ts'
 import { CLOSED, pool } from './words.ts'
 
 // A Jira time as ms, or null: "2026-10-06T09:05:00.000+0000"
@@ -82,6 +84,7 @@ export async function jiraCard(facts: Facts, storyKey: string, subKeys: string[]
   const via = new Map<string, [string, string]>()
   for (const i of tickets) if (rel(i) !== 'linked') for (const k of i.links) if (!via.has(k)) via.set(k, [i.key, i.how?.[k] || 'linked'])
   const now = await facts.nowMs()
+  const prs = await linkedPrs(facts, tickets.filter((t) => rel(t) === 'linked').map((t) => t.key), now)
   const shownAt = (ms: number) => {
     const d = new Date(ms)
     return day(ms) === day(now) ? `${two(d.getHours())}:${two(d.getMinutes())}` : `${MONTHS[d.getMonth()]} ${d.getDate()}`
@@ -114,6 +117,7 @@ export async function jiraCard(facts: Facts, storyKey: string, subKeys: string[]
       via: rel(t) === 'linked' ? via.get(t.key)?.[0] || '' : rel(t) === 'subtask' ? storyKey : '',
       how: rel(t) === 'linked' ? via.get(t.key)?.[1] || '' : '',
       assignee: t.assignee, updated: t.updated, closed: CLOSED.has(t.status.toLowerCase()), url: site + '/browse/' + t.key,
+      ...(prs.has(t.key) ? { prs: prs.get(t.key) } : {}),
     })),
   }
 }

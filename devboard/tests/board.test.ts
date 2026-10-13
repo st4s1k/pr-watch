@@ -168,9 +168,9 @@ test('a click on its title opens the sessions in two groups with End on the runn
 })
 
 test('Watch: a card of its own, its runner\'s session and last steps, read only; Watch again closes it', () => {
-  expect(labels(board(WATCHED, 80), 'f-h')).toEqual(['Pause', 'Watch'])
+  expect(labels(board(WATCHED, 80), 'f-h')).toEqual(['Pause', 'Session', 'Watch'])
   const open = board(WATCHED, 80, { watch: true, watchBugs: true })
-  expect(labels(open, 'f-h')).toEqual(['Pause', 'Watch'])                                  // no Hide: the same button closes it
+  expect(labels(open, 'f-h')).toEqual(['Pause', 'Session', 'Watch'])                                  // no Hide: the same button closes it
   expect(said(must(open, 'w--h'))).toBe('▾ WATCH · RUNNER  build session · 12 min · 1.40 M units')
   expect(said(must(open, 'w--1'))).toBe('20:54 edit   tests/fakes/gh.py')
   expect(said(must(open, 'w-bugs-h'))).toBe('▾ WATCH · BUG RUNNER  no Claude session runs for it now')
@@ -180,15 +180,15 @@ test('Watch: a card of its own, its runner\'s session and last steps, read only;
 
 test("each In flight card has its own Pause beside Watch: Resume while you paused that runner, since when on the card", () => {
   const on = board({ ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }, 80, { tools: true })
-  expect([labels(on, 'f-h'), labels(on, 'bf-h'), labels(on, 'tf-h')]).toEqual([['Pause', 'Watch'], ['Pause', 'Watch'], ['Pause']])
+  expect([labels(on, 'f-h'), labels(on, 'bf-h'), labels(on, 'tf-h')]).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
   expect([find(on, 'f-paused'), find(on, 'bf-paused'), find(on, 'tf-paused')]).toEqual([undefined, undefined, undefined])
   const paused = board(OWN_PAUSES, 80, { tools: true })
-  expect([labels(paused, 'f-h'), labels(paused, 'bf-h'), labels(paused, 'tf-h')]).toEqual([['Pause', 'Watch'], ['Resume', 'Watch'], ['Resume']])
+  expect([labels(paused, 'f-h'), labels(paused, 'bf-h'), labels(paused, 'tf-h')]).toEqual([['Pause', 'Session', 'Watch'], ['Resume', 'Watch'], ['Resume']])
   expect(said(must(paused, 'bf-paused'))).toBe(' ‖  Paused by you since 21:04 · goes on where it stopped at Resume')
   expect(said(must(paused, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
   expect(labels(paused, 'head')).toEqual(['Pause', 'Stop'])     // the top line's Pause still pauses every runner
   const idle = board(TOOLS_PAUSED_IDLE, 80, { tools: true })   // nothing in flight: the card says it, its Resume stays
-  expect([labels(idle, 'f-h'), labels(idle, 'tf-h')]).toEqual([['Resume', 'Watch'], ['Resume']])
+  expect([labels(idle, 'f-h'), labels(idle, 'tf-h')]).toEqual([['Resume', 'Session', 'Watch'], ['Resume']])
   expect(said(must(idle, 'f-paused'))).toMatch(/^ ‖  Paused by you since 20:30 · /)
   expect(said(must(idle, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
   for (const cols of [60, 80, 140]) for (const d of [OWN_PAUSES, TOOLS_PAUSED_IDLE]) fits(board(d, cols, { tools: true }), cols)

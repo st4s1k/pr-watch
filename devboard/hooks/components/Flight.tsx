@@ -1,6 +1,6 @@
 // The parts of a lane's In flight card (Lane.tsx) for its item: its kind, commit, cost and release time; its journey;
 // each stage, as a card or a line; and what comes after it. And each card's own Pause, with its runner paused by you
-import type { BoardData, Flight, NextBuild, Stage, Usage } from '../model.ts'
+import type { BoardData, Flight, NextBuild, RunnerSession, Stage, Usage } from '../model.ts'
 import { journeyShape, type Weighed } from '../journey.ts'
 import { commitLink } from '../links.ts'
 import type { PauseLane } from '../reader/watchlanes.ts'
@@ -101,6 +101,14 @@ export const Unstuck = ({ key, words, width }: { key: string; words?: string; wi
 // at Resume; the others go on. Resume while you paused it
 export const pauseButton = (d: BoardData, lane: PauseLane, onPause: () => void): Press =>
   ({ key: 'pause-' + lane, label: d.lane_pauses?.[lane] ? 'Resume' : 'Pause', onPress: onPause })
+
+// An In flight card's Session: that runner's Claude session followed in a window of its own (the maintainer,
+// 2026-10-13: "a [ Session ] button for inflight that opens a terminal window that I can watch"); none while it runs none
+export function sessionButton(d: BoardData, lane: PauseLane, onSession: (s: RunnerSession) => void): Press[] {
+  const own = lane === 'queue' ? '' : lane
+  const s = (d.sessions?.runner || []).find((r) => (r.lane || '') === own)
+  return s ? [{ key: 'session-' + lane, label: 'Session', onPress: () => onSession(s) }] : []
+}
 
 // That runner paused by you on its own: "‖ Paused by you since 21:04 · goes on where it stopped at Resume"
 export const OwnPause = ({ key, d, lane, width }: { key: string; d: BoardData; lane: PauseLane; width: number }) => {

@@ -145,6 +145,19 @@ async function endSession($: EngineInterface, s: RunnerSession) {
   await refresh($, true)
 }
 
+// A runner session followed live in a Ghostty window of its own (runner/follow.py: its words, each tool, each result);
+// the window says when the session ends and stays until Enter
+async function openSession($: EngineInterface, s: RunnerSession) {
+  const title = '--title=Session · ' + s.label + ' · pid ' + s.pid
+  try {
+    const r = await $.process.run(['/usr/bin/open', '-na', 'Ghostty', '--args', title, '-e', '/usr/bin/python3',
+      board.tools + paths.follow, s.pid], { timeoutMs: 20000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
+  } catch (err) {
+    $.ui.toast('Could not open the session: ' + message(err))
+  }
+}
+
 // × and Clear done on the Errors card (runner/errorwatch.py --clear <id> | --clear-done): gone at once, then read again
 async function clearErrors($: EngineInterface, id: string) {
   const gone = (e: { id: string; done: boolean }) => e.done && (id === '*' || e.id === id)
@@ -225,6 +238,10 @@ function actions($: EngineInterface): BoardActions {
     end: (s) => {
       if (letGo()) $.ui.invalidate('ui.render')
       return endSession($, s)
+    },
+    session: (s) => {
+      if (letGo()) $.ui.invalidate('ui.render')
+      return openSession($, s)
     },
     setting: (lane, part, value) => {        // shown at once; settingsio.ts writes it
       letGo()

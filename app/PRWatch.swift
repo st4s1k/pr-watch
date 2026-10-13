@@ -393,31 +393,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // ---------- the window ----------
 
-    func buildWindow() {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()             // the theme the page keeps
-        config.preferences.javaScriptCanOpenWindowsAutomatically = true   // the login page, opened after a wait
-        config.userContentController.add(self, name: "app")   // the grey page's Open the log, its server gone
-        web = WKWebView(frame: .zero, configuration: config)
-        web.navigationDelegate = self
-        web.uiDelegate = self
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = bundleName
-        window.contentView = web
-        window.minSize = NSSize(width: 480, height: 400)
-        window.isReleasedWhenClosed = false
-        window.delegate = self
-        window.center()
-        window.setFrameAutosaveName("Dashboard")
-        paintBackground(of: web, in: window)
-        titleWatch = web.observe(\.title) { [weak self] view, _ in
-            Task { @MainActor in
-                if let title = view.title, !title.isEmpty { self?.window.title = title }
-            }
-        }
-    }
-
     /// Leaving a setup run again (closing the window, Quit, Settings…, Update to …) is its Cancel: the page's
     /// prwatchBeforeClose() asks first when an answer is not saved, in the window brought to the front, and says
     /// whether to go (Keep editing: no). Any other page, and a page that cannot answer, goes at once.

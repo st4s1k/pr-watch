@@ -4,7 +4,9 @@
 // them (My PRs' flow: a step's name, ui/mineflow/). One tooltip serves every circle, at the end of
 // the page so no box clips it: hover, keyboard focus or a tap shows it, under the circle (above where the window has
 // no room), kept inside the window (ui/tipplace/); leaving, Escape, a scroll or a tap elsewhere hides it. A click on the circle
-// never flips the switch it sits in. Settings keeps its own help line under each field and has no circle.
+// never flips the switch it sits in. Settings keeps its own help line under each field and has no circle. A hover
+// counts only once the pointer really moved, a focus only after a key (ui/realinput/): a page loaded under a resting
+// pointer, or focused by its window, shows none.
 const switchHelp = (() => {
   const {html, render} = htmPreact;
   const WORDS = /*{{SWITCH_HELP}}*/{};                  // {id: {name, text}}
@@ -43,14 +45,15 @@ const switchHelp = (() => {
   const circleOf = e => e.target instanceof Element ? e.target.closest(".swhelp") : null;
   document.addEventListener("mouseover", e => {
     const c = circleOf(e);
-    if (c && c !== at) show(c);
+    if (c && c !== at) { if (realInput.moved()) show(c); }
     else if (!c && at && !pinned && !at.isConnected) hide();   // the page drew its part again under a still mouse
   });
   document.addEventListener("mouseout", e => {
     const c = circleOf(e);
     if (c && c === at && !pinned && !c.contains(e.relatedTarget)) hide();
   });
-  document.addEventListener("focusin", e => { const c = circleOf(e); if (c && c !== at) show(c); });
+  realInput.onFirstMove(e => { const c = circleOf(e); if (c && c !== at) show(c); });   // its mouseover came before it
+  document.addEventListener("focusin", e => { const c = circleOf(e); if (c && c !== at && realInput.keyed()) show(c); });
   document.addEventListener("focusout", e => { if (circleOf(e) === at && at) hide(); });
   window.addEventListener("click", e => {               // first, so the switch's label, a row or a menu never gets it
     const c = circleOf(e);

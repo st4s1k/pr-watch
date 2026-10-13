@@ -4,9 +4,10 @@ import { test } from './test.ts'
 import { inFlow } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { endQuestion } from '../hooks/prompts.ts'
+import { wrap } from '../hooks/text.ts'
 import { noteTone, toasts } from '../hooks/toasts.ts'
 import { BUGS_STOPPED, FAILING, RUNNING, STOPPED, STOPPED_BY_YOU } from './fixtures.ts'
-import { board, find, has, labels, must, opened, runs, start, stubs, texts } from './kit.tsx'
+import { board, find, findAll, fits, has, labels, must, opened, runs, start, stubs, texts } from './kit.tsx'
 
 test('toasts: a stop, a failed test, a new release and a Stuck row, each once; releases before the session stay quiet', async ($, on) => {
   const later = { ...STOPPED, releases: [{ tag: 'v1.73.0', when: '11:58', titles: ['The tests never show a notification'], cost: 8.6 }, ...STOPPED.releases!] }
@@ -61,6 +62,8 @@ test('a build at twice its usual cost toasts once, for either runner', () => {
   const costly = toasts(d).filter((n) => n.key.startsWith('costly:'))
   expect(costly.map((n) => n.key)).toEqual(['costly:Big item.'])
   expect(costly[0]?.text).toBe('Big item. has cost 12.0 M, twice a usual build (5.0 M)')
+  const title = 'A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".'
+  expect(toasts({ ...d, flight: { ...d.flight!, item: title } })[0]?.text).toBe(title + ' has cost 12.0 M, twice a usual build (5.0 M)')   // its title whole
   const both = toasts({ ...d, bugs: { ...d.bugs!, flight: { item: 'Big bug.', units: 11, usual: 5, stages: [] } } }).filter((n) => n.key.startsWith('costly:'))
   expect(both.map((n) => n.text)[1]).toMatch(/^Bug runner: Big bug\./)
 })
@@ -74,6 +77,9 @@ test('an inbox file not applied toasts once, red, for either inbox', () => {
     'Bugs inbox: not dropped: remove-x.txt: not found: X'])
   expect(said.map((n) => [noteTone(n.key), n.quiet])).toEqual([['error', undefined], ['error', undefined]])
   expect(new Set(said.map((n) => n.key)).size).toBe(2)
+  const long = 'not queued: 21-a-long-name.item: ' + 'its title runs on and on '.repeat(5) + 'and its reason is at the end'
+  expect(toasts({ ...RUNNING, not_applied: [{ time: '2026-10-13 09:00', lane: '', text: long }] }).find((n) => n.key.startsWith('not-queued:'))?.text)
+    .toBe('Inbox: ' + long)   // its reason whole
 })
 
 test('notifications: folded to one line; open, newest first, coloured by kind, × on each and Mark all as seen', () => {
@@ -89,8 +95,34 @@ test('notifications: folded to one line; open, newest first, coloured by kind, �
   expect(rows.map((r) => texts(r).slice(1).join(''))).toEqual(['● Runner stopped: x', '● Big has cost 12.0 M', '● Released v1.78.0'])
   expect(rows.map((r) => runs(r)[2]?.[1])).toEqual(['error', 'warning', 'success'])   // newest first, coloured by kind
   expect(texts(rows[0])[0]).toMatch(/^\d\d:\d\d  $/)
-  expect(rows.map((r) => labels(open, String(r.props?.key)))).toEqual([['×'], ['×'], ['×']])
+  expect(rows.map((r) => inFlow(r).length)).toEqual([1, 1, 1])                        // a short one on one line
+  expect(rows.map((r) => labels(open, r.props?.key + '-0'))).toEqual([['×'], ['×'], ['×']])
   expect([noteTone('stopped:x'), noteTone('costly:x'), noteTone('release:x'), noteTone('other')]).toEqual(['error', 'warning', 'success', 'permission'])
+})
+
+// 200 characters: 20 words of 9 and a full stop
+const LONG = Array.from({ length: 20 }, (_, i) => 'note' + String(i).padStart(5, '0')).join(' ') + '.'
+
+test('notifications: a long one opens whole, wrapped under its text, the × on its first line; folded, one line', () => {
+  const notes = [{ key: 'costly:Long', text: LONG, at: 1000 }]
+  expect(LONG.length).toBe(200)
+  expect(inFlow(must(board(RUNNING, 80, { notes }), 'notify')).length).toBe(1)
+  const open = board(RUNNING, 80, { notes, notify: true })
+  const lines = inFlow(must(open, 'n-0'))                          // 61 columns of text: 76 inside, 9 the time and dot, 6 the ×
+  expect(lines.length).toBe(4)
+  expect(lines.map((l) => texts(l).at(-1)).join(' ')).toBe(LONG)             // its words, all of them, in order
+  expect(lines.slice(1).map((l) => texts(l)[0])).toEqual(['         ', '         ', '         '])   // under the text, not the time
+  expect(lines.map((l) => runs(l).at(-1)?.[1])).toEqual(['warning', 'warning', 'warning', 'warning'])
+  expect(labels(open, 'n-0-0')).toEqual(['×'])
+  expect(lines.slice(1).map((l) => findAll(l, 'Button').length)).toEqual([0, 0, 0])
+  for (const cols of [60, 80, 95, 110, 140]) fits(board(RUNNING, cols, { notes, notify: true }), cols)
+})
+
+test('wrap: whole words on lines of the width; a word longer than a line broken in it; nothing lost', () => {
+  expect(wrap('one two three four', 9)).toEqual(['one two', 'three', 'four'])
+  expect(wrap('ab abcdefghij c', 4)).toEqual(['ab', 'abcd', 'efgh', 'ij c'])
+  expect(wrap('', 10)).toEqual([''])
+  expect(wrap('two  spaces\nand a line', 40)).toEqual(['two spaces and a line'])
 })
 
 test('notifications: × dismisses that one, Mark all as seen the rest, and the card goes', async ($, on) => {

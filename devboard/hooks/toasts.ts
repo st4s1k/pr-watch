@@ -32,21 +32,23 @@ export function toasts(d: BoardData): Toast[] {
     out.push({ key: 'tests-failed:' + j.tag,
       text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' · ' + plural(inQueue, 'bug item') + ' queued' : '') })
   }
-  // An inbox file not applied, never silent (2026-10-07: an item failed at the apply and the queue lost one)
+  // An inbox file not applied, never silent (2026-10-07: an item failed at the apply and the queue lost one), its
+  // reason whole
   for (const n of d.not_applied || []) {
-    out.push({ key: 'not-queued:' + n.time + ':' + n.text, text: (n.lane === 'bugs' ? 'Bugs inbox: ' : 'Inbox: ') + cut(n.text, 110) })
+    out.push({ key: 'not-queued:' + n.time + ':' + n.text, text: (n.lane === 'bugs' ? 'Bugs inbox: ' : 'Inbox: ') + n.text })
   }
   for (const x of d.stuck || []) {                  // a lane out of doctors only when it is down: amber is no alarm
     if (/^(stopped|bugs-stopped|failed):/.test(x.key) || (x.key.startsWith('doctors:') && x.tone !== 'error')) continue
     out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
   }
   // A build at twice its usual cost, once per item, or per part of an item built in parts (the maintainer: "yes" to a
-  // toast for it, after one cost 29.9 M against a usual 5.4 M and nobody saw it until it was done)
+  // toast for it, after one cost 29.9 M against a usual 5.4 M and nobody saw it until it was done); the item's title
+  // whole (the Notifications card wraps it: the maintainer, 2026-10-13: "can't see what's written when lines are long")
   const runners = [['', d.flight], ['Bug runner: ', d.bugs && d.bugs.flight]] as const
   for (const [who, f] of runners) {
     const usual = f?.usual
     if (f && f.item && f.units && usual && f.units >= 2 * usual) {
-      out.push({ key: 'costly:' + partKey(f.item), text: who + cut(f.item, 60) + ' has cost ' + f.units.toFixed(1) + ' M, twice a usual build (' + usual.toFixed(1) + ' M)' })
+      out.push({ key: 'costly:' + partKey(f.item), text: who + f.item + ' has cost ' + f.units.toFixed(1) + ' M, twice a usual build (' + usual.toFixed(1) + ' M)' })
     }
   }
   return out

@@ -10,7 +10,8 @@ keep(); the check's write keeps that for a PR it did not read now):
 
     thread:  {"id" (GitHub's node id), "path", "line", "outdated", "url" (its first comment), "by" (who opened it),
               "answered" (your reply is its last), "resolved" (GitHub has it resolved), "comments": [{"id", "by",
-              "at", "text", "url", "mine"}, …]}; a comment on no line has its "kind" too (conversation.py)
+              "at", "text", "url", "mine"}, …]}; a comment on no line has its "kind" too, and your replies that answer
+              it (conversation.py, named.py)
 
 Your PRs and their updated time come from the cards the check read (<state_dir>/dashboard-cards.json,
 bin/cardread.py): a PR whose time did not move costs no read, unless it has something open (a thread, a change
@@ -37,7 +38,7 @@ THREAD = """id isResolved isOutdated path line originalLine
         comments(first: 50) { nodes { databaseId url createdAt body author { login } } }"""   # thread()'s fields
 QUERY = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    reviews(last: 100) { nodes { """ + conversation.REVIEW + """ } }
+    """ + conversation.REVIEWS + """
     """ + conversation.COMMENTS + """
     reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
       nodes { """ + THREAD + """ } } } } }"""
@@ -47,7 +48,8 @@ FAILED = "Teammates' comments not read"
 SAID_BY_THE_CHECK = {"auth", "rate", "down", "offline"}   # the check's own chip says these: no record here
 TIMEOUT = 30                                           # s: the check ends with this read, it never waits long
 AGAIN = 600                                            # s: a PR with something open is read again this often
-SHAPE = 2                                              # what one() reads: 2 since it takes the comments on no line
+SHAPE = 3                                              # what one() reads: 2 since it takes the comments on no line,
+#                                                        3 since a reply of yours answers only the say it names
 
 
 def path(state_dir):

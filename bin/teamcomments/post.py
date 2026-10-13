@@ -1,19 +1,21 @@
 """Post on a teammate's comment on its My PRs card: the reply your session drafted (said.py), posted on GitHub in your
-name as a reply in the comment's thread (a comment on no line: in the PR's conversation, conversation.py), exactly as
-drafted and once (claimed under said.json's lock before the call). One write, never tried again once it reached GitHub
-(core/github.py). A call that never reached GitHub, or that GitHub refused, gives the draft back for another Post; one
-that may have landed (it timed out after it was sent) keeps it posted, so a second click never posts it twice, until
-the next read shows whether it landed (said.landed(): not there, Post comes back). A draft keeps Post only until a
-reply of yours shows in the thread on GitHub, or the thread is resolved there: then nothing is posted. The thread is
-read again from GitHub just before the write (fresh.py): the check's read may be minutes old, and nothing goes when a
-reply of yours came after the comments your session's word saw, or a teammate's comment did (it waits for a new word).
-Nothing is posted without your click, except, with Auto-push on, the reply to a comment the push your session was told
-to make fixed: your session posts it by this same path (bin/postreplies.py). pr-watch never resolves the thread."""
+name as a reply in the comment's thread (a comment on no line: in the PR's conversation, conversation.py), as drafted
+and once (claimed under said.json's lock before the call). In the conversation the reply starts with the comment's
+quote, unless the draft names it already (named.reply_to()): a reply there answers only the comment it names. One
+write, never tried again once it reached GitHub (core/github.py). A call that never reached GitHub, or that GitHub
+refused, gives the draft back for another Post; one that may have landed (it timed out after it was sent) keeps it
+posted, so a second click never posts it twice, until the next read shows whether it landed (said.landed(): not
+there, Post comes back). A draft keeps Post only until a reply of yours shows in the thread on GitHub, or the thread
+is resolved there: then nothing is posted. The thread is read again from GitHub just before the write (fresh.py): the
+check's read may be minutes old, and nothing goes when a reply of yours came after the comments your session's word
+saw, or a teammate's comment did (it waits for a new word). Nothing is posted without your click, except, with
+Auto-push on, the reply to a comment the push your session was told to make fixed: your session posts it by this same
+path (bin/postreplies.py). pr-watch never resolves the thread."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, github, log  # noqa: E402
-from teamcomments import fresh, read, said  # noqa: E402
+from teamcomments import fresh, named, read, said  # noqa: E402
 
 REPLY = """mutation($thread: ID!, $body: String!) {
   addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }"""
@@ -21,8 +23,9 @@ TIMEOUT = 30                                           # s: a click waits for it
 
 
 def write(host, repo, key, thread, body):
-    """The reply on GitHub: in the review thread, or for a comment on no line in the PR's conversation. Raises what
-    gh raised."""
+    """The reply on GitHub: in the review thread, or for a comment on no line in the PR's conversation, naming it.
+    Raises what gh raised."""
+    body = named.reply_to(thread, body)
     if thread.get("kind"):
         number = key.rsplit("#", 1)[1]
         host.github.gh(repo["host"], "api", "-X", "POST", f"repos/{repo['repo']}/issues/{number}/comments",

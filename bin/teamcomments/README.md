@@ -12,10 +12,16 @@ the id of the comment that opened the thread).
 A teammate's comment in the PR's conversation, and a review's own text past a few words, show the same way, each a
 finding of its own (`conversation.py`): "in the conversation" or "in a review" where a line comment has path:line, its
 link opening it on GitHub, its text whole (past 6 lines it folds). GitHub cannot resolve one: Done or Not relevant
-closes it here. A comment of yours after it in the conversation answers it, "answered, waits for <login>"; Post puts
-its reply there. Left out: your own, a bot's, one hidden on GitHub, PR Watch's own posts (`core.reviewbody.is_own()`:
-triage notes, the failing checks' and conflicts' comments, a rebase's comment, a pass's verdict, review locks), and a
-review that says only a few words ("check comments", "LGTM"; an approval up to 8 words: "Looks good to me, thanks!").
+closes it here. A comment of yours in the conversation answers only the comment it names (`named.py`): its link,
+its quote (GitHub's "> "), or its author's @login (then their latest comment before yours), in that order; one that
+names nothing answers only the latest comment before it, and one that names someone who said nothing answers none.
+A quote or a link inside someone else's quote, and an @ in code (`@Transactional`), name nothing.
+The one it answers shows "answered, waits for <login>"; the others stay open. Post puts its reply there after the
+comment's link and quote ("> [lena](<link>): Rename the flag."), unless the draft links it already, so a second
+drafted reply still posts. Left out: your own, a bot's, one hidden on GitHub,
+PR Watch's own posts (`core.reviewbody.is_own()`: triage notes, the failing checks' and conflicts' comments, a
+rebase's comment, a pass's verdict, review locks), and a review that says only a few words ("check comments",
+"LGTM"; an approval up to 8 words: "Looks good to me, thanks!").
 A PR with a Post that may have landed is read at each check until a read settles it. Its label is `c` and the comment's or the review's id.
 
 Each comment then takes a finding's settle flow. The session says what it did with one command per comment,
@@ -115,6 +121,7 @@ check's own chip says it.
 | `api.py` | the names others may use, `register` |
 | `read.py` | the read and its file |
 | `conversation.py` | a comment in the conversation and a review's own text, each as a thread |
+| `named.py` | which comment your reply in the conversation answers: the one it names; Post's reply names its comment |
 | `authors.py` | who wrote a comment (you, a bot), and one comment in the read's shape |
 | `marks.py` | the status menu's marks |
 | `said.py` | your session's word on each comment and its drafted reply |

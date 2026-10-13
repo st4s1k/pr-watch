@@ -166,7 +166,9 @@ class Conversation(Fixture, unittest.TestCase):
         status, answer = handler({"repo": "api", "pr": 12, "id": "IC_7"}, kit.state_dir)
         self.assertEqual((status, answer["ok"]), (200, True), answer)
         self.assertEqual([words for _, words, _ in kit.github.calls if words[:4] == TALK],
-                         [TALK + ("-f", "body=Renamed it to retries.")], "exactly the draft, in the conversation")
+                         [TALK + ("-f", "body=> [lena](https://github.com/acme/api/pull/12#issuecomment-7): "
+                                        "Rename the flag.\n\nRenamed it to retries.")],
+                         "the draft after the comment's link and quote, in the conversation")
         self.assertEqual(self.writes(kit), [], "no thread to reply in")
         self.assertEqual(handler({"repo": "api", "pr": 12, "id": "IC_7"}, kit.state_dir)[0], 409, "once")
         self.assertTrue(self.card(kit)["threads"][0]["answered"], "posted: answered at once")
@@ -195,7 +197,9 @@ class Conversation(Fixture, unittest.TestCase):
         status, answer = kit.routes()[("POST", api.POST)]({"repo": "api", "pr": 12, "id": "PRR_8"}, kit.state_dir)
         self.assertEqual((status, answer["ok"]), (200, True), answer)
         self.assertEqual([words for _, words, _ in kit.github.calls if words[:4] == TALK],
-                         [TALK + ("-f", "body=Capped at three.")])
+                         [TALK + ("-f", "body=> [sam](https://github.com/acme/api/pull/12#pullrequestreview-8): "
+                                        "The retry loop never stops: cap it at three tries.\n\nCapped at three.")],
+                         "the draft after the review's link and quote")
 
     def test_a_post_that_may_have_landed_is_settled_by_the_next_check_on_a_quiet_pr(self):
         """A comment on no line is not read every 10 min: a PR with a post that timed out is read at each check until

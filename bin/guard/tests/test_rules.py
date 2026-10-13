@@ -175,7 +175,30 @@ class Rules(unittest.TestCase):
         self.refused([f"launchctl submit -l x -- rm -rf {self.home[1:]}",
                       "launchctl submit -l x -- bash -c 'echo x > notes.txt'"])
         self.allowed([f"launchctl submit -l x -- touch {self.work[1:]}/notes.txt",
-                      "launchctl asuser 502 touch notes.txt"])
+                      "launchctl asuser 502 touch notes.txt",
+                      "launchctl submit -l x -- echo hi > notes.txt"])   # the shell opens it, in its own folder
+
+    def test_the_files_launchd_writes_for_launchctl_are_writes(self):
+        """Bug (2026-10-13): launchd writes the files of `launchctl submit -o` and `-e`, and of `launchctl debug
+        --stdout` and `--stderr`, and the guard never saw them. submit's are read from /, debug's from a folder the
+        guard cannot know."""
+        zshrc, log = os.path.join(self.home, ".zshrc"), os.path.join(self.work, "notes.log")
+        self.refused(["launchctl submit -l x -o ~/.zshrc -- echo hi", f"launchctl submit -l x -e {zshrc} -- echo hi",
+                      f"launchctl submit -l x -o{zshrc} -- echo hi",
+                      f"nohup launchctl submit -l x -o {zshrc} -- echo hi",
+                      f"launchctl submit -l x -o {log} -e {zshrc} -- echo hi",
+                      f"launchctl asuser 502 launchctl submit -l x -e {zshrc} -- echo hi",
+                      f"launchctl debug gui/502/x --stdout {zshrc}",
+                      f"launchctl debug gui/502/x --stderr {zshrc} -- echo hi"], self.outside(zshrc))
+        self.refused(["launchctl submit -l x -o notes.log -- echo hi"], self.outside("/notes.log"))
+        self.refused(["launchctl debug gui/502/x --stdout notes.log"],
+                     "PR Watch's guard: it cannot tell where notes.log is. Write the path out in full.")
+        self.refused([f"launchctl debug gui/502/x --stdout {log}"],     # inside: debug itself stays refused
+                     "PR Watch's guard: this session never runs launchctl debug, because the guard cannot read what "
+                     "it runs.")
+        self.allowed([f"launchctl submit -l x -o {log} -e {log} -- echo hi",
+                      f"launchctl submit -l x -o {self.work[1:]}/notes.log -- echo hi",
+                      "launchctl submit -l x -o /dev/null -- echo hi"])
 
     def test_cd_moves_only_where_this_shell_runs_it_itself(self):
         """Bug (2026-10-13): `nohup cd x` runs cd in a child, so the shell stays where it was; `command cd x` and

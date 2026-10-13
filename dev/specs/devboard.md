@@ -80,8 +80,11 @@ room the line leaves.
 
 `/devboard` opens a pane (beside the transcript in a wide terminal, above the prompt otherwise), read again every
 5 s while it is open, nothing while it is closed. Its own ✕ or Escape closes it; no Close button (the maintainer,
-2026-10-07: "there's already an x there, why do we need close"). Its top line: [ Pause ] [ Stop ]; stopped by you,
-[ Start ] (specs/stop-start.md). Each In flight card (the runner's, the bug runner's, the Dev tools fold's) has its
+2026-10-07: "there's already an x there, why do we need close"). Its top line: its name and live time, no buttons.
+Under it the RUNNERS card across the board, its title line ending with [ Pause ] [ Stop ]; stopped by you, [ Start ]
+(specs/stop-start.md; the maintainer, 2026-10-13: "put pause/stop in the top right corner vis-a-vis RUNNERS label").
+It holds two cards, one under the other, each as wide as it allows ("so one card contains two cards"): NOW, each
+runner's state (below), and SETTINGS, their session settings (below). Each In flight card (the runner's, the bug runner's, the Dev tools fold's) has its
 own [ Pause ] beside [ Watch ]: that runner only (`run-queue.sh pause <runner>`), [ Resume ] while you paused it, the
 card saying "‖ Paused by you since 21:04 · goes on where it stopped at Resume" (the maintainer, 2026-10-09: "I wish I
 could choose which runners to leave going overnight"). One block each:
@@ -91,14 +94,19 @@ could choose which runners to leave going overnight"). One block each:
    most), its last line (specs/watchdog.md). Each lane that used all 3 is a Stuck line: "tests job: 3 of 3 doctors
    used, next free at 17:09", amber while that lane runs, red (and a toast) only while it is stopped or stuck, as the
    watchdog sees it (reader/doctors.ts).
-   On the same states line, the bug runner's and the tools runner's state ("tools runner: building", "waiting for an
+   The NOW card holds the runner's, the bug runner's and the tools runner's state, one line each, in columns (the
+   maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up"): the names
+   padded to the longest shown, the states at one x, the shares right-aligned in the last column ("< 1 %" lines up on
+   its "%"); then the others' share, then the watchdog's line. On a narrow board the state is cut with …, never the
+   name or the share; with no share read yet, no last column; a runner the board does not show has no line. The
+   states: "building", "waiting for an
    item", "stops after this item", "restarts after this item", red "stopped", amber "not running"; specs/tools-runner.md).
-   Each runner says "paused by you" with an amber dot while you paused it: the top line's Pause (state/PAUSED) or its
+   Each runner says "paused by you" with an amber dot while you paused it: the RUNNERS card's Pause (state/PAUSED) or its
    own In flight card's (state/PAUSED-<lane>); one stopped or not running says that instead (the maintainer,
    2026-10-10: "maybe here should be displayed as paused"). The health check's pause leaves the words as they are.
    After each runner's state, what it used of the week so far by its own sessions, then the others' (the maintainer,
-   2026-10-10: "I want token consumption percentages on all 3 runners"): "● runner: running · ≈ 31 %   ● bug runner:
-   building · ≈ 9 %   ● tools runner: building · ≈ 4 %   others ≈ 6 %". A runner's own sessions are its build, fix
+   2026-10-10: "I want token consumption percentages on all 3 runners"): "● runner        running   ≈ 31 %",
+   "● bug runner    building   ≈ 9 %", "● tools runner  building   ≈ 4 %", "  others                ≈ 6 %". A runner's own sessions are its build, fix
    and rebase sessions (the runner named on the second line of their sessions/<time>-<label>.txt.how); "others" are
    the rest (the watchdog's doctors, the errors triage, the groom). Each session counts its transcript and its agents'
    logs (usage/buildcost.py's way, never queue.log's "M units since"), only the replies since the week's start (the
@@ -107,7 +115,7 @@ could choose which runners to leave going overnight"). One block each:
    in state/.progress-shares.json: a read reads on only what grew; a session that ended (no live process behind its
    .pid) keeps only its sums and is not read again; a session read for the first time takes a few log parts a read,
    and the shares show once every session was read once. A new week starts the file again; a reset time that moved by
-   seconds does not. Where one line cannot hold them all, they go on more lines, each runner whole.
+   seconds does not.
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
 4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails. Log on a run that
    failed (2026-10-07; the maintainer: "is there a way to see the suite log in devboard? as a popup if it is supported
@@ -303,7 +311,7 @@ commit: the tools runner's newest READY); a tools item built by hand has none. S
 usually costs on its own (the middle of the last 10, as the queues' fade): "this build ≈ 2.1 %, usual ≈ 0.8 %",
 amber at twice the usual or more. While the week is not calibrated, in M units as before.
 
-The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions,
+The runners' session settings (specs/session-settings.md), a line each in the RUNNERS card's SETTINGS card: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (drawn shut as "effort: default (xhigh)
 ▾"; the model from Claude Code's own list, /config's model row, never typed in; the effort default, low, medium,
 high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)", `hooks/reader/defaultmodel.ts`),

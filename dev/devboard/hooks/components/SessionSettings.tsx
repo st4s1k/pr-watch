@@ -1,18 +1,19 @@
-// The runners' session settings, a line each under the board's top (the maintainer, 2026-10-06: "I want to configure
-// the claude model and effort from the devboard, for the sessions"): what the runner's sessions (builds, fixes,
-// rebases, the watchdog's doctors, the errors loop's triage), the bug runner's and the tools runner's run on. The
-// model and the effort are dropdowns ("I hoped the pickers for the model and effor would be dropdowns"), the board's
-// own (ui/Dropdown.tsx: a click opens the list over the board, nothing moves; a click on an option picks it): the
-// model from Claude Code's own list, the effort default to max; workflows a button, on and off. "default" says which,
-// known, not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's default_model and default_effort).
-// Narrow: the labels go, then the dropdowns take a line of their own. A session already running keeps its own; Watch
-// says what it runs on
+// The SETTINGS card, second in the RUNNERS card (Runners.tsx): the runners' session settings, a line each (the
+// maintainer, 2026-10-06: "I want to configure the claude model and effort from the devboard, for the sessions"): what
+// the runner's sessions (builds, fixes, rebases, the watchdog's doctors, the errors loop's triage), the bug runner's
+// and the tools runner's run on. The model and the effort are dropdowns ("I hoped the pickers for the model and effor
+// would be dropdowns"), the board's own (ui/Dropdown.tsx: a click opens the list over the board, nothing moves; a
+// click on an option picks it): the model from Claude Code's own list, the effort default to max; workflows a button,
+// on and off. "default" says which, known, not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's
+// default_model and default_effort). Narrow: the labels go, then the dropdowns take a line of their own. A session
+// already running keeps its own; Watch says what it runs on
 import type { BoardData } from '../model.ts'
 import { pad, width as textWidth } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Dropdown, face } from '../ui/Dropdown.tsx'
+import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
-import { Stack } from '../ui/layers.tsx'
+import { EdgeCard, EdgeHead } from '../ui/layers.tsx'
 import { LANES, options, shown, type Lane, type Part } from '../settings.ts'
 
 type OnSet = (lane: Lane, part: Part, value?: string) => void
@@ -58,7 +59,10 @@ function Settings({ lane, d, width, models, onSet }: { lane: Lane; d: BoardData;
   </Box>
 }
 
+// The card, `width` wide: its title line, then a line each. An EdgeCard, as the list cards: its dropdowns and buttons
+// lie over no hit layer and take their own clicks where they are
 export function SessionSettings({ data: d, width, models, onSet }: SessionSettingsProps) {
-  return <Stack key="settings" width={width}>{LANES.map((lane) =>
-    <Settings lane={lane} d={d} width={width} models={models} onSet={onSet} />)}</Stack>
+  const iw = inside(width)
+  return <EdgeCard key="settings" width={width} head={<EdgeHead card="settings" title="settings" width={iw} />}>
+    {LANES.map((lane) => <Settings lane={lane} d={d} width={iw} models={models} onSet={onSet} />)}</EdgeCard>
 }

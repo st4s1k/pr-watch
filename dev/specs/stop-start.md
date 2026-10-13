@@ -6,12 +6,13 @@ this.
 
 ## What you see
 
-- The dev board's top line: [ Pause ] [ Stop ]. Stop asks "Stop now" · "After the current items" · "Cancel".
+- The dev board's RUNNERS card, at the right end of its title line (since 2026-10-13; the top line before): [ Pause ]
+  [ Stop ]. Stop asks "Stop now" · "After the current items" · "Cancel".
 - While it stops: an amber card, "Stopping now (pressed at 18:02). Waits for a push or release under way." (or
-  "Stopping after the current items ... Waits for the tests job, the errors loop, on their items."), the states line
-  under it; the top line [ Pause ] [ Stop ] [ Start ] (Stop again to make it now, Start to go on).
+  "Stopping after the current items ... Waits for the tests job, the errors loop, on their items."), the NOW card's
+  states above it; the RUNNERS card [ Pause ] [ Stop ] [ Start ] (Stop again to make it now, Start to go on).
 - Stopped: an amber card, "Stopped by you at 18:03. Press Start to go on.", what Start does and what was kept;
-  the top line [ Start ]. Never red: no toast, no Stuck row, no "runner stopped" for it. The status line under the
+  the RUNNERS card [ Start ]. Never red: no toast, no Stuck row, no "runner stopped" for it. The status line under the
   prompt: "■ stopped by you at 18:03 · press Start to go on".
 - /progress: "Stopped by you at 18:03: nothing runs ... press Start (or run-queue.sh start) to go on".
 - queue.log: "stop: Stop pressed (now) ...", "stop: waits: ...", "stop: kept what pr-watch-dev had uncommitted:

@@ -1,12 +1,12 @@
-// The board's switches, each a run of run-queue.sh. Pause and Resume (pause | resume [lane]): the top line's for every
-// runner; each In flight card's for its own runner only (the maintainer, 2026-10-09: "I wish I could choose which
+// The board's switches, each a run of run-queue.sh. Pause and Resume (pause | resume [lane]): the RUNNERS card's for
+// every runner; each In flight card's for its own runner only (the maintainer, 2026-10-09: "I wish I could choose which
 // runners to leave going overnight", "pause not stop"). A Pause ends the Claude sessions now, kept, and starts none
-// until Resume; at Resume each goes on in the same session once the health check is green. Stop and Start on the top
-// line (stop-all now|after, and start; runner/ts/stop.ts). The maintainer, 2026-10-07: "a [ Stop ] button, which
-// would also be a graceful shutdown of all devboard operations and sessions, different from pause ... Stop/Start would
-// be a bit more agressive, terminal, still graceful", then "ok" to Stop asking "Stop now" · "After the current items"
-// · "Cancel". A press of any lets a selected list go (register.tsx); this hook then asks and runs it. The board shows
-// it at once; the next read shows what happens.
+// until Resume; at Resume each goes on in the same session once the health check is green. Stop and Start on the
+// RUNNERS card too (stop-all now|after, and start; runner/ts/stop.ts). The maintainer, 2026-10-07: "a [ Stop ] button,
+// which would also be a graceful shutdown of all devboard operations and sessions, different from pause ... Stop/Start
+// would be a bit more agressive, terminal, still graceful", then "ok" to Stop asking "Stop now" · "After the current
+// items" · "Cancel". A press of any lets a selected list go (register.tsx); this hook then asks and runs it. The board
+// shows it at once; the next read shows what happens.
 import type { EngineInterface, On } from 'claude-code'
 import type { BoardData, Stop } from './model.ts'
 import { PAUSE_LANES, type PauseLane } from './reader/watchlanes.ts'
@@ -38,7 +38,7 @@ function show($: EngineInterface, data: BoardData | null) {
   $.ui.invalidate('ui.render')
 }
 
-// That runner paused by you on its own (its In flight card's Pause), else every runner by the top line's
+// That runner paused by you on its own (its In flight card's Pause), else every runner by the RUNNERS card's
 export const pausedByYou = (d: BoardData | null, lane: PauseLane | '') => (lane ? !!d?.lane_pauses?.[lane] : d?.pause?.by === 'you')
 
 // The board as a Pause or Resume leaves it, before the next read: paused since <since>, or not ('')
@@ -78,7 +78,7 @@ async function start($: EngineInterface) {
 }
 
 export function registerSwitches(on: On) {
-  for (const lane of ['', ...PAUSE_LANES] as const) {   // the top line's 'pause', each card's 'pause-<lane>'
+  for (const lane of ['', ...PAUSE_LANES] as const) {   // the RUNNERS card's 'pause', each card's 'pause-<lane>'
     on('ui.press', { plugin: 'devboard', element: lane ? 'pause-' + lane : 'pause' }, async ($, e, next) => {
       const done = await next(e)
       if (e.requestId === PANE) await pauseOrResume($, lane)

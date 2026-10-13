@@ -1,17 +1,17 @@
-// Each runner's own use of the week on the states line, in % as the Usage card counts it (≈ only for an estimate), the
-// others' after them, the watchdog on a line of its own where they do not fit; each In flight card's build alone in the
-// same %; and how each card finds its build's own cost.
+// Each runner's own use of the week in the NOW card, in % as the Usage card counts it (≈ only for an estimate), the
+// others' after them, then the watchdog; each In flight card's build alone in the same %; and how each card finds its
+// build's own cost.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Flight } from '../hooks/model.ts'
 import { ownCosts } from '../hooks/reader/owncost.ts'
 import { weekShare } from '../hooks/weekshare.ts'
 import { BUGS_BUILDING, RUNNING, SHIPPING, TOOLS_HELD, TOOLS_RUNNER, WITH_SHARES } from './fixtures.ts'
-import { board, find, fits, must, runs, said } from './kit.tsx'
+import { board, fits, must, nowSaid, runs } from './kit.tsx'
 
 const LIVE: BoardData = { ...WITH_SHARES, usage: { ...WITH_SHARES.usage!, estimated: false } }
-const RUNNERS = '● runner: running · ≈ 31 %   ● bug runner: building · ≈ 9 %   ● tools runner: building · ≈ 4 %   others ≈ 6 %'
 const WATCHDOG = '● watchdog on · doctors 1 of 3 in 12 h'
+const RUNNERS = ['● runner running ≈ 31 %', '● bug runner building ≈ 9 %', '● tools runner building ≈ 4 %', 'others ≈ 6 %', WATCHDOG]
 const costOf = (d: BoardData, key: string) => runs(must(board(d, 140, { tools: true }), key)).find(([t]) => /this build/.test(String(t)))
 
 test('a share in % of the week: whole on the states line, a decimal for a build, ≈ only for an estimate', () => {
@@ -24,20 +24,13 @@ test('a share in % of the week: whole on the states line, a decimal for a build,
   expect(weekShare(62, null)).toBeNull()
 })
 
-test('the states line: each runner its share after its state, then the others; more lines where one does not hold them', () => {
-  const at = (cols: number) => {
-    const b = board(WITH_SHARES, cols)
-    return ['states', 'states-2', 'states-3', 'states-4'].map((k) => find(b, k)).filter(Boolean).map((n) => said(n))
-  }
-  expect(at(200)).toEqual([RUNNERS + '   ' + WATCHDOG])
-  expect(at(140)).toEqual([RUNNERS, WATCHDOG])
-  expect(at(95)).toEqual(['● runner: running · ≈ 31 %   ● bug runner: building · ≈ 9 %   ● tools runner: building · ≈ 4 %',
-    'others ≈ 6 %   ' + WATCHDOG])
-  expect(at(60)).toEqual(['● runner: running · ≈ 31 %   ● bug runner: building · ≈ 9 %', '● tools runner: building · ≈ 4 %   others ≈ 6 %',
-    WATCHDOG])
-  expect(said(must(board(LIVE, 200), 'states'))).toMatch(/^● runner: running · 31 %   ● bug runner: building · 9 %/)
-  expect(find(board({ ...WITH_SHARES, shares: null }, 140), 'states-2')).toBeUndefined()   // not read yet: one line as before
-  expect(find(board({ ...WITH_SHARES, usage: { ...WITH_SHARES.usage!, week_unit: undefined } }, 95), 'states-2')).toBeUndefined()   // no %
+test('NOW: each runner its share after its state, then the others; the watchdog last; none while not calibrated', () => {
+  const now = (d: BoardData, cols = 140) => ['now-runner', 'now-bugs', 'now-tools', 'now-others', 'now-watchdog'].map((k) => nowSaid(board(d, cols), k))
+  expect(now(WITH_SHARES)).toEqual(RUNNERS)
+  expect(now(WITH_SHARES, 60)).toEqual(RUNNERS)                                 // a line each, at any width
+  expect(now(LIVE)[0]).toBe('● runner running 31 %')
+  expect(now({ ...WITH_SHARES, usage: { ...WITH_SHARES.usage!, week_unit: undefined } }))   // no %
+    .toEqual(['● runner running', '● bug runner building', '● tools runner building', '', WATCHDOG])
   for (const cols of [60, 80, 95, 110, 140]) fits(board(WITH_SHARES, cols, { tools: true }), cols)
 })
 

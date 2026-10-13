@@ -73,12 +73,16 @@ Layout:
   `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
   it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
-  (Pause or Resume for every runner, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
-  the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
+  (its name and live time; no Close button, the pane's own ✕ or Escape closes it) the RUNNERS card
+  (`hooks/components/Runners.tsx`), across the board: Pause or Resume for every runner, and Stop, at the right end of
+  its title line (stopped by you, Start); in it the NOW card, each runner's state a line, in columns: the names
+  padded, the states at one x, its own use of the week right-aligned in the last column, the others' use, then the
+  watchdog's line (`hooks/runnerrows.ts`, `hooks/components/Now.tsx`); under it the SETTINGS card, the runners'
+  session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
   a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
   setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort low to max; workflows on and off; written to
-  `state/sessions.json`), the runner's
+  `state/sessions.json`); then the runner's
   banner, Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
   doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
@@ -132,7 +136,7 @@ Layout:
   after their restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
   work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
   gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
-  fold's head: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  fold's head: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
@@ -476,7 +480,7 @@ most 3 in 12 h). Spec: `specs/tools-runner.md`.
   overnight", "pause not stop"): an In flight card's Pause (`run-queue.sh pause queue|bugs|tools`, `resume <runner>`)
   writes `state/PAUSED-<runner>`; only that runner's Claude session ends (its pid's `.how` names its runner), it starts
   no new session or item, and at Resume its session goes on in the same session. The others go on; a push or release
-  under way finishes first, a rebase session in it too (it holds the ship lock the other runner pushes with). The top line's Resume leaves a runner paused on its own as it is; Start clears every
+  under way finishes first, a rebase session in it too (it holds the ship lock the other runner pushes with). The RUNNERS card's Resume leaves a runner paused on its own as it is; Start clears every
   Pause. The watchdog sends no doctor to a runner paused by you, nor do the tests job, the errors loop and the
   watchdog's doctors wait for a runner's own Pause.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over

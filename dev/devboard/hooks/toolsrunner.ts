@@ -1,5 +1,5 @@
 // The tools runner's state in words (tmux pr-watch-tools-runner, runner/tools-runner.sh; progress.py's tools.runner),
-// and its tone where it is not a calm one: the board's states line. Pure, no $.
+// and its tone where it is not a calm one: the board's NOW card. Pure, no $.
 import type { Tone } from './model.ts'
 
 const TOOLS_STATE: Record<string, [string, Tone?]> = {

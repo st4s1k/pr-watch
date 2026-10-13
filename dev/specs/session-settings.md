@@ -8,7 +8,7 @@ triage).
 
 ## What you see
 
-One line under the board's top, per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
+One line in the RUNNERS card's SETTINGS card (since 2026-10-13; under the board's top before), per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
 [ workflows off ]", the model and the effort dropdowns (the board's own since 2026-10-10, specs/devboard.md: a click
 opens the list over the board, a click on an option picks it; 2026-10-07, the maintainer: "I hoped the pickers for
 the model and effor would be dropdowns"), workflows a button. Model: Claude Code's own list,

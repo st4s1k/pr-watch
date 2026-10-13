@@ -127,7 +127,7 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
   return { running: alive, state, last: last.slice(11), stopped: stop, item: state === 'building' ? plain(str(record?.item)) : '' }
 }
 
-// The dev board's Dev tools fold and its states line
+// The dev board's Dev tools fold and its NOW card
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
   const live = await workText(io, f)

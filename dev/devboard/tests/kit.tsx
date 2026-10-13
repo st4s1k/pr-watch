@@ -274,6 +274,9 @@ export function labels(tree: Node, line: string) {
   const buttons = findAll(tree, 'Button')
   return rooms.map((key) => String(buttons.find((b) => b.props?.key === key)?.props?.label))
 }
+// A runner's line in the NOW card ("now-runner", "now-bugs", "now-tools", "now-others"), its blanks run together:
+// "● bug runner building ≈ 9 %"; "" when it has none
+export const nowSaid = (tree: Node, key: string) => said(find(tree, key)).trim().replace(/ +/g, ' ')
 // A block's own children on the board (cards, lines, columns, rows), its hit layers left out
 export const blocks = (n: Node) => inFlow(n)
 export const keyOf = (n: Node) => String(n.props?.key || '').replace(/^w-/, '')

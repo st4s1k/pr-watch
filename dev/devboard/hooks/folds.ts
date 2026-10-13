@@ -8,7 +8,7 @@ import { MAIN_LANES, TOOLS_LANE } from './lanes.ts'
 // The cards that fold, by their key on the board: each lane's In flight and its queue, each Watch card, the tools'
 // Done, then the rest. Every card with a title line is here (tests/folds.test.ts finds any left out)
 export const FOLDS = [...[...MAIN_LANES, TOOLS_LANE].flatMap((l) => [l.keys.card, l.queue.list]), 'watch-card', 'watch-card-bugs', 'done',
-  'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools']
+  'runners', 'now', 'settings', 'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools']
 export const FIRST_FOLDED = ['errors', 'notify', 'sessions', 'devtools']
 
 // The cards the person folded (true) or opened (false); a card not in it is as at first

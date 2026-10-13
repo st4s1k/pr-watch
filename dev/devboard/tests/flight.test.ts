@@ -6,7 +6,7 @@ import { PALETTES } from '../hooks/palette.ts'
 import { statusLine } from '../hooks/status.ts'
 import { BUGS_BUILDING, BUGS_OFF, BUGS_STOPPED, BUILDING_FLIGHT, FAILING, JOB, JOB_FAILED, JOB_OFF, JOB_RUNNING, JOURNEY, RUNNING,
   SHIPPING, STOPPED } from './fixtures.ts'
-import { board, drawBoard, edgeOf, findAll, has, must, opened, rgb, runs, said, stubs, texts } from './kit.tsx'
+import { board, drawBoard, edgeOf, findAll, has, must, nowSaid, opened, rgb, runs, said, stubs, texts } from './kit.tsx'
 
 test('the journey: one segment per stage by its weight, done full, the running one to its fraction, now its fill\'s end', () => {
   const shape = journeyShape(JOURNEY, 88)
@@ -58,7 +58,7 @@ test('the bug runner: its own In flight, a stage a line where narrow, and its st
   expect(edgeOf(stopped)).toBe('error')
   expect(texts(stopped).join('|')).toMatch(/stopped at 01:40\|why   \|the build session did not finish\|on    \|Bug number 2\.\|Start it again with \|run-queue\.sh start\|\./)
   expect(edgeOf(must(board({ ...RUNNING, bugs: BUGS_OFF }, 95), 'bug-flight'))).toBe('warning')
-  expect(said(must(board(RUNNING, 95), 'states'))).toMatch(/runner: running   ● bug runner: waiting for a bug   ● watchdog on/)
+  expect(['now-runner', 'now-bugs'].map((k) => nowSaid(board(RUNNING, 95), k))).toEqual(['● runner running', '● bug runner waiting for a bug'])
   expect(statusLine({ ...SHIPPING, bugs: BUGS_BUILDING })).toBe('release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %')
   expect(statusLine({ ...RUNNING, bugs: BUGS_STOPPED })).toMatch(/· ✕ bug runner stopped ·/)
 })

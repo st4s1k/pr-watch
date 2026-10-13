@@ -8,7 +8,7 @@ import { place, type Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'
 import { BUGS_BUILDING, BUGS_STOPPED, BY_YOU, EVERY, GATED, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
   STOPPING_NOW, STUCK, TOOLS_PAUSED_IDLE, TOOLS_RUNNER, WATCHED } from './fixtures.ts'
-import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, runs, said, stubs } from './kit.tsx'
+import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labels, must, nowSaid, opened, runs, said, stubs } from './kit.tsx'
 
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
@@ -38,7 +38,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
-    .toEqual([['flight', 95], ['queue', 95], ['bug-flight', 95], ['bugs', 95], ['tests', 95], ['released', 95], ['waiting', 95], ['sessions', 95],
+    .toEqual([['runners', 95], ['flight', 95], ['queue', 95], ['bug-flight', 95], ['bugs', 95], ['tests', 95], ['released', 95], ['waiting', 95], ['sessions', 95],
       ['devtools', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
@@ -73,7 +73,7 @@ test('banners: red when the runner stopped, amber when it stops after this item,
   expect(find(board(SHIPPING, 80), 'banner')).toBeUndefined()
   expect(find(board(STOPPED, 80), 'b-f0')).toBeUndefined()            // its failed tests are in Stuck now
   expect(said(must(red, 'b1'))).toBe(' ✕  The runner stopped at 00:37. Start it again with run-queue.sh start.')   // what to do, not cut
-  expect(find(board(SHIPPING, 80), 'states')).toBeDefined()
+  expect(find(board(SHIPPING, 80), 'now-runner')).toBeDefined()
   const { calls } = stubs(on, [STOPPED])
   const ui = await opened($)
   for (const t of ['The runner stopped at 00:37.', 'the build session did not finish', "The tests never show a notification on the Mac's screen.",
@@ -86,7 +86,7 @@ test('stopping: the amber banner and the next build held', async ($, on) => {
   const ui = await opened($, 140)
   await has(ui, 'The runner stops after this item.')
   expect(said(must(board(STOPPING, 80), 'b1'))).toBe(' ‖  The runner stops after this item. Then start it with run-queue.sh start.')   // not cut
-  await has(ui, ' runner: stopping')
+  await has(ui, /^stopping *$/)                                               // NOW's state column
   await has(ui, ' Next build held: ')
   expect(calls.status.at(-1)).toMatch(/^‖ stops after this item · release /)
 })
@@ -104,9 +104,9 @@ test('Stuck: one green line when calm; else a card, red first, each with its age
   await has(ui, '1 bug waits: the bug runner is not running')
 })
 
-test('paused: an amber banner says by whom and until when, the top button says Resume or Pause, the status line too', () => {
+test('paused: an amber banner says by whom and until when, the RUNNERS card\'s button says Resume or Pause, the status line too', () => {
   for (const [d, button] of [[BY_YOU, 'Resume'], [NO_NET, 'Pause'], [SHIPPING, 'Pause']] as const) {
-    expect(labels(board(d, 80), 'head')).toEqual([button, 'Stop'])         // no Close: the pane's own ✕ closes it
+    expect(labels(board(d, 80), 'runners-head')).toEqual([button, 'Stop'])  // no Close: the pane's own ✕ closes it
   }
   const mine = must(board(BY_YOU, 80), 'banner')
   expect(edgeOf(mine)).toBe('warning')
@@ -119,28 +119,28 @@ test('paused: an amber banner says by whom and until when, the top button says R
   for (const cols of [80, 140]) fits(board(NO_NET, cols), cols)
 })
 
-test('stopped by you: an amber banner, never red; the top line says Start once it ended, all three while it stops', () => {
+test('stopped by you: an amber banner, never red; the RUNNERS card says Start once it ended, all three while it stops', () => {
   const ended = must(board(STOPPED_BY_YOU, 80), 'banner')
   expect(edgeOf(ended)).toBe('warning')
   expect(said(ended)).toBe(' ■  Stopped by you at 18:03. Press Start to go on.Start builds the interrupted items again from scratch.' +
     'Kept: the queues, the inbox, the logs, the branches of interrupted builds.')
   expect(said(ended)).not.toMatch(/runner stopped|The runner stopped/)
-  expect(labels(board(STOPPED_BY_YOU, 80), 'head')).toEqual(['Start'])
+  expect(labels(board(STOPPED_BY_YOU, 80), 'runners-head')).toEqual(['Start'])
   expect(said(must(board(STOPPED_BY_YOU, 60), 'b1'))).toBe(' ■  Stopped by you at 18:03. Press Start to go on.')   // not cut at 60
   expect(said(must(board(STOPPING_NOW, 80), 'banner'))).toMatch(/Stopping now \(pressed at 18:02\)\. Waits for a push or release under way\./)
   const after = must(board(STOPPING_AFTER, 140), 'banner')
   expect(said(after)).toMatch(/Stopping after the current items \(pressed at 18:02\)\. Waits for the bug runner, the tests job, on their items\./)
-  expect(said(after)).toMatch(/runner: stopped by you/)                  // amber: its own stop is no alarm
-  for (const d of [STOPPING_NOW, STOPPING_AFTER]) expect(labels(board(d, 80), 'head')).toEqual(['Pause', 'Stop', 'Start'])
+  expect(said(must(board(STOPPING_AFTER, 140), 'now-runner'))).toMatch(/runner +stopped by you/)   // amber: its own stop is no alarm
+  for (const d of [STOPPING_NOW, STOPPING_AFTER]) expect(labels(board(d, 80), 'runners-head')).toEqual(['Pause', 'Stop', 'Start'])
   expect(statusLine(STOPPED_BY_YOU)).toBe('■ stopped by you at 18:03 · press Start to go on')
   expect(statusLine(STOPPING_NOW)).toBe('■ stopping now · waits for a push or release under way')
   expect(statusLine(STOPPING_AFTER)).toMatch(/^■ stopping after the current items · waits for the bug runner/)
 })
 
-test('a planned restart is no mark: the states line says it restarts, no amber banner, no red', () => {
+test('a planned restart is no mark: NOW says it restarts, no amber banner, no red', () => {
   const d = { ...SHIPPING, runner: { ...SHIPPING.runner, running: true, restarting: true, stopping: false, stopped: null } }
   expect(find(board(d, 80), 'banner')).toBeUndefined()
-  expect(said(must(board(d, 80), 'states'))).toMatch(/runner: restarts after this item/)
+  expect(said(must(board(d, 80), 'now-runner'))).toMatch(/runner +restarts after this item/)
 })
 
 test('the status line and the banner say a pause by the gate, and a build as the pane does', () => {
@@ -186,7 +186,7 @@ test("each In flight card has its own Pause beside Watch: Resume while you pause
   expect([labels(paused, 'f-h'), labels(paused, 'bf-h'), labels(paused, 'tf-h')]).toEqual([['Pause', 'Session', 'Watch'], ['Resume', 'Watch'], ['Resume']])
   expect(said(must(paused, 'bf-paused'))).toBe(' ‖  Paused by you since 21:04 · goes on where it stopped at Resume')
   expect(said(must(paused, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
-  expect(labels(paused, 'head')).toEqual(['Pause', 'Stop'])     // the top line's Pause still pauses every runner
+  expect(labels(paused, 'runners-head')).toEqual(['Pause', 'Stop'])     // the RUNNERS card's Pause still pauses every runner
   const idle = board(TOOLS_PAUSED_IDLE, 80, { tools: true })   // nothing in flight: the card says it, its Resume stays
   expect([labels(idle, 'f-h'), labels(idle, 'tf-h')]).toEqual([['Resume', 'Session', 'Watch'], ['Resume']])
   expect(said(must(idle, 'f-paused'))).toMatch(/^ ‖  Paused by you since 20:30 · /)
@@ -194,24 +194,23 @@ test("each In flight card has its own Pause beside Watch: Resume while you pause
   for (const cols of [60, 80, 140]) for (const d of [OWN_PAUSES, TOOLS_PAUSED_IDLE]) fits(board(d, cols, { tools: true }), cols)
 })
 
-test('the runners\' row says "paused by you" with an amber dot for each runner you paused; stopped or not running wins', () => {
-  const row = (d: BoardData, key = 'states') => must(board(d, 140), key)
-  const dot = (n: Node, words: string) => runs(n).find((_, i, all) => all[i + 1]?.[0] === ' ' + words)?.[1]
-  const own = row(OWN_PAUSES)   // PAUSED-bugs and PAUSED-tools, each mid-build ("start: Bug number 2", "start: Tools card")
-  expect(said(own)).toMatch(/● runner: running   ● bug runner: paused by you   ● tools runner: paused by you   ● watchdog/)
-  expect([dot(own, 'runner: running'), dot(own, 'bug runner: paused by you'), dot(own, 'tools runner: paused by you')])
-    .toEqual(['success', 'warning', 'warning'])
-  const mainOnly = row(TOOLS_PAUSED_IDLE)   // PAUSED-queue: the runner (main) the same
-  expect(said(mainOnly)).toMatch(/● runner: paused by you   ●/)
-  expect(dot(mainOnly, 'runner: paused by you')).toBe('warning')
-  const every = { ...BY_YOU, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }   // state/PAUSED: every runner
-  expect(said(row(every, 'b-side'))).toMatch(/runner: paused by you   ● bug runner: paused by you   ● tools runner: paused by you/)
-  const net = { ...NO_NET, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }   // the health check's pause is not yours
-  expect(said(row(net, 'b-side'))).toMatch(/runner: running   ● bug runner: building   ● tools runner: building/)
-  expect(said(row(GATED, 'banner'))).toMatch(/● runner: paused   ●/)   // the gate's pause as before
+test('NOW says "paused by you" with an amber dot for each runner you paused; stopped or not running wins', () => {
+  // Each runner's line in NOW, its blanks run together, and its dot's colour
+  const now = (d: BoardData, b = board(d, 140)) => ['now-runner', 'now-bugs', 'now-tools'].filter((k) => find(b, k))
+    .map((k) => [nowSaid(b, k), runs(must(b, k))[0]?.[1]])
+  const ok = (word: string) => [word, 'success']
+  const mine = (name: string) => ['● ' + name + ' paused by you', 'warning']
+  // PAUSED-bugs and PAUSED-tools, each mid-build ("start: Bug number 2", "start: Tools card")
+  expect(now(OWN_PAUSES)).toEqual([ok('● runner running'), mine('bug runner'), mine('tools runner')])
+  expect(now(TOOLS_PAUSED_IDLE)[0]).toEqual(mine('runner'))                     // PAUSED-queue: the runner (main) the same
+  const every = { ...BY_YOU, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }         // state/PAUSED: every runner
+  expect(now(every)).toEqual([mine('runner'), mine('bug runner'), mine('tools runner')])
+  const net = { ...NO_NET, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }           // the health check's pause is not yours
+  expect(now(net)).toEqual([ok('● runner running'), ok('● bug runner building'), ok('● tools runner building')])
+  expect(now(GATED)[0]).toEqual(['● runner paused', 'warning'])                 // the gate's pause as before
   const down = { ...OWN_PAUSES, bugs: BUGS_STOPPED, tools: { ...TOOLS_RUNNER, runner: { ...TOOLS_RUNNER.runner!, state: 'off' } } }
-  expect(said(row(down))).toMatch(/● bug runner: stopped   ● tools runner: not running   ●/)
-  expect(said(must(board({ ...STOPPED, lane_pauses: { queue: '20:30' } }, 140), 'b-side'))).toMatch(/runner: stopped   ●/)
+  expect(now(down).slice(1)).toEqual([['● bug runner stopped', 'error'], ['● tools runner not running', 'warning']])
+  expect(now({ ...STOPPED, lane_pauses: { queue: '20:30' } })[0]).toEqual(['● runner stopped', 'error'])
   for (const cols of [60, 80, 140]) fits(board(every, cols), cols)
 })
 

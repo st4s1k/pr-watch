@@ -1,0 +1,5 @@
+**The author on its own line, as GitHub does.** The maintainer: "I don't like how names are displayed ... github
+handles this better". Under the title a small line "#215 by Lena Kim" (the name no longer after the title,
+where it wrapped alone); Recent puts it in its time line. Mockup A: `dev/mockups/author-A.png`.
+Also the reviewing card's two session lines become one: "by session 35fba710 · Open terminal · Stop" (the maintainer:
+"seems redundant now that we have open terminal button"). Spec: `dev/specs/authorline.md`.

@@ -1,0 +1,98 @@
+// Usage against the gate (usage.py's line and its times, kept a minute or until gate.json changes; gate.json, 0 points
+// when there is none; the pace line's start and end), the runners' pause
+// (by you, by the health check, a stale health check saying nothing), the fetch of main at most once a minute, and
+// Python's round.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import { round } from '../hooks/reader/clock.ts'
+import { filesOf } from '../hooks/reader/paths.ts'
+import { read } from '../hooks/reader/progress.ts'
+import { held, lanePauses, usage } from '../hooks/reader/usage.ts'
+import { fakeIo, STATE, TOOLS } from './world.ts'
+
+const NOW = new Date(2026, 9, 7, 12, 0)
+const LINE = '18 % of this 5 h window (resets 14:20) · 76 % of the week (resets Mon 12 08:00) · calendar 27 %, 49 points ahead, '
+  + 'on pace again about Thu 14:20, no pause from Sun 20:00 (live, from Anthropic)'
+const usagePy = (line = LINE) => (argv: string[]) => (argv[0] === '/usr/bin/python3' ? 'last 5 h 1.0 M\n' + line + '\n' : '')
+
+test("usage.py's line in numbers, with the gate's points and times; 0 points when gate.json is not there", async () => {
+  const io = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 22, "on": false}' } })
+  expect(await usage(io, filesOf(io))).toEqual({ window: 18, window_resets: '14:20', week: 76, week_resets: 'Mon 12 08:00', calendar: 27,
+    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_back: 'Thu 14:20', gate_opens: 'Sun 20:00', gate_free: false,
+    estimated: false })
+  const none = fakeIo({ now: NOW, runs: usagePy('≈ 5 % of this 5 h window · 40 % of the week') })
+  expect(await usage(none, filesOf(none))).toMatchObject({ week: 40, calendar: null, gate_points: 0, gate_on: true, estimated: true,
+    gate_back: '', gate_opens: '' })
+  const last = fakeIo({ now: NOW, runs: usagePy("5 % of this 5 h window · 98 % of the week · calendar 95 %, 3 % ahead, no pause now (the week's last 12 h)") })
+  expect(await usage(last, filesOf(last))).toMatchObject({ gate_free: true, gate_back: '', gate_opens: '' })
+  const nothing = fakeIo({ now: NOW, runs: () => '' })
+  expect(await usage(nothing, filesOf(nothing))).toBeNull()
+})
+
+test("the live week's tenths as the gate reads them, when usage.py says them; the week shown stays whole", async () => {
+  const tenths = LINE.replace(' (live', ", 76.4 % with this Mac's use since it reached 76 % (live")
+  const io = fakeIo({ now: NOW, runs: usagePy(tenths) })
+  expect(await usage(io, filesOf(io))).toMatchObject({ week: 76, week_used: 76.4, gate_opens: 'Sun 20:00', estimated: false })
+  const whole = fakeIo({ now: NOW, runs: usagePy() })
+  expect((await usage(whole, filesOf(whole)))?.week_used).toBeUndefined()
+})
+
+test("with a calibration, the pace line: from the week's start, or a refill of this week, to its reset; the read's time", async () => {
+  const CALIBRATION = TOOLS + '/usage/usage-calibration.json'
+  const week = { [CALIBRATION]: JSON.stringify({ week_reset: '2026-09-28T08:00:00', week_per_pct: 2e6 }) }   // moved on in weeks
+  const io = fakeIo({ now: NOW, runs: usagePy(), files: week })
+  expect((await usage(io, filesOf(io)))?.pace_line).toEqual({ from: '2026-10-05T08:00:00', to: '2026-10-12T08:00:00', now: '2026-10-07T12:00:00' })
+  const refill = fakeIo({ now: NOW, runs: usagePy(), files: { ...week,
+    [STATE + '/usage-refill.json']: JSON.stringify({ at: '2026-10-06T09:30:00', week_reset: '2026-10-12T08:00:04' }) } })
+  expect((await usage(refill, filesOf(refill)))?.pace_line?.from).toBe('2026-10-06T09:30:00')
+  const none = fakeIo({ now: NOW, runs: usagePy() })
+  expect((await usage(none, filesOf(none)))?.pace_line).toBeUndefined()
+})
+
+test("usage.py runs at most once a minute: a younger line is kept, an older one or one older than gate.json read again", async () => {
+  const kept = STATE + '/.progress-usage'
+  const young = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week' }, mtimes: { [kept]: NOW.getTime() - 30000 } })
+  expect((await usage(young, filesOf(young)))?.week).toBe(2)
+  expect(young.ran).toEqual([])
+  const old = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week' }, mtimes: { [kept]: NOW.getTime() - 90000 } })
+  expect((await usage(old, filesOf(old)))?.week).toBe(76)
+  expect(old.files[kept]).toBe(LINE)
+  const moved = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week', [STATE + '/gate.json']: '{"points": 3}' },
+    mtimes: { [kept]: NOW.getTime() - 30000, [STATE + '/gate.json']: NOW.getTime() - 10000 } })   // the box wrote after it
+  expect((await usage(moved, filesOf(moved)))?.week).toBe(76)
+})
+
+test('the pause: by you, by the health check while it is red, and nothing from a health check older than 5 min', async () => {
+  const health = (at: string) => JSON.stringify({ at, green: false, failing: ['GitHub'], red_since: '2026-10-07T11:50:00' })
+  const you = fakeIo({ now: NOW, files: { [STATE + '/PAUSED']: '2026-10-07T11:30:00\n', [STATE + '/health.json']: health('2026-10-07T11:59:00') } })
+  expect(await held(you, filesOf(you))).toEqual({ by: 'you', since: '11:30', waiting_for: ['GitHub'] })
+  const red = fakeIo({ now: NOW, files: { [STATE + '/health.json']: health('2026-10-07T11:59:00') } })
+  expect(await held(red, filesOf(red))).toEqual({ by: 'network', since: '11:50', waiting_for: ['GitHub'] })
+  const stale = fakeIo({ now: NOW, files: { [STATE + '/health.json']: health('2026-10-07T11:50:00') } })
+  expect(await held(stale, filesOf(stale))).toBeNull()
+})
+
+test('each runner paused on its own: state/PAUSED-<lane> and since when; one not there is not paused', async () => {
+  const io = fakeIo({ now: NOW, files: { [STATE + '/PAUSED-bugs']: '2026-10-07T11:04:00\n', [STATE + '/PAUSED-tools']: '' } })
+  expect(await lanePauses(io, filesOf(io))).toEqual({ bugs: '11:04', tools: '12:00' })   // no time in it: now
+  expect(await lanePauses(fakeIo({ now: NOW }), filesOf(fakeIo({ now: NOW })))).toEqual({})
+})
+
+test("the board fetches pr-watch's main at most once a minute; /progress each time", async () => {
+  const fetches = (io: ReturnType<typeof fakeIo>) => io.ran.filter((a) => a.includes('fetch')).length
+  const fresh = fakeIo({ now: NOW, files: { [STATE + '/.progress-fetched']: '' }, mtimes: { [STATE + '/.progress-fetched']: NOW.getTime() - 20000 } })
+  await read(fresh, { json: true, peek: true })
+  expect(fetches(fresh)).toBe(0)
+  const stale = fakeIo({ now: NOW, files: { [STATE + '/.progress-fetched']: '' }, mtimes: { [STATE + '/.progress-fetched']: NOW.getTime() - 70000 } })
+  await read(stale, { json: true, peek: true })
+  expect(fetches(stale)).toBe(1)
+  const words = fakeIo({ now: NOW, files: { [STATE + '/.progress-fetched']: '' }, mtimes: { [STATE + '/.progress-fetched']: NOW.getTime() - 20000 } })
+  await read(words, { json: false, peek: true })
+  expect(fetches(words)).toBe(1)
+  expect(words.files[TOOLS + '/state/.progress-seen']).toBeUndefined()      // --peek: the last look as it was
+})
+
+test("Python's round: an exact half to the even one, a near half as binary has it", () => {
+  expect([round(2.5), round(3.5), round(0.125, 2), round(2.675, 2), round(1.015, 2), round(9.666, 2)]).toEqual([2, 4, 0.12, 2.67, 1.01, 9.67])
+  expect([round(2.5000001), round(17.6250000001, 2)]).toEqual([3, 17.63])   // near a half is no half
+})

@@ -1,0 +1,13 @@
+Queue item (WORK.md): **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls", and "it should follow the theme I picked (Steampunk for me), others their own". Today the menu-bar icon (NSStatusItem in app/PRWatch.swift, rebuildMenu()) opens a plain NSMenu.
+
+Approved mockup (keep to it), 380 px wide:
+- Head: the chip's state with its ring or hand icon and its real time (the same text renderChip() gives: "OK · checked 12 s ago · next in 48 s", "manual · last check Sat 14:41", "Paused since ..."), the title "PR Watch", and an open-the-dashboard icon button.
+- Controls: Check now (primary), Pause / Resume, the interval group (Manual hand, 1m, 5m, 15m, 1h); then the three switches as pills: Stale-main guard, Automatic review, Notifications. Same API calls as the dashboard's controls (no second implementation).
+- Bands: Your turn, Reviewing now (step N of M, a thin progress bar, what it is doing, age), Held by the guard; each with its count badge; up to 5 rows each, then "and 3 more" opens the dashboard; a row: repo tag, #number as a link to the PR, title, the why line, and its action (Review on a Your-turn row = the dashboard's review action; Unblock on a held row; on a Reviewing row "Open" goes to the dashboard card (the terminal comes with a later item)). An empty Your turn says "Nothing waits for you (as of <when>)".
+- A new release: a band "v1.5.0 is out: <first changelog title>" with Update (the dashboard's safe update flow).
+- Foot links: Dashboard, Logs (the Logs window if that item has shipped, else the dashboard's logs), Errors (with its count badge), Settings, Quit.
+- The icon: keeps the count of Your turn, greys when paused or Manual, a small red dot on a critical error (the health the dashboard already has).
+- It is a page of the local server (/panel, token required) shown in an NSPopover with a WKWebView (transient, closes on click outside), so it uses the user's theme (the same theme storage as the dashboard) and the same data (/api/state). Left click opens the panel; right click (or Control-click) opens today's plain menu, which stays. If the server is not up yet, the panel shows "Starting…" and retries.
+
+Tests: test_pages for /panel (renders each band from the fixture, row caps and "and N more", buttons call the same API endpoints, the theme follows the stored choice, readable in every theme via the contrast checks); test_server for /panel auth; test_app for the Swift parts the repo can check (fake swiftc builds; the status item's left/right click routing in source checks, as the app tests already do).
+Changelog title: "### A panel from the menu-bar icon".

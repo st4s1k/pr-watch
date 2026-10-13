@@ -1,0 +1,182 @@
+// One read of everything the runners write, as the board draws it and /progress says it: both PR Watch runners and
+// their items in flight, the watchdog, the tests job, the queue and the bugs, releases and what each cost, usage and
+// its gate, the pause and the stop, PR Watch's error records the runner triaged, the tools' own queue and runner, the
+// sessions and the log's last lines. No tokens. The parts sit beside it; this file puts the read together.
+// `json` reads what only the board shows too (the sessions, every release, the log, Stuck, costs) and
+// fetches pr-watch's main at most once a minute; without it (/progress) it fetches each time.
+import type { BoardData, Bugs } from '../model.ts'
+import { webOf } from '../links.ts'
+import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
+import { costsOf } from './cost.ts'
+import { builds } from './buildcosts.ts'
+import { timed } from './buildtime.ts'
+import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
+import { defaults } from './defaultmodel.ts'
+import { doctors, down } from './doctors.ts'
+import { errors } from './errors.ts'
+import { price } from './expected.ts'
+import { flight } from './flight.ts'
+import { gaveUp, unstuck } from './hang.ts'
+import { ownCosts } from './owncost.ts'
+import { exists, logLines, out, type Io } from './io.ts'
+import { failing, lanes, notApplied, paused, stopped, tagged, TOOLS } from './lanes.ts'
+import { lockWait } from './lockwait.ts'
+import { after } from './text.ts'
+import { filesOf, type Files } from './paths.ts'
+import { procs, ps, shipRun, treeOf } from './procs.ts'
+import { queue } from './queue.ts'
+import { releases, subjectsOf } from './releases.ts'
+import { sessions } from './sessions.ts'
+import { shares } from './shares.ts'
+import { readSettings } from './sessionsettings.ts'
+import { bugBuildMinutes, buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
+import { quiet, stop } from './stop.ts'
+import { notes, SLEEP_FILE } from './sleep.ts'
+import { costs, stuck } from './stuck.ts'
+import { parse, suiteMinutes } from './testsjob.ts'
+import { tools } from './tools.ts'
+import { MOST } from './tries.ts'
+import { held, lanePauses, usage } from './usage.ts'
+import { QUEUE_RUNS, type PauseLane } from './watchlanes.ts'
+
+export type Options = {
+  json: boolean                                     // what only the board shows too
+  peek?: boolean                                    // leave the time of the last look as it was
+  since?: string                                    // released since then (ISO), else today's (the board: since the last look)
+  all?: boolean                                     // released in the last 12 h
+  series?: boolean                                  // the week hour by hour, for the chart where the terminal draws one
+  given?: { log?: string; work?: string; testsJob?: string; gate?: string }   // other files, for a check of a state
+}
+
+// When "since the last look" begins: --since, --all (12 h), the last look kept in state/.progress-seen, else 2 h
+async function since(io: Io, f: Files, opts: Options) {
+  if (opts.all) return plusMinutes(io.now, -12 * 60)
+  const given = opts.since ? iso(opts.since) : null
+  if (given) return given
+  return iso(((await io.read(f.at('.progress-seen'))) ?? '').trim()) || plusMinutes(io.now, -120)
+}
+
+// pr-watch's main and tags, for the releases and the lists: the board at most once a minute (it reads every 5 s)
+async function fetch(io: Io, f: Files, json: boolean) {
+  const mark = f.at('.progress-fetched')
+  if (json) {
+    const last = await io.stat(mark)
+    if (last && io.now.getTime() - last.mtimeMs < 60000) return
+    await io.write(mark, '')
+  }
+  await io.run(['git', '-C', f.repo, 'fetch', '-q', '--tags'], 20000)
+}
+
+// The watchdog: whether it runs, the doctors it used in 12 h (the lane with most, and each lane that used them all),
+// what it said last and since the last look
+async function watchdog(io: Io, f: Files, log: string[], running: boolean, start: Date) {
+  const saidBy = log.filter((l) => l.includes(' watchdog: '))
+  const last = saidBy[saidBy.length - 1]
+  const { most, full } = await doctors(io, f)
+  return { running, doctors: most, doctors_max: MOST, full,
+    last: last ? last.slice(11, 16) + ' ' + after(last, 'watchdog: ') : '',
+    since: saidBy.filter((l) => (stamp(l)?.getTime() ?? 0) > start.getTime()).map((l) => after(l.slice(11), 'watchdog: ') + ' (' + l.slice(11, 16) + ')') }
+}
+
+// `from`: from when `released` is told, in words: "today", "since 08:00", "since yesterday 22:00"
+export async function read(io: Io, opts: Options): Promise<{ data: BoardData; from: string }> {
+  const f = filesOf(io, opts.given)
+  const start = await since(io, f, opts)
+  const log = await logLines(io, f.log)
+  const { job } = parse(log)
+  const { items, bugs: bugLines } = lanes(log, job)       // the feature runner's lines and the bug runner's, apart
+  const table = await ps(io)
+  const tree = await treeOf(io, table, 'pr-watch-bugs')
+  await fetch(io, f, opts.json)
+  const subjects = subjectsOf(io)
+  const after_ = (l: string) => (stamp(l)?.getTime() ?? 0) > start.getTime()
+  const today = !(opts.json || opts.since || opts.all)   // /progress tells today's releases (specs/progress-format.txt), else
+  const from = today ? midnight(io.now) : start            // since --since, in --all's 12 h, or since the last look (the board)
+  const told = (l: string) => (today ? (stamp(l)?.getTime() ?? 0) >= from.getTime() : after_(l))
+  const durations = [...items.join('\n').matchAll(/Ran \d+ tests in ([\d.]+)s/g)].map((m) => Number(m[1])).slice(-3)
+  const { mine, jobs } = await suites(io, table)
+  const { costs: spent, save } = await costsOf(io, f)
+  const trees = { bugs: tree, tools: await treeOf(io, table, 'pr-watch-tools-runner') }
+  const queueTree = await treeOf(io, table, 'pr-watch-queue')
+  const people = opts.json ? await sessions(io, f, table, trees, spent, true) : { own: [], other: [], elsewhere: 0 }
+  const test = await testing(io, mine, durations)
+  const build = await building(io, items, table, people.own, tree, false, trees.tools)
+  const tested = test ? (await out(io, 'git', '-C', f.test, 'rev-parse', 'HEAD')).slice(0, 7) : ''
+  const running = procs(table, new RegExp(QUEUE_RUNS)).some((p) => !tree.has(p.pid))   // a hand push or ship runs too
+  const restarting = await planned(io, 'pr-watch-queue')    // run-queue.sh restart: stops after its item, starts at once
+  const last = items[items.length - 1] || ''
+  const data: BoardData = {
+    now: hm(io.now),
+    released: await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l) && told(l))),
+    settled: items.filter((l) => stamp(l) && after_(l) && /  (parked "|flaky: )/.test(l)).map((l) => l.slice(16).trim()),
+    testing: test, rerunning: rerunning(mine), releasing: releasing(table, tree), building: build,
+    waiting: builtWaiting(items, build, tested), inbox: await inbox(io, f.inbox),
+    runner: { running: running || restarting, last: last.slice(11), paused: paused(items), restarting,
+      stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items) },
+    failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
+    watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
+    usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
+  }
+  data.runner.stopping = running && (await exists(io, f.stop)) && !restarting
+  const bugs: Bugs & { releasing?: unknown } = await bugRunner(io, bugLines, table, tree, people.own, items)
+  const { bugs: bugList, ...lists } = await queue(io, f, build?.item ?? null, bugs.building?.item ?? null)
+  data.queue = lists
+  bugs.queue = { next: bugList, count: bugList.length }
+  data.bugs = bugs
+  if (opts.json) {
+    data.sessions = { runner: people.own, other: people.other, elsewhere: people.elsewhere }
+    data.releases = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
+    data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
+    data.log = log.filter((l) => stamp(l)).slice(-30).reverse().map((l) => when(stamp(l)!, io.now) + ' ' + l.slice(17, 240))
+  }
+  ;[data.errors, data.errors_counts] = await errors(io, f.errors, log, f.bugsInbox)   // /progress too: one that came back
+  data.tools = await tools(io, f, log, table)               // the tools' own queue (work.md), its item in flight, its runner
+  data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
+  if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm
+  const set = await readSettings(io, f.sessions)            // each runner's sessions: model, effort, workflows
+  data.settings = set
+  const which = await defaults(io, f.answers, set)
+  data.default_model = which.model                          // and which model and effort "default" is
+  data.default_effort = which.effort
+  if (build) {
+    build.expected = buildMinutes(items)
+    ;[build.size, build.kind] = await sizeKind(io, build.item)
+  }
+  data.suite_minutes = suiteMinutes(log)
+  data.ship = await shipping(io, items, test ? test.commit : '', data.releasing ?? null, shipRun(table, queueTree))
+  const watch = { held: !!data.pause, watched: data.watchdog.running,   // a stuck stage's words (reader/stuckstage.ts),
+    asleep: notes((await io.read(f.at(SLEEP_FILE))) ?? '') }   // the Mac's sleep not counted
+  const own = (lane: PauseLane) => ({ held: watch.held || !!data.lane_pauses?.[lane] })   // that runner paused on its own
+  const lock = ((await io.read(f.at('.ship.lock/pid'))) ?? '').trim()   // the other runner's turn to push and release
+  data.flight = await flight(io, items, { ...data, ...watch, ...own('queue'), testing: test, building: build, ship: data.ship,
+    rerunning: data.rerunning ?? null, releasing: data.releasing ?? null, waiting: data.waiting ?? null,
+    gaveUp: gaveUp(log, 'the runner'), theirLock: tree.has(lock) })
+  bugs.flight = await flight(io, bugLines, { testing: null, rerunning: null, building: bugs.building ?? null, ship: bugs.ship ?? null,
+    releasing: (bugs.releasing as never) ?? null, waiting: bugs.waiting ?? null, runner: bugs.runner, queue: bugs.queue,
+    sessions: data.sessions ?? null, lane: 'bugs', folder: 'pr-watch-bugs', ...watch, ...own('bugs'), gaveUp: gaveUp(log, 'the bug runner'),
+    theirLock: queueTree.has(lock) })
+  delete bugs.releasing
+  await down(io, f, data, table, log, watch.asleep)        // each lane out of doctors: stopped or stuck now
+  data.runner.unstuck = unstuck(log, 'the runner', io.now)  // for an hour after the watchdog unstuck a stage
+  bugs.runner.unstuck = unstuck(log, 'the bug runner', io.now)
+  if (opts.json) {
+    const paid = await costs(io, items, f.repo)             // what each release shipped cost
+    const paidBugs = await costs(io, bugLines, f.repo)      // each runner's own: a fix session follows its own lane's check
+    const bySubject = { ...paid.by_subject, ...paidBugs.by_subject }
+    for (const r of data.releases || []) {
+      const each = (await subjects(r.tag)).map((s) => bySubject[s])
+      r.cost = each.some((c) => c) ? round(each.reduce<number>((a, c) => a + (c || 0), 0), 2) : null
+    }
+    data.stuck = stuck(data)
+    const built = await builds(io, f)
+    price(data, built)                                     // what each queued item is expected to cost, for the fade
+    const usual = { queue: buildMinutes(items), bugs: bugBuildMinutes(bugLines, items), tools: buildMinutes(tagged(log, TOOLS)) }
+    timed(data, usual)                                     // and how long each takes to build, for the pause line
+    const own = await shares(io, f)                        // each runner's use of the week, by its own sessions
+    data.shares = own.shares
+    ownCosts(data, own.answered, built)                    // each In flight card's build alone
+    await save()
+  }
+  if (!opts.peek) await io.write(f.at('.progress-seen'), isoMinutes(io.now))
+  return { data, from: today ? 'today' : 'since ' + when(from, io.now) }
+}

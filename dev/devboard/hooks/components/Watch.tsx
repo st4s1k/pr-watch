@@ -1,0 +1,30 @@
+// Watch: a runner's Claude session as it works, read only, a card of its own: whose and which session, what it runs on
+// (model · effort · workflows), its minutes and cost, then its last steps (live.py's lines: read, run, edit, note).
+// Opened by Watch on its In flight card, closed by it again; wide, under the two top columns across the full width
+// (both open: side by side); narrow, under its In flight card. A click on its title line folds it (folds.ts). `lane`
+// is '' for the runner, 'bugs' for the bug runner
+import type { RunnerSession } from '../model.ts'
+import { Eyebrow, inside } from '../ui/Card.tsx'
+import { Line } from '../ui/Line.tsx'
+import { BoardCard } from '../ui/layers.tsx'
+
+type WatchProps = { sessions: RunnerSession[]; lane: '' | 'bugs'; width: number }
+
+// What the session is, in a few words: "build session · opus · xhigh · workflows off · 12 min · 1.40 M units"
+const about = (s: RunnerSession) =>
+  s.label + ' session · ' + (s.how ? s.how + ' · ' : '') + s.minutes + ' min' + (s.cost != null ? ' · ' + s.cost.toFixed(2) + ' M units' : '')
+
+export function Watch({ sessions, lane, width }: WatchProps) {
+  const iw = inside(width)
+  const s = sessions.find((r) => (r.lane || '') === lane)
+  const id = 'w-' + lane
+  const card = 'watch-card' + (lane ? '-' + lane : '')
+  const steps = s ? (s.steps && s.steps.length ? s.steps : ['(no step yet)']) : []
+  return (
+    <BoardCard key={card} width={width}
+      head={<Eyebrow key={id + '-h'} width={iw} title={lane ? 'Watch · bug runner' : 'Watch · runner'}
+        extra={s ? about(s) : 'no Claude session runs for it now'} fold={card} />}>
+      {steps.map((t, i) => <Line key={id + '-' + i} width={iw} segs={[{ t, c: 'inactive' }]} />)}
+    </BoardCard>
+  )
+}

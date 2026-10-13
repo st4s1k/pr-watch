@@ -1,0 +1,119 @@
+// The usage gate: what it does this week, and the board's writes of it. Pure, no $: input.ts writes, register.tsx reads.
+// gate.json holds { points } (on) or { points, on: false } (off); usage.py reads it before every build. A build waits
+// while the week used is over the pace line (the calendar, or from a refill) plus `points`, never in the week's last
+// 12 h (the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of claude for the whole week");
+// with the builds running and its own cost counted (gateroom.ts: room for it).
+import type { Timer } from 'claude-code'
+import type { BoardData, GatePause, Usage } from './model.ts'
+import { iso } from './reader/clock.ts'
+
+export type GateValue = { points: number; on: boolean }
+type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free'>
+
+const FREE_MS = 12 * 3600 * 1000                       // no pause in the week's last 12 h (usage.py's FREE_HOURS)
+export const STEP_MS = 10 * 60 * 1000                  // a time it says, to the nearest 10 minutes (dayview.ts too)
+
+// The week used as the gate reads it: with its tenths when usage.py said them, else the whole % shown
+export const usedOf = (u: Pick<Usage, 'week' | 'week_used'>) => u.week_used ?? u.week
+// How far ahead of the calendar the week runs, in points (0 on pace or behind)
+export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
+// How far behind it, in points (0 on pace or ahead)
+export const behindOf = (u: Pick<Usage, 'pace'>) => (/behind/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
+
+// What the gate does now: on (true unless gate.json says false), where builds pause (the calendar plus the points),
+// whether that mark means anything (on, not the week's last 12 h, within the week) and whether builds wait now
+export function gateOf(u: Week) {
+  const on = u.gate_on !== false
+  const pause = u.calendar != null ? u.calendar + u.gate_points : null
+  const pauses = on && !u.gate_free && pause != null && pause <= 100
+  return { on, pause, pauses, waits: pauses && aheadOf(u) > u.gate_points }
+}
+
+// The pace line's start, end and read time, in ms; null when not read
+function line(u: Pick<Usage, 'pace_line'>) {
+  const [from, to, now] = [u.pace_line?.from, u.pace_line?.to, u.pace_line?.now].map((t) => iso(t)?.getTime())
+  return from != null && to != null && now != null && to > from ? { from, to, now } : null
+}
+
+// The calendar now, in % of the week: exact from the pace line when it was read, else usage.py's whole %
+export function calendarOf(u: Pick<Usage, 'calendar' | 'pace_line'>): number | null {
+  const l = line(u)
+  return l ? (l.now - l.from) / (l.to - l.from) * 100 : u.calendar
+}
+
+// Where builds pause <minutes> after the read, in % of the week: the pace line then plus the points; null from the
+// week's last 12 h on (no pause then). With no pace line read, the calendar now plus the points, as it stays
+export function pauseAt(u: Pick<Usage, 'calendar' | 'gate_points' | 'pace_line'>, minutes: number): number | null {
+  const l = line(u)
+  if (!l) return u.calendar != null ? u.calendar + u.gate_points : null
+  const at = l.now + minutes * 60000
+  return at < l.to - FREE_MS ? (at - l.from) / (l.to - l.from) * 100 + u.gate_points : null
+}
+
+// When builds go on for one that starts <start> minutes after the read with <used> % of the week used: when the pause
+// point (the pace line plus the points) climbs to it, to the nearest 10 minutes, not before that start; null from the
+// week's last 12 h on (no pause then) or with no pace line read
+export function goOn(u: Pick<Usage, 'gate_points' | 'pace_line'>, used: number, start = 0): Date | null {
+  const l = line(u)
+  if (!l) return null
+  const at = climbs(l, u.gate_points, used)
+  const step = Math.max(Math.round(at / STEP_MS), Math.ceil((l.now + start * 60000) / STEP_MS)) * STEP_MS
+  return step < l.to - FREE_MS ? new Date(step) : null
+}
+
+// When the pause point climbs to <used> % of the week, in ms, not rounded, as usage.py's gate says a build's room
+// comes ("waits for room · about 19:44"); null from the week's last 12 h on (no pause then) or with no pace line read
+export function roomAt(u: Pick<Usage, 'gate_points' | 'pace_line'>, used: number): number | null {
+  const l = line(u)
+  if (!l) return null
+  const at = climbs(l, u.gate_points, used)
+  return at < l.to - FREE_MS ? at : null
+}
+
+// When the pace line plus `points` reaches `used` %, in ms
+const climbs = (l: { from: number; to: number }, points: number, used: number) => l.from + (l.to - l.from) * (used - points) / 100
+
+// The gate's words, in parts from the most to the least needed: "2 % ahead", "on pace again about Thu 14:20",
+// "no pause from Sun 20:00"; under the line "on pace" (or "2 % ahead (3 % allowed)"); [] when it is off
+export function gateParts(u: Week & Pick<Usage, 'gate_back' | 'gate_opens'>): string[] {
+  const g = gateOf(u)
+  const ahead = aheadOf(u)
+  if (!g.on) return []
+  if (u.gate_free) return ["no pause in the week's last 12 h"]
+  const opens = u.gate_opens ? ['no pause from ' + u.gate_opens] : []
+  if (g.waits) return [ahead + ' % ahead', ...(u.gate_back ? ['on pace again about ' + u.gate_back] : []), ...opens]
+  return [ahead > 0 ? ahead + ' % ahead (' + u.gate_points + ' % allowed)' : 'on pace', ...opens]
+}
+
+// A runner's wait at the gate in words (the maintainer, 2026-10-13: room for the next build): "waits for room · about
+// 02:10", the time usage.py said its room comes (today's without its day); `roomAbout` the time's part alone
+export const roomAbout = (p: GatePause) => (p.until ? ' · about ' + p.until : '')
+export const roomWait = (p: GatePause) => 'waits for room' + roomAbout(p)
+
+// The gate as its box set it, and its writes: GATE_MS after the last of a run of presses, one at a time, the latest
+// last. `seq` counts the presses, `written` the last one on disk
+export const GATE_MS = 300
+export const gate = {
+  want: null as GateValue | null,
+  seq: 0,
+  written: 0,
+  writing: null as Promise<void> | null,
+  timer: null as Timer | null,
+}
+
+// The box's value is on disk and no write runs
+export const gateSettled = () => gate.want != null && gate.written === gate.seq && !gate.writing
+
+// The board's data with the box's gate in it
+export const withGate = (d: BoardData | null, g: GateValue): BoardData | null =>
+  (d && d.usage ? { ...d, usage: { ...d.usage, gate_points: g.points, gate_on: g.on } } : d)
+
+// A read of progress.py that began before the box's last write landed says the old gate: the box's value stays the
+// truth. Once a read began and ended with the box's value on disk, the read is the truth again
+export function afterRead(d: BoardData, settledAtStart: boolean): BoardData {
+  if (gate.want != null && !(settledAtStart && gateSettled())) return withGate(d, gate.want) || d
+  gate.want = null
+  return d
+}
+
+export const gateJson = (want: GateValue) => JSON.stringify(want.on ? { points: want.points } : { points: want.points, on: false })

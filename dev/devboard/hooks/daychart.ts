@@ -1,0 +1,71 @@
+// The Usage card's Day view as a picture (its numbers: dayview.ts): a faint line at every hour and a stronger one every
+// 3 h, what was used so far with the area under it and a dot at now in the week's tone, the calendar as a grey line,
+// where builds pause as an amber dashed line, and the last 3 h's pace dotted from now: up to where it meets that line
+// (a ring there, a dotted drop under it), else to the day's end. The gate's room at now (dayroom.ts) as a bar on the
+// dot at true size: what the builds running still spend in the week's tone, the next build's cost on top, green when
+// it fits under the pause line, red when it waits, then a dotted line from its top to an amber ring where builds go on
+// and a dotted drop under it. No words in it: the hours are a text row under it. Pure, no $.
+import type { ImageSource } from 'claude-code'
+import { clip, keeper, scale, sizeOf, type At } from './chart.ts'
+import { HOUR, type Day } from './dayview.ts'
+import { base64 } from './base64.ts'
+import { mix, type Palette, type Rgb } from './palette.ts'
+import { area, block, canvas, dot, line, polyline, ring, upright, type Canvas, type Point } from './pixels.ts'
+
+const BAR = 8                                          // the room's bar: this many pixels each side of now, wider than the dot
+const RING = 6                                         // a ring's radius, in pixels
+
+// The chart's pixels, `columns` by `rows` cells, the used and the pace in `tone`
+export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows: number) {
+  const { width, height } = sizeOf(columns, rows)
+  const cv = canvas(width, height)
+  const at = scale(width, height, [day.from, day.to], [day.low, day.high])
+  const [top, foot] = [at([day.from, day.high])[1], at([day.from, day.low])[1]]
+  const draw = (l: [At, At], c: Rgb, dash: number) => {           // a line cut to the chart's height
+    const part = clip(l, [day.low, day.high])
+    if (part) line(cv, at(part[0]), at(part[1]), c, 2, dash)
+  }
+  for (let h = 1; h < 24; h++) upright(cv, at([day.from + h * HOUR, 0])[0], top, foot, p.track, h % 3 ? 0.45 : 1)   // the hours
+  const used = day.used.map(at)
+  area(cv, used, foot, tone, 0.25)
+  draw(day.calendar, mix(p.track, p.tick, 0.45), 0)
+  if (day.line) draw(day.line, p.warning, 8)
+  const now = used[used.length - 1]!
+  if (!day.over) draw([day.used[day.used.length - 1]!, day.end], tone, 3)                 // the pace
+  if (day.cross) marked(cv, at(day.cross), foot, tone)
+  polyline(cv, used, tone, 3)
+  dot(cv, now, 5, tone)
+  if (day.room) drawRoom(cv, barOf(day, at), day.room.fits, foot, tone, p)   // over the dot: a small build still shows
+  return { rgba: base64(cv.px), width, height }
+}
+
+// A ring at `met` and a dotted drop under it to the chart's foot
+function marked(cv: Canvas, met: Point, foot: number, c: Rgb) {
+  upright(cv, met[0], met[1] + RING, foot, c, 0.6, 3)
+  ring(cv, met, RING, 2, c)
+}
+
+// The gate's room in pixels: the bar's left and right, its foot on the dot, where the builds running end, the next
+// build's top; the ring where builds go on for it, null when it fits or that is past the day
+export function barOf(day: Day, at: (a: At) => Point) {
+  const [x, y] = day.used[day.used.length - 1]!
+  const [mid, base] = at([x, y])
+  const { running, cost } = day.room || { running: 0, cost: 0 }
+  return { left: mid - BAR, right: mid + BAR, base, running: at([x, y + running])[1], top: at([x, y + running + cost])[1],
+    ring: day.ring ? at(day.ring) : null }
+}
+
+// The bar, the next build's top in green or red; when it waits the dotted line from that top to the ring
+function drawRoom(cv: Canvas, bar: ReturnType<typeof barOf>, fits: boolean, foot: number, tone: Rgb, p: Palette) {
+  block(cv, [bar.left, bar.running], [bar.right, bar.base], tone, 0.7)
+  block(cv, [bar.left, bar.top], [bar.right, bar.running], fits ? p.success : p.error)
+  if (!bar.ring) return
+  if (bar.ring[0] - RING > bar.right) line(cv, [bar.right, bar.top], [bar.ring[0] - RING, bar.ring[1]], p.error, 2, 3)
+  marked(cv, bar.ring, foot, p.warning)
+}
+
+const kept = keeper()
+
+// The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
+export const dayPicture = (day: Day, tone: Rgb, p: Palette, columns: number, rows: number): ImageSource =>
+  kept([day, tone, p, columns, rows], () => dayPixels(day, tone, p, columns, rows))

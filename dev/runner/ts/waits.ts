@@ -1,0 +1,60 @@
+// The waits before a Claude session starts, and between two looks (they were runner/common.sh's ready and nap): not
+// while the maintainer paused the runners (state/PAUSED, the dev board's Pause), not while Stop now ends everything
+// (state/STOPPED, stop.ts; a step that holds a lock goes on: it finishes first), not while the health check is
+// red (runner/health.py; tmux pr-watch-health). Pure: the runner's world comes in as a WaitsWorld, the real one in
+// waitsworld.mjs.
+
+export const LOOK = 30                              // seconds between two looks while a session may not start
+export const NAP = 120                              // seconds between two looks of a loop that runs until Stop
+
+// What a loop that runs until Stop needs (the tests job, the errors loop)
+export type LoopWorld = {
+  stopped(): boolean                                // state/STOPPED: the dev board's Stop, now or after the items
+  paused(): boolean                                 // state/PAUSED: the dev board's Pause
+  nap(seconds: number): void                        // sleeps; Stop ends it early
+}
+
+export type WaitsWorld = {
+  stopped(): string                                 // state/STOPPED, '' when none
+  paused(): boolean                                 // state/PAUSED
+  came(file: string): boolean                       // that file is there ('': never)
+  red(): string | null                              // the health check: null when green, else its "red: <why>"
+  say(line: string): void                           // a queue.log line
+  sleep(seconds: number): void
+}
+
+// The dev board's Stop now was pressed: state/STOPPED's first line is "<time> now" (After the current items: "<time>
+// after"); stop.ts reads it so too
+export const stopsNow = (stopped: string) => /^[^ ]* now$/.test(stopped.split('\n')[0] ?? '')
+
+// Why no Claude session may start now, '' when one may; <held>: the lock this runner holds (hold.ts), so its sessions
+// start while stopping now
+export function whyNot(w: WaitsWorld, held: string) {
+  if (stopsNow(w.stopped()) && !held) return 'Stop now pressed: no Claude session starts'
+  if (w.paused()) return 'paused by you: no Claude session starts until Resume'
+  const red = w.red()
+  if (red !== null) return `paused: ${red.replace(/^red: /, '')}; goes on by itself when green`
+  return ''
+}
+
+// Returns once a Claude session may start: true; false when <file> came first (a loop's STOP). Each new reason to wait
+// is said once, and "resumed" once it ends
+export function ready(w: WaitsWorld, file: string, held: string): boolean {
+  let said = ''
+  for (;;) {
+    if (w.came(file)) return false
+    const why = whyNot(w, held)
+    if (!why) {
+      if (said) w.say('resumed: nothing paused, the health check is green')
+      return true
+    }
+    if (why !== said) w.say(why)
+    said = why
+    w.sleep(LOOK)
+  }
+}
+
+// Sleeps <seconds>, 30 s at a time; <file> ends it early (a loop's STOP, or state/STOPPED)
+export function nap(w: Pick<WaitsWorld, 'came' | 'sleep'>, seconds: number, file: string) {
+  for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(file); n--) w.sleep(LOOK)
+}

@@ -1,0 +1,132 @@
+"""devboard/check.sh: the type check runs with the board's checks; tsc is updated once a day when online, before the
+checks and never during one; a failed type check names the TypeScript version; the runner's parts in TypeScript are
+tested by node's test runner. Runs a copy of check.sh in a temp folder with made-up npm, tsc, claude and node first on
+PATH, which log each call: nothing real is installed or run.
+
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
+"""
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CHECK = os.path.join(os.path.dirname(HERE), "check.sh")
+
+# npm: "view" says LATEST (or fails offline), "install" makes tsc that version; tsc: its version, or a type error
+FAKE = {
+    "npm": """#!/bin/bash
+echo "npm $*" >> "$CALLS"
+case "$1" in
+  view) [ -n "${OFFLINE:-}" ] && exit 1; echo "$LATEST" ;;
+  install) echo "${3#typescript@}" > "$BIN/version" ;;
+esac
+""",
+    "tsc": """#!/bin/bash
+echo "tsc $*" >> "$CALLS"
+[ "$1" = --version ] && { echo "Version $(cat "$BIN/version")"; exit 0; }
+[ -n "${TYPE_ERROR:-}" ] && { echo "hooks/x.ts(1,1): error TS2322: no"; exit 1; }
+exit 0
+""",
+    "claude": """#!/bin/bash
+echo "claude $*" >> "$CALLS"
+""",
+    "node": """#!/bin/bash
+[ "$1" = -p ] && { echo strip; exit 0; }      # it runs .ts files (runner/ts.sh find_node asks)
+echo "node $*" >> "$CALLS"
+[ -z "${RUNNER_FAILS:-}" ]
+""",
+}
+
+
+class Check(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.root, "devboard", "tests"))
+        os.makedirs(os.path.join(self.root, "state"))
+        shutil.copy(CHECK, os.path.join(self.root, "devboard", "check.sh"))
+        os.makedirs(os.path.join(self.root, "runner", "ts", "tests"))
+        shutil.copy(os.path.join(os.path.dirname(os.path.dirname(HERE)), "runner", "ts.sh"), os.path.join(self.root, "runner"))
+        self.runner_test = os.path.join(self.root, "runner", "ts", "tests", "a.test.mjs")
+        open(self.runner_test, "w").close()
+        self.bin = os.path.join(self.root, "bin")
+        os.makedirs(self.bin)
+        for name, text in FAKE.items():
+            path = os.path.join(self.bin, name)
+            with open(path, "w") as f:
+                f.write(text)
+            os.chmod(path, 0o755)
+        with open(os.path.join(self.bin, "version"), "w") as f:
+            f.write("7.0.2\n")
+        self.calls = os.path.join(self.root, "calls.log")
+        self.mark = os.path.join(self.root, "state", ".tsc-updated")
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    def run_check(self, *args, **env):
+        e = {**os.environ, "PATH": self.bin + ":" + os.environ["PATH"], "BIN": self.bin, "CALLS": self.calls, "LATEST": "7.0.2", **env}
+        r = subprocess.run(["/bin/bash", os.path.join(self.root, "devboard", "check.sh"), *args], capture_output=True, text=True, env=e)
+        if not os.path.exists(self.calls):
+            return r, []
+        with open(self.calls) as f:
+            return r, f.read().splitlines()
+
+    def test_a_newer_release_is_installed_before_the_checks_once_a_day(self):
+        r, calls = self.run_check("types", LATEST="7.1.0")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("tsc updated: 7.0.2 -> 7.1.0", r.stdout)
+        installed = calls.index("npm install -g typescript@7.1.0 --silent")
+        self.assertLess(installed, calls.index("tsc -p " + os.path.join(self.root, "devboard") + " --noEmit"))
+        self.assertTrue(os.path.exists(self.mark))
+        self.assertIn("ALL BOARD CHECKS PASSED (TypeScript 7.1.0)", r.stdout)
+        os.remove(self.calls)
+        _, calls = self.run_check("types", LATEST="7.2.0")             # the same day: no look at npm
+        self.assertFalse([c for c in calls if c.startswith("npm")])
+
+    def test_a_day_later_it_looks_again_and_the_same_version_installs_nothing(self):
+        open(self.mark, "w").close()
+        old = time.time() - 2 * 86400
+        os.utime(self.mark, (old, old))
+        _, calls = self.run_check("types")
+        self.assertIn("npm view typescript version --fetch-timeout=10000 --fetch-retries=0", calls)
+        self.assertFalse([c for c in calls if c.startswith("npm install")])
+        self.assertGreater(os.path.getmtime(self.mark), old + 86400)
+
+    def test_offline_nothing_is_fetched_the_checks_run_and_the_next_run_tries_again(self):
+        r, calls = self.run_check("types", OFFLINE="1")
+        self.assertEqual(r.returncode, 0)
+        self.assertFalse([c for c in calls if c.startswith("npm install")])
+        self.assertFalse(os.path.exists(self.mark))
+        self.assertTrue([c for c in calls if c.startswith("tsc -p")])
+
+    def test_a_failed_type_check_names_the_typescript_version_and_fails_the_run(self):
+        r, _ = self.run_check("--no-update", "types", TYPE_ERROR="1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL  types (TypeScript 7.0.2)", r.stdout)
+        self.assertIn("error TS2322", r.stdout)
+        self.assertIn("FAILED: types", r.stdout)
+
+    def test_all_five_run_unless_some_are_named_and_no_update_never_looks(self):
+        r, calls = self.run_check("--no-update")
+        self.assertFalse([c for c in calls if c.startswith("npm")])
+        board = os.path.join(self.root, "devboard")
+        self.assertEqual([c for c in calls if not c.startswith("tsc --version")],
+                         ["claude plugin test " + board, "tsc -p " + board + " --noEmit", "claude plugin validate " + board,
+                          "node --no-warnings --test " + self.runner_test])
+        self.assertIn("ok    readers", r.stdout)                         # an empty tests folder: nothing to fail
+        os.remove(self.calls)
+        _, calls = self.run_check("--no-update", "runner")
+        self.assertEqual([c for c in calls if not c.startswith("tsc --version")], ["node --no-warnings --test " + self.runner_test])
+
+    def test_a_failed_runner_test_fails_the_run(self):
+        r, _ = self.run_check("--no-update", "runner", RUNNER_FAILS="1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL  runner", r.stdout)
+        self.assertIn("FAILED: runner", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

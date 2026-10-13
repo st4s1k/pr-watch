@@ -1,0 +1,160 @@
+// A made-up tools runner for the tests of runner/ts/toolsloop.ts and toolsland.ts: each step it took, in order, in
+// w.steps; each queue.log line in w.said; each Tools In flight call in w.flights; the seconds it slept in w.slept. What
+// it answers comes from its fields, which a test changes before the call. Everything goes well unless a test says
+// otherwise.
+import { NO_RESET } from '../limitwait.ts'
+
+export const T = '/c/pr-watch/dev'
+export const WT = '/c/pr-watch-work/tools'
+export const STOP = '/s/STOP-tools'
+
+export function toolsKit() {
+  const step = (s) => {
+    if (w.steps.push(s) > 5000) throw new Error('a step taken over and over: ' + w.steps.slice(-6).join(' / '))
+  }
+  const w = {
+    t: T, wt: WT, stop: STOP,
+    steps: [], said: [], flights: [], tasks: [], slept: 0,
+    items: [],                                       // the first item at each look, its title or { title, text } (a
+                                                     // title alone: its text too); none left: STOP comes
+    unread: [],                                      // the line it cannot read at each look; none left: none
+    sessions: [],                                    // each session's end ({ result, limited, offline, stop })
+    checks: [],                                      // each check: true passed; none left: passed
+    passed: true,                                    // the last check's
+    gates: [],                                       // the usage gate at each look; none left: open
+    gateFiles: [],                                   // state/gate.json at each look; none left: '' (unchanged)
+    branch: '',                                      // the worktree's branch
+    branches: [],                                    // the branches there are
+    fresh: true,                                     // a new worktree was made
+    trees: true,                                     // a worktree at main was made (a park's, the queue's)
+    dirtyFiles: [], aheadCount: 1, onMainNow: true, clash: null,
+    mains: [],                                       // main under the worktree's HEAD at each look; none left:
+                                                     // onMainNow
+    pushes: [],                                      // each push: true it went; none left: it went
+    takes: [],                                       // the clone taking main at each look ({ waits, moved }); none
+                                                     // left: after a push it moved, the files in w.changed; else
+                                                     // nothing came
+    changed: ['devboard/x.ts'],                      // the tools' files the clone took
+    since: ['runner/x.ts'],                          // the files changed in the worktree since its check passed; null:
+                                                     // git failed
+    editLooks: 0,                                    // looks while someone edits work.md in the worktree
+    written: false, writes: true, found: true, committed: true,
+    inbox: { ok: true, out: '' },                    // inbox-apply.py's answer
+    sorted: [],                                      // the groom's moves
+    queueCommit: 'queue00000',                       // the queue's commit; '' it failed
+    restartMarks: false, stopping: false, idling: false,
+    restartSaid: '',                                 // run-queue.sh restart's line
+    came: (file) => file === STOP && w.stopping,
+    stopped: () => '',
+    paused: () => false,
+    red: () => null,
+    say: (line) => w.said.push(line),
+    sleep: (s) => {
+      w.slept += s
+    },
+    unstop: () => step('unstop'),
+    gate: () => w.gates.shift() ?? true,
+    gateFile: () => w.gateFiles.shift() ?? '',
+    flight: (args) => w.flights.push(args.join(' ')),
+    session: async (task, label) => {
+      step(`session ${label}`)
+      w.tasks.push(task)
+      const end = { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, limitWait: NO_RESET,
+        ...w.sessions.shift() }
+      if (end.stop) w.stopping = true
+      return end
+    },
+    prompt: () => 'PROMPT\n',
+    read: () => (w.passed ? 'ok    tests\nALL BOARD CHECKS PASSED (fake)\n' : 'FAIL  tests\nFAILED: tests types\n'),
+    head: (dir) => (dir === WT ? (w.done ? 'done000000' : 'wthead0000') : 'main000000'),
+    fetch: () => {},
+    mainSha: () => 'main000000',
+    idle: () => w.idling,
+    setIdle: (on) => {
+      w.idling = on
+    },
+    // the queue
+    firstItem: () => {
+      const item = w.items.shift()
+      if (item === undefined) w.stopping = true
+      return typeof item === 'object' ? item : { title: item ?? '', text: item ?? '' }
+    },
+    unreadLine: () => w.unread.shift() ?? '',
+    queueTree: (commit) => (step(`queue tree ${commit}`), w.trees),
+    applyInbox: () => w.inbox,
+    sortList: () => w.sorted,
+    commitQueue: (message) => (step(`commit ${message}`), w.queueCommit),
+    takeInbox: (files) => step(`take ${files.join(' ')}`),
+    // work.md in the worktree
+    workEdited: () => (w.editLooks > 0 ? (w.editLooks--, true) : w.written),
+    workTree: () => (step('work tree'), w.trees),
+    toolsWork: (args) => {
+      step(`tools-work ${args.join(' · ')}`)
+      w.written = w.writes
+      return w.found
+    },
+    commitWork: (message) => {
+      step(`commit ${message}`)
+      if (w.committed) {
+        w.written = false
+        w.done = true
+      }
+      return w.committed
+    },
+    dropTop: () => {
+      step('drop top')
+      w.done = false
+    },
+    // the item's worktree and branch
+    branchExists: (branch) => w.branches.includes(branch),
+    freshTree: (branch) => (step(`fresh tree ${branch}`), w.fresh),
+    dropTree: (branch) => step(`drop tree${branch ? ` ${branch}` : ''}`),
+    deleteBranch: (branch) => step(`delete ${branch}`),
+    keepLeft: () => step('keep left'),
+    branchNow: () => w.branch,
+    checkoutBranch: (branch) => {
+      step(`checkout ${branch}`)
+      w.branch = branch
+    },
+    dirty: () => w.dirtyFiles,
+    ahead: () => w.aheadCount,
+    onMain: () => w.mains.shift() ?? w.onMainNow,
+    rebaseOnMain: () => {                            // rebased: main is under it now
+      step('rebase')
+      if (!w.clash) w.onMainNow = true
+      return w.clash
+    },
+    check: () => {
+      step('check')
+      w.passed = w.checks.shift() ?? true
+      return w.passed
+    },
+    // the landing
+    hold: () => step('hold'),
+    letGo: () => step('let go'),
+    holdShip: () => step('hold ship'),
+    letGoShip: () => step('let go ship'),
+    push: () => {
+      const went = w.pushes.shift() ?? true
+      step(went ? 'push' : 'push failed')
+      w.landed = w.landed || went
+      return went
+    },
+    changedSince: () => w.since,
+    firstAfter: () => 'first00000',
+    subject: () => 'The item',
+    body: () => 'What it did,\nin *plain* words.\n\nCo-Authored-By: Someone <s@example.com>\n',
+    takeMain: () => {
+      const take = w.takes.shift() ?? { waits: '', moved: w.landed ? w.changed : [] }
+      if (!take.waits) w.landed = false
+      step(take.waits ? `take main waits: ${take.waits}` : 'take main')
+      return take
+    },
+    restart: () => {
+      step('restart')
+      return w.restartSaid
+    },
+    restarting: () => w.restartMarks,
+  }
+  return w
+}

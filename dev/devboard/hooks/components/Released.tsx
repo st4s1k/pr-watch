@@ -1,0 +1,28 @@
+// Released: what shipped, newest first, on the one list card (ui/List.tsx): it scrolls once selected; its first pick
+// its own, as many as fill the side column, wide (fit.ts), else three, until one is picked from its dropdown. The new
+// ones since you last looked in green, each with what it cost. Each version opens its GitHub release page on ⌘Click
+import type { BoardData, Release } from '../model.ts'
+import { releaseLink } from '../links.ts'
+import { LISTS } from '../lists.ts'
+import { inside } from '../ui/Card.tsx'
+import { Line } from '../ui/Line.tsx'
+import { List, type ListProps, type PickProps } from '../ui/List.tsx'
+import { units } from '../ui/segs.ts'
+
+// Its title's words, the first that fits: in full; "1 new" where the side column has no room; then where it is in the
+// list alone (the new ones still show green)
+const NEW = [' new since you last looked', ' new']
+
+export function Released({ data: d, fill = LISTS.released.rows, ...card }: ListProps & PickProps & { data: BoardData; fill?: number }) {
+  const iw = inside(card.width)
+  const fresh = new Set((d.released || []).map((x) => x.tag))
+  const all = LISTS.released.items(d)
+  const words = (range: string) => [...NEW.map((w) => [fresh.size ? fresh.size + w : '', range].filter(Boolean).join(' · ')), range].filter(Boolean)
+  const row = (x: Release, i: number, k: number) => [
+    <Line key={'r' + k} width={iw} right={x.cost != null ? [{ t: units(x.cost), c: 'inactive' }] : undefined}
+      segs={[{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, href: releaseLink(d.web, x.tag), ...(fresh.has(x.tag) ? { c: 'success' as const } : {}) },
+        { t: '  ' + x.when, d: true }]} />,
+    <Line key={'r' + k + 't'} width={iw} segs={[{ t: i === all.length - 1 ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]} />,
+  ]
+  return <List list="released" title="Released" items={all} empty="Nothing released yet." words={words} row={row} fill={fill} {...card} />
+}

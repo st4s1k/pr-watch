@@ -1,0 +1,109 @@
+// The runners' own lines in queue.log: whose each line is (the feature runner's, the bug runner's "[bugs] ", the tools
+// runner's "[tools] ", the errors loop's "errors: ", the tests job's), why a runner stopped, the tests that failed since
+// the last good suite, the inbox files not applied and the usage gate's pause.
+import type { FailedTest, GatePause, NotApplied, Stopped } from '../model.ts'
+import { hm, plusMinutes, stamp } from './clock.ts'
+import { splitLines, type Io } from './io.ts'
+import { after } from './text.ts'
+
+export const BUGS = '[bugs] '
+export const TOOLS = '[tools] '
+const ERRORS = 'errors: '
+const STOP = /stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on/
+const SETTLED = /ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked /   // failures before it are past
+const NOT_APPLIED = /^(\[bugs\] )?  ((not (queued|dropped)|inbox not applied): .+)$/
+
+// What a "start: " line builds
+export const startItem = (line: string) => after(line, 'start: ').split(' (while')[0]!
+
+// The feature runner's lines and the bug runner's: the tests job's, the errors loop's and the tools runner's left out,
+// the bug runner's "[bugs] " taken off, so one reader serves both
+export function lanes(log: string[], job: Set<number>) {
+  const items: string[] = []
+  const bugs: string[] = []
+  log.forEach((l, i) => {
+    const text = l.slice(17)
+    if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS)) return
+    if (text.startsWith(BUGS) && stamp(l)) bugs.push(l.slice(0, 17) + text.slice(BUGS.length))
+    else items.push(l)
+  })
+  return { items, bugs }
+}
+
+// The lines of the runner whose queue.log lines start <tag>, the tag taken off
+export const tagged = (log: string[], tag: string) =>
+  log.filter((l) => l.slice(17).startsWith(tag) && stamp(l)).map((l) => l.slice(0, 17) + l.slice(17 + tag.length))
+
+// The last words of a session that ended with no result line (its answer file, else its errors)
+async function said(io: Io, path: string) {
+  for (const name of [path, path + '.err']) {
+    const words = splitLines((await io.read(name)) ?? '').map((l) => l.trim()).filter(Boolean)
+    if (words.length) return words[words.length - 1]!.slice(0, 200)
+  }
+  return ''
+}
+
+const lastIndex = <T>(xs: T[], test: (x: T, i: number) => boolean, end = xs.length) => {
+  for (let i = Math.min(end, xs.length) - 1; i >= 0; i--) if (test(xs[i]!, i)) return i
+  return -1
+}
+
+// What the runner stopped on, why, and what its last session said
+export async function stopped(io: Io, log: string[]): Promise<Stopped | null> {
+  const at = lastIndex(log, (l) => !!stamp(l) && STOP.test(l.slice(16)))
+  if (at < 0) return null
+  const start = lastIndex(log, (l) => l.includes(' start: '), at)
+  const item = start >= 0 ? startItem(log[start]!) : ''
+  const between = log.slice(start + 1, at + 1).reverse()
+  const stop = between.find((l) => / stopping|no progress on|the queue is empty|stopped \(STOP/.test(l.slice(16)))
+  const words = stop?.slice(16).trim()
+  const why = words === undefined ? log[at]!.slice(16).trim() : words.includes('stopping: ') ? after(words, 'stopping: ') : words
+  let last: string | null = null
+  for (const l of log.slice(start + 1).reverse()) {
+    const m = /session: no result line \(see (\S+)\)/.exec(l)
+    if (m) {
+      last = m[1]!
+      break
+    }
+  }
+  return { item, why, said: last ? await said(io, last) : '', time: log[at]!.slice(11, 16) }
+}
+
+// Each test that failed after the last suite that passed, a push or a park, the latest words kept
+export function failing(log: string[]): FailedTest[] {
+  const found = new Map<string, string>()
+  for (const l of log.slice(lastIndex(log, (x) => SETTLED.test(x)) + 1)) {
+    const m = /^\s+(FAIL|ERROR) ([\w.]+): (.*)/.exec(l.slice(16))
+    if (stamp(l) && m) found.set(m[2]!, m[3]!.slice(0, 200))
+  }
+  return [...found].map(([test, error]) => ({ test, error }))
+}
+
+// What either runner could not put from its inbox in WORK.md in the last day, oldest first. An apply that fails again
+// says so at each look: only its first line counts, so it is told once
+export function notApplied(log: string[], now: Date): NotApplied[] {
+  const since = now.getTime() - 24 * 3600000
+  const out: NotApplied[] = []
+  for (const l of log) {
+    const at = stamp(l)
+    if (!at || at.getTime() <= since) continue
+    const m = NOT_APPLIED.exec(l.slice(17))
+    if (!m) continue
+    const n = { time: l.slice(0, 16), lane: m[1] ? 'bugs' : '', text: m[2]! }
+    const again = n.text.startsWith('inbox not applied') && out.some((o) => o.text === n.text && o.lane === n.lane)
+    if (!again) out.push(n)
+  }
+  return out
+}
+
+// The usage gate's pause: when there is room for the build (or the week's last 12 h start, when that comes first) and
+// when the runner looks next. Its note as usage.py says it, "Build waits for room: ... Room about 02:10", or as it
+// said it before ("Build paused: ... On pace again about Thu 14:20")
+export function paused(log: string[]): GatePause | null {
+  const last = log[log.length - 1]
+  if (!last || !last.includes('paused by the usage gate')) return null
+  const note = log.slice(0, -1).reverse().find((l) => /^Build (paused|waits for room):/.test(l)) || ''
+  const m = /(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)/.exec(note)
+  const at = stamp(last)
+  return { until: m ? m[1]! : '', next_look: at ? hm(plusMinutes(at, 30)) : '' }
+}

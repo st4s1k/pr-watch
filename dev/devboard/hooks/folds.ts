@@ -1,0 +1,30 @@
+// A click on a card's title line folds the card to that line, another opens it (the maintainer, 2026-10-09: "I don't
+// want show/hide I want to be able to click the header of any card and collapse it"). A dim ▾ (open) or ▸ (folded)
+// before the title says it folds (ui/Card.tsx); a folded card keeps its title line's words. Which cards are folded is
+// kept in the board's own store, for every session and past a reload (foldsio.ts); a card never clicked is as at
+// first: Errors, Notifications, Sessions and Dev tools folded, the rest open. Pure, no $.
+import { MAIN_LANES, TOOLS_LANE } from './lanes.ts'
+
+// The cards that fold, by their key on the board: each lane's In flight and its queue, each Watch card, the tools'
+// Done, then the rest. Every card with a title line is here (tests/folds.test.ts finds any left out)
+export const FOLDS = [...[...MAIN_LANES, TOOLS_LANE].flatMap((l) => [l.keys.card, l.queue.list]), 'watch-card', 'watch-card-bugs', 'done',
+  'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools']
+export const FIRST_FOLDED = ['errors', 'notify', 'sessions', 'devtools']
+
+// The cards the person folded (true) or opened (false); a card not in it is as at first
+export type Folded = Record<string, boolean>
+
+// The card keyed `card` is folded now; a card that does not fold never is
+export const folded = (folds: Folded, card: string) => FOLDS.includes(card) && (folds[card] ?? FIRST_FOLDED.includes(card))
+
+// The folds with the card's flipped
+export const flip = (folds: Folded, card: string): Folded => ({ ...folds, [card]: !folded(folds, card) })
+
+// The folds kept: each a card that folds and true or false; anything else left out
+export function foldsOf(kept: unknown): Folded {
+  if (!kept || typeof kept !== 'object' || Array.isArray(kept)) return {}
+  return Object.fromEntries(Object.entries(kept).filter(([card, v]) => FOLDS.includes(card) && typeof v === 'boolean'))
+}
+
+// What to keep after a click on `card`: the folds kept so far (another session's too), that card as `folds` has it
+export const keptWith = (kept: unknown, card: string, folds: Folded): Folded => ({ ...foldsOf(kept), [card]: folded(folds, card) })

@@ -1,0 +1,74 @@
+# The dev board in Ghostty: block bars and the week as a chart
+
+The maintainer, 2026-10-09, after moving to Ghostty: "are there any improvements to the devboard we can make now that
+we use ghostty? performance and UI", then "3" (block bars and the week as a chart) "but the question is what will
+happen in other terminal apps". Picture: specs/board-ghostty.png (source mockups/board-ghostty/board-ghostty.html):
+left today, middle block bars, right block bars and the chart. Build the right one.
+
+## Which terminal
+- The board asks once per session which terminal it draws in: `$.env.get('TERM_PROGRAM') === 'ghostty'` (one place,
+  a list, so kitty can join later once tried). Tested by the maintainer on 2026-10-09: Ghostty draws block glyphs
+  itself, with no seam; IntelliJ's terminal and Terminal.app show seams between cells and rows (the reason for
+  paint.ts's box-drawing bars since 0.6.4 and 0.6.5).
+- Everywhere else nothing changes: today's lines and today's week bar. Never the Image's `alt` in a 6-row box: a
+  terminal that is not on the list gets the one-row bar, not a blank box with dim words.
+- Each Claude session reads its own terminal, so the same board can show both looks at once.
+
+## Block bars (Ghostty)
+- Every Raster bar: the In flight journey, the week, the 5-hour window, the tests job's bar. A bar is a row of lower
+  half blocks (▄) on the track colour; the fill ends at half a cell (▖), not the mockup's 1/8 (no glyph does 1/8 at
+  half height). The marks (the calendar) are a thin full-height line (▏) in the text colour, the gate's in amber.
+  The journey (the tests job's bar too) has no mark: its fill ends at now (2026-10-12, the maintainer, on a now
+  cell's thin line with empty space each side: "what is the now gap?").
+- Motion stays as it is (paint.ts / motion.ts: the light along a running stage, 8 frames a second): only the glyphs
+  change.
+
+## The week as a chart (Ghostty)
+- The Usage card's week bar becomes a picture, 6 rows by the card's width (the API's `Image`, keyed so `$.ui.blit`
+  swaps it): Monday to Monday from the week's reset; what is used so far as an amber line and area (green when on
+  pace, red when builds wait: weekTone), the calendar as a grey diagonal, where builds pause (calendar + the gate's
+  points) as an amber dashed line, the gate off: no pause line; a dot at now.
+- The data: usage/usage.py gets `--series`: the week's use per hour since the reset, from the replies it already keeps
+  (usage-cache.json: each reply's time and size), in % of the week as the board shows it. The board reads it with
+  its 5-s read but draws the picture again only when a number changed.
+- The pixels are the board's own: RGBA (`{ rgba, width, height }`, at 2x the cells for a sharp line), drawn by a small
+  pure function (lines, a dashed line, an area, a dot), tested on its pixels. Built (2026-10-12): a cell is 16 by 32
+  pixels (`hooks/weekchart.ts`, on `hooks/pixels.ts`); `usage.py --series` is kept a minute in
+  `state/.progress-series`, as the usage line is, and run only while the pane is open; the dashed pause line ends where
+  the week's last 12 h start. Nothing blits the picture: the pane, drawn again, gives the same source while no number
+  changed, and the terminal gets nothing new. No text inside the picture: the day names
+  are a terminal text row under it, in the board's font; the % stays on the Week line above it.
+- The calendar and gate lines under the card stay as they are, with their marks.
+
+## The day as a chart (Ghostty)
+The maintainer, 2026-10-12, on the week chart: "can this chart have another view for the week - day, this way I could
+estimate visually when my usage runs out and the segments would be more granular with hours"; then "yes queue it" to
+`usage-day-accepted.png`.
+- The card's "Week" becomes a dropdown, "Week ▾": Week, Day (`ui/Dropdown.tsx`), the pick kept across reloads in
+  $.state (`hooks/listsio.ts`). Only where the week is a chart; elsewhere the card stays as it is.
+- Day draws the week's day that holds now, from the reset's hour to the same hour next day (08:00 to 08:00 for a reset
+  at 07:59): a faint line at every hour, a stronger one every 3 h, the hours under it every 3 h ("08 11 14 …"). Its
+  height runs from the day's first value (down to 10 %) to the pause line at the day's end (up to 10 %; 100 % where
+  there is none). Lines that leave that height are cut where they leave it, their slope kept. The week's lines in
+  it: used so far with its area and the dot at now, the calendar, the pause line.
+- The last 3 h's pace (from the series' hourly points) is a dotted line from now up to where it meets the pause line,
+  or 100 % where there is none (the gate off, the week's last 12 h, a pause point past 100 % on the week's last
+  days), a ring there with a dotted drop under it, and that time, to the nearest 10 minutes (as the gate's go-on
+  time), centred under the ring in the hours row in the week's tone, in place of the hours it covers. The pace and
+  that point start from the week with its tenths (the series' last point: usage.py adds what this Mac used since the
+  live whole % last went up; the maintainer, 2026-10-13: "can the extrapolated pause line time be more accurate?").
+  Under the chart one line, the longest way that fits: "At the last 3 h's pace, builds pause at about 20:40.";
+  against 100 %, "… the week runs out at about …"; not within the day, "… builds do not pause before 08:00." (the
+  gate off: "… the week does not run out before 08:00."); past the line already, "Builds wait now: the week is past
+  the pause line." (at 100 %: "The week has run out.")
+- The numbers are `hooks/dayview.ts`, the picture `hooks/daychart.ts`, the rows `components/DayChart.tsx`; the hours
+  count from the week's start, which `usage.py --series` now gives ("start"). A series kept from before it shows the
+  week until the next read.
+
+## Tests
+The terminal check (ghostty, others), the bar glyphs per terminal, the half-cell end, the series from a fixed cache,
+the chart's pixels at a few points (the calendar line's ends, the dot), one row and no Image outside Ghostty, the
+picture drawn again only when the numbers change. The day (`tests/dayview.test.ts`): its window across the reset hour,
+the height's range, the crossing time from fixed points (past the pause line's end too, after a refill, and 37.4 %
+against 37.0 %), the line's wordings, the hours row, a line cut to the height, the pick kept. Not checked here: that
+the dropdown's open list shows over the chart in Ghostty (a real window); the maintainer sees it at the first pick.

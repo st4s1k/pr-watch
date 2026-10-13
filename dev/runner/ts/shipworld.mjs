@@ -1,0 +1,135 @@
+// The shipping's world (runner/ts/ship.ts, syntax.ts, docs.ts, push.ts, release.ts, rebase.ts, park.ts), read and
+// written for real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-work/ship, ../pr-watch-work/release, the
+// park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, park.py,
+// bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { newestRelease } from '../../devboard/hooks/reader/text.ts'
+import { hold, noteOf } from './hold.ts'
+import { lockWorld } from './lockworld.mjs'
+import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
+import { keepFailed, releaseLog } from './releaselog.mjs'
+import { session } from './session.ts'
+import { sessionWorld } from './sessionworld.mjs'
+import { sleep } from './waitsworld.mjs'
+import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, python, quietGit, runInto, runTests,
+  sayer } from './world.mjs'
+
+// The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
+// merge by themselves, docs pictures keep main's (runner/changelog.attributes)
+const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attributes`,
+  '-c', `merge.changelog.driver=${t}/runner/changelog-merge.py %O %A %B`, '-c', 'merge.keepmain.driver=true',
+  '-c', `merge.workmd.driver=${t}/runner/workmd-merge.py %O %A %B`,
+  '-c', `merge.ratchet.driver=${t}/runner/ratchet-merge.py %O %A %B`]
+
+// The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
+// started (after its waits) writes its answer file's path there, so node failing after does not run it again
+export function shipWorld(f, end = '') {
+  const ship = f.work('ship')
+  const rel = f.work('release')
+  const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))
+  const lock = join(f.s, '.ship.lock')
+  const cl = drivers(f.t)
+  // <dir> a clean worktree of ../pr-watch at <sha>; what was left changed there dropped (the runner's own folder)
+  const at = (dir, sha) => (isDir(dir)
+    ? ok(dir, 'checkout', '-q', '-f', '--detach', sha) && ok(dir, 'reset', '-q', '--hard', sha)
+    : ok(f.repo, 'worktree', 'add', '-q', '--detach', dir, sha))
+  let held = f.held                                  // the lock this node holds, else its caller's (HELD)
+  return {
+    fix: f.fix,
+    dev: f.dev,
+    ship,
+    park,
+    say: sayer(f),
+    sleep,
+    session: (task, label) => session(sessionWorld({ ...f, held }, f.repo, end), fillPrompt(task, f), label),
+    hold: (step) => {                                // its holder: this node, so a node that died lets go
+      hold(lockWorld(f), lock, String(process.pid), { who: f.who, ...step })
+      held = lock
+    },
+    letGo: () => {
+      rmSync(lock, { recursive: true, force: true })
+      held = f.held
+    },
+    // git in ../pr-watch and its worktrees
+    fetch: () => quietGit(f.repo, 'fetch', '-q', 'origin'),
+    isAncestor: (a, b) => ok(f.repo, 'merge-base', '--is-ancestor', a, b),
+    mergeBase: (a, b) => out(f.repo, 'merge-base', a, b),
+    head: (dir) => out(dir, 'rev-parse', 'HEAD'),
+    checkout: (dir, sha) => ok(dir, 'checkout', '-q', '--detach', sha),
+    fixTree: (sha) => {
+      if (isDir(f.fix)) git(f.fix, 'rebase', '--abort')
+      return at(f.fix, sha) && ok(f.fix, 'clean', '-fdq')   // no file a session left: test_docs reads the folder
+    },
+    rebase: (dir, sha, onto, from) => (ok(dir, 'checkout', '-q', '--detach', sha)
+      && ok(dir, ...cl, 'rebase', '-q', ...(from ? ['--onto', onto, from] : [onto])))
+      || spawnSync(join(f.t, 'runner', 'rebase-resolve.sh'), [dir], { stdio: ['ignore', 'inherit', 1] }).status === 0,
+    conflicts: (dir) => splitLines(out(dir, 'diff', '--name-only', '--diff-filter=U')),
+    abort: (dir) => {
+      git(dir, 'rebase', '--abort')
+    },
+    // the parse check: its git reads 60 s at most each too (a timeout throws: the ship said failed and started again)
+    changed: (sha) => splitLines(gitWithin(PARSE_SECONDS, f.repo, 'diff', '--name-only', `origin/main...${sha}`)
+      .stdout ?? ''),
+    fileAt: (sha, path) => {
+      const shown = gitWithin(PARSE_SECONDS, f.repo, 'show', `${sha}:${path}`)
+      return shown.status === 0 ? shown.stdout : null
+    },
+    parse: (parser, path, text) => parseFile(parser, path, text),
+    syntaxLog: (sha) => join(f.t, 'sessions', `syntax-${sha.slice(0, 7)}.log`),
+    write: (path, text) => {
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, text)
+    },
+    // the docs check: test_docs in the fix folder (fixTree put the commit there)
+    testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
+    docsLog: (sha) => join(f.t, 'sessions', `docs-${sha.slice(0, 7)}.log`),
+    // the push and the release
+    shipTree: () => {
+      if (!isDir(ship)) git(f.repo, 'worktree', 'add', '-q', '--detach', ship, 'origin/main')
+      git(ship, 'rebase', '--abort')
+      git(ship, 'reset', '-q', '--hard')
+    },
+    push: (sha) => quietGit(f.repo, 'push', '-q', 'origin', `${sha}:main`),
+    shipped: (sha) => writeFileSync(f.shipped, sha + '\n'),
+    mainHead: () => out(f.repo, 'rev-parse', 'origin/main'),
+    newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
+    changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
+    cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha>
+      if (held === lock) lockWorld(f).note(lock, noteOf({ who: f.who, what: `release ${version}` }))   // its step now
+      if (!isDir(rel)) ok(f.repo, 'worktree', 'add', '-q', '--detach', rel, sha)   // made at its first use (a new Mac's)
+      if (ok(rel, 'checkout', '-q', '-B', 'release-cut', sha)) ok(rel, 'branch', '-q', '--set-upstream-to=origin/main')
+      return runInto(releaseLog(f.t, version), 'bin/release.sh', [version],   // (the tests job tests each release)
+        { cwd: rel, env: ownEnv({ RELEASE_TESTS: `test "$(git rev-parse HEAD)" = ${sha}` }) }).status === 0
+    },
+    keepFailed: (version) => keepFailed(releaseLog(f.t, version)),
+    // the park
+    subject: (sha) => out(f.repo, 'log', '-1', '--format=%s', sha),
+    parkTree: () => at(park, 'origin/main'),
+    baseCommits: (sha) => splitLines(out(f.repo, 'log', '--reverse', '--format=%H %s', `origin/main..${sha}`))
+      .map((l) => ({ sha: l.slice(0, l.indexOf(' ')), subject: l.slice(l.indexOf(' ') + 1) })),
+    keep: (sha) => {
+      if (ok(park, ...cl, 'cherry-pick', sha)) return true
+      if (!out(park, 'status', '--porcelain')) {     // there already
+        git(park, 'cherry-pick', '--skip')
+        return true
+      }
+      git(park, 'cherry-pick', '--abort')
+      return false
+    },
+    parkItem: (subject, why, build, anyway) => {
+      const ran = python(join(f.t, 'runner', 'park.py'), join(park, 'WORK.md'), subject, why, build, join(f.t, 'parked'),
+        ...(anyway ? ['--anyway'] : []))
+      if (!ran.ok) return null
+      const [name = '', slug = ''] = ran.out.split('\t')
+      return { name, slug }
+    },
+    markParked: (slug, sha) => {
+      git(f.repo, 'update-ref', `refs/parked/${slug}`, sha)
+    },
+    commitParked: (name) => ok(park, 'commit', '-qam', `WORK.md: parked ${name}`)
+      && quietGit(park, 'push', '-q', 'origin', 'HEAD:main'),
+  }
+}

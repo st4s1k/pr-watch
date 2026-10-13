@@ -1,13 +1,13 @@
-1. Work from a Claude session opened in this folder (`cd ~/Workspace/pr-watch && claude`), never from a session in a
+1. Work from a Claude session opened in this folder (`cd the pr-watch clone && claude`), never from a session in a
    service repo.
 2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
-   `../pr-watch-dev` on a branch named after the item; `../pr-watch-test` is only for test runs.
+   `../pr-watch-work/dev` on a branch named after the item; `../pr-watch-work/test` is only for test runs.
 3. Read `DECISIONS.md`, then **In progress** below, then take the first item of **Queue**.
 4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
    releases. This checkout is for development only: never run `install.sh` here and never start its dashboard (its
    `config.json` is unused); the tests run in sandboxes. To deliver: push to `main`, cut a release
    (`bin/release.sh vX.Y.Z`), and the app offers it.
-5. **Tools**, outside the repo (they name this Mac's paths): `~/Workspace/pr-watch-tools/`, each one in its README:
+5. **Tools**, outside the repo (they name this Mac's paths): `dev/`, each one in its README:
    the build workflow for one queue item (build, one Sonnet reviewer, fix), `ship.py` (an item's docs at push time),
    `shoot.py` (screenshots), `usage.py` (Claude usage in % of the 5-hour window and of the week), and `specs/` (the
    written-up specs of queued items).
@@ -27,7 +27,7 @@
 - Tools, by hand: the slim week line (b2a0511): the build Queue fades items past the week under "the week runs out
   here · resets …" (devboard/hooks/forecast.ts; plugin version not bumped). The rest of "The queues fade …" is pinned
   2nd in work.md (d8d0be5): "finish it when the limit resets", i.e. at the tools runner's Resume after Monday.
-- The paused tools build (item 1, header folds; ../pr-watch-tools.wt/runner, uncommitted) also edits QueueList.tsx and
+- The paused tools build (item 1, header folds; ../pr-watch-work/tools, uncommitted) also edits QueueList.tsx and
   its base is behind main: expect it to park at Resume; rebase it then.
 - Inbox: runner/queuefile.py read Waiting items only as "- **"; two numbered ones ("1. **") held 15 files at 01:54.
   Fixed (45cba12, 81 runner tests pass); the 14 held files are back in inbox/ and apply at the next runner look (after
@@ -327,7 +327,7 @@ runner: nice + utility QoS, a failed build pushes its queue changes (save_queue)
 - Runner, new (README "Settles by itself"): flaky rule (3 of 3 alone ships, flaky.log), park (park.py, Waiting for
   the maintainer, refs/parked/<slug>), usage-limit wait, and the watchdog (tmux pr-watch-watchdog, started 01:29,
   `run-queue.sh unwatch` before working by hand). The watchdog's doctor sessions needed a permission rule: the
-  maintainer added `Edit(~/Workspace/pr-watch-tools/**)` and `Bash(.../run-queue.sh:*)` to this repo's
+  maintainer added `Edit(dev/**)` and `Bash(.../run-queue.sh:*)` to this repo's
   .claude/settings.local.json.
 - Gate: gate.json, 5 points ahead, none from 95 % of the week (the maintainer, 01:20). Builds pause after the running
   one until about Sun 13:31; from Sun 23:36 no pause until the reset Mon 08:00. Still to do in the repo (not while a
@@ -348,12 +348,12 @@ runner: nice + utility QoS, a failed build pushes its queue changes (save_queue)
   and the park dropped 27d1aea (the 01:15 queue change: 11 items) from main. Stopped the runner by hand, rebased the
   original chain (2156a1b, 27d1aea, f0705a4, 8df132c moved onto f0705a4) onto main: only WORK.md clashed, the chain's
   copy kept; started the runner with it first (e88459e): the full suite passed at once (1048 tests, 35 min, 4 jobs).
-  The rebase session's 70a5c86 (Review before the push without the two under it) was dropped; it is in ../pr-watch-fix.
+  The rebase session's 70a5c86 (Review before the push without the two under it) was dropped; it is in ../pr-watch-work/fix.
 - Runner (live since its 15:57 start; README "Flaky tests"): full suite and quick checks at TEST_JOBS=4 (the
   maintainer: "yes"; at 6 the load reached 70 and Chrome timed out); the rerun takes only the failed tests by name
   (their class when a setUpClass broke); queue_flakes: a test that fails in the full run and passes alone becomes an
   S · bug item through queue-add.py ("rewrite it or delete it" the second time); each full run's minutes go into
-  queue.log. progress.py: counts only test runs in ../pr-watch-test; shows the week only.
+  queue.log. progress.py: counts only test runs in ../pr-watch-work/test; shows the week only.
 - Repo: DECISIONS afcf186: words and logic tested as plain functions, the suite's budget held by counts (installs,
   servers, Chrome starts), a flaky test is a bug queued the same day; the runner at 4 jobs.
 - Queue: "The test suite sets up once per class" (M polish) landed at 19, one place after the first move-out (meant
@@ -378,7 +378,7 @@ runner: nice + utility QoS, a failed build pushes its queue changes (save_queue)
   tests/architecture.json merge by themselves (runner/workmd-merge.py, ratchet-merge.py, also in pr-watch's git
   config); .test-later: builders write tests and run none; no utility QoS clamp. Usage gate: gate.json (points, on),
   off from 100 − points; set from the devboard's Gate row.
-- **Devboard 0.6.10** (pr-watch-tools/devboard, committed): bug lane, tests job card, click-to-scroll lists with a blue
+- **Devboard 0.6.10** (dev/devboard, committed): bug lane, tests job card, click-to-scroll lists with a blue
   edge, gate switch and box, thin ━ bars, Next up/Bugs read each runner's own list (progress.py lane_list).
 - **Queue (top):** Auto-fix per PR (one-press Fix, building), then "Auto-fix on each My PRs card is a toggle", "Beta
   updates" (spec beta-updates.md; after it ships: the runner publishes pre-releases and the tests job promotes them,
@@ -463,7 +463,7 @@ command; the runner in TypeScript last.
 - create-mod skill updated 2026-10-07: TypeScript template, "The shape", "Upgrading an older mod", new gotchas, the local-marketplace rule (tested: runs from its folder). Old version in ~/.claude/skill-backups/create-mod-2026-10-07/. ticketboard upgrade request sent to session ticket-board-5a (the maintainer's yes); waiting for its reply.
 - 2026-10-07: devboard and ticketboard linked into ~/.claude/skills (<name>@skills-dir, reload by themselves on change); their marketplace installs uninstalled (claude plugin install brings them back). ticket-board-5a told.
 - ticketboard upgraded by ticket-board-5a (0.16.0, now 0.17.0): TypeScript/TSX, components, pure rows/, features in their own files, files ≤300 lines, check.sh all green, no look change (ui.drawn() diffed). It added 6 fixes to create-mod (matchers, RegExp, $ via closures, types for a cached JS mod, @ts-nocheck steps, look-diff proof). Open on its side: the subtasks card needs ~76 columns, overflows at the 60-column floor (old bug).
-- 2026-10-07 ~03:10: the tools runner merged (0b969bd, a3c8849, Done 3c2b57e). run-queue.sh restart pending (runners stop after their items, restart_wait restarts them and the watchdog); a background wait in this session runs run-queue.sh start-tools once the restart ends (the old watchdog misreads [tools] lines). Not tried for real yet: a claude -p session in ~/Workspace/pr-watch-tools.wt/runner (trust, permissions); watch its first item (the session rename).
+- 2026-10-07 ~03:10: the tools runner merged (0b969bd, a3c8849, Done 3c2b57e). run-queue.sh restart pending (runners stop after their items, restart_wait restarts them and the watchdog); a background wait in this session runs run-queue.sh start-tools once the restart ends (the old watchdog misreads [tools] lines). Not tried for real yet: a claude -p session in ../pr-watch-work/tools (trust, permissions); watch its first item (the session rename).
 
 ## Resume here: 2026-10-07 03:20 (pr-watch-dev, before /clear)
 
@@ -474,7 +474,7 @@ Running by itself:
   button, 3 Stop and Start, 4 board readers in TypeScript, 5 runner in TypeScript.
 
 Watch next:
-- The tools runner's first item: does a claude -p build session work in ~/Workspace/pr-watch-tools.wt/runner (trust,
+- The tools runner's first item: does a claude -p build session work in ../pr-watch-work/tools (trust,
   permissions)? `grep "\[tools\]" state/queue.log`. A park lands under work.md "Waiting for the maintainer".
 - Workflows trial (memory workflows-trial.md, usage/buildcost.py): first build 67 min / 11.2 M vs 27-45 min / 4-6 M
   off. Report each trial build; after 3-4, advise keep or drop.
@@ -596,11 +596,11 @@ writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.10
 
 ## Build done, 2026-10-08 (runner build session: "Rules in four groups, …")
 
-- Committed as 371a2de5 on `rules-four-groups` in `../pr-watch-dev` (not pushed: the runner checks, pushes and
+- Committed as 371a2de5 on `rules-four-groups` in `../pr-watch-work/dev` (not pushed: the runner checks, pushes and
   releases it). Nothing of it is left in flight.
 
 ## Build done, 2026-10-09 (runner build session: "One look across the app", part 5 of 5)
 
-- Committed as f741245b on `one-look-sections-rows-switches` in `../pr-watch-dev` (not pushed: the runner checks,
+- Committed as f741245b on `one-look-sections-rows-switches` in `../pr-watch-work/dev` (not pushed: the runner checks,
   pushes and releases it). The item left the queue; In progress says next: "Long bands fold to one-line rows by
   themselves." Nothing of it is left in flight. Not run: the new test and the suite (the tests job runs them).

@@ -33,7 +33,7 @@ def short(text, size=150):
 def what(tool, given):
     if tool in ("Read", "Edit", "Write", "MultiEdit"):
         path = given.get("file_path", "")
-        return path.replace(os.path.expanduser("~/Workspace/"), "")
+        return path.replace(os.path.dirname(paths.REPO) + os.sep, "")   # pr-watch-work/dev/..., pr-watch/dev/...
     if tool == "Bash":
         return given.get("description") or given.get("command", "")
     if tool in ("Grep", "Glob"):

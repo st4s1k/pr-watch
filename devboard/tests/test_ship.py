@@ -4,12 +4,12 @@ skills/writing-std/check.py); else ship.py writes nothing and names the lines. P
 ship.py --remove (runner/queuefile.py): drops the item from the Bugs or the Queue and renumbers that list; a title in
 neither list is refused with nothing written.
 ship.py --in-progress (runner/nextline.py): sets only the shipping runner's own line of "## In progress", "Next:" from
-../pr-watch-dev or "Next bug:" from ../pr-watch-bugs; the other line and the rest stay; a missing line is added in its
+../pr-watch-work/dev or "Next bug:" from ../pr-watch-work/bugs; the other line and the rest stay; a missing line is added in its
 place.
-Everything runs in a temp folder that stands for ../pr-watch-dev (../pr-watch-bugs for the bug runner's tests), with a
+Everything runs in a temp folder that stands for ../pr-watch-work/dev (../pr-watch-work/bugs for the bug runner's tests), with a
 stand-in check.py that counts the words of each sentence the way the real one does for plain words.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import shutil
@@ -40,8 +40,8 @@ def section(words, tag="**Fixed**"):
 
 
 class Worktree(unittest.TestCase):
-    """A temp folder that stands for ../pr-watch-dev (FOLDER): CHANGELOG.md and the stand-in check.py."""
-    FOLDER = "pr-watch-dev"
+    """A temp folder that stands for ../pr-watch-work/dev (FOLDER): CHANGELOG.md and the stand-in check.py."""
+    FOLDER = "pr-watch-work/dev"
 
     def setUp(self):
         home = tempfile.mkdtemp(prefix="ship-")
@@ -219,14 +219,14 @@ class InProgress:
 
 
 class ShipFeatureInProgress(InProgress, Worktree):
-    """The feature runner ships from ../pr-watch-dev: only its "Next:" line changes; a missing one goes first."""
+    """The feature runner ships from ../pr-watch-work/dev: only its "Next:" line changes; a missing one goes first."""
     OWN, LABEL, TEXT = "Next: A feature.", "Next:", "Another feature."
 
 
 class ShipBugInProgress(InProgress, Worktree):
-    """The bug runner ships from ../pr-watch-bugs: only its "Next bug:" line changes; a missing one goes after
+    """The bug runner ships from ../pr-watch-work/bugs: only its "Next bug:" line changes; a missing one goes after
     "Next:"."""
-    FOLDER = "pr-watch-bugs"
+    FOLDER = "pr-watch-work/bugs"
     OWN, LABEL, TEXT = "Next bug: The first bug.", "Next bug:", "The second bug."
 
 if __name__ == "__main__":

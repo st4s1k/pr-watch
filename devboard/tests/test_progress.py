@@ -3,7 +3,7 @@ its lines, or with --json what the board draws; it remembers the time of the loo
 hands its arguments to it, for the progress skill. A temp copy of the tools, a temp HOME, a made-up claude and tmux
 first on PATH: nothing real is read or changed.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

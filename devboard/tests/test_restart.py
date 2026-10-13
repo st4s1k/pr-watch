@@ -6,7 +6,7 @@ of its own (the part watch-look, its look once) and leaves one the maintainer st
 made-up world: runner/ts/tests/watchdog.test.mjs. tmux is a fake that starts nothing (test_toolsrunner.Home): the
 sessions it calls alive are listed in a file.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import subprocess

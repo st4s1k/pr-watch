@@ -1,13 +1,13 @@
 """The tests job: run-queue.sh tests runs the job by node (runner/ts/testsloop.ts, suite.ts, the real
-world in testsworld.mjs) with git and a fake tests/run.sh: a new release tag tested in ../pr-watch-test and passed, a
+world in testsworld.mjs) with git and a fake tests/run.sh: a new release tag tested in ../pr-watch-work/test and passed, a
 failure that fails alone too queued as a bug item, a flake, the queue.log lines as the board reads them, tests-job.json
-and .tested-tag, the quick checks of a release that changes only text, a stale index.lock in ../pr-watch-test removed
+and .tested-tag, the quick checks of a release that changes only text, a stale index.lock in ../pr-watch-work/test removed
 before the checkout, Stop pressed during a run, the runner's folders kept from tests/run.sh, a part that fails in node
 said once, no node said. The parts themselves, on a made-up world:
 runner/ts/tests/suite.test.mjs, checkout.test.mjs and testsloop.test.mjs; the lock read for real: gitlock.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the
 live state/.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os
@@ -24,7 +24,7 @@ RUN = """#!/bin/sh
 echo "TEST_JOBS=$TEST_JOBS T=${T:-} LOG=${LOG:-} TEST=${TEST:-} args=$*" >> "$HOME/runs.log"
 next=$(ls "$HOME/outputs" 2>/dev/null | head -1)
 if [ -n "$next" ]; then cat "$HOME/outputs/$next"; rm "$HOME/outputs/$next"; else echo "ALL CHECKS PASSED (Ran 3 tests)"; fi
-[ -n "$(ls "$HOME/outputs" 2>/dev/null)" ] || echo "2026-10-07T18:02:00 after" > "$HOME/Workspace/pr-watch-tools/state/STOPPED"
+[ -n "$(ls "$HOME/outputs" 2>/dev/null)" ] || echo "2026-10-07T18:02:00 after" > "$TOOLS/state/STOPPED"
 """
 D, E = "-" * 70, "=" * 70
 FAILED = "\n".join(["== tests", E, "FAIL: test_a (tests.test_x.A)", D, "Traceback (most recent call last):",
@@ -44,7 +44,7 @@ class TestsJob(Home):
     def setUp(self):
         super().setUp()
         w = os.path.join(self.home, "Workspace")
-        self.repo, self.test = os.path.join(w, "pr-watch"), os.path.join(w, "pr-watch-test")
+        self.repo, self.test = os.path.join(w, "pr-watch"), os.path.join(w, "pr-watch-work", "test")
         origin = os.path.join(self.home, "origin.git")
         git(self.home, "init", "-q", "--bare", "-b", "main", origin)
         write(os.path.join(self.repo, "tests", "run.sh"), RUN, 0o755)
@@ -57,7 +57,7 @@ class TestsJob(Home):
         git(self.repo, "push", "-q", "--tags", "origin", "main")
         git(self.repo, "fetch", "-q", "origin")
         git(self.repo, "worktree", "add", "-q", "--detach", self.test)
-        git(self.repo, "worktree", "add", "-q", "--detach", os.path.join(w, "pr-watch-dev"))   # the build's WORK.md
+        git(self.repo, "worktree", "add", "-q", "--detach", os.path.join(w, "pr-watch-work", "dev"))   # the build's WORK.md
         self.sha = git(self.repo, "rev-parse", "v1.2.0")
         write(os.path.join(self.t, "state", "queue.log"), "")
 
@@ -133,7 +133,7 @@ class TestsJob(Home):
         old = time.time() - 34 * 60
         os.utime(lock, (old, old))
         self.run_job()
-        self.assertRegex(self.log(), SAID + r"tests v1\.2\.0: removed an index\.lock of 34 min in \.\./pr-watch-test that no "
+        self.assertRegex(self.log(), SAID + r"tests v1\.2\.0: removed an index\.lock of 34 min in \.\./pr-watch-work/test that no "
                          r"git held\n" + SAID[4:] + r"tests v1\.2\.0: the full suite, beside the builds\n")
         self.assertFalse(os.path.exists(lock))
         self.assertEqual(read(os.path.join(self.t, "state", ".tested-tag")), "v1.2.0\n")

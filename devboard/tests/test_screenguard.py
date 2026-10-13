@@ -4,7 +4,7 @@ lets the headless browser, pictures/shoot.py and every other command through, "o
 open, a commit message, a heredoc's text, a comment) and PR Watch's fake osascript as a file. How a session gets it:
 runner/ts/tests/screen.test.mjs and test_session.py.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

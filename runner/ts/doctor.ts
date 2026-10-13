@@ -44,10 +44,10 @@ export const doctorPrompt = (t: string, log: string, said: string, tail: string[
   '("I want to be out of the loop if possible"; charter.md above). Read ' +
   `${t}/README.md, ${t}/run-queue.sh (its commands run in node: ${t}/runner/ts/) and WORK.md's Rules for building, ` +
   'then find why and settle it the way the maintainer would. You may: end a hung process (kill <pid>); rebase a ' +
-  "built commit onto main in ../pr-watch-fix (keep both sides' intent; where both changed the same words for the " +
+  "built commit onto main in ../pr-watch-work/fix (keep both sides' intent; where both changed the same words for the " +
   "same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in " +
-  '../pr-watch-fix (TEST_JOBS=4, foreground; ../pr-watch-test belongs to the tests job, which runs the full suite on ' +
-  "each release by itself); fix the item's code or a test in ../pr-watch-fix and amend; ship a commit whose scripts " +
+  '../pr-watch-work/fix (TEST_JOBS=4, foreground; ../pr-watch-work/test belongs to the tests job, which runs the full suite on ' +
+  "each release by itself); fix the item's code or a test in ../pr-watch-work/fix and amend; ship a commit whose scripts " +
   `parse with '${t}/run-queue.sh push <sha>' (the tests job tests its release); take an item out of the queue with ` +
   `'${t}/run-queue.sh park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the ` +
   'suite but passes 3 of 3 alone is a flake: it does not block, name it. Fix the cause where it lies, so it fixes ' +
@@ -59,7 +59,7 @@ export const doctorPrompt = (t: string, log: string, said: string, tail: string[
   'bullet), placed by its rule and committed alone in the tools\' git ("work.md: queued <title>"). Never edit the ' +
   "tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, " +
   'its LaunchAgent, ' +
-  "real GitHub (beyond main through the runner) or ../pr-watch-dev; do not start a runner or a loop (the watchdog " +
+  "real GitHub (beyond main through the runner) or ../pr-watch-work/dev; do not start a runner or a loop (the watchdog " +
   'does). Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of a ' +
   'built item, rebased onto main, to ship first> doctor · <what you did>, or READY - doctor · <what you did>, or ' +
   'FAILED doctor · <why, for the maintainer>.'

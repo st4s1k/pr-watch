@@ -1,6 +1,6 @@
 """The shipping from run-queue.sh (ship, park, push) and the parts replay and fix-tree, run by node
 (runner/ts/ship.ts and the parts it calls, the real world in shipworld.mjs) on real git: a built item that parses is
-pushed, released and marked shipped, a 700 KB script too; one that does not gets one fix session in ../pr-watch-fix;
+pushed, released and marked shipped, a 700 KB script too; one that does not gets one fix session in ../pr-watch-work/fix;
 still failing, it is parked with its base's queue changes; a main that moved is replayed over, a clash settled by one
 rebase session, which starts even when Stop now came after the push took the ship lock; park by hand with no build, a
 park's base queue change there already or clashing, the bug runner's folders, a renamed item found by the title its
@@ -9,7 +9,7 @@ the fix folder made clean; node dying in a session ships nothing. The parts them
 runner/ts/tests/ship.test.mjs and its neighbours. Everything in a temp HOME (test_toolsrunner.Home): a bare origin, a
 clone at ~/Workspace/pr-watch, a fake bin/release.sh, a fake claude; never the live state/ or a real GitHub.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import subprocess
@@ -37,7 +37,7 @@ CHANGELOG = "# Changelog\n\n## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.
 RELEASE = ('#!/bin/bash\necho "$1" >> "$RELEASED"\ncat "$TOOLS/state/.ship.lock/for" >> "$RELEASED.for" 2>/dev/null\n'
            'eval "$RELEASE_TESTS"\n')
 
-# The fake claude: one step of $PLAN a call, done in ../pr-watch-fix ("fixparse": bad.py fixed and amended; "fixdocs":
+# The fake claude: one step of $PLAN a call, done in ../pr-watch-work/fix ("fixparse": bad.py fixed and amended; "fixdocs":
 # README.md cut to one line and amended; "noop": the commit as it is; "settle": each conflict keeps both sides, the
 # rebase goes on; "fail <why>"; "die": the node that runs it killed); its call in $CALLS
 CLAUDE = r"""#!/usr/bin/python3
@@ -47,7 +47,7 @@ lines = open(plan).read().splitlines() if os.path.exists(plan) else []
 open(plan, "w").write("".join(l + "\n" for l in lines[1:]))
 with open(os.environ["CALLS"], "a") as f:
     f.write(json.dumps({"cwd": os.getcwd(), "argv": sys.argv[1:]}) + "\n")
-fix = os.path.join(os.environ["HOME"], "Workspace", "pr-watch-fix")
+fix = os.path.join(os.environ["HOME"], "Workspace", "pr-watch-work", "fix")
 def git(*a, **env):
     return subprocess.run(["git", "-C", fix, *a], capture_output=True, text=True, check=True,
                           env=dict(os.environ, **env)).stdout.strip()
@@ -83,14 +83,14 @@ SAID = r"(?m)^\d{4}-\d\d-\d\d \d\d:\d\d "              # say's stamp, at a line'
 
 
 class ShipHome(Home):
-    """A temp HOME with ../pr-watch, its bare origin, ../pr-watch-dev and ../pr-watch-release, and a fake release.sh."""
+    """A temp HOME with ../pr-watch, its bare origin, ../pr-watch-work/dev and ../pr-watch-work/release, and a fake release.sh."""
 
     def setUp(self):
         super().setUp()
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
         write(os.path.join(self.t, "state", "queue.log"), "")
         ws = os.path.join(self.home, "Workspace")
-        self.repo, self.dev, self.fix = (os.path.join(ws, n) for n in ("pr-watch", "pr-watch-dev", "pr-watch-fix"))
+        self.repo, self.dev, self.fix = (os.path.join(ws, n) for n in ("pr-watch", "pr-watch-work/dev", "pr-watch-work/fix"))
         origin = os.path.join(self.home, "origin.git")
         git(self.home, "init", "-q", "--bare", "-b", "main", origin)
         git(self.repo, "init", "-q", "-b", "main")
@@ -103,7 +103,7 @@ class ShipHome(Home):
         git(self.repo, "push", "-q", "-u", "origin", "main")
         git(self.repo, "tag", "v1.2.3")
         git(self.repo, "push", "-q", "origin", "v1.2.3")
-        git(self.repo, "worktree", "add", "-q", "--detach", os.path.join(ws, "pr-watch-release"), "origin/main")
+        git(self.repo, "worktree", "add", "-q", "--detach", os.path.join(ws, "pr-watch-work", "release"), "origin/main")
         git(self.repo, "worktree", "add", "-q", "--detach", self.dev, "origin/main")
         self.base = self.main()
         self.env.update(RELEASED=os.path.join(self.home, "released"))
@@ -113,7 +113,7 @@ class ShipHome(Home):
         return git(self.repo, "rev-parse", "origin/main")
 
     def commit(self, files, subject="First item. Built.", on=None):
-        """A commit in ../pr-watch-dev on <on> (the base by default): its sha."""
+        """A commit in ../pr-watch-work/dev on <on> (the base by default): its sha."""
         git(self.dev, "checkout", "-q", "--detach", on or self.base)
         for path, text in files.items():
             write(os.path.join(self.dev, path), text)
@@ -220,7 +220,7 @@ class Shipping(ShipHome):
         self.assertTrue(os.path.exists(stopped))
         self.assertEqual(git(self.repo, "show", "origin/main:app.py"), "x = 2\nx = 3")
         [call] = self.sessions()
-        self.assertTrue(after_charter(call["argv"][1]).startswith("A rebase stopped with conflicts in ../pr-watch-fix: the queue "
+        self.assertTrue(after_charter(call["argv"][1]).startswith("A rebase stopped with conflicts in ../pr-watch-work/fix: the queue "
                                                                   "item " + sha))
         self.assertRegex(self.log(), SAID + rf"  {sha[:7]} clashes with main \(app\.py\): a short session settles it\n")
 
@@ -258,7 +258,7 @@ class Shipping(ShipHome):
     def test_the_bug_runner_parks_in_its_own_folder(self):
         self.env["LANE"] = "bugs"
         self.assertIn("rc=0", self.queue("park", "-", "why", "Second item"))
-        self.assertTrue(os.path.isdir(os.path.join(self.home, "Workspace", "pr-watch-park-bugs")))
+        self.assertTrue(os.path.isdir(os.path.join(self.home, "Workspace", "pr-watch-work", "park-bugs")))
         with open(os.path.join(self.t, "state", ".shipped-bugs")) as f:
             self.assertEqual(f.read().strip(), self.main())
         self.assertRegex(self.log(), SAID + r'\[bugs\]   parked "Second item\."')

@@ -8,8 +8,8 @@
 import { section } from '../../devboard/hooks/reader/queue.ts'
 
 export type InboxWorld = {
-  queueTree(commit: string): boolean                // the queue's own folder (../pr-watch-queue, the bug runner's
-                                                    // ../pr-watch-queue-bugs) clean at <commit>
+  queueTree(commit: string): boolean                // the queue's own folder (../pr-watch-work/queue, the bug runner's
+                                                    // ../pr-watch-work/queue-bugs) clean at <commit>
   applyInbox(): { ok: boolean; out: string }        // runner/inbox-apply.py on that WORK.md: for each file applied,
                                                     // its title (or "dropped <title start>"), a tab and its name;
                                                     // "not queued: " or "not dropped: " for a file not applied; its

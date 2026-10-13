@@ -83,7 +83,7 @@ state with the board.
    failing then, the bash side does not run the part again (step 4's rule: a session that started is never run
    again), so `ship` says stopping and the watchdog's doctor settles it, and the loop's replay parks the next item.
    The retry is common.sh's `answered`, shared with `session`, which no longer tries a wrong call (2) again either. ts hands the shipping W, FIX
-   and SHIPPED too; ../pr-watch-ship, ../pr-watch-release and the park folder are node's (shipworld.mjs). The ship lock
+   and SHIPPED too; ../pr-watch-work/ship, ../pr-watch-work/release and the park folder are node's (shipworld.mjs). The ship lock
    is held by node's own pid, so a node that died mid-push lets go (bash's `$$` would hold it forever). The loop's
    own replay of the next item onto a fixed one is `ts replay` too, the same replay as the push's: the merge drivers
    (bash's CL) are named once, in node. A node that fails or is not there: said once, tried again every 2 min; a wrong

@@ -31,8 +31,8 @@ export async function cwd(io: Io, pid: string) {
   return line ? io.real(line.slice(1)) : null
 }
 
-// Of <found>, the ones working in that folder (the tests job's suite runs in ../pr-watch-test; a build session's own
-// test runs in ../pr-watch-dev are not it)
+// Of <found>, the ones working in that folder (the tests job's suite runs in ../pr-watch-work/test; a build session's own
+// test runs in ../pr-watch-work/dev are not it)
 export async function inFolder(io: Io, found: Found[], where: string) {
   const real = await io.real(where)
   const kept: Found[] = []

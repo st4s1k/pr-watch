@@ -1,4 +1,4 @@
-// The two PR Watch runners' processes: the build session and its last note, the suites in ../pr-watch-test and the
+// The two PR Watch runners' processes: the build session and its last note, the suites in ../pr-watch-work/test and the
 // release being cut, the tests job's process, a planned restart, and the bug runner as one block (tmux pr-watch-bugs,
 // LANE=bugs: WORK.md's Bugs list, beside the feature runner).
 import type { Bugs, Building, FailedTest, Releasing, Rerun, RunnerSession, Testing, TestsJob } from '../model.ts'
@@ -20,7 +20,7 @@ export async function planned(io: Io, session: string) {
   return !!mark && io.now.getTime() - mark.mtimeMs < 3 * 3600000
 }
 
-// The suite runs in ../pr-watch-test: an item's, and the tests job's
+// The suite runs in ../pr-watch-work/test: an item's, and the tests job's
 export async function suites(io: Io, table: Proc[]) {
   const found = await inFolder(io, procs(table, /\/bin\/bash tests\/run\.sh/), filesOf(io).test)
   return { mine: found.filter((p) => !underJob(p.pid, table)), jobs: found.filter((p) => underJob(p.pid, table)) }

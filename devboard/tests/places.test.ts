@@ -1,40 +1,50 @@
-// Where the board runs: pr-watch, pr-watch-tools and any folder under them; never a sibling with the same start
-// (a build folder), never a session nobody types in.
+// Where the board runs: a pr-watch clone and any folder under it, found from the session's folder; never a worktree of
+// it (a build folder), another repo, or a session nobody types in.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { isPlace } from '../hooks/places.ts'
+import { toolsOf, type KindOf } from '../hooks/places.ts'
 import { RUNNING } from './fixtures.ts'
-import { HOME, start, stubs } from './kit.tsx'
+import { CLONE, TOOLS, WORK, WS, start, stubs } from './kit.tsx'
 
-test('the two places, with or without a trailing /, and any folder under them', () => {
-  for (const folder of ['/Workspace/pr-watch', '/Workspace/pr-watch-tools/', '/Workspace/pr-watch/bin',
-    '/Workspace/pr-watch-tools/runner', '/Workspace/pr-watch-tools/devboard/hooks/']) expect(isPlace(HOME, HOME + folder)).toBe(true)
-})
+// A made-up disk: the clone (its .git a folder) and a work folder, a worktree of it (its .git a file)
+const DISK: Record<string, 'file' | 'dir'> = { [CLONE + '/.git']: 'dir', [CLONE + '/dev/run-queue.sh']: 'file',
+  [WORK + '/dev/.git']: 'file', [WORK + '/dev/dev/run-queue.sh']: 'file' }
+const kind: KindOf = async (path) => DISK[path] ?? null
 
-test('a sibling with the same start, a folder above, another repo or no home stay out', () => {
-  for (const folder of ['/Workspace/pr-watch-dev', '/Workspace/pr-watch-bugs/bin', '/Workspace/pr-watch-tools.wt',
-    '/Workspace/pr-watch-tools.wt/runner', '/Workspace', '/Workspace/acme-orders', '']) {
-    expect(isPlace(HOME, HOME + folder)).toBe(false)
+test('the clone, with or without a trailing /, and any folder under it, its dev/ too', async () => {
+  for (const folder of ['', '/', '/bin', '/dev', '/dev/runner', '/dev/devboard/hooks/']) {
+    expect([folder, await toolsOf(kind, CLONE + folder)]).toEqual([folder, TOOLS])
   }
-  expect(isPlace('', '/Workspace/pr-watch')).toBe(false)
 })
 
-test('/devboard is added only in an interactive session there: not in another repo, pr-watch-dev or pr-watch-tools.wt', async ($, on) => {
+test('a clone anywhere: its place comes from the folder, not from one Mac', async () => {
+  const other = '/Volumes/disk/src/prw'
+  const elsewhere: KindOf = async (path) => ({ [other + '/.git']: 'dir', [other + '/dev/run-queue.sh']: 'file' } as const)[path] ?? null
+  expect(await toolsOf(elsewhere, other + '/dev/runner')).toBe(other + '/dev')
+})
+
+test('a worktree of the clone, a folder above it, another repo or no folder stay out', async () => {
+  for (const folder of [WORK + '/dev', WORK + '/dev/bin', WORK, WS, WS + '/service-orders', '/', '']) {
+    expect([folder, await toolsOf(kind, folder)]).toEqual([folder, ''])
+  }
+})
+
+test('/devboard is added only in an interactive session there: not in another repo or a build folder', async ($, on) => {
   const { calls } = stubs(on, [RUNNING])
-  await start($, HOME + '/Workspace/acme-orders')
-  await start($, HOME + '/Workspace/pr-watch-dev')
-  await start($, HOME + '/Workspace/pr-watch-tools.wt/runner')
-  await start($, HOME + '/Workspace/pr-watch', false)
-  await start($, HOME + '/Workspace/pr-watch/bin', false)
+  await start($, WS + '/service-orders')
+  await start($, WORK + '/dev')
+  await start($, WORK + '/tools/dev/runner')
+  await start($, CLONE, false)
+  await start($, CLONE + '/bin', false)
   expect(calls.registered).toEqual([])
-  await start($, HOME + '/Workspace/pr-watch/bin')
+  await start($, CLONE + '/bin')
   expect(calls.registered).toEqual(['devboard', 'progress'])
 })
 
-for (const folder of ['/Workspace/pr-watch-tools/', '/Workspace/pr-watch-tools/runner']) {
-  test('/devboard is added in a session whose folder is ~' + folder, async ($, on) => {
+for (const folder of ['/dev/', '/dev/runner']) {
+  test('/devboard is added in a session whose folder is the clone' + folder, async ($, on) => {
     const { calls } = stubs(on, [RUNNING])
-    await start($, HOME + folder)
+    await start($, CLONE + folder)
     expect(calls.registered).toEqual(['devboard', 'progress'])
   })
 }

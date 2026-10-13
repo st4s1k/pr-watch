@@ -26,7 +26,7 @@ function ours(file, pid) {
 export function stopWorld(f) {
   return {
     ...controlWorld({ ...f, tag: 'stop: ' }),
-    workspace: f.w,
+    work: f.work,
     alive,
     takeSessions: () => {
       const left = []

@@ -5,7 +5,7 @@ says how; a part that fails or does not load said in queue.log in one line, neve
 writes the tests job's file as the Python before it wrote it; pause bugs ends only the bug runner's session. The part itself: runner/ts/tests/testsjob.test.mjs.
 Everything in a temp HOME (test_toolsrunner.Home); never the live state/.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
 import os

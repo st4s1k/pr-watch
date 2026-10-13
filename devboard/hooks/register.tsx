@@ -7,8 +7,7 @@
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box,
 // dropdownio.ts what opens and shuts a dropdown, motion.ts what moves, terminal.ts which terminal it draws in. The
 // pane redraws on a new read; a redraw that only scrolled it keeps the board laid out (laid.ts).
-// Only in an interactive session opened in ~/Workspace/pr-watch, ~/Workspace/pr-watch-tools or a folder under them
-// (places.ts); anywhere else (service repos, pr-watch's build folders, the runner's claude -p builds, PR Watch's review
+// Only in an interactive session opened in a pr-watch clone or a folder under it (places.ts); anywhere else (service repos, pr-watch's build folders, the runner's claude -p builds, PR Watch's review
 // sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
 import type { Elements, EngineInterface, On } from 'claude-code'
@@ -37,7 +36,7 @@ import { endQuestion } from './prompts.ts'
 import { board, changedByPress, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickRows, select, shown, statusText, SUITE,
   toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
-import { isPlace } from './places.ts'
+import { toolsOf } from './places.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
 const OPEN_EVERY_MS = 5000
@@ -63,7 +62,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 // The reader's Io in this session: files through $.fs, commands through $.process.run, one command once per read.
 // Here, as every function that spells $: validate follows $ only into a function of the same file
 async function ioOf($: EngineInterface): Promise<Io> {
-  return memo({ home: (await $.env.get('HOME')) || '', tools: board.tools, now: new Date(await $.clock.now()),
+  return memo({ home: (await $.env.get('HOME')) || '', tools: board.tools, work: board.work, now: new Date(await $.clock.now()),
     read: (path) => $.fs.read(path).then((t) => (typeof t === 'string' ? t : null), () => null),
     write: (path, text) => $.fs.write(path, text),
     list: (path) => $.fs.list(path).then((all) => all.map((e) => ({ name: e.name, kind: e.kind, size: e.size, mtimeMs: e.mtimeMs })), () => []),
@@ -268,9 +267,10 @@ function actions($: EngineInterface): BoardActions {
 
 export function register(on: On) {
   on('session.start', async ($, e, next) => {
-    const home = await $.env.get('HOME')
-    if (!e.isInteractive || !isPlace(home || '', e.cwd || '')) return next(e)
-    board.tools = home + '/Workspace/pr-watch-tools'
+    const tools = e.isInteractive ? await toolsOf((path) => $.fs.stat(path).then((s) => s.kind, () => null), e.cwd || '') : ''
+    if (!tools) return next(e)
+    board.tools = tools
+    board.work = (await $.env.get('PR_WATCH_WORK')) || ''      // the work folders' place, when not beside the clone
     // One set of timers per loaded module; a reload stops them and the new module starts its own
     $.clock.every(OPEN_EVERY_MS, async () => {
       if (board.isOpen) await refresh($)
@@ -292,7 +292,7 @@ export function register(on: On) {
   })
 
   on('command.run', { command: 'devboard' }, async ($) => {
-    if (!board.tools) return { text: 'devboard runs only in ~/Workspace/pr-watch, ~/Workspace/pr-watch-tools and their folders.' }
+    if (!board.tools) return { text: 'devboard runs only in a pr-watch clone and its folders.' }
     board.isOpen = true
     forgetLaid()                               // opened, it is laid out afresh
     refresh($)                                 // not awaited: a slow first read must not hold the command past its budget

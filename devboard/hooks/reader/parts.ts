@@ -94,7 +94,7 @@ export async function partInFlight(io: Io, item: string, at: { folder: string; s
     const p = sameItem ? await firstParts(item, [workAt(io, f.repo, at.sha), workAt(io, f.repo, at.sha + '~1'), main]) : null
     return partTitle(said.head, said.n, p?.total ?? null, said.words)
   }
-  const p = await firstParts(item, [workAt(io, f.ws + '/' + at.folder, 'HEAD'), main])
+  const p = await firstParts(item, [workAt(io, f.workDir(at.folder), 'HEAD'), main])
   return p?.next ? partTitle(headOf(item), p.next.n, p.total, p.next.words) : item
 }
 

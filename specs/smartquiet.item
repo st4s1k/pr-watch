@@ -2,4 +2,4 @@
 to 0 now cause it kept PRs waiting, debounce only when there are unaddressed comments". A new PR, or a push with
 none of your comments open, starts at once; a pass waits only while some of your comments are open and unanswered
 and the author is still active, ends the wait when all are answered, and never waits more than 3 × quiet_minutes.
-Spec: `~/Workspace/pr-watch-tools/specs/smartquiet.md`.
+Spec: `dev/specs/smartquiet.md`.

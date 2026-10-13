@@ -4,7 +4,7 @@ The maintainer (2026-10-01), on the panel (380 px, big title, boxed rows, all-ca
 is too big for a tray app and layout is not smartly utilized", "tray apps usually have smaller sharp fonts, compact
 layout", then picked a mockup: "we like the status cards from C I want them in A", then "I also like native menu stuff,
 toggles look intuitive, and the lower half looks good with errors and settings and stuff".
-The accepted look: ~/Workspace/pr-watch-tools/specs/panel-accepted.png (source panel.html beside it):
+The accepted look: dev/specs/panel-accepted.png (source panel.html beside it):
 three states, empty, with PRs, shut down: A's toolbar line and C's tiles on top, B's native-menu rows below.
 
 Build (the /panel view of dashboard/index.html only; the dashboard itself is unchanged):

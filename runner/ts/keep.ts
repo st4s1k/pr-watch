@@ -1,6 +1,6 @@
 // What a build left uncommitted in a build folder goes on a new branch stopped/<folder>-<time> (keepwork.mjs), said
 // in queue.log: at Stop (stop.ts) and before each build (buildloop.ts), so a build never meets an earlier one's
-// leftovers (2026-10-09: part 5 of "Start on a ticket" sat uncommitted in ../pr-watch-dev, the next build would stop
+// leftovers (2026-10-09: part 5 of "Start on a ticket" sat uncommitted in ../pr-watch-work/dev, the next build would stop
 // on it with FAILED).
 import { nameOf } from './names.ts'
 

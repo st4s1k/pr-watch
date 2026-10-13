@@ -1,10 +1,10 @@
 """Scripts run by their path: each tracked file that starts with a #! line is executable in git (100755), and each
 script the runners' texts name by its full path (runner/prompt.md, runner/prompt-tools.md, lookcheck.py's message)
 starts with one, so a build session's shell runs it as written. On 2026-10-08 a bug build ran
-`~/Workspace/pr-watch-tools/runner/ship.py …` as the prompt says and got "permission denied": ship.py was 100644
+`<tools>/runner/ship.py …` as the prompt says and got "permission denied": ship.py was 100644
 since its first commit.
 
-    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+    /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import os
 import re
@@ -14,7 +14,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RUNNER = os.path.join(ROOT, "runner")
-BY_PATH = re.compile(r"~/Workspace/pr-watch-tools/([\w./-]+?\.(?:py|sh))\b")  # a script named by its full path
+BY_PATH = re.compile(r"\{TOOLS\}/([\w./-]+?\.(?:py|sh))\b")  # a script named by its full path (the runner fills {TOOLS} in)
 
 
 def modes():

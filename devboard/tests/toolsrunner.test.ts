@@ -9,6 +9,7 @@ import { toolsEdge } from '../hooks/working.ts'
 import { afterVersionRead, newer } from '../hooks/version.ts'
 import { RUNNING, SHIPPING, TOOLS_BUILDING, TOOLS_HELD, TOOLS_RUNNER, TOOLS_STOPPED } from './fixtures.ts'
 import { board, findAll, fits, must, opened, runs, said, start, stubs } from './kit.tsx'
+import { inFlow, natural } from '../hooks/layout.ts'
 
 const WITH = { ...RUNNING, tools: TOOLS_RUNNER }
 
@@ -47,6 +48,16 @@ test('the fold\'s line: what it parked, amber, before the count; a new version f
   expect(said(updated)).toMatch(/^▸ DEV TOOLS  devboard updated to 1\.6\.0 · waits to merge: Tools card/)
   expect(runs(updated).find(([t]) => t === 'devboard updated to 1.6.0')?.[1]).toBe('success')
   for (const cols of [60, 80, 140]) fits(board({ ...SHIPPING, tools: TOOLS_STOPPED }, cols, { updated: '1.6.0' }), cols)
+})
+
+test("a runner's row keeps one space before End: its name a link, its state pushed to the edge as on every line", () => {
+  // the maintainer, 2026-10-13: "there's no space between" busy · 0 min and [ End ]
+  const s = { label: 'build', pid: '4321', minutes: 3, lane: 'tools' }
+  const b = board({ ...RUNNING, sessions: { runner: [s], other: [] } }, 140, { sessions: true })
+  const room = Number(must(b, 'g-runner').props?.width)
+  const text = inFlow(must(b, 's-4321'))[0]!
+  expect(natural(text)).toBe(room - 8)                                      // " [ End ]" after it: a space, then the button
+  expect(said(text)).toMatch(/ busy · 3 min$/)
 })
 
 test('its sessions: named on the Sessions card, End says what follows, its In flight edge pulses', () => {

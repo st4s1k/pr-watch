@@ -93,6 +93,11 @@ class Follow(unittest.TestCase):
         self.assertEqual(plain(out), ["18:31 claude  first", "18:31 claude  second", "", "— the session ended —"])
 
 
+class Title(unittest.TestCase):
+    def test_the_window_is_named_after_the_session(self):
+        self.assertEqual(F.title("97811", "build"), "\x1b]0;Session · build · pid 97811\x07")
+        self.assertEqual(F.title("97811", ""), "\x1b]0;Session · pid 97811\x07")
+
 class Close(unittest.TestCase):
     def test_ctrl_c_closes_the_window_and_says_the_session_goes_on(self):
         out = []

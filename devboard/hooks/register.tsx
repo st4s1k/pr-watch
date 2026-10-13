@@ -146,12 +146,15 @@ async function endSession($: EngineInterface, s: RunnerSession) {
 }
 
 // A runner session followed live in a Ghostty window of its own (runner/follow.py: its words, each tool, each result);
-// the window says when the session ends and stays until Enter
+// the window says when the session ends and stays until Enter. One window in the Ghostty that runs, by its AppleScript:
+// `open -na Ghostty --args -e …` started a second Ghostty that opened each word as a file, a tab and an "Allow Ghostty
+// to execute" each (the maintainer, 2026-10-13: "why do 3 tabs open when I click on a session")
+export const sessionScript = (tools: string, s: RunnerSession) => 'tell application "Ghostty" to new window with configuration ' +
+  '{command:"/usr/bin/python3 ' + tools + paths.follow + ' ' + s.pid.replace(/\D/g, '') + " '" + s.label.replace(/[^\w .-]/g, '') + "'\"}"
+
 async function openSession($: EngineInterface, s: RunnerSession) {
-  const title = '--title=Session · ' + s.label + ' · pid ' + s.pid
   try {
-    const r = await $.process.run(['/usr/bin/open', '-na', 'Ghostty', '--args', title, '-e', '/usr/bin/python3',
-      board.tools + paths.follow, s.pid], { timeoutMs: 20000 })
+    const r = await $.process.run(['/usr/bin/osascript', '-e', sessionScript(board.tools, s)], { timeoutMs: 20000 })
     if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
   } catch (err) {
     $.ui.toast('Could not open the session: ' + message(err))

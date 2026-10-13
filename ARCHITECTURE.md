@@ -134,7 +134,7 @@ backwards): a feature's file runs its own tests, those of each feature that impo
 and each test module that imports core; a test file runs itself; another file runs `tests/test_<name>.py`, the
 test modules that import it or name it (a script they run, `pr-watchd.py`), and its folder's tests (a page, a
 component, the app). A file whose text a test reads runs that test too (`test_docs` for this page, DECISIONS.md and
-each pointer into this page's headings). A source file also runs the guards (`test_architecture`, `test_layers`); a
+each pointer into this page's headings; `test_architecture` for this page's files and DECISIONS.md). A source file also runs the guards (`test_architecture`, `test_layers`); a
 source file that maps to no test runs everything. The tests job runs everything.
 
 ## The old middle
@@ -166,5 +166,239 @@ Wave 1 of the move-outs (four built side by side, then merged):
   tmux calls (`bin/background.py`), `bin/review-status.py`'s loop, `bin/readsnow.py`, `bin/startsoon.py`,
   `bin/sessionend.py`, `bin/rogue.py`: they move in its next part, with tmux in core first.
 
-Next: the reviews' part 2; wave 2, my PRs' parts 2 to 4 and the cards; wave 3, the watcher, `server.py`'s routes and
-`index.html` per feature, one after another: they are the host. Every step: no visible change.
+Next: the move-outs in "Where each file goes", below. Every step: no visible change.
+
+## Where each file goes
+
+Each Python file at the top of `bin/` and `dashboard/` has a row: its part, and the move-out that takes it there.
+On 2026-10-13 they were 159 in `bin/` and 26 in `dashboard/`. A part is `bin/core/`, a plugin's folder, or the host. The host is the watcher,
+the server, the pages and the app shell: they stay at the top and only wire. The new folders are `bin/cards/` (wave 2
+makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `bin/refs/`, `bin/terminal/` and
+`bin/activity/`. A move-out takes its files' rows out. A new file goes into its plugin, or gets a row here.
+`tests/test_architecture.py` fails a file with no row, and a row with no file.
+
+| File | Part | Move-out |
+|---|---|---|
+| `bin/answerclock.py` | `bin/devsession/` | the dev session |
+| `bin/answers.py` | `bin/devsession/` | the dev session |
+| `bin/authors.py` | `bin/cards/` | wave 2 (cards) |
+| `bin/autohandled.py` | `bin/reviews/` | reviews, the rest |
+| `bin/autotakes.py` | `bin/reviews/` | reviews, the rest |
+| `bin/background.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/buildcommands.py` | `bin/guard/` | the guard, the rest |
+| `bin/busyfront.py` | `bin/reviews/` | reviews, the rest |
+| `bin/caller.py` | `bin/core/` | core takes the last adapters |
+| `bin/cardread.py` | `bin/cards/` | wave 2 (cards) |
+| `bin/channelsgone.py` | `bin/skills/` | skills, the rest |
+| `bin/checkpass.py` | `bin/failingchecks/` | failing checks, the rest |
+| `bin/checkread.py` | `bin/failingchecks/` | failing checks, the rest |
+| `bin/checkstate.py` | `bin/core/` | core takes the last adapters |
+| `bin/checktell.py` | `bin/failingchecks/` | failing checks, the rest |
+| `bin/claims.py` | `bin/devsession/` | the dev session |
+| `bin/claimwait.py` | `bin/devsession/` | the dev session |
+| `bin/claudedefaults.py` | `bin/settings/` | reviews into a plugin, part 2 |
+| `bin/clonetidy.py` | `bin/reviews/` | reviews, the rest |
+| `bin/closedpr.py` | `bin/devsession/` | the dev session |
+| `bin/codeswap.py` | the host | none: it stays |
+| `bin/commentfooter.py` | `bin/reviews/` | reviews, the rest |
+| `bin/commentreport.py` | `bin/teamcomments/` | team comments, the rest |
+| `bin/conflictpass.py` | `bin/rebase/` | rebase, the rest |
+| `bin/devcheckouts.py` | `bin/devsession/` | the dev session |
+| `bin/devend.py` | `bin/devsession/` | the dev session |
+| `bin/devhands.py` | `bin/devsession/` | the dev session |
+| `bin/devintro.py` | `bin/devsession/` | the dev session |
+| `bin/devsession.py` | `bin/devsession/` | the dev session |
+| `bin/devstart.py` | `bin/devsession/` | the dev session |
+| `bin/devtell.py` | `bin/devsession/` | the dev session |
+| `bin/errorsctl.py` | `bin/errors/` | errors, the rest |
+| `bin/eventnews.py` | the host | wave 3 (the watcher) |
+| `bin/filelock.py` | `bin/core/` | core takes the last adapters |
+| `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/fixhold.py` | `bin/devsession/` | the dev session |
+| `bin/fixplace.py` | `bin/thread/` | the threads, the rest |
+| `bin/fixtools.py` | `bin/guard/` | the guard, the rest |
+| `bin/follow.py` | the host | wave 3 (the watcher) |
+| `bin/fullreview.py` | `bin/reviews/` | reviews, the rest |
+| `bin/ghbrowser.py` | `bin/guard/` | the guard, the rest |
+| `bin/ghreads.py` | `bin/core/` | core takes the last adapters |
+| `bin/gitreads.py` | `bin/guard/` | the guard, the rest |
+| `bin/interdiff.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/jarentry.py` | `bin/guard/` | the guard, the rest |
+| `bin/jobfiles.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/jobwait.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/limitsaid.py` | `bin/reviews/` | reviews, the rest |
+| `bin/localreview.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/locksleft.py` | `bin/reviews/` | reviews, the rest |
+| `bin/mainci.py` | `bin/mainred/` | main's red dot, the rest |
+| `bin/mergefacts.py` | `bin/automerge/` | Merge, the rest |
+| `bin/messenger.py` | `bin/core/` | reviews into a plugin, part 2 |
+| `bin/minechecks.py` | `bin/cards/` | cards, the rest |
+| `bin/minecommits.py` | `bin/cards/` | cards, the rest |
+| `bin/mineevent.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/minereview.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/minesteps.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/needsyou.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/netpasses.py` | `bin/netpause/` | the network pause, the rest |
+| `bin/newerreview.py` | `bin/reviews/` | reviews, the rest |
+| `bin/owners.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/paneinput.py` | `bin/core/` | reviews into a plugin, part 2 |
+| `bin/passapproval.py` | `bin/reviews/` | reviews, the rest |
+| `bin/passfolder.py` | `bin/reviews/` | reviews, the rest |
+| `bin/passfound.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/passnotes.py` | `bin/reviews/` | reviews, the rest |
+| `bin/passstop.py` | `bin/reviews/` | reviews, the rest |
+| `bin/passverdict.py` | `bin/reviews/` | reviews, the rest |
+| `bin/pausedstart.py` | `bin/netpause/` | the network pause, the rest |
+| `bin/pausepass.py` | `bin/reviews/` | reviews, the rest |
+| `bin/phone.py` | `bin/phone/` | the phone |
+| `bin/phone_legacy.py` | `bin/phone/` | the phone |
+| `bin/planlimit.py` | `bin/reviews/` | reviews, the rest |
+| `bin/postreplies.py` | `bin/fixpush/` | Auto-push, the rest |
+| `bin/pr-watchd.py` | the host | wave 3 (the watcher) |
+| `bin/preparing.py` | `bin/reviews/` | reviews, the rest |
+| `bin/promptwait.py` | `bin/devsession/` | the dev session |
+| `bin/prwatch.py` | the host | every move-out takes its part |
+| `bin/pullnote.py` | `bin/fixpush/` | Auto-push, the rest |
+| `bin/pushfixes.py` | `bin/fixpush/` | Auto-push, the rest |
+| `bin/pushready.py` | `bin/fixpush/` | Auto-push, the rest |
+| `bin/pushseen.py` | `bin/fixpush/` | Auto-push, the rest |
+| `bin/qr.py` | `bin/phone/` | the phone |
+| `bin/queueplace.py` | `bin/reviews/` | reviews, the rest |
+| `bin/readsnow.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/reapply.py` | the host | none: it stays |
+| `bin/rebasenow.py` | the host | none: it stays |
+| `bin/rebasetell.py` | `bin/devsession/` | the dev session |
+| `bin/refs.py` | `bin/refs/` | the reference repos |
+| `bin/refusals.py` | `bin/guard/` | the guard, the rest |
+| `bin/review-status.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/reviewdecision.py` | `bin/core/` | core takes the last adapters |
+| `bin/reviewmarks.py` | `bin/reviews/` | reviews, the rest |
+| `bin/reviewowes.py` | `bin/thread/` | the threads, the rest |
+| `bin/reviewqueues.py` | `bin/reviews/` | reviews, the rest |
+| `bin/reviewsave.py` | `bin/reviews/` | reviews, the rest |
+| `bin/reviewthreads.py` | `bin/reviews/` | reviews, the rest |
+| `bin/reviewtools.py` | `bin/guard/` | the guard, the rest |
+| `bin/rogue.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/scanreport.py` | `bin/failingchecks/` | failing checks, the rest |
+| `bin/selfcarry.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/selfmark.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/selfnews.py` | `bin/myprs/` | My PRs, the rest |
+| `bin/selfrecheck.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/selfreview.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/sessionenv.py` | `bin/core/` | reviews into a plugin, part 2 |
+| `bin/sessionfile.py` | `bin/core/` | core takes the last adapters |
+| `bin/sessionguard.py` | the host | none: it stays |
+| `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
+| `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
+| `bin/settlefinding.py` | `bin/settle/` | settle, the rest |
+| `bin/setup.py` | the host | none: it stays |
+| `bin/shortcommands.py` | `bin/shortpasses/` | the short passes |
+| `bin/shortevent.py` | `bin/shortpasses/` | the short passes |
+| `bin/shortlooks.py` | `bin/shortpasses/` | the short passes |
+| `bin/shortpass.py` | `bin/shortpasses/` | the short passes |
+| `bin/sidebyside.py` | `bin/core/` | core takes the last adapters |
+| `bin/skillauthor.py` | `bin/skills/` | skills, the rest |
+| `bin/skillclash.py` | `bin/skills/` | skills, the rest |
+| `bin/skillfiles.py` | `bin/skills/` | reviews into a plugin, part 2 |
+| `bin/skillsync.py` | `bin/skills/` | reviews into a plugin, part 2 |
+| `bin/skilltaken.py` | `bin/skills/` | skills, the rest |
+| `bin/skilltalk.py` | `bin/skills/` | skills, the rest |
+| `bin/startfail.py` | `bin/reviews/` | reviews, the rest |
+| `bin/startsoon.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/stoppedlock.py` | `bin/reviews/` | reviews, the rest |
+| `bin/takeover.py` | `bin/devsession/` | the dev session |
+| `bin/teamcarry.py` | `bin/teamcomments/` | team comments, the rest |
+| `bin/tellcard.py` | `bin/devsession/` | the dev session |
+| `bin/terminal.py` | `bin/terminal/` | the terminal |
+| `bin/threadcarry.py` | `bin/thread/` | the threads, the rest |
+| `bin/threadhint.py` | `bin/thread/` | the threads, the rest |
+| `bin/threadread.py` | `bin/thread/` | the threads, the rest |
+| `bin/threadreply.py` | `bin/thread/` | the threads, the rest |
+| `bin/threadreview.py` | `bin/thread/` | the threads, the rest |
+| `bin/threadsays.py` | `bin/thread/` | the threads, the rest |
+| `bin/threadsender.py` | `bin/thread/` | the threads, the rest |
+| `bin/ticketclaim.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketctl.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketfacts.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketflow.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketkey.py` | `bin/cards/` | wave 2 (cards) |
+| `bin/ticketlabels.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketmine.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketroot.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketsession.py` | `bin/devsession/` | the dev session |
+| `bin/ticketstart.py` | `bin/tickets/` | tickets, the rest |
+| `bin/tiekey.py` | `bin/devsession/` | the dev session |
+| `bin/triagenote.py` | `bin/reviews/` | reviews, the rest |
+| `bin/update.py` | the host | none: it stays |
+| `bin/updaterestart.py` | the host | none: it stays |
+| `bin/updatestep.py` | `bin/updates/` | wave 3 (the watcher) |
+| `bin/updatetop.py` | the host | none: it stays |
+| `bin/waitmark.py` | `bin/waits/` | waits, the rest |
+| `bin/watch-prs.py` | the host | wave 3 (the watcher) |
+| `dashboard/approvepress.py` | `bin/reviews/` | reviews, the rest |
+| `dashboard/configundo.py` | `bin/settings/` | settings, the rest |
+| `dashboard/fontfiles.py` | the host | none: it stays |
+| `dashboard/intervals.py` | `bin/settings/` | settings, the rest |
+| `dashboard/logread.py` | `bin/activity/` | Activity, Logs and Sessions |
+| `dashboard/looks.py` | the host | none: it stays |
+| `dashboard/mine.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `dashboard/minethread.py` | `bin/thread/` | the threads, the rest |
+| `dashboard/modelweek.py` | `bin/activity/` | Activity, Logs and Sessions |
+| `dashboard/mytickets.py` | `bin/tickets/` | tickets, the rest |
+| `dashboard/newcode.py` | the host | none: it stays |
+| `dashboard/pages.py` | the host | none: it stays |
+| `dashboard/pagestart.py` | `bin/errors/` | errors, the rest |
+| `dashboard/recency.py` | `bin/cards/` | cards, the rest |
+| `dashboard/replytext.py` | `bin/thread/` | the threads, the rest |
+| `dashboard/reviewpress.py` | `bin/reviews/` | reviews, the rest |
+| `dashboard/server.py` | the host | wave 3 (the server's routes) |
+| `dashboard/sessionsheet.py` | `bin/activity/` | Activity, Logs and Sessions |
+| `dashboard/settingsread.py` | `bin/settings/` | settings, the rest |
+| `dashboard/stream.py` | the host | none: it stays |
+| `dashboard/support.py` | the host | none: it stays |
+| `dashboard/termsession.py` | `bin/terminal/` | the terminal |
+| `dashboard/threadcard.py` | `bin/thread/` | the threads, the rest |
+| `dashboard/watched.py` | the host | none: it stays |
+| `dashboard/whatsnew.py` | `bin/updates/` | updates, the rest |
+| `dashboard/workerask.py` | `bin/reviews/` | reviews, the rest |
+
+### The move-outs left to do
+
+Each is a queue item: "Move-out: " and the name in the table. Its size, and what it waits for (its "Pinned: after"):
+
+- reviews into a plugin, part 2 (L), queued.
+- wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
+- core takes the last adapters (M); then main's red dot, the rest (S).
+- the short passes (M); then rebase, the rest (S).
+- errors, the rest (S); updates, the rest (S); the phone (M); the reference repos (M).
+- After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
+- After reviews part 2 too: the guard, the rest (M); skills, the rest (M); settings, the rest (S); Activity, Logs and
+  Sessions (M).
+- After wave 2: My PRs, the rest (M), then Merge, the rest (S); cards, the rest (S); the dev session (XL, 3 parts).
+- After the dev session: the threads, the rest (L, 2 parts); then settle, the rest (S) and team comments, the rest
+  (S).
+- After the dev session too: Auto-push, the rest (M); failing checks, the rest (M); waits, the rest (S).
+- After the dev session too: tickets, the rest (L); then the terminal (M).
+
+Core imports only core. Where a file bound for core reads a plugin today (`caller.py` and `messenger.py` read
+`bin/health/`'s session list), its move-out passes that in as an argument.
+
+A knot to untie: My PRs' private review, the threads, the dev session and Auto-push import each other today
+(`selfreview.py` → `threadsays.py` → `pushfixes.py` → `takeover.py` → `selfreview.py`). Tickets and the dev session
+too: `ticketfacts.py` reads the sessions, `ticketsession.py` reads the tickets' stories. As plugins they may not. Each
+move-out turns such an import into a hook point the other plugin fills; `tests/test_layers.py` fails a circle left.
+
+### The parked move-outs
+
+The 26 parked move-outs (`pr-watch-tools/parked/move-outs/`) take parts out of the big files. On 2026-10-13 none
+went back in the queue: each is built, or a queued item covers it. They stay parked.
+
+- Built: 79 the clock (`bin/core/clock.py`), 88 gh (`bin/core/github.py`), 89 errors (`bin/errors/`).
+- Reviews into a plugin, part 2: 82 a closed session opened again, 94 the queue, 95 one session and tmux.
+- Wave 2: 91 what each card says (cards).
+- Wave 3, the watcher: 80 health, 90 the watcher's schedule.
+- Wave 3, the server's routes: 81 the setup wizard, 92 team presets, 93 Settings' save and undo.
+- Wave 3, the pages: 70 to 78 and 83 to 87, the page's parts as components.

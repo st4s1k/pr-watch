@@ -1,0 +1,11 @@
+# Real words a mockup may show, each with the neutral word side-by-side.py draws instead (pictures/neutral.py reads
+# this file, then neutral-words.local.txt beside it). One "real = neutral" a line; a word matches in any case and keeps
+# its own (Bruno, BRUNO). Ticket keys in capitals and the words in PR Watch's config (its repos, your login, the hosts)
+# are found by themselves.
+# This file is in git, so it names nobody. The real words (teammates, the company, ticket prefixes for keys in small
+# letters, such as xyz-4271-schema) go in neutral-words.local.txt beside it, which git ignores; NEUTRAL_WORDS names
+# another file. A mockup that shows a new real name: add it there, in this form:
+#   XYZ = API
+#   Bruno = Lena
+#   bruno-silva = alex-kim
+#   Corpname = Acme

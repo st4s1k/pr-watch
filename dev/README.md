@@ -1,0 +1,482 @@
+# pr-watch-tools
+
+Tools for building pr-watch, in the repo's `dev/` folder, used from a Claude session opened in the pr-watch clone. Not
+part of the product: the app never ships them. The maintainer, 2026-10-13: "I want to be able to continue development
+from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from
+where the clone is (`runner/paths.py`, `runner/ts/world.mjs`): the tools root is the clone's `dev/`, and each work
+folder is `work(<name>)`, together in `../pr-watch-work/` beside the clone (dev, bugs, fix, bugfix, park, park-bugs,
+queue, queue-bugs, release, ship, test, tools; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
+another place.
+
+## Continue on another Mac
+
+1. `git clone <origin> pr-watch && cd pr-watch`
+2. `./install.sh`: PR Watch itself, from this clone.
+3. `dev/setup.sh`: the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
+   session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
+   command for each thing still missing. Run it again at any time: it changes only what is missing.
+4. Open Claude Code in the clone (`claude`): the dev board loads there. A new Mac's runner waits, stopped, until you
+   press Start on the dev board (`run-queue.sh start`): two Macs' runners take no turns yet.
+
+Layout:
+- `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below); `run-queue.sh boot`
+  is what the LaunchAgent `local.pr-watch-runner` runs at login: `start`, unless you stopped the runners.
+- `setup.sh`: a Mac ready to develop from this clone (above, "Continue on another Mac"); `defaults/`: the runner's
+  state a new Mac starts from (`gate.json`, `sessions.json`, `.test-later`).
+- `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
+- `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
+  rebase-resolve, changelog-merge, live, health, errorwatch, errorstore, requeued and cameback; `follow.py`, a runner
+  session followed live in a Ghostty window: the board's Session and a click on a runner's name in Sessions), `ship.py` (build sessions run it by its
+  path, so it is executable in git, as is every script with a #! line: `test_bypath.py`; it refuses release notes
+  with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
+  and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
+  says "Nothing visible yet": `lookcheck.py`; and a build that adds `cursor: pointer` under `dashboard/` (`vendor/`
+  aside), naming its lines, since a plain control has the arrow, as in a Mac app: `handcheck.py`; both read what the
+  build adds, not committed yet, through `builddiff.py`; and sets only its own runner's "Next:" or "Next bug:" line of
+  WORK.md's "## In progress", the bug runner's from `../pr-watch-work/bugs`: `nextline.py`;
+  when the two runners' ships meet, `workmd-merge.py` keeps both new lines with it),
+  `prompt.md` (the build sessions' prompt; a changed skill gets update-skill's check script by its path, and
+  update-skill itself is the maintainer's: `test_promptskills.py`) and `paths.py` (where every Python part finds the folders and the files they
+  share; `ts/world.mjs`'s `folders` has the same); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
+  node, `ts/toolsloop.ts`), `prompt-tools.md` (its
+  build sessions' prompt) and `tools-work.py` (work.md's first item, a Queue line it cannot read, an item under Done
+  or parked);
+  `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
+  `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
+  below); `ts.sh` (node for the runner: `find_node`, `run_node`) and `ts/`: the runner in TypeScript, by node
+  (below).
+- `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
+  board's Dev tools fold.
+- `board/`: `progress.py` only, for the progress skill (it lives in pr-watch's `.claude/skills/progress` and calls
+  this file): it hands its arguments to `devboard/progress.mjs`, the board's own read run by node. The readers that
+  were here (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
+  2026-10-07: `devboard/hooks/reader/` (below).
+- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
+- `hooks/`: `session-size-reminder.py`, a hook of the dev session.
+- `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
+  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
+  `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
+- `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
+- `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
+  headless Chrome of mock and side-by-side, `neutral.py` and `neutral-words.txt`, the neutral names side-by-side
+  draws its mockup with (PR Watch's tracked files keep no real names: ticket keys, repos, teammates, the company;
+  a picture inside the mockup is blurred), `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
+  `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
+  it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
+- `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
+  (Pause or Resume for every runner, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
+  the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
+  a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
+  model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
+  setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort low to max; workflows on and off; written to
+  `state/sessions.json`), the runner's
+  banner, Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
+  doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
+  review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
+  the stages Build, Check, Push, Release, its build's own cost against the usual one, in % of the week as the Usage
+  card counts it ("this build ≈ 2.1 %, usual ≈ 0.8 %"; M units while the week is not calibrated;
+  `hooks/reader/owncost.ts`, `hooks/weekshare.ts`); its edge pulses green while the
+  runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
+  restarts, red only when it stopped; with nothing in flight, what its runner waits for: the ship lock ("Waits for the
+  bug runner's release v1.154.3." "Since 13:25. Then it pushes the queue change."), stopped and why, paused by you or
+  by the health check, the usage gate ("Waits for room · about 02:10.", `hooks/runnerwait.ts`), "Nothing builds or ships now." only when it has
+  nothing to do; the bug runner's and the tools' In flight the same, one card for every lane
+  (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
+  of them, its stages as cards where wide, as lines where narrow); an item built in parts names
+  the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
+  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it, Bugs in flight under Queue (the bug
+  runner's item, its stages as In flight's, its state; red stopped, amber not running), Tests job beside them (the full
+  suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
+  queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
+  "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
+  with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
+  the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
+  under it grey lines, each led by its mark: the calendar and when the week resets, where builds pause and the gate: a
+  switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json
+  after a run of presses, the latest last; then "on pace again about Thu 14:20" while builds wait, and "no pause from
+  Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each under its own In flight card, Queue
+  under In flight, Bugs under Bugs in flight; each list as its runner works it, its counts in its title, "1 building · 29 waiting";
+  its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
+  numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
+  commits that name a part; every list (Queue, Bugs, the tools' Queue, Released, their Done) is drawn by one list
+  card, `hooks/ui/List.tsx`, with the same title line and border; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
+  8, 10 or all, 4 at first (the board's own dropdown, as every dropdown on it: a click opens its list over the card,
+  nothing moves, a click on an option picks it, a click elsewhere or Escape shuts it, ↑ ↓ and Enter work, near the
+  bottom it opens upward: `hooks/ui/Dropdown.tsx`, `hooks/dropdown.ts`, `hooks/dropdownio.ts`); ▲ ▼ only when items are hidden, the scroll by that many; the pick kept across reloads in
+  $.state, `hooks/listsio.ts`; each queue, the tools' too, dims the items the 5-hour window will not reach under a
+  line "── window resets 03:50 · ≈ 6 % left ──" and fades those the week will not reach under "── the week runs out
+  here · resets Mon 08:00 ──", with the gate on also "── builds pause here · go on ≈ Tue 09:00 ──" (yellow, as the
+  pause in Usage's chart, the items under it faded all the same; over the first
+  item whose build does not fit under the pause point when it starts, with what starts before it in any runner, as
+  the runners' gate: `hooks/gateroom.ts`,
+  after its runner's items before it built in their usual time, `hooks/reader/buildtime.ts`; when the calendar
+  lifts the pause point over it; "no pause from Sun 20:00" when that comes first, the pace line from `hooks/reader/weekstart.ts`, the time from `hooks/gate.ts`); each item expected to
+  cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
+  stopped, off or paused by you takes none; Resume gives it its turns again):
+  `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
+  left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
+  the flaky tests of the last 7 days, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
+  ("▸ DEV TOOLS  building: <item>     1 parked · 3 waiting", folded at first; "devboard updated to <v>" first
+  after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
+  being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
+  its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
+  after their restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
+  work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
+  gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
+  fold's head: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The states line under the top: the runner's, the bug runner's, the tools runner's and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner: running · ≈ 31 %   … others ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on more lines, each runner whole, where one does not hold them). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
+  over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
+  hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
+  ends at the card's bottom and what lies below takes its own clicks: hooks/ui/scrolled.ts; a scroll alone keeps the
+  board as last laid out and only cuts a new window from it: hooks/laid.ts); a click on a card's title
+  line or the border over it folds the card to that line, another opens it (every card: a dim ▾ or ▸ before its
+  title, its words kept; no Show or Hide; kept in the board's store for every session, `hooks/folds.ts`,
+  `hooks/headclick.ts`, `hooks/foldsio.ts`; at first Errors, Notifications, Sessions and the Dev tools folded); a click in Queue, Bugs,
+  the dev tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
+  and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
+  gate lie over the hit layers,
+  Pause on each In flight card, the Dev tools fold's too (that runner only: Resume while you paused it, the card saying
+  "Paused by you since 21:04"),
+  Watch on each In flight card (a card of its own: its runner's Claude session, what it runs on, the last 12 steps, read
+  only; live.py keeps each session's steps in <answer>.live; wide, under the two top columns across the full width,
+  both open side by side; narrow, under its In flight card; Watch again closes it), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
+  line, "3 handled today · 1 in progress", first "1 came back this week" when an error came back after its fix shipped
+  in the last 7 days; open, newest first, each "HH:MM  severity  message" and under it what the
+  triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
+  "… · fixed in v1.88.1 · done", in red "→ came back after v1.156.3: <title> · queued"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
+  `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log, opened by Sessions' Log. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
+  a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`, `hooks/terminal.ts`) the bars are block
+  glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
+  `state/.progress-series`; `specs/board-ghostty.md`), its "Week ▾" a dropdown (kept across reloads) whose Day draws
+  today hour by hour, from the reset's hour, with the last 3 h's pace dotted up to the pause line and under it when
+  builds pause at that pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
+  gate on a bar on now's dot at true size: what the running builds still need, then the next build's cost on top,
+  green when it fits under the pause line, red when it waits, with a dotted line to a ring where builds go on, its time
+  in the hour row and "next build fits" or "next build waits till 03:40" under the chart (`hooks/dayroom.ts`); every other
+  terminal keeps the box-drawing bars and the one-row week. Links open on ⌘Click (`hooks/links.ts`): a release's
+  version its GitHub page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
+  message its record's link. Nothing moves with /config's reduced motion. One toast per session for
+  a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
+  not apply (its queue.log line, the last day's), a new Stuck row or a build at twice its usual cost; each stays in the
+  Notifications card until dismissed, never cut there (a long one wraps under its text, the × on its first line). Reads the runners' files itself every 5 s while
+  open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py
+  at most once a minute). `/progress` says the same read in named sections, one line per thing, with no Claude turn
+  (`specs/progress-format.txt`: the time; what was released today, the last three in columns; Running now, a row each
+  for Build, Tests, Tools and Bugs, and Errors when an error came back after its fix shipped this week; Needs your answer, the groom's asks and every parked item, each its question; Usage
+  in one line; a section with nothing in it left out; a line at most 100 columns). Only where the board runs; it remembers the time of the look,
+  `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as progress.py took them (with `--all` or `--since`,
+  Released counts from then). Only in
+  interactive sessions in the pr-watch clone or pr-watch-tools or a folder under them (`hooks/places.ts`; never
+  pr-watch-dev or ../pr-watch-work/tools); there it names its session pr-watch-dev as it
+  starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
+  the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
+  `hooks/dropdownio.ts` what opens and shuts a dropdown, `hooks/laid.ts` the board as last laid out, kept while only
+  the scroll changes, `hooks/components/` one TSX component per part of the board,
+  `hooks/ui/` the pieces they share (Line, Card, the hit layers, the dropdown), `hooks/model.ts` the read as a type, `hooks/statefiles.ts` the runner's state files as it writes them
+  (shared with the runner's TypeScript, `runner/ts/`); `hooks/reader/` the read itself, a file per part (the runners'
+  lines, their processes and builds, the item in flight, the lists, releases, usage, sessions and their cost, the
+  tests job, the tools, the stop, the errors, Stuck, which "default", the suite log; `progress.ts` puts it together,
+  `words.ts` lays it out for /progress: `running.ts` its rows, `needs.ts` its questions, `parked.ts` what a parked
+  item asks; `items.ts` reads a list's items as `runner/queuefile.py` does, a title that runs onto its next line
+  too), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
+  same read by node (`--peek`, `--json`, `--since`, `--all`, `--log`, `--work`, `--tests-job`, `--gate`); a read
+  given whole in the file `DEVBOARD_READ` names is drawn instead (the tests, preview.mjs); `tsc -p devboard` checks
+  it. Try it: `claude --plugin-dir
+  dev/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
+  `tests/*.test.ts`, each with 30 s to run on a busy Mac, `tests/test.ts`; `tests/kit.tsx`, the reader's in
+  `tests/reader-*.test.ts` on a made-up world, `tests/world.ts`; `tests/writing.test.ts`, no sentence over 25 words
+  on the board, `tests/sentences.ts`;
+  the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check; the Python and bash parts'
+  `python3 -m unittest discover -s tests -p 'test_*.py'`; the runner's parts in TypeScript, `node --test
+  runner/ts/tests/*.test.mjs`; name some to run only those). Before them, once
+  a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a
+  failed type check names the TypeScript version; `preview.txt` shows it as text (`node
+  preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
+- `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
+  queue the runner sees at its next look (`--dry-run` prints the place only). An item file the runner's apply cannot
+  read (a number before its bold title, no bold title first) is refused with why.
+- `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
+  icons, shot by headless Chrome at 144 dpi and opened (`--width`, `--height`, `--theme`, `--no-open`). The styles are
+  put together as the page's server does (`pictures/pagecss.py`: common.css inside the page's `@layer base`, then each
+  part's styles), so a mockup of a part looks like the part: its links, its buttons.
+- `pictures/side-by-side.py <built.png> <mockup.png> --out <picture.png>`: the built part next to its accepted mockup,
+  in one picture, each at its real size and named ("Built", "Mockup", its file and width). A 144 dpi picture counts as
+  a 2x shot (`--built-scale`, `--mockup-scale` for a 2x shot with no dpi). A build that changes the look puts it in
+  its commit, in `tests/looks/` (`runner/prompt.md`), and the
+  review fails any difference it shows. The maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern".
+
+- `pictures/panel-states.py [--variant NAME=FILE.js] [--only 1,2] [--no-now] [--rows N] [--out DIR]`: the real menu-bar panel
+  in every state of its top line as one sheet (sandbox + headless Chrome, no tokens); variants are JS files run on the
+  page, one column each next to "Now". Run from a pr-watch folder.
+- `pictures/page-shots.py <out> NAME=PATH[|JS] … [--width] [--height] [--clip x,y,w,h | #selector] [--open]`: screenshots of any
+  page of the sandbox app after its first read, with optional JS run on it first.
+- `runner/rebase-resolve.sh <worktree>`: finishes a stopped rebase whose conflicts are only docs pictures (main's kept); the
+  runner calls it, and for any other clash `rebase_fix` (`runner/ts/rebase.ts`) starts one short session that settles it
+  (a parse check of what it resolved, no test run: the tests job tests each release).
+- `old/restart-on-rebase-stop.sh`: a one-shot guard (2026-10-02) that rebased a stopped item and restarted the runner;
+  superseded by `rebase_fix` (`runner/ts/rebase.ts`).
+
+Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
+configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
+script here (or a pr-watch command, when it runs inside a review pass).
+
+Rules: check `usage/usage.py` before each build; a build starts only when there is room for it under the pace line
+plus the gate's points (0 by default): the week's use, what the builds running in the other runners still spend and
+its own expected cost together at or under it; it never waits in the last 12 h before the weekly reset (`usage/usage.py
+--gate --cost --running`, its points in `state/gate.json`; the figures from the dev board's own read,
+`runner/ts/gateask.mjs` and `devboard/hooks/gateroom.ts`, so the board's pause line and the runners never differ; the
+runners ask one at a time, and one the gate lets go leaves a claim on its item in `state/.gate-claims.json` that the
+others count until its build shows, at most an hour; a board read that fails is said in queue.log;
+the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of claude for the whole week", and
+2026-10-13: "yes" to room for the next build, counting the running ones: with the week alone, all three runners
+started the moment use dropped to the line and their builds pushed it back over; it replaced "no pause from 100 −
+points % of the week", which replaced 15 % ahead and a 4 %-a-day cap). A build that waits says so in queue.log
+("Build waits for room: ... Room about 02:10"), the board "waits for room · about 02:10". The pace line runs from the week's start to its reset; after a refill (the week's % drops with
+the same reset time) it starts again from the refill, kept in `state/usage-refill.json`; report
+each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions cost more per reply).
+
+## The queue runner
+
+`run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
+the usage gate; what ../pr-watch-work/dev has uncommitted goes on a branch `stopped/pr-watch-dev-<time>` ("kept what
+pr-watch-dev had uncommitted: branch ..." in queue.log; found 2026-10-09: an earlier build's leftovers stop the next
+one), then a fresh headless session builds and commits the first item there (prompt: `runner/prompt.md`) and ends
+with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
+shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds; each file from a temp file, its parser
+killed after 60 s, `runner/ts/parsefile.mjs`: a file that timed out is checked once more, a second timeout stops the
+ship with "the parse check timed out on <file>" and no fix session); when the item changed README.md or docs/, PR
+Watch's own `tests/run.sh test_docs` runs on it in the fix folder too (`runner/ts/docs.ts`, seconds: the README stays
+short, every link lands; "<sha> passes test_docs" or "fails test_docs", its log `sessions/docs-<sha>.log`; found
+2026-10-09: three builds each added a README line and test_docs failed only after the release); each check that
+fails gets one fix session, then the item parks; it pushes and releases (minor with an **Added**, else patch; a cut
+that another push moved main under is cut again at the new head, 3 times at most, "main moved during the cut: cut
+again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-failed-<HHMM>.log`, named in its "failed"
+line): shipping never waits for the full suite. The tests job (tmux `pr-watch-tests`, started by `start`; the
+maintainer, 2026-10-06: "tests can be a separate parallel job on the release tag or something, and you can add
+bugfixes to the queue later")
+runs the full suite on each new release tag in ../pr-watch-work/test, one at a time (a newer tag waits; the tags in between
+are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
+item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;
+`runner/ts/bugitems.ts`). A release it cannot check out stays untested and is tried again at each look, said once
+("tests vX: no checkout, trying again: <what git said>"); an index.lock there that no git holds, older than 10 min, is
+removed and the checkout tried once more (`runner/ts/checkout.ts`). Its state, for the devboard:
+`state/tests-job.json` (written by `runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests`
+ends it. While `state/.test-later` exists the build prompt says to write tests and run none.
+The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):
+run-queue.sh and runner/tools-runner.sh are a few lines that hand their arguments to `runner/ts/cli.mjs`
+(`runner/ts.sh`'s `run_node`: the first node that runs `.ts` files, 22.18 or newer, on PATH, else Homebrew's, else
+nvm's newest; board/progress.py and devboard/check.sh find node the same way). Bash stays node's parent, so the board
+still finds `run-queue.sh <command>` in ps. No node: said in queue.log, nothing runs. Each part is a pure `.ts` file
+that decides, given a world; the `.mjs` beside it reads and writes for real. The runner's folders come from where it
+is, $HOME and the lane, LANE (`runner/ts/world.mjs`'s `folders`). run-queue.sh's commands: `runner/ts/commands.mjs`;
+the parts alone, by hand (`node runner/ts/cli.mjs <part>`: tests-state, queue-flakes, session, ready, nap, hold,
+groom-day, replay, fix-tree, watch-look, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
+failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
+(<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
+status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
+(`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, what went wrong `trouble.ts`, the doctor `doctor.ts`,
+`watchworld.mjs`; its lanes and their stuck rule are the board's too: `devboard/hooks/reader/watchlanes.ts`,
+`lanehang.ts`); the build loops (`buildloop.ts`, the
+inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools runner's `toolsloop.ts`, `toolsland.ts`,
+`toolsworld.mjs`; what both do at each pass, `pass.ts`); one Claude session and its waits (`session.ts`, `waits.ts`,
+`hold.ts`; `sessionworld.mjs`, `waitsworld.mjs`, `lockworld.mjs`: claude and live.py side by side under node,
+claude's pid in `<answer>.pid`; nothing on the maintainer's screen, `screen.ts`: every session's prompt ends with the
+rule, no window, no app, no `open`, no osascript, never /tmp, and `runner/screenguard.py`, a PreToolUse hook given
+with `--settings`, refuses a Bash or Monitor command that names NSWindow or NSApplication, or runs open or osascript); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
+`park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go, and who holds it and
+what for, `<lock>/for`: "the bug runner: release v1.154.3"; one that waits says so once in queue.log; `parsefile.mjs`: one
+parse, 60 s at most); the tests job
+(`testsloop.ts`, `checkout.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees
+the runner's folders; `gitlock.mjs`: an index.lock's age and whether a git holds it, by lsof); the errors loop
+(`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the
+fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tests job and the errors loop say it once
+and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
+said ("stopping: the loop failed in node (<its error>)"), so a half-built item never builds twice. The item being
+shipped ships beside the next build in a node of its own (`node runner/ts/cli.mjs ship <sha> <answer file>`: a session
+of its that started is never run again). The queue change a pass took (the inbox, the order) is pushed to main alone
+before its build starts (under the ship lock; when an item is being shipped, on top of it once that is on main), and
+its inbox files move to `inbox/done/` only then: a build that fails, parks or is cut takes no queue change with it
+(2026-10-07: a build cut by the usage limit took five). A push that cannot happen stops the runner, its files kept.
+An item built twice that comes a third time unchanged stops it: "no progress on … twice" (`pass.ts`'s tries).
+Unchanged means its whole text, title and body, and the runner's own "Next:" line of "## In progress", in WORK.md at
+the pass's base (`inbox.ts`'s itemState; the tools runner: the item's text in work.md). A part built writes "Part N
+built" in its item and names the next part on that line, so each part counts from 1 again (2026-10-08: the one-look
+item stopped the runner after two parts). The build prompt also asks for "Built in <N> parts" in the item and
+"<title before its colon>, part N: <what>" as the commit's subject and on the "Next:" line: the dev board reads them.
+The state files it writes are described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with
+the same types.
+`tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
+The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
+isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
+paused or the health check is red, `runner/errorwatch.py --take` (through `pr-watch-ctl.sh errors --json`: new or
+failing again, open, at most a batch per 10 min). A batch gets one short `triage` session (`runner/ts/session.ts`,
+so Pause, a network drop and the cost line work as for the others): a PR Watch defect becomes an S · bug item
+(`queue-add.py --force`, unless the Bugs list or inbox/bugs has it: "already"), a network drop or a known passing thing
+queues nothing, and each outcome goes to `errorwatch.py --outcome` (`state/errors.json`, `runner/errorstore.py`).
+An error whose fix shipped already is "back" (the maintainer, 2026-10-12: "not fixing the same thing over and over
+again"): the triage finds the fix in CHANGELOG.md's release notes, by title and cause, and `errorwatch.py --back`
+checks that the error happened on that version or later (`runner/cameback.py`: the record's version, else the one
+PR Watch's actions.log says was installed then), opens the item with "Came back after <fix's title> (vX.Y.Z), commit
+<sha>", queues it and records kind back; an error from before the fix stays "already" or "known". /progress says
+them in one line under Running now, "Errors  1 came back this week, after v1.156.3: <title>".
+After READY the records are acknowledged in PR Watch (`errorwatch.py --settle`, through `errors-ack`; one with no
+outcome comes again); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
+board's Errors card shows each record, what the triage decided and, for a bug, where it is (queued, building,
+shipping, fixed in vX.Y.Z, parked or dropped, from the bug runner's lines). A bug dropped and queued again under a new
+title in the same change (its removal and its item in inbox/bugs/done: the same name, or written in the same moment)
+is followed under the new title, "→ bug queued: <new title> · fixed in v1.152.2"; dropped with no new item, it says
+"dropped" and is done (`runner/requeued.py`, the board's `reader/requeued.ts`).
+Session settings (2026-10-06, the maintainer: "it's the model and effort for the spawned sessions for build test and
+so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
+and the tools runner their own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it
+starts and keeps them to its end: `--model` and `--effort` (none for default: Claude Code's own); with workflows on, a build's prompt
+allows one workflow, for its review step only. No session may set a wakeup or a timer (`--disallowedTools`
+ScheduleWakeup, CronCreate, CronDelete): `claude -p` stays up until a wakeup fires, so the runner waits for nothing
+(found 2026-10-10: a build said READY at 23:57 and was still up at 00:14). What it runs on is in
+`sessions/<answer>.how` (Watch's header; its lane on a second line, the runner whose own Pause holds it on a third) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
+Code started it on, from its init event, in `sessions/<answer>.model` and `.effort` (`runner/live.py`), for the dev
+board's "default (Opus 5.5)" and "default (xhigh)".
+A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
+`stop-all now|after` is the dev board's Stop (below);
+`restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
+not run stays as it is, one you stopped after its item stays stopped; the watchdog at once); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
+session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
+change would conflict.
+
+## Stop and Start (2026-10-07)
+
+The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
+different from pause". The dev board's Stop asks "Stop now" · "After the current items" · "Cancel" and runs
+`run-queue.sh stop-all now|after` (`runner/ts/stop.ts`): `state/STOPPED`, then the end in tmux `pr-watch-stop`. Stop now:
+no Claude session and no push starts; a push or release under way (the ship lock) or a tools merge and its Done line
+finishes; then every loop ends (the three runners, the tests job and its suite, the errors loop, the health loop, the
+watchdog) and every runner session with it, not kept for a resume. After the current items: each loop finishes its
+item and ends by itself, then the same. The inbox items a killed build had taken are on main already (pushed before
+it began; `inbox.ts`'s `saveQueue` still pushes a base that is one WORK.md-only commit on main); what a
+build left uncommitted goes on a branch `stopped/<folder>-<time>`, its folder left clean. The board: an amber "Stopped by you at HH:MM", never red, and [ Start ]: `run-queue.sh start`,
+which ends the stop (and a Pause) and starts everything; interrupted items build again from scratch. Kept: the
+queues, the inbox, the logs, the branches. Never touched: your own sessions. Spec: `specs/stop-start.md`.
+
+## The tools runner (2026-10-07)
+
+The maintainer: "I hoped it would be automated", then a third runner, "tool runner". tmux `pr-watch-tools-runner`
+(`runner/tools-runner.sh loop`, LANE=tools, run by node: `runner/ts/toolsloop.ts`; `run-queue.sh start` starts it,
+`stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time. The tools are the pr-watch
+repo's `dev/` (2026-10-13: "I want to be able to continue development from any github host or machine, so
+pr-watch-tools has to become part of the repo"), and their queue is `dev/work.md` on main as GitHub has it
+(origin/main): an item lands on main and is pushed, from any Mac. Each pass: the clone takes main when nothing is in
+the way (below); the same waits as the others (STOP-tools, Pause, the health check, the usage gate); the tools' inbox
+(`inbox/tools/`: `<NN>-<name>.item` and `remove-<name>.txt`, as the feature runner's; the daily groom's drops and a
+doctor's items come this way, and so can yours) put in work.md and work.md put in order (`groomTools`, inbox.ts's
+apply; an item written as a bullet, "- **title** …", is numbered first), in a worktree at main, pushed to main alone,
+its inbox files moved to `done/` once there; then the first item, or a Queue line it cannot read said in queue.log
+(never "empty"; 2026-10-08: six items written as bullets waited six hours): a fresh worktree of the repo at main,
+`../pr-watch-work/tools`, on branch `tools/<slug>` (the board's types copied in), one build session in its `dev/`
+(`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or `PARKED`; then the
+runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that moved; after a passed
+check, a main that gained only work.md, specs/, notes/, mockups/, memory/, runner/charter.md or pr-watch's own files
+outside `dev/` gets no new check), one fix session when it fails; then under the land lock the item under work.md's
+Done with its commit and the commit's paragraph (`runner/tools-work.py`), both pushed to main under the ship lock
+every runner pushes with (a main that moved meanwhile: the Done line taken back, rebased, checked again unless only
+words; GitHub not reachable: the push waits, as the others'), the worktree and branch gone. A change only under
+`dev/` makes no release: the tools runner never cuts one, and the feature and bug runners replay their items over
+it. Then the clone (the live folder the runners run from) takes main by a fast-forward, never over its own commits
+or edits: while it cannot, the item stays Live, why in its note ("waits: your edits to dev/x in the clone"), and each
+pass tries again. Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting for
+the maintainer", pushed too, its branch kept. Runner files the clone took (run-queue.sh, runner/, board/, usage/,
+hooks/, and the board's reader and statefiles.ts, which the runner's TypeScript reads with), also ones that came from
+another Mac: `run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files, one
+you stopped stays stopped; restart-wait runs in its own tmux session, so the tools runner never waits on itself); the
+board reloads by itself. Each stage in `state/tools-flight.json`, each step in queue.log ("[tools] "). The watchdog
+starts a tools runner that ended with no word of its own again, and gives one that stopped with a reason a doctor (at
+most 3 in 12 h). Spec: `specs/tools-runner.md`.
+
+## Adding to the queue while the runner works (2026-10-01)
+- Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
+  the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner puts it at <pos> in the next
+  build's base (a "WORK.md: queued ..." commit, pushed to main alone before that build starts); no stop needed.
+  Position by the rule in DECISIONS (size ascending, then bug > behaviour > feature > docs > polish), counted on the
+  queue as it will be when the runner next looks (the item being built has removed itself by then).
+- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
+  the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs).
+- The runner applies the inbox with `runner/inbox-apply.py` (2026-10-07: an item failed while the removal beside it
+  went through, and the queue lost an item): a file applied moves to `inbox/done/` once its change is on main; one
+  that is not moves there at once as `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item:
+  <why>", "  not dropped: ...") and a notification on the dev board. A removal and an item written within 10 minutes of each other go both or neither.
+- Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `runner/groom.py` is the one order
+  of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule (size, then
+  kind, move-outs last), equal ones as they came. At every apply (each pass of each runner's loop) the runner puts its
+  list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
+  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); an item written as a bullet ("- **title** …") is
+  numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md
+  (with its inbox, `inbox/tools/`, in a worktree at main, pushed alone). `queue-add.py` places a new item by the
+  same order. Once a day (24 h after the last, `state/.groomed`; the maintainer, 2026-10-07: "once a week is too
+  slow") the feature runner starts one short `groom` session: it drops only what it proves shipped or duplicated in
+  the Queue, the Bugs, Waiting for the maintainer and the tools' queue (`groom.py drop`: through each runner's inbox,
+  the tools' `inbox/tools/` too), and asks you about the rest (`groom.py ask`): `state/groom.json`, on
+  the dev board's Waiting on the side ("Groom") and in /progress, each ask only while its item is still in a list
+  (dropped by hand: gone; the next groom starts the record afresh).
+- `run-queue.sh start [sha]`: with a sha, that built commit is tested and shipped while the next item builds on it.
+  It also starts the watchdog (tmux `pr-watch-watchdog`); `run-queue.sh unwatch` ends it (do that before working on
+  a stopped runner by hand).
+- Flaky tests (2026-10-04, DECISIONS "A flaky test is a bug"): a test that fails in the full run and passes alone
+  (in the rerun, or 3 of 3 alone after a fix session) goes into `state/flaky.log` and becomes an S · bug queue item at once
+  (`runner/ts/suite.ts` and `runner/ts/bugitems.ts`, through `runner/queue-add.py`: "<test> passes every time."); a test
+  flaky before gets "rewrite it or delete it". The board's Waiting card counts only the last 7 days of flaky.log, each
+  test once (2026-10-13; `devboard/hooks/reader/flaky.ts`); the file keeps every line. The rerun after a failed full run takes only the failed tests by name (their class when a setUpClass
+  broke or a part hung); full runs and quick checks at TEST_JOBS=4.
+- Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
+  when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test
+  passes 3 of 3 alone (`state/flaky.log`), else the item is parked (`runner/park.py`: out of the queue into WORK.md's Waiting for
+  the maintainer, its text in `parked/<slug>.item`, its build at `refs/parked/<slug>`, the queue goes on; two parked
+  in a row stop it). A park finds the item by the title its build started with (the "start:" line; a build may rename
+  it), else by the build's subject. When the runner parks a build and finds its item neither way, it parks it under
+  that title anyway: nothing leaves the queue and the runner goes on. A session stopped by the account's usage limit
+  is tried again a minute after the limit resets, never parked: the time its message names ("resets 8:50pm
+  (Europe/Athens)": "again at 20:51 (the limit resets 20:50)"), or 30 min when it names none or one more than 5 h
+  away (`runner/ts/limitwait.ts`; every runner and the ship's fix session; the watchdog's doctor at most 30 min
+  later, so the watchdog keeps looking). /progress names parked items and flaky tests.
+- The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
+  or rather orchestrators responisiblity, the main runner"; spec: `specs/watchdog.md`). The runner, the bug runner,
+  the tools runner, the tests job, the errors loop and the health loop each get one doctor session (at most 3 in 12 h
+  a lane, no usage gate) for: a stop that is not STOP nor an empty queue (then the runner starts again); a release
+  that failed (fixed, then cut again: `run-queue.sh release`); a stage or session stuck, past three times its usual
+  time awake from the last ships and builds, at least 10 min, with no new line from its lane nor a new step from its
+  Claude session; the Mac's sleep does not count (noted at each look in `state/.mac-sleep`). The doctor ends the hung
+  process; still stuck, the lane restarts, a ship that hung shipped first. A lane gone with no word starts again; one
+  turned off by `stop-tests`, `stop-errors` or `unwatch` stays off until `start`. The doctor settles it (rebase, fix,
+  ship through `run-queue.sh push`, park, end a process) and fixes the cause where it lies: PR Watch's scripts as an
+  S · bug item, the tools as a tools item in work.md. Every runner session's prompt opens with `runner/charter.md`,
+  who does what. Each step in queue.log: "watchdog: <lane> <what went wrong>: <what the doctor did>". The watchdog
+  starts again by itself when its code changes, and `run-queue.sh restart` restarts it at once. The dev board reads
+  the ship that runs (a Check with no line yet shows as running), shows a stuck stage amber ("stuck 3 h 52 min
+  (usually under 1 min) · the watchdog is on it"), then "Unstuck at 02:31 (Check ran 4 h)" for an hour; red stays
+  for a runner that stopped.
+- Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
+  healthcheck is green", "operations that don't require claude let them finish"): `runner/health.py` checks GitHub,
+  Claude's servers and Claude's login (`state/health.json`, every 30 s from tmux `pr-watch-health`); while it is red,
+  or while `state/PAUSED` exists (the dev board's Pause, `run-queue.sh pause`; `resume` ends it), no Claude session starts; a
+  session the network or a Pause cut off goes on in the same session (`claude --resume`, its id from `runner/live.py`)
+  once it is green. So does one that ended while its background task still ran: `claude -p` stops that task 10 min
+  after the last turn ("Background tasks still running" in its .err), and the session is told to run it again in the
+  foreground (found 2026-10-09: a build's review agent stopped so, no READY line, the runner stopped). Suites, parse
+  checks and git steps go on; Pause lets a running suite finish and starts no new one.
+- Each runner pauses on its own (2026-10-09, the maintainer: "I wish I could choose which runners to leave going
+  overnight", "pause not stop"): an In flight card's Pause (`run-queue.sh pause queue|bugs|tools`, `resume <runner>`)
+  writes `state/PAUSED-<runner>`; only that runner's Claude session ends (its pid's `.how` names its runner), it starts
+  no new session or item, and at Resume its session goes on in the same session. The others go on; a push or release
+  under way finishes first, a rebase session in it too (it holds the ship lock the other runner pushes with). The top line's Resume leaves a runner paused on its own as it is; Start clears every
+  Pause. The watchdog sends no doctor to a runner paused by you, nor do the tests job, the errors loop and the
+  watchdog's doctors wait for a runner's own Pause.
+- Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
+  (CHANGELOG.md merged by `runner/changelog-merge.py`).
+- Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped);
+  the first two share `runner/queuefile.py`'s insert and remove with the runner's apply, and `ship.py --remove` its
+  remove (the item from the Bugs, the Queue or Waiting for the maintainer).
+- `usage/usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
+  (`usage/usage-anchor.json`), else from the calibration; `--series` the week hour by hour for the board's chart,
+  with when the week started (the Day view's hours). Anthropic's week is a whole %: each reading keeps when it last
+  went up, and the gate, `--series` and the pace words add the tenths this Mac used since (`usage/tenths.py`, at
+  most x.9, also after a failed fetch); the % shown stays whole, the tenths said after it for the board's forecast.

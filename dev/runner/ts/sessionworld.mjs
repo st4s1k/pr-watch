@@ -1,0 +1,60 @@
+// One Claude session's world (runner/ts/session.ts), read and written for real: the lane's settings
+// (runner/settings.py), the answer files in sessions/, claude itself with its stream through runner/live.py, what it
+// cost (usage/usage.py), the file its caller reads its end from, the screen guard in the tools' runner/; the waits
+// are waitsworld.mjs's. Its folders: world.mjs's folders(); <dir>: the folder the session runs in.
+import { spawn } from 'node:child_process'
+import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { guardSettings } from './screen.ts'
+import { session, settingsOf } from './session.ts'
+import { waitsWorld } from './waitsworld.mjs'
+import { exited, fileStamp, fillPrompt, python, readText } from './world.mjs'
+
+// claude <args> in <dir>, its stream into live.py <answer> <label> (both children of this node, as the board's Watch
+// finds them: live.py names the session), its stderr added to <answer>.err, its pid in <answer>.pid while it runs (the
+// dev board's Pause and Stop end it by that pid); WHO: who a lock its commands hold names (a doctor's push)
+async function runClaude(f, dir, answer, label, args) {
+  const live = spawn('/usr/bin/python3', [join(f.t, 'runner', 'live.py'), answer, label],
+    { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
+  const err = openSync(answer + '.err', 'a')
+  const env = { ...process.env, WHO: f.who }
+  const claude = spawn('claude', args, { cwd: dir, stdio: ['inherit', live.stdin, err], env })
+  closeSync(err)
+  live.stdin.destroy()                              // claude has its own end of the pipe: live.py reads to its end
+  claude.once('error', (e) => appendFileSync(answer + '.err', `claude: ${e.message}\n`))
+  if (claude.pid) writeFileSync(answer + '.pid', claude.pid + '\n')
+  await Promise.all([exited(claude), exited(live)])
+  rmSync(answer + '.pid', { force: true })
+}
+
+// The SessionWorld of runner/ts/session.ts; <got>: the file its caller reads the session's end from ('': the part
+// that runs it waits for it itself). One that holds a lock (a rebase in a push holds the ship lock) finishes first:
+// its runner's own Pause neither ends nor holds it, so the other runner's push never waits on it; the top line's does
+export function sessionWorld(given, dir, got) {
+  const f = given.held ? { ...given, pauses: '' } : given
+  return {
+    ...waitsWorld(f),
+    charter: readText(join(f.t, 'runner', 'charter.md')),
+    lane: f.lane,
+    pauses: f.pauses ?? '',
+    held: f.held,
+    guard: guardSettings(f.t),
+    now: () => new Date(),
+    settings: () => settingsOf(python(join(f.t, 'runner', 'settings.py'), f.lane, '--says-default').out),
+    answerFile: (label) => {
+      mkdirSync(join(f.t, 'sessions'), { recursive: true })
+      return join(f.t, 'sessions', `${fileStamp(new Date())}-${label}.txt`)
+    },
+    started: (answer) => {                          // node failing after this: its caller does not run it again
+      if (got) writeFileSync(got, answer + '\n')
+    },
+    write: (path, text) => writeFileSync(path, text),
+    read: readText,
+    claude: (answer, label, args) => runClaude(f, dir, answer, label, args),
+    usage: (since) => python(join(f.t, 'usage', 'usage.py'), '--since', since).out,
+  }
+}
+
+// A Claude session in <dir> for a part that runs in node (the errors loop, the groom): session(<task>, <label>), the
+// paths in its task this clone's (world.mjs's fillPrompt)
+export const sessionIn = (f, dir) => (task, label) => session(sessionWorld(f, dir, ''), fillPrompt(task, f), label)

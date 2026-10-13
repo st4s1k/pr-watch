@@ -1,0 +1,20 @@
+---
+name: queue-order
+description: "pr-watch queue order: size ascending, then importance descending (bug > behaviour > feature > docs > polish); each item tagged with both"
+metadata:
+  node_type: memory
+  type: feedback
+  originSessionId: 7a62e93f-ecd4-49db-8b50-81930dd27c30
+  modified: 2026-10-09T08:36:32.413Z
+---
+
+Order the pr-watch queue (WORK.md) by size ascending (S, M, L, XL), then by importance descending: bug (wrong things done on GitHub or to PRs) > behaviour (what runs by itself) > feature asked for > docs > polish (and what the maintainer called "not important"). Each item carries its size and kind after its bold title, e.g. `*(S · bug)*`. A new item goes in by the same rule. Move-outs (no visible change) go after every visible item (the maintainer, 2026-10-06: "yes reorder the queue, move-outs last", for colleagues to get the polished product fast); queue-add.py ranks them so. Bugs have their own list (the bug runner). The tests job's "<test> fails on vX.Y.Z." bugs go after every other bug, whatever their size (the maintainer, 2026-10-09: "move test bugs to the bottom plz"; groom.py rank(), tools 11cd7c7).
+
+**Why:** 2026-09-30 the maintainer asked "ORDER (queue) BY size, importance", then settled it: "size asc, importance desc".
+
+**How to apply:** new items go into dev/inbox/<pos>-<name>.item with a spec in specs/ (README there: "Adding to the queue while the runner works"); find <pos> by this rule instead of putting new items on top; the maintainer's own "important"/"not important" shifts the kind. Related: [[autonomous-queue-work]], [[usage-conservative]].
+
+Grooming is the runner's job, not the maintainer's (2026-10-06: "groom the queue, I'd rather not ask you to do it
+randomly, but you do it yourself somehow"): runner/groom.py sorts by this rule at every inbox apply; an item the
+maintainer placed by hand carries "Pinned: …" and keeps its place; a weekly session drops only what is proven
+shipped or duplicated and asks about the rest.

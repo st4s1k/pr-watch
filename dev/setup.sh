@@ -1,0 +1,178 @@
+#!/bin/bash
+# setup.sh: this Mac ready to develop pr-watch from this clone (the maintainer, 2026-10-13: "what if I clone the main
+# repo, how do I continue work"). After `git clone` and ./install.sh; again at any time: it changes only what is
+# missing or points elsewhere, and says what it did.
+#   dev/setup.sh              every part below
+#   dev/setup.sh <part>...    only those
+# work    the work folders, together in pr-watch-work beside the clone (PR_WATCH_WORK names another place), each a
+#         worktree of this clone at origin/main: dev, bugs, fix, bugfix, park, park-bugs, queue, queue-bugs, release,
+#         ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
+# state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json, .test-later) where it has none. A
+#         Mac whose runner never ran also gets STOPPED: its runner waits for Start on the dev board, since another Mac
+#         may run the queue now and the two take no turns yet.
+# agent   the LaunchAgent local.pr-watch-runner: at login `run-queue.sh boot`, which starts the runners unless you
+#         stopped them; this shell's PATH, so it finds node, tmux, gh and claude
+# board   the dev board: node 22.18 or newer, TypeScript's tsc, and the link ~/.claude/skills/devboard to dev/devboard
+# hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
+#         session size reminder, and the runner's commands allowed
+# memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
+# check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
+set -u
+T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
+REPO=$(dirname "$T")                     # the clone
+WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}
+FOLDERS="dev bugs fix bugfix park park-bugs queue queue-bugs release ship test"
+AGENT=local.pr-watch-runner
+PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
+PARTS="work state agent board hooks memory check"
+missing=""                               # what this Mac still needs: one command a line
+
+say() { echo "  $*"; }
+need() { missing="$missing$1"$'\n'; }
+
+[ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,22p' "$0"; exit 2 ;; esac; done
+picked=${*:-$PARTS}
+
+work() {
+  echo "Work folders, in $WORK"
+  git -C "$REPO" fetch -q origin 2>/dev/null || say "no fetch from origin (offline?): the folders start at the origin/main this clone has"
+  local name dir
+  for name in $FOLDERS; do
+    dir="$WORK/$name"
+    if [ -e "$dir/.git" ]; then say "$name: there"; continue; fi
+    if [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then say "$name: a folder that is no worktree is in the way: left as it is"; continue; fi
+    mkdir -p "$WORK"
+    if git -C "$REPO" worktree add -q --detach "$dir" origin/main 2>/dev/null; then say "$name: made"
+    else say "$name: not made (git worktree add failed); the runner makes it when it first needs it"; fi
+  done
+}
+
+state() {
+  echo "Runner state, in $T/state"
+  mkdir -p "$T/state"
+  local fresh="" name
+  [ -e "$T/state/queue.log" ] || fresh=1          # this Mac's runner never ran
+  for name in gate.json sessions.json .test-later; do
+    if [ -e "$T/state/$name" ]; then say "$name: there"; else cp "$T/defaults/$name" "$T/state/$name"; say "$name: the default"; fi
+  done
+  if [ -n "$fresh" ] && [ ! -e "$T/state/STOPPED" ]; then
+    printf '%s after\nended %s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$(date +%Y-%m-%dT%H:%M:%S)" > "$T/state/STOPPED"
+    say "STOPPED: this Mac's runner waits for Start on the dev board (run-queue.sh start)"
+  fi
+}
+
+agent() {
+  echo "LaunchAgent $AGENT"
+  local want tmp
+  tmp=$(mktemp "${TMPDIR:-/tmp}/pr-watch-agent.XXXXXX")
+  /usr/bin/python3 - "$AGENT" "$T" "$PATH" > "$tmp" <<'EOF'
+import plistlib, sys
+label, tools, path = sys.argv[1:4]
+plistlib.dump({"Label": label, "ProgramArguments": ["/bin/bash", tools + "/run-queue.sh", "boot"],
+               "EnvironmentVariables": {"PATH": path}, "RunAtLoad": True,
+               "StandardOutPath": tools + "/state/boot.log", "StandardErrorPath": tools + "/state/boot.log"},
+              sys.stdout.buffer)
+EOF
+  if cmp -s "$tmp" "$PLIST" && launchctl print "gui/$(id -u)/$AGENT" >/dev/null 2>&1; then
+    say "there, runs $T/run-queue.sh boot"; rm -f "$tmp"; return
+  fi
+  mkdir -p "$(dirname "$PLIST")" "$T/state"
+  launchctl bootout "gui/$(id -u)/$AGENT" 2>/dev/null
+  mv "$tmp" "$PLIST"
+  if launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null; then say "loaded: runs $T/run-queue.sh boot at login, and now"
+  else say "written to $PLIST, not loaded"; need "launchctl bootstrap gui/$(id -u) $PLIST"; fi
+}
+
+board() {
+  echo "Dev board"
+  . "$T/runner/ts.sh"
+  if node=$(find_node); then say "node: $node ($("$node" --version))"; else say "node: none that runs .ts files (22.18 or newer)"; need "brew install node"; fi
+  if command -v tsc >/dev/null; then say "tsc: $(tsc --version)"; else say "tsc: none (the board's type check needs it)"; need "npm install -g typescript"; fi
+  local link="$HOME/.claude/skills/devboard"
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$T/devboard" ]; then say "plugin: $link -> $T/devboard"
+  elif [ -e "$link" ] && [ ! -L "$link" ]; then say "plugin: $link is a folder of its own: left as it is"
+  else
+    mkdir -p "$(dirname "$link")"
+    [ -L "$link" ] && say "plugin: $link pointed at $(readlink "$link")"
+    ln -sfn "$T/devboard" "$link" && say "plugin: $link -> $T/devboard (a new Claude Code session loads it)"
+  fi
+}
+
+hooks() {
+  echo "Hooks of the dev session, in $REPO/.claude/settings.local.json"
+  mkdir -p "$REPO/.claude"
+  /usr/bin/python3 - "$REPO/.claude/settings.local.json" "$T" <<'EOF'
+import json, os, sys
+path, tools = sys.argv[1:3]
+try:
+    settings = json.load(open(path))
+except (OSError, ValueError):
+    settings = {}
+before = json.dumps(settings, sort_keys=True)
+hooks = settings.setdefault("hooks", {})
+
+def put(event, matcher, script, command, timeout):
+    """One hook of ours: a hook naming that script (here or in another folder) is replaced, none is added."""
+    entries = hooks.setdefault(event, [])
+    for entry in entries:
+        for hook in entry.get("hooks", []):
+            if script in hook.get("command", ""):
+                hook.update({"type": "command", "command": command, "timeout": timeout})
+                return
+    entry = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
+    if matcher:
+        entry = {"matcher": matcher, **entry}
+    entries.append(entry)
+
+put("PreToolUse", "Workflow", "usage/usage.py --gate", f"/usr/bin/python3 {tools}/usage/usage.py --gate", 120)
+put("UserPromptSubmit", None, "hooks/session-size-reminder.py", f"/usr/bin/python3 {tools}/hooks/session-size-reminder.py", 10)
+allow = settings.setdefault("permissions", {}).setdefault("allow", [])
+for rule in (f"Edit({tools}/**)", f"Bash({tools}/run-queue.sh:*)"):
+    if rule not in allow:
+        allow.append(rule)
+if json.dumps(settings, sort_keys=True) == before:
+    print("  there")
+else:
+    with open(path + ".tmp", "w") as out:
+        json.dump(settings, out, indent=2)
+        out.write("\n")
+    os.replace(path + ".tmp", path)
+    print("  written: the usage gate, the session size reminder, the runner's commands allowed")
+EOF
+}
+
+memory() {
+  local key folder
+  key=$(printf '%s' "$REPO" | sed 's/[^A-Za-z0-9]/-/g')
+  folder="$HOME/.claude/projects/$key/memory"
+  echo "Memory notes, $folder"
+  if [ -L "$folder" ] && [ "$(readlink "$folder")" = "$T/memory" ]; then say "-> $T/memory"
+  elif [ -e "$folder" ] && [ ! -L "$folder" ]; then say "a folder of its own with notes: left as it is (the cutover moves this Mac's)"
+  else
+    mkdir -p "$(dirname "$folder")"
+    ln -sfn "$T/memory" "$folder" && say "-> $T/memory"
+  fi
+}
+
+check() {
+  echo "Logins"
+  local origin host
+  origin=$(git -C "$REPO" remote get-url origin 2>/dev/null) || origin=""
+  host=$(printf '%s' "$origin" | sed -E 's#^[a-z+]+://([^@/]*@)?##; s#^[^@/]*@##; s#[:/].*##')
+  if [ -z "$host" ]; then say "gh: no origin to log in to"
+  elif ! command -v gh >/dev/null; then say "gh: not installed"; need "brew install gh"
+  elif gh auth status --hostname "$host" >/dev/null 2>&1; then say "gh: logged in to $host"
+  else say "gh: not logged in to $host"; need "gh auth login --hostname $host"; fi
+  if ! command -v claude >/dev/null; then say "Claude Code: not installed"; need "curl -fsSL https://claude.ai/install.sh | bash"
+  elif claude auth status 2>/dev/null | grep -q '"loggedIn": *true'; then say "Claude Code: logged in"
+  else say "Claude Code: not logged in"; need "claude auth login"; fi
+}
+
+for part in $picked; do $part; done
+if [ -n "$missing" ]; then
+  echo "Still needed on this Mac, one command each:"
+  printf '%s' "$missing" | sed 's/^/  /'
+  exit 1
+fi
+echo "Ready: open Claude Code in $REPO."

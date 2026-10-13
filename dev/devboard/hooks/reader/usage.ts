@@ -1,0 +1,98 @@
+// Usage against the gate, and the runners' pauses. The usage numbers are usage/usage.py's second line (the 5 h window,
+// the week, the pace line and the gate's times), run at most once a minute and kept in state/.progress-usage between:
+// its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
+// the points). For Ghostty's chart, the week hour by hour (usage.py --series, kept so in state/.progress-series). The
+// gate is state/gate.json.
+import type { LanePauses, Pause, Usage, WeekSeries } from '../model.ts'
+import { hm, iso, isoSeconds } from './clock.ts'
+import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
+import type { Files } from './paths.ts'
+import { PAUSE_LANES, pauseFile } from './watchlanes.ts'
+import { calibrationOf, paceLine } from './weekstart.ts'
+
+const KEEP_MS = 60000
+
+// The runners' pause (run-queue.sh ready): by the maintainer (PAUSED, the board's Pause; it waits for Resume) or by
+// the health check (health.json: GitHub, Claude's servers or Claude's login not answering; it goes on by itself once
+// green); null when neither. A health.json older than 5 min (the health loop off) says nothing
+export async function held(io: Io, f: Files): Promise<Pause | null> {
+  const h = asRecord(await readJson(io, f.health))
+  const at = iso(h.at)
+  const fresh = !!at && (io.now.getTime() - at.getTime()) / 1000 < 300
+  const red = fresh && !h.green && Array.isArray(h.failing) ? h.failing.map(String) : []
+  const paused = await io.read(f.paused)
+  if (paused !== null) return { by: 'you', since: paused.trim().slice(11, 16) || hm(io.now), waiting_for: red }
+  return red.length ? { by: 'network', since: str(h.red_since).slice(11, 16), waiting_for: red } : null
+}
+
+// Each runner paused by you on its own (state/PAUSED-<lane>, its In flight card's Pause): since when
+export async function lanePauses(io: Io, f: Files): Promise<LanePauses> {
+  const paused: LanePauses = {}
+  for (const lane of PAUSE_LANES) {
+    const since = await io.read(f.at(pauseFile(lane)))
+    if (since !== null) paused[lane] = since.trim().slice(11, 16) || hm(io.now)
+  }
+  return paused
+}
+
+// What usage.py says with `args`, the part `pick` takes: the one kept in state/<name> when younger than a minute (and
+// than gate.json), else a new one, written whole (another session may read it)
+async function keptRun(io: Io, f: Files, name: string, args: string[], pick: (out: string) => string) {
+  const kept = f.at(name)
+  const stat = await io.stat(kept)
+  const gate = await io.stat(f.gate)
+  if (stat && io.now.getTime() - stat.mtimeMs < KEEP_MS && !(gate && gate.mtimeMs > stat.mtimeMs)) {
+    const said = await io.read(kept)
+    if (said) return said
+  }
+  const said = pick((await io.run(['/usr/bin/python3', f.usagePy, ...args], 60000)).out.trim())
+  if (said) await replace(io, kept, said)
+  return said
+}
+
+// The week hour by hour; nothing when usage.py gave none or something else
+async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
+  try {
+    const s = JSON.parse(await keptRun(io, f, '.progress-series', ['--series'], (out) => out) || '{}') as Partial<WeekSeries>
+    const ok = Array.isArray(s.points) && s.points.length > 0 && typeof s.from === 'number' && typeof s.opens === 'number'
+      && Array.isArray(s.days) && s.days.length === 7
+    return ok ? { series: s as WeekSeries } : {}
+  } catch (err) {
+    return {}
+  }
+}
+
+// The week (and its tenths when usage.py says them), the 5 h window and the pace line, with the gate's points (0 when
+// gate.json has none) and its times, and with `series` the week hour by hour; null when usage.py gave nothing. With a
+// calibration, where the pace line starts and ends, for the time builds go on again (gate.ts)
+export async function usage(io: Io, f: Files, series = false): Promise<Usage | null> {
+  const line = await keptRun(io, f, '.progress-usage', [], (out) => splitLines(out)[1] || '')
+  const m = /(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?(\d+) % of the week(?: \(resets ([^)]*)\))?/.exec(line)
+  if (!m) return null
+  const calendar = /calendar (\d+) %, (on pace|\d+ (?:points|%) (?:ahead|behind))/.exec(line)
+  const rule = asRecord(await readJson(io, f.gate))
+  const points = typeof rule.points === 'number' ? rule.points : 0
+  const on = typeof rule.points === 'number' ? rule.on !== false : true
+  const time = (words: string) => new RegExp(words + ' (\\w+ \\d\\d:\\d\\d)').exec(line)?.[1] || ''
+  const tenths = /(\d+\.\d) % with this Mac's use since it reached/.exec(line)   // the shown % stays whole
+  return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
+    calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_on: on,
+    gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
+    estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...await unitsOf(io, f),
+    ...await lineOf(io, f), ...(series ? await seriesOf(io, f) : {}) }
+}
+
+// M units in 1 % of the week and of the 5-hour window, from usage.py's calibration next to it (what /usage last said);
+// none when not calibrated
+async function unitsOf(io: Io, f: Files): Promise<Pick<Usage, 'week_unit' | 'window_unit'>> {
+  const cal = asRecord(await readJson(io, calibrationOf(f)))
+  const unit = (per: unknown) => (typeof per === 'number' && per > 0 ? per / 1e6 : undefined)
+  const week = unit(cal.week_per_pct), window = unit(cal.window_per_pct)
+  return { ...(week ? { week_unit: week } : {}), ...(window ? { window_unit: window } : {}) }
+}
+
+// The pace line's start and end and the read's time; none when not calibrated
+async function lineOf(io: Io, f: Files): Promise<Pick<Usage, 'pace_line'>> {
+  const line = await paceLine(io, f)
+  return line ? { pace_line: { from: isoSeconds(line.from), to: isoSeconds(line.to), now: isoSeconds(io.now) } } : {}
+}

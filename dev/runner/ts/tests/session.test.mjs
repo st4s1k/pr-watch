@@ -1,0 +1,274 @@
+// One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
+// .how, the screen rule and guard for every session, the workflows note for a build only, its result and its queue.log
+// line, a session the network or a Pause cut off going on in the same session (at most 6 times; a runner's own Pause
+// cuts only its own), one that ended while claude -p stopped its background task going on too, told to run it in the
+// foreground (and both build prompts' step 4 saying so), one that cannot, the usage limit (and the line that says when
+// it resets) and the network read from the end of its answer and its stderr, the end its caller reads with the wait
+// for that limit, charter.md opening every prompt, and no wakeup or timer for any session. The bash side:
+// devboard/tests/test_session.py and test_settings.py. Run by node's own test runner (devboard/check.sh runner):
+//   node --test runner/ts/tests/*.test.mjs
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { SCREEN_RULE } from '../screen.ts'
+import { NO_RESET } from '../limitwait.ts'
+import { waitsWorld } from '../waitsworld.mjs'
+import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS,
+  offline, resultOf, session, settingsOf, sinceOf, WORKFLOWS_NOTE } from '../session.ts'
+
+const ANSWER = '/t/sessions/20261007-104100-build.txt'
+const GUARD = '{"hooks":"the screen guard"}'
+const ruled = (task) => `${task}\n\n${SCREEN_RULE}`               // a task as claude gets it
+
+// A made-up world: <runs>, one a claude run, each the files it leaves ({ answer, err, sid }); the settings said; the
+// Pause and the health check at each look
+function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', pauses = 'queue',
+  paused = () => false, charter = '' } = {}) {
+  const files = new Map()
+  const w = {
+    charter, lane, pauses, held: '', guard: GUARD, said: [], slept: [], calls: [], begun: [],
+    now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
+    settings: () => settingsOf(said),
+    answerFile: (label) => ANSWER.replace('build', label),
+    started: (answer) => w.begun.push(answer),
+    write: (path, text) => files.set(path, text),
+    read: (path) => files.get(path) ?? '',
+    claude: async (answer, label, args) => {
+      w.calls.push({ label, args })
+      const run = runs.shift() ?? {}
+      files.set(answer, run.answer ?? '')
+      files.set(answer + '.err', run.err ?? '')
+      files.set(answer + '.sid', run.sid ?? '')
+    },
+    usage: (since) => `$0.42 since ${since}`,
+    stopped: () => '',
+    paused,
+    came: () => false,
+    red: () => null,
+    say: (line) => w.said.push(line),
+    sleep: (s) => w.slept.push(s),
+    files,
+  }
+  return w
+}
+
+test("a session runs on its lane's settings and says its result, its cost and what it ran on", async () => {
+  const w = world({ lane: 'tools', pauses: 'tools' })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--model', 'opus', '--permission-mode', 'auto',
+    '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
+  assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
+  assert.deepEqual(w.begun, [ANSWER])
+  assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
+  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false,
+    limitWait: NO_RESET })
+})
+
+test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how, its Pause "queue"', async () => {
+  const w = world({ said: 'default default off' })
+  await session(w, 'Do it.', 'fix')
+  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--permission-mode', 'auto', '--output-format', 'stream-json',
+    '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
+  assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'default · default · workflows off\nrunner\nqueue\n')
+  assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
+  assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }, GUARD).slice(0, 4), ['-p', 'x', '--resume', 's1'])
+})
+
+test('workflows on: a build gets the note after its prompt, no other session does', async () => {
+  const build = world({ said: 'default default on' })
+  await session(build, 'Build it.', 'build')
+  assert.equal(build.calls[0].args[1], `${ruled('Build it.')}\n\n${WORKFLOWS_NOTE}`)
+  assert.match(build.said[0], / · default · default · workflows on$/)
+  const fix = world({ said: 'default default on' })
+  await session(fix, 'Fix it.', 'fix')
+  assert.equal(fix.calls[0].args[1], ruled('Fix it.'))
+})
+
+test('every session gets the screen rule after its task and the screen guard; one cut off keeps the guard', async () => {
+  for (const label of ['build', 'fix', 'rebase', 'triage', 'doctor', 'groom']) {
+    const w = world()
+    await session(w, `The ${label} task.`, label)
+    assert.equal(w.calls[0].args[1], ruled(`The ${label} task.`), label)
+    assert.deepEqual(w.calls[0].args.slice(-2), ['--settings', GUARD], label)
+  }
+  const cut = world({ runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc build\n' }] })
+  await session(cut, 'Do it.', 'build')
+  assert.deepEqual(cut.calls[1].args.slice(-2), ['--settings', GUARD])   // its rule: in the session it goes on in
+})
+
+// 2026-10-10: a build called ScheduleWakeup (1200 s) for its reviewer, said READY, and claude -p stayed up 17 min more
+// for the wakeup, so no session may set one
+test('no session may schedule a wakeup or a timer: not its first run, not one that goes on with --resume', async () => {
+  const w = world({ runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc build\n' }] })
+  await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.calls.map((run) => run.args.slice(2, 4)), [['--model', 'opus'], ['--resume', 's1']])
+  for (const run of w.calls) {
+    assert.equal(run.args[run.args.indexOf('--disallowedTools') + 1], 'ScheduleWakeup,CronCreate,CronDelete')
+  }
+})
+
+test('cut off by the network: it goes on in the same session after a minute, told so, and its result counts', async () => {
+  const w = world({ runs: [{ answer: '', err: 'API Error: ECONNRESET\n', sid: 's1\n' }, { answer: 'READY abc build\n' }] })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.equal(w.calls.length, 2)
+  assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(false), '--resume', 's1'])
+  assert.match(cutOffPrompt(false), /^You were cut off mid-work \(the network or Claude's servers dropped\); it is back now\./)
+  assert.deepEqual(w.slept, [60])
+  assert.equal(w.said[0], '  build session cut off (the network, the API or the login): it goes on in the same session when it is green')
+  assert.equal(end.result, 'READY abc build')
+})
+
+test('cut off by a Pause: it waits for Resume, then goes on at once, told the maintainer paused it', async () => {
+  const looks = [false, true, true]                                  // free at the start; paused at the cut and at the
+  const paused = () => looks.shift() ?? false                        // next look; then Resume
+  const w = world({ runs: [{ answer: '', sid: 's9' }, { answer: 'WAITING for the maintainer\n' }], paused })
+  const end = await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(true), '--resume', 's9'])
+  assert.match(cutOffPrompt(true), /\(the maintainer paused the runners\)/)
+  assert.deepEqual(w.said.slice(0, 3), ['  build session cut off (paused by you): it goes on in the same session when it is green',
+    'paused by you: no Claude session starts until Resume', 'resumed: nothing paused, the health check is green'])
+  assert.deepEqual(w.slept, [30])                                   // ready's look, no minute after a Pause
+  assert.equal(end.result, 'WAITING for the maintainer')
+})
+
+test("pause bugs cuts only the bug runner's session, the build runner's goes on; resume bugs goes on in the same session id",
+  async () => {
+    const s = mkdtempSync(join(tmpdir(), 'lanepause.'))
+    const own = waitsWorld({ s, pauses: 'bugs' }).paused   // the files the runners read: state/PAUSED-<lane>
+    const build = waitsWorld({ s, pauses: 'queue' }).paused
+    const w = world({ lane: 'bugs', pauses: 'bugs', paused: own, runs: [{ answer: '', sid: 's9' }, { answer: 'READY abc1234 bug\n' }] })
+    const run = w.claude
+    let buildHeld = null
+    w.claude = (answer, label, args) => {
+      if (!w.calls.length) {                        // pause bugs while its session runs
+        writeFileSync(join(s, 'PAUSED-bugs'), '2026-10-09T21:04:00\n')
+        buildHeld = build()
+      }
+      return run(answer, label, args)
+    }
+    w.sleep = (secs) => {                           // resume bugs at ready's first look
+      w.slept.push(secs)
+      rmSync(join(s, 'PAUSED-bugs'))
+    }
+    const end = await session(w, 'Do it.', 'build')
+    rmSync(s, { recursive: true })
+    assert.equal(buildHeld, false)
+    assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(true), '--resume', 's9'])
+    assert.equal(w.said[0], '  build session cut off (paused by you): it goes on in the same session when it is green')
+    assert.equal(end.result, 'READY abc1234 bug')
+  })
+
+test('at most 6 times on; no session id, or not cut off by the network or a Pause: it ends with no result', async () => {
+  const cut = { answer: 'Error: overloaded\n', sid: 's1' }
+  const w = world({ runs: Array(9).fill(cut) })
+  const end = await session(w, 'x', 'build')
+  assert.equal(w.calls.length, 7)
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, limitWait: NO_RESET })
+  assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
+  const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
+  await session(noSid, 'x', 'build')
+  assert.equal(noSid.calls.length, 1)
+  const quiet = world({ runs: [{ answer: 'I stopped.\n', sid: 's1' }] })
+  await session(quiet, 'x', 'build')
+  assert.equal(quiet.calls.length, 1)
+})
+
+test('the usage limit: the last 5 lines of its answer or its stderr, any case', () => {
+  assert.equal(limited("Claude AI usage limit reached|1759845600\n", ''), true)
+  assert.equal(limited('', "You've hit your weekly limit · resets Oct 9\n"), true)
+  assert.equal(limited('', 'API Error: Rate limit\n'), true)
+  assert.equal(limited('usage limit\n1\n2\n3\n4\n5\n', ''), false)  // too far up
+  assert.equal(limited('READY abc build\n', 'nothing\n'), false)
+})
+
+test("the limit's line: the one that says when it resets, else the first; '' when none", () => {
+  const resets = "You've hit your session limit · resets 3pm (Europe/Athens)"
+  assert.equal(limitLine('API Error: Rate limit\n', `${resets}\n`), resets)
+  assert.equal(limitLine('API Error: Rate limit\nusage limit\n', ''), 'API Error: Rate limit')
+  assert.equal(limitLine(`${resets}\n1\n2\n3\n4\n5\n`, ''), '')   // too far up
+})
+
+test('a session the usage limit stopped ends with the wait until it resets', async () => {
+  const w = world({ runs: [{ answer: "You've hit your session limit · resets 3pm (Europe/Athens)\n" }] })
+  const end = await session(w, 'x', 'build')                        // at 13:41 in Athens
+  assert.equal(end.limited, true)
+  assert.deepEqual(end.limitWait, { seconds: 80 * 60, again: 'again at 15:01 (the limit resets 15:00)' })
+})
+
+test('the network: the last 3 lines of its answer or its stderr, any case', () => {
+  assert.equal(offline('', "API Error: Can't reach the API\n"), true)
+  for (const said of ['ENOTFOUND', 'ECONNRESET', 'ETIMEDOUT', 'Overloaded', 'a network error', 'Not logged in · Please run /login']) {
+    assert.equal(offline(said, ''), true, said)
+  }
+  assert.equal(offline('ECONNRESET\n1\n2\n3\n', ''), false)        // too far up
+  assert.equal(offline('READY abc build', ''), false)
+})
+
+test('its result is the last READY, WAITING, FAILED or PARKED line; its end, line by line, for its caller', () => {
+  assert.equal(resultOf('READY a build\nnotes\nFAILED build · tests fail\nREADYish\n'), 'FAILED build · tests fail')
+  assert.equal(resultOf('PARKED the look is not settled'), 'PARKED the look is not settled')
+  assert.equal(resultOf('All done.\n'), '')
+  assert.equal(endLines({ result: 'READY a b', answer: '/a.txt', limited: false, offline: false }), '/a.txt\nREADY a b\n\n')
+  assert.equal(endLines({ result: '', answer: '/a.txt', limited: true, offline: true }), '/a.txt\n\nlimited offline\n')
+  assert.equal(sinceOf(new Date(Date.UTC(2026, 9, 7, 8, 5, 9, 999))), '2026-10-07T08:05:09Z')
+})
+
+test('each runner prompt starts with charter.md, then its task and the screen rule; one cut off is not told it again', async () => {
+  for (const label of ['build', 'doctor', 'triage', 'fix']) {
+    const w = world({ charter: '# Who does what\n\nFixing is ours.\n' })
+    await session(w, 'Do the task.', label)
+    assert.equal(w.calls[0].args[1], `# Who does what\n\nFixing is ours.\n\n${ruled('Do the task.')}`)
+  }
+  const cut = world({ charter: '# Who', runs: [{ err: 'ECONNRESET\n', sid: 's1\n' }, { answer: 'READY x\n' }] })
+  await session(cut, 'Do the task.', 'build')
+  assert.equal(cut.calls[1].args[1], cutOffPrompt(false))
+})
+
+// claude -p's words as it stopped a build's review agent (2026-10-09), and an older release's
+const BG_STOPPED = 'Background tasks still running 10m after the last turn (subagent "Review part 5 diff"); stopping ' +
+  'them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.\n'
+const BG_TERMINATED = 'Background tasks still running after 600s; terminating. Set ' +
+  'CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.\n'
+
+test('ended while claude -p stopped its background task: it goes on at once in the same session, told to run it in ' +
+  'the foreground', async () => {
+  const w = world({ runs: [{ answer: "The reviewer is still running; I'll act on its findings when it reports.\n",
+    err: BG_STOPPED, sid: 's7\n' }, { answer: 'READY abc build\n' }] })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.equal(w.calls.length, 2)
+  assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', BACKGROUND_PROMPT, '--resume', 's7'])
+  assert.match(BACKGROUND_PROMPT, /Run it again, in the foreground \(run_in_background false\)/)
+  assert.deepEqual(w.slept, [])                                     // no minute: nothing dropped
+  assert.equal(w.said[0], '  build session ended while its background task ran (claude -p stopped it): it goes on ' +
+    'in the same session when it is green')
+  assert.equal(end.result, 'READY abc build')
+})
+
+test("a background task stopped is read from the last 3 lines of its stderr, in claude's words then and now", () => {
+  assert.equal(backgroundStopped(BG_STOPPED), true)
+  assert.equal(backgroundStopped(BG_TERMINATED), true)
+  assert.equal(backgroundStopped(`${BG_STOPPED}1\n2\n3\n`), false)  // too far up
+  assert.equal(backgroundStopped('Background tasks: 1 running\n'), false)
+})
+
+test('a result line wins over a background task stopped after it; a network word does not hide the stop', async () => {
+  const done = world({ runs: [{ answer: 'READY abc build\n', err: BG_STOPPED, sid: 's7' }] })
+  assert.equal((await session(done, 'x', 'build')).result, 'READY abc build')
+  assert.equal(done.calls.length, 1)
+  const both = world({ runs: [{ answer: 'Waiting on the network check.\n', err: BG_STOPPED, sid: 's7' },
+    { answer: 'READY abc build\n' }] })
+  await session(both, 'x', 'build')
+  assert.equal(both.calls[1].args[1], BACKGROUND_PROMPT)
+  assert.deepEqual(both.slept, [])
+})
+
+test("both build prompts' step 4 start the review agent in the foreground", () => {
+  for (const name of ['prompt.md', 'prompt-tools.md']) {
+    const text = readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8')
+    const step4 = text.slice(text.indexOf('\n4. Review:'), text.indexOf('\n5. '))
+    assert.match(step4.replace(/\s+/g, ' '), /Start it with run_in_background false and wait for its answer/, name)
+    assert.match(step4.replace(/\s+/g, ' '), /^\s*4\. Review: an S item skips this step/, name)   // 2026-10-13
+  }
+})

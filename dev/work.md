@@ -1,0 +1,883 @@
+# Tools queue
+
+The dev tools' own queue (the runner, the dev board, usage): built here, never through PR Watch's queue. Same item
+format and order rule as PR Watch's WORK.md: size ascending, then bug > behaviour > feature > docs > polish; an item
+placed by hand says "Pinned: …" ("Pinned: first" keeps it on top). The runner keeps this list in that order too
+(runner/groom.py, at every apply). Board-only items go live at /reload-plugins; items that change run-queue.sh go live
+at the runner's next restart (bash reads a script as it runs it). Whoever builds an item says each stage as it begins,
+for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py build --item "<title start>" --branch <branch>`, then
+`check`, `merge --note "<what it waits for>"`, `live`, `done`.
+
+## Queue (in order)
+
+1. **Only one Mac's runner builds at a time: it holds a lock on origin, and another Mac's runner waits and says who holds it.** *(S · behaviour)*
+   The maintainer, 2026-10-13: "I want to be able to continue development from any github host or machine, so
+   pr-watch-tools has to become part of the repo", "what if I clone the main repo, how do I continue work", then
+   "Lock on origin" for two Macs that both run the runner (they would build the same items and clash on push).
+   Needs first: the move of the tools into pr-watch as dev/. Expected: before it starts any build, the runner takes
+   refs/runner/lock on origin by an atomic push (`git push --force-with-lease=refs/runner/lock:<the value it read>`)
+   of a commit whose message is "<host> <time>"; it renews it every 5 minutes while it runs, and lets it go at Stop.
+   A lock not renewed for 30 minutes is free. Held by another host: no build starts, run-queue.sh status and the dev
+   board's top line say "another Mac runs the builds: <host> since <time>", and it tries again every 5 minutes. No
+   network: it keeps the lock it holds and starts nothing new until it can renew. Tests: two runners on one fake
+   origin, one builds and the other waits with the host; a lock 31 minutes old is taken; Stop lets it go; a lost
+   renewal stops new builds. Confirmed: the maintainer's "Lock on origin" above.
+2. **The runners' states and their session settings sit in one Runners card, each in a card of its own; the states one per line, in columns.** *(S · polish)*
+   The maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up, easier to
+   make a quick visual evaluation", "yes" to the mockup, then "wrap em in a card, as well as" the session settings
+   rows ("runner builds, fixes, rebases, doctors, triage run on model: default (Opus 5.5) ▾ effort: default (xhigh)
+   ▾ [ workflows off ]", components/SessionSettings.tsx), "and all of them in a card together, so one card contains
+   two cards". Today devboard/hooks/components/Banner.tsx states() packs "● runner: restarts after this item · 13 %
+   ● bug runner: building · 9 % ● tools runner: building · 4 % others < 1 %" onto as few lines as fit, and both
+   blocks sit loose at the top of the board. Expected: one card titled RUNNERS across the board's width, holding two
+   cards one under the other, each as wide as it allows. The first, NOW: one line each, "● runner restarts after
+   this item 13 %", "● bug runner building 9 %", "● tools runner building 4 %", " others < 1 %", then the watchdog's
+   line as now; the names padded to the longest one shown, the states in one column, the shares right-aligned in the
+   last column ("< 1 %" lines up on its "%"); the dots keep their colours and the by-you words. The second,
+   SETTINGS: the session settings rows as now, their dropdowns and buttons working as before. On a narrow board the
+   state is cut with …, never the name or the share. With no shares read yet: the same columns without the last. A
+   runner the board does not show leaves no line. The board's top line's buttons move to the RUNNERS card's title
+   line, at its right end, across from the word RUNNERS (the maintainer: "and put pause/stop in the top right corner
+   vis-a-vis RUNNERS label"): [ Pause ] [ Stop ], with Resume and Start as now (components/Header.tsx
+   headerButtons()); the top line keeps its name and its live time, no buttons. The Stopped, By you and Paused
+   banners and Stuck stay where they are. Tests (devboard/tests): the Runners card holds NOW and SETTINGS in that
+   order and its title line ends with Pause and Stop (Start once stopped), which still pause, stop and start; the
+   top line has no buttons; at 120 and at 60 columns each runner is on its own line, the states start at one x and
+   the shares end at one x; at 60 a long state is cut and its share whole; with no shares the lines have no share
+   column; a SETTINGS dropdown still opens and saves.
+   Confirmed: the maintainer, 2026-10-13: "yes" to the stacked states, then the nesting asked for in words (one
+   Runners card holding a NOW card and a SETTINGS card); Pause and Stop on the RUNNERS title line, at its right.
+3. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+   The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
+   tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
+   02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds
+   start to wait), each queue's when its item under the line can start again (the line has climbed to the use after
+   the items above it), later in the Queue because more build cost runs before its item. Today
+   devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here
+   from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting
+   point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the
+   pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting
+   point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests):
+   a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the
+   go-on time alone; the from time equals the Day view's for the same usage.
+   Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
+4. **Side-by-side pictures can still show a teammate's login, and real names in their built half.** *(M · bug)*
+   Found by the bug runner, 2026-10-13, redrawing PR Watch's tests/looks/ pictures with --redraw. neutral.py swaps
+   only neutral-words.txt and the config's words, so rules-grid's mockup kept a teammate's login: it is in PR
+   Watch's authors.json, not in the list. And --redraw keeps the built half as it is: 11 built halves were shot from
+   real data (team keys, "jobs", "Ledger"), and the build blurred those words by hand. Expected: neutral.py
+   also swaps each login and name in PR Watch's authors.json ("names") for a gallery one (dora-ivy, ana-lee, …).
+   side-by-side.py reads the words of the finished picture (Vision text reading, headless, in tiles of 1000 device
+   px: on a wide picture it misses small text otherwise) and refuses it while either half shows a real word (a team
+   key, a listed word, a login or name from authors.json), naming the word and its half. --blur-built blurs those
+   words in the built half instead (as neutral.py blurs a screenshot). ship.py runs the same check on the item's
+   tests/looks picture. The bug build's helpers are in notes/real-names/ (ocr.swift reads in tiles, blurwords.swift
+   blurs the matches left of an edge, match.swift finds where an old crop sits in its accepted picture). Tests: a
+   mockup with an authors.json login comes out with a gallery login; a built half with "API-1" is refused, and with
+   --blur-built its words no longer read; a clean pair passes.
+5. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
+   The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc".
+   Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page that
+   names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
+   does. Expected: like the daily groom (runner/ts/groom.ts), once a day the feature runner starts one short session
+   (state/.docswept). It reads what shipped since the last sweep (CHANGELOG and the releases' items) and checks the
+   pages those touch: README, docs/, the tour's stops, the skills' step gists and "How it works", the dev board's
+   README and specs, and the ticket board's README once it is in the repo. A picture whose page changed is re-shot
+   with the README-pictures tooling at its size, never by hand. Each drift becomes one S · docs item through
+   queue-add.py ("<page> still says <old>; it is <new> since vX.Y.Z"), bundled per page; it changes nothing itself.
+   Once a week it reads every page, not only the touched ones. One line in queue.log and on the dev board's Waiting
+   on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
+   for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
+   drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
+6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+   The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
+   when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
+   should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
+   (picked over a second line under the title), and "allow it to be colored, for example for usage can be useful".
+   Today the fold is drawn in many places: ui/layers.tsx BoardCard and EdgeCard each hide the body, Sessions.tsx has
+   its own folded return, ToolsFold.tsx builds its own title line and mark, about 12 cards pass `fold=` to Eyebrow by
+   hand, and Errors, Notifications and List.tsx hide their own buttons when folded. Expected: ui/Card.tsx takes
+   `title`, `status` (text segments, each with its own tone or color) and `buttons`, next to its body. It draws the
+   ▾/▸ mark, the title in faint capitals and the buttons. Open: the title line without the status, then the body; a fact today's title words alone say ("not running", "waits for the next release", "1 new since you last looked") shows in the body instead.
+   Folded: the status beside the title on that one line, cut with … to fit before the buttons; no line under it.
+   The status is colored where the color says something, in the tones the open card uses for the same fact: Usage's
+   percent and pace in its chart's colors, a running step's mark green, "in progress" or a stuck thing amber, an
+   error red; the rest dim. A button marked open-only (Clear done, Mark all as seen, ▲ ▼) shows only while open;
+   Pause, Watch, Log and the dropdown always show. BoardCard, EdgeCard and ListCard keep only layout and hit layers.
+   No component outside Card checks shut() for its body or draws foldMark; Eyebrow stays only for title lines that
+   are not a card's. Each status holds the card's most useful facts: Queue "3 waiting · next: <title>"; In flight and
+   Bugs in flight "⠋ Release 2 of ~4 min · <item>"; Bugs "1 building · 5 waiting · next: <title>"; Tests job "⠋
+   v1.72.3 · 10 of ~38 min · ends ~11:43"; Released "1 new · v1.72.3 00:36 · <title>"; Waiting on the side the rows
+   above 0 ("Inbox 1 · Flaky 1 · Doctors 1 / 3"); Errors "3 handled today · 2 in progress · newest: <line>"; Stuck
+   and Notifications the count and the newest one; Sessions "1 busy · 0 idle · 1 blocked: <session>"; Dev tools its
+   In flight's step and time and its waiting count; Watch and Log the last line; Usage "20 % · on pace · pause at
+   45 %"; the tools' Queue and Done the next one and the newest done. Tests: every foldable card in every fixture,
+   folded, draws one line, its title and status, from Card, and open draws no status; a status segment keeps its
+   tone; no file outside ui/Card.tsx imports foldMark or tests shut() for a body; open-only buttons go when folded;
+   preview.txt gains a fully folded board. Board minor version. Confirmed: the maintainer, 2026-10-13, the one-line
+   mock in this session ("▸ QUEUE  3 waiting · next: A push the channel's re…", "▸ TESTS JOB  ⠋ v1.72.3 · 10 of ~38
+   min · ends ~11:43") and the quotes above.
+
+## Waiting for the maintainer
+
+Nothing waits.
+
+## Done
+
+- **A runner session opens live in a Ghostty window: Session on its In flight card, or a click on its name in Sessions, lit under the pointer.** *(M · feature)*
+  Built by hand by the dev session on 2026-10-13 (the maintainer: "a [ Session ] button for inflight that opens a
+  terminal window that I can watch", "or at least let me click the session in sessions card ... I need visual
+  feedback on hover", then "yes" to both). runner/follow.py follows the session's transcript (found from its pid):
+  its words, each tool in one line, an edit with its change, each result cut after 6 lines; its thinking only when
+  the transcript keeps it (Claude Code mostly saves it empty). The name is a plain Button (Line's `link`), so the
+  pointer lights it. Tests written first: test_follow.py and pane.test.ts. Board 1.27.0.
+- **After a press, the dev board never shows the old state again for a moment: a read that began before the press is dropped.** *(S · bug)*
+  Built by hand by the dev session on 2026-10-13 (the maintainer: "yes"; the tools runner paused for the move):
+  every press that changes the board (Pause, Resume, Stop, Start, a setting, the gate's box, a clear) bumps
+  board.changes; a read whose count moved while it ran drops its result and reads once more; End and a clear ask
+  for a fresh read. The cause of the gate's ▲▼ going back: a read that began after one write landed and ended
+  after the next said the older number for a read's length (5 s, usage.py runs again after gate.json changes).
+  Tests written first, seen failing: the gate box and Resume under a 3 s read. Board 1.26.8, every check passes.
+- **Builders write each test first, run it alone, and see it fail, then pass: no test ships never run.** *(S · behaviour)*
+  Built by hand by the dev session on 2026-10-13 while the tools runner was paused for the move (the maintainer:
+  "yeah I thought we go TDD"): runner/ts/buildloop.ts's note is TEST FIRST (single-test run, red then green, no
+  full suite or whole module), with the move-out exception; its test written first and seen failing; runner tests
+  324 of 324 pass.
+
+Built on branch tools-batch1, merged into the live folder by the maintainer.
+
+- **The dev board's versions, commits, specs and errors open on ⌘Click.** *(S · feature)* 3fa123a: built by the tools
+  runner (c979c1e), parked at 00:46 for a clash on plugin.json's version with the hand-merged reviewer-stop fix;
+  rebased by hand on 2026-10-10 (1.17.0 kept), every board check passes. Its note asks the maintainer to ⌘Click a
+  link in Ghostty and in IntelliJ.
+- **A build that ends while its reviewer runs goes on, and the next build starts clean.** *(S · bug)* 56a7559: built
+  by the tools runner (2dc13ac), parked at 00:11 for a clash with the gate fix in runner/ts/tests/buildloop.test.mjs;
+  rebased by hand on 2026-10-10 (one conflict: the test world's arguments, both kept), runner, tests and types pass.
+- **Tools card and Tools in flight on the dev board.** *(M · feature)* 624218d: Tools beside Next up and Bugs (work.md's
+  queue, the item being built first), Tools in flight at the bottom (Build, Check, Merge, Live; Merge and Live held
+  while they wait for you), from state/tools-flight.json, written with runner/tools-flight.py.
+- **The type check runs with the board's checks.** *(S · behaviour)* f9fb3f3: devboard/check.sh runs the board's tests,
+  the type check (tsc -p devboard --noEmit), the plugin check and the readers' tests; tsc goes to TypeScript's latest
+  release once a day when online, before the checks; a failed type check names its TypeScript version.
+- **Queue, not Next up.** *(S · polish)* 40773f0: The Queue, Bugs and Tools cards: titled with their counts ("1 building
+  · 29 waiting"), the item being built first (a spinner, its title in blue, "building"), the rest numbered from 1.
+- **A green pulsing border on the In flight cards that are working.** *(S · polish)* 7c8b197: The In flight cards (the
+  runner's, the bug runner's, the tools') pulse green while their runner works (a Claude session of its own or a stage
+  running), steady green with reduced motion, calm while waiting, grey while restarting, red only when stopped
+  (devboard/hooks/working.ts).
+- **Queue grooming by itself.** *(M · behaviour)* 139ec91: runner/groom.py is the one order of every list ("Pinned:
+  first" on top, then size, kind, move-outs last); the runner sorts its list at every apply (each move in queue.log),
+  the tools' work.md too, and queue-add.py places by it; a weekly groom session drops what it proves shipped or
+  duplicated and asks about the rest (Waiting on the side). Live at the next runner restart.
+- **The suite log in its own pane.** *(M · feature)* 686ff0a: Log on a failed Tests job card opens a focused pane "Suite
+  log · vX.Y.Z" (Escape or Close closes it): what failed first, each failed test or check with its first error lines,
+  then the whole log, scrollable (board/suitelog.py).
+- **The runners' session settings: model, effort, workflows.** *(M · feature)* 166a26f: A line each under the board's
+  top for the runner's and the bug runner's sessions: model (Claude Code's own list), effort (low to max), workflows,
+  each a button; state/sessions.json, read by session() as each session starts (--model, --effort; workflows on: the
+  build's review as one workflow); Watch and the queue.log line say what a session runs on. Live at the next runner
+  restart.
+- **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* 5d8f3ed: Watch is a
+  card of its own: wide, under the two top columns across the full width (both open: side by side); narrow, under its In
+  flight card; the top columns end at their own height, no card stretches.
+- **Model and effort are dropdowns; effort has its default, named.** *(M · feature)* 4d90d8f: The runner lines'
+  model and effort are Claude Code's own Select, in the line (a click opens it, ↑ ↓ Enter pick); effort gains
+  "default", no --effort, named from the session's init event ("default (xhigh)"), before any from Claude Code's
+  settings.
+- **A tools runner builds this queue by itself.** *(L · behaviour)* 0b969bd, a3c8849: tmux pr-watch-tools-runner
+  (runner/tools-runner.sh, LANE=tools) builds work.md's first item in ../pr-watch-work/tools on a
+  tools/<slug> branch, checks it itself (devboard/check.sh), one fix session, rebases on a main that moved, merges
+  fast-forward, writes the Done line, restarts the runners when runner files changed; parks under "Waiting for the
+  maintainer". runner/common.sh holds what the runners share. The board: "tools runner" on the states line, its own
+  settings line, "built by the tools runner", "devboard updated to <v>" once after it reloads itself. Built by hand,
+  the last one so.
+- **The board names its session pr-watch-dev when it starts.** *(S · feature)* 3e15468: A second after an interactive
+  session starts in the pr-watch clone or pr-watch-tools, the dev board runs /rename pr-watch-dev, so messages from
+  other sessions find it by name (devboard 1.7.0, hooks/sessionname.ts). It reads Claude Code's own session records
+  (~/.claude/sessions), counts only sessions whose process still runs, and takes the first free name: a second session
+  there becomes pr-watch-dev-2, a third pr-watch-dev-3. A session already named so (a reload, a resume) or named by hand
+  keeps its name. The maintainer sees "Session renamed to: pr-watch-dev" in the transcript; the board reloads by itself,
+  and the reload names the sessions open now, except one named by hand. Tests cover the free name, the kept names, a
+  crashed session's record, a service repo and a claude -p session; the slow toasts test now has 10 s.
+- **No Close button: the pane's own ✕ closes it.** *(S · polish)* c68a072: The dev board's top line has no Close button
+  any more, only Pause or Resume (the maintainer, 2026-10-07: "there's already an x there, why do we need close"); the
+  pane's own ✕ or Escape closes it. The close hook now does what Close did: the 5 s reads and the motion stop, and no
+  list is selected when the board opens again; with a list selected, the first ✕ or Escape lets it go. That choice is
+  one plain function, closes() in hooks/state.ts, with its own test; the pane tests close the board through a small test
+  plugin, since a test cannot press the ✕. The Suite log pane keeps its Close for now. Devboard 1.7.1; the board reloads
+  by itself.
+- **queue-add refuses what queue-insert cannot read; a failed insert is never silent.** *(S · bug)* 9019c46:
+  queue-add.py now refuses an item file the runner's apply cannot read (a number before its bold title, no bold title
+  first, no closing **) and says why; queue-insert.py and queue-remove.py say why in one plain line instead of a
+  traceback. The runner applies its inbox with the new runner/inbox-apply.py (shared insert and remove in
+  runner/queuefile.py): a file not applied moves to inbox/done/<name>.failed and leaves one queue.log line (" not
+  queued: 18-card-top.item: <why>", " not dropped: ..."), one bad file never blocks the rest, and a removal and an item
+  written within 10 minutes of each other go both or neither, so a failed rewrite no longer drops the item it replaced.
+  The dev board (1.7.2) shows each such line of the last day as a red toast and notification, and /progress lists them.
+  The board reloads by itself; the runners' apply is live at the runners' restart.
+- **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* d6559c4: The dev board's top line is
+  now [ Pause ] [ Stop ]. Stop asks "Stop now", "After the current items" or "Cancel" and runs run-queue.sh stop-all
+  now|after (runner/stop.sh), which writes state/STOPPED and ends everything from its own tmux session, pr-watch-stop.
+  Stop now: no Claude session and no push starts any more; a push or release under way, or a tools merge with its Done
+  line, finishes first; then every loop ends (the three runners, the tests job and its suite, the errors loop, the
+  health loop, the watchdog), and every runner session with it, not kept for a resume. After the current items: each
+  loop finishes its item and ends by itself, then the same. The inbox items a killed build had taken are pushed, and
+  what a build left uncommitted goes on a branch stopped/<folder>-<time>, so the next build starts clean. You see an
+  amber "Stopped by you at HH:MM" card (never red, no toast, no Stuck row) and [ Start ], which runs run-queue.sh start:
+  the stop ends, a Pause with it, and everything starts again; interrupted items build again from scratch. While it
+  stops, the card says what it waits for, and the top line shows Pause, Stop and Start. Only a "claude -p" whose pid a
+  runner wrote is ended: your own sessions are never touched. Devboard 1.8.0 (the board reloads by itself); the runner
+  side is live at the runners' restart.
+- **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* 81df840: The
+  dev board no longer runs board/progress.py every 5 s: the readers moved into the board as TypeScript,
+  devboard/hooks/reader/ (a file per part: the runners' lines and processes, the item in flight, the lists, releases,
+  usage, sessions and their cost, the tests job, the tools, the stop, the errors, Stuck, which "default", the suite
+  log), typed by hooks/model.ts and read in the session through one Io made from $ (ps, git, tmux, lsof and tail as
+  before; usage.py, still Python, at most once a minute; long transcripts read on from where the last read stopped; a
+  queue.log past 4 MiB read from its end; caches written whole). You see the same board; a read of a copy of the live
+  state gave the same JSON and the same /progress lines as the old progress.py. /progress is now a board command: those
+  lines in the transcript with no Claude turn (--peek, --all, --since as before); where the board does not run,
+  /progress goes on to the progress skill. board/progress.py is a few lines that hand the skill's call to
+  devboard/progress.mjs, the same read by node; the other board/*.py files are gone, their tests ported to
+  devboard/tests/reader-*.test.ts on a made-up world. failed-tests.py's and errorstore.py's reading now has a TypeScript
+  twin in the board (noted on both sides) until the runner is TypeScript. Devboard 1.9.0: the board reloads by itself;
+  the runners never used board/, so their restart after the merge changes nothing. What waits: the progress skill
+  (pr-watch's .claude/skills/progress) can say "type /progress" instead of calling board/progress.py, whenever you want.
+- **The runner in TypeScript, in steps.** *(XL · behaviour)* d873d18: Step 1 of 8: the runner has a home for its
+  TypeScript. runner/ts/ holds the parts (a pure .ts file each, run by node with no build step, through
+  runner/ts/cli.mjs), and run-queue.sh calls them with ts (runner/ts.sh). ts uses the first node that can run .ts files
+  (22.18 or newer): on PATH, else Homebrew's, else nvm's newest. board/progress.py now finds node the same way. When
+  there is no such node, or a part fails, ts writes one queue.log line and does not repeat it while the problem stays
+  the same. The first part moved: the tests job's tests-job.json, which an embedded Python script used to write, is now
+  written by runner/ts/testsjob.ts. A side-by-side run gave the same file. Its fields are described once, in
+  devboard/hooks/statefiles.ts, and the board's reader reads the file with the same types. You see the same board.
+  devboard/check.sh runs a fifth check, runner: node's own tests for runner/ts/ (the plugin's tests cannot import from
+  outside devboard/). The other seven steps are in specs/runner-typescript.md and are queued in work.md as steps 2 to 8,
+  pinned in order. Devboard 1.9.1 (the board reloads by itself); the runner side goes live when the runners restart.
+- **The runner in TypeScript, step 2: the tests job's bug items.** *(M · behaviour)* 72e24ea: queue_bugs and
+  queue_flakes moved to TypeScript: runner/ts/bugitems.ts decides, runner/ts/world.mjs reads and writes (WORK.md and the
+  inbox, queue-add.py, queue.log, tests-job.json, flaky.log), and run-queue.sh calls ts queue-bugs and ts queue-flakes;
+  ts now hands each part the runner's folders (T, S, LOG, TAG, DEV, REPO). The failed tests are read the board's way
+  (reader/failedtests.ts, new failedLines: the lines failed-tests.py prints; a name with a letter outside ASCII now
+  reads too). The old bash and the new part, run side by side on the same log, gave the same items, queue.log, flaky.log
+  and tests-job.json. Two small changes: a title wrapped onto two lines in WORK.md counts as queued, and a test is
+  marked queued only when queue-add.py took it; the board no longer counts a refused item as queued.
+  runner/failed-tests.py stays for named, suite and ship's park (steps 3 and 6). You see the same board. Devboard 1.9.2
+  (the board reloads by itself); the runner side is live at the runners' restart.
+- **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* d5bc950: The tests job now runs in node:
+  run-queue.sh's tests_job calls ts tests-job, which runs until Stop. runner/ts/testsloop.ts picks each new release tag,
+  runner/ts/suite.ts runs the full suite and reruns the failed tests alone, and runner/ts/testsworld.mjs does git,
+  tests/run.sh, the clocks and the switches. slept still asks Python's two clocks, because node's own clocks count sleep
+  too. The old bash and the new part, run side by side on the same fake releases, gave the same queue.log, items,
+  flaky.log and tests/run.sh calls, so you see the same board. A few small changes: tests/run.sh no longer gets the
+  runner's folders; when node fails or is missing, that is said once and tried again every 2 min; a tag is marked tested
+  as soon as its suite ends, so a later step that fails never runs the suite again; a release that cannot be checked out
+  is said in queue.log and counts as failed (the bash ended the job there). The suite's unused quick mode is gone, with
+  runner/quick-modules.py. runner/failed-tests.py stays for ship's park (step 6). The board's newest-tag reading is now
+  one shared function. Devboard 1.9.3 (the board reloads by itself); the runner side is live at the runners' restart.
+- **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* afac90b: runner/common.sh's
+  session, ready, limited, offline, nap and hold now run in node: runner/ts/session.ts runs one claude -p session (the
+  lane's model, effort and workflows, the resume after a network drop or a Pause, at most 6 times, its queue.log lines),
+  runner/ts/waits.ts waits for Pause, Stop now and the health check and naps, runner/ts/hold.ts takes the ship and land
+  locks; the real reads and writes are in sessionworld.mjs, waitsworld.mjs and lockworld.mjs. The bash keeps the names:
+  session still sets RESULT and LAST_OUT, and now CUT, which limited and offline read. claude and live.py still run side
+  by side with claude's pid in <answer>.pid, so Pause, Stop and the board's Watch find a session as before, and
+  live.py's errors still show on the tmux pane; the tests job's nap is the same nap. No node before a session, a ready
+  or a hold is said once and tried again every 2 min (a session that started is never run again; a ready whose STOP came
+  ends); nap then waits the same way in bash. ts now says each part's trouble once until that part runs well, so a nap
+  between two failed tries no longer says it again; common.sh sources ts.sh, so the tools runner has ts too. You see the
+  same board and the same queue.log lines; stopping_now stays in bash for stop.sh until step 8. Live at the runners'
+  restart.
+- **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* b964112: The errors
+  loop and the weekly groom session now run in node: run-queue.sh's errors_loop calls ts errors-loop
+  (runner/ts/errorsloop.ts, with errorwatch.py and the session in runner/ts/errorsworld.mjs) and groom_week calls ts
+  groom-week (runner/ts/groom.ts, with state/.groomed, groom.py and the work.md commit in runner/ts/groomworld.mjs);
+  both run their triage or groom session in node itself. The prompts are the bash ones word for word, and the queue.log
+  lines, Stop, Pause, the health check, the records given back and settled are as before, so you see the same board and
+  the same "errors: " and "groom: " lines. A few small changes: the groom now waits 7 full days between runs (the bash's
+  find let it run after 6); runner/groom.py is executable, as the groom prompt runs it directly; the tests job and the
+  errors loop share one bash loop (until_stop) and one wait for Stop; a node that fails or is missing is said once, the
+  errors loop tries again every 2 min and gets back what it was triaging, the groom tries again at the runner's next
+  pass. A change to runner/ts/ reaches the errors loop and the tests job at their next Stop and Start, not at restart
+  (step 8). Live at the runners' restart.
+- **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* e54d9d2: The shipping runs in node now: the parse
+  check, the fix session, park, the push with its replay over a main that moved, the release, the fix folder and the
+  rebase session (ts ship, park, push, replay and fix-tree; runner/ts/ship.ts, syntax.ts, push.ts, release.ts,
+  rebase.ts, park.ts, the real git and files in shipworld.mjs). Each answers in a file that run-queue.sh reads; the
+  retry when node fails is common.sh's answered, shared with session, and a wrong call is no longer tried again. A
+  session that started is never run twice: a ship stops for the doctor, the loop's replay parks the next item. The ship
+  lock now holds node's own pid, so a node that dies lets go. The loop's move onto a fixed item uses the same replay, so
+  the merge drivers are named once. A park now names the files that do not parse, and park.py works again (since 12c8ffa
+  every park failed on a missing title). runner/failed-tests.py is gone. The fix and park folders are checked out by
+  force. The maintainer sees the same queue.log lines, except "the check again in 30 min" and "log" where they said "the
+  suite". Live at the runners' restart; the board reloads by itself (devboard 1.9.4, a comment only).
+- **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* dab3d58: The feature and bug runners' loop
+  and the tools runner now run in node: run-queue.sh's loop calls ts build-loop (runner/ts/buildloop.ts; the inbox, the
+  first item and the save in runner/ts/inbox.ts; git, the Python and the sessions in runner/ts/buildworld.mjs), and
+  runner/tools-runner.sh is a few lines that call ts tools-loop (runner/ts/toolsloop.ts; the check, the merge and the
+  park in runner/ts/toolsland.ts; the real world in runner/ts/toolsworld.mjs). What both loops do alike at each pass is
+  runner/ts/pass.ts, and common.sh's run_loop runs each. The prompts and the queue.log lines are the bash ones, word for
+  word, so you see the same board. The item being shipped ships beside the next build in a node of its own, as bash's (
+  ship ) &. Node failing before a loop begins is said once and tried again every 2 min (its STOP ends that wait); after
+  it began, the loop waits for the item being shipped, keeps the queue change, and the runner stops, said ("stopping:
+  the loop failed in node"), so a half-built item never builds twice. A few small changes: the queue change a pass took
+  (the inbox, the order) is no longer lost after a usage-limit or network retry, a Stop while paused, or an empty queue;
+  the feature runner no longer clears the bug runner's .bugs-idle; a WORK.md title wrapped onto two lines or with a * in
+  it reads whole; the 30 s between items is a nap that STOP ends; ts hands each part its STOP file; the board's reader
+  and statefiles.ts count as runner files for the tools runner's restart. common.sh's ready, hold, let_go and quiet_git
+  and run-queue.sh's replay and first_item, which nothing called any more, are gone. Live at the runners' restart.
+- **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* 9259d9c: The last
+  of the runner's bash moved to node: run-queue.sh and runner/tools-runner.sh are now a few lines that hand their
+  arguments to runner/ts/cli.mjs (runner/ts.sh's run_node; bash stays node's parent, so the board still finds
+  run-queue.sh <command> in ps), and runner/common.sh and runner/stop.sh are gone. run-queue.sh's commands are
+  runner/ts/commands.mjs: start, stop, pause, resume, status and the loops turned off (control.ts), the restart
+  (restart.ts), Stop and Start (stop.ts), the watchdog with its doctor and its look at the tools runner (watchdog.ts),
+  the fix session by hand (fix.ts); the parts alone stay for a hand run (parts.mjs, now with tools-watch). The runner
+  finds its folders itself, from where it is, $HOME and the lane. You see the same board, the same tmux sessions and the
+  same queue.log lines, word for word; the doctor's prompt now says the commands run in node. A few small changes: with
+  no node a command says so in queue.log and does not run (the bash's 2 min retries are gone: node runs the whole
+  runner); node failing says its error in one line, a loop's as "stopping: the loop failed in node (<error>)" so the
+  watchdog's doctor looks, also when it does not load. Live at the runners' restart; the tests job and the errors loop
+  take the new code at the next Stop and Start; the board reloads by itself (devboard 1.9.5, comments only).
+- **The usage gate keeps the week on pace: a build waits while the week is ahead of the calendar.** *(M · behaviour)*
+  4fa9e78: usage/usage.py --gate now lets a build start only while the week used is at or under the pace line plus
+  gate.json's points (0 by default), never pauses in the last 12 h before the weekly reset, and drops the old "no pause
+  from 100 - points %" rule, so a high week mid-week still waits. A refill (the week's % falls to under half with the
+  same reset time) is kept in state/usage-refill.json and the pace line starts again from it; the estimates and the
+  calibration count from it too. The pause's words, usage.py's line, /progress and the board's Gate row say "on pace" or
+  "2 % ahead · on pace again about Thu 14:20", and "no pause from Sun 20:00"; the week's bar loses its off stretch and
+  is red only while builds wait. The gate is live once merged (the runners call usage.py at each build); the board
+  reloads by itself (devboard 1.10.0). It waits for the maintainer to turn the gate on in the Gate box (it is off in
+  gate.json), its points at 0 for the plain pace line.
+- **The groom runs once a day, not once a week.** *(S · behaviour)* ccb6395: The feature runner's groom session now runs
+  once a day: 24 h between two sessions, not 7 days (runner/ts/groom.ts: DAY, groomDay; the hand part is now `node
+  runner/ts/cli.mjs groom-day`, its test devboard/tests/test_groomday.py). Every word that said weekly now says daily:
+  the session's task ("Once a day the pr-watch queue runner grooms its lists"), its queue.log line ("groom: the daily
+  look for what shipped or is there twice"), its work.md commit ("work.md: the daily groom dropped what shipped or was
+  there twice"), groom.py's help, the board's Waiting on the side ("no daily look yet"), the End question ("The daily
+  groom ends; what it dropped stays, the rest waits for tomorrow.") and /progress ("The daily groom asks you about: …");
+  README.md and specs follow. Tests: a groom 23 h ago does not run again, one 25 h ago does, in node and through the
+  real part; the /progress groom line has its own test. Board 1.10.1. The new 24 h is live at the runners' restart; the
+  board reloads by itself.
+- **A rebase never stops a runner: no test runs in it, and a park finds its item by the title it started with.** *(S ·
+  bug)* 6145a48: The rebase session now checks only that the files it resolved parse and runs no tests (the tests job
+  tests each release), and it names the bug runner's own fix folder. A park looks the item up by the title its build
+  started with (the "start:" line), then by the build's subject; when the runner parks a build and finds its item
+  neither way, it parks it under that title in Waiting for the maintainer, nothing leaves the queue, and the runner goes
+  on. A park by hand with no title still fails when nothing matches. Not changed: a clash found at the push itself still
+  stops the runner (rebase by hand). Live at the runners' restart.
+- **A runner session never puts anything on the maintainer's screen.** *(S · bug)* 6756a8a: Every runner session (build,
+  fix, rebase, triage, doctor, groom) now gets one rule after its task (runner/ts/screen.ts): no window, no app, no
+  open, no osascript that shows anything, no NSApplication or NSWindow; pictures and page checks only through PR Watch's
+  tests/browser.py or pictures/shoot.py (mock.py and panel-states.py only with --no-open); a check that needs another
+  engine becomes a note for the maintainer; temporary files never in /tmp. A guard, runner/screenguard.py, given to each
+  session as a PreToolUse hook with --settings, refuses a Bash or Monitor command that names NSWindow or NSApplication,
+  or runs open or osascript, and tells the session what to do instead; tests/browser.py, "--state open", commit messages
+  and PR Watch's fake osascript file go through. The maintainer sees nothing new; a session's window simply no longer
+  appears. Not caught by the guard: a Swift file written with the Write tool and then compiled (the rule still forbids
+  it). Live at the runners' restart.
+- **The groom's questions leave once their item is gone.** *(S · bug)* 7a9b07f: The dev board's Groom row and /progress
+  now show a groom question only while its item is still in a list: the Queue, the Bugs, Waiting, the inboxes, the
+  tools' queue or its Waiting (devboard/hooks/reader/asks.ts, used by reader/queue.ts). A question about an item dropped
+  by hand, like inbox/bugs 11 and 15 on 2026-10-07, is not shown; with none left the row says what the groom dropped and
+  when. Items are found by their bold title, with or without their tag right after it, as the groom finds them. When
+  WORK.md or work.md cannot be read, every question stays. The next groom still starts state/groom.json afresh (now
+  tested). Board 1.10.2; the board reloads by itself. Seen while building: the board's Queue and Bugs cards list only
+  items tagged right after their title, so 7 of today's 11 Bugs are missing there; a separate fix.
+- **Queue changes from the inbox reach main at once, never only in a build's base.** *(S · bug)* c1bf447: Each pass's
+  queue change (the inbox's new items and removals, the list's order) is now pushed to main alone before its build
+  starts, under the ship lock and replayed over main when main moved, so a build that fails, parks or is cut by the
+  usage limit takes no queue change with it. inbox-apply.py leaves the files it applied in the inbox; the runner moves
+  them to inbox/done only once the change is on main (one that queue-add.py moved down a place meanwhile is found by the
+  rest of its name), and a push that cannot happen stops the runner with the files kept. When an item is being shipped,
+  the pass first waits for that ship to end (its push and release, about a minute; longer if its parse check needs a fix
+  session), because the change replayed over a main without that item clashes on WORK.md's renumbered list: a pass with
+  a queue change no longer builds beside the ship before it. queue.log says " pushed the queue change to main: <sha>".
+  Live at the runners' restart.
+- **/progress is laid out in named sections, one line per thing.** *(S · polish)* 021c66a: /progress now answers in the
+  look the maintainer accepted (specs/progress-format.txt): the header with the time; "Released today: N (first to
+  last)" with the last three in columns, newest first; Running now, a row each for Build, Tests, Tools and Bugs (a stop
+  or a pause first), the label in a fixed column and a second indented line only when needed; Needs your answer,
+  numbered: the groom's asks ("Drop bug "…"? Fixed in 37281a8.") and every parked item of WORK.md and work.md with its
+  own question; Usage in one line, the gate on a second when both do not fit in 100 columns. A section with nothing in
+  it is left out, and titles are cut with "…". Released now counts today's releases (--since and --all count from their
+  time); the board still marks as new what came since the last look. progress.py prints the same through progress.mjs.
+  Board 1.11.0: the board reloads by itself, no runner restart needed. Waits: the progress skill's SKILL.md in pr-watch
+  (local, not in git) still looks for "the runner is NOT running", which /progress no longer says; it should look for
+  "stopped since" or "not running".
+- **The dev board's words follow the writing standard.** *(M · polish)* a49061b: Every text the dev board draws or
+  prints now follows specs/writing-std.md: a stopped or stopping runner says what to do ("Start it again with
+  run-queue.sh start.", "Press Start to go on."), one wording for starting a runner on the cards, the status line and
+  /progress, active lines ("The usage gate pauses builds"), no arrow joining ideas, no stale progress.py on the cards
+  ("Not read yet."), and board/progress.py's no-node error says how to fix it. No line got longer where the board would
+  cut it. A new test (devboard/tests/writing.test.ts, tests/sentences.ts) runs the standard's sentence check, no
+  sentence over 25 words, on everything the board draws in every test state (60 to 1000 columns), its toasts, status
+  line, questions and /progress. The board reloads by itself (devboard 1.11.1); nothing waits for the runners' restart.
+  Before → after: - Runner stopped banner: "Nothing builds until run-queue.sh start." → "Start it again with
+  run-queue.sh start." - Stopping banner: "Nothing new starts until run-queue.sh start." (cut at 80 columns) → "Then
+  start it with run-queue.sh start." - Gate banner: "Builds are paused by the usage gate until about …" → "The usage
+  gate pauses builds until about …" - Stopped by you banner: "Nothing runs until Start." → "Press Start to go on." - Bug
+  runner and Tests job cards with nothing read: "progress.py says nothing of it yet" → "Not read yet." - Bug runner
+  stopped: "run-queue.sh start starts it again." → "Start it again with run-queue.sh start." - Tests job not running:
+  "run-queue.sh start starts it." → "Start it with run-queue.sh start." - Bug runner waiting: "No bug in its list. It
+  looks at main every 5 min." → "No bug queued. It looks at main every 5 min." - Tests job failed: "1 failed → 1 bug
+  item queued" → "1 failed · 1 bug item queued" - Usage with no numbers: "usage.py gave nothing" → "usage.py gave no
+  numbers yet." - Session settings: "bug runner its builds, fixes, rebases run on" → "bug runner builds, fixes, rebases
+  run on"; "tools runner work.md: its builds, fixes run on" → "tools runner builds, fixes run on" - Read error: "could
+  not read the runners' state: …" → "Could not read the runners' state: …" - Toast: "Tests failed on v1.72.3: test_x → 1
+  bug item queued" → "Tests failed on v1.72.3: test_x · 1 bug item queued" - Stop question: "Stop everything the dev
+  flow runs? Stop now: every runner session ends; a push or release under way finishes first. After the current items:
+  each loop finishes its item first. Your own sessions stay." → "Stop everything the development flow runs? Stop now:
+  every runner session ends, but a push or release under way finishes first. After the current items: everything that
+  runs finishes its item first. Your own sessions stay." - Status line: "■ stopped by you at 18:03 · Start starts it all
+  again" → "■ stopped by you at 18:03 · press Start to go on" - /progress: "(run-queue.sh start starts it)" → "(start it
+  with run-queue.sh start)" (Build, Tests, Bugs, the watchdog); "Start (run-queue.sh start) starts it all again; …" →
+  "press Start (or run-queue.sh start) to go on; …"; "/progress --since takes a time as 2026-10-07T08:00; nothing read."
+  → "Nothing read. Give --since a time like 2026-10-07T08:00."; its description "How the runners do, in plain lines:
+  released, shipped, built, tests, usage" → "How the runners do: released, running now, what needs your answer, usage" -
+  board/progress.py: "progress.py: no node that runs TypeScript (22.18 or newer); the read runs in node now
+  (devboard/progress.mjs)" → "progress.py: no node 22.18 or newer found. Install one (brew install node), then run
+  progress.py again." Kept as they are: the queue.log lines the board shows (other scripts read them word for word); "No
+  Claude session starts until Resume." and "Goes on when the health check is green." (more words would be cut at 80
+  columns); /progress's "in its list" (its approved layout); the card titles in capitals (a look, not words); "workflows
+  off" (a switch shows its state, as the gate's [on] does); the "Could not …" toasts (their error says what failed).
+- **Release notes are written to the writing-std skill.** *(S · docs)* 4ba7c87: Build sessions now write each CHANGELOG
+  section to the writing-std skill of the build they ship (runner/prompt.md step 5): the first bullet says what changes
+  for the user, or "Nothing changes for you" for a test-only or internal fix, with commands, settings, files and
+  versions exact, in backticks. ship.py runs the build's own skills/writing-std/check.py on the section
+  (runner/writingcheck.py) and refuses it while a sentence is over 25 words, writing nothing and naming the line; an
+  untagged bullet is still refused, both named at once; a missing or crashing check.py is refused and named as such;
+  past sections are not checked. Live at the next build session after the merge (prompt.md and ship.py are read at each
+  build, no restart). What waits: the pr-watch-dev session adds one line to the note at the top of PR Watch's
+  CHANGELOG.md, each entry is written to the writing-std skill.
+- **The watchdog fixes whatever goes wrong in any lane by itself, and the In flight card shows it.** *(M · bug)*
+  710f382: The watchdog now watches every lane (the runner, the bug runner, the tools runner, the tests job, the errors
+  loop, the health loop) and gives each kind of trouble one doctor session, at most 3 in 12 h a lane, no usage gate: a
+  stop that is not yours, then the runner starts again; a release that failed, fixed and cut again (run-queue.sh
+  release, in its own tmux session); a stage or session stuck past three times its usual time (at least 10 min, its lane
+  quiet; a push waiting for GitHub or its turn at the ship lock, or a session while paused, is not stuck), where the
+  doctor ends the hung process or the lane restarts with its ship shipped first; a lane gone with no word starts again.
+  Each step is one queue.log line, "watchdog: <lane> <what went wrong>: <what the doctor did>", and the doctor fixes the
+  cause where it lies (a bug item for PR Watch, a tools item in work.md). Every runner session's prompt now opens with
+  runner/charter.md. On the dev board a ship with no line yet shows its own Check running, never the last ship's red
+  Release; a stuck stage is amber ("stuck 3 h 52 min (usually under 1 min) · the watchdog is on it"), its card's edge
+  too, then "Unstuck at 02:31 (Check ran 4 h)" for an hour; red stays for a runner that stopped. Spec:
+  specs/watchdog.md. The board reloads by itself; the watchdog goes live at once at run-queue.sh restart and from then
+  on restarts itself when its code changes; the runners' sessions get the charter at the runners' restart.
+- **The check that changed files still parse can never stall a runner.** *(S · bug)* 0170ae3: The parse check before a
+  ship now writes each changed script to a temp file and parses that file, with nothing piped between node and the
+  parser, and kills a parser still running after 60 s. Its git reads of the changed files stop after 60 s too. A file
+  that timed out is checked once more; a second timeout stops the ship with "the parse check timed out on <file>" in
+  queue.log and no fix session, so the watchdog's doctor looks. A real syntax error goes on as before. Tests: a parser
+  and a git read that sleep past the timeout, the check and the ship on a second timeout, a 700 KB Python file and shell
+  script that parse. Live at the runners' restart.
+- **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* c5897c4: A pr-watch
+  build whose item names a mockup or an accepted picture now copies that mockup's CSS values. It uses a theme token only
+  where the value is the same. Before it commits, it shoots the built part at the mockup's width. It puts that shot next
+  to the mockup in one picture, with pictures/side-by-side.py (headless, no window). It fixes every difference it sees,
+  and the picture goes into the commit, in pr-watch's tests/looks/. The review gets the shot, the mockup and that
+  picture, and fails any difference. ship.py refuses such an item while the build has no new picture there
+  (runner/lookcheck.py). mock.py and side-by-side.py now share one headless Chrome (pictures/chrome.py). You see a
+  side-by-side picture in each look item's commit. Live at the next build session after the merge: prompt.md and ship.py
+  are read as each session starts.
+- **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
+  83e85ee: When main moves after a tools item passed the runner's own check, the runner rebases on it as before, then
+  looks at what changed since the check passed. If that is only work.md, specs/, notes/, mockups/ or runner/charter.md,
+  it merges at once with no new check and queue.log says "no new check: since it passed, main gained only work.md, specs
+  or notes". Any other file, a file moved out of the code, a git error, the first check and a check after a fix session:
+  checked again, as now. The restart decision now counts a moved file under both its names too. Tests: a work.md-only
+  commit on main merges after one check; a runner/ change and a code file moved into notes/ check again. Live at the
+  runners' restart.
+- **The watchdog counts a build's own steps as signs of life.** *(S · bug)* 38c9f15: The stuck check, for the watchdog
+  and the In flight card alike, now takes the newest step in a running Claude session's own steps file as a sign of
+  life, just like a new line in queue.log. A build, fix, rebase or triage session is stuck only when its steps stop too.
+  A build that reviews its diff for 20 min, with a step every minute, no longer gets a doctor or an amber "stuck". A
+  parse check, a push or a release still counts only its lane's lines. When a doctor ends a hung process and the session
+  goes on, a later hang of the same build gets a doctor again, not nothing. The doctor's task now says "no new line or
+  step from it since". The watchdog starts again on its new files by itself; the board reloads by itself.
+- **The tools runner reads a queue item written as a bullet.** *(S · bug)* 100ab28: The groom now numbers a Queue item
+  written as a bullet ("- **title** …") before it sorts, so the runner reads it; queue.log says "groomed the tools'
+  queue: numbered (it was a bullet): <title>", and the feature runner's WORK.md commit counts these apart from the
+  moves. A Queue line the tools runner still cannot read is said once in queue.log ("the tools' queue has a line it
+  cannot read as an item …"), and while one is there it never says the queue is empty. An item whose bold title never
+  closes no longer breaks the groom, done or park, and a line glued under a finished item stays in the Queue instead of
+  leaving with it. The doctor's task now names the numbered form. Live at the runners' restart.
+- **The watchdog does not count the Mac's sleep as stuck time.** *(S · bug)* b1e6259: The watchdog now notes at each
+  look how long the Mac has slept (state/.mac-sleep), and its stuck check leaves that sleep out of a stage's run time
+  and quiet time, for every lane: a stage is stuck only after three times its usual time awake. A suite 52 min old that
+  slept 48 of them gets no doctor; one that hangs after a night asleep is stuck for its time awake, and its queue.log
+  line, its doctor's prompt and the board's amber stage give that time awake. A failed or slightly low sleep reading
+  keeps the notes. The board reads the same notes and goes live by itself (devboard 1.12.2); the watchdog starts again
+  on its new files by itself.
+- **The tests job's 8 bug items a run count only new ones.** *(S · bug)* 12a585b: The tests job queues at most 8 new bug
+  items per release, and a test already in the queue no longer takes one of the 8: it is still named in the log as
+  already queued, and the run goes on to the failures after it, so a long list is queued 8 at a time across releases
+  instead of the first 8 forever. An item the queue refuses takes no place either, but after 8 refusals the run stops,
+  so a broken queue cannot be tried hundreds of times. The log line at the limit now says "more than 8 new failures".
+  Live at the runners' restart.
+- **ship.py --remove finds a bug item in the Bugs list too.** *(S · bug)* 33f1534: ship.py --remove now drops the item
+  from the Bugs, the Queue or Waiting for the maintainer, and renumbers that list, through the same code as
+  queue-remove.py (runner/queuefile.py). It matches the whole title, so a longer title that starts the same stays. A
+  title in no list is refused and nothing is written, the release notes included. The look check works for a Bugs item
+  too. The bug runner no longer needs queue-remove.py by hand. Live at once: build sessions call ship.py fresh each
+  time.
+- **The groom's drops never share a file name.** *(S · bug)* 0112d39: The groom's drop now never writes over a remove
+  file still waiting in a runner's inbox: when two titles start alike for 40 letters, the second file gets a number (-2,
+  -3), so each dropped item really leaves its list. Dropping the same title again keeps the file already waiting instead
+  of writing a second one. Live at the next groom; nothing to restart.
+- **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* 567b996: The board's
+  Stuck card now has one line for each lane that used all 3 of the watchdog's doctors in 12 h, as "tests job: 3 of 3
+  doctors used, next free at 17:09" (its oldest try plus 12 h). The line is amber while that lane runs. It is red, with
+  a toast, only while the watchdog would see the lane gone or stuck: not when you turned it off, stopped it, or it is
+  restarting. The line goes when a try ages out, and the Doctors count under Waiting turns red only in the same case.
+  The board and the watchdog now share one lane table and one stuck rule (devboard/hooks/reader/watchlanes.ts and
+  lanehang.ts), so they always agree. Devboard 1.12.3: the board reloads by itself, and the watchdog starts again by
+  itself on its changed files.
+- **ship.py --in-progress drops the other runner's Next line.** *(S · bug)* 8b342de: A runner's ship now changes only
+  its own line under WORK.md's "In progress": the bug runner's (from ../pr-watch-work/bugs) its "Next bug:" line, the feature
+  runner's its "Next:" line. The other line and the rest stay, and a missing line is added in its place
+  (runner/nextline.py). When the two runners' ships meet, the WORK.md merge keeps both new lines instead of asking a
+  session to settle a clash; both changing the same line still clashes as before. The build prompt says so. Live at the
+  runners' next ship: ship.py and the merge run fresh each time.
+- **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* 78b9a7a: ship.py no longer
+  asks for a side-by-side picture when the item says "Nothing visible yet". Such an item names a mockup only as the look
+  of a later part. An item that names a mockup and shows a part is still refused without one. So is an item that says
+  "nothing visible changes beyond" one part. The build prompt says the same. The refused build of "PR Watch keeps a log
+  of what moved" can now ship as it is. Live at the next build session after the merge.
+- **mock.py draws links and buttons unlike the app.** *(S · bug)* 97a5c71: mock.py now puts a mockup's styles together the way the
+  page's server does (pictures/pagecss.py): common.css sits inside the page's base layer, then each part's own styles,
+  so a part's rules win again, as on the page. A mockup of the Merged list now has titles in the text colour, not blue,
+  lines as tall as on the page, and a Clear all of the page's size. Parked on a clash with b0dc3ea (mock.py's own UI_CSS
+  fill), rebased by hand: pagecss fills /*{{UI_CSS}}*/ too, so that helper went. Live from the next mock.py run.
+- **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* a315a6a: A
+  session stopped by the account's usage limit now waits until one minute after the limit resets, read from its message
+  ("resets 8:50pm (Europe/Athens)", "will reset at 3pm", or the older time stamp), and the log says "again at 20:51
+  (the limit resets 20:50)". No time in the message, or a reset more than 5 h away: 30 min, as before. This holds for
+  the feature, bug and tools runners' builds and for the fix sessions of a ship and of a tools check; the watchdog's
+  doctor waits the same way but at most 30 min, so the watchdog keeps looking at every lane. One shared reader,
+  runner/ts/limitwait.ts, with tests for a reset past midnight, a change of the clocks and a message with no time. Live
+  at the runners' restart.
+- **shoot.py --scan stops on a colour from color-mix().** *(S · bug)* 80a0023: shoot.py --scan now reads a colour as
+  Chrome gives a color-mix(), color(srgb r g b / a), and gets its contrast. A text whose colour or background it cannot
+  read (oklch(), a channel with no number) is skipped, and the scan goes on. The scan now has its own file,
+  pictures/contrast.js, with a test that runs it on a page with color-mix() colours in the headless browser. Live at
+  once: shoot.py reads it at each run.
+- **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* ee240ec: The feature and bug
+  runners now count an item's builds by its whole text and their own "Next:" line in WORK.md, not by its title. A part
+  built changes one of them, so the one-look item can build parts 3 to 5 without a stop. Parts 3 and 4 changed only the
+  "Next:" line, so the text alone was not enough. An item that does not change still stops before its third build. The
+  tools runner counts by the item's text in work.md. The build prompt now tells a part's builder to write "Part N built"
+  in the item and to name the next part. Live at the runners' restart. Found, not queued: a part ships without --remove,
+  so ship.py does not check its side-by-side picture; a tools item for a ship.py --part would close that.
+- **Each runner pauses on its own: a Pause on each In flight card, its session goes on where it stopped at Resume.** *(S
+  · feature)* 6a480b5: Each In flight card (the runner's, the bug runner's and the Dev tools fold's) now has its own
+  Pause beside Watch: it ends only that runner's Claude session, starts no new session or item for it, and at Resume the
+  same session goes on where it stopped; the other runners go on, and a push or release under way (a rebase in it too)
+  finishes first. The card then shows Resume and "Paused by you since 21:04", its edge goes calm, /progress lists it
+  under Paused, and the watchdog sends it no doctor until Resume. The top line's Pause still pauses every runner, and
+  its Resume leaves a runner paused on its own as it is; Start clears every pause. By hand: run-queue.sh pause or resume
+  with queue, bugs or tools. The board reloads by itself; the runners' side is live at their next restart.
+- **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* 0c66000: A build that runs ship.py by
+  its path, as the prompt says, no longer gets "permission denied". ship.py got its missing #! line and is executable in
+  git. Eight other scripts that start with #! were not executable either: the picture tools shoot.py, page-shots.py and
+  panel-states.py, board/progress.py, usage.py, and runner/park.py, queuefile.py and settings.py. They are now. A new
+  test fails when a script that starts with #! is not executable, or when a prompt names a script that is missing or has
+  no #! line. ship.py's own tests now run it by its path. Live at once for the next build; nothing to restart.
+- **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* c4d0d8f: ship.py now refuses a build that adds
+  `cursor: pointer` under PR Watch's dashboard/ folder, vendor/ aside. It names each line as file and line number,
+  writes nothing, and says it with the other refusals at once. A line the build takes out, or one the item before
+  committed, does not count. The build prompt's look step now says to leave a mockup's `cursor: pointer` out: a plain
+  control has the arrow, as in a Mac app. What ship.py and lookcheck.py read of a build now sits in runner/builddiff.py.
+  Tests: a changed, new or staged file with the hand is refused with its line; one without it ships. Live at the next
+  build session after the merge: prompt.md and ship.py are read as each session starts.
+- **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* 3ec96de: The In
+  flight card now names the part of an item built in parts: "One look across the app, part 2 of 5: the main page's rows,
+  Reviewing now, the header row and the side column", cut at the card's width. While a part builds, the board reads it
+  from the WORK.md the build starts from: the "Next:" line, else the item's own text. From Check to Release, it reads
+  the part from the commit's subject, "part 1: …". The next build, the built one waiting and the held one say their part
+  the same way. On the Queue card, the item's line ends "5 parts · 1 shipped", grey, before its size and kind. It counts
+  as shipped each part named by a released commit, never more than the item has built. Items with the same words before
+  their colon, like the ten "Move-out:" items, stay apart. The warning for a costly build comes once per part, though
+  the card's words change at Check. The build prompt now asks for the three phrases the board reads: "Built in N parts",
+  the commit's subject, and the "Next:" line. An item with no parts looks as before. The board reloads by itself
+  (devboard 1.14.0). The prompt change applies at the next build session.
+- **A failed checkout in the tests job tries again and never skips the release.** *(S · bug)* 7a4b04c: The tests job now
+  checks out a release before it starts the run. When the checkout fails, the release stays untested and the next look
+  tries again. The queue.log says so once: "tests vX: no checkout, trying again". An index.lock in ../pr-watch-work/test that
+  no git holds and that is older than 10 min is removed, and the checkout is tried once more. A lock that a running git
+  holds stays. The board's reader ends a run at that line, and at "tests vX: failed; vY is out already". So the watchdog
+  no longer sees a stuck suite there and sends no doctor. After a run that was cut off, the card names the last run that
+  ended, and the cut release shows as next. The board part (1.14.1) reloads by itself; the tests job's change is live at
+  the runners' restart.
+- **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* 2d9970d: The
+  Usage card now shows the 5-hour window's line and bar first, then the week in the same shape: "Week 44 % · 16 %
+  ahead", its % under the window's, over a thin bar with the calendar ┃ and the pause ┇ marks. Under it, grey lines each
+  led by its mark: "┃ calendar 28 % · resets Mon 07:59", "┇ pause 53 % · gate [on] 25 % ▲▼", and "no pause from Sun
+  19:59"; while builds wait, "on pace again about Thu 14:20" sits above that last line. Gate off reads "┇ gate [off] 25
+  % ▲▼ · builds never pause". The separate legend and the Resets and Gate rows are gone. A line that does not fit drops
+  its last part; the gate's box always stays. The calm one-line view is unchanged. The board reloads by itself (version
+  1.14.2).
+- **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* 7a5e1bb: On the
+  wide board the side column is now Tests job, Usage, then Released, and Released shows as many releases as reach the
+  bottom of In flight and Bugs in flight, never fewer than 3, with no blank rows; its ▲ ▼, the wheel and the keys move
+  by that many (devboard/hooks/fit.ts, whose row count the queue cards' "fit" can reuse). Waiting on the side runs alone
+  across the full width under Queue and Bugs, so the empty lines below Usage are gone. In the narrower side column,
+  Released's title shortens to "1 new · 1–6 of 20", then to "1–6 of 20", so where you are in the list stays readable.
+  The narrow board is one column as before, 3 releases at a time. The board reloads by itself (devboard 1.14.3); nothing
+  waits for the runners' restart.
+- **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.** *(M ·
+  feature)* 1b647bb: Queue, Bugs and the dev tools' Queue each have a dropdown in their title line, before ▲ ▼: "QUEUE
+  10 waiting 4 ▾ [ ▲ ] [ ▼ ]". The choices are 4, 6, 8, 10 or all; Queue and Bugs start at 4. The dev tools' Queue has
+  one more choice, "fit", and starts there: it shows as many items as its In flight card beside it is tall, less the
+  title line, never fewer than 4, and 4 when the two cards are one over the other. A card is as tall as what it shows,
+  with no blank rows, so Queue and Bugs now each end at their own height. ▲ ▼ show only when items are hidden, and they,
+  the wheel and the keys move by the number shown. The dropdown opens where it is, as the runner settings dropdowns do.
+  A click on a card's title or edge still selects the list. The pick is kept when the board reloads. The board is
+  version 1.15.0 and reloads by itself; nothing waits for a runner restart.
+- **A runner stopped after its item stays stopped when the runners restart on new files.** *(S · bug)* faf299c: A
+  restart on new runner files now leaves alone a runner you stopped after its item (its STOP, STOP-bugs or STOP-tools
+  file there first): it gets no restart mark, ends after its item and stays stopped; the tools runner restarting itself
+  the same. A stop, stop-bugs or stop-tools while a restart waits takes that runner's mark away too. The restart's line
+  names both, for example "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs", and the tools
+  runner's queue.log line carries it. When no runner is left to restart, the tools item goes Done at once instead of
+  waiting all night. Live at the runners' restart.
+- **A release that main moved under is cut again at once, and a failed release keeps its own log.** *(S · bug)* 3ba8b58:
+  When a release fails because someone else pushed to main during the cut, the runner now cuts it again at main's new
+  head, 3 times at most, and says "main moved during the cut: cut again at <sha>" in queue.log; no doctor starts for it.
+  A release that fails with main in place, or after its own tag went out, still says "release <version> failed" and gets
+  the doctor. Each failed cut's log is kept as sessions/release-<version>-failed-<HHMM>.log and the failed line names
+  that file, so the next cut of the same version no longer wipes the reason. Live at the runners' restart.
+- **Each queue sits under its own In flight card: Queue under In flight, Bugs under Bugs in flight.** *(S · polish)*
+  be3aa73: Wide, the board's left column is now In flight, Queue, Bugs in flight, Bugs, each as wide as the column; the
+  row with Queue beside Bugs is gone. The side column stays Tests job, Usage, Released, and Released shows more releases
+  because it still reaches the left column's bottom. Watch stays under the two top columns. Narrow, one column: In
+  flight, Queue, Bugs in flight, Bugs, then Tests job, Usage, Released and Waiting. preview.txt redrawn; README and
+  specs/devboard.md say the new order (devboard 1.15.1). The board reloads by itself; nothing waits for the runners'
+  restart.
+- **A hit layer ends at its card's bottom when the pane is scrolled: what lies below takes its own clicks.** eb06e45:
+  With the dev board scrolled down, each card's click layer now starts at the card's first row in view, so a card partly
+  scrolled away no longer steals the hover and clicks of the rows under it (such as Pause and Watch under a tall In
+  flight card); unscrolled, nothing changes. The board sets this from the pane's own scroll each time it draws (new
+  hooks/ui/scrolled.ts), with tests for a scroll inside, above and below a card. Board version 1.15.2, live at
+  /reload-plugins. Not run here: the real-click check in tmux (a build may not start a tmux session).
+- **One In flight view and one queue view for build, bugs and tools; the tools' queue sits under their In flight.** *(M
+  · polish)* 6c1243e: The runner's, the bug runner's and the tools' In flight cards are now one card drawn from each
+  lane's definition (its title, its stages, its state words, its edge, its Pause and its Watch), each lane its In flight
+  over its queue, as wide as each other. What the maintainer sees: the bug runner's and the tools' cards look like In
+  flight, with a "now" over the bar and the stages as cards where wide and as lines where narrow; in the Dev tools fold
+  the tools' Queue sits under their In flight, both as wide as the fold, and picks 4, 6, 8, 10 or all like the other
+  queues ("fit" is gone, a kept "fit" goes back to 4); nothing in flight, the tools' card says "Nothing builds now." A
+  new lane or a new stage is a new entry in the definitions, no new component. preview.txt redrawn; README and
+  specs/devboard.md say it (devboard 1.16.0). The board reloads by itself; nothing waits for the runners' restart.
+- **The ship check runs test_docs when a build changed the README or docs.** *(S · behaviour)* f43a49b: When a build
+  changes README.md or anything under docs/, the runner's ship check now also runs PR Watch's own tests/run.sh test_docs
+  on the commit in the fix folder (cleaned first), after the scripts parse; a README grown past its limit is caught
+  before the push, not on the tests job after the release. queue.log says "<sha> passes test_docs" or "fails test_docs"
+  (log in sessions/docs-<sha>.log); a failure gets one fix session of its own, then the item parks, and a build that
+  changes no doc runs nothing new. The dev board shows the docs result in the In flight Check stage and the log, and the
+  watchdog treats the docs fix session as the Check, not a stuck Push. Live at the runners' restart; the board reloads
+  by itself.
+- **A runner session cannot schedule a wakeup, so it ends at its answer.** *(S · bug)* e113de9: Every runner session
+  (builds, fix, rebase, doctor, triage, groom, the tools runner's) is now started without ScheduleWakeup, CronCreate and
+  CronDelete, on its first run and when it goes on with --resume. A session can no longer set a wakeup that keeps claude
+  -p up after its answer, so the runner gets the answer at once and the watchdog no longer sees it stuck (2026-10-10: a
+  build said READY at 23:57 and stayed up to 00:14). Live at the runners' restart.
+- **The queues fade the items the 5-hour window or the week will not reach, under a line that says when it resets.** *(M
+  · feature)* 5a479d4: Each item in the Queue, the Bugs and the tools' Queue is now expected to cost what the last 10
+  builds of its size and kind cost on their own (each build session and its agents), else of its size, else of all; an
+  item in parts counts once for each part left, and the item being built counts what it still needs. The runners take
+  their items in turn, and a runner stopped or off takes none. Where the costs pass what is left of the 5-hour window, a
+  dim line "── window resets 03:50 · ≈ 6 % left ──" sits over the first item it will not reach, and the items under it
+  are dim. Where they pass what is left of the week, a second line "── the week runs out here · resets Mon 08:00 ──"
+  appears, and the items under it are dim grey. With the gate on, that line says "builds pause here for the week's pace"
+  and sits where the next build would start past the pause. There is no line when everything fits. Each item's ≈ % of
+  the window is in the read, but the board has no hover to show it. The builds' costs are read once each and kept in
+  state/.build-costs.json, so the lines show a minute or two after the first read. Board 1.18.0: the board reloads by
+  itself; the runners restart after the merge, since the reader changed.
+- **The board's runner row says "paused by you" while you paused that runner.** *(S · bug)* c841e09: The row under the
+  board's top line now says "paused by you" with an amber dot for each runner you paused: all three when you press the
+  top line's Pause, or just one when you press Pause on its own In flight card. Before, it said "running" or "building"
+  while the runner was paused. A runner that stopped or is not running still says so. The usage gate's pause and the
+  no-network pause read as they did before. The board reloads by itself.
+- **The dev board's short Usage line says "1 % behind", not "on pace · 1 % behind".** *(S · bug)* 18abd9f: by hand,
+  between two tools builds (the maintainer, 2026-10-12: "yes, do it by hand after the build merges"). The calm line
+  and the card share one pace: "N % ahead", "on pace" or "N % behind". No version bump, so the build in flight does
+  not clash; the board reloads by itself.
+- **A runner you paused takes no turn in the queues' fading.** *(S · bug)* c9c90fa: The queues' fading now leaves out a
+  runner you paused, as it already did a stopped one. This covers all three runners when you press the top line's Pause,
+  or one when you press Pause on its own In flight card. Before, a paused runner still took its turns, so the Queue and
+  the tools' Queue faded sooner than they will. On 2026-10-12 the bug runner, paused since 2026-10-10, did that. A
+  paused runner's list gets no line, and Resume gives it its turns again. A pause because the network is down keeps its
+  turns. The board reloads by itself.
+- **The board's dropdowns open over the card and pick on a click, not Enter.** *(M · behaviour)* b552de8: Every dropdown
+  on the dev board is the board's own now, not Claude Code's Select: the queue cards' "4 ▾" and each runner's model and
+  effort. A click opens the list over the card and nothing moves; a click on an option picks it and shuts the list; a
+  click elsewhere, another button or Escape shuts it with nothing picked. Up and down move between the options and Enter
+  picks. Near the bottom of the pane the list opens upward. Live once the board reloads by itself (devboard 1.19.0).
+  What waits: a check with real clicks in a terminal, since a build session may not start tmux; then, once live, a copy
+  of the dropdown goes into create-mod's template, and that skill's Select note names it.
+- **In Ghostty the dev board draws thicker block bars and the week as a chart; other terminals keep today's look.** *(M
+  · feature)* c0157b6: In Ghostty the board's bars are now thick half blocks, with thin marks for the calendar, now and
+  the gate, and the fill ends at half a cell. The Usage card's week becomes a 6-row chart: what is used so far, the
+  calendar's diagonal, where builds pause (none with the gate off), a dot at now, and the day names under it. The chart
+  comes from the new usage.py --series, read only while the board is open in Ghostty. IntelliJ's terminal, Terminal.app
+  and the desktop app keep today's bars and the one-row week. The board reloads by itself; the chart's line needs no
+  runner restart.
+- **Each runner shows what it used, in % of the week; a build in flight shows its own cost in %.** *(M · feature)*
+  8a170fe: The dev board's runners line now shows each runner's own use of the week after its state, then the rest: "●
+  runner: running · ≈ 31 % ● bug runner: building · ≈ 9 % ● tools runner: building · ≈ 4 % others ≈ 6 %". A runner
+  counts its own build, fix and rebase sessions and their agents. The doctors, the errors triage and the groom count as
+  others. The board reads each session's own logs from the week's start and keeps the sums per session, so a read stays
+  cheap all week. The first counts show about a minute after the board loads. Each In flight card, the tools one too,
+  now says its build's own cost in % of the week: "this build ≈ 2.1 %, usual ≈ 0.8 %", amber at twice the usual. The "≈"
+  shows while the Usage card is an estimate; with no calibration the cards show M units as before. Where one line is too
+  short, the runners line goes on more lines. The board reloads by itself; nothing waits for a restart.
+- **The In flight bar is one unbroken bar with air around it: the "now" mark no longer cuts a gap in it.** *(S · bug)*
+  fe251d2: The journey bar has no "now" cell any more: the running stage's fill ends at now and the "now" word above
+  marks that column (a held stage: the word over its start), so in Ghostty the bar no longer shows a thin line with
+  empty space on each side; the tests job's bar is the same. Every lane's In flight card (build, bugs, tools) has a
+  blank line between the facts line and the "now" line (or the bar, when nothing runs) and one under the bar, before the
+  stages, wide and narrow. The board reloads by itself (version 1.21.1); nothing waits.
+- **A runner that waits says what for, in queue.log and on its In flight card, instead of "Nothing builds or ships
+  now".** *(S · bug)* 5f87349: The ship lock now keeps who holds it and for what beside its pid ("the bug runner:
+  release v1.154.3", "a doctor: push and release of abc1234", "the runner: queue change"). A runner that waits for it
+  says so once in queue.log ("waits for the bug runner's release v1.154.3, then pushes the queue change"), again only if
+  another takes the lock meanwhile. A doctor's wait names the doctor, so no runner's card shows it. With nothing in
+  flight, the runner's In flight card now says what it waits for instead of "Nothing builds or ships now.": the lock
+  ("Waits for the bug runner's release v1.154.3." over "Since 13:25. Then it pushes the queue change."), stopped and
+  why, paused by you, the health check red, or the usage gate with when it looks again. "Nothing builds or ships now."
+  stays only when the runner has nothing to do. The bug runner's card shows its lock waits the same way, and no longer
+  says "waiting for a bug" while it waits for the lock. The doctor's prompt names what the lock's holder does. The board
+  reloads by itself; the queue.log line and the lock's note are live at the runners' restart.
+- **The queues' pause line says when builds go on; a week line shows only where the week really runs out.** *(S · bug)*
+  fabd493: With the gate on, the line in each queue where builds pause now says when they go on, for example "builds
+  pause here · go on ≈ Tue 09:00": the time the calendar, climbing about 14 % a day, lifts the pause point over what the
+  items above it cost, each queue its own time, to the nearest 10 minutes. It still says "no pause from Sun 20:00" when
+  the week's last 12 h come first. A second line, "the week runs out here · resets Mon 08:00", shows only over the first
+  item the whole week does not reach, and none when everything fits. The pause line now uses the exact calendar, as the
+  gate itself does, so it no longer shows a pause the gate would not make. The window's line and the faint items stay as
+  they were. The board reloads by itself.
+- **The Dev tools card says what the tools runner delivered: a "Last done" line and a Done view of today's items.** *(S
+  · feature)* 37e634f: The Dev tools fold now shows what went live today. Its In flight card ends with "Last done
+  <title> · 15:30", like the build lane's "Last release", whether an item builds or not. Under its Queue, a new Done
+  card lists today's items, newest first, each with its time and its commit; it scrolls like Released. The fold's head
+  counts them, even when folded ("3 done today · 6 waiting"). The board reads the tools' main's own "work.md: <title>
+  done (<sha>)" commits since midnight, so an item merged by hand counts too. An item that still waits for the runners'
+  restart shows only once it is live. With nothing done today there is no line and no count, and Done says "Nothing done
+  today." Dev board 1.22.0; the board reloads by itself.
+- **A scroll step reuses the board already laid out: it only cuts a new window from it.** *(S · bug)* 34f02f0: The dev
+  board now keeps the board as last laid out while what it is drawn from stays the same: the read, the width, the folds,
+  each list's first row, the list selected, the picks, the open dropdown, the notifications, the model list, the
+  surface, the theme and the motion frame. A redraw that only scrolls the pane cuts a new window from that board instead
+  of drawing it again (13 ms a step before, about 5 ms with it kept), so scrolling the pane is smoother; any change in
+  those lays it out again, a pulsing border's redraws too. Live at the next /reload-plugins (devboard 1.22.1); the board
+  reloads by itself.
+- **The errors triage marks an error that comes back after its fix shipped, and queues it again naming that fix.** *(M ·
+  feature)* a81cdd4: The errors triage now has a sixth outcome, "back". It is for an error whose fix already shipped,
+  found in PR Watch's release notes by title and cause, and that happened on that version or a later one. The version
+  comes from PR Watch's update lines in its actions.log. The triage queues a new bug item for it. The item opens with
+  "Came back after <fix's title> (vX.Y.Z), commit <sha>", so the builder starts from why that fix did not hold. An error
+  from before the fix stays "already" or "known", as before. On the board's Errors card, such an error's line is red, "→
+  came back after v1.156.3: <title> · queued", and is followed like a bug until it is fixed again. The card's heading
+  starts with "1 came back this week". /progress adds one line under Running now: "Errors 1 came back this week, after
+  v1.156.3: <title>". The board reloads by itself. The triage's new step goes live at the runners' restart.
+- **The Usage card's week chart has a Day view: today hour by hour, and when builds pause at the current pace.** *(M ·
+  feature)* 79fe230: In Ghostty the Usage card's "Week" is now a dropdown, "Week ▾", with Week and Day; the pick is kept
+  across reloads. Day draws today from the reset's hour to the same hour tomorrow, with a line every hour, the hours
+  every 3 h under it, and the same lines as the week. A dotted line runs from now at the last 3 h's pace up to the pause
+  line, or up to 100 % when there is no pause line; a ring marks where they meet, and that time shows in the hours row.
+  One line under the chart says it: "At the last 3 h's pace, builds pause at about 20:45.", or that nothing happens
+  before the day ends. Other terminals keep today's card. usage.py's hourly series now also gives the week's start, so
+  the board shows the Week view until its next read after the runners' restart. The board reloads by itself. Not checked
+  here, since it needs a real window: that the open dropdown list shows over the chart in Ghostty.
+- **Every list on the board is drawn by one list parent: the same title line, rows dropdown, ▲ ▼ and border.** *(M ·
+  polish)* 777a3cd: Queue, Bugs, the tools' Queue, Released and the tools' Done are now all drawn by one list card: the
+  same title line with its words, the same rows dropdown (4, 6, 8, 10, all), ▲ ▼ only when the list holds more than it
+  shows, and the same blue border once selected. Released and Done get the dropdown, and their pick is kept across
+  reloads like the queues'. Before a pick, Released still fills the side column, and its dropdown says how many rows
+  that is ("16 ▾"); after a pick it shows that many. Released has no way back to filling once picked, as the item asked.
+  Live at the board's next reload, which happens by itself; nothing waits for the runners' restart.
+- **The build prompt asks for update-skill, which a build cannot start.** *(S · bug)* 63accc4: A PR Watch build that
+  changes a skill now runs update-skill's check script on it by its path, before and after its change, and fixes each
+  check that fails only after the change. It no longer tries to start update-skill itself, which the Skill tool refuses
+  in a build; that skill's knowledge refresh and version stamp stay with the maintainer. A new test makes sure no runner
+  text names a skill that only the maintainer can start. Live at the runners' restart.
+- **Side-by-side pictures put the mockup's real names into PR Watch's tracked files.** *(S · bug)* 9ea462f:
+  side-by-side.py now draws the mockup half again from the mockup's page, with neutral names: ticket keys become API-,
+  and repos, logins, hosts and teammates' names become the gallery's words (pictures/neutral.py,
+  pictures/neutral-words.txt). A screenshot inside a mockup is blurred. A mockup with no page is refused, unless the
+  build read every word (--as-drawn). Builds give the whole accepted picture, with --mockup-clip for a part. --redraw
+  keeps an old picture's built half and redraws only its mockup half. A failed run keeps the old picture. The maintainer
+  sees "names made neutral" over the mockup half of new look pictures. Waits: the pictures already in PR Watch's
+  tests/looks/ are redrawn in a PR Watch commit, asked of its pr-watch-dev session. Live at the next build after the
+  merge.
+- **The queue's "builds pause here · go on ≈" line ignores the time the builds before it take.** *(S · bug)* a1e226d:
+  Each queued item now has an expected start: its runner's usual build time (the In flight card's "of ~N min") for each
+  item before it in that runner, the item being built its time left. An item is under the pause line only when what
+  starts before it, in any runner, is still above the line at that start, and its "go on ≈" time is never before that
+  start. An item that starts in the week's last 12 h gets no pause line. So the screenshot's case, two L builds that end
+  after the line has climbed past them, shows no pause line over item 3. The window's and the week's lines stay as they
+  were. Live on the board as it reloads by itself (plugin 1.25.1).
+- **The Errors card says "bug queued: <title>" for ever when that item was dropped and queued again under a new title.**
+  *(S · bug)* 3ae945c: The Errors card now reads the bug runner's drops. A bug that was dropped and queued again under a
+  new title in the same change follows the new item and says its title, "→ bug queued: <new title> · fixed in v1.152.2".
+  The pair is found in the bug runner's inbox, or in its done folder once moved: a removal and an item with the same
+  name, or written in the same 10 minutes. The new title must be in that same "WORK.md: queued" line. A bug dropped with
+  no new item says "dropped" and counts as done, so × clears it. The groom's removals never pair with an item.
+  errorwatch.py --list and --clear say the same (runner/requeued.py, the board's reader/requeued.ts). PR api #196's two
+  errors will show their new titles and releases. The board reloads by itself; errorwatch.py uses it at its next run.
+- **The usage gate lets a build start only if there is room under the pause line for it, counting the builds still
+  running.** *(S · bug)* 0e37bcb: A build now starts only when there is room for it under the pause line. Room counts
+  the week used, what the other runners' builds still need, and its own expected cost. A runner the gate lets go leaves
+  a claim that the others count until its build starts, and the runners ask one at a time. So three runners no longer
+  all start the moment use drops to the line. A waiting runner shows "waits for room · about 02:10" on the board, and
+  the board's pause line follows the same rule. Live at the runners' restart; the board reloads by itself.
+- **Usage's Day chart shows the gate's room at now: the running builds and the next one stacked on your use, green when
+  it fits, red with a ring when it waits.** *(S · polish)* 843abc0: The Usage card's Day view now draws a bar on your
+  use's dot, at true size on the chart's scale: what the running builds still need in the week's colour, then the next
+  build's cost on top, green when it fits under the pause line, red when it waits. When it waits, a dotted line runs
+  from its top to an amber ring where the pause line reaches that height, and the hour row gives that time in amber, to
+  the minute, as the runner's own "waits for room" says it. A new line under the chart says "next build fits" or "next
+  build waits till 03:40". The figures are the runners' gate's own: the exact week used, what the builds in flight still
+  spend, and the next build of a runner that takes turns, a waiting runner first. No bar with the gate off, in the
+  week's last 12 h, or with no next build. The board reloads by itself.
+- **Usage's "builds pause at about 03:00" can be 30 min off either way: the week's % it starts from is a whole number.**
+  *(S · bug)* 486e89e: Anthropic gives the week's % whole, so usage.py now keeps when that whole % last went up and adds
+  what this Mac used since then, at most up to x.9 (37 % reads 37.0 to 37.9). The gate, the Day view's pace and its
+  "builds pause at about" time, the card's ahead or on pace words and the queue's "go on" times all count from that
+  figure, and still do after a failed fetch. The % the board shows stays whole. The Day view's time now rounds to the
+  nearest 10 minutes, like the gate's go-on time. The board reloads by itself; the gate and the runners use it at the
+  runners' restart. The tenths start at the next time the live % goes up.
+- **A long notification is cut where it says what happened: "Bug runner: Settings says … while Claude… has co…".** *(S ·
+  bug)* ef4a346: The opened Notifications card now shows each note whole: a long one wraps onto as many lines as it
+  needs, the next lines under its text (not under the time), the × on its first line; the folded card stays one line.
+  The costly-build note keeps the item's whole title and an inbox note its whole reason (no more cut at 60 and 110). At
+  80 columns the text has 61 columns, so a 200-character note takes 4 lines. Board 1.26.2; the board reloads by itself.
+- **The dev board drops a tools item whose title wraps onto a second line; the runner still builds it.** *(S · bug)*
+  b0b941d: The dev board now reads list items as the runner does. A title may run onto the next lines, and its size and
+  kind may come later in its text. The tools' Queue, the Queue and the Bugs list such an item now, its title on one
+  line. Waiting, the groom's questions, the spec link and the parts count find it too. An item with no size and kind
+  shows as well, with a blank where they go: the runner builds it all the same. Nothing waits: the board reloads by
+  itself.
+- **The Waiting card's Flaky count holds every flaky test ever logged; it counts only the last 7 days.** *(S · bug)*
+  95ce274: The Waiting card's Flaky row now counts only the flaky tests logged in the last 7 days, each test once, by
+  the date on its own line in flaky.log. Its "last" names the newest of them. With none in that week, the row is gone.
+  flaky.log itself keeps every line. Today's "Flaky 5" from 10-05 and 10-06 drops out once those lines are over 7 days
+  old. The board reloads by itself.
+- **/devboard is "Unknown command" in a session whose folder is under pr-watch or pr-watch-tools, not at their top.**
+  *(S · bug)* 062004e: The board now starts in any folder under the pr-watch clone or dev/, such
+  as pr-watch/bin or dev/runner, not only at their top; folders with the same start beside them
+  (pr-watch-dev, pr-watch-bugs, ../pr-watch-work/tools) and sessions nobody types in stay out as before. The check has its
+  own file (devboard/hooks/places.ts) with tests, and the board's version is 1.26.5. What the maintainer sees:
+  /devboard, /progress, the status line and the pr-watch-dev name in a session opened in a subfolder; live at the
+  session's next plugin load.
+- **The queues' "builds pause here" line is yellow, as the pause line in Usage's chart.** *(S · polish)* dacca56: In
+  each queue on the dev board (Queue, Bugs and the tools' Queue), the "builds pause here" line, its rule and its words,
+  is now drawn in the theme's warning yellow, the same colour as the pause mark in Usage's chart, so the two read as one
+  meaning. The "window resets" line and "the week runs out here" line stay dim, and the items under the pause line keep
+  their fade. The board reloads by itself; nothing waits.
+- **A click on any dev board card's header folds the card; no more Show and Hide buttons.** *(M · behaviour)* c2212ba:
+  parked by the tools runner on 2026-10-10 for clashes with main, rebased by hand on 2026-10-13 (the maintainer: "yes,
+  rebase it", "and add an arrow before the cards title indicating that it's hidable"). Every card with a title line
+  folds by a click on it and shows a dim ▾ or ▸ before the title, including the Done list and both Watch cards that came
+  after the branch; folds.test.ts fails for a future card without it. Board 1.26.7; every board check passes.

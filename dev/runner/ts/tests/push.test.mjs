@@ -1,0 +1,101 @@
+// The push and the release (runner/ts/push.ts) on a made-up world: under the ship lock, replayed over a main that
+// moved, a push that fails waits for GitHub (1, 2, 4, 8, then every 10 min), said on its first try and every 6th, main
+// moving meanwhile stops it, the lock let go whatever happens; a queue change pushed alone, replayed from its base,
+// never released and never the last shipped. The bash side: devboard/tests/test_shipping.py. Run by
+// node's own test runner (devboard/check.sh runner):
+//   node --test runner/ts/tests/*.test.mjs
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { pushAndRelease, pushOnly, pushQueueChange, pushWait, releaseAgain } from '../push.ts'
+import { SHIP, shipKit } from './shipkit.mjs'
+
+test('main did not move: pushed, its sha the last shipped, then released, all under the ship lock', async () => {
+  const w = shipKit()
+  assert.equal(await pushAndRelease(w, 'item'), true)
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'push item', 'shipped item', 'fetch', 'cut v1.3.0 at main0', 'let go'])
+  assert.deepEqual(w.said, ['  pushed item to main', '  released v1.3.0'])
+  assert.deepEqual(w.holds, [{ what: 'push and release of item', then: 'pushes item and releases' }])   // in the lock
+})
+
+test('a release cut again holds the ship lock for that, in its words', () => {
+  const w = shipKit()
+  releaseAgain(w)
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'cut v1.3.0 at main0', 'let go'])
+  assert.deepEqual(w.holds, [{ what: 'release again', then: 'releases main again' }])
+})
+
+test('main moved: replayed over it in ../pr-watch-work/ship, and that sha pushed', async () => {
+  const w = shipKit()
+  w.moved = true
+  assert.equal(await pushOnly(w, 'item'), true)
+  assert.deepEqual(w.steps, ['fetch', 'ship tree', `rebase ${SHIP} item onto origin/main from `, "push item'",
+    "shipped item'"])
+  assert.deepEqual(w.said, ["  item replayed over main: item'", "  pushed item' to main"])
+})
+
+test('main moved and the replay could not: stopping, nothing pushed, nothing released, the lock let go', async () => {
+  const w = shipKit()
+  w.moved = true
+  w.rebases = [false, false]
+  w.sessions = [{ result: 'FAILED rebase · no' }]
+  assert.equal(await pushAndRelease(w, 'abcdef0123'), false)
+  assert.equal(w.said.at(-1), '  main moved under abcdef0: stopping (rebase by hand)')
+  assert.ok(!w.steps.some((s) => s.startsWith('push') || s.startsWith('cut')))
+  assert.equal(w.steps.at(-1), 'let go')
+})
+
+test('a push that fails waits 1, 2, 4, 8, then 10 min each, said on the first try and every 6th', async () => {
+  const w = shipKit()
+  w.pushes = Array(7).fill(false)
+  assert.equal(await pushOnly(w, 'item'), true)
+  assert.deepEqual(w.slept, [60, 120, 240, 480, 600, 600, 600])
+  assert.deepEqual(w.said, ['  push failed (GitHub not reachable?): trying again every 1 min',
+    '  push failed (GitHub not reachable?): trying again every 10 min', '  pushed item to main'])
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(pushWait), [60, 120, 240, 480, 600, 600])
+})
+
+test('main moves while the push waits: stopping, nothing shipped', async () => {
+  const w = shipKit()
+  w.pushes = [false]
+  w.sleep = () => {
+    w.moved = true
+  }
+  assert.equal(await pushOnly(w, 'item'), false)
+  assert.equal(w.said.at(-1), '  main moved under item while waiting: stopping')
+  assert.ok(!w.steps.some((s) => s.startsWith('shipped')))
+})
+
+test('the lock is let go even when a step throws', async () => {
+  const w = shipKit()
+  w.push = () => {
+    throw new Error('git is gone')
+  }
+  await assert.rejects(pushAndRelease(w, 'item'), /git is gone/)
+  assert.equal(w.steps.at(-1), 'let go')
+})
+
+test('a queue change on main: pushed alone under the ship lock, said, not released, not the last shipped', async () => {
+  const w = shipKit()
+  assert.equal(await pushQueueChange(w, 'queue12345', 'item'), 'queue12345')
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'push queue12345', 'let go'])
+  assert.deepEqual(w.said, ['  pushed the queue change to main: queue12'])
+  assert.deepEqual(w.holds, [{ what: 'queue change', then: 'pushes the queue change' }])
+})
+
+test('a queue change on an item main does not have as such: only the change replayed over main, that sha pushed', async () => {
+  const w = shipKit()
+  w.moved = true
+  assert.equal(await pushQueueChange(w, 'queue', 'item'), "queue'")
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'ship tree', `rebase ${SHIP} queue onto origin/main from item`,
+    "push queue'", 'let go'])
+})
+
+test('a queue change that does not replay: none pushed, the lock let go', async () => {
+  const w = shipKit()
+  w.moved = true
+  w.rebases = [false, false]
+  w.sessions = [{ result: 'FAILED rebase · no' }]
+  assert.equal(await pushQueueChange(w, 'queue', 'item'), '')
+  assert.ok(!w.steps.some((s) => s.startsWith('push')))
+  assert.equal(w.steps.at(-1), 'let go')
+})

@@ -1,0 +1,120 @@
+// The reader's dev tools: work.md's queue with the item being built first, the item in flight's four stages from
+// state/tools-flight.json, the tools runner's state from its own queue.log lines and its process, and the plain line.
+// Nothing real is read: made-up work.md texts, records and files.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import type { Tools } from '../hooks/model.ts'
+import { isoMinutes, plusMinutes } from '../hooks/reader/clock.ts'
+import { filesOf } from '../hooks/reader/paths.ts'
+import type { Proc } from '../hooks/reader/procs.ts'
+import { doneOn, stages, tools, toolsFlight, toolsQueue, waiting } from '../hooks/reader/tools.ts'
+import { fakeIo, STATE, TOOLS } from './world.ts'
+
+const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
+const WORK = '# Tools queue\n\n## Queue (in order)\n\n1. **The item being built.** *(M · feature)* Text.\n   More text.\n'
+  + '2. **A small one.** *(S · polish)* Text.\n\n## Done\n\n- **Done before.** *(S · bug)* abc1234.\n'
+const FLIGHT = STATE + '/tools-flight.json'
+const ago = (m: number) => isoMinutes(plusMinutes(NOW, -m)) + ':00'
+const next = (q: Tools['queue']) => q.next.map((i) => [i.n, i.title, i.building])
+
+test('the item being built is first and marked', () => {
+  const q = toolsQueue(WORK, { item: 'The item being built.', size: 'M', kind: 'feature', stage: 'check' })
+  expect(next(q)).toEqual([[1, 'The item being built', true], [2, 'A small one', false]])
+  expect(q.count).toBe(2)
+})
+
+test('once it waits to merge it is no queue item, wherever the file lists it', () => {
+  expect(next(toolsQueue(WORK, { item: 'The item being built', stage: 'merge' }))).toEqual([[1, 'A small one', false]])
+})
+
+test('nothing in flight: the queue as written, done items left out', () => {
+  const q = toolsQueue(WORK, null)
+  expect(q.next.map((i) => i.title)).toEqual(['The item being built', 'A small one'])
+  expect(q.next[1]!.size).toBe('S')
+  expect(toolsQueue('# no queue here\n', null)).toEqual({ next: [], count: 0 })
+})
+
+test("the queue is the live file's: items queued after the build's branch was cut show; ones it moved to Done do not", () => {
+  const branch = '## Queue (in order)\n\n1. **A small one.** *(S · polish)* Text.\n\n## Done\n\n- **The item being built.** *(M · feature)* abc.\n'
+  expect(doneOn(branch)).toEqual(['The item being built'])
+  const live = WORK.replace('\n\n## Done', '\n\n3. **Queued while it builds.** *(M · behaviour)* Text.\n\n## Done')
+  expect(next(toolsQueue(live, { item: 'Another one.', stage: 'build' }, doneOn(branch))))
+    .toEqual([[1, 'Another one', true], [2, 'A small one', false], [3, 'Queued while it builds', false]])
+})
+
+test('building: Build runs with its minutes, the rest wait', () => {
+  const s = stages(NOW, { item: 'x', stage: 'build', since: ago(12), note: 'the cards' })
+  expect(s.map((x) => [x.name, x.state])).toEqual([['Build', 'running'], ['Check', 'waits'], ['Merge', 'waits'], ['Live', 'waits']])
+  expect([s[0]!.value, s[0]!.unit, s[0]!.detail]).toEqual(['12', 'min', 'the cards'])
+})
+
+test('merge is held with its note, build and check done with how long each took', () => {
+  const at = { build: ago(60), check: ago(20), merge: ago(5) }
+  const s = stages(NOW, { item: 'x', stage: 'merge', since: at.merge, note: 'waits for the layout switch', at })
+  expect(s.map((x) => [x.state, x.value, x.detail])).toEqual([['done', '40', 'built'], ['done', '15', 'passed'],
+    ['held', '–', 'waits for the layout switch'], ['waits', '–', "after the runners' restart"]])
+})
+
+test('done: every stage done', () => {
+  expect([...new Set(stages(NOW, { item: 'x', stage: 'done', since: ago(1) }).map((x) => x.state))]).toEqual(['done'])
+})
+
+test('a record with no item, or no file, is nothing in flight', async () => {
+  const flightOf = async (files: Record<string, string>) => {
+    const io = fakeIo({ files })
+    return (await tools(io, filesOf(io), [], [])).flight
+  }
+  expect(await flightOf({})).toBeNull()
+  expect(await flightOf({ [FLIGHT]: '{}' })).toBeNull()
+  expect(toolsFlight(NOW, null)).toBeNull()
+  const f = toolsFlight(NOW, { item: 'x.', stage: 'check', since: ago(3), branch: 'b', size: 'S', kind: 'polish' })!
+  expect([f.item, f.branch, f.since.slice(-5)]).toEqual(['x', 'b', '3 min'])
+  expect(f.by).toBe('runner')                                               // who builds it: the tools runner unless said
+})
+
+const proc = (pid: string, ppid: string, secs: number, command: string): Proc => ({ pid, ppid, secs, command })
+const TABLE = [proc('7001', '1', 600, '/bin/bash /x/runner/tools-runner.sh loop')]
+const NONE = [proc('1', '0', 600, '/sbin/launchd')]    // a table without it
+
+// The tools runner's state, from its own lines ("[tools] " each), its process and the record of its item; <marks>:
+// the files in state/ (.tools-idle, STOP-tools, .restart-pr-watch-tools-runner)
+async function runnerOf(lines: string[], table = NONE, record?: Record<string, string>, marks: string[] = []) {
+  const files: Record<string, string> = Object.fromEntries(marks.map((m) => [STATE + '/' + m, '']))
+  if (record) files[FLIGHT] = JSON.stringify(record)
+  const io = fakeIo({ files })
+  const log = [...lines.map((l, i) => '2026-10-07 01:0' + i + ' [tools] ' + l), '2026-10-07 01:09 start: a feature']
+  return (await tools(io, filesOf(io), log, table)).runner!
+}
+
+test('running, building, waiting, stopping, paused, restarting', async () => {
+  const building = { item: 'An item.', stage: 'check', by: 'runner' }
+  expect((await runnerOf(['started: x'], TABLE)).state).toBe('running')
+  const b = await runnerOf(['started: x', 'start: An item.'], TABLE, building)
+  expect([b.state, b.item]).toEqual(['building', 'An item'])
+  expect((await runnerOf(['started: x'], TABLE, { ...building, by: 'hand' })).state).toBe('running')     // someone else's build
+  const idle = ['.tools-idle']
+  expect((await runnerOf(["the tools' queue is empty: waiting for an item"], TABLE, undefined, idle)).state).toBe('waiting')
+  expect((await runnerOf(['paused by the usage gate; looking again in 30 min'], TABLE, undefined, idle)).state).toBe('paused')
+  const stop = [...idle, 'STOP-tools']
+  expect((await runnerOf(['start: x'], TABLE, undefined, stop)).state).toBe('stopping')
+  expect((await runnerOf(['start: x'], TABLE, undefined, [...stop, '.restart-pr-watch-tools-runner'])).state).toBe('restarting')
+})
+
+test('gone: off, or stopped with its reason', async () => {
+  expect((await runnerOf([])).state).toBe('off')                                                       // never started
+  expect((await runnerOf(['started: x', 'stopped (STOP-tools file)'])).state).toBe('off')              // stop-tools: no red
+  const s = await runnerOf(['started: x', 'start: An item.', 'stopping: no worktree at y'])
+  expect([s.state, s.stopped?.why, s.stopped?.item]).toEqual(['stopped', 'no worktree at y', 'An item.'])
+  const gone = await runnerOf(['stopping: an old stop', 'started: x', 'start: An item.'])                // gone after a restart
+  expect([gone.state, gone.stopped?.why]).toEqual(['stopped', 'it ended with no word of its own (last: start: An item.)'])
+})
+
+test('parked items, and what each asks', async () => {
+  const text = WORK.replace('## Done', '## Waiting for the maintainer\n\n- **Parked one.** *(S · bug)* Parked by the tools runner.\n\n## Done')
+  expect(waiting(text)).toEqual(['Parked one'])
+  expect(waiting(WORK)).toEqual([])
+  const io = fakeIo({ files: { [TOOLS + '/work.md']: text } })
+  const read = await tools(io, filesOf(io), [], NONE)
+  expect(read.waiting).toEqual(['Parked one'])                                                     // the file at the tools root
+  expect(read.questions).toEqual([{ title: 'Parked one.', question: 'Parked by the tools runner.' }])
+})

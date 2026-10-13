@@ -1,0 +1,239 @@
+// The board's layout and its top parts: wide and narrow, every line fitting, the banners, Stuck, the paused states,
+// each In flight card's own Pause, Sessions and Log, Watch.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import { WIDE } from '../hooks/components/Board.tsx'
+import type { BoardData } from '../hooks/model.ts'
+import { place, type Node } from '../hooks/layout.ts'
+import { statusLine } from '../hooks/status.ts'
+import { BUGS_BUILDING, BUGS_STOPPED, BY_YOU, EVERY, GATED, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
+  STOPPING_NOW, STUCK, TOOLS_PAUSED_IDLE, TOOLS_RUNNER, WATCHED } from './fixtures.ts'
+import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, runs, said, stubs } from './kit.tsx'
+
+// A row's or a column's blocks: their keys, widths, and whether they grow
+const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
+
+test('wide: In flight, Queue, Bugs in flight, Bugs, beside the Tests job over Usage over Released; Waiting across', () => {
+  const b = board(SHIPPING, 140)
+  expect(shape(must(b, 'row-top')).map(([k, w]) => [k, w])).toEqual([['main', 92], ['side', 47]])
+  expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['queue', 92, false], ['bug-flight', 92, false], ['bugs', 92, false]])
+  expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, false], ['released', 47, false]])   // each its own height
+  const order = blocks(b).map((c) => [keyOf(c), c.props?.width])
+  const top = order.findIndex(([k]) => k === 'row-top')
+  expect(order.slice(top + 1, top + 2)).toEqual([['waiting', 140]])                           // alone, the full width
+  expect([find(b, 'row-queues'), find(b, 'row-lists')]).toEqual([undefined, undefined])
+  expect(blocks(must(b, 'f-stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
+  expect(WIDE).toBe(110)
+})
+
+test('wide: each queue right under its own In flight card, as wide as the left column', () => {
+  const b = board({ ...SHIPPING, bugs: BUGS_BUILDING }, 140)
+  const at = (key: string) => place(b, 140, key)!
+  const under = (card: string) => [at(card).top + at(card).height, at('main').left, 92]   // its bottom, the left column
+  expect([at('queue').top, at('queue').left, at('queue').width]).toEqual(under('flight'))
+  expect([at('bugs').top, at('bugs').left, at('bugs').width]).toEqual(under('bug-flight'))
+})
+
+test('narrow: one column, the same order, a stage per line and the calm week in one line', () => {
+  const b = board(SHIPPING, 95)
+  expect(find(b, 'row-top')).toBeUndefined()
+  expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
+    .toEqual([['flight', 95], ['queue', 95], ['bug-flight', 95], ['bugs', 95], ['tests', 95], ['released', 95], ['waiting', 95], ['sessions', 95],
+      ['devtools', 95]])
+  expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
+  expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
+  expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')
+  expect(said(must(b, 'st-Release'))).toBe(' Release 2 of ~4 min     v1.72.4 · being cut')   // its spinner is a Raster
+  const week = must(b, 'usage')
+  expect(isCard(week)).toBe(false)
+  expect(must(week, 'week').props?.columns).toBe(30)                     // the words are 51 wide: the bar at its most
+  expect(said(week)).toBe('USAGE     20 %  20 % behind · calendar 40 % · pause at 45 %')
+})
+
+test('narrow: the week in full when it runs ahead of the calendar or near the gate', () => {
+  const ahead = { ...SHIPPING, usage: { ...SHIPPING.usage!, week: 43, calendar: 40, pace: '3 % ahead' } }
+  expect(isCard(must(board(ahead, 95), 'usage'))).toBe(true)
+  const near = { ...SHIPPING, usage: { ...SHIPPING.usage!, week: 40, calendar: 40, pace: 'on pace', gate_points: 2 } }   // gate at 42 %
+  expect(isCard(must(board(near, 95), 'usage'))).toBe(true)
+})
+
+for (const cols of [60, 80, 95, 110, 140]) {
+  test('every line fits at ' + cols + ' columns, every state, folds open and shut', () => {
+    for (const d of EVERY) {
+      for (const ui of [{}, { sessions: true, log: true }, { watch: true }, { watch: true, watchBugs: true, tools: true }]) fits(board(d, cols, ui), cols)
+      fits(board({ ...d, stuck: STUCK }, cols), cols)
+    }
+  })
+}
+
+test('banners: red when the runner stopped, amber when it stops after this item, none when it runs', async ($, on) => {
+  const red = must(board(STOPPED, 80), 'banner')
+  expect([edgeOf(red), red.props?.backgroundColor]).toEqual(['error', undefined])
+  expect(edgeOf(must(board(STOPPING, 80), 'banner'))).toBe('warning')
+  expect(find(board(SHIPPING, 80), 'banner')).toBeUndefined()
+  expect(find(board(STOPPED, 80), 'b-f0')).toBeUndefined()            // its failed tests are in Stuck now
+  expect(said(must(red, 'b1'))).toBe(' ✕  The runner stopped at 00:37. Start it again with run-queue.sh start.')   // what to do, not cut
+  expect(find(board(SHIPPING, 80), 'states')).toBeDefined()
+  const { calls } = stubs(on, [STOPPED])
+  const ui = await opened($)
+  for (const t of ['The runner stopped at 00:37.', 'the build session did not finish', "The tests never show a notification on the Mac's screen.",
+    "You've hit your weekly limit", 'Stopped at 00:37: the build session did not finish.']) await has(ui, t)
+  expect(calls.status.at(-1)).toBe("✕ runner stopped: The tests never show a notification on the M…, test_uninstall_from_settings")
+})
+
+test('stopping: the amber banner and the next build held', async ($, on) => {
+  const { calls } = stubs(on, [STOPPING])
+  const ui = await opened($, 140)
+  await has(ui, 'The runner stops after this item.')
+  expect(said(must(board(STOPPING, 80), 'b1'))).toBe(' ‖  The runner stops after this item. Then start it with run-queue.sh start.')   // not cut
+  await has(ui, ' runner: stopping')
+  await has(ui, ' Next build held: ')
+  expect(calls.status.at(-1)).toMatch(/^‖ stops after this item · release /)
+})
+
+test('Stuck: one green line when calm; else a card, red first, each with its age', async ($, on) => {
+  expect(said(must(board(SHIPPING, 95), 'stuck'))).toBe('✓ nothing stuck')
+  const b = board({ ...SHIPPING, stuck: STUCK }, 95)
+  expect(edgeOf(must(b, 'stuck'))).toBe('error')
+  const order = blocks(b).map(keyOf)
+  expect(order.indexOf('stuck')).toBeLessThan(order.indexOf('flight'))
+  stubs(on, [{ ...SHIPPING, stuck: STUCK }])
+  const ui = await opened($, 95)
+  await has(ui, 'STUCK')
+  await has(ui, 'runner stopped: the build session did not finish')
+  await has(ui, '1 bug waits: the bug runner is not running')
+})
+
+test('paused: an amber banner says by whom and until when, the top button says Resume or Pause, the status line too', () => {
+  for (const [d, button] of [[BY_YOU, 'Resume'], [NO_NET, 'Pause'], [SHIPPING, 'Pause']] as const) {
+    expect(labels(board(d, 80), 'head')).toEqual([button, 'Stop'])         // no Close: the pane's own ✕ closes it
+  }
+  const mine = must(board(BY_YOU, 80), 'banner')
+  expect(edgeOf(mine)).toBe('warning')
+  expect(said(mine)).toMatch(/^ ‖  Paused by you since 17:42\. No Claude session starts until Resume\.Tests and git/)
+  const net = said(must(board(NO_NET, 80), 'banner'))
+  expect(net).toMatch(/Paused: no network since 17:40\. Goes on when the health check is green\.Not answering: GitHub, Claude's servers\.Tests/)
+  expect(net).toMatch(/a cut-off session goes on where it stopped\./)
+  expect(statusLine(BY_YOU)).toMatch(/^‖ paused by you · /)
+  expect(statusLine(NO_NET)).toMatch(/^‖ paused: no network · /)
+  for (const cols of [80, 140]) fits(board(NO_NET, cols), cols)
+})
+
+test('stopped by you: an amber banner, never red; the top line says Start once it ended, all three while it stops', () => {
+  const ended = must(board(STOPPED_BY_YOU, 80), 'banner')
+  expect(edgeOf(ended)).toBe('warning')
+  expect(said(ended)).toBe(' ■  Stopped by you at 18:03. Press Start to go on.Start builds the interrupted items again from scratch.' +
+    'Kept: the queues, the inbox, the logs, the branches of interrupted builds.')
+  expect(said(ended)).not.toMatch(/runner stopped|The runner stopped/)
+  expect(labels(board(STOPPED_BY_YOU, 80), 'head')).toEqual(['Start'])
+  expect(said(must(board(STOPPED_BY_YOU, 60), 'b1'))).toBe(' ■  Stopped by you at 18:03. Press Start to go on.')   // not cut at 60
+  expect(said(must(board(STOPPING_NOW, 80), 'banner'))).toMatch(/Stopping now \(pressed at 18:02\)\. Waits for a push or release under way\./)
+  const after = must(board(STOPPING_AFTER, 140), 'banner')
+  expect(said(after)).toMatch(/Stopping after the current items \(pressed at 18:02\)\. Waits for the bug runner, the tests job, on their items\./)
+  expect(said(after)).toMatch(/runner: stopped by you/)                  // amber: its own stop is no alarm
+  for (const d of [STOPPING_NOW, STOPPING_AFTER]) expect(labels(board(d, 80), 'head')).toEqual(['Pause', 'Stop', 'Start'])
+  expect(statusLine(STOPPED_BY_YOU)).toBe('■ stopped by you at 18:03 · press Start to go on')
+  expect(statusLine(STOPPING_NOW)).toBe('■ stopping now · waits for a push or release under way')
+  expect(statusLine(STOPPING_AFTER)).toMatch(/^■ stopping after the current items · waits for the bug runner/)
+})
+
+test('a planned restart is no mark: the states line says it restarts, no amber banner, no red', () => {
+  const d = { ...SHIPPING, runner: { ...SHIPPING.runner, running: true, restarting: true, stopping: false, stopped: null } }
+  expect(find(board(d, 80), 'banner')).toBeUndefined()
+  expect(said(must(board(d, 80), 'states'))).toMatch(/runner: restarts after this item/)
+})
+
+test('the status line and the banner say a pause by the gate, and a build as the pane does', () => {
+  expect(statusLine(GATED)).toBe('◐ waits for room · about Tue 14:00 · build █████───── 15/~30 min · release ~12:10 · week 20 %')
+  expect(said(must(board(GATED, 80), 'b1'))).toMatch(/^ ◐  Builds wait for room · about Tue 14:00 · looks again 11:02/)
+})
+
+test('a click on its title opens the sessions in two groups with End on the runner\'s own, none of PR Watch\'s; Log opens the log', async ($, on) => {
+  stubs(on, [RUNNING])
+  const ui = await opened($, 140)
+  expect(await ui.find({ key: 'end-99104' })).toBeUndefined()
+  await clickTitle(ui, 'sessions')
+  for (const t of ['Runners', 'Your pr-watch sessions']) await has(ui, t)
+  expect(await ui.find({ type: 'Text', text: 'PR Watch' })).toBeUndefined()
+  await has(ui, /^\+ 2 other Claude sessions on this Mac$/)
+  expect(await ui.find({ key: 'end-99104' })).toBeDefined()
+  await has(ui, ' pr-watch-64')
+  await has(ui, '  ~/code/pr-watch')
+  await has(ui, 'blocked · 2 w')
+  expect((await ui.find({ key: 'dot-s-5181' }))?.type).toBe('Raster')
+  await ui.press({ key: 'log' })
+  await has(ui, 'RUNNER LOG')
+  expect((await ui.find({ type: 'Text', text: /^build session: READY/ }))?.props.color).toBe('success')
+  expect((await ui.find({ type: 'Text', text: /^83201e2 fails test_docs/ }))?.props.color).toBe('warning')
+})
+
+test('Watch: a card of its own, its runner\'s session and last steps, read only; Watch again closes it', () => {
+  expect(labels(board(WATCHED, 80), 'f-h')).toEqual(['Pause', 'Session', 'Watch'])
+  const open = board(WATCHED, 80, { watch: true, watchBugs: true })
+  expect(labels(open, 'f-h')).toEqual(['Pause', 'Session', 'Watch'])                                  // no Hide: the same button closes it
+  expect(said(must(open, 'w--h'))).toBe('▾ WATCH · RUNNER  build session · 12 min · 1.40 M units')
+  expect(said(must(open, 'w--1'))).toBe('20:54 edit   tests/fakes/gh.py')
+  expect(said(must(open, 'w-bugs-h'))).toBe('▾ WATCH · BUG RUNNER  no Claude session runs for it now')
+  expect(find(board(WATCHED, 80), 'w--h')).toBeUndefined()
+  for (const cols of [80, 140]) fits(board(WATCHED, cols, { watch: true, watchBugs: true }), cols)
+})
+
+test("each In flight card has its own Pause beside Watch: Resume while you paused that runner, since when on the card", () => {
+  const on = board({ ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }, 80, { tools: true })
+  expect([labels(on, 'f-h'), labels(on, 'bf-h'), labels(on, 'tf-h')]).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
+  expect([find(on, 'f-paused'), find(on, 'bf-paused'), find(on, 'tf-paused')]).toEqual([undefined, undefined, undefined])
+  const paused = board(OWN_PAUSES, 80, { tools: true })
+  expect([labels(paused, 'f-h'), labels(paused, 'bf-h'), labels(paused, 'tf-h')]).toEqual([['Pause', 'Session', 'Watch'], ['Resume', 'Watch'], ['Resume']])
+  expect(said(must(paused, 'bf-paused'))).toBe(' ‖  Paused by you since 21:04 · goes on where it stopped at Resume')
+  expect(said(must(paused, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
+  expect(labels(paused, 'head')).toEqual(['Pause', 'Stop'])     // the top line's Pause still pauses every runner
+  const idle = board(TOOLS_PAUSED_IDLE, 80, { tools: true })   // nothing in flight: the card says it, its Resume stays
+  expect([labels(idle, 'f-h'), labels(idle, 'tf-h')]).toEqual([['Resume', 'Session', 'Watch'], ['Resume']])
+  expect(said(must(idle, 'f-paused'))).toMatch(/^ ‖  Paused by you since 20:30 · /)
+  expect(said(must(idle, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
+  for (const cols of [60, 80, 140]) for (const d of [OWN_PAUSES, TOOLS_PAUSED_IDLE]) fits(board(d, cols, { tools: true }), cols)
+})
+
+test('the runners\' row says "paused by you" with an amber dot for each runner you paused; stopped or not running wins', () => {
+  const row = (d: BoardData, key = 'states') => must(board(d, 140), key)
+  const dot = (n: Node, words: string) => runs(n).find((_, i, all) => all[i + 1]?.[0] === ' ' + words)?.[1]
+  const own = row(OWN_PAUSES)   // PAUSED-bugs and PAUSED-tools, each mid-build ("start: Bug number 2", "start: Tools card")
+  expect(said(own)).toMatch(/● runner: running   ● bug runner: paused by you   ● tools runner: paused by you   ● watchdog/)
+  expect([dot(own, 'runner: running'), dot(own, 'bug runner: paused by you'), dot(own, 'tools runner: paused by you')])
+    .toEqual(['success', 'warning', 'warning'])
+  const mainOnly = row(TOOLS_PAUSED_IDLE)   // PAUSED-queue: the runner (main) the same
+  expect(said(mainOnly)).toMatch(/● runner: paused by you   ●/)
+  expect(dot(mainOnly, 'runner: paused by you')).toBe('warning')
+  const every = { ...BY_YOU, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }   // state/PAUSED: every runner
+  expect(said(row(every, 'b-side'))).toMatch(/runner: paused by you   ● bug runner: paused by you   ● tools runner: paused by you/)
+  const net = { ...NO_NET, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }   // the health check's pause is not yours
+  expect(said(row(net, 'b-side'))).toMatch(/runner: running   ● bug runner: building   ● tools runner: building/)
+  expect(said(row(GATED, 'banner'))).toMatch(/● runner: paused   ●/)   // the gate's pause as before
+  const down = { ...OWN_PAUSES, bugs: BUGS_STOPPED, tools: { ...TOOLS_RUNNER, runner: { ...TOOLS_RUNNER.runner!, state: 'off' } } }
+  expect(said(row(down))).toMatch(/● bug runner: stopped   ● tools runner: not running   ●/)
+  expect(said(must(board({ ...STOPPED, lane_pauses: { queue: '20:30' } }, 140), 'b-side'))).toMatch(/runner: stopped   ●/)
+  for (const cols of [60, 80, 140]) fits(board(every, cols), cols)
+})
+
+test('wide: Watch under the two top columns across the full width; both open, side by side', () => {
+  const one = blocks(board(WATCHED, 140, { watch: true })).map((c) => [keyOf(c), c.props?.width])
+  expect(one.slice(one.findIndex(([k]) => k === 'row-top'), one.findIndex(([k]) => k === 'row-top') + 3))
+    .toEqual([['row-top', undefined], ['watch-card', 140], ['waiting', 140]])
+  const both = board(WATCHED, 140, { watch: true, watchBugs: true })
+  expect(shape(must(both, 'row-watch')).map(([k, w]) => [k, w])).toEqual([['watch-card', 69], ['watch-card-bugs', 70]])
+  expect(find(board(WATCHED, 140, { watchBugs: true }), 'row-watch')).toBeUndefined()
+})
+
+test('narrow: each Watch under its own In flight card, then that card\'s queue', () => {
+  const order = blocks(board(WATCHED, 95, { watch: true, watchBugs: true })).map(keyOf)
+  const from = order.indexOf('flight')
+  expect(order.slice(from, from + 6)).toEqual(['flight', 'watch-card', 'queue', 'bug-flight', 'watch-card-bugs', 'bugs'])
+})
+
+test('Waiting on the side: what the daily groom asks you about, else what it dropped and when', () => {
+  const groom = { when: 'Mon 03:10', dropped: 2, asks: [{ list: 'queue', title: 'Maybe shipped', why: 'v1.89.0?' }] }
+  const asked = must(board({ ...RUNNING, queue: { ...RUNNING.queue!, groom } }, 95), 'groom')
+  expect(said(asked)).toMatch(/^Groom +1 +asks: Maybe shipped$/)
+  expect(said(must(board({ ...RUNNING, queue: { ...RUNNING.queue!, groom: { ...groom, asks: [] } } }, 95), 'groom'))).toMatch(/0 +2 dropped Mon 03:10$/)
+  expect(said(must(board(RUNNING, 95), 'groom'))).toMatch(/no daily look yet$/)
+})

@@ -1,0 +1,53 @@
+
+body { margin: 0; padding: 28px; background: #0c0e10 !important; background-image: none !important; }
+.g { display: grid; grid-template-columns: 170px max-content; gap: 16px 28px; align-items: center; }
+.c { color: #c9cfd1; font: 600 14px -apple-system, sans-serif; }
+.cell { padding: 14px 18px; border-radius: 12px; background: linear-gradient(180deg, #1f2428, #16191c); }
+.sp { display: inline-flex; align-items: stretch; height: 40px; border-radius: 999px; background: var(--panel);
+  box-shadow: var(--shadow); font: 600 14px/1 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); overflow: hidden; }
+.sp-status { display: flex; align-items: center; gap: 9px; padding: 0 16px 0 12px; white-space: nowrap; }
+.sp-status .s { color: var(--muted); font-weight: 500; font-size: 13px; }
+.sp-ring { width: 20px; height: 20px; transform: rotate(-90deg); flex: none; }
+.sp-ring circle { fill: none; stroke-width: 3; } .sp-ring .bg { stroke: var(--grey-bg); } .sp-ring .fg { stroke-linecap: round; }
+.sp-ring.spin { transform: none; color: var(--blue); }
+.sp-ico { width: 15px; height: 15px; flex: none; } .sp-moon { width: 11px; height: 11px; margin-right: 5px; color: var(--muted); }
+.sp-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; margin: 0 5px 0 4px; }
+.sp-pick { display: flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; background: none; color: var(--text);
+  font: inherit; font-size: 13px; box-shadow: -1px 0 0 var(--line); cursor: pointer; }
+.sp-pick .car { color: var(--muted); font-size: 10px; }
+.sp-act { display: flex; align-items: center; gap: 7px; min-width: 128px; justify-content: center; padding: 0 18px; border: 0;
+  font: inherit; font-size: 13.5px; cursor: pointer; }
+.sp-act.go { background: var(--primary-bg); color: var(--on-primary); }
+.sp-act.busy { background: color-mix(in srgb, var(--blue) 20%, var(--panel)); color: var(--text); cursor: default; }
+.sp-act.busy .sp-ico { color: var(--blue); }
+.sp-act.on { background: var(--primary-bg); color: var(--on-primary); }
+.sp.night .sp-pick { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.sp.bad .sp-status .w { color: var(--red); } .sp.off .sp-status .w { color: var(--text); }
+.sp.stale .sp-status .w { color: var(--muted); }
+/* the maintainer: "the connections should be straight, not button shaped": only the pill's two ends are round */
+.sp-pick, .sp-act { border-radius: 0 !important; margin: 0 !important; }
+.sp-act { box-shadow: -1px 0 0 rgba(0,0,0,.35); }
+
+/* swapped: the action at the left end, the status at the right end */
+.sp-pick, .sp-act { box-shadow: none !important; } .sp > * + * { box-shadow: -1px 0 0 var(--line) !important; }
+.sp-status { padding: 0 16px 0 14px; }
+/* the maintainer: "the widths are inconsistent": one pill size in every state, each part a fixed width */
+.sp { width: 600px; }
+.sp-act { width: 132px; min-width: 132px; flex: none; }
+.sp-pick { width: 132px; flex: none; justify-content: center; }
+.sp-status { flex: 1; min-width: 0; }
+.sp-status .w, .sp-status .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-status .w { flex: 0 1 auto; min-width: 0; } .sp-status .s { flex: 0 10 auto; min-width: 0; }
+
+.sp-act.dis, .sp-pick.dis { background: var(--grey-bg) !important; color: var(--muted) !important; cursor: default; }
+
+.sp-pick { gap: 7px; } .sp-pick .chev { width: 12px; height: 12px; color: var(--muted); flex: none; margin-top: 1px; }
+/* the chevron fixed at the picker's right edge; the text starts at its left */
+.sp-pick { justify-content: flex-start !important; padding: 0 30px 0 16px !important; position: relative; }
+.sp-pick .chev { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); margin: 0; }
+/* the text centred in the picker; the chevron stays pinned at its right edge */
+.sp-pick { justify-content: center !important; padding: 0 28px !important; }
+
+.sp-status .s .sp-moon.in { width: 11px; height: 11px; margin: 0 5px 0 0; vertical-align: -1px; color: var(--muted); }
+
+.sp-status .w .sp-moon.in { width: 12px; height: 12px; margin: 0 6px 0 0; vertical-align: -1px; color: var(--muted); }

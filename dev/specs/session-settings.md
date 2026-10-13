@@ -1,0 +1,51 @@
+# The runners' session settings on the dev board: model, effort, workflows
+
+The maintainer, 2026-10-06: "I want to configure the claude model and effort from the devboard, for the sessions",
+"it's the model and effort for the spawned sessions for build test and so on", "all available models, known not
+guessed", then on the parallel review: "yes and it should be a part of the dashboard session configuration alonside
+model, effort, and workflows toggle". To build after the night's merges (the new layout and the runner's error
+triage).
+
+## What you see
+
+One line under the board's top, per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
+[ workflows off ]", the model and the effort dropdowns (the board's own since 2026-10-10, specs/devboard.md: a click
+opens the list over the board, a click on an option picks it; 2026-10-07, the maintainer: "I hoped the pickers for
+the model and effor would be dropdowns"), workflows a button. Model: Claude Code's own list,
+read live from its config row `model` (`$.config.list()`: default, opus, sonnet, haiku, fable, best, opusplan and the
+[1m] ones on 2026-10-06), never typed in. Effort: default, low, medium, high, xhigh, max (`claude --help`; "default":
+no --effort, Claude Code's own, "why isn't the effort showing default as well?"). "default" names which, known, not
+guessed: what the latest such session's init event said, else Claude Code's settings (modelSettings.<model>.effortLevel,
+then effortLevel). Workflows: on or off. Watch's header names what the
+running session runs on.
+
+## What happens by itself
+
+- The board writes state/sessions.json ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
+  reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
+  and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps
+  its settings.
+- Workflows on: the build prompt allows one workflow, for its review step only: 3-4 reviewers at once (correctness,
+  clean code, docs and tour, tests), then one that verifies their findings; the maintainer's opt-in is written into
+  the prompt. Off: the review as today, one reviewer.
+- Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.
+
+## Built (tools-batch1, 2026-10-07)
+
+Each part is a button that moves it to its next value (a dropdown's drawn width in the terminal cannot be measured to
+fit the line, the board's rule); the lines sit right under the board's top. `runner/settings.py` reads the file for
+`session()`; a bad or missing value is the default. The errors loop's triage and the watchdog's doctors take the
+runner's line. Live at the runner's next restart (session() is in run-queue.sh); the board at /reload-plugins.
+"default" says which model it is (the maintainer: "devboard default should mention which default"): "default (Opus
+5.5)", from the model the lane's latest session on the default ran on (live.py keeps it from Claude Code's init event
+in <answer>.model), else Claude Code's own setting (ANTHROPIC_MODEL in settings.json's env or the environment, else
+its "model"), else "default (not known yet)".
+
+## The trial
+
+Workflows on for the feature runner's next L item; its minutes and units against the last L items' (Channels retire:
+about 60 min, 15 M units). Kept on when the time saved is worth the units; the maintainer decides.
+
+## Stays
+
+Defaults: Claude Code's own model and effort (xhigh for Opus 5.5 in its settings on 2026-10-07), workflows off. Usage gate as today.

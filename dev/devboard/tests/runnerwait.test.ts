@@ -1,0 +1,92 @@
+// What an In flight card says with nothing in flight (hooks/runnerwait.ts): what its runner waits for in place of
+// "Nothing builds or ships now.": the ship lock, stopped and why, a pause by you or by the health check, the usage
+// gate; the line kept only when it has nothing to do. The bug runner's card says its lock waits the same way. And the
+// reader's lock wait (reader/lockwait.ts): the runner's last line, as runner/ts/hold.ts says it.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import type { BoardData } from '../hooks/model.ts'
+import { buildWait } from '../hooks/runnerwait.ts'
+import { lockWait } from '../hooks/reader/lockwait.ts'
+import { BUGS_IDLE, BUGS_STOPPED, GATED, LOCK, LOCK_WAITS, RUNNING } from './fixtures.ts'
+import { board, find, must, said } from './kit.tsx'
+
+const IDLE: BoardData = { ...RUNNING, flight: null }
+const runner = (more: Partial<BoardData['runner']>): BoardData => ({ ...IDLE, runner: { ...IDLE.runner, ...more } })
+const words = (d: BoardData) => buildWait(d).map((s) => s.segs.map((x) => ('t' in x ? x.t : '')).join(''))
+
+test("nothing to wait for: today's line, over the last release", () => {
+  expect(words(IDLE)).toEqual(['Nothing builds or ships now.'])
+  const card = must(board(IDLE, 80), 'flight')
+  expect([said(must(card, 'f-none')), find(card, 'f-lock')]).toEqual(['Nothing builds or ships now.', undefined])
+})
+
+test('the ship lock: whose step it waits for, since when, and what it does then, in place of the line', () => {
+  const card = must(board(LOCK_WAITS, 80), 'flight')
+  expect([said(must(card, 'f-lock')), said(must(card, 'f-lock-then'))])
+    .toEqual(["Waits for the bug runner's release v1.154.3.", 'Since 13:25. Then it pushes the queue change.'])
+  expect(find(card, 'f-none')).toBeUndefined()
+  expect(said(must(card, 'f-last'))).toContain('Last release v1.72.3')
+})
+
+test('each wait in its own words', () => {
+  const STOP = { item: 'An item.', why: 'the build session did not finish', said: '', time: '00:37' }
+  expect([
+    words(runner({ running: false, stopped: STOP })),
+    words({ ...runner({ running: false }), stop: { how: 'now', since: '18:02', waits: '', ended: '18:03' } }),
+    words(runner({ running: false })),
+    words({ ...IDLE, pause: { by: 'you', since: '17:42', waiting_for: [] } }),
+    words({ ...IDLE, pause: { by: 'network', since: '17:40', waiting_for: ['GitHub'] } }),
+    words({ ...GATED, flight: null }),
+    words({ ...IDLE, lane_pauses: { queue: '20:30' } }),                 // its own Pause line says it already
+  ]).toEqual([
+    ['Stopped at 00:37: the build session did not finish.'],
+    ['Stopped by you.'],
+    ['Not running.'],
+    ['Paused by you.', 'No build starts until Resume.'],
+    ['Paused: no network.', 'It goes on by itself when the health check is green.'],
+    ['Waits for room · about Tue 14:00.', 'Looks again 11:02.'],
+    [],
+  ])
+})
+
+test('each line whole on a card 60 columns wide, the longest holder too', () => {
+  const doctor = { holder: "a doctor's push and release of abc1234", then: 'pushes the park of def5678', since: '13:25' }
+  const waits = [{ ...IDLE, pause: { by: 'network', since: '17:40', waiting_for: [] } }, { ...GATED, flight: null },
+    { ...LOCK_WAITS, runner: { ...LOCK_WAITS.runner, waits: doctor } }]
+  for (const d of waits) {
+    const card = must(board(d, 60), 'flight')
+    for (const s of buildWait(d)) expect(said(must(card, 'f-' + s.key))).not.toContain('…')
+  }
+})
+
+test('the lock wait comes before a pause; a runner that stopped while it waited says why it stopped', () => {
+  expect(words({ ...LOCK_WAITS, pause: { by: 'you', since: '17:42', waiting_for: [] } })[0]).toMatch(/^Waits for the bug /)
+  expect(words({ ...LOCK_WAITS, lane_pauses: { queue: '20:30' } })[0]).toMatch(/^Waits for the bug /)
+  expect(words({ ...LOCK_WAITS, runner: { ...LOCK_WAITS.runner, running: false, stopped: { why: 'killed', time: '13:40' } } }))
+    .toEqual(['Stopped at 13:40: killed.'])
+})
+
+test("the bug runner's card says its lock wait the same way; stopped, it says only its stop", () => {
+  const card = must(board(LOCK_WAITS, 140), 'bug-flight')
+  expect([said(must(card, 'bf-lock')), said(must(card, 'bf-lock-then'))])
+    .toEqual(["Waits for the runner's queue change.", 'Since 13:25. Then it pushes the queue change.'])
+  expect([find(card, 'bf-none'), find(card, 'bf-wait')]).toEqual([undefined, undefined])
+  const stopped = must(board({ ...RUNNING, bugs: { ...BUGS_STOPPED, runner: { ...BUGS_STOPPED.runner, waits: LOCK } } }, 140), 'bug-flight')
+  expect(find(stopped, 'bf-lock')).toBeUndefined()
+  expect(find(must(board({ ...RUNNING, bugs: BUGS_IDLE }, 140), 'bug-flight'), 'bf-wait')).toBeDefined()   // no wait: as before
+})
+
+const at = (time: string, text: string) => '2026-10-12 ' + time + ' ' + text
+
+test("the reader: the runner waits while its last line is the lock's wait; the watchdog's lines are not its own", () => {
+  const wait = at('13:25', "  waits for the bug runner's release v1.154.3, then pushes the queue change")
+  expect(lockWait([at('13:24', 'WORK.md: queued An item'), wait])).toEqual(LOCK)
+  expect(lockWait([wait, at('13:30', 'watchdog: the bug runner release v1.154.3 failed: a doctor'), at('13:31', 'groom: 1 dropped')]))
+    .toEqual(LOCK)
+  expect(lockWait([wait, at('13:29', '  pushed the queue change to main: abc1234')])).toBeNull()   // it has the lock
+  expect(lockWait([])).toBeNull()
+  expect(lockWait([at('13:25', "  waits for a doctor's push and release of abc1234, then pushes def5678 and releases")]))
+    .toEqual({ holder: "a doctor's push and release of abc1234", then: 'pushes def5678 and releases', since: '13:25' })
+  expect(lockWait([at('13:25', "  a doctor waits for the bug runner's release v1.154.3, then pushes def5678 and releases")]))
+    .toBeNull()                                                     // a doctor's wait: no runner's
+})

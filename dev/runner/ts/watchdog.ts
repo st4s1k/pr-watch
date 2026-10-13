@@ -1,0 +1,200 @@
+// The watchdog (tmux pr-watch-watchdog): every lane (the three runners, the tests job, the errors loop, the health
+// loop) and every kind of trouble gets a doctor session (doctor.ts; at most 3 in 12 h per lane, no usage gate): a
+// stop that is not the maintainer's (STOP, an empty queue); a release that failed, fixed and cut again; a stage or
+// session stuck (devboard/hooks/reader/lanehang.ts), its hung process ended by the doctor, else the lane restarted (a
+// build being shipped ships first: nothing is lost). A lane gone with no word of its own starts again. The
+// maintainer, 2026-10-08: "I want to be out of the loop if possible ... fixing is your responsibility, or rather
+// orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
+// starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
+// Stop nothing starts again; a runner paused by you gets no doctor until Resume.
+// Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
+import { hm } from '../../devboard/hooks/reader/clock.ts'
+import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
+import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
+import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
+import { RUNNERS, startLoop, startRunner, type ControlWorld } from './control.ts'
+import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
+import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
+import { HAND, laneLines, LANES, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
+import { procsOf, releaseIn } from './trouble.ts'
+
+export const LOOK = 60                              // seconds between two looks
+const SEEN_STUCK = '.watchdog-stuck'                // the stuck stages a doctor had: "<lane> <stage> <id>", a line each
+const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
+export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
+// waits for the ship lock
+
+export type WatchWorld = ControlWorld & DoctorWorld & {
+  table(): Proc[]                                   // every process (ps)
+  panes(name: string): string[]                     // the pids of that tmux session's panes
+  held(): boolean                                   // no Claude session starts: a Pause, the health check red
+  steps(answer: string): string                     // a runner session's steps, as live.py writes them (<answer>.live)
+  asleep(): number | null                           // the seconds this Mac has slept since it started; null: not read
+  code(): string                                    // the watchdog's code as one stamp: it changes when a file does
+  again(): void                                     // the watchdog started again on the new files, in its own pane
+}
+
+const seenFile = (l: Lane) => `.watchdog-seen-${l.key}`   // how many of the lane's own lines the watchdog handled
+const seen = (w: WatchWorld, l: Lane) => Number(w.read(seenFile(l)).trim()) || 0
+
+// The lane started again: a runner (a build first, when one was being shipped), else its loop
+function startLane(w: WatchWorld, l: Lane, first = '') {
+  if (l.runner) startRunner(w, l.tmux, first)
+  else startLoop(w, l.tmux)
+}
+
+// The lane ended and started again; a runner the maintainer asked to stop after its item still stops after it
+function restartLane(w: WatchWorld, l: Lane, first: string) {
+  const stop = RUNNERS.find((r) => r.name === l.tmux)?.stop ?? ''
+  const kept = !!stop && w.there(stop)
+  w.kill(l.tmux)
+  startLane(w, l, first)
+  if (kept) w.touch(stop)
+}
+
+// What the doctor did, after its words: the lane started again, a release cut again, the lane restarted
+const after = (cure: Cure, then: string) => (cure.how === 'done' ? `${cure.words}${then ? `; ${then}` : ''}` : '')
+
+// A release that failed: one doctor, then cut again
+async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
+  const r = releaseIn(k.lines, seen(w, l))
+  if (!r) return false
+  w.write(seenFile(l), `${r.n + 1}\n`)
+  const what = `release ${r.version} failed`
+  const cure = await doctor(w, l, what, `${l.name}'s release ${r.version} failed ("${said(r.line).trim()}"). Find why ` +
+    'and fix its cause; the watchdog cuts it again after you (run-queue.sh release), so do not cut it yourself')
+  if (cure.how === 'again') w.write(seenFile(l), `${r.n}\n`)
+  if (cure.how !== 'done') return true
+  const busy = w.has(CUT)
+  if (!busy) w.start(CUT, `LANE=${l.key === 'bugs' ? 'bugs' : ''} ${w.t}/run-queue.sh release`)   // its line in its lane's
+  w.say(`watchdog: ${l.name} ${what}: ${after(cure, busy ? 'a cut runs already' : 'cut again')}`)
+  return true
+}
+
+// A runner that stopped with a word of its own: one doctor, then it starts again; one gone with no word starts again
+async function down(w: WatchWorld, l: Lane, k: Look, wasUp: boolean): Promise<boolean> {
+  const stop = l.runner ? stopIn(k.lines, seen(w, l)) : null
+  if (stop) {
+    w.write(seenFile(l), `${stop.n + 1}\n`)
+    const what = `stopped (${said(stop.line).trim()})`
+    const cure = await doctor(w, l, what, `${l.name} stopped; its last word: "${said(stop.line).trim()}"`)
+    if (cure.how === 'again') w.write(seenFile(l), `${stop.n}\n`)
+    if (cure.how !== 'done') return true
+    startLane(w, l, cure.sha)
+    w.say(`watchdog: ${l.name} ${what}: ${after(cure, `started again${cure.sha ? `, ${cure.sha.slice(0, 7)} first` : ''}`)}`)
+    return true
+  }
+  const last = k.lines.at(-1) ?? ''
+  if (!wasUp || w.there(`.off-${l.tmux}`) || (l.runner && ended(k.lines))) {
+    return false                                    // never seen running, turned off by you, or it said why it ended
+  }
+  const what = `stopped with no word of its own${last ? ` (last: ${said(last).trim()})` : ''}`
+  if (!oneMore(w, l, what)) return true
+  startLane(w, l)
+  w.say(`watchdog: ${l.name} ${what}: started it again`)
+  return true
+}
+
+// That hang may get a doctor again: its doctor did not run, or its session went on after it (a later hang is another)
+const forget = (w: WatchWorld, key: string) => w.write(SEEN_STUCK, w.read(SEEN_STUCK).replace(`${key}\n`, ''))
+
+// A stage or session stuck: one doctor, which ends the hung process; still stuck after it, the lane restarts
+async function stuck(w: WatchWorld, l: Lane, k: Look, look: () => Look): Promise<boolean> {
+  const s = stuckIn(l, k)
+  const key = s && `${l.key} ${s.stage} ${s.id}`
+  if (!s || !key || w.read(SEEN_STUCK).split('\n').includes(key)) return false
+  w.write(SEEN_STUCK, [...w.read(SEEN_STUCK).split('\n').filter(Boolean).slice(-20), key].join('\n') + '\n')
+  const runs = (at: Look) => hoursMinutes(awake(s.since, at.now, at.asleep))   // the Mac's sleep not counted
+  const what = `${s.stage} stuck ${runs(k)} (${usually(s.usual)})`
+  const quiet = lifeOf(s, k)
+  const cure = await doctor(w, l, what, `${l.name}'s ${s.stage} is stuck: it runs ${runs(k)} awake (${usually(s.usual)}), ` +
+    `no new line or step from it since ${hm(quiet && quiet > s.since ? quiet : s.since)}. Its processes (pid · running ` +
+    `for · command):\n${procsOf(k).join('\n')}\n${k.lock ? `The ship lock (state/.ship.lock) is held by ${k.lock}.\n` : ''}` +
+    `Find the hung one and end it (kill <pid>); still stuck after you, the watchdog restarts ${l.name} (a build ` +
+    'being shipped ships first: nothing is lost)')
+  if (cure.how === 'again') forget(w, key)
+  if (cure.how !== 'done') return true
+  const later = look()
+  const again = stuckIn(l, later)                   // the same one: still stuck
+  const still = !!again && again.stage === s.stage && again.id === s.id
+  if (still) restartLane(w, l, cure.sha || s.sha)
+  else forget(w, key)
+  w.say(`watchdog: ${l.name} ${s.stage} unstuck (it ran ${runs(later)}): ` +
+    after(cure, still ? `${l.name} restarted` : ''))
+  return true
+}
+
+// The Mac's sleep, noted now (state/.mac-sleep, read by the board too): its notes, the newest now; the notes as they
+// were when the reading failed
+function noteSleep(w: WatchWorld) {
+  const old = notes(w.read(SLEEP_FILE))
+  const slept = w.asleep()
+  if (slept === null) return old
+  const asleep = noted(old, { at: w.seconds(), slept })
+  w.write(SLEEP_FILE, noteText(asleep))
+  return asleep
+}
+
+// What the watchdog sees now: queue.log and each lane's lines, the processes, the waits, the ship lock's holder, the
+// Mac's sleep
+function seeNow(w: WatchWorld) {
+  const log = w.lines()
+  const table = w.table()
+  const pid = w.read('.ship.lock/pid').trim()
+  const holder = table.find((p) => p.pid === pid)?.command.split('\n')[0]!.slice(0, 160) ?? 'a process that is gone'
+  const note = w.read('.ship.lock/for').trim()       // who and what for (hold.ts): "the bug runner: release v1.154.3"
+  return { log, own: laneLines(log), table, held: w.held(), now: new Date(w.seconds() * 1000), pid,
+    lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w) }
+}
+
+// A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>)
+const pausedByYou = (w: WatchWorld, l: Lane) => !!l.pause && (w.there('PAUSED') || w.there(pauseFile(l.pause)))
+
+// What it sees of one lane (lanehang.ts): its lines, its processes, its sessions' steps, the ship lock
+const lookAt = (w: WatchWorld, l: Lane, s = seeNow(w)): Look =>
+  lookOf(l, s, (o) => under(s.table, w.panes(o.tmux)), (answer) => w.steps(answer))
+
+// One look at every lane, at most one doctor in it: true when it acted (the next look sees the world after it). The
+// lanes it saw running are kept in state/.watchdog-up, so one gone since is seen after its own restart too
+export async function lookOnce(w: WatchWorld): Promise<boolean> {
+  const seen = seeNow(w)
+  const up = new Set(w.read(UP).split('\n').filter(Boolean))
+  const keep = (name: string, on: boolean) => {
+    if (on) up.add(name)
+    else up.delete(name)
+    w.write(UP, [...up].map((n) => `${n}\n`).join(''))
+  }
+  for (const l of LANES) {
+    if (w.stopped()) return false
+    if (w.there(`.restart-${l.tmux}`)) continue     // a planned restart (run-queue.sh restart) starts it itself
+    if (pausedByYou(w, l)) continue                 // its session waits for your Resume: no doctor until then
+    const k = lookAt(w, l, seen)
+    const running = w.has(l.tmux)
+    if (!running && l.runner && w.running(HAND)) continue   // a push, a ship, a fix or a park by hand: after it
+    const wasUp = up.has(l.tmux)
+    keep(l.tmux, running)
+    if (l.runner && l.key !== 'tools' && (await release(w, l, k))) return true
+    if (!running && (await down(w, l, k, wasUp))) return true
+    if (running && (await stuck(w, l, k, () => lookAt(w, l)))) return true
+  }
+  return false
+}
+
+// run-queue.sh watch: until the dev board's Stop, or until its code changed (it starts again on the new files)
+export async function watch(w: WatchWorld): Promise<number> {
+  const code = w.code()
+  const log = laneLines(w.lines())
+  for (const l of LANES) {                          // what went wrong before it first started is settled by whoever
+    if (!w.there(seenFile(l))) w.write(seenFile(l), `${log[l.key]?.length ?? 0}\n`)   // started it
+  }
+  for (;;) {
+    w.sleep(LOOK)
+    if (w.stopped()) return 0                       // the dev board's Stop: nothing is started again
+    if (w.code() !== code) {
+      w.say('watchdog: its code changed: it starts again on the new files')
+      w.again()
+      return 0
+    }
+    await lookOnce(w)
+  }
+}

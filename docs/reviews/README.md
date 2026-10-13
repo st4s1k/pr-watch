@@ -316,7 +316,7 @@ makes theirs wait, and theirs never make yours wait.
   findings about them fixed or still open, and may add findings about the text only. The code's findings stay as they
   are. It waits and counts as one event, as a push does; actions.log says "short pass on the title and description
   queued". A push before it starts makes it a full review; a push after it started makes `self-start` refuse it
-  and queue the full review in its place.
+  and queue the full review in its place. Someone else's PR gets none: an edit of its text alone is no news.
 - After the first private review, a pass is a recheck, as on others' PRs (`bin/selfrecheck.py`): its prompt starts
   `self-start` with `--recheck`, which prints `pass: a recheck since <head>` and the range (`git diff old..new`, or
   `git range-diff origin/<base> old new` after a rebase). The pass reads the range and the code it calls and that
@@ -434,12 +434,15 @@ While a session runs, it follows the watcher live with a background monitor on `
   author's push: `start-pass` compares the PR's own patches with `git range-diff`; unchanged (and no merge commit),
   the pass checks only the rebase and the conflict's resolution, then approves as usual. The same short pass after a
   rebase the author made on their own, when the last pass found nothing outstanding.
-- **An ask on the description or the title holds nothing.** On others' PRs, a finding about the PR's text is said in
-  the triage note (its first line "One ask on the description.") and the review record, never held with a change
-  request: with nothing else open the pass approves (auto approve) or says "ready for approval" (manual approve).
-  `end-pass` refuses `--verdict request` (exit 4, nothing done) when the note's first line says so, no thread of
-  the reviewer's is open and the PR is into the repo's default branch (a stacked PR is never approved). Your own PRs:
-  unchanged.
+- **Someone else's PR: its description is not reviewed.** No ask about it, empty or not, in a thread, the triage
+  note or the record. What it should have warned about is raised as itself when it is a real merge risk: a thread on
+  the line that makes it, or an ask in the note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize
+  override stops working on deploy"). Your own PRs: their private review still reads it against the code.
+- **An ask on the title holds nothing.** On others' PRs it is said in the triage note (its first line "One ask on
+  the title.") and the review record, never held with a change request: with nothing else open the pass approves
+  (auto approve) or says "ready for approval" (manual approve). `end-pass` refuses `--verdict request` (exit 4,
+  nothing done) when the note's first line says so, no thread of the reviewer's is open and the PR is into the
+  repo's default branch (a stacked PR is never approved). Your own PRs: unchanged.
 - A step of `end-pass` that fails is one record in the Errors panel, with the PR's link and what to do. A lock it
   could not take off is critical: a check 2 minutes later or more tries once more. A failed approval leaves the card
   under Ready for your approval, with Approve.

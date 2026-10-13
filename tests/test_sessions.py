@@ -1397,13 +1397,14 @@ class ApprovalAfterUpdate(unittest.TestCase):
         self.assertNotIn("after the", started.stdout, "the last pass left something open: a full review")
 
 
-class AsksOnTheDescription(unittest.TestCase):
-    """A finding about the PR's description or title alone never holds the approval (the maintainer: "the reviewer
-    session didn't approve cause of the PR description, it's not that critical should be a blocker"): the triage note
-    says it, and end-pass refuses a change request while nothing else is open. api #215 is lena's."""
+class AsksOnTheTitle(unittest.TestCase):
+    """A finding about the PR's title alone never holds the approval (the maintainer: "the reviewer session didn't
+    approve cause of the PR description, it's not that critical should be a blocker"): the triage note says it, and
+    end-pass refuses a change request while nothing else is open. The description of someone else's PR is not
+    reviewed at all (2026-10-13). api #215 is lena's."""
     setUp, watch, posted, start = PassCommands.setUp, PassCommands.watch, PassCommands.posted, PassCommands.start
     changed, note, pr215 = ReviewLevels.changed, ApprovalAfterUpdate.note, ApprovalAfterUpdate.pr215
-    ASK = "**Triage — head `2150000`.** One ask on the description.\nName the new migration V20261005_0000 in it.\n"
+    ASK = "**Triage — head `2150000`.** One ask on the title.\nIt names ABC-122; the commits are ABC-123.\n"
 
     def code_thread(self):
         self.box.repo("acme/api", lambda data: data.setdefault("review_threads", {}).update({"215": [
@@ -1412,8 +1413,9 @@ class AsksOnTheDescription(unittest.TestCase):
 
     def refused(self):
         out, _ = self.start()
-        self.assertIn("asks on the description or title alone hold nothing: as nothing outstanding", out,
+        self.assertIn("asks on the title alone hold nothing: as nothing outstanding", out,
                       "start-pass's verdict line says it")
+        self.assertIn("the description is not reviewed: never an ask about it", out)
         before = len(self.changed())
         refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request", "--note",
                              self.note(self.ASK))
@@ -1426,14 +1428,14 @@ class AsksOnTheDescription(unittest.TestCase):
         [note] = [m for m in self.posted() if m["path"] == "repos/acme/api/issues/215/comments"]
         self.assertEqual(note["input"]["body"], self.ASK.strip(), "the note keeps the ask")
 
-    def test_only_an_ask_on_the_description_refuses_request_and_approves_with_approve_by_itself_on(self):
+    def test_only_an_ask_on_the_title_refuses_request_and_approves_with_approve_by_itself_on(self):
         self.refused()
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note",
                            self.note(self.ASK))
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         self.assertIn("approved api PR 215 at 2150000", ended.stdout)
         self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "REQUEST_CHANGES"]), 1,
-                         "the lock only: never a change request for the description")
+                         "the lock only: never a change request for the title")
         self.kept_note()
 
     def test_with_approve_by_itself_off_it_ends_ready_for_approval(self):

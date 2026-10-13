@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.172.1 · 2026-10-14
 
 ### The short passes' frame moves into a plugin
 - **Changed** Nothing changes for you, only where the code lives. The short passes' frame is now a plugin,

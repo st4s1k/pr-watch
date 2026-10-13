@@ -5,7 +5,8 @@ status menu, your session's word, Post and Auto-fix take it as a line comment:
     {"id" (GitHub's node id of the comment or the review), "kind": "conversation" | "review", "path": None,
      "line": None, "outdated": False, "url", "by", "answered" (a comment of yours in the conversation answers it),
      "resolved": False (GitHub cannot resolve one: Done or Not relevant on the card closes it here),
-     "comments": [it, in authors.comment()'s shape, its text whole, then each comment of yours that answers it]}
+     "comments": [it, in authors.comment()'s shape, its text whole, then each comment of yours that answers it],
+     "approved" (a review's alone: it approves the PR)}
 
 Left out: yours, a bot's, one hidden on GitHub, PR Watch's own posts (core.reviewbody.is_own(): its triage notes, the
 failing checks' and conflicts' comments, a rebase's comment, a pass's verdict, review locks, the old guard's holds), a
@@ -63,7 +64,8 @@ def of_review(node, me):
     few = FEW.get(node.get("state"))
     if few is None or not by_a_teammate(node, me) or len(str(node.get("body") or "").split()) <= few:
         return None
-    return shown(node, "review", node.get("submittedAt") or node.get("createdAt"), me)
+    return dict(shown(node, "review", node.get("submittedAt") or node.get("createdAt"), me),
+                approved=node.get("state") == "APPROVED")
 
 
 TYPES = {"IssueComment": of_comment, "PullRequestReview": of_review}   # GitHub's node types read again (fresh.py)

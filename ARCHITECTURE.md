@@ -142,9 +142,9 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`); one that hooks
-nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`, `rebase`, `updates`, `reviews`)
-is used through its api alone.
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`,
+`updates`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`,
+`rebase`, `reviews`) is used through its api alone.
 
 Wave 1 of the move-outs (four built side by side, then merged):
 
@@ -152,7 +152,8 @@ Wave 1 of the move-outs (four built side by side, then merged):
   `bin/rebasenow.py` (the run's command line), `bin/conflictpass.py` (the conflict's short pass, a kind of the review
   sessions) and the private review's carry-over in `bin/selfcarry.py` (My PRs').
 - `bin/updates/`: the look for a release, Update, the automatic update, the app's download and swap, the release
-  cut. `bin/update.py` is only its command line. What the feature needs of the top comes in as a `Top`
+  cut, and What's new (its sections and the release it last showed; it hooks `routes`, `GET /api/whatsnew`).
+  `bin/update.py` is only its command line. What the feature needs of the top comes in as a `Top`
   (`bin/updates/top.py`), which the app gives as `bin/updatetop.py`. Left at the top: `bin/jobfiles.py`,
   `bin/jobwait.py` (the running jobs, which the review sessions use), `bin/skillsync.py` (shared with Install) and
   `bin/updatestep.py` (the watcher's step).
@@ -361,7 +362,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `dashboard/termsession.py` | `bin/terminal/` | the terminal |
 | `dashboard/threadcard.py` | `bin/thread/` | the threads, the rest |
 | `dashboard/watched.py` | the host | none: it stays |
-| `dashboard/whatsnew.py` | `bin/updates/` | updates, the rest |
 | `dashboard/workerask.py` | `bin/reviews/` | reviews, the rest |
 
 ### The move-outs left to do
@@ -372,7 +372,7 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
 - core takes the last adapters (M); then main's red dot, the rest (S).
 - the short passes (M); then rebase, the rest (S).
-- updates, the rest (S); the phone (M); the reference repos (M).
+- the phone (M); the reference repos (M).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
 - After reviews part 2 too: the guard, the rest (M); skills, the rest (M); settings, the rest (S); Activity, Logs and
   Sessions (M).

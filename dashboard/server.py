@@ -36,7 +36,7 @@ keeps it up while someone looks at it.
                            timeline: the cards the watcher's last check read (bin/cardread.py), no GitHub call
                            here; a repo that fails keeps its last good PRs
     GET  /api/whatsnew     ?since=v1.2.0 (every release since it), ?at=v1.2.0 (that one) or ?before=<title> (Earlier
-                           releases): {ok, entries, more}, CHANGELOG.md's sections (whatsnew.py)
+                           releases): {ok, entries, more}, CHANGELOG.md's sections: the updates' route (bin/updates/)
     POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop"] | "power-on"}:
                            Shut down stops everything (PR checks, reviews, updates; the job disabled and booted
                            out, off after a restart too, <state_dir>/.pr-watchd.off); "stop" ends the running
@@ -226,7 +226,7 @@ card's lock shows ahead of GitHub's copy: the lock then has "actions" and "local
 place (in its own queue: PR reviews or My PRs), waitingSince (it waited auto_review.max_wait or
 longer, since then: it goes first)}: Review now's answer carries it, so its card says at
 once where it stands),
-"version" and "update" (see bin/update.py), "whatsNewSeen" (the release What's new last showed: whatsnew.py), "errors"
+"version" and "update" (see bin/update.py), "whatsNewSeen" (the release What's new last showed: bin/updates/), "errors"
 ({open, worst}: the Errors button's badge), "notices" (the errors announced in the last 15 minutes: the page toasts
 the new ones), and "support": the maintainer's details from the tracked support.json for "Buy me a coffee" ({label,
 method, phone, note}; null when the file is missing or empty, and the button is hidden). /api/setup/state carries
@@ -307,7 +307,6 @@ import terminal  # noqa: E402
 import termsession  # noqa: E402
 import updaterestart, updatetop, updates.api as updates  # noqa: E402,E401
 import watched  # noqa: E402
-import whatsnew  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
@@ -857,7 +856,8 @@ def status():
                  "limits": {"lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
                  "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem(),
-                 "ui": ui_read(), "whatsNewSeen": whatsnew.last_seen(WATCH_DIR), "sessions": sessionsheet.badge(config)})
+                 "ui": ui_read(), "whatsNewSeen": updates.last_seen(updatetop, WATCH_DIR),
+                 "sessions": sessionsheet.badge(config)})
     return data
 
 
@@ -2547,8 +2547,6 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/stream":
             phone_on = lambda: settings_now().get("phone_access") and PHONE.server   # noqa: E731
             HUB.serve(self, phone_on if self.remote else None)
-        elif path == "/api/whatsnew":
-            self.send(200, whatsnew.answer({key: values[0] for key, values in query.items()}))
         elif path == "/api/summary":
             self.send(200, menu_summary())
         elif path == "/api/config":

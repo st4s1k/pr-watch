@@ -112,7 +112,7 @@ from settings.api import (ASKED, AT_ONCE_MOST, AT_ONCE_QUEUES, AUTO_DEFAULTS, DE
 import settings.api as settings_api  # noqa: E402
 import automerge.api as automerge_api, errors.api as errors_api, mainred.api as mainred_api, tickets.api as tickets_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
-import reviews.api as reviews_api, waits.api as waits_api  # noqa: E402,E401
+import reviews.api as reviews_api, updates.api as updates_api, waits.api as waits_api  # noqa: E402,E401
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
 
@@ -1747,7 +1747,7 @@ load, last_good, settings_or_defaults, config_broken, expand, reread = (functool
     settings_api.load, settings_api.last_good, settings_api.settings_or_defaults, settings_api.config_broken,
     settings_api.expand, settings_api.reread))
 FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api, mainred_api, tickets_api,
-            settings_api, waits_api)                   # the plugins
+            settings_api, waits_api, updates_api)      # the plugins
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point

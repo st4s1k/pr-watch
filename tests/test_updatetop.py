@@ -2,8 +2,10 @@
 every part Top names, with Top's arguments, and each goes to the top's own module at call time (a test's patch
 reaches it). No sandbox, nothing started: the top's modules patched."""
 import inspect
+import json
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -61,6 +63,15 @@ class Parts(unittest.TestCase):
         with mock.patch.object(jobwait, "ended", return_value=True) as ended:
             self.assertTrue(updatetop.job_ended(CONFIG))
         ended.assert_called_once_with(CONFIG)
+
+    def test_the_release_what_s_new_last_showed_is_the_page_s_look(self):
+        """ui.json's whatsNewSeen (dashboard/looks.py), read from bin/ too, where the dashboard's folder is not on the
+        path."""
+        with tempfile.TemporaryDirectory(prefix="updatetop-") as state:
+            self.assertIsNone(updatetop.whats_new_seen(state), "no ui.json: none kept")
+            with open(os.path.join(state, "ui.json"), "w") as out:
+                json.dump({"theme": "dark", "whatsNewSeen": "v1.58.0"}, out)
+            self.assertEqual(updatetop.whats_new_seen(state), "v1.58.0")
 
 
 if __name__ == "__main__":

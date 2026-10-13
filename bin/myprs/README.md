@@ -4,6 +4,7 @@ Your own PRs on the My PRs page: the hints on their cards, their private reviews
 from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one job per module:
 
 - `behind.py`: the red line of a PR whose branch lacks its base's head, and how many commits it lacks.
+- `missingchecks.py`: the checks a PR GitHub blocks never ran: those an open PR into the same base ran.
 - `criteria.py`: the ticket, criterion by criterion, in a private review: the prompt's parts, the record's table,
   each finding's severity.
 - `textpass.py`: the short pass on a PR's title and description alone, at the head reviewed.
@@ -37,6 +38,7 @@ the api when their callers (the private review's record and passes) move in.
 | `lacks(host, config, base, tip, head)` | what a PR's branch lacks of its base: `{"behind", "base", "pr", "tip"}`, one gh try, kept per head and base head | `bin/cardread.py` |
 | `keep_compare`, `compared`, `compare_wanted` | a compare the last check kept with the card; the one to keep now; whether the card needs one | `bin/cardread.py` |
 | `behind_main(pr, branch, main, …)` | the card's red line, or None | `bin/cardread.py` |
+| `missing_checks(pr, listed, skip)` | the names of the checks an open PR into pr's base ran that pr never ran, while GitHub blocks pr; else `[]` | `bin/cardread.py` |
 | `CRITERIA_RULE`, `CRITERIA_FILE_PART` | the prompt's rule and its findings-file part | `bin/selfreview.py`, `bin/selfrecheck.py` |
 | `criteria_record`, `criteria_fields`, `mark_critical`, `check_criteria` | the record's table of criteria and where they came from (the ticket's heading, its key, its numbers, or none), a finding's severity and criterion, each gap a critical finding | `bin/selfreview.py` |
 | `criteria_lines`, `fetch_starts` | self-start's lines about the ticket, the fetch command's allowed starts | `bin/selfstart.py`, `bin/selfreview.py` |

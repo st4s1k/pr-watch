@@ -53,11 +53,14 @@ estimate visually when my usage runs out and the segments would be more granular
   it: used so far with its area and the dot at now, the calendar, the pause line.
 - The last 3 h's pace (from the series' hourly points) is a dotted line from now up to where it meets the pause line,
   or 100 % where there is none (the gate off, the week's last 12 h, a pause point past 100 % on the week's last
-  days), a ring there with a dotted drop under it, and that time, to the quarter hour, centred under the ring in the
-  hours row in the week's tone, in place of the hours it covers. Under the chart one line, the longest way that fits:
-  "At the last 3 h's pace, builds pause at about 20:45."; against 100 %, "… the week runs out at about …"; not within
-  the day, "… builds do not pause before 08:00." (the gate off: "… the week does not run out before 08:00."); past the
-  line already, "Builds wait now: the week is past the pause line." (at 100 %: "The week has run out.")
+  days), a ring there with a dotted drop under it, and that time, to the nearest 10 minutes (as the gate's go-on
+  time), centred under the ring in the hours row in the week's tone, in place of the hours it covers. The pace and
+  that point start from the week with its tenths (the series' last point: usage.py adds what this Mac used since the
+  live whole % last went up; the maintainer, 2026-10-13: "can the extrapolated pause line time be more accurate?").
+  Under the chart one line, the longest way that fits: "At the last 3 h's pace, builds pause at about 20:40.";
+  against 100 %, "… the week runs out at about …"; not within the day, "… builds do not pause before 08:00." (the
+  gate off: "… the week does not run out before 08:00."); past the line already, "Builds wait now: the week is past
+  the pause line." (at 100 %: "The week has run out.")
 - The numbers are `hooks/dayview.ts`, the picture `hooks/daychart.ts`, the rows `components/DayChart.tsx`; the hours
   count from the week's start, which `usage.py --series` now gives ("start"). A series kept from before it shows the
   week until the next read.
@@ -66,6 +69,6 @@ estimate visually when my usage runs out and the segments would be more granular
 The terminal check (ghostty, others), the bar glyphs per terminal, the half-cell end, the series from a fixed cache,
 the chart's pixels at a few points (the calendar line's ends, the dot), one row and no Image outside Ghostty, the
 picture drawn again only when the numbers change. The day (`tests/dayview.test.ts`): its window across the reset hour,
-the height's range, the crossing time from fixed points (past the pause line's end too, and after a refill), the
-line's wordings, the hours row, a line cut to the height, the pick kept. Not checked here: that the dropdown's open
-list shows over the chart in Ghostty (a real window); the maintainer sees it at the first pick.
+the height's range, the crossing time from fixed points (past the pause line's end too, after a refill, and 37.4 %
+against 37.0 %), the line's wordings, the hours row, a line cut to the height, the pick kept. Not checked here: that
+the dropdown's open list shows over the chart in Ghostty (a real window); the maintainer sees it at the first pick.

@@ -7,6 +7,7 @@
 // week's time, y in % of the week used, as the week's chart (weekchart.ts). Pure, no $.
 import type { At } from './chart.ts'
 import type { Room } from './dayroom.ts'
+import { STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { pauseLine } from './weekchart.ts'
@@ -21,7 +22,6 @@ const WEEK_MS = 168 * HOUR_MS
 export const HOUR = 100 / 168                          // an hour, in % of the week
 const DAY = 24 * HOUR
 const PACE_HOURS = 3                                   // the pace: what the last 3 h used
-const STEP_MS = 15 * 60 * 1000                         // when the pace meets the line, to the nearest quarter hour
 
 export type Day = {
   from: number                                         // the day's first hour, in % of the week
@@ -35,7 +35,7 @@ export type Day = {
   line: [At, At] | null                                // where builds pause within the day; null with the gate off
   over: boolean                                        // the week is at or past that line now
   cross: At | null                                     // where the pace meets it within the day
-  at: number | null                                    // and when, in ms, to the nearest quarter hour
+  at: number | null                                    // and when, in ms, to the nearest 10 minutes (gate.ts)
   end: At                                              // where the pace's line ends: where it meets, else the day's end
   room: Room | null                                    // the gate's room at now: the builds running, then the next one
   ring: At | null                                      // where builds go on for it, at its top, within the day; null when it fits

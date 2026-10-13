@@ -29,6 +29,14 @@ test("usage.py's line in numbers, with the gate's points and times; 0 points whe
   expect(await usage(nothing, filesOf(nothing))).toBeNull()
 })
 
+test("the live week's tenths as the gate reads them, when usage.py says them; the week shown stays whole", async () => {
+  const tenths = LINE.replace(' (live', ", 76.4 % with this Mac's use since it reached 76 % (live")
+  const io = fakeIo({ now: NOW, runs: usagePy(tenths) })
+  expect(await usage(io, filesOf(io))).toMatchObject({ week: 76, week_used: 76.4, gate_opens: 'Sun 20:00', estimated: false })
+  const whole = fakeIo({ now: NOW, runs: usagePy() })
+  expect((await usage(whole, filesOf(whole)))?.week_used).toBeUndefined()
+})
+
 test("with a calibration, the pace line: from the week's start, or a refill of this week, to its reset; the read's time", async () => {
   const CALIBRATION = TOOLS + '/usage/usage-calibration.json'
   const week = { [CALIBRATION]: JSON.stringify({ week_reset: '2026-09-28T08:00:00', week_per_pct: 2e6 }) }   // moved on in weeks

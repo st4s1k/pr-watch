@@ -142,6 +142,7 @@ export type Usage = {
   gate_opens?: string                              // "Sun 20:00", where the week's last 12 h start: no pause from then
   gate_free?: boolean                              // in the week's last 12 h now: no pause
   estimated?: boolean
+  week_used?: number                               // the live week with its tenths, as the gate reads it (usage.py)
   week_unit?: number                               // M units in 1 % of the week (usage.py's calibration)
   window_unit?: number                             // M units in 1 % of the 5-hour window
   pace_line?: PaceLine                             // where the calendar is 0 % and 100 %, and the read's time

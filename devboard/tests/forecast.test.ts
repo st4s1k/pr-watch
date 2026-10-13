@@ -124,6 +124,15 @@ test("the pause point from the exact calendar of the pace line, as usage.py's ga
   expect(cuts(lists, { ...u, pace_line: undefined }).queue.map((c) => c.at)).toEqual([1])   // no pace line: 10 % + 2
 })
 
+test("the week's tenths count as the gate counts them: from 10.5 % builds go on 50 min later than from the 10 % shown", () => {
+  const u = usage(0, 10, { gate_on: true, calendar: 10, gate_points: 2, gate_opens: 'Sun 20:00', pace_line: LINE,
+    window_unit: undefined })                                                // pauses at 12 %
+  const lists = { ...none, queue: [item('a', 10), item('b', 15)] }           // b's top 2.5 % over the week used
+  const words = (more: Partial<Usage>) => cuts(lists, { ...u, ...more }).queue[0]?.words
+  expect([words({}), words({ week_used: 10.5 })]).toEqual(['builds pause here · go on ≈ Tue 01:40',   // 12.5 % less 2
+    'builds pause here · go on ≈ Tue 02:30'])                                // 13 % less 2
+})
+
 test('"no pause from" stays when the week\'s last 12 h come before the time builds would go on', () => {
   const late = { from: LINE.from, to: LINE.to, now: '2026-10-11T15:12:00' }   // Sun 15:12, the calendar at 90 %
   const u = usage(0, 88, { gate_on: true, calendar: 90, gate_points: 2, gate_opens: 'Sun 20:00', pace_line: late, window_unit: undefined })

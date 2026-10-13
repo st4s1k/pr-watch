@@ -2,35 +2,17 @@
 builds running still spend and its own cost (--running, --cost), is at or under the pace line plus gate.json's points
 (0 by default): room for it; never waits in the last 12 h before the weekly reset, waits at a high % mid-week too,
 and after a refill (the week's % drops, the same reset) the line starts again from it; --series gives the week hour
-by hour for the dev board's chart in Ghostty. A copy of
-usage.py in a temp folder, its reading written beside it (no keychain, no network: a made-up `security` on PATH), a
-temp HOME: never the live state/.
+by hour for the dev board's chart in Ghostty. A copy of usage.py in a temp folder, its reading written beside it (no
+keychain, no network: a made-up `security` on PATH), a temp HOME: never the live state/ (usagekit.py).
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
 import json
 import os
-import shutil
-import subprocess
-import sys
-import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-TOOLS = os.path.dirname(os.path.dirname(HERE))
-DAY = timedelta(days=1)
-
-
-def write(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        f.write(data if isinstance(data, str) else json.dumps(data))
-
-
-def read(path):
-    with open(path) as f:
-        return json.load(f)
+from usagekit import DAY, UsageCase, read, write
 
 
 def hm(at):
@@ -42,36 +24,7 @@ def room(at, now):
     return f"{at.astimezone():%H:%M}" if at.astimezone().date() == now.astimezone().date() else hm(at)
 
 
-class Gate(unittest.TestCase):
-    def setUp(self):
-        self.d = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.d)
-        for part, name in (("usage", "usage.py"), ("runner", "paths.py")):
-            os.makedirs(os.path.join(self.d, part), exist_ok=True)
-            shutil.copy(os.path.join(TOOLS, part, name), os.path.join(self.d, part, name))
-        write(os.path.join(self.d, "bin", "security"), "#!/bin/bash\nexit 1\n")   # no keychain, so no network
-        os.chmod(os.path.join(self.d, "bin", "security"), 0o755)
-        self.env = dict(os.environ, HOME=self.d, PATH=os.path.join(self.d, "bin") + ":/usr/bin:/bin")
-        self.now = datetime.now(timezone.utc)
-        self.state = os.path.join(self.d, "state")
-
-    def reading(self, week, reset):
-        """What /usage says now, kept fresh beside usage.py: live() takes it without asking Anthropic."""
-        write(os.path.join(self.d, "usage", "usage-live.json"), {
-            "at": self.now.isoformat(), "window": 10.0, "window_reset": (self.now + timedelta(hours=2)).isoformat(),
-            "week": float(week), "week_reset": reset.isoformat()})
-
-    def rule(self, **rule):
-        write(os.path.join(self.state, "gate.json"), rule)
-
-    def run_usage(self, *args):
-        return subprocess.run([sys.executable, os.path.join(self.d, "usage", "usage.py"), *args],
-                              capture_output=True, text=True, env=self.env)
-
-    def gate(self, *figures):
-        r = self.run_usage("--gate", *figures)
-        return r.returncode, r.stderr
-
+class Gate(UsageCase):
     def test_under_the_line_a_build_starts_over_it_it_waits(self):
         reset = self.now + 3.5 * DAY                                      # the calendar at 50 %
         self.rule(points=0)
@@ -92,7 +45,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.gate("--cost", "0.2", "--running", "0"), (0, ""))   # the first: nothing runs yet
         rc, said = self.gate("--cost", "0.2", "--running", "0.2")         # the second counts the first one's build
         self.assertEqual(rc, 2)
-        self.assertIn("Build waits for room: 50 % of the week is used, the calendar is at 50 % (on pace).", said)
+        self.assertIn("Build waits for room: 49.7 % of the week is used, the calendar is at 50 % (on pace).", said)
         self.assertIn("The builds running still need about 0.2 % and this one about 0.2 %.", said)
         self.assertIn(f"Room about {room(start + 7 * DAY * 0.501, self.now)}, no pause from", said)   # the line at 50.1 %
         rc, said = self.gate("--cost", "0.2", "--running", "0.4")         # the third: both builds running
@@ -159,23 +112,13 @@ class Gate(unittest.TestCase):
     def test_a_drop_with_the_same_reset_records_a_refill(self):
         reset = self.now + 3.5 * DAY
         anchor = os.path.join(self.d, "usage", "usage-anchor.json")
-        live = os.path.join(self.d, "usage", "usage-live.json")
         refill = os.path.join(self.state, "usage-refill.json")
 
         def fetched(week, week_reset, last_week=80):
             """live() with a new reading after the last one at last_week %, the same reset unless said."""
-            if os.path.exists(live):
-                os.remove(live)                                           # the kept reading: live() would take it
             write(anchor, {"at": (self.now - timedelta(minutes=10)).isoformat(), "window": 5.0,
                            "window_reset": self.now.isoformat(), "week": last_week, "week_reset": reset.isoformat()})
-            code = ("import sys; sys.path.insert(0, sys.argv[1]); import usage as U; from datetime import datetime\n"
-                    "U.fetch = lambda: {'window': 1.0, 'window_reset': sys.argv[2], 'week': float(sys.argv[3]),"
-                    " 'week_reset': sys.argv[4]}\n"
-                    "print(U.live(datetime.fromisoformat(sys.argv[5]))['week'])")
-            r = subprocess.run([sys.executable, "-c", code, os.path.join(self.d, "usage"), self.now.isoformat(),
-                                str(week), week_reset.isoformat(), self.now.isoformat()],
-                               capture_output=True, text=True, env=self.env)
-            self.assertEqual(r.stdout.strip(), str(float(week)), r.stderr)
+            self.assertEqual(self.fetched(week, week_reset)["week"], float(week))
 
         fetched(3, reset + timedelta(seconds=1))                          # the same reset, give or take a second
         self.assertEqual(read(refill), {"at": self.now.isoformat(), "week_reset": (reset + timedelta(seconds=1)).isoformat()})
@@ -185,12 +128,6 @@ class Gate(unittest.TestCase):
         fetched(79.5, reset)                                              # a point's wobble
         fetched(38, reset, last_week=40)                                  # a small dip
         self.assertFalse(os.path.exists(refill))
-
-    def replies(self, *spent):
-        """A session log under the temp HOME: (when, units) each, as output tokens (5 units each)."""
-        lines = [json.dumps({"timestamp": at.isoformat(), "requestId": f"r{i}", "message": {
-            "id": f"m{i}", "model": "claude-opus", "usage": {"output_tokens": units / 5}}}) for i, (at, units) in enumerate(spent)]
-        write(os.path.join(self.d, ".claude", "projects", "x", "s.jsonl"), "\n".join(lines) + "\n")
 
     def test_after_a_refill_the_estimates_and_the_calibration_count_from_it(self):
         reset = self.now + 3.5 * DAY

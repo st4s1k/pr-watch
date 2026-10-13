@@ -13,7 +13,7 @@
 // line at its start, as the runners' gate (gateroom.ts; the maintainer, 2026-10-13: "ok" to each item's expected
 // start, its time when that item really starts, then "yes" to room for the next build). A second line where the week
 // really runs out, as with the gate off. Pure, no $.
-import { calendarOf, gateOf, goOn, pauseAt } from './gate.ts'
+import { calendarOf, gateOf, goOn, pauseAt, usedOf } from './gate.ts'
 import { fits, stillSpends } from './gateroom.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
@@ -80,17 +80,18 @@ export function limits(u: Usage | null | undefined): Limit[] {
   }
   if (u.week_unit) {
     const unit = u.week_unit
+    const used = usedOf(u)                                 // the week as the gate reads it, with its tenths
     const g = gateOf({ ...u, calendar: calendarOf(u) })   // the exact calendar, as usage.py's gate looks
     if (g.pauses && g.pause! < 100) {
       const room = (start: number) => {
         const pause = pauseAt(u, start)
-        return pause === null ? Infinity : (pause - u.week) * unit   // the week's last 12 h: no pause
+        return pause === null ? Infinity : (pause - used) * unit     // the week's last 12 h: no pause
       }
-      const words = (before: number, start = 0) => paused(u, u.week + before / unit, start)
+      const words = (before: number, start = 0) => paused(u, used + before / unit, start)
       found.push({ room, faint: 'week', gate: true, words })
     }
     const resets = u.week_resets ? ' · resets ' + day(u.week_resets) : ''
-    found.push(steady((100 - u.week) * unit, 'week', () => 'the week runs out here' + resets))
+    found.push(steady((100 - used) * unit, 'week', () => 'the week runs out here' + resets))
   }
   return found
 }

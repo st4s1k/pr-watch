@@ -397,3 +397,13 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   still says where it stands. The board does not follow the other tickets' PRs: Jira says the ticket is closed, which
   is what counts, and their keys are the other tickets'. The export's status is as fresh as its last jira-ticket sync.
   Read on the real API-4655: 6/6, AC 1 met. WORK.md needs no other shape; ticket-workflow's table gains the row.
+- **0.35.0 A linked ticket's new status is told to the session** (the maintainer: "any change in status of those
+  tickets, even if they're not mine, should notify the session", then "the ticket workflow can update statuses of the
+  tickets it works on, I'm interested in tickets that are dependencies"). The Jira card already holds every ticket the
+  story or a subtask links to, one step out, with its status. Now `notices.ts` (was `merges.ts`: one file and one timer
+  for what the board tells the session) keeps those statuses from Jira read to Jira read; one that changed goes to
+  Claude as the plugin's message, as a merged PR does: the key, title, old and new status, who moved it when the card's
+  news says, and the link's words. The story and its subtasks are not told. The first read of a story only learns, so
+  a reload or a pick tells no old move; a move while no session ran is not told. Jira is read every 2 minutes with
+  answers cached 2 minutes, so a move reaches the session within about 4. Not yet seen live on a real move. WORK.md
+  needs no other shape; the skill is unchanged.

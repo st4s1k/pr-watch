@@ -18,7 +18,10 @@ acme-architecture) shows the story from its own repo, and only shows it. 0.32.1,
 own repo (`API-4766-architecture`). Both checked in tmux there. 0.33.0, a ticket with no subtasks is its own one
 subtask (API-4766 showed planning 1 of 6 with PR #198 open); read on the real API-4766. 0.34.0, a subtask closed
 in Jira with no PR of its own open is done (API-4655-billing's report: a bug fixed under other tickets' PRs showed
-0/6); read on the real API-4655. Nothing in progress: pick from Open.
+0/6); read on the real API-4655.
+
+Done 2026-10-13: 0.35.0, a linked ticket's new status (a blocker moved, say) is told to the session as the plugin's
+message; the story and its subtasks are not. Not yet seen live. Nothing in progress: pick from Open.
 
 ## Open
 

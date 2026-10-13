@@ -5,7 +5,7 @@ import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerFacts } from './facts.ts'
 import { registerFold } from './fold.ts'
 import { registerJira } from './jira.ts'
-import { registerMerges } from './merges.ts'
+import { registerNotices } from './notices.ts'
 import { registerPlanning } from './planning.ts'
 import { registerRename, sessionName } from './rename.ts'
 import { registerScroll } from './scroll.ts'
@@ -179,7 +179,7 @@ export const register: Register = (on) => {
   registerJira(on)
   registerRename(on)
   registerPlanning(on)
-  registerMerges(on)
+  registerNotices(on)
   registerStart(on)
   registerScroll(on)
   registerFold(on)

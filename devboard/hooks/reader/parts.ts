@@ -7,7 +7,7 @@
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
 import { latestTag } from './shipping.ts'
-import { escape, plain, title } from './text.ts'
+import { escape, plain, title, titlePattern } from './text.ts'
 
 export type Part = { n: number; words: string }
 export type Parts = { total: number | null; built: number; next: Part | null }
@@ -23,10 +23,10 @@ export function headOf(title: string) {
 // A part's words on one line, up to its first bracket, semicolon or full stop
 const wordsOf = (s: string) => s.replace(/\s+/g, ' ').split(/ \(|;|\.(?= |$)/)[0]!.trim()
 
-// The item's own text in a WORK.md, found by its whole title (ten items may start "Move-out:"): from its bold title to
-// the next item or section; "" when absent
+// The item's own text in a WORK.md, found by its whole title (ten items may start "Move-out:"), one that runs onto the
+// next lines too: from its bold title to the next item or section; "" when absent
 export function itemText(text: string, item: string) {
-  const m = new RegExp('^(?:\\d+\\. )?\\*\\*' + escape(plain(item)) + '\\.?\\*\\*', 'm').exec(text)
+  const m = new RegExp('^(?:\\d+\\. )?\\*\\*' + titlePattern(item) + '\\.?\\*\\*', 'm').exec(text)
   if (!m) return ''
   const rest = text.slice(m.index + m[0].length)
   const end = rest.search(/\n(?:\d+\. \*\*|## )/)

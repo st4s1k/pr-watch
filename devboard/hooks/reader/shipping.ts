@@ -5,7 +5,8 @@ import type { Ship } from '../model.ts'
 import { median, round, secondsBetween, stamp } from './clock.ts'
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
-import { after, escape, newestRelease, plain, RELEASE, title } from './text.ts'
+import { after, newestRelease, RELEASE, title } from './text.ts'
+import { tagOf } from './items.ts'
 
 export const CHECKED =                              // an item's check
   /  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})/
@@ -29,12 +30,6 @@ export function buildMinutes(log: string[]) {
 
 // The bug runner's usual build: its own builds', else the feature runner's
 export const bugBuildMinutes = (bugLines: string[], items: string[]) => buildMinutes(bugLines) || buildMinutes(items)
-
-// An item's size and kind in a WORK.md text
-export function tagOf(text: string, item: string) {
-  const m = new RegExp('\\*\\*' + escape(plain(item)) + '\\.?\\*\\* \\*\\((\\w+) · (\\w+)\\)\\*').exec(text)
-  return m ? { size: m[1]!, kind: m[2]! } : null
-}
 
 // The item's size and kind, from the WORK.md its commit was built on, else the build's own folder, else main's
 export async function sizeKind(io: Io, item: string, sha = '', folder = 'pr-watch-dev'): Promise<[string, string]> {

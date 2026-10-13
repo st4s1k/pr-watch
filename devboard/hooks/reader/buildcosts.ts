@@ -4,7 +4,8 @@
 // "M units since" (that counts every session on the Mac at once). The size and kind from WORK.md or work.md as the
 // build found it (git history). A build is read once, when its answer says READY, and kept in state/.build-costs.json
 // with the newest KEPT; a long log takes a few reads, so a read takes at most NEW of them.
-import { sizeKind, tagOf } from './shipping.ts'
+import { tagOf } from './items.ts'
+import { sizeKind } from './shipping.ts'
 import { unitsOf } from './cost.ts'
 import { asRecord, out, readJson, replace, splitLines, type Io } from './io.ts'
 import type { Files } from './paths.ts'

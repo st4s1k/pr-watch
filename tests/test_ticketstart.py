@@ -3,8 +3,10 @@ worktree of PR Watch's clone at origin's main, keyed by the story, named for it,
 "Implementing a ticket" model and the guard (its worktree and the ticket's folder, a branch with the key, no Jira
 write); its first prompt says Start or Resume and whether Build it was said; a start that cannot be made is kept with
 why; its start and end are lines in sessions.log that its own check ends, never the review records'; a story's next
-subtask closes the one before and says so in its first prompt; the watcher's check gets the tickets' turn. No sandbox:
-temporary folders, fake hands for git and tmux (one test makes a real worktree of a local clone), the clock given."""
+subtask closes the one before and says so in its first prompt; a move to the repo your user named ends the old session
+first, leaves its worktree when it holds no work of its own, and says Resume; the watcher's check gets the tickets'
+turn. No sandbox: temporary folders, fake hands for git and tmux (the AtMain tests make real worktrees of a local
+clone), the clock given."""
 import os
 import shutil
 import subprocess
@@ -34,7 +36,7 @@ class FakeHands:
     """devhands.Hands' steps, as said: `fail` names the step that is refused."""
 
     def __init__(self, fail=None, why="no clone of api here: gh: repository not found"):
-        self.fail, self.why, self.launched, self.skills = fail, why, [], []
+        self.fail, self.why, self.launched, self.skills, self.left = fail, why, [], [], []
 
     def refuse(self, step):
         if self.fail == step:
@@ -47,6 +49,10 @@ class FakeHands:
     def at_main(self, config, repo, where):
         self.refuse("worktree")
         return where
+
+    def leave(self, where):
+        self.left.append(where)
+        return True
 
     def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
         self.refuse("launch")
@@ -199,6 +205,38 @@ class Run(unittest.TestCase):
         self.assertIn(ticketstart.PLAN_NOW + ticketstart.AFTER.format(after="ABC-11"), text)
         self.assertIn("implement ABC-12", text)
 
+    def test_a_move_ends_the_old_session_leaves_its_worktree_and_says_resume_in_the_repo_you_named(self):
+        old = {"repo": "web", "tmux": "pr-watch+dev-web-ABC-1", "where": "/w/web-ABC-1", "session": "s0"}
+        self.hold(dict(HELD, why="you named api", **{"from": old}))
+        hands, gone = FakeHands(), []
+        with mock.patch.object(background, "kill", side_effect=lambda name: gone.append((name, hands.launched[:]))):
+            self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (True, "started ABC-11's session"))
+        self.assertEqual((gone, hands.left), ([(old["tmux"], [])], [old["where"]]), "the old one ends first")
+        text = hands.launched[0]["text"]
+        self.assertIn(ticketstart.MOVED.format(repo="api", old="web"), text)
+        self.assertIn(ticketstart.NOTES_FIRST.format(old="web") + ticketstart.PLAN_NOW, text)
+        self.assertNotIn("pressed Start", text)
+        self.assertEqual((self.kept()["state"], self.kept()["repo"], "from" in self.kept()), ("started", "api", False))
+
+    def test_a_move_whose_start_is_refused_leaves_the_old_session_running(self):
+        old = {"repo": "web", "tmux": "pr-watch+dev-web-ABC-1", "where": "/w/web-ABC-1", "session": "s0"}
+        self.hold(dict(HELD, why="you named api", **{"from": old}))
+        hands, gone = FakeHands(fail="worktree", why="no clone of api here"), []
+        with mock.patch.object(background, "kill", side_effect=gone.append):
+            self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (False, "no clone of api here"))
+        self.assertEqual((gone, hands.left, self.kept()["state"], self.kept()["from"]), ([], [], "failed", old),
+                         "Start takes it up again from its from")
+
+    def test_a_start_spawned_from_a_session_carries_none_of_its_marks(self):
+        marks = {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s0", "CLAUDE_CODE_MESSAGING_SOCKET": "/s",
+                 "TMUX": "/private/tmp/tmux-1000/pr-watch,1,0", "TMUX_PANE": "%3", "PR_WATCH_BACKGROUND": "x"}
+        with mock.patch.dict(os.environ, dict(marks, CLAUDE_CODE_USE_BEDROCK="1")), \
+                mock.patch.object(devhands.subprocess, "Popen") as popen:
+            ticketstart.spawn(self.config, "ABC-1")
+        env = popen.call_args.kwargs["env"]
+        self.assertEqual(([name for name in marks if name in env], env["CLAUDE_CODE_USE_BEDROCK"]), ([], "1"),
+                         "a fresh tmux server takes the start's own environment")
+
     def test_close_ends_its_window_and_writes_its_end(self):
         ticketstart.run(self.config, "ABC-1", T0, FakeHands())
         record, gone = self.kept(), set()
@@ -248,6 +286,22 @@ class AtMain(unittest.TestCase):
             subprocess.run(["git", "-C", where, "checkout", "-q", "-b", "feature/ABC-11-void"], check=True)
             hands.at_main(self.config, {"name": "api"}, where)
         self.assertEqual(self.head(where), "feature/ABC-11-void", "a Resume finds its branch as it left it")
+
+    def test_a_worktree_left_goes_only_when_it_holds_no_work_of_its_own(self):
+        dev = os.path.join(self.config["state_dir"], "checkouts", ".dev")
+        clean, worked, edited = (os.path.join(dev, name) for name in ("api-ABC-1", "api-ABC-2", "api-ABC-3"))
+        hands = devhands.Hands()
+        with mock.patch.object(hands, "clone", return_value=self.clone), \
+                mock.patch.object(devhands, "auth", return_value={}), \
+                mock.patch.object(background, "trust"):
+            for where in (clean, worked, edited):
+                hands.at_main(self.config, {"name": "api"}, where)
+        subprocess.run(["git", "-C", worked, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                        "--allow-empty", "-m", "mine"], check=True)
+        with open(os.path.join(edited, "notes.txt"), "w") as out:
+            out.write("not committed\n")
+        self.assertEqual([hands.leave(where) for where in (clean, worked, edited)], [True, False, False])
+        self.assertEqual([os.path.isdir(where) for where in (clean, worked, edited)], [False, True, True])
 
     def head(self, where):
         return subprocess.run(["git", "-C", where, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,

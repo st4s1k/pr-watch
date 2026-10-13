@@ -4,7 +4,8 @@ Start, on a To Do ticket nobody is on: it looks again at the ticket's branches o
 who.py; anyone on it, no start, and the row says who. Else it picks the repo (pick.py), keeps the story's start
 (starts.py: "starting") and has the dashboard launch the session (`acts.launch`: bin/ticketstart.py makes a worktree
 of PR Watch's own clone and starts Claude Code there, with the guard). One that could not start, or whose session
-ended, has Start or Resume: the same start, in the repo it had, its own branch and PR left out of who is on it.
+ended, has Start or Resume: the same start, in the repo it had, its own branch and PR left out of who is on it. A
+move to the repo your user named that could not start is a Resume there too (moving()).
 Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger), then the ticket moves
 from To Do to In Progress (move.py), the one Jira write. Each act is one line in actions.log. My tickets' flow starts
 and builds by itself the same way (autoplan.py: auto "plan"; autobuild.py: its own Build it).
@@ -107,6 +108,19 @@ def nobody_on(host: Host, config: dict, state_dir: str, found: dict, key: str, r
     return on_it["text"] if on_it else ""
 
 
+def moving(record: dict) -> bool:
+    """True for a start that moved the session to the repo your user named (repomove.py) and failed: Start takes it
+    up again as a Resume, in that repo, its old session still to end ("from")."""
+    return record.get("state") == "failed" and bool(record.get("from"))
+
+
+def end_moved(config: dict, acts: Acts, record: dict, why: str) -> None:
+    """A move's old session ends, `why` its end, when the start that moves it ends first (Stop, or it never finished):
+    its window is only in the record's "from"."""
+    if record.get("from"):
+        acts.close(config, record["from"], why)
+
+
 def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, auto: str = "") -> tuple:
     """Start (or Resume) on ticket `key`: (200, {"ok": True}) once its start is kept and launched, else (4xx,
     {"ok": False, "message": why, in the row's words}). auto: "plan" when My tickets' flow starts it by itself (a key
@@ -122,7 +136,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     waits = held.get("key") not in (None, key) and starts.holds(held, work.record(state_dir, held["key"]))
     if waits and key in (held.get("waiting") or []):
         return 409, no(f"{key} waits for {held['key']}'s PR already")
-    again = held.get("key") == key and held.get("state") == "ended"   # Resume: its own session ran on it
+    again = held.get("key") == key and (held.get("state") == "ended" or moving(held))   # Resume: its own session ran
     if not again and row.get("category") != search.TODO:
         return 409, no(f"{key} is not in To Do: it is {row.get('status') or 'started'}")
     found = who.facts(state_dir, on(config))
@@ -137,7 +151,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
             pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
     except ValueError as failure:
         return 409, no(str(failure))
-    told = {name: held[name] for name in ("build", "moved") if again and name in held}   # Build it said before
+    told = {name: held[name] for name in ("build", "moved", "from") if again and name in held}   # Build it said
+                                                          # before; a move's old session, its start not done
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
     planned = [other for other in held.get("byPlan") or [] if other in waiting]   # those Plan put there
     failed_plan = held.get("key") == key and held.get("state") == "failed" and held.get("auto") == BY_PLAN
@@ -225,3 +240,5 @@ def sweep(host: Host, state_dir: str, acts: Acts) -> None:
             continue
         if change and starts.settle(state_dir, story, record, dict(record, **change, at=now.strftime(clock.STAMP))):
             host.log(state_dir, f"{record.get('key')}: PR Watch's session on it {change['state']}: {change['error']}")
+            if change["state"] == "failed":
+                end_moved(config, acts, record, change["error"])

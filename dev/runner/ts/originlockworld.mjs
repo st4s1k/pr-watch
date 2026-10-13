@@ -13,7 +13,7 @@ export const REF = 'refs/runner/lock'
 
 const WHO = ['-c', 'user.name=pr-watch runner', '-c', 'user.email=runner@localhost']   // whatever the clone's identity
 
-// This Mac's name, as hostname says it without .local: "dev-macbook"
+// This Mac's name, as hostname says it without .local: "Alexs-MacBook-Pro"
 export const thisHost = () => hostname().replace(/\.local$/, '')
 
 // The OriginLockWorld of runner/ts/originlock.ts; <host>: another for a test

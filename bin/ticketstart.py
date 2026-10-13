@@ -16,7 +16,10 @@ ticket's folder as instructions.md at each start, the first prompt names that fi
 start, and the row says which (bin/tickets/extraprompt.py). Its start and end are lines in sessions.log (Activity's models of the week), its
 end written here (ended(), close()), as no review record holds it. A story's next subtask, once the one before is
 over, gets a new session in the same worktree (bin/tickets/subtasks.py): the guard's limits name one ticket.
-register(host) gives the watcher's check that turn (bin/pr-watchd.py), so it comes without the tab open.
+A session your user named another repo for (`pr-watch-ctl.sh repo`, bin/tickets/repomove.py) moves: its start ends
+the old session, removes its worktree when it holds no work of its own, and starts in the named repo, its first prompt
+a Resume that says why and to read the notes first. register(host) gives the watcher's check that turn
+(bin/pr-watchd.py), so it comes without the tab open.
 
     ticketstart.py run <STORY> <state folder>
 """
@@ -56,6 +59,10 @@ WAIT = " Build only on pr-watch's word Build it."
 AFTER = (" The story's subtask {after} came before it: your worktree may still hold its branch and its changes. If "
          "`git status` shows changes, keep them first with `git stash push -u -m {after}`. Then start yours from a "
          "fresh origin/main.")
+MOVED = "Resume: your user named {repo} as the repo for it, so pr-watch moved its session here from {old}."
+NOTES_FIRST = ("A session of pr-watch's began it in {old}: read its notes, $WORK/notes.md, first. Its plan was for {old} "
+               "and is gone. ")
+MOVED_OFF = "your user named {repo}: pr-watch moved its session there"   # the old session's end in sessions.log
 
 
 def window_name(repo_name, story):
@@ -80,6 +87,9 @@ def first_prompt(config, story, held, where, extra=""):
     now += AFTER.format(after=held["after"]) if held.get("after") else ""
     now += f" {extra}" if extra else ""
     pressed = STARTED_BY.get("Resume" if again else held.get("auto") or "Start", STARTED_BY["Start"])
+    moved = held.get("from")
+    if moved:                                             # the repo your user named (bin/tickets/repomove.py)
+        pressed, now = MOVED.format(repo=held["repo"], old=moved["repo"]), NOTES_FIRST.format(old=moved["repo"]) + now
     return INTRO.format(key=key, title=held.get("title") or "", story=f", a subtask of {story}" if story != key else "",
                         pressed=pressed, repo=held["repo"], why=held.get("why") or "",
                         where=where, folder=folder, skill=SKILL, prw=prwatch.REPO_DIR, now=now)
@@ -122,8 +132,18 @@ def run(config, story, now=None, hands=None):
     return True, f"started {held['key']}'s session"
 
 
+def leave(config, held, hands):
+    """A start that moves the session to the repo your user named ends the old one first (its "from"), and removes its
+    worktree when it holds no work of its own."""
+    old = held.get("from")
+    if old:
+        ACTS.close(config, old, MOVED_OFF.format(repo=held["repo"]))
+        hands.leave(old["where"])
+
+
 def begin(config, story, held, now, hands):
-    """The steps of a start, cheapest first: the started record. Raises Refused with why."""
+    """The steps of a start, cheapest first: the started record. Raises Refused with why. A move's old session ends
+    only after every step that can refuse, just before the launch."""
     repo = devhands.watched(config, held.get("repo"))
     hands.ready(config, now, SKILL)
     folder = tickets.folder(config["state_dir"], held["key"])
@@ -136,10 +156,11 @@ def begin(config, story, held, now, hands):
     limits = guard.limits([where, folder], keys=[held["key"]], jira_site=config.get("jira_site") or "")
     flags, model = reviews.model_chosen(config, reviews.IMPLEMENTING)
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
+    leave(config, held, hands)
     hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where, extra), limits,
                  flags)
-    return dict(held, state="started", session=session, name=name, tmux=window, where=where,
-                at=now.strftime(prwatch.STAMP), **model)
+    return dict({field: value for field, value in held.items() if field != "from"}, state="started", session=session,
+                name=name, tmux=window, where=where, at=now.strftime(prwatch.STAMP), **model)
 
 
 def window(config, key):

@@ -1,0 +1,50 @@
+- [Preview before visual builds](preview-before-visual-builds.md) — render quick mockups and open them before building a look change
+- [Autonomous queue work](autonomous-queue-work.md) — when told to do the queue, keep going without stopping to ask
+- [Machine load limits](machine-load-limits.md) — three builds at once (feature, bug, tools runner) and one full suite; suites and module runs TEST_JOBS=4
+- [Usage conservative](usage-conservative.md) — pacing gate on, points live in state/gate.json (21 % on 2026-10-09; read the file, not this line); every number in %; short sessions
+- [Opus only](opus-only.md) — no Sonnet or Haiku anywhere in pr-watch work; save usage other ways
+- [Skills edited elsewhere](skills-edited-elsewhere.md) — other sessions edit installed skills; bring edits into the repo before builds
+- [Queue order](queue-order.md) — size asc, importance desc (bug > behaviour > feature > docs > polish); tag each item
+- [Stale-main workflow](stale-main-workflow.md) — Stale main is a required workflow check in 5 team repos (test too, not auth yet); the app's guard was removed in v1.33.0
+- [No pills](no-pills.md) — no pill/chip rows in the UI; dropdowns, plain lists with ×, a select on phones
+- [Tour follows features](tour-follows-features.md) — every visible change updates TOUR; stops are tooltips (≤4-word title, ≤15-word line, writing-std), page order
+- [Panel design accepted](panel-design-accepted.md) — menu-bar panel frozen 2026-10-01 at specs/panel-accepted.png; build to it
+- [Auto-rebase: tell on ship](autorebase-tell-on-ship.md) — report the release of 'My PRs rebase themselves' to the maintainer
+- [Open questions](open-questions.md) — unanswered maintainer decisions from 2026-10-01 (Send to session mockup, Layout button, …)
+- [Automate repeats](automate-repeats.md) — twice by hand → a script: progress.py, queue-add.py, mock.py
+- [Clean code owner](clean-code-owner.md) — Claude keeps pr-watch and the dev board modular/SOLID; board = TypeScript + TSX components, files ≤300 lines
+- [Observer during live use](observer-during-live-use.md) — when the maintainer works PRs via channels: watch and queue fixes, never act in channels
+- [Clear-session reminder](clear-session-reminder.md) — past 15 MB: save progress to resume-here.md/memory, then suggest /clear
+- [No rushed deletes](no-rushed-deletes.md) — delete only on the maintainer's word; then outright, no backup folders (git is the backup)
+- [PR Watch session only](pr-watch-session-only.md) — non-PR-Watch work (ticket board) gets its own folder and session; here only a handover spec
+- [Devboard scope](devboard-scope.md) — the dev board shows only the development pipeline: no PR Watch app sessions, no service work; one board only, the pane
+- [Tools move into the repo](tools-local-only.md) — pr-watch-tools becomes pr-watch/dev with its full history (2026-10-13); app never ships dev/
+- [Tests job](test-later-mode.md) — items ship after a parse check; a tests job runs the full suite on each release and queues failures as bug items
+- [Settle before queue](settle-before-queue.md) — show a mockup or 3-line 'what you'll see' and queue only after a yes; never stop a build for wording
+- [Rules model settled](rules-model-settled.md) — most specific wins, higher wins; switches are the lowest rule of their kind (2026-10-08); four review answers
+- [Board depends one way](board-depends-one-way.md) — PR Watch never depends on the dev board; the board uses pr-watch-ctl.sh, whose commands stay general
+- [Plugin architecture](plugin-architecture.md) — core + hook points + features as plugins; move-outs queued; long run: PR Watch Python, dev side TypeScript
+- [Tools queue](tools-queue.md) — the tools' own queue work.md, built by the tools runner (from 2026-10-07; by hand before)
+- [Workflows trial](workflows-trial.md) — ended 2026-10-07: off for the runner (twice the cost, not faster); on again only if asked
+- [writing-std on ship](writing-std-on-ship.md) — when writing-std ships, point write-ticket, ticket-briefing, ticket-workflow, sprint-refinement at it; simple-message pointer goes on the maintainer's word
+- [Headless Chrome](headless-chrome.md) — automation uses Chrome for Testing headless shell via $CHROME; the branded Chrome broke its updater (popups)
+- [create-mod check line](create-mod-check-line.md) — "ALL CHECKS PASSED" in create-mod check.sh is shared with ticket board; change create-mod + devboard first, then tell ticket-board
+- [Maintainer out of the loop](maintainer-out-of-loop.md) — the intent lives in dev/runner/charter.md (every runner session reads it); follow it, change it there
+- [Comments rule on ship](comments-rule-on-ship.md) — when the one-commit/comments item ships, drop ticket-workflow's "reply and resolve anyway" exception
+- [Look direction](look-direction.md) — mockup A chosen: rows on one surface, flat (no 3D), slim glowing switches, every theme; Ubuntu Sans titles, Noto Sans text
+- [Card structure](card-structure.md) — state sentence first, owner per open item, blue folds; opened card in named parts on its own surface, › on rows
+- [No "and N more"](no-and-more.md) — show every row of a list (panel, GitHub lock comment); fold or scroll, cut only at a hard limit
+- [Review transparency](review-transparency.md) — the lock shows the review's questions, broad search and limits in one fold; never an action log
+- [Adversarial debate](adversarial-debate.md) — on designs left to Claude: a critic fork and a rival-designer fork, then merge into the spec
+- [My tickets on ship](mytickets-on-ship.md) — Jira move confirmed (add its DECISIONS Why line after the subtasks build); integrate ticket-workflow when Your instructions ships
+- [Terminals](terminals.md) — Ghostty since 2026-10-09: blocks, links, pictures; IntelliJ links only; Terminal.app none
+- [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule
+- [Tools hand commits park](tools-hand-commits-park.md) — hand commits to tools main during a tools build make it park; queue instead, or rebase the parked branch at once
+- [Build small tools here](build-small-tools-here.md) — an S tools change I already understand: build it at once, test first; bigger ones queue
+- [Cloud credits unusable](cloud-credits-unusable.md) — $250 cloud credit can't serve pr-watch: GHES needs Team plan, uploads can't push back; trial dropped 2026-10-10
+- [Own choice is not a default](own-choice-not-default.md) — the maintainer's settings (Opus everywhere) are theirs; new installs follow the machine's Claude Code
+- [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
+- [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"
+- [Sessions report to dev](sessions-report-to-dev.md) — PR Watch ticket sessions message pr-watch-dev about PR Watch problems (a Text in Your instructions, not ticket-workflow)
+- [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is groom.py's
+- [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift

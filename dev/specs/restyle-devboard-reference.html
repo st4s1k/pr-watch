@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pr-watch dev</title>
+<style>
+:root {
+  --bg: #1b1f23; --bg2: #16191c; --panel: #23292d; --panel2: #1f2428; --line: #343c41; --line2: #2b3237;
+  --text: #e8eded; --muted: #a2adb0; --faint: #6f7a7e;
+  --blue: #6cb8ff; --blue-bg: #1a2c3d; --amber: #f0b95a; --amber-bg: #352a14;
+  --green: #86d66a; --green-bg: #1d3320; --red: #ff8a80; --red-bg: #3b1c1b; --grey-bg: #2b3237;
+  --brand: #6db33f; --brand2: #5fa134;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --r: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: radial-gradient(1100px 600px at 6% -10%, rgba(109,179,63,.10), transparent 60%),
+              radial-gradient(900px 500px at 100% 0%, rgba(108,184,255,.06), transparent 55%),
+              linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+  background-attachment: fixed;
+  color: var(--text); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 28px 48px; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); } .faint { color: var(--faint); }
+
+/* header */
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--brand), var(--brand2)); box-shadow: 0 6px 18px rgba(109,179,63,.28); }
+.logo svg { width: 20px; height: 20px; }
+h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+h1 small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.live { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(134,214,106,.6);
+  animation: ping 2s ease-out infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(134,214,106,.55); } 80%,100% { box-shadow: 0 0 0 8px rgba(134,214,106,0); } }
+
+/* banner */
+.banner { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: var(--r); margin-bottom: 18px;
+  background: linear-gradient(90deg, rgba(240,185,90,.14), rgba(240,185,90,.05)); border: 1px solid rgba(240,185,90,.28); }
+.banner .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--amber-bg); color: var(--amber); flex: none; }
+.banner b { color: var(--amber); font-weight: 600; }
+.banner .side { margin-left: auto; display: flex; gap: 18px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.state { display: inline-flex; align-items: center; gap: 6px; }
+.state i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.g i { background: var(--green); } .a i { background: var(--amber); } .r i { background: var(--red); } .d i { background: var(--faint); }
+
+/* grid and cards */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.span2 { grid-column: span 2; } .span3 { grid-column: 1 / -1; }
+.card { background: linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,0)) , var(--panel);
+  border: 1px solid var(--line2); border-radius: var(--r); padding: 18px 20px; box-shadow: 0 10px 30px rgba(0,0,0,.25); min-width: 0; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint);
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.eyebrow .count { color: var(--muted); letter-spacing: 0; text-transform: none; font-weight: 500; }
+.eyebrow .more { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.link { color: var(--blue); text-decoration: none; cursor: pointer; } .link:hover { text-decoration: underline; }
+
+/* hero: the item in flight */
+.hero h2 { font-size: 21px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -.015em; font-weight: 650; }
+.meta { color: var(--muted); font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; }
+.meta .sha { font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--grey-bg); padding: 1px 6px; border-radius: 5px; }
+.journey { display: flex; gap: 4px; height: 12px; margin: 22px 0 10px; }
+.seg { position: relative; border-radius: 6px; background: var(--grey-bg); overflow: visible; }
+.seg .fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+.seg.done .fill { width: 100%; background: linear-gradient(90deg, var(--brand2), var(--green)); }
+.seg.active .fill { background: repeating-linear-gradient(-45deg, rgba(255,255,255,.16) 0 7px, transparent 7px 14px),
+  linear-gradient(90deg, #4f8fd0, var(--blue)); background-size: 40px 40px, 100% 100%;
+  animation: stripes 1.2s linear infinite; box-shadow: 0 0 14px rgba(108,184,255,.45); }
+@keyframes stripes { to { background-position: 40px 0, 0 0; } }
+.seg .now { position: absolute; top: -7px; bottom: -7px; width: 2px; border-radius: 2px; background: var(--text); transform: translateX(-1px); }
+.seg .now::after { content: "now"; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: var(--muted); }
+.stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.stage { padding: 12px 14px; border-radius: 11px; background: var(--panel2); border: 1px solid var(--line2); min-width: 0; }
+.stage .top { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
+.stage .det { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.stage .big { font-family: var(--mono); font-size: 18px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.stage .big small { font-size: 12px; color: var(--muted); }
+.stage.on { border-color: rgba(108,184,255,.45); background: linear-gradient(180deg, rgba(108,184,255,.10), rgba(108,184,255,.02)); }
+.stage.ok .top { color: var(--green); }
+.stage.wait { opacity: .62; }
+.mk { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.mk.ok { background: var(--green-bg); color: var(--green); }
+.mk.wait { border: 1.5px dashed var(--faint); }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(108,184,255,.25); border-top-color: var(--blue); animation: rot .9s linear infinite; flex: none; }
+@keyframes rot { to { transform: rotate(360deg); } }
+.note { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line2); display: flex; gap: 10px; font-size: 13px; color: var(--muted); }
+.note b { color: var(--text); font-weight: 500; }
+.next { margin-top: 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 10px 12px; border-radius: 10px;
+  background: var(--amber-bg); color: var(--amber); }
+.next span.t { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* usage */
+.gauge { display: flex; align-items: baseline; gap: 10px; }
+.gauge .pct { font-size: 40px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.gauge .pace { color: var(--green); font-weight: 600; font-size: 13px; }
+.ubar { position: relative; height: 10px; border-radius: 6px; background: var(--grey-bg); margin: 14px 0 10px; }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .lc { width: 2px; height: 12px; background: var(--text); border-radius: 2px; }
+.legend .lg { width: 0; height: 12px; border-left: 2px dashed var(--amber); }
+.legend .lu { width: 10px; height: 6px; border-radius: 3px; background: var(--green); }
+.ubar .used { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: linear-gradient(90deg, var(--brand2), var(--green)); min-width: 6px; }
+.ubar .cal { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); border-radius: 2px; }
+.ubar .gate { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--amber); }
+.ubar .lab { position: absolute; top: 18px; transform: translateX(-50%); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.ubar .gate .lab { color: var(--amber); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.win { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line2); }
+.mini { height: 6px; border-radius: 4px; background: var(--grey-bg); margin-top: 8px; overflow: hidden; }
+.mini i { display: block; height: 100%; background: var(--blue); border-radius: 4px; }
+
+/* lists */
+ol.q { list-style: none; margin: 0; padding: 0; }
+ol.q li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line2); }
+ol.q li:last-child { border-bottom: 0; }
+ol.q .n { color: var(--faint); font-family: var(--mono); font-size: 12px; text-align: right; }
+ol.q .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ol.q .k { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.k.bug { color: var(--red); } .k.beh { color: var(--blue); }
+.tl { position: relative; margin: 2px 0 0 6px; padding-left: 18px; border-left: 2px solid var(--line); }
+.tl .ev { position: relative; padding: 0 0 14px; }
+.tl .ev:last-child { padding-bottom: 0; }
+.tl .ev::before { content: ""; position: absolute; left: -24px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--panel); border: 2px solid var(--brand); }
+.tl .ev:first-child::before { background: var(--brand); box-shadow: 0 0 0 4px rgba(109,179,63,.18); }
+.tl .v { font-family: var(--mono); font-size: 12.5px; font-weight: 600; }
+.tl .w { color: var(--faint); font-size: 12px; margin-left: 6px; }
+.tl .d { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.row .lbl { color: var(--muted); width: 64px; flex: none; }
+.row .v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { font-family: var(--mono); font-size: 12px; padding: 1px 7px; border-radius: 6px; }
+.badge.a { background: var(--amber-bg); color: var(--amber); } .badge.g { background: var(--green-bg); color: var(--green); }
+.badge.d { background: var(--grey-bg); color: var(--muted); }
+
+/* sessions */
+.sgroups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.sg h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); display: flex; gap: 8px; }
+.sg h3 .c { color: var(--faint); font-weight: 500; }
+.ss { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line2); }
+.ss:last-child { border-bottom: 0; }
+.ss .dot { width: 8px; height: 8px; border-radius: 50%; }
+.ss .dot.busy { background: var(--green); animation: ping 2s ease-out infinite; }
+.ss .dot.idle { background: var(--faint); } .ss .dot.blocked { background: var(--amber); }
+.ss .nm { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss .ag { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ss .fd { grid-column: 2 / -1; font-size: 11.5px; color: var(--faint); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { color: var(--faint); font-size: 13px; padding: 6px 0; }
+
+/* log */
+details.log summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.log summary::-webkit-details-marker { display: none; }
+details.log summary .car { transition: transform .15s; color: var(--muted); }
+details.log[open] summary .car { transform: rotate(90deg); }
+.lines { margin-top: 12px; font: 12px/1.7 var(--mono); color: var(--muted); }
+.lines div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lines .tm { color: var(--faint); margin-right: 10px; }
+.lines .ok { color: var(--green); } .lines .warn { color: var(--amber); }
+
+footer { margin-top: 22px; color: var(--faint); font-size: 12px; text-align: center; }
+
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: minmax(0, 1fr); } .span2, .span3 { grid-column: auto; }
+  .sgroups { grid-template-columns: minmax(0, 1fr); }
+  .banner { flex-wrap: wrap; } .banner .side { margin-left: 44px; }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 16px; } .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero h2 { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo"><svg viewBox="0 0 20 20" fill="none" stroke="#0d1a08" stroke-width="2.2" stroke-linecap="round"><path d="M3 14h4l3-8 3 8h4"/></svg></div>
+  <h1>pr-watch dev<small>what the development flow runs, live</small></h1>
+  <div class="live"><span class="dot"></span>live · <span class="num">11:26:04</span> · every 5 s</div>
+</header>
+
+<div class="banner">
+  <div class="ico"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="2.5" y="2" width="3" height="10" rx="1"/><rect x="8.5" y="2" width="3" height="10" rx="1"/></svg></div>
+  <div><b>The runner stops after this item.</b> <span class="muted">Nothing new starts until <span class="num">run-queue.sh start</span>.</span></div>
+  <div class="side">
+    <span class="state a"><i></i>runner: stopping</span>
+    <span class="state g"><i></i>watchdog on · doctors 1 of 3 in 12 h</span>
+  </div>
+</div>
+
+<div class="grid">
+
+  <section class="card hero span2">
+    <div class="eyebrow">In flight</div>
+    <h2>The tests never show a notification on the Mac's screen</h2>
+    <div class="meta"><span>S · bug</span><span class="sha">83201e2</span><span>8.60 M units · 356 replies</span><span>release ~11:58</span></div>
+
+    <div class="journey" aria-label="Build done, tests 28 percent, push and release wait">
+      <div class="seg done" style="flex: 43"><div class="fill"></div></div>
+      <div class="seg active" style="flex: 38"><div class="fill" style="width: 28%"></div><div class="now" style="left: 28%"></div></div>
+      <div class="seg" style="flex: 3"></div>
+      <div class="seg" style="flex: 4"></div>
+    </div>
+
+    <div class="stages">
+      <div class="stage ok">
+        <div class="top"><span class="mk ok"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5.2 4.2 7.4 8 3"/></svg></span>Build</div>
+        <div class="big">43 <small>min</small></div>
+        <div class="det">10:32 – 11:15 · ready</div>
+      </div>
+      <div class="stage on">
+        <div class="top"><span class="spin"></span>Tests</div>
+        <div class="big">10 <small>of ~38 min</small></div>
+        <div class="det">1094 tests · ends 11:53 · none failed</div>
+      </div>
+      <div class="stage wait">
+        <div class="top"><span class="mk wait"></span>Push</div>
+        <div class="big">–</div>
+        <div class="det">after the tests pass</div>
+      </div>
+      <div class="stage wait">
+        <div class="top"><span class="mk wait"></span>Release</div>
+        <div class="big">–</div>
+        <div class="det">next patch, v1.72.4</div>
+      </div>
+    </div>
+
+    <div class="next"><svg width="12" height="12" viewBox="0 0 14 14" fill="currentColor"><rect x="2.5" y="2" width="3" height="10" rx="1"/><rect x="8.5" y="2" width="3" height="10" rx="1"/></svg>
+      <span style="white-space: nowrap">Next build held:</span> <span class="t">test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card passes every time</span></div>
+  </section>
+
+  <section class="card">
+    <div class="eyebrow">Usage this week</div>
+    <div class="gauge"><span class="pct">2 %</span><span class="pace">on pace</span></div>
+    <div class="ubar">
+      <div class="used" style="width: 2%"></div>
+      <div class="cal" style="left: 2%"></div>
+      <div class="gate" style="left: 7%"></div>
+    </div>
+    <div class="legend"><span><i class="lu"></i>used</span><span><i class="lc"></i>calendar 2 %</span><span style="color: var(--amber)"><i class="lg"></i>builds pause at 7 %</span></div>
+    <dl class="kv">
+      <dt>Resets</dt><dd>Mon 12 08:00</dd>
+      <dt>Gate</dt><dd>5 points ahead · off from 95 %</dd>
+    </dl>
+    <div class="win">
+      <dl class="kv"><dt>5-hour window</dt><dd><b>5 %</b> · resets 15:20</dd></dl>
+      <div class="mini"><i style="width: 5%"></i></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="eyebrow">Next up <span class="count">52 in the queue</span><a class="more link">All</a></div>
+    <ol class="q">
+      <li><span class="n">1</span><span class="t">test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card passes every time</span><span class="k bug">S · bug</span></li>
+      <li><span class="n">2</span><span class="t">A push the channel's review reads counts as that head's review</span><span class="k beh">S · behaviour</span></li>
+      <li><span class="n">3</span><span class="t">The first private review goes through the ticket criterion by criterion, critical first</span><span class="k beh">S · behaviour</span></li>
+      <li><span class="n">4</span><span class="t">After the first private review, a pass on your PR is a recheck, as on others' PRs</span><span class="k beh">S · behaviour</span></li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="eyebrow">Released</div>
+    <div class="tl">
+      <div class="ev"><span class="v">v1.72.3</span><span class="w">00:36</span><div class="d">The Review now card test passes every time</div></div>
+      <div class="ev"><span class="v">v1.72.2</span><span class="w">yesterday 23:59</span><div class="d">A late read no longer puts back older cards</div></div>
+      <div class="ev"><span class="v">v1.72.1</span><span class="w">yesterday 22:29</span><div class="d">An edit of only the title or description gets a short pass</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="eyebrow">Waiting on the side</div>
+    <div class="rows">
+      <div class="row"><span class="lbl">Inbox</span><span class="badge a">1</span><span class="v">test_an_update_says_the_app_restarts_and_then_what_it_brought passes again</span></div>
+      <div class="row"><span class="lbl">Flaky</span><span class="badge a">3</span><span class="v muted">last 10-04 22:25 · test_my_prs_auto_rebase_switch…</span></div>
+      <div class="row"><span class="lbl">Parked</span><span class="badge d">0</span><span class="v faint">nothing waits for you</span></div>
+      <div class="row"><span class="lbl">Doctors</span><span class="badge g">1 / 3</span><span class="v muted">00:37 left for the maintainer: no result line</span></div>
+    </div>
+  </section>
+
+  <section class="card span3">
+    <div class="eyebrow">Sessions <span class="count">1 busy · 7 idle · 1 blocked</span></div>
+    <div class="sgroups">
+      <div class="sg">
+        <h3>Runner <span class="c">0</span></h3>
+        <div class="empty">The suite runs without a Claude session.</div>
+      </div>
+      <div class="sg">
+        <h3>PR Watch reviews <span class="c">2</span></h3>
+        <div class="ss"><span class="dot idle"></span><span class="nm">review shop #159</span><span class="ag">idle · 15 min</span><span class="fd"><state_dir>/checkouts/.passes/shop-159</span></div>
+        <div class="ss"><span class="dot idle"></span><span class="nm">review web #151</span><span class="ag">idle · 15 min</span><span class="fd"><state_dir>/checkouts/.passes/web-151</span></div>
+      </div>
+      <div class="sg">
+        <h3>Your Claude sessions <span class="c">7</span></h3>
+        <div class="ss"><span class="dot busy"></span><span class="nm">pr-watch-64</span><span class="ag">busy · 45 min</span><span class="fd">the pr-watch clone</span></div>
+        <div class="ss"><span class="dot blocked"></span><span class="nm">API-4158</span><span class="ag">blocked · 2 w</span><span class="fd">~/Workspace/svc-api</span></div>
+        <div class="ss"><span class="dot idle"></span><span class="nm">pr-watch-8f</span><span class="ag">idle · 33 min</span><span class="fd">the pr-watch clone</span></div>
+        <div class="ss"><span class="dot idle"></span><span class="nm">svc-jobs-20</span><span class="ag">idle · 51 min</span><span class="fd">~/Workspace/svc-jobs</span></div>
+        <div class="ss"><span class="dot idle"></span><span class="nm">pr-watch-tools-46</span><span class="ag">idle · 58 min</span><span class="fd">dev/</span></div>
+        <div class="empty"><a class="link">2 more idle</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card span3">
+    <details class="log" open>
+      <summary class="eyebrow" style="margin: 0"><span class="car">›</span>Runner log <span class="count">newest first</span><span class="more muted">queue.log</span></summary>
+      <div class="lines">
+        <div><span class="tm">11:15</span><span class="ok">build session: READY 83201e2</span> The tests never show a notification on the Mac's screen · 8.60 M units (356 replies)</div>
+        <div><span class="tm">10:32</span>start: The tests never show a notification on the Mac's screen.</div>
+        <div><span class="tm">10:32</span>queued from the inbox: The tests never show a notification on the Mac's screen.</div>
+        <div><span class="tm">00:37</span><span class="warn">watchdog: left for the maintainer: no result line</span></div>
+        <div><span class="tm">00:37</span>doctor session: no result line · 0.00 M units (1 replies)</div>
+        <div><span class="tm">00:36</span><span class="warn">stopping: the build session did not finish</span></div>
+        <div><span class="tm">00:36</span><span class="ok">released v1.72.3</span></div>
+      </div>
+    </details>
+  </section>
+
+</div>
+
+<footer>Reads progress.py every 5 s · this page only shows; it changes nothing</footer>
+</div>
+</body>
+</html>

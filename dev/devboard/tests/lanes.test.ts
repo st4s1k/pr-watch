@@ -1,0 +1,112 @@
+// The lanes (hooks/lanes.ts): the runner's, the bug runner's and the tools', each its In flight card over its queue,
+// drawn by one component (components/Lane.tsx) from the lane's definition; a made-up lane draws with no new component.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import type { BoardData } from '../hooks/model.ts'
+import { BUGS_LANE, BUILD_LANE, TOOLS_LANE, type LaneDef } from '../hooks/lanes.ts'
+import { filled } from '../hooks/stages.ts'
+import { journeyShape, nowAt } from '../hooks/journey.ts'
+import { inside } from '../hooks/ui/Card.tsx'
+import { lane, LaneFlight } from '../hooks/components/Lane.tsx'
+import { place, type Node } from '../hooks/layout.ts'
+import { Stack } from '../hooks/ui/layers.tsx'
+import { BUGS_BUILDING, RUNNING, SHIPPING, TOOLS_BUILDING } from './fixtures.ts'
+import { blocks, board, drawPart, findAll, fits, keyOf, labels, must, said, texts } from './kit.tsx'
+
+const ALL: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_BUILDING }
+const LANES = [BUILD_LANE, BUGS_LANE, TOOLS_LANE]
+const none = () => {}
+
+// A card's lines by what they are, its lane's own keys taken off: "f-title" and "bf-title" are both "title"
+const shapeOf = (card: Node, l: LaneDef) => blocks(card).map(keyOf)
+  .map((k) => (k === l.keys.journey ? 'journey' : k.replace(l.keys.short + '-', '').replace('st-' + l.keys.stage, 'st-')))
+
+const flight = (l: LaneDef, d: BoardData, width: number, wide: boolean) => drawPart(() =>
+  LaneFlight({ lane: l, data: d, width, wide, watching: false, onWatch: none, onPause: none, onSession: none }))
+
+test('the three lanes draw through one component: the board\'s cards are its drawing, the same lines in the same order', () => {
+  for (const [cols, wide] of [[140, true], [95, false]] as const) {
+    const b = board(ALL, cols, { tools: true })
+    const shapes = LANES.map((l) => {
+      const card = must(b, l.keys.card)
+      const own = must(flight(l, ALL, Number(card.props?.width), wide), l.keys.card)
+      expect([said(card), shapeOf(card, l)]).toEqual([said(own), shapeOf(own, l)])          // nothing else draws it
+      return shapeOf(card, l).slice(0, 7)
+    })
+    expect(shapes).toEqual(LANES.map(() => ['h', 'title', 'meta', 'gap', 'now', 'journey', 'gap2']))   // a blank line around the bar
+    const stages = LANES.map((l) => (wide ? blocks(must(b, l.keys.short + '-stages')) : blocks(must(b, l.keys.card)))
+      .map(keyOf).filter((k) => k.startsWith('st-')).map((k) => k.replace('st-' + l.keys.stage, '')))
+    expect(stages).toEqual(LANES.map((l) => l.stages.map((s) => s.name)))                     // the lane's stages, in its order
+  }
+})
+
+test('each lane\'s words are its own: its title, its state, its Pause and its Watch', () => {
+  const b = board(ALL, 140, { tools: true })
+  expect(LANES.map((l) => said(must(b, l.keys.short + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ BUGS IN FLIGHT  building',
+    '▾ IN FLIGHT  work.md, built by the tools runner'])
+  expect(LANES.map((l) => labels(b, l.keys.short + '-h'))).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
+  const unread = must(board({ ...RUNNING, bugs: null }, 95), 'bug-flight')                    // not read yet: no buttons
+  expect(texts(unread).join('|')).toBe('▾ |BUGS IN FLIGHT|Not read yet.')
+})
+
+// A lane no runner has: three stages, its reader giving two of them
+const DOCS: LaneDef = {
+  title: 'Docs in flight', keys: { card: 'docs-flight', short: 'df', stage: 'docs-', journey: 'journey-docs' }, noun: 'doc',
+  stages: [
+    { key: 'write', name: 'Write', waits: 'in the queue', done: 'written', time: 'minutes', weight: 3 },
+    { key: 'review', name: 'Review', waits: 'after the writing', done: 'read', time: 'minutes', weight: 2 },
+    { key: 'publish', name: 'Publish', waits: 'after the review', done: 'out', time: 'none', weight: 1 },
+  ],
+  read: () => ({ flight: { item: 'The board\'s guide', stages: [
+    { name: 'Write', state: 'done', value: '20', unit: 'min', detail: 'written', weight: 3 },
+    { name: 'Review', state: 'running', value: '4', unit: 'min', detail: 'being read', weight: 2, fraction: 0.5 }] }, word: 'writing' }),
+  edge: () => 'pulse', pause: 'queue', queue: { list: 'queue', title: 'Docs', empty: 'No docs queued.' },
+}
+
+const docs = (width: number, wide: boolean) => drawPart(() => Stack({ key: 'docs', width,
+  children: lane({ lane: DOCS, data: RUNNING, width, wide, watching: false, onWatch: none, onPause: none, onSession: none, watchHere: !wide,
+    list: { top: 0, selected: false, onScroll: none, pick: '4', onPick: none } }) }))
+
+test('a made-up lane with three stages draws with no new component: three stage cards wide, three lines narrow', () => {
+  const wide = docs(92, true)
+  expect(said(must(wide, 'df-h')).trim()).toBe('▾ DOCS IN FLIGHT  writing')
+  expect(blocks(must(wide, 'df-stages')).map((c) => [keyOf(c), c.props?.width]))
+    .toEqual([['st-docs-Write', 28], ['st-docs-Review', 28], ['st-docs-Publish', 28]])
+  expect(texts(must(wide, 'st-docs-Publish')).join('|')).toBe('◌| Publish|–|after the review')   // from its definition
+  expect(findAll(must(wide, 'st-docs-Review'), 'Raster')[0]?.props?.key).toBe('spin-docs-review')
+  expect(texts(must(wide, 'queue')).slice(0, 2)).toEqual(['▾ ', 'DOCS'])                            // its queue under it
+  const narrow = docs(80, false)
+  expect(said(must(narrow, 'st-docs-Publish'))).toMatch(/^◌ Publish –\s+after the review$/)
+  for (const [n, w] of [[wide, 92], [narrow, 80]] as const) fits(n, w)
+})
+
+test('the "now" word marks the fill\'s end on every lane\'s card; nothing running, the bar has its blank lines all the same', () => {
+  for (const l of LANES) {
+    const card = flight(l, ALL, 92, true)
+    const shape = journeyShape(filled(l.stages, l.read(ALL)!.flight!.stages), inside(92))
+    const at = nowAt(shape)!
+    expect([said(must(card, l.keys.short + '-now')).indexOf('now') + 1, shape[at]!.role, shape[at + 1]!.role]).toEqual([at, 'fill', 'track'])
+  }
+  const still: LaneDef = { ...DOCS, read: () => ({ flight: { item: 'The board\'s guide', stages: [
+    { name: 'Write', state: 'done', value: '20', unit: 'min', detail: 'written', weight: 3 }] }, word: 'between' }) }
+  for (const wide of [true, false]) {
+    expect(shapeOf(must(flight(still, RUNNING, 92, wide), 'docs-flight'), still).slice(0, 6)).toEqual(['h', 'title', 'meta', 'gap', 'journey', 'gap2'])
+  }
+})
+
+test('a stage the lane does not list is drawn after its own, never lost', () => {
+  const extra = { name: 'Proofread', state: 'running' as const, value: '2', unit: 'min', detail: 'a second look', weight: 1 }
+  expect(filled(DOCS.stages, [extra]).map((x) => [x.name, x.state])).toEqual([['Write', 'waits'], ['Review', 'waits'], ['Publish', 'waits'],
+    ['Proofread', 'running']])
+})
+
+test('a lane\'s queue sits right under its In flight card, as wide as it: each lane, wide and narrow', () => {
+  for (const cols of [140, 95]) {
+    const b = board(ALL, cols, { tools: true })
+    for (const l of LANES) {
+      const card = place(b, cols, l.keys.card)!
+      const queue = place(b, cols, l.queue.list)!
+      expect([l.queue.list, queue.top, queue.left, queue.width]).toEqual([l.queue.list, card.top + card.height, card.left, card.width])
+    }
+  }
+})

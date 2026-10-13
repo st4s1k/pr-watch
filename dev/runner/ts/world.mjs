@@ -1,0 +1,246 @@
+// The runner's world as its parts in TypeScript see it, read and written for real: its folders, its files, its
+// queue.log line, git and queue-add.py. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
+// Claude session's: sessionworld.mjs; the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs; the
+// shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools runner's: toolsworld.mjs.
+import { spawnSync } from 'node:child_process'
+import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync,
+  writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
+import { RUNNERS } from './hold.ts'
+import { testsJobNext } from './testsjob.ts'
+
+const readJson = (path) => {                         // none or bad JSON: undefined
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+export const readText = (path) => {                  // none: ''
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+const writeWhole = (path, data) => {                 // never half a file: the board may read it any moment
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path + '.tmp', JSON.stringify(data, null, 1))
+  renameSync(path + '.tmp', path)
+}
+
+// tests-job.json after <step> of the tests job (runner/ts/testsjob.ts)
+export const testsState = (file, step, tag, detail) =>
+  writeWhole(file, testsJobNext(testsJobFile(readJson(file)), step, tag, detail, new Date()))
+
+// A time in a file's name: 20261007-143005, this Mac's time
+export { fileStamp }
+
+// That process runs, as bash's kill -0
+export const alive = (pid) => {
+  try {
+    return process.kill(Number(pid), 0)
+  } catch {
+    return false
+  }
+}
+
+export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
+
+// The folders of a part that is no runner (the watchdog and its doctors, the tests job, the errors loop): no runner's
+// own Pause holds it, the top line's still does
+export const noRunner = (f) => ({ ...f, pauses: '' })
+
+const SLEPT = 'import time; c = time.clock_gettime; print(int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
+
+// Seconds this Mac has slept since it started: Python's clock that counts sleep minus the one that does not (node's own
+// clocks all count it: its hrtime is the Mac's continuous clock); null when Python failed. The tests job and the
+// watchdog read it
+export const macSlept = () => {
+  const ran = spawnSync('/usr/bin/python3', ['-c', SLEPT], { encoding: 'utf8' })
+  const slept = Number(ran.stdout)
+  return ran.status === 0 && ran.stdout.trim() && Number.isFinite(slept) ? Math.max(0, slept) : null
+}
+
+const runPython = (args, err) => {
+  const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', err] })
+  return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }
+}
+
+// A Python part of the runner run: its exit status and what it printed; its errors go to the tmux pane, as from bash
+// (node's own stderr is ts's to read)
+export const python = (...args) => runPython(args, 1)
+
+// run(<log's file descriptor>), the log open for adding: a command's errors in queue.log, as bash's 2>>"$LOG"
+export function intoLog(log, run) {
+  const fd = openSync(log, 'a')
+  try {
+    return run(fd)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+// The same Python run, its errors in queue.log
+export const pythonLogged = (log, ...args) => intoLog(log, (fd) => runPython(args, fd))
+
+// <cmd> <args>, both what it prints and its errors into <log>, written afresh: what spawnSync said (its error: it did
+// not start)
+export function runInto(log, cmd, args, how) {
+  mkdirSync(dirname(log), { recursive: true })
+  const fd = openSync(log, 'w')
+  try {
+    return spawnSync(cmd, args, { ...how, stdio: ['ignore', fd, fd] })
+  } finally {
+    closeSync(fd)
+  }
+}
+
+// PR Watch's tests/run.sh <tests> in <folder>, what it prints into <log> (written afresh), with <extra> in its
+// environment: what spawnSync said; one that did not start says why in the log
+export function runTests(log, folder, tests, extra = {}) {
+  const ran = runInto(log, 'tests/run.sh', tests, { cwd: folder, env: ownEnv(extra) })
+  if (ran.error) appendFileSync(log, `tests/run.sh: ${ran.error.message}\n`)
+  return ran
+}
+
+const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on
+
+const GIT = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
+
+// git -C <folder> <args>: what it printed, kept (a file's whole text too)
+export const git = (folder, ...args) => spawnSync('git', ['-C', folder, ...args], GIT)
+
+// The same git, killed after <seconds>: an error saying so (the parse check's reads: a check that never stalls)
+export const gitWithin = (seconds, folder, ...args) => {
+  const ran = spawnSync('git', ['-C', folder, ...args], { ...GIT, timeout: seconds * 1000, killSignal: 'SIGKILL' })
+  if (ran.error?.code === 'ETIMEDOUT') throw new Error(`git ${args.join(' ')} timed out after ${seconds} s`)
+  return ran
+}
+
+// The same git, what it says on the tmux pane without the SSH warnings (it was common.sh's quiet_git); true when it
+// went well
+export const quietGit = (folder, ...args) => {
+  const ran = git(folder, ...args)
+  const said = ((ran.stdout ?? '') + (ran.stderr ?? '')).split('\n').filter((l) => l && !SSH_NOISE.test(l))
+  if (said.length) console.log(said.join('\n'))
+  return ran.status === 0
+}
+
+// A child process's exit status, once it ended; 127 when it never started
+export const exited = (child) => new Promise((done) => {
+  child.once('close', (code) => done(code ?? 1))
+  child.once('error', () => done(127))
+})
+
+// The same git: true when it went well; what it printed, trimmed
+export const gitOk = (folder, ...args) => git(folder, ...args).status === 0
+export const gitOut = (folder, ...args) => (git(folder, ...args).stdout ?? '').trim()
+
+const gitShow = (folder, what) => git(folder, 'show', what).stdout ?? ''
+
+export const isDir = (path) => {                     // as bash's [ -d <path> ]
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+const items = (folder) => {                          // the inbox's item files, in name order
+  try {
+    return readdirSync(folder).filter((n) => n.endsWith('.item')).sort().map((n) => readText(join(folder, n)))
+  } catch {
+    return []
+  }
+}
+
+// The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..: the clone's dev/),
+// its state/ and queue.log, the clone (T's parent, or PR_WATCH_REPO), its work folders (work(name): <w>/<name>, w the
+// folder pr-watch-work beside the clone unless PR_WATCH_WORK names another; the maintainer, 2026-10-13: "I want to be
+// able to continue development from any github host or machine", then "yes group them"), and what the lane (LANE: '' the feature runner, bugs, tools) has of its
+// own: its build and fix folders, the file of the last sha it shipped, its STOP file (a loop ends after its item), the
+// start of its queue.log lines, the name its own Pause goes by (state/PAUSED-<pauses>: queue, bugs or tools; '' for a
+// part no runner's Pause holds) and who it is in a lock it holds (hold.ts; WHO: a doctor's push says so); HELD: the
+// lock its caller holds
+const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
+export function folders(env = process.env) {
+  const s = join(T, 'state')
+  const repo = env.PR_WATCH_REPO || dirname(T)
+  const w = env.PR_WATCH_WORK || join(dirname(repo), 'pr-watch-work')   // the work folders, together beside the clone
+  const work = (name) => join(w, name)               // every work folder: dev, bugs, fix, bugfix, ship, tools ...
+  const lane = env.LANE ?? ''
+  const bugs = lane === 'bugs'
+  return { t: T, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
+    dev: work(bugs ? 'bugs' : 'dev'), fix: work(bugs ? 'bugfix' : 'fix'),
+    shipped: join(s, bugs ? '.shipped-bugs' : '.shipped'), stop: join(s, bugs ? 'STOP-bugs' : lane === 'tools'
+      ? 'STOP-tools' : 'STOP'), tag: bugs ? '[bugs] ' : lane === 'tools' ? '[tools] ' : '', lane, held: env.HELD ?? '',
+    pauses: bugs ? 'bugs' : lane === 'tools' ? 'tools' : 'queue',
+    who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
+}
+
+// PR Watch's own state folder, as the installed app's settings name it (state_dir; none named: the app's own), where
+// it keeps the edits other sessions made to its skills (runner/prompt.md, step 0)
+export function appStateDir(home = process.env.HOME ?? '') {
+  const app = join(home, 'Library', 'Application Support', 'PR Watch')
+  const named = readJson(join(app, 'config.json'))?.state_dir
+  return typeof named === 'string' && named ? named.replace(/^~(?=\/|$)/, home) : join(app, 'state')
+}
+
+// A build prompt as its session reads it: {TOOLS} the tools root, {STATE_DIR} PR Watch's state folder, and each
+// ../pr-watch-work/ the work folders beside the clone, or their full path when PR_WATCH_WORK names another place
+export const fillPrompt = (text, f, stateDir = appStateDir()) => text.replaceAll('{TOOLS}', f.t)
+  .replaceAll('{STATE_DIR}', stateDir)
+  .replaceAll('../pr-watch-work/', f.w === join(dirname(f.repo), 'pr-watch-work') ? '../pr-watch-work/' : f.w + '/')
+
+// What the runner takes from its environment (its lane, the lock its caller holds, who it is in a lock, a built commit
+// to ship first), the folders its bash once handed its parts (a runner started before step 8 still has them), and the
+// clone and build folders a test names (a check the runner runs finds its own)
+export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP',
+  'PR_WATCH_REPO', 'PR_WATCH_WORK']
+
+// A command's environment: the runner's own, without what the runner takes from it (a command run under the tools
+// runner, check.sh's tests, is no tools runner; tests/run.sh gets no runner folder), with <extra>
+export const ownEnv = (extra) => {
+  const env = { ...process.env, ...extra }
+  for (const k of TAKEN) delete env[k]
+  return env
+}
+
+// A queue.log line: in queue.log and on the tmux pane
+export const sayer = (f) => (line) => {
+  const text = `${ymdhm(new Date())} ${f.tag}${line}`
+  appendFileSync(f.log, text + '\n')
+  console.log(text)
+}
+
+// The World of runner/ts/bugitems.ts
+export function bugWorld(f) {
+  const flakyLog = join(f.s, 'flaky.log')
+  return {
+    now: () => new Date(),
+    queue: () => [gitShow(f.dev, 'HEAD:WORK.md'), gitShow(f.repo, 'origin/main:WORK.md'), ...items(join(f.t, 'inbox')),
+      ...items(join(f.t, 'inbox', 'bugs'))].join('\n'),
+    add: (item) => {                                 // the item file in sessions/, then queue-add.py on it
+      const file = join(f.t, 'sessions', item.name + '.item')
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, item.text)
+      const ran = spawnSync(join(f.t, 'runner', 'queue-add.py'), [item.name, file], { encoding: 'utf8' })
+      const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
+      return { ok: ran.status === 0, said }
+    },
+    say: sayer(f),
+    testsJob: (step, tag, test) => testsState(join(f.s, 'tests-job.json'), step, tag, test),
+    flakyLog: () => readText(flakyLog),
+    flaky: (line) => appendFileSync(flakyLog, line),
+  }
+}
+
+// A suite log's lines; no log: an error, which cli.mjs says in queue.log
+export const logLines = (path) => splitLines(readFileSync(path, 'utf8'))

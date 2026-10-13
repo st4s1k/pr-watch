@@ -1,0 +1,606 @@
+1. Work from a Claude session opened in this folder (`cd the pr-watch clone && claude`), never from a session in a
+   service repo.
+2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
+   `../pr-watch-work/dev` on a branch named after the item; `../pr-watch-work/test` is only for test runs.
+3. Read `DECISIONS.md`, then **In progress** below, then take the first item of **Queue**.
+4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
+   releases. This checkout is for development only: never run `install.sh` here and never start its dashboard (its
+   `config.json` is unused); the tests run in sandboxes. To deliver: push to `main`, cut a release
+   (`bin/release.sh vX.Y.Z`), and the app offers it.
+5. **Tools**, outside the repo (they name this Mac's paths): `dev/`, each one in its README:
+   the build workflow for one queue item (build, one Sonnet reviewer, fix), `ship.py` (an item's docs at push time),
+   `shoot.py` (screenshots), `usage.py` (Claude usage in % of the 5-hour window and of the week), and `specs/` (the
+   written-up specs of queued items).
+6. **Usage:** a hook runs `usage.py --gate 15` before every build here: a build waits while the week's use is more
+   than 15 points ahead of the calendar. Each shipped build says what it cost. Start a new session every 2 or 3 queue
+   items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
+   where things are.
+
+## Hand-over, 2026-10-10 ~02:10 (session closed by the maintainer)
+
+- Usage: week 95 %, resets Mon 12 08:00. All three runners paused by the maintainer (bugs 01:43, tools 01:47, queue
+  01:53); STOP file there since 01:05.
+- Queued (main, place 6): "The card calls the ticket's criteria what the ticket calls them, and says when it has
+  none." Spec specs/acs-kinds.md, picture specs/acs-kinds-accepted.png (mockups/acs-kinds). Rule: "AC" and numbers only
+  when the ticket has them, else the ticket's own heading, bullets, rows in the ticket's words, "<KEY> has no acceptance
+  criteria" when none. The review reads tests, never runs them (the maintainer's reason for the rule).
+- Tools, by hand: the slim week line (b2a0511): the build Queue fades items past the week under "the week runs out
+  here · resets …" (devboard/hooks/forecast.ts; plugin version not bumped). The rest of "The queues fade …" is pinned
+  2nd in work.md (d8d0be5): "finish it when the limit resets", i.e. at the tools runner's Resume after Monday.
+- The paused tools build (item 1, header folds; ../pr-watch-work/tools, uncommitted) also edits QueueList.tsx and
+  its base is behind main: expect it to park at Resume; rebase it then.
+- Inbox: runner/queuefile.py read Waiting items only as "- **"; two numbered ones ("1. **") held 15 files at 01:54.
+  Fixed (45cba12, 81 runner tests pass); the 14 held files are back in inbox/ and apply at the next runner look (after
+  Resume): check queue.log then.
+- Tests job: suite cdc239b (v1.146.4) failed 02:02, 42 FAIL lines (writingstd, health api, pages, layers, …); they
+  become bug items. Not looked at.
+- "/devboard: Unknown command" in the maintainer's session: the board loads in a new session (checked in tmux). Likely
+  that session's folder drifted to pr-watch/bin across a reload (register.tsx registers only in the exact folder).
+  Offered: accept subfolders too (one line). Not answered.
+- bin/tickets/api.py "ticketwork": not a bug, an import alias of work.py.
+
+## Update, 2026-10-10 ~01:40 (same session, before /clear)
+
+- My PRs card redesign in progress: first proposal mockups/mycard-scan; critic's 10 points (in the transcript: per-item
+  owner and clock, one list with comments/checks/conflicts, real titles from pr-review, blue clickables, keep the named
+  parts, phone, opened row keeps thread + status menu, severity word, overlap with queued session items); rival's
+  mockups/mycard-rival (owner groups, one sentence with the name picker and the action, stage strip Review→Fix→Push→
+  Merge, named parts kept, settled fold). The maintainer: the stage strip "doesn't look polished": being redrawn as the
+  accepted My PRs stepper (dots joined edge to edge, names centred under). Not queued yet: needs the maintainer's yes
+  to the merged design (rival + the critic's additions), then a spec (specs/mycard-owners.md) and an L item in parts.
+- Queued since 00:45: one session picker (stuck findings lose theirs), the session's name as its picker, Manual's
+  status "OK · 14 h ago" (hand kept), main's CI as a dot + two notifications (replaces the red line), the Everyone note,
+  move-out waves 2 and 3, tools: fade items past the window/week. The ⌘Click links merged by hand (3fa123a).
+
+## Hand-over, 2026-10-10 ~00:45 (pr-watch session c7cdd110, in Ghostty, before /clear)
+
+Waiting for the maintainer (asked, pictures open):
+- (Answered 2026-10-10: Manual's status becomes "OK · 14 h ago", queued; the per-finding Send to another session
+  goes, queued; the Everyone note, queued.)
+- (Answered 2026-10-10: main's CI as the red line on the Repos list: "yes looks ok".)
+- API-3937 (api #195–#197): its Auto-fix session ended; the cards ask for the next session. Tell the maintainer to
+  pick API-023-api (the live one: pid 48681; the other of that name is a dead IntelliJ tab until 0.31's rule ships
+  in PR Watch). API-023 is API-3937's title number, not an old name (the ticket board names sessions so).
+
+Done this session since 23:30 (all local to the tools repo unless said):
+- Gate wait ends when state/gate.json changes (3945623); the reviewer-stop fix rebased by hand and merged (56a7559);
+  the board's Tools queue reads the live work.md (39ca486); Usage card gap (7c89cb3); runners restarted onto all.
+- Main runner restarted 00:06 with `start 166ccb57` (part 5 shipped first); pr-watch-dev's leftovers on branch
+  stopped/pr-watch-dev-20261010-0006.
+- Tools queue: links on ⌘Click (building), fold any card by its header, Ghostty block bars + week chart
+  (specs/board-ghostty.md), each runner's % of the week.
+- PR Watch queue: Pulse dropped (main CI to the Repos list), move-outs as waves (wave 1 pinned first; wave 2; wave 3
+  pinned after 2; nine single items removed), the Everyone note (yes 2026-10-10), My tickets 1–4 (most shipped).
+- PR Watch bugs: card bottom padding, own commands allowed in started sessions + "waits for your approval",
+  ack on a merged PR refused, a story session's checkout per PR, dead (exiting) sessions dropped + folder on repeats.
+- Ticket board (ticket-board-cc): 0.30.0 fold by heading, 0.31.0 the session rule (agreed: pid runs, start matches,
+  ps state no E and not Z; one per id; folder when names repeat), 0.31.1 "N closed terminals hidden".
+- The gate stays off until the week resets Mon 08:00 (the maintainer: "nothing else we can do").
+
+## Hand-over, 2026-10-09 23:30 (pr-watch session c7cdd110, moving from Terminal.app to Ghostty)
+
+- #194 (API-4424, api) pushed at 13:13 as 8a668da; its merge waits for an approval.
+- Settled and written: DECISIONS "Auto-push needs no dev session" (8f855034, 66525229); ticket-workflow's rule "With a
+  PR's Auto-push on, PR Watch's word to push is the user's yes"; the runner prompt's create-skill / update-skill line
+  (f1edf72, tools).
+- Queued from here today, all applied to WORK.md: ack names the comment (bug), push-is-your-yes, rowhover (B, and
+  one-line rows), flowrow (300 px), writing-std-sources, own-fixer with pr-fix, rulegrid-tip (bug), and My tickets
+  parts 1–4 (spec specs/mytickets.md, picture specs/mytickets-design.png). By 23:30 own-fixer and My tickets part 1
+  shipped; Start on a ticket parts 2–4 (the guard, the claim, Start and Build it) are out in v1.143.0–v1.145.0, part 5
+  (a story's subtasks in order) is next; Plan/Build/Ready and Your instructions after it.
+- My tickets came from a debate (a critic and a rival designer, both forks) after the maintainer's "I'll leave it up
+  to you". The maintainer has the picture, not yet an answer on two picks: the one Jira move (To Do to In Progress
+  when the build starts), and ticket-workflow only as rules or as their own session, never PR Watch's driver.
+- Ghostty 1.3.1 installed (brew cask); the maintainer resumes with `claude --continue` there.
+
+## Hand-over, 2026-10-09 ~14:30 (look session: flow, card, lock comment)
+
+Queued (all with the maintainer's yes):
+- Bugs lane, inbox/bugs/06-mineflow-stepper.item, spec specs/mineflow-stepper.md, picture
+  specs/mineflow-stepper-accepted.png: My PRs' flow as a stepper, switches in one row joined end to end, names only
+  under them ("no need for those hints under the names, make the names hoverable as tooltips"), the "?" words on hover.
+- Queue, inbox/01-mycard-parts.item (M · feature, place 1), spec specs/mycard-parts.md, picture
+  specs/mycard-parts-accepted.png (right column): opened card in named parts (Open, Session, Checks, Merge, Review) in
+  a muted left column, split by space, on its own darker flat surface, a › on every row, the check's name its link.
+  inbox/02-what-it-did.item got one line: its "✓ Reviewed" line sits last in the Review part.
+
+- Queue, inbox/01-lockbody-log.item (M · feature, next after the card build), spec specs/lockbody-log.md, picture
+  specs/lockbody-accepted.png (column I): the review's lock on GitHub shows a mermaid gantt of the steps and each
+  step's log newest first, 8 lines then "N older actions" folded, never "and N more" ("let's try I").
+- The card item started building at 14:24.
+
+Settled since: the lock item's spec and inbox file now say the heading (short title, state in normal text, small
+"Updated …" under it), log "J" (short lines, search cut to its first term with the whole on hover, why as a small
+italic line under), then the time small italic top right above the title and the state line coloured; the maintainer:
+"lgtm" to specs/lockbody-accepted.png.
+- Tried by hand on jobs #92's finished lock (review 48076, body built by scratchpad pr92/build.py from the pass's
+  log; old body saved as pr92/old-48076.md). Seen on GitHub: the mermaid chart grey and unreadable (needs an init
+  line with theme colours, tickInterval 1minute); each log line had a blank line under it (GitHub comments turn every
+  newline into a break: join lines with a newline, not "<br>\n"). Fixed and re-posted; then "bookkeeping notes are redundant":
+  bookkeeping dropped (not listed, not counted), re-posted. All three written into specs/lockbody-log.md and the
+  inbox item; the build script is copied at mockups/lockbody/pr92-build.py.
+Then task lists tried on #92 (scratchpad pr92/new-tasks.md, now on the PR): "don't like it, not neat, not slick, not
+  modern, not harmonious". New table shapes from #92's real data: mockups/lockbody/gen7.py (N1 status table + every
+  action in one table, recommended; N2 heading + table per step; N3 one line of steps + one table; no chart).
+  GitHub docs read (subagent): usable in a review body: alerts (top level only), tables with `---:` right-aligned
+  time, <details open>, math in backtick form $`…`$, full SHA autolinks, <sup>; task lists race the minute edits.
+Then "the table can be gynormous" and "what's up with the links, I don't need em": O1 in mockups/lockbody/gen8.py
+  (steps table; then a fold per step with one row per kind: Read, Searched, Checked with why, Posted; no links,
+  plain names; @ must not mention anyone).
+Then "can we rethink the approach instead of building on a broken concept?" and "I liked the progress bar". The
+  lock item was applied to WORK.md (5ad29507) and its build STARTED 15:25 (it drops the progress bar: now ruled out).
+  "stop it": run-queue.sh stop-all now at 15:28 (waited for a push), inbox/remove-lockbody-log.txt drops the item,
+  a background wait runs run-queue.sh start once pr-watch-stop ends ("let it work on something else for now"). The
+  bug runner's stepper build (started 15:27) restarts from scratch. Item text kept at parked/lockbody-log.item.
+  Three-answer mockup: mockups/lockbody/gen9.py. Then the maintainer: "I want to be able to communicate the AI
+  algorithm and thinking for the author, for transparency" -> agreed concept: the lock shows the review's own
+  questions for the change (from the ticket and the diff), each with ✅/❌/⏳ and a one-line answer, the bar, a fixed
+  "How this review works" fold. Needs the pr-review skill to record its questions and answers (not rebuilt from
+  actions). Mockup from #92's real rounds: mockups/lockbody/gen10.py; posted by hand on #92 (review 48076, body
+  scratchpad pr92/new-qa.md; the questions were written by Claude from the tickets and the rounds' comments, two
+  answers not backed by the review: told the maintainer, restore offered with pr92/old-48076.md). The time: italic,
+  right, NORMAL size ("don't make the time sub, too small").
+  Then "is that an exhaustive list?" -> no: the comment gets three parts: Checked on purpose (questions with source:
+  AC n, ticket, the change, always), Searched broadly (every changed file and line, what it found), Not checked (the
+  review's limits). Mockup mockups/lockbody/gen11.py (questions and limits written by Claude for the mockup).
+  Waiting for the maintainer's word; then a spec (pr-review skill: questions at step 2 from the ticket, more at step 3
+  from the diff, answered at step 4; lock shows them). #92 now carries the three-part version (pr92/new-3parts.md),
+  the maintainer asked for it; two answers checked against 060e7bb's code first (config, poller shape).
+  Then: title, bar under it, the time under that (italic, left, normal size), everything else in one fold "What the
+  review checked · 8 questions, 18 files, its limits" (pr92/new-folded.md, posted). "something like that":
+  QUEUED inbox/02-lockqa.item (L · feature, place 2), spec specs/lockqa.md, accepted specs/lockqa-accepted.png/.md.
+  Waiting for the maintainer: nothing. #92 is merged; its lock keeps the hand-made body. Proposed concept: the lock answers three things only: can I merge
+  (headline + the emoji progress bar), what it covered (files read of changed, criteria checked, CI, earlier threads),
+  what it found (comments posted); the per-action trace leaves GitHub (dashboard's What it did panel keeps it).
+Superseded: yes to O1; then rewrite specs/lockbody-log.md and the inbox item (chart likely out),
+  post it on #92 for a look (old bodies: pr92/old-48076.md, new-48076-v3.md).
+
+## Hand-over, 2026-10-09 13:55 (pr-watch-dev session, cleared after this)
+
+Waiting for the maintainer: nothing. Queued at 14:00 (build queue, first after Merged today):
+- "What the review did" (option A of mockups/reviewdid/): a finished review's card shows one line, "✓ Reviewed in
+  6 min · 6 steps · 61 actions" with "What it did" at the right; it opens a panel over the page as Logs does
+  (picked D in mockups/whatitdid3/whatitdid3.png: the steps on the left, never scrolling away; the picked step's
+  every row on the right, its own scroll; nothing cut, no "N more", bookkeeping rows faint, each row with its why and
+  ×N; ↑ ↓ pick; opens on the first step with rows). Replaces the card's
+  six step lines and the 4-column table ("I still hate this"). Live view while a review runs stays. The panel grows to
+  the window's height. The item is inbox/01-what-it-did.item until the runner's next apply.
+
+Settled today (queued or done):
+- Gate: switched off at 11:10 (not by Claude); the maintainer keeps it off: "it's friday, let's ship as much as
+  possible today". Warn before the weekend if the week runs low (63 % at 13:00, reset Mon 08:00).
+- PR Watch build queue: "A PR row shows no steps; its review's result joins the review line" (built 12:29–13:09);
+  "Merged today is the last part of My PRs' band" (building 13:09); "One dropdown of our own replaces every native
+  select and type-ahead list" (L · feature, next; the word picker bug fix shipped as a stopgap, v1.132.5). Move-outs
+  stay after it ("it's invisible").
+- Bugs: Pulse "‹ Dashboard" + ⌘1; the header stays one row while a check runs. Test-failure bugs sort last (groom.py
+  rank, tools 11cd7c7; DECISIONS 91817a9f).
+- On main, ships with the next release: the conflict comment's "_pr-watch, for head … on main …_" footer removed
+  (78c2d319; DECISIONS: nothing posted on GitHub names the app).
+- DECISIONS: no PR row draws the stage line since look A (327a22c3).
+- Tools: restart fix shipped (47b28cf: a stopped runner stays stopped); "Each queue sits under its own In flight" in
+  its check at 13:28; queued: hit-layer bug for scrolled panes (a6ac6ff), then "One In flight view and one queue view
+  for build, bugs and tools" with lanes as definition objects (9f924f7, bc8791e). Usage card spacing done by hand
+  (efde5e7, live).
+- Ticket board session (ticket-board-cc): told it the devboard hit-layer fix is queued and create-mod has the lesson;
+  promised to tell it if devboard's fix ends up different from theirs (ticketboard 0.28.4).
+
+## Hand-over, 2026-10-09 00:05 (pr-watch-dev session)
+
+In flight:
+- "One look across the app": part 2 shipped v1.122.13 (23:56, 20.7 M units vs a usual 14.3). Then the queue runner
+  stopped: "no progress on <item> twice" (an item built in parts keeps its title, so the check sees no progress).
+  The watchdog's doctor session is on it (00:00: queuing a tools item for that). Check: tmux ls (pr-watch-queue
+  back?), state/queue.log. Next: part 3, My PRs with its opened row.
+- Tools runner: its merge waited from 22:18 on my uncommitted pictures/mock.py; committed b0dc3ea at 00:00, so the
+  next try merges. Tools queue: 1 mock.py links, 2 ship.py picture refusal, 3 limit wait until reset, 4 shoot.py
+  color-mix, 5 parts on the Queue card and In flight, 6 ship.py mode, 7 hand cursor (bug runner's, uncommitted in
+  work.md).
+- Pictures: old look in shots/before-flat/ (43, from v1.122.3); the final look of the same page in
+  mockups/final-look/final-look.png (made with mock.py; mockups/ is git-ignored).
+
+Settled: Next (one PR at a time) stays as is, see how it performs. Waiting for the maintainer: nothing.
+
+## Hand-over, 2026-10-08 15:45 (pr-watch-dev session, live-use day on jobs #89/#90)
+
+In flight:
+- Main runner builds "Review and dev sessions follow one protocol" (L; mockups/session-protocol). Next: "One look
+  across the app" (re-added with the opened My PRs row: mockups/card-structure, look A; inbox 01-applook2 +
+  remove-applook.txt, pending apply).
+- Bug runner restarted 15:30 (stuck since 2026-10-07 22:23 at its first item's check; STOP-bugs from the 05:55 tools
+  restart never reached it). Six items pinned first (inbox/bugs 01-06 pin-*, with removals of the three re-added):
+  Tell another session always shows (all sessions) · the review's answer goes to the replying session · a review
+  window never closes owing an answer · telling reaches a renamed session · newest process's name · Stop telling holds.
+  Watch that the bug runner moves past its rebuild and takes the pins.
+- Also queued today (bugs, end): theme menu/Mode to accepted look; stage ring + dot one SVG; failing-check pass says
+  "slower since <commit>" (timing drift) and shows every attempt.
+- DECISIONS pushed: workers question shows memory only (8567b710).
+
+- Queued later (feature queue, place 1 when written): "Each rule answers one question ... switches the lowest rule of
+  their kind" (M; mockups/rules-defaults A). Memory rules-model-settled updated.
+
+- ticket-workflow §10 now says: a red required check is ours to fix, even when another PR broke it (installed
+  skill, edited 2026-10-08). PR Watch's side queued and pinned after "Stop telling holds": the failing-check pass
+  on your PRs names the fix, never "not this PR, re-run", and looks again at each new failure. #89: run 405680
+  red on attempts 1-3 (attempt 3: AccountClosureConsumerIntegrationTest, 4 setup errors).
+
+Waiting for the maintainer: nothing. The maintainer waits for the unblocking fixes to ship before touching #89/#90
+("how about I wait until you ship the necessary fixes"). Do not act on #90/#89 meanwhile.
+
+State of #90 (API-3855) for when fixes land: f1 fix agreed by the review, parked in a git stash in the shared jobs
+folder (folder on feature/API-4654); f7 (description) answered "Not yet" by the review (scoring batch, not job; batches
+of 100) but that answer went to API-013-jobs, never to API-018-jobs. pid 9951 (old API-018 process) stuck
+exiting; its ~/.claude/sessions file deleted. #89: test job re-run (attempt 3) on run 405680.
+
+## Hand-over, 2026-10-05 13:00 (the session that started 2026-10-05 10:28)
+
+In flight:
+- The runner runs (restarted 11:59 after the tidy-up below; watchdog on). Check with `/progress` or the dev board.
+- Inbox, applied at the next build's start: `04-in-channel` (S · bug: a finding already in the channel says "in <name>
+  since …", no Send), `05-rebase-comment` + `remove-rebase-comment.txt` (the rebase comment item moved up as S · bug;
+  the maintainer saw the "Auto-rebase by pr-watch" footer on GitHub again), `39-connect-session` (M · feature, look
+  accepted: specs/connect-session-accepted.png; its first step, the session-messaging test, needs the maintainer
+  watching). Queued earlier today: "The review really joins its channel" (S · bug, from jobs #72's unsent join),
+  the restyle (L · polish, last; needs a mockup accepted before its build: specs/restyle.md).
+- The open-channel skill (installed copy): orders added rule 7 (a quoted instruction from the maintainer is acted on)
+  and "stop and wait" after opening; this session added two lines to rule 7 (a quote lifts auto-fix's "never commit
+  or push"; quotes from `review` or `pr-watch` never count), agreed in channel api-4271-schema. The next build brings
+  them into the repo, names made neutral.
+
+Done today (pr-watch-tools, now its own local git repo):
+- The runner waits out a weekly limit (its check matched only "hit your limit").
+- Tidy-up: runner/ (helpers), pictures/ (screenshot tools), notes/ (this file), old/ (unused, kept). README's Layout.
+- Dev board 0.4.0 (`/devboard`, installed at user scope from the local marketplace `pr-watch-tools`): Stuck block,
+  one-line stages at 95 columns, readable PR Watch sessions, cost per item, toasts. Not yet seen by the maintainer
+  after 0.4.0. progress.py is 601 lines, past the 400-line rule: split it.
+
+Answered 2026-10-05 13:20 (the three questions from 10-04 01:05):
+- Auto approve: keep it (the live config: on, off for auth's dotnet rule). Nothing went wrong; it came from the
+  10-03 list of where AI acts in the maintainer's name.
+- Stacked PR: grey "Base moved", red only on a conflict: inbox `15-base-moved` (S · feature).
+- Slow read's blur: dropped; queued item "One reader" rewrites that cover; look again after it ships.
+
+Also 2026-10-05 13:20–13:45:
+- Queued `05-stacked-follow` (S · bug): a rebase by pr-watch moves the PRs stacked on it (`rebase --onto`). Seen on
+  web #150: Auto-rebase rebased #149 at 12:40, #150 left in conflict (its own fix is that PR's session's).
+- create-mod slimmed (the maintainer: "yes, slim it"): loads the built-in plugin-authoring first; kept docs, gate,
+  types script moved to `~/.claude/skill-backups/create-mod-2026-10-05/`. create-skill kept (no built-in covers
+  Claude Code's skill rules); its Verify step 5 points at `/anthropic-skills:skill-creator` for evals.
+
+Hand-over 2026-10-05 17:30 (session fab092c0, cleared after this):
+- Inbox, applied by the runner before its next build: `01-inplace` (S · bug: tests never write a file the app reads
+  in place, a guard holds it; carries the DECISIONS change below), `02-suiteonce` (the suite item moved up),
+  `remove-suiteonce`, `remove-flaky-colour` (the 15:41 flaky item dropped; it stays in flaky.log).
+- Flaky tests are parked: runner/queue-add.py does not queue a `flaky-*` item while `01-inplace` or the suite item is
+  not on main (commit 562f540). DECISIONS "A flaky test is a bug" gets that in `01-inplace`'s commit.
+- Usage gate 15 % ahead (gate.json); every usage number says % (usage.py, progress.py, the board).
+- Dev board 0.4.4 (7a79789): Sessions only pr-watch folders + a count; Stuck only for waits on `review` or
+  `pr-watch`; padding; Next up scrolls the whole queue (wheel over the card, ▲ ▼).
+- Queued today besides: approval-not-news, a description finding never holds the approval, a queued review starts
+  at once with a free worker (Go first only when all busy); "One reader of GitHub" moved to first after the bugs.
+- Offered, no answer yet: the board shows a session stuck exiting or with no process as "gone".
+- The maintainer's, not ours: jobs #56 (dev's settled records before the deploy; ticket WORK.md todo), the
+  API-4158 background job to dismiss in `claude agents`, ABC-20 and pr-watch-8f processes stuck exiting until
+  IntelliJ restarts (their records moved to ~/.claude/backups/stale-sessions-2026-10-05/).
+- The orders session checks main for 931d9f2 and the 15:40 simple-message edits itself after the release (channel
+  skill-upstream closed).
+
+Not here any more: the ticket board (the ticket-workflow skill as a mod) lives in `plugins/ticketboard/`
+(SPEC.md), built from a session opened there; this session is for PR Watch only.
+
+## Hand-over, 2026-10-04 01:05 (the session that started 2026-10-03 06:00)
+
+In flight:
+- Runner restarted by hand at 01:03 (`scratchpad/resume2.sh` in tmux `pr-watch-resume`): pushed the channel fix
+  52ea68b as 497a5c8 (its only failure was the flaky `test_pages.Pages.test_the_reviewing_card_follows_the_pass_live`,
+  3/3 green alone; the queued "tests that failed more than once" item fixes it), then moves the built Send to channel
+  (bbe0656) onto it and starts the runner with it first. Check `/progress` (this repo's skill) or queue.log.
+- The bridge `findings-to-channel.py` (stopgap until Send to channel ships) stops by itself about 01:05.
+- Build sessions run at `--effort xhigh` from the next runner start (the maintainer: "xhigh effort is usually enough").
+
+Waiting for the maintainer (asked, no answer yet):
+- Approvals: `auto_approve: true` approves teammates' PRs in their name; keep, or back to manual approve?
+- A PR stacked on another open PR: red "needs you" when its base PR moves, or quiet grey "base moved"?
+- The grey cover while a read is merely slow: blur after 2 min (today), or a thin line until 10 min? (The queued
+  "one reader" item changes the words to "Checking…"; the threshold question stands.)
+
+Queue changes this session (all through the inbox; see WORK.md's queue): channel fixes, Send to channel (first by the
+maintainer's word), findings reach the IntelliJ session with Auto-fix (stage only, never commit or push) and the
+debate rule, review before the push, ticket-first first review, private rechecks, Review now on every card, review
+steps on the card, newest-first cards, sessions and channels sheet with rogue End it, model per review kind (Sonnet
+trial for private rechecks only), pause a running review and the busy dialog (look: specs/workers8-accepted.png), up
+to 8 workers, failing-test investigation into the triage note (example: specs/pr159-test-investigation.md), themes by
+family with GitHub (last, low priority), no-ticket status, "default (on)" wording, rebase comment wording, coffee
+button, update-wait live list, one Auto-rebase switch.
+Outside the repo this session: pr-review skill gained "What to raise: logic and flow, not small stuff"; ticket-workflow
+says push comments open with "Fix:"/"Fixes:"/"Rebased onto …" in the author's voice; get-usage skill (all sessions);
+this repo's /progress skill; the session-size reminder hook (`session-size-reminder.py`, 15 MB then every 5 MB);
+runner: nice + utility QoS, a failed build pushes its queue changes (save_queue); usage.py pace line and no-window fix.
+- 01:12: the restart runs in tmux `pr-watch-resume` (release v1.69.0, then Send to channel moved onto it, then
+  `run-queue.sh start`); progress.py now counts a hand push/ship/fix as running.
+
+## Hand-over, 2026-10-04 01:35 (the session after /clear at 01:05)
+
+- Send to channel (bbe0656) rebased by hand onto v1.69.0 as 7a97c45 (one tour line clashed: both kept); the runner
+  restarted at 01:15 with it first; it builds "Findings reach your Claude session" meanwhile (old runner code in
+  memory: the new rules below act from its next start).
+- Runner, new (README "Settles by itself"): flaky rule (3 of 3 alone ships, flaky.log), park (park.py, Waiting for
+  the maintainer, refs/parked/<slug>), usage-limit wait, and the watchdog (tmux pr-watch-watchdog, started 01:29,
+  `run-queue.sh unwatch` before working by hand). The watchdog's doctor sessions needed a permission rule: the
+  maintainer added `Edit(dev/**)` and `Bash(.../run-queue.sh:*)` to this repo's
+  .claude/settings.local.json.
+- Gate: gate.json, 5 points ahead, none from 95 % of the week (the maintainer, 01:20). Builds pause after the running
+  one until about Sun 13:31; from Sun 23:36 no pause until the reset Mon 08:00. Still to do in the repo (not while a
+  build runs; it would force a rebase): WORK.md's Resume here 6 and DECISIONS' runner line say 15 points: make them
+  5 and the 95 % rule.
+- Queued (inbox 41): merged PRs in Quiet and My PRs for merged_keep (1 d), violet, × removes the card, a separate
+  Delete remote branch (asks first). Offered a mockup of the violet look before its build: not answered.
+- Tools queue (built by a session here, not the runner): 1. the dev board, `specs/devboard.md` (the maintainer: "I
+  want to see all the watchers, agents, everything running"), as a Claude Code mod, not a separate app (the
+  maintainer, 2026-10-04 18:40: "yes on devboard mod"). Build after the weekly reset (Mon 08:00) with `/create-mod`
+  (`~/.claude/skills/create-mod/`: the official mods docs, a freshness gate, a tested template): step 1 `/progress`
+  as a mod command (no Claude reply), step 2 the `/devboard` pane and a status line under the prompt.
+
+## Hand-over, 2026-10-04 17:20 (the session after /clear at about 13:45)
+
+- Shipped v1.70.0 (16:36): Send to channel, Findings reach your session (Auto-fix), Review before the push. How: the
+  runner parked Findings at 15:27 on the flaky `test_the_reviewing_card_follows_the_pass_live` (failed alone 1 of 3),
+  and the park dropped 27d1aea (the 01:15 queue change: 11 items) from main. Stopped the runner by hand, rebased the
+  original chain (2156a1b, 27d1aea, f0705a4, 8df132c moved onto f0705a4) onto main: only WORK.md clashed, the chain's
+  copy kept; started the runner with it first (e88459e): the full suite passed at once (1048 tests, 35 min, 4 jobs).
+  The rebase session's 70a5c86 (Review before the push without the two under it) was dropped; it is in ../pr-watch-work/fix.
+- Runner (live since its 15:57 start; README "Flaky tests"): full suite and quick checks at TEST_JOBS=4 (the
+  maintainer: "yes"; at 6 the load reached 70 and Chrome timed out); the rerun takes only the failed tests by name
+  (their class when a setUpClass broke); queue_flakes: a test that fails in the full run and passes alone becomes an
+  S · bug item through queue-add.py ("rewrite it or delete it" the second time); each full run's minutes go into
+  queue.log. progress.py: counts only test runs in ../pr-watch-work/test; shows the week only.
+- Repo: DECISIONS afcf186: words and logic tested as plain functions, the suite's budget held by counts (installs,
+  servers, Chrome starts), a flaky test is a bug queued the same day; the runner at 4 jobs.
+- Queue: "The test suite sets up once per class" (M polish) landed at 19, one place after the first move-out (meant
+  just before it). Item 1 (flaky tests) names the reviewing-card and panel tests (e88459e); it was built at 17:01
+  (611d33a) and is in its test run.
+- Runner weakness, not fixed: a park drops a WORK.md-only inbox commit that sits under the parked item (lost 11 items
+  at 15:27). Worth a tools fix: replay such commits onto main before parking, or push them first.
+- The auto-mode classifier refused (15:56) moving inbox files and looking for leftover test processes after the
+  runner was killed: test Chrome or sandbox servers from that killed run may still be around.
+- Still to do in the repo, not while a build runs (from 01:35): WORK.md Resume here 6 and DECISIONS' runner line say
+  15 points; make them 5 and the 95 % rule.
+- Usage: the maintainer is on Max 20x (upgraded from 5x): the week binds, the 5-hour window never runs out; report
+  the week only. The free "Full reset" card (expires Oct 22) does not move the weekly reset: keep it for a week that
+  runs out with days left.
+
+## Hand-over, 2026-10-06 03:00 (end of the long 2026-10-05/06 session)
+
+- **Runner now (run-queue.sh, README):** shipping never waits for tests: an item ships after a parse check
+  (syntax_check) and is released at once; a tests job (tmux pr-watch-tests) runs the full suite on each new release
+  tag and queues real failures as S · bug items; a bug runner (tmux pr-watch-bugs, LANE=bugs) works WORK.md's
+  "## Bugs (in order)" beside the feature runner; pushes and releases take turns (.ship.lock); WORK.md and
+  tests/architecture.json merge by themselves (runner/workmd-merge.py, ratchet-merge.py, also in pr-watch's git
+  config); .test-later: builders write tests and run none; no utility QoS clamp. Usage gate: gate.json (points, on),
+  off from 100 − points; set from the devboard's Gate row.
+- **Devboard 0.6.10** (dev/devboard, committed): bug lane, tests job card, click-to-scroll lists with a blue
+  edge, gate switch and box, thin ━ bars, Next up/Bugs read each runner's own list (progress.py lane_list).
+- **Queue (top):** Auto-fix per PR (one-press Fix, building), then "Auto-fix on each My PRs card is a toggle", "Beta
+  updates" (spec beta-updates.md; after it ships: the runner publishes pre-releases and the tests job promotes them,
+  then the maintainer turns Beta on), "The full suite runs in under 15 min". Move-outs are last.
+- **Channels:** Connect (v1.77.0) tells the branch's session each new finding; channels retire later
+  (specs/channels-leave.md, not queued until the maintainer says Connect works); then tell the ticket-board session
+  (memory channels-retire-signal).
+- **Not yet done:** DECISIONS needs the "move-outs last" rule and "two runners" lines (pending: commit when no WORK.md
+  push races); grooming proposals waiting for the maintainer's yes (see the session's last message): rewrite #13
+  "Sessions and channels" without its Channels tab, park the 26 move-outs until builders run tests again.
+- CLAUDE.md no longer @includes WORK.md and DECISIONS.md (165 KB): read their parts on demand.
+
+## Hand-over update, 2026-10-06 03:30 (before /clear)
+
+- **Runners:** feature (pr-watch-queue) is building "Auto-fix per PR: a Fix button" since 02:10 (long: check it
+  first); bug runner (pr-watch-bugs) works the tests job's bug items (v1.77.1/.2 failures); tests job and watchdog up.
+  Releases so far tonight up to v1.77.5. A WORK.md clash session cost 20.4 M before the merge drivers existed.
+- **Inbox, applied at the feature runner's next look:** 01 Auto-fix toggle per PR (finishes the one being built), 02
+  Beta updates (then: runner publishes pre-releases, the tests job promotes them, the maintainer turns Beta on), 11
+  "Sessions" (the old #13 without its Channels tab), 29 "Rules in four groups…" (L feature, replaces "rules as
+  sentences"; spec specs/rules-model.md, looks specs/rules-groups-accepted.png (flipped: most specific on top, higher
+  wins) and specs/rules-grid-accepted.png), and 26 removals parking every move-out (texts in parked/move-outs/; WORK.md
+  Later and DECISIONS say so, pushed 4253933).
+- **Rules model, settled with the maintainer:** the most specific rule wins (Everyone < a repo < a group < a login <
+  repo + group < repo + login); every switch is a rule (repo Auto review and the global Automatic review too, no hard
+  stop: "I don't want to worry about global rules when I set a specific rule"; stop all = Shut down or Manual); higher
+  wins in the list; no drag between groups at all (a rule's words decide its group); Save checks: never applies,
+  disagrees with, changes nothing; an effective settings grid with the deciding rule on hover.
+- **Process, settled:** show a mockup or three lines and queue only after a yes (memory settle-before-queue);
+  queue-add refuses a visible item without a Confirmed: line; CLAUDE.md no longer @includes WORK.md/DECISIONS.md
+  (pushed c3e51d5); builders read only the decisions their item touches; move-outs parked until builders run tests.
+- **Devboard 0.7.0:** notifications card (folded, newest first, coloured, × and Mark all as seen), cost toast at 2× a
+  usual build, thin ━ bars, Gate row "Gate [on] 22 % ▲▼ ahead · off from 78 %", lists from each runner's own queue.
+- **Pending for later:** channels retire after the maintainer uses Connect (specs/channels-leave.md, then tell the
+  ticket-board session: memory channels-retire-signal); the runner side of Beta updates after that item ships.
+
+## State at 2026-10-07 01:15 (session pr-watch-dev, cleared after this)
+
+Done tonight (tools): offline pause and Pause/Resume; the board as TypeScript components (1.x); the new layout
+(runner/ board/ usage/ hooks/ state/, switched 00:20); the runner handles PR Watch's error records (tmux
+pr-watch-errors, the board's Errors card; pr-watch-ctl.sh errors --json / errors-ack); the tools' own queue work.md
+with its Tools card; items 1-7 of work.md merged into main (c3c83cb): Tools card, type check, Queue rename, green
+pulse, groom.py, suite log pane, session settings.
+
+In flight:
+- tools-batch1 is merged (6e5c31d, then 37e17e2): work.md items 1-8 and the follow-ups (bug routing, pins, "default
+  (Opus 5.5)", the DEV TOOLS fold at the bottom); devboard 1.4.3; all board checks pass (devboard/check.sh). The
+  worktrees and branches relayout, errors-triage and tools-batch1 are removed.
+- tmux pr-watch-restart (scratchpad restart-all.sh): restarts every runner loop between items so groom.py and the
+  session settings go live; wait for "restart: done" in state/queue.log.
+- Session settings: workflows on for the runner (the parallel-review trial: compare its builds' minutes and units
+  with today's: Channels retire 80 min / 38 M, foundation 46 min / 18 M, M items ~30-45 min / ~8 M), off for bugs.
+
+Queued in PR Watch tonight (top of the queue, in order): settle each finding together (building) · Auto-fix pushes
+once settled + "needs your call" shown plainly · pr-watch-ctl.sh report · plugin words · small polish · one dev
+session per ticket (ticket = story via tickets folder / jira-root.sh, no tokens) · Auto-fix starts the ticket's
+session itself · ... · the 10 plugin move-outs last. Bugs: update race (watcher), dashboard server after update,
+review asks instead of acting, replies render as written, carry-over of locally read work, Stale main link, the
+test runner's name crash fixed earlier.
+
+Waiting for the maintainer: the CLAUDE.md exception for PR Watch reports (superseded by the report command: ask if
+still wanted); "one Claude session per PR for the review side" (not answered); moving the plugin move-outs up (asked,
+not answered); the Haiku trial for triage and file finding (asked, not answered).
+
+Next for the tools queue (add to work.md when batch1 lands): the board names its session pr-watch-dev on start
+($.command.run rename; a second one pr-watch-dev-2); the runner names its sessions ("runner build: <item>", "bug
+runner: <item>", "errors triage", "doctor"); later the board's readers into TypeScript and /progress a board
+command; the runner in TypeScript last.
+
+## Update at 2026-10-07 02:10 (same session)
+
+- Restart done 01:46: every runner loop runs the merged tools (groom, session settings, dropdowns code).
+- Board 1.5.0: model and effort dropdowns in the runner lines; effort "default" (no --effort), named from the
+  session's init event (<answer>.effort) or Claude Code's settings. Both lanes set to default effort (xhigh for Opus
+  5.5). settings.py says "default" only with --says-default (old loops got xhigh).
+- Workflows trial: watched by a background wait in this session; the numbers and how to measure them in memory
+  workflows-trial.md (own cost per session, never queue.log's "since"). First trial build "Auto-fix pushes once
+  everything is settled" started 01:48.
+- Fixed 12c8ffa: a wrapped bold title killed queue-insert.py at the restart; the carry-over bug item
+  (02-carry-local.item) was never queued; it is back in inbox/bugs.
+
+- create-mod skill updated 2026-10-07: TypeScript template, "The shape", "Upgrading an older mod", new gotchas, the local-marketplace rule (tested: runs from its folder). Old version in ~/.claude/skill-backups/create-mod-2026-10-07/. ticketboard upgrade request sent to session ticket-board-5a (the maintainer's yes); waiting for its reply.
+- 2026-10-07: devboard and ticketboard linked into ~/.claude/skills (<name>@skills-dir, reload by themselves on change); their marketplace installs uninstalled (claude plugin install brings them back). ticket-board-5a told.
+- ticketboard upgraded by ticket-board-5a (0.16.0, now 0.17.0): TypeScript/TSX, components, pure rows/, features in their own files, files ≤300 lines, check.sh all green, no look change (ui.drawn() diffed). It added 6 fixes to create-mod (matchers, RegExp, $ via closures, types for a cached JS mod, @ts-nocheck steps, look-diff proof). Open on its side: the subtasks card needs ~76 columns, overflows at the 60-column floor (old bug).
+- 2026-10-07 ~03:10: the tools runner merged (0b969bd, a3c8849, Done 3c2b57e). run-queue.sh restart pending (runners stop after their items, restart_wait restarts them and the watchdog); a background wait in this session runs run-queue.sh start-tools once the restart ends (the old watchdog misreads [tools] lines). Not tried for real yet: a claude -p session in ../pr-watch-work/tools (trust, permissions); watch its first item (the session rename).
+
+## Resume here: 2026-10-07 03:20 (pr-watch-dev, before /clear)
+
+Running by itself:
+- Runners restarting onto the tools-runner code (they stop after their items; restart_wait starts them and the
+  watchdog). tmux pr-watch-tools-start then runs `run-queue.sh start-tools` (waits for pr-watch-restart to end).
+- Tools queue (work.md), now built by the tools runner: 1 the board names its session pr-watch-dev, 2 no Close
+  button, 3 Stop and Start, 4 board readers in TypeScript, 5 runner in TypeScript.
+
+Watch next:
+- The tools runner's first item: does a claude -p build session work in ../pr-watch-work/tools (trust,
+  permissions)? `grep "\[tools\]" state/queue.log`. A park lands under work.md "Waiting for the maintainer".
+- Workflows trial (memory workflows-trial.md, usage/buildcost.py): first build 67 min / 11.2 M vs 27-45 min / 4-6 M
+  off. Report each trial build; after 3-4, advise keep or drop.
+- The re-queued bug item inbox/bugs/02-carry-local.item: check it reached WORK.md's Bugs.
+
+Done this session (2026-10-07 01:15-03:20): DEV TOOLS fold in a card; model/effort dropdowns with "default (…)";
+effort default (no --effort); wrapped-title queue crash fixed; create-mod skill generalised (TypeScript template,
+the shape, upgrading, auto-update by linking into ~/.claude/skills, gotchas); devboard and ticketboard linked
+(<name>@skills-dir, reload by themselves; marketplace installs uninstalled); ticketboard upgraded by ticket-board-5a
+(0.17.0; its subtasks card overflows at 60 columns, its own fix; it asked the maintainer "Build it?").
+
+Open questions for the maintainer (unchanged): CLAUDE.md exception for reports (likely moot: the report command);
+one Claude session per PR on the review side; moving the plugin move-outs up; the Haiku trial.
+
+## 2026-10-07 03:30 (pr-watch-dev, the maintainer asleep, "leaving you to work")
+
+- Queued (inbox): `01-auto-push` (S · feature: Push by itself renamed Auto-push, Enable Auto-push next to Enable
+  Auto-fix; "yes queue it"); `18-card-top` + `remove-card-foot` (item 18's bar moves from the card's foot to its top:
+  "I'd like to see controls on top of the card").
+- Look ("everything is too gray, not modern enough, spoilers are bland", "be a UX/UI maestro with a dash of modern
+  pazaz"): proposal `specs/cardtop-proposal.png` (Spring Night, one My PRs card), notes in specs/restyle.md
+  "2026-10-07". Not accepted: show it in the morning; after a yes, the same in Light and the other pages, then the
+  restyle item (22) can build.
+- Watching: the tools runner's first item (a background wait in this session); workflows trial build 2 is
+  "pr-watch-ctl.sh report" (started 02:56): measure with usage/buildcost.py when it ships.
+- 03:51: the tools runner works end to end: item 1 (board names its session) built in 24 min, board checks passed,
+  merged 3e15468, work.md done a8dddb5; item 2 (no Close button) started. Workflows trial so far: report 20 min 3.7 M,
+  plugin docs 10 min 1.2 M (memory workflows-trial.md): agents about double each build, not faster.
+- 03:53 workflows trial verdict (4 builds, memory workflows-trial.md): 19 M in all, 44 % in the review agents, about
+  twice the cost, no faster, no sign of better reviews. Advice to the maintainer: off for the runner. Left on until
+  they say.
+- 04:00: both inbox items had failed at 03:26 (first line "1. **": queue-insert cannot read it); the removal went
+  through, so item 18 was out of the queue. Fixed: re-queued as inbox/01-auto-push.item and 15-card-top.item (a
+  dry-run insert reads both). Tools queue item 2 (1a00b76): queue-add refuses such a file; a failed insert is loud.
+  Check both titles reach WORK.md: "Push by itself is Auto-push…", "A PR card's controls in one bar on top…".
+
+## Morning 2026-10-07 07:35 (pr-watch-dev)
+
+- Shipped overnight (v1.95-v1.100): Auto-push (04:33), report command, plugin docs, waits-for-a-session note, server
+  after update, Health check-again, coffee words, one dev session per ticket, Auto-fix starts the ticket's session,
+  checks-fail line. Item "controls on top" is queue place 10.
+- Tools runner: 7 items merged (board name, no Close, queue-add guard, Stop/Start, board reads in TS, runner in TS
+  steps 1-2); building step 3 (the tests job).
+- 10 "fails on v1.x" bug items wait in Bugs; v1.100.0 fails 8 tests, all queued, none fixed yet.
+- For the maintainer: the card-top look (specs/cardtop-proposal.png), workflows advice (off), the failing tests.
+
+## Resume here: 2026-10-07 17:05 (pr-watch-dev, before /clear)
+
+Running by itself:
+- Feature runner: building "A teammate's comment goes through the same flow as a finding" (16:28); next in the
+  inbox/queue: the flow with Merge (02-mine-flow-merge, replaces the old flow item via remove-mine-flow.txt),
+  writing-std (02-writing-std, replaces writing-standard via remove-writing-standard.txt).
+- Bug runner: back since 16:13, working the failing-test bugs (the rebase fix merged). Ring-dot bug pinned first.
+- Tools runner queue (work.md): no windows on the screen (+ guard), /progress in named sections, dev board words
+  (writing-std). Shipped today in tools: pacing gate (4fa9e78), daily groom, rebase never stops a runner.
+- Workflows off for the runner since 12:05 (trial ended; memory workflows-trial.md).
+
+Waiting for the maintainer:
+- Press Full reset (week at ~96 %), then turn the gate on in the board's Gate row with points 0 (now 22, off).
+- Answered comments look: mockups/answered/answered.png (fold to one line, tick, outcome words, links): queue?
+- Merged PRs on All: a design overhaul with Clear all, mockup asked 17:05 (mockups/merged-all/).
+- Merge method: squash by default with a setting (assumed after "lgtm"; say if merge commits are wanted).
+- ticket-board-ee: applied writing-std to the ticket board's words, v0.25.0 on main (2026-10-07, the maintainer saw
+  every line). Kept: check.sh's "ALL CHECKS PASSED" (change create-mod and devboard first, then tell it), " · " row
+  separator, no backticks in the pane. Memory create-mod-check-line.
+- #358 idea (a folded card says "1 answered, waits for <login>"): superseded by the answered-comments look.
+
+Settled today (in the queue or shipped): Auto-push + Enable Auto-push (v1.97.0); controls on top of the card
+(queue); stage steps ring (v1.106.2); logs newest on top; card-top look proposal (specs/cardtop-proposal.png, not
+accepted, feeds the restyle); the flow header B + Merge (main only, PR Watch merges, off by default); writing-std
+skill (absorbs simple-message; memory writing-std-on-ship); comments flow (fixed / your call / Post reply);
+a ticket's session never one named for another story (bug).
+- 17:15 queued: merged PRs on All as one list with Clear all (inbox merged-all, specs/merged-all-accepted.png).
+- 17:21 tmux pr-watch-limit-alert (usage/limit-alert.py): one macOS notification when the week is locked or a runner hits the limit; the week showed 100 % but was not locked yet (extra usage off, $0).
+- 17:35 Full reset pressed by the maintainer (one time only); the limit watcher stopped (usage/limit-alert.py kept, unused).
+- 17:40 gate on, 0 points (the maintainer's yes).
+- 17:50 a GoogleUpdater 'Not Opened' popup: Chrome's updater in ~/Library re-copied itself at 17:42 with a quarantine mark; likely our many headless Chrome starts (tests, mock.py, shoot.py, bug runner probes) poke the real updater. Offered: an S bug (headless Chrome with updater-off flags and a throwaway HOME); waiting for the maintainer's yes.
+- 18:00 queued: answered reviewer comments fold to one line (inbox answered, specs/answered-accepted.png).
+- 18:05 Chrome for Testing headless shell installed (~/.cache/chrome-headless-shell/current, a wrapper); run-queue.sh exports CHROME to it, mock.py uses it; loops and tests job restarted onto it. The 17:21 inbox commit was lost (limit cut the build); the old writing-standard build stopped, inbox files put back, flow with Merge building. Tools bug queued: inbox changes reach main at once. The maintainer should open Chrome → About once to repair its updater.
+- 18:06 GoogleUpdater repaired: broken copy moved to ~/.claude/backups/, bundled --install run, Current -> 156, the wake job exits 0 (memory headless-chrome).
+
+## Resume here: 2026-10-08 03:40 (pr-watch-dev, before /clear)
+
+Rule of the night: runner/charter.md ("Who does what"): the maintainer steers (queue, looks, pause, model, effort);
+fixing is the orchestrator's; never hand them a command; report "found, fixed" / "found, queued"; texts follow
+writing-std. Memory maintainer-out-of-loop points at it.
+
+Waiting for the maintainer:
+- **Font for "One look across the app"** (mockup A, queued L · polish, spec specs/applook-rows.md, flat, every theme:
+  mockups/applook-themes/sheet). Font sheets: mockups/fontpairs/sheet (1 SF Pro, 2 Geist, 3 Plex, 4 Space Grotesk /
+  Inter, 5 Instrument, 6 Bricolage / Figtree) and sheet2 (4, 7 Onest, 8 Poppins, 9 Poppins / Onest). He asked "try
+  onest or poppins". Onest's "1" is wide ("1 2 files"). Once he picks: add the font to the spec (bundled woff2, OFL;
+  files in mockups/fontpairs/fonts), commit, and tell the inbox item applook-rows (if not applied yet) or queue a
+  one-line follow-up.
+- Two parked runner questions (progress.py "Needs your answer").
+
+In flight (built by the runners):
+- PR Watch: Auto-push (session pushes its own way, replies after the push) building; queued behind it: merge-heads-up,
+  comments-your-rules (one commit per PR, reply/resolve by your rules, card follows GitHub), writing-std rules only,
+  applook-rows; bugs lane: session-renamed (renamed session id), stack-retarget. Bug lane was stuck since 22:08 (parse
+  check hung); the watchdog item fixes it.
+- Tools: "The watchdog fixes whatever goes wrong in any lane" building since 02:17 (Pinned first), then the parse-check
+  item, the mockup-compare item, notes-only-no-recheck.
+
+Done tonight: v1.108.0 released (README pictures fix 0c93f8ba: the headless shell exits by itself); release notes
+follow writing-std (CHANGELOG note 3403d951); writing-std learned rule "a title says what changes" (eaa78f1b); #74
+pushed by API-018-jobs (e6466aa, threads replied/resolved, 14629 kept open); API-4654 back in the shared
+jobs folder on feature/API-4654 (take turns; ticket-workflow §7 says no worktrees: my worktree request was
+wrong). #86's local branch is one rebase behind (harmless; the classifier blocked my reset).
+
+Follow-ups on ship (memory): comments-rule-on-ship (drop ticket-workflow's "reply and resolve anyway" exception),
+writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.108.0 is out), skill-taken-on-ship.
+
+- 03:55: font settled, Ubuntu Sans (spec 26e0aac, file and licence in specs/fonts/). Open questions listed to the maintainer: tests by builders, the 5-hour-window wording, the menu-bar panel look, Quit asks, the empty Why, layouts.
+- 04:10: fonts settled: Ubuntu Sans titles, Noto Sans text ("noto it is"); spec updated, files with Cyrillic and both
+  licences in specs/fonts/. Still open for the maintainer: the four move-outs (wait for builders' tests, or build
+  with the tests job as the net), the "% of a 5-hour window" wording, Quit always asks, the empty Why, layouts,
+  team-lead view. Answered tonight: keep testing later; the menu-bar panel keeps its accepted look.
+
+## Build done, 2026-10-08 (runner build session: "Rules in four groups, …")
+
+- Committed as 371a2de5 on `rules-four-groups` in `../pr-watch-work/dev` (not pushed: the runner checks, pushes and
+  releases it). Nothing of it is left in flight.
+
+## Build done, 2026-10-09 (runner build session: "One look across the app", part 5 of 5)
+
+- Committed as f741245b on `one-look-sections-rows-switches` in `../pr-watch-work/dev` (not pushed: the runner checks,
+  pushes and releases it). The item left the queue; In progress says next: "Long bands fold to one-line rows by
+  themselves." Nothing of it is left in flight. Not run: the new test and the suite (the tests job runs them).

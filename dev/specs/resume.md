@@ -1,0 +1,6 @@
+Queue item (WORK.md): **Pause and Resume answer at once.** The maintainer: "I press resume, nothing happens ... and then it's resumed" (v1.9.6, 2026-09-29 00:3x local).
+
+Today: the page's Pause/Resume (index.html pauseOrResume → act("resume") → POST /api/action → pr-watch-ctl.sh resume) renders the status the server returns; since "the next check counts from the end of the last one" the watcher runs on a 10 s tick and Resume no longer starts a check itself, and the status the server returns right after may still say paused (or the ctl step is slow), so nothing changes on the page until a later refresh.
+
+Build: find where the delay is (time the ctl step; read what /api/action returns for resume and pause), then: the page shows the new state at once (the button flips, the chip says "resumed · checking now" or "paused" the moment the flag is written), the server's answer carries the state after the change (no stale cache), and Resume starts a check right away (as Check now does; not in Manual, per DECISIONS). Same for Pause, Check now and the interval presets: every control answers within a second. Tests (test_pages with the fake launchctl): press Resume: the button and the chip change in under a second, and a check starts (not in Manual); Pause likewise.
+Changelog title: "### Pause and Resume answer at once".

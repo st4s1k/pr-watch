@@ -1,0 +1,5 @@
+**A short README, the details in docs/.** The maintainer: "can we move some of the text from readme to docs/ seems
+very verbose and unformatted". README under ~120 lines (pitch, pictures, install in steps, the most used actions,
+links); the rest moved, reformatted, into docs/install.md, using.md, configuration.md, reviews.md,
+how-it-works.md, troubleshooting.md, development.md. Nothing dropped. Also a picture of the menu-bar panel
+(the maintainer: "there's no tray view preview in the readme"), taken with the others at each release. Spec: `dev/specs/readme.md`.

@@ -53,4 +53,4 @@
 - [Dev board edits run live](devboard-edits-run-live.md) — every save in dev/devboard shows on the maintainer's board at once; build layout changes in a worktree
 - [rtk proxy required](rtk-proxy-required.md) — all sessions go through 127.0.0.1:8080; proxy down = ECONNREFUSED everywhere; launchd service app.rtk-ai.rtk-proxy
 - [Suggest improvements](suggest-improvements.md) — say unasked when usage, runners, tools or workflow could be better; three sharpest, suggest not build
-- [Personal GitHub copy](personal-github-copy.md) — st4s1k/pr-watch private full history; origin pushes to both; Actions off; the maintainer runs pushes to it
+- [Personal GitHub copy](personal-github-copy.md) — st4s1k/pr-watch private full history; origin pushes to both; Actions off; the maintainer runs pushes to it; public later: export, or history rewritten to st4s1k only

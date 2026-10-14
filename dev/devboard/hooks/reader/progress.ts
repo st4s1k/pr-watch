@@ -46,7 +46,7 @@ export type Options = {
   peek?: boolean                                    // leave the time of the last look as it was
   since?: string                                    // released since then (ISO), else today's (the board: since the last look)
   all?: boolean                                     // released in the last 12 h
-  series?: boolean                                  // the week hour by hour, for the chart where the terminal draws one
+  series?: boolean                                  // the week hour by hour, for the chart or the words under the bar
   given?: { log?: string; work?: string; testsJob?: string; gate?: string }   // other files, for a check of a state
 }
 

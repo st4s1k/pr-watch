@@ -2,17 +2,20 @@
 // hours were read: a chart 6 rows by the card's width (weekchart.ts), its marks' times above it (weekmarks.ts), the
 // days' names under it in the board's font, each where its day starts at midnight;
 // or, picked from the line's "Week ▾", the day that holds now (DayChart.tsx), or Bar. Elsewhere, and with Bar, the
-// one-row bar, never an empty picture box (specs/board-ghostty.md)
+// one-row bar, never an empty picture box (specs/board-ghostty.md), and under it the chart's news in words when the
+// week's hours were read. No name here is `h`: JSX calls `h`, and a local one in its place made a line a bare string
+// ("about NaN h", 2026-10-14), which the box placing (layout.ts) does not count
 import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
 import type { Usage, WeekSeries } from '../model.ts'
-import { pad, type Seg, type TextSeg } from '../text.ts'
+import { fitParts, pad, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Line } from '../ui/Line.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { weekPicture } from '../weekchart.ts'
 import { daysOf, marksOf, timeRows, type Mark } from '../weekmarks.ts'
+import { aboutHours, turnOf } from '../zigzag.ts'
 import { dayRows } from './DayChart.tsx'
 
 // "Mon     Tue     Wed …": each day's name where its day starts (`starts`, in % of the week; a seventh of it each when
@@ -49,10 +52,26 @@ const charted = (u: Usage): u is Usage & { series: WeekSeries } => !!(drawing().
 export const shownChart = (u: Usage, pick: Chart): Chart | null =>
   (!charted(u) ? null : pick === 'day' && dayOf(u.series, u) ? 'day' : pick === 'bar' ? 'bar' : 'week')
 
+// The chart's news in words under the one-row bar (the maintainer, 2026-10-14: "if it is possible to display some of
+// the new info we added to the usage on the linear view would be nice"): "runs out Fri 13:30 · catches up Fri 20:30 ·
+// builds run about 6 h, wait about 8 h", each time in its mark's colour, the most needed first, the rest giving by
+// width; none without the week's hours. While builds wait, the line under the gate says when they go on (Usage.tsx)
+function barWords(u: Usage, width: number) {
+  if (!u.series) return []
+  const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
+  const marks = marksOf(u.series, u)
+  const [out, meet] = [marks.find((m) => m.kind === 'out'), marks.find((m) => m.kind === 'meet')]
+  const turn = turnOf(u.series, u)
+  const parts: Seg[][] = [out ? [grey('runs out '), { t: out.time, ...TIMES.out }] : [],
+    meet ? [grey('catches up '), { t: meet.time, ...TIMES.meet }] : [],
+    turn?.run != null ? [grey('builds run ' + aboutHours(turn.run) + ', wait ' + aboutHours(turn.wait))] : []]
+  return parts.some((p) => p.length) ? [<Line key="u-bar-words" width={width} segs={fitParts(parts, width)} />] : []
+}
+
 // The rows under the Week line; the day's with the gate's room at now (dayroom.ts)
 export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null) {
   const { el, palette } = drawing()
-  if (!charted(u) || pick === 'bar') return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />]
+  if (!charted(u) || pick === 'bar') return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />, ...barWords(u, width)]
   const day = pick === 'day' ? dayOf(u.series, u, room) : null
   if (day) return dayRows(u, day, width)
   const days = daysOf(u.series)

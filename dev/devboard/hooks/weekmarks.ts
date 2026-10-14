@@ -6,10 +6,12 @@
 // now, if nothing more is used; not shown when it comes after the run-out (marksOf). Goes on: while builds wait now, where they go on again (where the zig-zag's first flat
 // part ends; the maintainer, 2026-10-14: "a time estimate of how long will it take"). Each time on a row above the
 // chart, centred on its line. The days start at midnight,
-// this Mac's, not at the reset's hour ("it's 1:28 Wed for me, not Tue"). x in % of the week's time, as weekchart.ts.
-// Pure, no $.
+// this Mac's, not at the reset's hour ("it's 1:28 Wed for me, not Tue"). In budget mode (budget.ts) the week runs out
+// where its forecast reaches 100 %, builds go on where their own line reaches their use, and no catch-up. x in % of the
+// week's time, as weekchart.ts. Pure, no $.
+import { budgetPlan, weekPath } from './budget.ts'
 import { scale, sizeOf } from './chart.ts'
-import { STEP_MS } from './gate.ts'
+import { budgetOf, STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { dayHm, hm, iso, midnight } from './reader/clock.ts'
 import { zigzag } from './zigzag.ts'
@@ -28,7 +30,7 @@ const nowOf = (s: Pick<WeekSeries, 'points'>) => s.points[s.points.length - 1] ?
 // pace read
 export function runsOut(s: WeekSeries, u: Usage): number | null {
   const now = nowOf(s)
-  const out = zigzag(s, u)?.out ?? null
+  const out = weekPath(s, u)?.out ?? null
   return now && out != null && out > now[0] ? out : null
 }
 
@@ -46,7 +48,7 @@ export function catchesUp(s: WeekSeries): number | null {
 // when the week's start was not said
 export type GoesOn = { x: number; y: number; time: string; when: string; hours: number }
 export function goesOn(s: WeekSeries, u: Usage): GoesOn | null {
-  const [start, now, back] = [startOf(s), nowOf(s), zigzag(s, u)?.back]
+  const [start, now, back] = [startOf(s), nowOf(s), budgetOf(u) != null ? budgetPlan(s, u)?.back : zigzag(s, u)?.back]
   return start != null && now && back ? { x: back[0], y: back[1], time: timeAt(start, back[0]), when: timeFrom(start, back[0], now[0]),
     hours: ((back[0] - now[0]) / 100) * 168 } : null
 }
@@ -69,7 +71,7 @@ export function marksOf(s: WeekSeries, u: Usage): Mark[] {
   const start = startOf(s)
   if (start == null) return []
   const out = runsOut(s, u)
-  const up = catchesUp(s)
+  const up = budgetOf(u) == null ? catchesUp(s) : null   // budget mode: no catch-up (mockups/usage-builds-budget "A")
   const meet = up != null && (out == null || up <= out) ? up : null
   const back = goesOn(s, u)
   return [...(out != null ? [{ kind: 'out' as const, x: out, time: timeAt(start, out) }] : []),

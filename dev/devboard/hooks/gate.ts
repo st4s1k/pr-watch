@@ -4,7 +4,10 @@
 // 12 h (the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the use of claude for the whole week");
 // with the builds running and its own cost counted (gateroom.ts: room for it). After a wait, builds go on only under the
 // resume line, `gap` points lower (the maintainer, 2026-10-14: "the unpause line which will be below the pause line and
-// configurable", then "5"): usage.py writes state/gate-held.json while a wait holds.
+// configurable", then "5"): usage.py writes state/gate-held.json while a wait holds. In budget mode (gate.json
+// { points, budget }: the builds' own budget, usage/budget.py; the maintainer, 2026-10-14: "will builds still happen
+// the whole week alongside with my work?", then "A") the builds alone wait, while their own use is over their line:
+// 0 where the pace line starts, the budget at the reset (budget.ts the rest).
 import type { Timer } from 'claude-code'
 import type { BoardData, GatePause, Usage } from './model.ts'
 import { iso } from './reader/clock.ts'
@@ -12,11 +15,14 @@ import { GAP } from './reader/usage.ts'
 
 export { GAP }
 
-export type GateValue = { points: number; on: boolean; gap: number; resume: boolean }
+// budget: the builds' own budget, null in the pause line's mode
+export type GateValue = { points: number; on: boolean; gap: number; resume: boolean; budget: number | null }
 type Resume = Pick<Usage, 'gate_points' | 'gate_gap' | 'gate_resume'>
-type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free' | 'gate_gap' | 'gate_resume' | 'gate_held'>
+type Builds = Pick<Usage, 'gate_budget' | 'gate_builds' | 'series' | 'calendar' | 'pace_line'>
+type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free' | 'gate_gap' | 'gate_resume' | 'gate_held'> & Partial<Builds>
 
-const FREE_MS = 12 * 3600 * 1000                       // no pause in the week's last 12 h (usage.py's FREE_HOURS)
+export const FREE_MS = 12 * 3600 * 1000                // no pause in the week's last 12 h (usage.py's FREE_HOURS)
+export const BUDGET = 40                               // the builds' budget a switch to it starts from (the maintainer: "A", 40 %)
 export const STEP_MS = 10 * 60 * 1000                  // a time it says, to the nearest 10 minutes (dayview.ts too)
 
 // The week used as the gate reads it: with its tenths when usage.py said them, else the whole % shown
@@ -36,16 +42,34 @@ export const resumeOf = (u: Resume) => (resumeOn(u) ? resumeSet(u) : u.gate_poin
 // The line a build must fit under now, in points: the resume line while a wait holds, else the pause line
 export const lineOf = (u: Resume & Pick<Usage, 'gate_held'>) => (u.gate_held ? resumeOf(u) : u.gate_points)
 
+// The builds' own budget, % of the week; null in the pause line's mode
+export const budgetOf = (u: Pick<Usage, 'gate_budget'>) => (u.gate_budget != null ? u.gate_budget : null)
+// The builds' own use so far, % of the week: the hours' last builds point, else usage.py's words; 0 when neither said it
+export const buildsOf = (u: Pick<Usage, 'gate_builds' | 'series'>) => u.series?.builds?.at(-1)?.[1] ?? u.gate_builds ?? 0
+// Where the builds' budget line is now, % of the week ("by now they may use 13 %"); null outside budget mode or with no
+// calendar read
+export function allowedOf(u: Partial<Builds>) {
+  const [budget, calendar] = [u.gate_budget ?? null, calendarOf({ calendar: u.calendar ?? null, pace_line: u.pace_line })]
+  return budget == null || calendar == null ? null : (budget * calendar) / 100
+}
+
 // What the gate does now: on (true unless gate.json says false), where builds pause (the calendar plus the points),
-// whether that mark means anything (on, not the week's last 12 h, within the week) and whether builds wait now
+// whether that mark means anything (on, not the week's last 12 h, within the week) and whether builds wait now. In
+// budget mode no pause mark: builds wait while a wait holds (usage.py) or their own use is over their line now
 export function gateOf(u: Week) {
   const on = u.gate_on !== false
+  if (u.gate_budget != null) {
+    const allowed = allowedOf(u)
+    const over = !!u.gate_held || (allowed != null && buildsOf(u) > allowed)
+    return { on, pause: null, pauses: false, waits: on && !u.gate_free && over }
+  }
   const pause = u.calendar != null ? u.calendar + u.gate_points : null
   const pauses = on && !u.gate_free && pause != null && pause <= 100
   return { on, pause, pauses, waits: pauses && aheadOf(u) > lineOf(u) }
 }
 
 // The pace line's start, end and read time, in ms; null when not read
+export const paceMs = (u: Pick<Usage, 'pace_line'>) => line(u)
 function line(u: Pick<Usage, 'pace_line'>) {
   const [from, to, now] = [u.pace_line?.from, u.pace_line?.to, u.pace_line?.now].map((t) => iso(t)?.getTime())
   return from != null && to != null && now != null && to > from ? { from, to, now } : null
@@ -103,6 +127,7 @@ export function gateParts(u: Week & Pick<Usage, 'gate_back' | 'gate_opens'>, bac
   if (!g.on) return []
   if (u.gate_free) return ["no pause in the week's last 12 h"]
   const opens = u.gate_opens ? ['no pause from ' + u.gate_opens] : []
+  if (u.gate_budget != null) return ['builds ' + Math.round(buildsOf(u)) + ' % of their ' + u.gate_budget + ' %', ...(g.waits && back ? [back] : []), ...opens]
   if (g.waits) return [ahead + ' % ahead', ...(back ? [back] : []), ...opens]
   return [ahead > 0 ? ahead + ' % ahead (' + u.gate_points + ' % allowed)' : 'on pace', ...opens]
 }
@@ -130,7 +155,8 @@ export const pressing = () => gate.want != null && !gateSettled()
 
 // The board's data with the box's gate in it
 export const withGate = (d: BoardData | null, g: GateValue): BoardData | null =>
-  (d && d.usage ? { ...d, usage: { ...d.usage, gate_points: g.points, gate_on: g.on, gate_gap: g.gap, gate_resume: g.resume } } : d)
+  (d && d.usage ? { ...d, usage: { ...d.usage, gate_points: g.points, gate_on: g.on, gate_gap: g.gap, gate_resume: g.resume,
+    gate_budget: g.budget ?? undefined } } : d)
 
 // A read of progress.py that began before the box's last write landed says the old gate: the box's value stays the
 // truth. Once a read began and ended with the box's value on disk, the read is the truth again
@@ -140,6 +166,10 @@ export function afterRead(d: BoardData, settledAtStart: boolean): BoardData {
   return d
 }
 
-// gate.json: the gap only when it is not the default, "resume" and "on" only when off
+// gate.json: the gap only when it is not the default, "resume" and "on" only when off, the budget only in its mode
 export const gateJson = (want: GateValue) => JSON.stringify({ points: want.points, ...(want.gap !== GAP ? { gap: want.gap } : {}),
-  ...(want.resume ? {} : { resume: false }), ...(want.on ? {} : { on: false }) })
+  ...(want.resume ? {} : { resume: false }), ...(want.on ? {} : { on: false }), ...(want.budget != null ? { budget: want.budget } : {}) })
+
+// The gate as it is now, from the board's read (the box's value, while pressed, is in it: withGate)
+export const gateNow = (u: Usage | null | undefined): GateValue => ({ points: u?.gate_points ?? 0, on: u?.gate_on !== false,
+  gap: gapOf(u || {}), resume: u?.gate_resume !== false, budget: u ? budgetOf(u) : null })

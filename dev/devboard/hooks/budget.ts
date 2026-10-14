@@ -1,0 +1,116 @@
+// The builds' own budget on the board (the maintainer, 2026-10-14: "will builds still happen the whole week alongside
+// with my work?", then "A" to mockups/usage-builds-budget, with a 40 % budget; the gate itself: usage/budget.py).
+// gate.json's "budget" gives the builds their own line: 0 where the pace line starts, the budget at the reset. They
+// wait while their own use is over it; the maintainer's own sessions and PR Watch's never wait. The week from now: you
+// and PR Watch at this week's pace, the builds along their line (flat while they wait, then on it; under it, at their
+// usual pace up to it; in the week's last 12 h at their usual pace); where it reaches 100 % the week runs out. The
+// queue's pause lines (forecast.ts) and the Day view's room (dayroom.ts) go by the builds' line too. x in % of the
+// week's time, y in % of the week used, as weekchart.ts. Pure, no $.
+import type { At } from './chart.ts'
+import { allowedOf, budgetOf, buildsOf, FREE_MS, gateOf, paceMs, STEP_MS } from './gate.ts'
+import type { Usage, WeekSeries } from './model.ts'
+import { climbRate, zigzag, type Zig } from './zigzag.ts'
+
+const HOUR = 100 / 168                                 // an hour, in % of the week's time
+const ON = 1e-6                                        // this near their line, in % of the week, is on it
+
+export type Plan = {
+  line: [At, At]                                       // the builds' budget line, from where the pace line starts to the reset
+  builds: At[]                                         // their own use so far (usage.py --series)
+  dot: At                                              // their use now
+  path: At[]                                           // the week from now, the last point where it ends
+  out: number | null                                   // where the week runs out; null when not before the reset, or out already
+  waits: boolean                                       // the builds wait now: over their line
+  back: At | null                                      // where their line reaches their use: they go on; null when they do not wait,
+  // or not before the week's last 12 h
+  others: number                                       // you and PR Watch together, % of the week a day, at this week's pace
+}
+
+// The builds' way from `from` (their dot) to the reset: flat while over their `line`, then on it; under it, at `rate`
+// (% of the week used per % of its time) up to it; past `opens` (the week's last 12 h) or with the gate off, at `rate`
+function buildsPath(from: At, line: (x: number) => number, slope: number, rate: number, opens: number, on: boolean): At[] {
+  const way: At[] = [from]
+  let [x, y] = from
+  if (on && x < opens) {
+    if (y > line(x) + ON) x = Math.min(slope > 0 ? x + (y - line(x)) / slope : Infinity, opens, 100)   // flat till it is reached
+    else if (rate > slope) {
+      const to = Math.min(x + (line(x) - y) / (rate - slope), opens, 100)                             // up to the line
+      y += rate * (to - x)
+      x = to
+    } else {
+      y += rate * (Math.min(opens, 100) - x)
+      x = Math.min(opens, 100)
+    }
+    way.push([x, y])
+    if (x < Math.min(opens, 100) && Math.abs(y - line(x)) < ON) way.push([(x = Math.min(opens, 100)), (y = line(x))])   // on it
+  }
+  if (x < 100) way.push([100, y + rate * (100 - x)])
+  return way
+}
+
+// The budget's numbers for the week chart and the card; null outside budget mode or with no week read
+export function budgetPlan(s: WeekSeries, u: Usage): Plan | null {
+  const budget = budgetOf(u)
+  const now = s.points[s.points.length - 1]
+  if (budget == null || !now) return null
+  const [xn, total] = now
+  const slope = budget / (100 - s.from)
+  const line = (x: number) => slope * (x - s.from)
+  const builds = (s.builds ?? []) as At[]
+  const own = builds.length ? builds[builds.length - 1]![1] : buildsOf(u)
+  const others = xn > s.from ? Math.max(0, total - own) / (xn - s.from) : 0   // % used per % of time
+  const rate = (builds.length > 1 ? climbRate({ points: builds }) ?? 0 : 0) / HOUR
+  const on = gateOf(u).on
+  const way = buildsPath([xn, own], line, slope, rate, s.opens, on)
+  const waits = on && xn < s.opens && own > line(xn) + ON
+  const path: At[] = [[xn, total]]
+  let out: number | null = null
+  for (const [x, y] of total < 100 ? way.slice(1) : []) {
+    const [x0, y0] = path[path.length - 1]!
+    const y1 = total + others * (x - xn) + (y - own)
+    if (y1 >= 100) {
+      out = y1 === y0 ? x0 : x0 + ((100 - y0) * (x - x0)) / (y1 - y0)
+      path.push([out, 100])
+      break
+    }
+    path.push([x, y1])
+  }
+  const go = waits ? way[1]! : null
+  return { line: [[s.from, 0], [100, budget]], builds, dot: [xn, own], path, out: out != null && out > xn ? out : null, waits,
+    back: go && go[0] < s.opens && Math.abs(go[1] - line(go[0])) < ON ? go : null, others: others * (100 / 7) }
+}
+
+// The week from now as the charts draw it: in budget mode the plan's (it never waits nor meets a pause line: the
+// builds do, on their own line), else the zig-zag (zigzag.ts)
+export function weekPath(s: WeekSeries, u: Usage): Zig | null {
+  if (budgetOf(u) == null) return zigzag(s, u)
+  const plan = budgetPlan(s, u)
+  return plan && { rate: climbRate(s) ?? 0, path: plan.path, out: plan.out, meets: null, waits: false, back: null }
+}
+
+// The builds' line <minutes> after the read, % of the week; null from the week's last 12 h on (nothing waits then).
+// With no pace line read, the line now, as it stays
+export function allowedAt(u: Usage, minutes: number): number | null {
+  const [l, budget] = [paceMs(u), budgetOf(u)]
+  if (budget == null || !l) return allowedOf(u)
+  const at = l.now + minutes * 60000
+  return at < l.to - FREE_MS ? (budget * (at - l.from)) / (l.to - l.from) : null
+}
+
+// When the builds' line reaches <used> %, in ms, not rounded, as usage.py's gate says a build's room comes; null when
+// it does not before the week's last 12 h, or with no pace line read
+export function reachesAt(u: Usage, used: number): number | null {
+  const [l, budget] = [paceMs(u), budgetOf(u)]
+  if (!l || budget == null || budget <= 0) return null
+  const at = l.from + ((l.to - l.from) * used) / budget
+  return at < l.to - FREE_MS ? at : null
+}
+
+// The same to the nearest 10 minutes, not before <start> minutes after the read: when a build that starts then with
+// <used> % used by the builds goes on
+export function budgetGoOn(u: Usage, used: number, start = 0): Date | null {
+  const [at, l] = [reachesAt(u, used), paceMs(u)]
+  if (at == null || !l) return null
+  const step = Math.max(Math.round(at / STEP_MS), Math.ceil((l.now + start * 60000) / STEP_MS)) * STEP_MS
+  return step < l.to - FREE_MS ? new Date(step) : null
+}

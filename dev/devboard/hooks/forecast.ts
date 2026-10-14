@@ -12,8 +12,10 @@
 // before it (what the items that start before it cost, in any runner) and its own build's cost no longer fit under the
 // line at its start, as the runners' gate (gateroom.ts; the maintainer, 2026-10-13: "ok" to each item's expected
 // start, its time when that item really starts, then "yes" to room for the next build). A second line where the week
-// really runs out, as with the gate off. Pure, no $.
-import { calendarOf, gateOf, goOn, pauseAt, usedOf } from './gate.ts'
+// really runs out, as with the gate off. In budget mode (budget.ts) the pause line is the builds' own: an item is under
+// it when the builds' own use, what starts before it and its cost no longer fit under their line at its start. Pure, no $.
+import { allowedAt, budgetGoOn } from './budget.ts'
+import { budgetOf, buildsOf, calendarOf, gateOf, goOn, pauseAt, usedOf } from './gate.ts'
 import { fits, stillSpends } from './gateroom.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
@@ -83,7 +85,9 @@ export function limits(u: Usage | null | undefined): Limit[] {
     const unit = u.week_unit
     const used = usedOf(u)                                 // the week as the gate reads it, with its tenths
     const g = gateOf({ ...u, calendar: calendarOf(u) })   // the exact calendar, as usage.py's gate looks
-    if (g.pauses && g.pause! < 100) {
+    if (budgetOf(u) != null) {
+      if (g.on && !u.gate_free) found.push(budgetLimit(u, unit))
+    } else if (g.pauses && g.pause! < 100) {
       const room = (start: number) => {
         const pause = pauseAt(u, start)
         return pause === null ? Infinity : (pause - used) * unit     // the week's last 12 h: no pause
@@ -95,6 +99,21 @@ export function limits(u: Usage | null | undefined): Limit[] {
     found.push(steady((100 - used) * unit, 'week', () => 'the week runs out here' + resets))
   }
   return found
+}
+
+// Budget mode: the builds' room under their own line (budget.ts) for an item that starts <start> minutes from now, from
+// their own use; the line's words say when their line reaches the builds before it and its own
+function budgetLimit(u: Usage, unit: number): Limit {
+  const own = buildsOf(u)
+  const room = (start: number) => {
+    const line = allowedAt(u, start)
+    return line === null ? Infinity : (line - own) * unit     // the week's last 12 h: no pause
+  }
+  const words = (before: number, start = 0) => {
+    const at = budgetGoOn(u, own + before / unit, start)
+    return 'builds pause here' + (at ? ' · go on ≈ ' + dayHm(at) : u.gate_opens ? ' · no pause from ' + u.gate_opens : '')
+  }
+  return { room, faint: 'week', gate: true, words }
 }
 
 // A limit whose room stays the same whenever an item starts: the window's, the week's end

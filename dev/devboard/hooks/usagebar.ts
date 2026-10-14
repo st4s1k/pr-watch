@@ -1,7 +1,7 @@
 // The week as a bar: used, the track, the calendar tick and the gate's dashed tick (builds pause past the calendar
 // plus the points; at 0 points the calendar tick is the mark), and the resume line's in green when it is on (the
 // maintainer, 2026-10-14: "resume tick bar is missing in bar view"). Pure, no $.
-import { aheadOf, gateOf, lineOf, resumeOf } from './gate.ts'
+import { aheadOf, budgetOf, gateOf, lineOf, resumeOf } from './gate.ts'
 import { mix, type Cell, type Palette } from './palette.ts'
 import type { Usage } from './model.ts'
 import type { TextSeg } from './text.ts'
@@ -10,9 +10,10 @@ type Role = 'used' | 'tip' | 'resumemark' | 'gatemark' | 'calendar' | 'track'
 type UsageCell = { role: Role; i?: number; full?: number }
 
 // The week's tone: red once ahead by more than the gate's points, the resume line's while a wait holds (builds wait),
-// amber when ahead, else green
+// amber when ahead, else green; in budget mode red while the builds wait (gate.ts gateOf)
 export const weekTone = (u: Usage) => {
   const ahead = aheadOf(u)
+  if (budgetOf(u) != null) return gateOf(u).waits ? 'error' : ahead > 0 ? 'warning' : 'success'
   return ahead > lineOf(u) ? 'error' : ahead > 0 ? 'warning' : 'success'
 }
 

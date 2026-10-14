@@ -10,7 +10,25 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+1. **The name check finds a company word inside a longer name, such as a class name, in text and in pictures.** *(S · bug)*
+   The maintainer, 2026-10-14: "yes" to queuing it, after the dev session put 36 specs in the public repo with neutral names. neutral.py's swap and realwords.py's pattern count a real word only when it stands whole. So "BillingGradingSchedulingConfig.java" passed both. The dev session found it, and "Platform" in a ticket title, with a looser search and blurred them by hand.
+   Expected: a real word also counts when it is one part of a CamelCase name. It starts at the name's start, or at a capital after a lowercase letter or a digit; it ends at the name's end, or before a capital or a digit. So "BillingGradingConfig" and "nxtBilling" are caught, and "borders" keeps its "orders".
+   Where: dev/pictures/neutral.py, swap() (the `words` regex); dev/pictures/realwords.py, pattern() (the reals part, read by Python and by readwords.swift's ICU alike: the case-sensitive parts as (?-i:…)).
+   Tests: test_neutral.py and test_realwords.py, each with those three names. Build it after the item in flight now: it changes the same two files.
+2. **The watchdog and the tests job count lid-closed time as awake, so a slow suite looks stuck.** *(S · bug)*
+   On 2026-10-14 the lid was closed at 03:49. From 04:21 to 07:00 the Mac stayed in dark wake: no screen, slow, no network. The suite ran 138 min (usually 26). The watchdog said "stuck 1 h 18 min awake" and started a doctor. The doctor found no hung process: the suite was still moving, about 5 times slower, and ended at 06:49.
+   The rerun (06:49 to 11:28) ran while the Mac slept and woke every 15 min. Its failures were queued as bugs. This time they matched v1.172.1's awake run, so no false bug came of it.
+   Why: macSlept() reads sleep from two clocks, and both count dark wake as awake. suite.ts checks the sleep around the full run only, never around the rerun.
+   Expected: dark-wake time counts as sleep, for the watchdog's stuck check and for the suite. One way: on each pass, when `pmset -g systemstate` has no "Graphics", the watchdog adds that pass's time to the sleep it notes, and macSlept() adds what it noted. The rerun gets the full run's check: slept through, it does not count and runs again.
+   Where: runner/ts/world.mjs macSlept(); runner/ts/watchdog.ts noteSleep(); runner/ts/suite.ts, the rerun.
+   Tests: a watchdog pass in dark wake is not stuck; a rerun the Mac slept through ends 'slept'.
+
+3. **A push that waits for the network replays over main when main moved, instead of stopping the build lane.** *(S · bug)*
+   On 2026-10-14 at 06:57 the network was down, so the fetch before the push failed without a word. The item ("Move-out: the reference repos") was replayed over an old main: c6237a1, without three commits pushed at 05:49. Its push failed for 5 hours as "GitHub not reachable?". At 12:06 the network came back. The fetch saw main had moved, and the lane stopped with "stopping: the item being tested failed", though no test had failed. A doctor replayed the item by hand and pushed it as 19fac1b (v1.172.4).
+   Expected: when main moved while the push waits, the item is replayed over the new main, as on the first try, and pushed. It stops only when the replay cannot. The stop line says why: "the push could not land", not "the item being tested failed".
+   Where: runner/ts/push.ts toMain(), the retry loop; runner/ts/buildloop.ts, the line said when finish() fails.
+   Tests: push.test.mjs "main moves while the push waits": replayed and pushed; a replay that cannot still stops.
+4. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -23,7 +41,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-2. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -51,6 +69,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    preview.txt gains a fully folded board. Board minor version. Confirmed: the maintainer, 2026-10-13, the one-line
    mock in this session ("▸ QUEUE  3 waiting · next: A push the channel's re…", "▸ TESTS JOB  ⠋ v1.72.3 · 10 of ~38
    min · ends ~11:43") and the quotes above.
+
 
 
 ## Waiting for the maintainer

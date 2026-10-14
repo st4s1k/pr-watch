@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed three failing tests of the finished review lock
+
+- **Fixed** Nothing changes for you, only tests. They failed since the lock's new first line in `v1.154.2`.
+- **Fixed** `test_final_is_an_argument_and_final_1_still_works` cut the finish time out of the lock, then asked if it
+  was still a lock. It now puts a fixed time in its place.
+- **Fixed** `test_the_finished_body_is_one_line_with_the_rest_folded` read the fold where the stepper is. It now splits
+  the lock at its blank lines.
+- **Fixed** `test_the_unit_tests_leave_nothing_in_the_temp_folder` failed only because of the first test. It passes
+  again.
+
 ## v1.172.6 · 2026-10-15
 
 ### Fixed the type check of the reviews feature

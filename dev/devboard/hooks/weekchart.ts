@@ -76,5 +76,5 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
 const kept = keeper()
 
 // The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
-export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number): ImageSource =>
-  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, p, columns, rows], () => weekPixels(s, u, p, columns, rows))
+export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number, still = false): ImageSource =>
+  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, p, columns, rows], () => weekPixels(s, u, p, columns, rows), still)

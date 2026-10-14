@@ -77,5 +77,5 @@ function drawRoom(cv: Canvas, bar: ReturnType<typeof barOf>, fits: boolean, foot
 const kept = keeper()
 
 // The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
-export const dayPicture = (day: Day, tone: Rgb, p: Palette, columns: number, rows: number): ImageSource =>
-  kept([day, tone, p, columns, rows], () => dayPixels(day, tone, p, columns, rows))
+export const dayPicture = (day: Day, tone: Rgb, p: Palette, columns: number, rows: number, still = false): ImageSource =>
+  kept([day, tone, p, columns, rows], () => dayPixels(day, tone, p, columns, rows), still)

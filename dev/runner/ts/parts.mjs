@@ -5,6 +5,8 @@ import { writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueFlakes } from './bugitems.ts'
 import { saveWorld } from './buildworld.mjs'
+import { docsDay } from './docsweep.ts'
+import { docsWorld } from './docsweepworld.mjs'
 import { groomDay } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { hold } from './hold.ts'
@@ -54,6 +56,9 @@ export const PARTS = {
   } },
   'groom-day': { args: '', run: async () => {     // the daily groom session, when a day went by
     await groomDay(groomWorld(f))
+  } },
+  'docs-day': { args: '', run: async () => {      // the daily docs sweep, when a day went by
+    await docsDay(docsWorld(f))
   } },
   replay: { args: '<folder> <sha> <onto> <from>', run: async ([dir, sha, onto, from]) => {   // <from>..<sha> onto
     const moved = await replay(shipWorld(f), dir, sha, onto, from)   // <onto>, checked out in that folder: its new sha

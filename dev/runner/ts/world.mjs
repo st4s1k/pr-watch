@@ -1,7 +1,8 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its folders, its files, its
 // queue.log line, git and queue-add.py. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
 // Claude session's: sessionworld.mjs; the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs; the
-// shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools runner's: toolsworld.mjs.
+// docs sweep's: docsweepworld.mjs; the shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools
+// runner's: toolsworld.mjs.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync,
   writeFileSync } from 'node:fs'
@@ -150,6 +151,14 @@ export const isDir = (path) => {                     // as bash's [ -d <path> ]
     return statSync(path).isDirectory()
   } catch {
     return false
+  }
+}
+
+export const ageOf = (path) => {                     // seconds since <path> was last written; none: null
+  try {
+    return (Date.now() - statSync(path).mtimeMs) / 1000
+  } catch {
+    return null
   }
 }
 

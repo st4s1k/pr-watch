@@ -52,7 +52,9 @@ Layout:
   build sessions' prompt) and `tools-work.py` (work.md's first item, a Queue line it cannot read, an item under Done
   or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
-  `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
+  `groom.py` (the one order of every list, and the grooming: below); `docsweep.py` (the daily docs sweep's record and
+  the items it queues: below); `records.py` (what groom.py and docsweep.py share: a record saved in one step, an entry
+  added under a lock, a new file under a free name); `settings.py [bugs]` (a runner's session settings,
   below); `ts.sh` (node for the runner: `find_node`, `run_node`) and `ts/`: the runner in TypeScript, by node
   (below).
 - `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
@@ -64,7 +66,7 @@ Layout:
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `docsweep.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
@@ -138,7 +140,7 @@ Layout:
   stopped, off or paused by you takes none, and none from its pause here on; Resume gives it its turns again):
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
   left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
-  the flaky tests of the last 7 days, parked items, the doctors and what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
+  the flaky tests of the last 7 days, parked items, the doctors, what the daily groom asks you about and how many docs fixes the daily docs sweep queued), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("▸ DEV TOOLS  building: <item>     1 parked · 3 waiting", folded at first; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
@@ -319,7 +321,7 @@ still finds `run-queue.sh <command>` in ps. No node: said in queue.log, nothing 
 that decides, given a world; the `.mjs` beside it reads and writes for real. The runner's folders come from where it
 is, $HOME and the lane, LANE (`runner/ts/world.mjs`'s `folders`). run-queue.sh's commands: `runner/ts/commands.mjs`;
 the parts alone, by hand (`node runner/ts/cli.mjs <part>`: tests-state, queue-flakes, session, ready, nap, hold,
-groom-day, replay, fix-tree, watch-look, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
+groom-day, docs-day, replay, fix-tree, watch-look, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
 failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
@@ -337,7 +339,8 @@ what for, `<lock>/for`: "the bug runner: release v1.154.3"; one that waits says 
 parse, 60 s at most); the tests job
 (`testsloop.ts`, `checkout.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees
 the runner's folders; `gitlock.mjs`: an index.lock's age and whether a git holds it, by lsof); the errors loop
-(`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the
+(`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the daily docs sweep
+(`docsweep.ts`, `docsweepworld.mjs`); the
 fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tests job and the errors loop say it once
 and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
 said ("stopping: the loop failed in node (<its error>)"), so a half-built item never builds twice. The item being
@@ -466,6 +469,21 @@ most 3 in 12 h). Spec: `specs/tools-runner.md`.
   the tools' `inbox/tools/` too), and asks you about the rest (`groom.py ask`): `state/groom.json`, on
   the dev board's Waiting on the side ("Groom") and in /progress, each ask only while its item is still in a list
   (dropped by hand: gone; the next groom starts the record afresh).
+- The docs sweep (2026-10-13, the maintainer: "dont forget a docs sweep periodically to keep everything up to date,
+  images docs etc"): once a day, after the groom (24 h after the last, `state/.docswept`), the feature runner starts
+  one short `docsweep` session. It reads what shipped since the last sweep (the releases after the one the last sweep
+  saw: CHANGELOG.md, git log) and checks the pages those touch against the code on main: README, docs/, the tour's
+  stops, the skills' step gists and How it works, the ticket board's README, the dev board's README and specs. Once
+  a week (`state/.docswept-all`) it reads every page. No release since the last sweep: no session; a session that
+  did not end READY: the next one starts from the same release. The session
+  changes nothing: it notes each drift (`docsweep.py drift <page> <old> <new> <vX.Y.Z>`) and each picture of an old
+  look (`docsweep.py picture`); after it, `docsweep.py queue` makes one S · docs item per page ("<page> still says
+  <old>; it is <new> since vX.Y.Z", several drifts bundled), with every picture of that page listed for re-shooting at
+  its size with the README-pictures tooling, never by hand. PR Watch's pages go through `queue-add.py`, the tools'
+  (`dev/`) through `inbox/tools/`; a page whose sweep item still waits (its queue, its inbox, Waiting for the
+  maintainer) is left. One queue.log line ("docs sweep: 2
+  queued: README.md, …", "nothing drifted"), `state/docsweep.json`, and the dev board's Waiting on the side ("Docs
+  2 queued · last 07:10").
 - `run-queue.sh start [sha]`: with a sha, that built commit is tested and shipped while the next item builds on it.
   It also starts the watchdog (tmux `pr-watch-watchdog`); `run-queue.sh unwatch` ends it (do that before working on
   a stopped runner by hand).

@@ -60,6 +60,7 @@ export type BoardActions = {
   scroll: (list: ListKey, dir: -1 | 1) => void
   rows: (list: ListKey, pick: string) => void    // a list card's dropdown: how many items it shows
   chart: (pick: Chart) => void            // the Usage card's dropdown: the week or the day
+  gateMode: (mode: string) => void        // the gate row's dropdown: the pause line or the builds' budget (input.ts)
   suiteLog: (tag: string) => void         // a release's suite log, in its own pane
   setting: (lane: Lane, part: Part, value?: string) => void   // a runner's model or effort picked, workflows switched
 }
@@ -72,7 +73,7 @@ const list = (key: ListKey, { view, on }: Parts) => ({ top: view.tops[key], sele
   onScroll: (dir: -1 | 1) => on.scroll(key, dir), pick: view.picks[key], onPick: (pick: string) => on.rows(key, pick) })
 
 // The Usage card's: its chart's pick
-const usage = ({ view, on }: Parts) => ({ chart: view.chart, onChart: on.chart })
+const usage = ({ view, on }: Parts) => ({ chart: view.chart, onChart: on.chart, onGateMode: on.gateMode })
 
 const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.tests_job.tag)
 
@@ -119,7 +120,7 @@ function narrowColumn(p: Parts) {
   return [
     ...MAIN_LANES.flatMap((l) => placed(l, p, cols, false)),
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
-    ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} room={roomOf(d)} {...usage(p)} />]),
+    ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} onGateMode={p.on.gateMode} />] : [<Usage usage={u} width={cols} room={roomOf(d)} {...usage(p)} />]),
     <Released data={d} width={cols} {...list('released', p)} />,
     <Waiting data={d} width={cols} />,
   ]

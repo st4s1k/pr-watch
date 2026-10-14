@@ -3,6 +3,8 @@
 // its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
 // the points). For Ghostty's chart, the week every 15 minutes (usage.py --series, kept so in state/.progress-series). The
 // gate is state/gate.json; a wait that holds until the resume line, state/gate-held.json (usage.py --gate writes it).
+// With gate.json's "budget" (the builds' own budget, usage/budget.py) usage.py says the builds' use ("builds 36.6 % of
+// their 40 %") and when their line reaches it ("on pace again about"), and the series their course beside the week's.
 import type { LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
@@ -67,7 +69,10 @@ async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
     const s = JSON.parse(await keptRun(io, f, '.progress-series', ['--series'], (out) => out) || '{}') as Partial<WeekSeries>
     const ok = Array.isArray(s.points) && s.points.length > 0 && typeof s.from === 'number' && typeof s.opens === 'number'
       && Array.isArray(s.days) && s.days.length === 7
-    return ok ? { series: s as WeekSeries } : {}
+    if (!ok) return {}
+    const { builds, prwatch, ...week } = s as WeekSeries
+    return { series: { ...week, ...(Array.isArray(builds) && builds.length ? { builds } : {}),
+      ...(typeof prwatch === 'number' ? { prwatch } : {}) } }
   } catch (err) {
     return {}
   }
@@ -88,11 +93,14 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const holds = iso(asRecord(await readJson(io, f.at('gate-held.json'))).week_reset)   // a wait of this week holds
   const time = (words: string) => new RegExp(words + ' (\\w+ \\d\\d:\\d\\d)').exec(line)?.[1] || ''
   const tenths = /(\d+\.\d) % with this Mac's use since it reached/.exec(line)   // the shown % stays whole
+  const builds = /builds (\d+(?:\.\d+)?) % of their/.exec(line)
+  const budget = typeof rule.budget === 'number' && rule.budget >= 0 ? Math.min(100, rule.budget) : null
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
     calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_on: on,
     gate_gap: gap, gate_resume: rule.resume !== false, gate_held: !!holds && holds.getTime() > io.now.getTime(),
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
-    estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...await unitsOf(io, f),
+    estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...(budget != null ? { gate_budget: budget } : {}),
+    ...(builds ? { gate_builds: Number(builds[1]) } : {}), ...await unitsOf(io, f),
     ...await lineOf(io, f), ...(series ? await seriesOf(io, f) : {}) }
 }
 

@@ -11,13 +11,15 @@
 // a line for each mark it draws (weekmarks.ts), a blank line before each, then "no pause from …" last (the maintainer,
 // 2026-10-14: "move it to the bottom", "and space between legend items"). With the gate on, under its line the resume
 // line's: "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box and switch (gate.ts: after a wait, builds go on only
-// under it); off, "┇ resume [off]  5 % ▲▼ · builds go on at the pause line"
+// under it); off, "┇ resume [off]  5 % ▲▼ · builds go on at the pause line". The gate's row names its mode in a
+// dropdown before its box, "gate: Pause line ▾" or "gate: Builds' budget ▾" (the builds' own budget, budget.ts: then
+// the rows under the week are Budget.tsx's, mockups/usage-builds-budget "A")
 import type { Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
-import { aheadOf, behindOf, gapOf, gateOf, gateParts, resumeOf, resumeOn } from '../gate.ts'
-import { WIDTH } from '../gatebox.tsx'
-import { fitParts, pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
+import { aheadOf, allowedOf, behindOf, budgetOf, buildsOf, gapOf, gateOf, gateParts, resumeOf, resumeOn } from '../gate.ts'
+import { TOP, WIDTH, widthOf } from '../gatebox.tsx'
+import { fitParts, pad, segsWidth, width as textWidth, type ElementSeg, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
@@ -27,14 +29,25 @@ import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { goesOn, marksOf, type Mark } from '../weekmarks.ts'
 import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
+import { budgetRows, firstOf, modeRow, type Row } from './Budget.tsx'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 
-// The gate's switch and points, a Client of its own
-function gateBox(u: Week): Seg {
+// The gate's switch and points, a Client of its own; in budget mode the builds' budget, up to 100 (a column wider)
+function gateBox(u: Week): ElementSeg {
   const { Client } = drawing().el
-  return { element: <Client key="gate-box" module="../gatebox.tsx" props={{ points: u.gate_points, on: u.gate_on !== false }} width={WIDTH} />, columns: WIDTH }
+  const budget = budgetOf(u)
+  const [props, w] = budget != null ? [{ points: budget, on: u.gate_on !== false, max: TOP }, widthOf(TOP)]
+    : [{ points: u.gate_points, on: u.gate_on !== false }, WIDTH]
+  return { element: <Client key="gate-box" module="../gatebox.tsx" props={props} width={w} />, columns: w }
+}
+
+// The gate's modes, its row's dropdown: "gate: Pause line ▾" (`labelled`) or "Pause line ▾"
+export const MODES = [{ value: 'pause', label: 'Pause line' }, { value: 'budget', label: "Builds' budget" }]
+function modeDrop(u: Week, labelled: boolean, onMode?: (mode: string) => void): ElementSeg {
+  const shut = { ...(labelled ? { label: 'gate' } : {}), options: MODES, value: budgetOf(u) != null ? 'budget' : 'pause' }
+  return { element: <Dropdown key="u-gate-mode" {...shut} onPick={(v) => onMode?.(v)} />, columns: textWidth(face(shut)) }
 }
 
 // The resume line's switch and gap, a Client of its own, the gate's box: the gap under the pause points, up to them (the
@@ -100,17 +113,24 @@ const calendarParts = (u: Week): Seg[][] => [u.calendar != null ? [{ t: '┃ ', 
   u.week_resets ? [grey('resets ' + u.week_resets.replace(/^(\w+) \d+ /, '$1 '))] : []]
 
 // "┇ pause 53 % · gate [on] 25 % ▲▼": where builds pause (at 0 points the calendar's ┃ is the mark), then the box;
-// off, "┇ gate [off] 25 % ▲▼ · builds never pause". The words give, the box stays
-function gateSegs(u: Week, w: number): Seg[] {
+// off, "┇ gate [off] 25 % ▲▼ · builds never pause". The words give, the box stays. Where the row has room for it,
+// the mode's dropdown in place of "gate ": "┇ pause 53 % · gate: Pause line ▾ [on] 25 % ▲▼", "gate: " giving first;
+// else on a row of its own under it (modeRow)
+function gateSegs(u: Week, w: number, onMode?: (mode: string) => void): Row {
   const g = gateOf(u)
   const mark: TextSeg = g.pauses && !u.gate_points ? { t: '┃ ', b: true } : { t: '┇ ', c: g.pauses ? 'warning' : 'inactive' }
+  const box = gateBox(u)
+  const dropped = (labelled: boolean): Seg[] => [modeDrop(u, labelled, onMode), grey(' '), box]
+  const first = (ways: Seg[][]) => firstOf(w, ways.map((x) => [mark, ...x]))
   if (!g.on) {                                         // "gate " gives before "never pause" does
     const [lead, words] = ['gate ', ''].map((t) => [t, gateWords(u, w - 2 - textWidth(t) - WIDTH - 2)]).find(([, x]) => x) || ['gate ', '']
-    return [mark, grey(lead || ''), gateBox(u), ...(words ? [grey('· ' + words)] : [])]
+    const tail = words ? [grey('· ' + words)] : []
+    return first([[...dropped(true), ...tail], [...dropped(false), ...tail], [grey(lead || ''), box, ...tail]])
   }
   const pause = g.pauses ? 'pause ' + g.pause + ' % · ' : ''
   const lead = [pause + 'gate ', pause, 'gate '].find((t) => 2 + textWidth(t) + WIDTH <= w) ?? ''
-  return [mark, grey(lead), gateBox(u)]
+  const words = pause && lead.startsWith(pause) ? [grey(pause)] : []
+  return first([[...words, ...dropped(true)], [...words, ...dropped(false)], [grey(lead), box]])
 }
 
 // "┇ resume 60 % · gap [on]  5 % ▲▼": where builds go on after a wait, then its box; off, "┇ resume [off]  5 % ▲▼ ·
@@ -157,13 +177,16 @@ function freeParts(u: Week, w: number): Seg[][] {
   return [[grey(["no pause in the week's last 12 h", 'no pause in the last 12 h', 'no pause now'].find((t) => textWidth(t) <= w) || 'no pause')]]
 }
 
-// Calm: not ahead of the calendar, and not within two points of where builds pause
-export const calm = (u: Week) => aheadOf(u) <= 0 && (u.calendar == null || u.week < u.calendar + u.gate_points - 2)
+// Calm: not ahead of the calendar, and not within two points of where builds pause; in budget mode, the builds not
+// within two points of their line
+export const calm = (u: Week) => aheadOf(u) <= 0 && (budgetOf(u) != null ? !gateOf(u).waits && buildsOf(u) < (allowedOf(u) ?? Infinity) - 2
+  : u.calendar == null || u.week < u.calendar + u.gate_points - 2)
 
-// room: the gate's room at now, for the Day view (dayroom.ts)
-type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null }
+// room: the gate's room at now, for the Day view (dayroom.ts); onGateMode: the gate row's dropdown picked a mode
+type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null
+  onGateMode?: (mode: string) => void }
 
-export function Usage({ usage: u, width, chart = 'week', onChart, room = null }: UsageProps) {
+export function Usage({ usage: u, width, chart = 'week', onChart, room = null, onGateMode }: UsageProps) {
   const iw = inside(width)
   if (!u) {
     return (
@@ -178,19 +201,28 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
   const back = backSegs(u, iw)
   const free = freeParts(u, iw)
   const resume = resumeSegs(u, iw)
+  const gate = gateSegs(u, iw, onGateMode)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
+  const top = [<Gap key="u-gap" />, <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />,
+    <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />, <Gap key="u-gap-win" />,
+    <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />, ...weekRows(u, iw, chart, room),
+    <Gap key="u-gap-week" />]
+  if (budgetOf(u) != null) {                           // the builds' own budget: Budget.tsx's rows
+    return (
+      <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
+        {top}
+        {budgetRows(u, iw, { box: gateBox(u), mode: (labelled) => modeDrop(u, labelled, onGateMode), back, calendar: calendarParts(u),
+          free, charted: shown === 'week' })}
+      </BoardCard>
+    )
+  }
   return (
     <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
-      <Gap key="u-gap" />
-      <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />
-      <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />
-      <Gap key="u-gap-win" />
-      <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />
-      {weekRows(u, iw, chart, room)}
-      <Gap key="u-gap-week" />
+      {top}
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
-      <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
+      <Line key="u-gate" width={iw} segs={gate.segs} />
+      {gate.inline ? [] : modeRow(iw, (labelled) => modeDrop(u, labelled, onGateMode))}
       {back.length ? [<Line key="u-back" width={iw} segs={back} />] : []}
       {resume.length ? [<Gap key="u-gap-resume" />, <Line key="u-resume" width={iw} segs={resume} />] : []}
       {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m, u))])}
@@ -211,7 +243,8 @@ export function UsageLine({ usage: u, width }: { usage: Week; width: number }) {
     segs={[{ t: pad('USAGE', 8), d: true, b: true }, { key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words]} />
 }
 
-export function GateLine({ usage: u, width }: { usage: Week; width: number }) {
-  return <BoardLine key="u-gate" width={width}
-    segs={[{ t: pad('GATE', 8), d: true, b: true }, gateBox(u), { t: gateWords(u, width - 8 - WIDTH - 2), c: 'inactive' }]} />
+export function GateLine({ usage: u, width, onGateMode }: { usage: Week; width: number; onGateMode?: (mode: string) => void }) {
+  const [box, mode] = [gateBox(u), modeDrop(u, false, onGateMode)]
+  return <BoardLine key="u-gate" width={width} segs={[{ t: pad('GATE', 8), d: true, b: true }, box, mode, grey(' '),
+    { t: gateWords(u, width - 8 - box.columns - mode.columns - 3), c: 'inactive' }]} />
 }

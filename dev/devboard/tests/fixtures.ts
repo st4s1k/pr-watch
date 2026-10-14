@@ -1,7 +1,7 @@
 // progress.py's JSON for the tests: the runner building, shipping, failing, stopping, stopped, paused; the bug runner
 // waiting, building, stopped; the tests job running, passed, failed, off; PR Watch's error records the runner
 // triaged. Nothing real runs.
-import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, ToolsDone } from '../hooks/model.ts'
+import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, ToolsDone, WeekSeries } from '../hooks/model.ts'
 
 const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
 const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stage> = WAITS('after the check'),
@@ -215,6 +215,15 @@ export const LOCK = { holder: "the bug runner's release v1.154.3", then: 'pushes
 export const LOCK_WAITS: BoardData = { ...RUNNING, flight: null, runner: { ...RUNNING.runner, waits: LOCK },
   bugs: { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, state: 'running', waits: { ...LOCK, holder: "the runner's queue change" } } } }
 
+// The builds' own budget (budget.ts): the maintainer's week on 2026-10-14 at 12:59 as mockups/usage-builds-budget drew
+// it, 67 % used, the builds 36.2 %, PR Watch 8.1 %, their budget 60 %: the builds wait
+export const BUDGET_WEEK: WeekSeries = { points: [[0, 0], [10, 36], [21, 47], [31.58, 67]], from: 0, opens: 92.86,
+  builds: [[0, 0], [10, 25], [21, 28.4], [31.58, 36.2]], prwatch: 8.1, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  start: '2026-10-12T07:59' }
+export const BUDGET: BoardData = { ...SHIPPING, usage: { ...SHIPPING.usage!, week: 67, calendar: 32, pace: '35 % ahead', gate_points: 35,
+  gate_budget: 60, gate_builds: 36.2, gate_held: true, gate_back: 'Fri 13:20', gate_opens: 'Sun 19:59', week_resets: 'Mon 19 07:59',
+  series: BUDGET_WEEK } }
+
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null }, IN_PARTS,
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
@@ -223,7 +232,7 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...RUNNING, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE } }, { ...SHIPPING, tools: { ...TOOLS_STOPPED, done: TOOLS_DONE } },
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
-  FILLED, WITH_SHARES, LOCK_WAITS]
+  FILLED, WITH_SHARES, LOCK_WAITS, BUDGET, { ...BUDGET, usage: { ...BUDGET.usage!, gate_on: false } }]
 
 // PR Watch's error records the runner's triage took (progress.py's errors), newest first: one being looked at, a
 // bug it queued being built, a network drop, a bug fixed

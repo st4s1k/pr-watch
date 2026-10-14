@@ -15,7 +15,7 @@ import type { RunnerSession } from './model.ts'
 import { Board, type BoardActions } from './components/Board.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
 import { afterRead, gateSettled } from './gate.ts'
-import { registerInput } from './input.ts'
+import { registerInput, setGateMode } from './input.ts'
 import { registerDropdowns } from './dropdownio.ts'
 import { registerFolds } from './foldsio.ts'
 import { press, settingsAfterRead, settingsSettled } from './settings.ts'
@@ -257,6 +257,7 @@ function actions($: EngineInterface): BoardActions {
     },
     rows: (list, pick) => picked($, () => pickRows(list, pick)),
     chart: (pick) => picked($, () => pickChart(pick)),
+    gateMode: (mode) => picked($, () => setGateMode($, mode)),
     scroll: async (list, dir) => {
       select(list, await $.clock.now())
       moveList(list, dir * shown()[list].rows)

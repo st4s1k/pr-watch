@@ -6,13 +6,14 @@
 // the pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
 // week's time, y in % of the week used, as the week's chart (weekchart.ts). Pure, no $.
+import { weekPath } from './budget.ts'
 import type { At } from './chart.ts'
 import type { Room } from './dayroom.ts'
 import { STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { pauseLine, resumeLine } from './weekchart.ts'
-import { turnOf, zigzag } from './zigzag.ts'
+import { turnOf } from './zigzag.ts'
 
 // The chart the card draws, its dropdown's pick: the week or the day; kept across reloads (listsio.ts)
 // (the maintainer, 2026-10-14: "I want to be able to switch between ghostty and regular view": Bar, the one-row bar)
@@ -105,7 +106,7 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const used: At[] = [...(points[0]![0] < from ? [[from, usedAt(points, from)] as At] : []), ...points.filter(([x]) => x >= from)]
   const pauses = pauseLine(s, u)
   const full = pauses ? pauses[1][0] : s.from                           // where 100 % is the line
-  const z = zigzag(s, u)
+  const z = weekPath(s, u)                                             // budget mode: the budget's forecast (budget.ts)
   const over = now[1] >= 100 || !!z?.waits
   const met = z && !over ? z.meets ?? z.out : null                    // its first pause, else where it runs out
   const cross = met != null && met <= to ? z!.path.find(([x]) => x === met) ?? null : null

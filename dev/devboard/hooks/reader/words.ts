@@ -33,6 +33,7 @@ const asked = (d: BoardData) => needs(d).flatMap((n, i) => {
 function gateWords(u: Usage) {
   if (u.gate_on === false) return 'gate off'
   if (u.gate_free) return "no pause in the week's last 12 h"
+  if (u.gate_budget != null) return gateParts(u).join(', ')     // the builds' own budget: "builds 36 % of their 40 %, …"
   return 'builds pause past ' + (u.gate_points ? u.gate_points + ' points ahead' : 'the calendar') + gateParts(u).slice(1).map((p) => ', ' + p).join('')
 }
 

@@ -144,6 +144,8 @@ export type Usage = {
   gate_gap?: number                                // the resume line under the pause line, in points (gate.json, 5 by default)
   gate_resume?: boolean                            // the resume line's switch (gate.json "resume", on unless false)
   gate_held?: boolean                              // a wait holds: builds go on only under the resume line (state/gate-held.json)
+  gate_budget?: number                             // the builds' own budget, % of the week (gate.json "budget"; none: the pause line)
+  gate_builds?: number                             // the builds' own use so far, % of the week (usage.py, with a budget)
   estimated?: boolean
   week_used?: number                               // the live week with its tenths, as the gate reads it (usage.py)
   week_unit?: number                               // M units in 1 % of the week (usage.py's calibration)
@@ -158,8 +160,10 @@ export type Shares = { runner: number; bugs: number; tools: number; others: numb
 
 // The week hour by hour (usage.py --series): each point's x in % of the week's time from its start (Monday to Monday)
 // and y in % of the week used, the last one now; where the pace line starts (a refill, else 0) and the week's last
-// 12 h, in the same %; each day's name from the start; when the week started (ISO), for the Day view's hours
-export type WeekSeries = { points: [number, number][]; from: number; opens: number; days: string[]; start?: string }
+// 12 h, in the same %; each day's name from the start; when the week started (ISO), for the Day view's hours; the
+// builds' own use at the same x, and PR Watch's so far, in % (usage/builds.py)
+export type WeekSeries = { points: [number, number][]; from: number; opens: number; days: string[]; start?: string
+  builds?: [number, number][]; prwatch?: number }
 
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
 export type Pause = { by: string; since: string; waiting_for: string[] }

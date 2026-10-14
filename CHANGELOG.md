@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of My tickets on a phone
+
+- **Fixed** Nothing changes for you, only a test.
+  `test_a_phone_keeps_key_title_and_what_happens_now` failed since v1.156.0.
+  That release put each ticket's title in a box with its subtasks' fold, and the test still looked for the title alone.
+  It now checks the box, and that the title in it shows.
+
 ## v1.172.4 · 2026-10-14
 
 ### Move-out: the reference repos

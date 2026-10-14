@@ -1,19 +1,19 @@
-// The board names its session pr-watch-devboard, so messages from other sessions find the board's session by name (the
-// maintainer, 2026-10-07: "can the devboard upon start run /rename pr-watch-dev?"; 2026-10-15: "I want the rename in
-// devboard to call the session pr-watch-devboard"). /devboard names it, never the start: the hooks load in every
-// session in the clone, and each took the name ("why is devboard running automatically in this repo?"). A session that
-// already carries the name (a reload, a resume) or a name given by hand keeps it. When another live session has the
-// name, there is no pr-watch-devboard-2 ("I want a message saying that a devboard is already running, want to stop that
-// session and restart here?"): the pane asks in place of the board (components/TakeOver.tsx). Yes stops that session
-// (kill: only one still named pr-watch-devboard) and takes the name; No closes the pane. The names come from Claude
-// Code's own records, ~/.claude/sessions/<pid>.json, each counted only while its process runs (a crashed session
-// leaves its record behind).
+// The board names its session pr-watch-dev, so messages from other sessions find the board's session by name (the
+// maintainer, 2026-10-07: "can the devboard upon start run /rename pr-watch-dev?"). The board ran in a Ghostty split
+// of its own as pr-watch-devboard for a night, then came back to the dev session (2026-10-15: "gotta move back to
+// naming the session for the devboard pr-watch-dev, as it was before, in project dir and so on, the split doesn't work
+// as well as I hoped"). /devboard names it, never the start: the hooks load in every session in the clone, and each
+// took the name ("why is devboard running automatically in this repo?"). A session that already carries the name (a
+// reload, a resume) or a name given by hand keeps it. When another live session has the name, there is no
+// pr-watch-dev-2 ("I want a message saying that a devboard is already running, want to stop that session and restart
+// here?"): the pane asks in place of the board (components/TakeOver.tsx). Yes stops that session (kill: only one still
+// named pr-watch-dev) and takes the name; No closes the pane. The names come from Claude Code's own records,
+// ~/.claude/sessions/<pid>.json, each counted only while its process runs (a crashed session leaves its record behind).
 import type { EngineInterface, On } from 'claude-code'
 import { forgetLaid } from './laid.ts'
 import { PANE } from './state.ts'
 
-export const NAME = 'pr-watch-devboard'
-const DEV = 'pr-watch-dev'                   // the dev session's name, given by hand
+export const NAME = 'pr-watch-dev'
 const RENAME_MS = 0                          // on the next tick: never a command inside the /devboard command
 
 // One record of ~/.claude/sessions: what this file reads of it
@@ -22,7 +22,8 @@ export type SessionRecord = { pid?: number; sessionId?: string; name?: string; n
 // The question the pane asks: the session that holds the name, and the home folder, for ~ in its folder
 export const asking = { held: null as SessionRecord | null, home: '' }
 
-const isOurs = (name: string) => name === NAME || new RegExp('^' + NAME + '-\\d+$').test(name)
+// The board's names before: pr-watch-dev-2 for a second board, pr-watch-devboard(-2) for the split's
+const isOurs = (name: string) => /^pr-watch-dev(board)?(-\d+)?$/.test(name)
 
 // Whether /devboard gives this session the name: not when it has it, nor when it carries a name given by hand
 export const takesName = (own: SessionRecord | undefined) =>
@@ -31,10 +32,10 @@ export const takesName = (own: SessionRecord | undefined) =>
 // The other live session that has the name, if one does
 export const holderOf = (live: readonly SessionRecord[]) => live.find((r) => r.name === NAME)
 
-// Whether the status line shows with the board closed: only in the board's own session and the dev session, never in
-// the clone's other sessions (the maintainer, 2026-10-15: "so about that devboard info in a terminal without a
-// devboard, what's up with that?")
-export const showsStatus = (name: string | undefined) => name === NAME || name === DEV
+// Whether the status line shows with the board closed: only in the board's session, never in the clone's other
+// sessions (the maintainer, 2026-10-15: "so about that devboard info in a terminal without a devboard, what's up with
+// that?")
+export const showsStatus = (name: string | undefined) => name === NAME
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 

@@ -125,8 +125,9 @@ could choose which runners to leave going overnight"). One block each:
    The board reads it from `sessions/suite-<sha7>.log` (`hooks/reader/suitelog.ts`).
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
-   in pr-watch's folders (`the pr-watch clone`, `pr-watch-*`, PR Watch's state folder) from `claude agents --json`
-   (folder, busy or idle), the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
+   in pr-watch's folders (`the pr-watch clone`, `pr-watch-*`, PR Watch's state folder) from Claude Code's own session
+   records, `~/.claude/sessions/<pid>.json`, each while its claude process runs (folder, busy or idle; `claude agents
+   --json` is off where Claude Code's disableAgentView setting is on); the title counts the runners as busy too, the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
    "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's review sessions
    (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29

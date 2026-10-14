@@ -48,3 +48,11 @@ for (const folder of ['/dev/', '/dev/runner']) {
     expect(calls.registered).toEqual(['devboard', 'progress'])
   })
 }
+
+test('/devboard stays where the session started in the clone, whatever folder a cd left it in', async ($, on) => {
+  // a reload starts the board again: from the folder a shell cd had left the dev session in, it said "devboard runs
+  // only in a pr-watch clone" (2026-10-15)
+  const { calls } = stubs(on, [RUNNING], { root: CLONE })
+  await start($, '/private/tmp/scratch')
+  expect(calls.registered).toEqual(['devboard', 'progress'])
+})

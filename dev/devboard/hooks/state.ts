@@ -57,7 +57,6 @@ export const look = {
   pictures: false,                    // the terminal draws pictures (terminal.ts: Ghostty)
   blocks: false,                      // and block bars: Ghostty, also where Claude Code draws no pictures
   models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
-  rows: 0,                            // the terminal's height as the pane last saw it (0: not drawn yet), for /devboard full
 }
 
 // What the person did with it: what its buttons opened, the cards folded (kept across reloads: foldsio.ts), each list's

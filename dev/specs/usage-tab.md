@@ -94,3 +94,9 @@ on top of its line, the days from midnight. The Usage tab takes both (WORK.md's 
 budget's terms: the budget line climbs slowly (a 20 % budget about 0.12 % an hour), so the default is what it climbs in
 about 8 h (1 point of the week on a 20 % budget), the dev board's 5 points being about 8 h of its own line. Pictures:
 dev/specs/usage-lines-accepted.png, usage-resume-accepted.png, usage-zigzag-accepted.png.
+
+Later that night the dev board's gate got more, and the Usage tab item takes it too: the resume box shows the gap (not
+the line's own %) and moves with the budget; its switch picks the mode (on: the two lines alone, no pass cost counted;
+off: the room check alone); the zig-zag's row says how long passes run and wait; the Day pick names the next pause and
+go-on, with rings and their times; the next pass's room line names its cost, its usual time and the line it fits under
+("budget" in amber); the catch-up mark is thin grey. dev/specs/board-ghostty.md has each, with the maintainer's words.

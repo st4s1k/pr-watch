@@ -232,17 +232,17 @@ def matrix(text):
     if version is None:
         raise ValueError(f"too long for a QR code here ({len(data)} bytes)")
     words = codewords(data, version)
-    best = None
-    for mask in range(8):
-        grid = Matrix(version)
-        grid.functions()
-        grid.place(words)
-        grid.apply(mask)
-        grid.format_bits(mask)
-        score = grid.penalty()
-        if best is None or score < best[0]:
-            best = (score, grid)
-    return best[1].dark
+    return min((masked(version, words, mask) for mask in range(8)), key=lambda found: found[0])[1].dark
+
+
+def masked(version, words, mask):
+    """The matrix of `words` with `mask` applied: (its penalty, it). The lowest penalty wins, the first of equals."""
+    grid = Matrix(version)
+    grid.functions()
+    grid.place(words)
+    grid.apply(mask)
+    grid.format_bits(mask)
+    return grid.penalty(), grid
 
 
 def svg(text, border=4):

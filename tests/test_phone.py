@@ -1,7 +1,7 @@
 """Open the dashboard from your phone on the same Wi-Fi: the second listener, who may open the dashboard through it,
 the network it follows, Settings' section, and the one-time cleanup after the release before it. The network is the
-sandbox's (PR_WATCH_NETWORK): fe80::1 on lo0 stands for the Mac's Wi-Fi address, never the Mac's own network."""
-import hashlib
+sandbox's (PR_WATCH_NETWORK): fe80::1 on lo0 stands for the Mac's Wi-Fi address, never the Mac's own network. The
+plugin's pieces on their own (the QR code, the network, the switch on the test kit): bin/phone/tests/."""
 import http.client
 import json
 import os
@@ -19,82 +19,10 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import browser  # noqa: E402
-import phone  # noqa: E402
-import qr  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 LAN = {"ip": "fe80::1%lo0", "cidr": "fe80::/64", "interface": "lo0", "kind": "Wi-Fi", "gateway": "192.168.1.1",
        "gateway_mac": "aa:bb:cc:dd:ee:01", "local_name": "test-mac.local", "firewall": False}
-
-
-def fingerprint(rows):
-    return hashlib.sha256("".join("1" if dark else "0" for row in rows for dark in row).encode()).hexdigest()[:16]
-
-
-class QrCode(unittest.TestCase):
-    def test_known_codes(self):
-        """Both were read back by macOS's own QR reader (CoreImage) when the encoder was written: version 5 and 4,
-        so two blocks, and the mask chosen by penalty."""
-        self.assertEqual((len(qr.matrix("https://macbook-pro.tail1234.ts.net/?t=AbCdEfGhIjKlMnOpQrStUvWx")),
-                          fingerprint(qr.matrix("https://macbook-pro.tail1234.ts.net/?t=AbCdEfGhIjKlMnOpQrStUvWx"))),
-                         (37, "fc9d01eef1420fea"))
-        self.assertEqual(fingerprint(qr.matrix("c" * 60)), "5c92f7bd59febdf7")
-
-    def test_sizes_and_finder_patterns(self):
-        for length, size in ((1, 21), (14, 21), (15, 25), (84, 37), (213, 57)):
-            rows = qr.matrix("x" * length)
-            self.assertEqual(len(rows), size, length)
-            for x, y in ((0, 0), (size - 7, 0), (0, size - 7)):   # the three corners: 7x7, dark ring, light, dark 3x3
-                self.assertTrue(all(rows[y][x + i] and rows[y + 6][x + i] and rows[y + i][x] for i in range(7)))
-                self.assertFalse(rows[y + 1][x + 1])
-                self.assertTrue(rows[y + 3][x + 3])
-        with self.assertRaises(ValueError):
-            qr.matrix("x" * 214)
-        self.assertTrue(qr.svg("hi").startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"'))
-
-
-class Network(unittest.TestCase):
-    """The pieces on their own: who is a device of this network, and which network is this Mac's."""
-
-    def test_only_devices_of_the_local_network(self):
-        allowed = lambda address: phone.allowed_client(address, "192.168.1.0/24")
-        self.assertTrue(allowed("192.168.1.20"))
-        self.assertTrue(allowed("::ffff:192.168.1.20"), "IPv4 as the IPv6 socket shows it")
-        self.assertFalse(allowed("10.8.0.2"), "a VPN peer: private, but another range")
-        self.assertFalse(allowed("8.8.8.8"))
-        self.assertFalse(allowed("::ffff:8.8.8.8"))
-        self.assertFalse(allowed("127.0.0.1"))
-        self.assertFalse(allowed("not an address"))
-        self.assertTrue(phone.allowed_client("fe80::1%en0", "192.168.1.0/24"), "link-local: this link only")
-
-    def test_the_vpn_route_is_skipped(self):
-        answers = {
-            ("netstat", "-rn", "-f", "inet"): "Destination Gateway Flags Netif\n"
-                                              "default 10.129.80.94 UGScg utun5\n"
-                                              "default 192.168.0.1 UGScIg en0\n",
-            ("ipconfig", "getifaddr", "en0"): "192.168.0.243\n",
-            ("ipconfig", "getoption", "en0", "subnet_mask"): "255.255.255.0\n",
-            ("arp", "-n", "192.168.0.1"): "? (192.168.0.1) at 60:a4:b7:0:0:1 on en0 ifscope [ethernet]\n",
-            ("scutil", "--get", "LocalHostName"): "Test-Mac\n",
-            ("networksetup", "-listallhardwareports"): "Hardware Port: Wi-Fi\nDevice: en0\n",
-        }
-        real, before = phone.command, os.environ.pop("PR_WATCH_NETWORK", None)
-        phone.command = lambda *args, timeout=5: answers.get(args, "")
-        try:
-            found = phone.local_network()
-        finally:
-            phone.command = real
-            if before is not None:
-                os.environ["PR_WATCH_NETWORK"] = before
-        self.assertEqual(found, {"ip": "192.168.0.243", "cidr": "192.168.0.0/24", "interface": "en0", "kind": "Wi-Fi",
-                                 "gateway": "192.168.0.1", "gateway_mac": "60:a4:b7:0:0:1",
-                                 "local_name": "test-mac.local", "firewall": False})
-
-    def test_a_router_whose_hardware_address_is_not_known_yet_is_the_same_network(self):
-        home = {"gateway": "192.168.1.1", "gateway_mac": "aa:bb:cc:dd:ee:01"}
-        self.assertTrue(phone.same_place(home, dict(home, gateway_mac="")))
-        self.assertFalse(phone.same_place(home, dict(home, gateway_mac="aa:bb:cc:dd:ee:02")))
-        self.assertFalse(phone.same_place(home, dict(home, gateway="10.0.0.1", gateway_mac="")))
 
 
 def lan(port, path, token, host=None, body=None, origin=True, cookie=None, ip="fe80::1%lo0"):
@@ -413,9 +341,11 @@ class NoOldWords(unittest.TestCase):
     def test_the_old_way_is_gone(self):
         """The VPN way is gone: its name stays only in the changelog, the decisions, the one-time cleanup, and
         what keeps the tests off the Mac's own copy."""
-        tracked = subprocess.run(["git", "grep", "-il", "tailscale"], cwd=REPO, capture_output=True, text=True).stdout
-        self.assertEqual(set(tracked.split()) - {"CHANGELOG.md", "DECISIONS.md", "WORK.md", "bin/phone_legacy.py",
-                                                 "tests/sandbox.py", "tests/test_phone.py"}, set())
+        tracked = subprocess.run(["git", "grep", "-il", "tailscale", "--", ".", ":!dev"], cwd=REPO, capture_output=True,
+                                 text=True).stdout                 # dev/: the dev tools, never shipped
+        self.assertEqual(set(tracked.split()) - {"CHANGELOG.md", "DECISIONS.md", "WORK.md", "bin/phone/phone_legacy.py",
+                                                 "bin/phone/tests/test_access.py", "tests/sandbox.py",
+                                                 "tests/test_phone.py"}, set())
 
 
 @unittest.skipUnless(browser.available(), "no Google Chrome")

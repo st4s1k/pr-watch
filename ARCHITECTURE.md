@@ -15,7 +15,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
         \                  |                  /
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
-             · myprs · tickets · guard · rebase · updates · settings · reviews · waits · (the rest)
+             · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
@@ -80,7 +80,8 @@ PRs read too once the watcher's check moves (today each repo is read by `watch-p
 
 The services a feature uses, on the host: `clock()`, `config()`, `notify(config, text, …, critical=, at=)` (the rule
 every part keeps: nothing while shut down; with Notifications off or outside the working hours only a critical
-one), `github` (`gh`, `gh_text`, `once`), `jira` (`login`, `call`), `log(state_dir, line)`, and `report(…)` /
+one), `github` (`gh`, `gh_text`, `once`), `jira` (`login`, `call`), `log(state_dir, line)` (actions.log; a third
+argument names another log of the state folder, `core/log.py`'s `SETTINGS_LOG`), and `report(…)` /
 `recovered(…)` (the errors point).
 
 ## A feature
@@ -181,6 +182,13 @@ callers): the conflict pass, moved into `bin/rebase/`, built with the host and t
 it moves. What the plugin takes of the top comes in as a `Top` (`bin/shortpasses/top.py`), which the app gives as
 `bin/shorttop.py`.
 
+Open on your phone (`bin/phone/`): the network and the second listener, the QR code, the one-time cleanup of the
+rule an older release left in the old VPN, and Settings' switch and answer, which it serves through `routes`. The
+dashboard registers it itself, `register(host, top)`, and keeps what it gives back: the listener serves the
+dashboard's own handler, and who may come in asks it. Its `Top` (`bin/phone/top.py`) is the dashboard's parts
+(`dashboard/server.py`): the settings now, the port, the token, the handler and config.json's reads and save.
+`bin/phonectl.py` is uninstall's command line (`phonectl.py off`).
+
 Next: the move-outs in "Where each file goes", below. Every step: no visible change.
 
 ## Where each file goes
@@ -260,8 +268,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/passverdict.py` | `bin/reviews/` | reviews, the rest |
 | `bin/pausedstart.py` | `bin/netpause/` | the network pause, the rest |
 | `bin/pausepass.py` | `bin/reviews/` | reviews, the rest |
-| `bin/phone.py` | `bin/phone/` | the phone |
-| `bin/phone_legacy.py` | `bin/phone/` | the phone |
+| `bin/phonectl.py` | the host | none: it stays |
 | `bin/planlimit.py` | `bin/reviews/` | reviews, the rest |
 | `bin/postreplies.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pr-watchd.py` | the host | wave 3 (the watcher) |
@@ -272,7 +279,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/pushfixes.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pushready.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pushseen.py` | `bin/fixpush/` | Auto-push, the rest |
-| `bin/qr.py` | `bin/phone/` | the phone |
 | `bin/queueplace.py` | `bin/reviews/` | reviews, the rest |
 | `bin/readsnow.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/reapply.py` | the host | none: it stays |
@@ -374,7 +380,7 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 - reviews into a plugin, part 2 (L), queued.
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
 - rebase, the rest (S).
-- the phone (M); the reference repos (M).
+- the reference repos (M).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
 - After reviews part 2 too: the guard, the rest (M); skills, the rest (M); settings, the rest (S); Activity, Logs and
   Sessions (M).

@@ -29,7 +29,7 @@ DEFAULTS: Dict[str, Any] = {
     "update_show_whats_new": True,                      # What's new opens by itself after an update
     "session_list": False,
     "merged_keep": 86400,                               # s a merged PR stays on the page; 0: none (bin/merged/)
-    "phone_access": False,                              # Open on your phone, on the same Wi-Fi (phone.py)
+    "phone_access": False,                              # Open on your phone, on the same Wi-Fi (bin/phone/)
     "auto_review": {},
     "errors": {},
     "repos": [],

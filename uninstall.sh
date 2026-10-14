@@ -64,7 +64,7 @@ SETUP=(/usr/bin/python3 "$REPO_DIR/bin/setup.py"); [ $DRY = 1 ] && SETUP_DRY=(--
 "${SETUP[@]}" clean-repos --no-hook ${SETUP_DRY[@]+"${SETUP_DRY[@]}"} | sed 's/^/  /' || echo "  cleaning the repos' folders failed"
 "${SETUP[@]}" unhook ${SETUP_DRY[@]+"${SETUP_DRY[@]}"} | sed 's/^/  /' || echo "  the session hook was not removed"
 # Open on your phone: off, so the dashboard stops listening on the network
-run /usr/bin/python3 "$REPO_DIR/bin/phone.py" off | sed 's/^/  /' || echo "  phone access was not switched off"
+run /usr/bin/python3 "$REPO_DIR/bin/phonectl.py" off | sed 's/^/  /' || echo "  phone access was not switched off"
 # the check, before a purge takes the files it reads: nothing of pr-watch may still run
 [ $DRY = 1 ] || "${PRWATCH[@]}" still-running ${BY[@]+"${BY[@]}"} || true
 if [ $PURGE = 1 ]; then                                    # everything pr-watch wrote: settings, state, the app's logs

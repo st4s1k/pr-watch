@@ -388,7 +388,7 @@ class Sandbox:
         return self.wait_for(came, step=0.1)
 
     def network(self, facts=None):
-        """The network the dashboard sees (bin/phone.py local_network): facts, or {} for none. Whole: the server
+        """The network the dashboard sees (bin/phone/phone.py local_network): facts, or {} for none. Whole: the server
         reads it every 0.5 s, and an empty file is no network."""
         write_whole(self.env["PR_WATCH_NETWORK"], facts or {})
 

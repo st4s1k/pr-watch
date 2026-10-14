@@ -51,3 +51,4 @@
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
 - [Dev board edits run live](devboard-edits-run-live.md) — every save in dev/devboard shows on the maintainer's board at once; build layout changes in a worktree
+- [rtk proxy required](rtk-proxy-required.md) — all sessions go through 127.0.0.1:8080; proxy down = ECONNREFUSED everywhere; launchd service app.rtk-ai.rtk-proxy

@@ -10,21 +10,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A push that waits for the network replays over main when main moved, instead of stopping the build lane.** *(S · bug)*
-   On 2026-10-14 at 06:57 the network was down, so the fetch before the push failed without a word. The item ("Move-out: the reference repos") was replayed over an old main: c6237a1, without three commits pushed at 05:49. Its push failed for 5 hours as "GitHub not reachable?". At 12:06 the network came back. The fetch saw main had moved, and the lane stopped with "stopping: the item being tested failed", though no test had failed. A doctor replayed the item by hand and pushed it as 19fac1b (v1.172.4).
-   Expected: when main moved while the push waits, the item is replayed over the new main, as on the first try, and pushed. It stops only when the replay cannot. The stop line says why: "the push could not land", not "the item being tested failed".
-   Where: runner/ts/push.ts toMain(), the retry loop; runner/ts/buildloop.ts, the line said when finish() fails.
-   Tests: push.test.mjs "main moves while the push waits": replayed and pushed; a replay that cannot still stops.
-2. **A tools item whose only clash with main is the board's version line settles it itself, instead of parking.** *(S · behaviour)*
+1. **A tools item whose only clash with main is the board's version line settles it itself, instead of parking.** *(S · behaviour)*
    On 2026-10-14 and 2026-10-15 three tools items parked with "it clashes with main (devboard/.claude-plugin/plugin.json): rebase it by hand". Each clash was only the "version" line: the item and a hand commit on main had both bumped it. Each then needed a hand rebase, or a full rebuild once put back in the Queue.
    Expected: when the rebase's only conflict is plugin.json's "version" line, the runner takes main's version, bumps it as the item did (minor or patch), goes on with the rebase and checks again as usual. A clash in any other line or file still parks as now.
    Where: runner/ts/toolsland.ts, the rebase step that returns `clash`.
    Tests: only the version clashes (main 1.42.0, the item 1.40.1 → 1.41.0): it lands as 1.43.0; a patch bump on the item gives 1.42.1; the description clashes too: parked as now.
    Confirmed: the maintainer, 2026-10-15: "yes to all three", to "when the version is the only clash, the tools runner takes main's version and bumps it".
-3. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+2. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about 02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds start to wait), each queue's when its item under the line can start again (the line has climbed to the use after the items above it), later in the Queue because more build cost runs before its item. Today devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests): a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the go-on time alone; the from time equals the Day view's for the same usage. Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
    Rebuilt from main (2026-10-15): its first build (branch tools/the-queues-pause-line-says-when-builds-s, board 1.30.5) clashes with today's dayview.ts, forecast.ts and model.ts.
-4. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+3. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -37,7 +32,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+4. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -71,6 +66,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 ## Waiting for the maintainer
 
 Nothing waits.
+- **A push that waits for the network replays over main when main moved, instead of stopping the build lane.** *(S ·
+  bug)* Parked by the tools runner on 2026-10-15 02:42: the build session did not finish (no result line). Its branch:
+  tools/a-push-that-waits-for-the-network-replay (git log -p
+  origin/main..tools/a-push-that-waits-for-the-network-replay). Back into the Queue by hand once settled. The item: On
+  2026-10-14 at 06:57 the network was down, so the fetch before the push failed without a word. The item ("Move-out: the
+  reference repos") was replayed over an old main: c6237a1, without three commits pushed at 05:49. Its push failed for 5
+  hours as "GitHub not reachable?". At 12:06 the network came back. The fetch saw main had moved, and the lane stopped
+  with "stopping: the item being tested failed", though no test had failed. A doctor replayed the item by hand and
+  pushed it as 19fac1b (v1.172.4). Expected: when main moved while the push waits, the item is replayed over the new
+  main, as on the first try, and pushed. It stops only when the replay cannot. The stop line says why: "the push could
+  not land", not "the item being tested failed". Where: runner/ts/push.ts toMain(), the retry loop;
+  runner/ts/buildloop.ts, the line said when finish() fails. Tests: push.test.mjs "main moves while the push waits":
+  replayed and pushed; a replay that cannot still stops.
 
 ## Done
 

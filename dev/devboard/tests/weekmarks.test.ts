@@ -1,8 +1,8 @@
 // The week chart's marks (weekmarks.ts): where the week runs out at the gate and where the calendar catches up, their
 // times above the chart, the later one a row up when they would touch; the days from midnight; the card's lines for
-// them, a blank line before each, "no pause from" last; while builds wait, where they go on; the Bar view's words under
-// its bar, while builds wait its row saying when they go on, and the gate's boxes on their lines whatever the card
-// draws above them.
+// them, a blank line before each, "no pause from" last; while builds wait, where they go on; no zig-zag over the pause
+// line; the Bar view's words under its bar, while builds wait its row saying when they go on, and the gate's boxes on
+// their lines whatever the card draws above them.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { CHART_ROWS, scale, sizeOf } from '../hooks/chart.ts'
@@ -10,8 +10,9 @@ import { dayRow } from '../hooks/components/WeekChart.tsx'
 import { frame, height, inFlow, type Node } from '../hooks/layout.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
 import { mix, PALETTES, type Rgb } from '../hooks/palette.ts'
-import { weekPixels } from '../hooks/weekchart.ts'
+import { pauseLine, weekPixels } from '../hooks/weekchart.ts'
 import { catchesUp, columnOf, daysOf, goesOn, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
+import { zigzag } from '../hooks/zigzag.ts'
 import { SHIPPING } from './fixtures.ts'
 import { board, find, must, runs, said, shownAll } from './kit.tsx'
 
@@ -118,6 +119,43 @@ test('builds wait now: a thin green line from the dot to the resume line, a gree
   expect(runs(must(b, 'u-times-0')).filter(([, c]) => c === 'success')).toEqual([['Wed 22:00', 'success']])
   expect(runs(must(b, 'u-back'))).toEqual([['builds go on about ', 'inactive'], ['Wed 22:00', 'success'], [', in about 21 h', 'inactive']])
   expect(find(b, 'u-gap-back')).toBeUndefined()                                     // no mark line of its own: u-back says it
+})
+
+// How many pixels of a picture are `c`, at any strength, from the column `left` to `right` (8 pixels in from each),
+// those `keep` keeps (by column and row)
+function inside(src: { rgba: string; width: number; height: number }, c: Rgb, left: number, right: number, keep = (_x: number, _y: number) => true) {
+  const bytes = Uint8Array.from(atob(src.rgba), (ch) => ch.charCodeAt(0))
+  let n = 0
+  for (let y = 0; y < src.height; y++) {
+    for (let x = Math.round(left) + 8; x < Math.round(right) - 8; x++) {
+      const i = (y * src.width + x) * 4
+      if (bytes[i] === c.r && bytes[i + 1] === c.g && bytes[i + 2] === c.b && bytes[i + 3]! > 0 && keep(x, y)) n += 1
+    }
+  }
+  return n
+}
+
+test('no zig-zag over the pause line where it rides it (no gap, the resume line off); its climbs, waits and run-out stay', () => {
+  const P = PALETTES.dark
+  const { width, height } = sizeOf(96, CHART_ROWS)
+  const at = scale(width, height, [0, 100], [0, 100])
+  const col = (x: number) => at([x, 0])[0]
+  const W = { ...U, gate_points: 30 }                                                // builds wait: the week's tone red
+  for (const off of [{ ...W, gate_resume: false }, { ...W, gate_gap: 0 }]) {
+    const z = zigzag(TODAY, off)!                                                    // flat to the pause line, then on it to 100 %
+    expect([near(z.back![0]), near(z.out), z.path.length]).toEqual([31.9, 70, 3])
+    const src = weekPixels(TODAY, off, P, 96, CHART_ROWS)
+    expect(inside(src, P.error, col(31.9), col(70))).toBe(0)                         // no red line over the amber one
+    expect(inside(src, P.error, col(70) - 12, col(70) + 12)).toBeGreaterThan(50)    // the run-out upright
+    expect(inside(src, P.success, col(24.69), col(31.9))).toBeGreaterThan(20)       // the flat part, green
+  }
+  expect(inside(weekPixels(TODAY, W, P, 96, CHART_ROWS), P.error, col(36.9), col(70))).toBeGreaterThan(50)   // a gap: up, flat, up, as before
+  const A = { ...U, gate_points: 50, gate_resume: false }                           // under the pause line, amber: up to it, then on it
+  const meets = zigzag(TODAY, A)!.meets!
+  const [from, to] = pauseLine(TODAY, A)!
+  const [[x0, y0], [x1, y1]] = [at(from), at(to)]
+  const under = (x: number, y: number) => y > y0 + ((x - x0) * (y1 - y0)) / (x1 - x0) + 4   // below the pause line, off it
+  expect(inside(weekPixels(TODAY, A, P, 96, CHART_ROWS), P.warning, col(24.69), col(meets), under)).toBeGreaterThan(20)   // the climb
 })
 
 // The row a card's line starts at as the terminal draws the card: its border, then every row before it, a bare string

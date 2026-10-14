@@ -1,8 +1,9 @@
 // The Usage card's Day view as a picture (its numbers: dayview.ts): a faint line at every hour and a stronger one every
 // 3 h, what was used so far with the area under it and a dot at now in the week's tone, the calendar as a grey line,
 // where builds pause as an amber dashed line, where they go on after a wait as a green one, and the zig-zag dotted
-// from now (zigzag.ts), a ring where it first meets the pause line (a dotted drop under it), to the day's end; while
-// builds wait now, its flat part thin, dashed and green to where they go on, as the week's. The gate's room at now (dayroom.ts) as a bar on the
+// from now (zigzag.ts; not where it rides the pause line, as the week's), a ring where it first meets the pause line (a
+// dotted drop under it), to the day's end; while builds wait now, its flat part thin, dashed and green to where they go
+// on, as the week's. The gate's room at now (dayroom.ts) as a bar on the
 // dot at true size: what the builds running still spend in the week's tone, the next build's cost on top, green when
 // it fits under the pause line, red when it waits, then a dotted line from its top to an amber ring where builds go on
 // and a dotted drop under it. No words in it: the hours are a text row under it. Pure, no $.
@@ -12,6 +13,7 @@ import { HOUR, type Day } from './dayview.ts'
 import { base64 } from './base64.ts'
 import { mix, type Palette, type Rgb } from './palette.ts'
 import { across, area, block, canvas, dot, line, polyline, ring, upright, type Canvas, type Point } from './pixels.ts'
+import { rides } from './zigzag.ts'
 
 const BAR = 8                                          // the room's bar: this many pixels each side of now, wider than the dot
 const RING = 6                                         // a ring's radius, in pixels
@@ -35,7 +37,9 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   const now = used[used.length - 1]!
   const [z0, z1] = [day.zig[0], day.zig[1]]
   const waits = day.over && !!z0 && !!z1 && z1[1] === z0[1]                             // builds wait now: its flat part
-  for (let i = waits ? 2 : 1; i < day.zig.length; i++) draw([day.zig[i - 1]!, day.zig[i]!], tone, 3)   // the zig-zag
+  for (let i = waits ? 2 : 1; i < day.zig.length; i++) {                                // the zig-zag: none on the pause line, as the week's
+    if (!rides(day.line, day.zig[i - 1]!, day.zig[i]!)) draw([day.zig[i - 1]!, day.zig[i]!], tone, 3)
+  }
   if (waits) across(cv, at(z0!)[1], at(z0!)[0], at(z1!)[0], p.success, 0.6, 3)          // thin and green, as the week's
   if (day.cross) marked(cv, at(day.cross), foot, tone)
   if (day.back) marked(cv, at(day.back), foot, p.success)                                // where builds go on, in green

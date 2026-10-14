@@ -39,6 +39,7 @@ STOPPED = os.path.join(STATE, "STOPPED")            # the dev board's Stop: ever
 STOP = os.path.join(STATE, "STOP")                  # the feature runner stops after its item
 STOP_BUGS = os.path.join(STATE, "STOP-bugs")        # the bug runner stops after its item
 STOP_TOOLS = os.path.join(STATE, "STOP-tools")      # the tools runner stops after its item
+SESSIONS = os.path.join(ROOT, "sessions")           # each runner session's answer, its id in <answer>.sid (runner/live.py)
 
 
 def work(name):

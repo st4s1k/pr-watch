@@ -122,6 +122,6 @@ def carried(earlier: Optional[Mapping[str, Any]], head: str, verdict: Optional[s
     pass's lock found the earlier one's before it, not your approval. Else nothing. verdict None: a mark by hand,
     which keeps nothing."""
     earlier = earlier or {}
-    if earlier.get("head") != head:
+    if verdict is None or earlier.get("head") != head:
         return {}
     return {key: earlier[key] for key in KEPT.get(verdict, ()) if earlier.get(key)}

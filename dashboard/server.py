@@ -197,17 +197,12 @@ keeps it up while someone looks at it.
                            itself, and every one only from the page's own Origin.
     GET  /vendor/<file>    xterm.js, its fit addon and its style (dashboard/vendor/, MIT), when a terminal opens;
                            GET /fonts/<file>: the page's fonts, the one address without the token (fontfiles.py)
-    GET  /api/phone        Settings' "Open on your phone" (bin/phone.py): {on, status (off, listening, no-network,
-                           other-network, port-taken), url, network, lines [{text, level}], qr (an SVG of the url,
-                           or "")}
+    GET  /api/phone, POST /api/phone   Settings' "Open on your phone": the phone plugin's routes (bin/phone/)
     POST /api/ui           {"theme": "cosmic"}: kept in <state_dir>/ui.json (mode 600) and put into every page served
                            after it, before it paints; /api/status carries it as "ui", so open pages follow
-    POST /api/phone        {"on": true|false}: starts or stops the listener on this Mac's local network address,
-                           remembers that network (on) and sets phone_access in config.json; answers {ok, message,
-                           phone} (phone: as GET). DRY_RUN=1: says what it would do.
 
 Who may ask: on 127.0.0.1, a request whose Host is this Mac (127.0.0.1, localhost). While phone_access is on, a second
-listener on this Mac's local network address (bin/phone.py, never every interface) answers a device of that
+listener on this Mac's local network address (bin/phone/, never every interface) answers a device of that
 network only (a private address in its range), with the Host that address or <name>.local. From there the setup
 (/setup, /api/setup/...), the update (POST /api/update), Undo last save, the terminal and a Settings save that
 changes a key of RISKY never answer: those are for the Mac itself. A POST must come from the page itself (its
@@ -244,7 +239,6 @@ import secrets
 import select
 import shutil
 import signal
-import socketserver
 import subprocess
 import sys
 import threading
@@ -269,16 +263,14 @@ import authors  # noqa: E402
 import autohandled  # noqa: E402
 import background  # noqa: E402
 import cardread  # noqa: E402
-import phone  # noqa: E402
-import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
-import qr  # noqa: E402
 import reviewmarks  # noqa: E402
 import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 import threadcarry  # noqa: E402
 import merged.api as merged_api, netpause.api as netpause_api, reviews.api as reviews_api  # noqa: E402,E401
+from phone import api as phone_api  # noqa: E402
 sys.path.insert(0, HERE)
 import logread  # noqa: E402
 import mytickets, pages  # noqa: E402,E401
@@ -361,6 +353,10 @@ SAVED_PORT, SAVED_TOKEN = saved_address()
 SAVED_PORT_WAIT = float(os.environ.get("PR_WATCH_PORT_WAIT") or 3)   # s a start waits for its saved port to free up
 TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.token_urlsafe(18)
 SERVER = None
+PHONE = phone_api.register(prwatch.HOST, phone_api.Top(   # Open on your phone: its listener and Settings' switch
+    settings=lambda: settings_now(), port=lambda: SERVER.server_address[1] if SERVER is not None else None,
+    token=lambda: TOKEN, handler=lambda: Handler, config_exists=lambda: config_exists(), read_raw=prwatch.read_raw,
+    save_config=prwatch.save_config, dry_run=DRY_RUN))
 ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = newcode.Restart(lambda: updates.installing_now(settings_now()), lambda: hand_over())   # on new code
@@ -374,7 +370,6 @@ LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: 
               "/gallery", *merged_api.LOCAL, *mytickets.LOCAL)   # the gallery, Delete branches, your instructions
 RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
          "auto_update", "session_list")                # a Settings save from the phone may not change these
-PHONE_EVERY = float(os.environ.get("PR_WATCH_PHONE_EVERY") or 15)   # the network looked at this often while on
 VENDOR = {"xterm.js": "text/javascript; charset=utf-8", "addon-fit.js": "text/javascript; charset=utf-8",
           "xterm.css": "text/css; charset=utf-8"}      # dashboard/vendor/: the terminal's xterm.js (MIT), read by the page
 COOKIE = "pr-watch-token"                              # the token on the phone, where the page drops it from the URL
@@ -1061,7 +1056,7 @@ def hand_over():
     time.sleep(0.5)                                       # let the answer reach the page first
     SERVER.shutdown()
     SERVER.server_close()
-    phone_stop()                                          # its port too: the new server listens there
+    PHONE.stop()                                          # its port too: the new server listens there
     env = dict(os.environ, PR_WATCH_DASH_PORT=str(port), PR_WATCH_DASH_TOKEN=TOKEN)
     with open(os.path.join(WATCH_DIR, "dashboard.out"), "a") as out:
         subprocess.Popen([sys.executable, os.path.join(HERE, "server.py")], env=env, stdout=out, stderr=out,
@@ -1270,7 +1265,7 @@ def apply_config(raw, check_only, request=None, remote=False, by=None):
     if errors or check_only:
         return {"ok": not errors, "errors": errors, "config": clean}
     old = SETTINGS
-    try:                                                 # only its own switch changes it (phone_switch): a Save from a
+    try:                                                 # only its own switch changes it (bin/phone/): a Save from a
         clean["phone_access"] = bool(prwatch.read_raw().get("phone_access"))   # form loaded earlier, or Undo, never
     except (OSError, ValueError, AttributeError):        # lets the phone in again
         clean["phone_access"] = False
@@ -1953,7 +1948,7 @@ def setup_install(request):
             errors["session_list"] = status_text[len("failed: "):]
     if errors:
         return {"ok": False, "errors": errors, "message": "Some answers need a fix."}
-    try:                                                  # only its own switch changes it (phone_switch)
+    try:                                                  # only its own switch changes it (bin/phone/)
         clean["phone_access"] = bool(prwatch.read_raw().get("phone_access")) if config_exists() else False
     except (OSError, ValueError, AttributeError):
         clean["phone_access"] = False
@@ -2189,110 +2184,6 @@ def activity(kind="", repo="", page="1"):
             "total": len(shown), "kinds": kinds, "repos": repos, "path": WATCH_DIR, "models": modelweek.lines(config)}
 
 
-# ---------- Open on your phone: a second listener on this Mac's local network (bin/phone.py) ----------
-
-def server_port():
-    return SERVER.server_address[1] if SERVER is not None else SAVED_PORT
-
-
-class PhoneServer(ThreadingHTTPServer):
-    """The listener on the local network's address: its requests come from the phone (Handler.authorised)."""
-    lan = True
-
-    def __init__(self, ip, port):
-        self.address_family, address = phone.bind_address(ip, port)
-        super().__init__(address, Handler)
-
-    def server_bind(self):                               # no name lookup of the address (a slow DNS would hold it)
-        socketserver.TCPServer.server_bind(self)
-        self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
-
-
-PHONE = phone.Listener(PhoneServer)
-PHONE_STOPPED = threading.Event()                        # this server is stopping: the listener stays off
-
-
-def phone_follow():
-    """The listener follows the switch and the network. Returns its status."""
-    on = bool(settings_now().get("phone_access")) and SERVER is not None and not PHONE_STOPPED.is_set()
-    return PHONE.reconcile(on, WATCH_DIR, server_port())
-
-
-def phone_stop():
-    PHONE_STOPPED.set()
-    PHONE.stop()
-
-
-def phone_loop(turn=PHONE_EVERY):
-    """The one-time cleanup, then a look at the network every turn while phone access is on (so also within a turn
-    of a wake)."""
-    if config_exists() and not DRY_RUN:
-        phone_once()
-    while True:
-        try:
-            if settings_now().get("phone_access") or PHONE.server:
-                phone_follow()
-        except Exception as failure:
-            report("phone access", "error", f"Open on your phone: the network could not be read: {failure}",
-                   traceback.format_exc())
-        time.sleep(turn)
-
-
-def phone_answer():
-    answer = phone.state(bool(settings_now().get("phone_access")), PHONE, TOKEN)
-    try:
-        answer["qr"] = qr.svg(answer["url"]) if answer["url"] else ""
-    except ValueError:                                   # too long for the code: the address alone
-        answer["qr"] = ""
-    return answer
-
-
-def phone_switch(request):
-    """Settings' switch: the listener on or off, the network it is turned on in, and phone_access in config.json.
-    Returns {ok, message, phone}."""
-    on = request.get("on")
-    if not isinstance(on, bool):
-        return {"ok": False, "message": "send {\"on\": true} or {\"on\": false}"}
-    if not config_exists():
-        return {"ok": False, "message": "no config.json yet: run the setup first"}
-    if DRY_RUN:
-        return {"ok": True, "message": f"would {'start' if on else 'stop'} listening on the local network (dry run)",
-                "phone": phone_answer()}
-    network = phone.local_network() if on else {}
-    if on and not network:
-        return {"ok": False, "message": "this Mac has no Wi-Fi or network address right now: connect, then switch on",
-                "phone": phone_answer()}
-    raw = prwatch.read_raw()
-    if on:
-        phone.remember(WATCH_DIR, network)
-    if bool(raw.get("phone_access")) != on:
-        raw["phone_access"] = on
-        prwatch.save_config(raw, by="dashboard: Phone switch")
-        log_setting(f"phone access {'on' if on else 'off'}" + (f": {phone.label(network)}" if on else ""))
-    if not on:
-        phone.forget(WATCH_DIR)
-    status = phone_follow()
-    message = {"off": "off", "listening": f"listening on {phone.label(network)}",
-               "port-taken": f"on, but port {server_port()} is used by another app"}.get(status, status)
-    return {"ok": True, "message": message, "phone": phone_answer()}
-
-
-def phone_once():
-    """At start: the one-time cleanup after an update from the release before Same Wi-Fi (phone_legacy)."""
-    try:
-        raw = prwatch.read_raw()
-        done, turn_off = phone_legacy.clean_up(WATCH_DIR, server_port(), raw)
-        if done:
-            log_setting(f"phone access: {done}")
-        if turn_off:
-            raw["phone_access"] = False
-            prwatch.save_config(raw, by="update: the old phone setting cleaned up")
-            log_setting("phone access off: it now works over the same Wi-Fi; switch it on again in Settings")
-    except Exception as failure:
-        report("phone access", "warning", f"Open on your phone: the old setting was not cleaned up: {failure}",
-               traceback.format_exc())
-
-
 def skills_repoint():
     """The installed skills' helpers find pr-watch through <state_dir>/skills/.pr-watch: kept pointing at this copy
     (an app moved or renamed since the last update)."""
@@ -2344,12 +2235,12 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         remote = getattr(self.server, "lan", False)
         self.remote = remote
-        name = phone.plain(host_name(self.headers.get("Host"))) if remote else host_name(self.headers.get("Host"))
+        name = phone_api.plain(host_name(self.headers.get("Host"))) if remote else host_name(self.headers.get("Host"))
         if remote:
-            if not phone.allowed_client(self.client_address[0], PHONE.cidr()):
+            if not phone_api.allowed_client(self.client_address[0], PHONE.listener.cidr()):
                 self.refuse("This PR Watch answers only devices on its own network.")
                 return False
-            if not (settings_now().get("phone_access") and name in PHONE.hosts()):
+            if not (settings_now().get("phone_access") and name in PHONE.listener.hosts()):
                 self.refuse("This address does not open PR Watch.")
                 return False
         elif name not in LOCAL_HOSTS:
@@ -2361,7 +2252,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if remote and self.command == "POST":             # a page of another address cannot post here
             origin = urllib.parse.urlparse(self.headers.get("Origin") or "")
-            if phone.plain(host_name(origin.netloc)) != name:
+            if phone_api.plain(host_name(origin.netloc)) != name:
                 self.refuse("This opens only from PR Watch's own page.")
                 return False
         query = urllib.parse.parse_qs(parsed.query)
@@ -2545,7 +2436,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/status":
             self.send(200, status())
         elif path == "/api/stream":
-            phone_on = lambda: settings_now().get("phone_access") and PHONE.server   # noqa: E731
+            phone_on = lambda: settings_now().get("phone_access") and PHONE.listener.server   # noqa: E731
             HUB.serve(self, phone_on if self.remote else None)
         elif path == "/api/summary":
             self.send(200, menu_summary())
@@ -2571,8 +2462,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, activity(*(query.get(key, [""])[0] for key in ("kind", "repo", "page"))))
         elif path == "/api/sessions":                    # the Sessions sheet: every session PR Watch started
             self.send(200, sessionsheet.answer(settings_now(), query.get("page", ["1"])[0]))
-        elif path == "/api/phone":
-            self.send(200, phone_answer())
         elif path == "/api/setup/state":
             self.send(200, setup_state())
         elif path == "/api/setup/login":
@@ -2615,14 +2504,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         if ("POST", path) in ROUTES:                    # a feature's own address
             self.send(*ROUTES["POST", path](request, WATCH_DIR))
-            return
-        if path == "/api/phone":
-            try:
-                result = phone_switch(request)
-            except Exception as failure:
-                result = {"ok": False, "message": f"not switched: {str(failure)[:200]}"}
-                report("phone access", "error", f"Open on your phone failed: {failure}", traceback.format_exc())
-            self.send(200 if result["ok"] else 400, result)
             return
         if path in ("/api/config", "/api/config/rollback"):
             try:
@@ -3031,7 +2912,8 @@ def main():
         pause_moved()
         threading.Thread(target=look_for_update, daemon=True).start()
         skills_repoint()
-    threading.Thread(target=phone_loop, daemon=True).start()   # also after a first setup: it reads the switch
+    threading.Thread(target=PHONE.loop, args=(lambda: WATCH_DIR,), daemon=True).start()   # after a first setup
+                                                                    # too: it reads the switch, and the folder moved
     threading.Thread(target=health_loop, daemon=True).start()
     def stop(*_):
         RESTART.stop()                                    # a start took its place, or Quit: no restart after it
@@ -3044,7 +2926,7 @@ def main():
     server.serve_forever()
     unregister_pid(registered)
     terminal.close_all()                                 # detaches the open terminals: their sessions go on
-    phone_stop()                                         # the next server listens again (phone_follow)
+    PHONE.stop()                                         # the next server listens again (its follow)
     RESTART.before_exit()                                # do not exit before the new server is started
     if PURGED["done"]:                                   # a read that ended after the uninstall may have written there
         shutil.rmtree(WATCH_DIR, ignore_errors=True)

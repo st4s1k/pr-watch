@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Open on your phone moves into a plugin
+- **Changed** Nothing changes for you, only where the code lives. Open on your phone is now a plugin, `bin/phone/`:
+  the network, the second listener, the QR code and the cleanup of the old rule.
+- **Changed** Settings' switch and its answer, `GET` and `POST /api/phone`, now come from the plugin. The dashboard
+  gives it a `Top` of its own parts.
+- **Changed** `bin/phone.py`, `bin/qr.py` and `bin/phone_legacy.py` are gone. The uninstall now runs
+  `bin/phonectl.py off` to turn phone access off.
+
 ## v1.172.2 · 2026-10-14
 
 ### The conflict pass moves into the rebase plugin

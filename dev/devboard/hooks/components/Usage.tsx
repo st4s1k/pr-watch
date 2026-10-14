@@ -25,8 +25,8 @@ import { Dropdown, face } from '../ui/Dropdown.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
-import { marksOf, type Mark } from '../weekmarks.ts'
-import { climbRate, turnOf } from '../zigzag.ts'
+import { goesOn, marksOf, type Mark } from '../weekmarks.ts'
+import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -45,10 +45,21 @@ function resumeBox(u: Week): Seg {
     width={WIDTH} />, columns: WIDTH }
 }
 
-// What the gate does: "on pace · no pause from Sun 20:00", or "2 % ahead · on pace again about Thu 14:20 · no pause
-// from Sun 20:00"; switched off, builds never pause. The most parts that fit `room`, the first part first
+// When builds go on after the wait that holds now: the zig-zag's time and how many hours from now where the week's
+// hours were read (weekmarks.ts), else usage.py's time while builds wait; null when they do not wait
+function goOnOf(u: Week): { time: string; hours: number | null } | null {
+  const back = u.series ? goesOn(u.series, u) : null
+  return back ? { time: back.time, hours: back.hours } : gateOf(u).waits && u.gate_back ? { time: u.gate_back, hours: null } : null
+}
+
+// ", in about 18 h", when it is known
+const inHours = (g: { hours: number | null }) => (g.hours != null ? ', in ' + aboutHours(g.hours) : '')
+
+// What the gate does: "on pace · no pause from Sun 20:00", or "2 % ahead · builds go on about Thu 14:20, in about 18 h
+// · no pause from Sun 20:00"; switched off, builds never pause. The most parts that fit `room`, the first part first
 export function gateWords(u: Week, room = 99) {
-  const parts = gateParts(u)
+  const g = goOnOf(u)
+  const parts = gateParts(u, g ? 'builds go on about ' + g.time + inHours(g) : '')
   const ways = !gateOf(u).on ? ['builds never pause', 'never pause', ''] : [...parts.map((_, i) => parts.slice(0, parts.length - i).join(' · ')), '']
   return ways.find((w) => textWidth(w) <= room) || ''
 }
@@ -115,8 +126,15 @@ function resumeSegs(u: Week, w: number): Seg[] {
   return [{ t: '┇ ', c: 'success' }, grey([at + 'gap ', at, 'gap ', ''].find(fits) ?? ''), resumeBox(u)]
 }
 
-// While builds wait, when the week is on pace again: "on pace again about Thu 14:20"
-const backParts = (u: Week): Seg[][] => (gateOf(u).waits && u.gate_back ? [[grey('on pace again about ' + u.gate_back)]] : [])
+// While builds wait, when they go on (the maintainer, 2026-10-14: "a time estimate of how long will it take"): "builds
+// go on about Thu 07:50, in about 18 h", the time in green as the chart's mark; the longest way that fits `w`
+function backSegs(u: Week, w: number): Seg[] {
+  const g = goOnOf(u)
+  if (!g) return []
+  const ways: Seg[][] = [[grey('builds go on about '), { t: g.time, c: 'success' }, ...(g.hours != null ? [grey(inHours(g))] : [])],
+    [grey('builds go on about '), { t: g.time, c: 'success' }], [grey('go on about '), { t: g.time, c: 'success' }]]
+  return ways.find((x) => segsWidth(x) <= w) || ways[ways.length - 1]!
+}
 
 // A mark the week's chart draws, named: "┇ runs out · at this week's usual pace, 1.5 % an hour: builds run about 6 h,
 // then wait about 8 h" in red (zigzag.ts turnOf; with no gap or the resume line off "held to the pause line", with the
@@ -126,9 +144,8 @@ function markParts(m: Mark, u: Week): Seg[][] {
   const rate = u.series ? climbRate(u.series) : null
   const pace = rate != null ? "at this week's usual pace, " + rate.toFixed(1) + ' % an hour' : ''
   const turn = u.series ? turnOf(u.series, u) : null
-  const h = (n: number) => (n < 1 ? 'under 1 h' : 'about ' + Math.round(n) + ' h')
   const how = !gateOf(u).on ? '' : !turn ? ', held to the pause line'
-    : turn.run == null ? ', under the pause line' : ': builds run ' + h(turn.run) + ', then wait ' + h(turn.wait)
+    : turn.run == null ? ', under the pause line' : ': builds run ' + aboutHours(turn.run) + ', then wait ' + aboutHours(turn.wait)
   return [[{ t: '┇ ', c: 'error' }, grey('runs out')], ...(pace ? [[grey(pace + how)]] : [])]
 }
 
@@ -157,7 +174,8 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
   }
   const col = nameWidth(u, iw)
   const shown = shownChart(u, chart)
-  const marks = shown === 'week' && u.series ? marksOf(u.series, u) : []
+  const marks = shown === 'week' && u.series ? marksOf(u.series, u).filter((m) => m.kind !== 'back') : []   // the go-on: u-back says it
+  const back = backSegs(u, iw)
   const free = freeParts(u, iw)
   const resume = resumeSegs(u, iw)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
@@ -173,7 +191,7 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null }:
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
       <Line key="u-gate" width={iw} segs={gateSegs(u, iw)} />
-      {line('u-back', backParts(u))}
+      {back.length ? [<Line key="u-back" width={iw} segs={back} />] : []}
       {resume.length ? [<Gap key="u-gap-resume" />, <Line key="u-resume" width={iw} segs={resume} />] : []}
       {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m, u))])}
       {(marks.length || resume.length) && free.length ? [<Gap key="u-gap-free" />] : []}

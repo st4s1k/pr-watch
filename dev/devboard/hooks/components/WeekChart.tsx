@@ -7,12 +7,12 @@ import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
 import type { Usage, WeekSeries } from '../model.ts'
-import { pad, type Seg } from '../text.ts'
+import { pad, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Line } from '../ui/Line.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { weekPicture } from '../weekchart.ts'
-import { daysOf, marksOf, timeRows } from '../weekmarks.ts'
+import { daysOf, marksOf, timeRows, type Mark } from '../weekmarks.ts'
 import { dayRows } from './DayChart.tsx'
 
 // "Mon     Tue     Wed …": each day's name where its day starts (`starts`, in % of the week; a seventh of it each when
@@ -26,13 +26,15 @@ export function dayRow(days: string[], width: number, starts: number[] = days.ma
 }
 
 // The marks' times, a row each, the top one first: "Fri 12:50" in red over where the week runs out, "Fri 16:00" in white
-// over where the calendar catches up, each centred on its line
+// over where the calendar catches up, "Thu 07:50" in green over where builds go on after the wait that holds now, each
+// centred on its line
+const TIMES: Record<Mark['kind'], Omit<TextSeg, 't'>> = { out: { c: 'error' }, meet: { b: true }, back: { c: 'success' } }
 function timeLines(u: Usage & { series: WeekSeries }, width: number) {
   return timeRows(marksOf(u.series, u), width, CHART_ROWS).map((row, i) => {
     const segs: Seg[] = []
     let col = 0
     for (const p of row) {
-      segs.push({ t: ' '.repeat(p.start - col) }, p.mark.kind === 'out' ? { t: p.mark.time, c: 'error' } : { t: p.mark.time, b: true })
+      segs.push({ t: ' '.repeat(p.start - col) }, { t: p.mark.time, ...TIMES[p.mark.kind] })
       col = p.end + 1
     }
     return <Line key={'u-times-' + i} width={width} segs={segs} />

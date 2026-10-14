@@ -29,7 +29,7 @@ const asked = (d: BoardData) => needs(d).flatMap((n, i) => {
 })
 
 // What the usage gate does: off, the week's last 12 h, or where builds pause and its times ("builds pause past the
-// calendar, on pace again about Thu 14:20, no pause from Sun 20:00")
+// calendar, builds go on about Thu 14:20, no pause from Sun 20:00")
 function gateWords(u: Usage) {
   if (u.gate_on === false) return 'gate off'
   if (u.gate_free) return "no pause in the week's last 12 h"

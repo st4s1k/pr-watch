@@ -28,6 +28,11 @@ merge: switch state/gate.json to {"budget": 40, …} unless the maintainer does.
 day, development by hand 7.4, PR Watch 3.7, own work 2.1, other 0.8. The Auto gate mockup (dev/mockups/usage-auto) was
 set aside for the budget.
 
+Decided 2026-10-15 ~00:30: the board stays a Claude Code mod for now (the maintainer: "let's try without standalone
+yet, wanna see what best we can achieve with claude mods"); a standalone terminal app (reading and logic carry over,
+the ~2,900 lines of drawing do not) is the fallback, after the week's reset at the earliest. The board runs in its own
+Ghostty split, a session that only holds it; `/devboard full` (in the agent's build now) fills the split.
+
 ## Night of 2026-10-14 (pr-watch-dev-2, the maintainer asleep: "don't stop, don't ask, do what you think is best",
 ## "use agents with clear context and check results, cause I won't be able to clear anymore")
 

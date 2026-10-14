@@ -61,7 +61,7 @@ Layout:
   this file): it hands its arguments to `devboard/progress.mjs`, the board's own read run by node. The readers that
   were here (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
   2026-10-07: `devboard/hooks/reader/` (below).
-- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
+- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
@@ -110,6 +110,7 @@ Layout:
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
   the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
   under it grey lines, each led by its mark: the calendar and when the week resets, where builds pause and the gate: a
+  dropdown for its mode ("gate: Pause line ▾" or "Builds' budget", the builds' own budget, after Rules below), a
   switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json
   after a run of presses, the latest last; then "builds go on about Thu 14:20, in about 18 h" while builds wait (the
   time from the zig-zag where the week's hours were read, else usage.py's, with no how long), and "no pause from
@@ -267,6 +268,16 @@ points % of the week", which replaced 15 % ahead and a 4 %-a-day cap). A build t
 ("Build waits for room: ... Room about 02:10"), the board "waits for room · about 02:10". The pace line runs from the week's start to its reset; after a refill (the week's % drops with
 the same reset time) it starts again from the refill, kept in `state/usage-refill.json`; report
 each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions cost more per reply).
+
+The gate's second mode, the builds' own budget (the maintainer, 2026-10-14: "will builds still happen the whole week
+alongside with my work?", then "A" with 40 %; `specs/board-ghostty.md`): `"budget": 40` in `state/gate.json`, set on
+the board by the gate row's dropdown ("gate: Builds' budget ▾") and its box (0 to 100). Only the builds are held. Their
+line runs from 0 at the week's start (or a refill) to the budget at the reset. A build waits while the runners' own
+use, the running builds and its cost are over that line. It also waits while the week plus them would pass 100 %.
+Nothing waits in the last 12 h. The runners' sessions are those whose ids the runners write in `sessions/*.txt.sid`,
+their agents too (`usage/builds.py`, the same rule as the board's `hooks/reader/shares.ts`). The gate itself is
+`usage/budget.py`. The maintainer's own sessions and PR Watch's are never held. Without "budget", the pause line as
+above.
 
 ## The queue runner
 

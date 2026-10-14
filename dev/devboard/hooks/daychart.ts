@@ -40,7 +40,7 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   for (let i = waits ? 2 : 1; i < day.zig.length; i++) {                                // the zig-zag: none on the pause line, as the week's
     if (!rides(day.line, day.zig[i - 1]!, day.zig[i]!)) draw([day.zig[i - 1]!, day.zig[i]!], tone, 3)
   }
-  if (waits) across(cv, at(z0!)[1], at(z0!)[0], at(z1!)[0], p.success, 0.6, 3)          // thin and green, as the week's
+  if (waits) across(cv, at(z0!)[1], at(z0!)[0], at(z1!)[0], p.warning, 0.6, 3)          // thin and amber, as the week's
   if (day.cross) marked(cv, at(day.cross), foot, tone)
   if (day.back) marked(cv, at(day.back), foot, p.success)                                // where builds go on, in green
   polyline(cv, used, tone, 3)

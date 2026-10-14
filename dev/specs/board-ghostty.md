@@ -87,10 +87,10 @@ left today, middle block bars, right block bars and the chart. Build the right o
 - While builds wait now (the maintainer, 2026-10-14: "if I move the pause line lower, will there be a thin green line
   from the usage line dot to the resume line? and a time estimate of how long will it take"): the zig-zag starts flat
   (`zigzag().waits`), and where that flat part ends builds go on (`back`: the resume line, or with no gap or the switch
-  off the pause line, which it then rides). The week chart draws that part thin, dashed and green (as the uprights), a
-  green ring where it ends and a thin green upright, its time ("Thu 07:50", to the nearest 10 minutes) in green on the
+  off the pause line, which it then rides). The week chart draws that part thin, dashed and amber (as the uprights; then
+  "it should be red I think, logically, or yellow, communicating pause time"), a green ring where it ends and a thin green upright, its time ("Thu 07:50", to the nearest 10 minutes) in green on the
   rows above the chart with the others (`weekmarks.ts`, mark `back`); the catch-up's white line starts at that ring.
-  The Day view draws the same part green and thin, its ring and hour-row time as before; its line says "Builds wait now,
+  The Day view draws the same part amber and thin, its ring and hour-row time as before; its line says "Builds wait now,
   till about Thu 07:50 (in about 18 h).", the time green, its day only past the day; narrower, "Builds wait now, till
   about Thu 07:50.", "Builds wait till Thu 07:50.", "Builds wait now.". The gate's words say "builds go on about Thu
   14:20" (was "on pace again about"; usage.py's own words and the reader's parsing stay); with the week's hours read

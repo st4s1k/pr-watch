@@ -112,7 +112,8 @@ test('builds wait now: a thin green line from the dot to the resume line, a gree
     return n
   }
   const waits = weekPixels(TODAY, W, P, 96, CHART_ROWS)
-  expect([row(waits, P.success, now[0], back[0]) > 20, row(waits, P.tick, now[0], back[0])]).toEqual([true, 0])   // green, then
+  expect([row(waits, P.warning, now[0], back[0]) > 20, row(waits, P.success, now[0], back[0]) < 6, row(waits, P.tick, now[0], back[0])])
+    .toEqual([true, true, 0])                                                      // the wait in amber, only the ring green
   expect(row(waits, P.tick, back[0], meet[0])).toBeGreaterThan(20)                  // the catch-up's white from the ring on
   expect(count(waits, P.success, true)).toBeGreaterThan(count(weekPixels(TODAY, U, P, 96, CHART_ROWS), P.success, true) + 50)   // its upright
   const b = board({ ...SHIPPING, usage: W }, 100, { pictures: true })
@@ -147,7 +148,7 @@ test('no zig-zag over the pause line where it rides it (no gap, the resume line 
     const src = weekPixels(TODAY, off, P, 96, CHART_ROWS)
     expect(inside(src, P.error, col(31.9), col(70))).toBe(0)                         // no red line over the amber one
     expect(inside(src, P.error, col(70) - 12, col(70) + 12)).toBeGreaterThan(50)    // the run-out upright
-    expect(inside(src, P.success, col(24.69), col(31.9))).toBeGreaterThan(20)       // the flat part, green
+    expect(inside(src, P.warning, col(24.69), col(31.9))).toBeGreaterThan(20)       // the flat part, amber
   }
   expect(inside(weekPixels(TODAY, W, P, 96, CHART_ROWS), P.error, col(36.9), col(70))).toBeGreaterThan(50)   // a gap: up, flat, up, as before
   const A = { ...U, gate_points: 50, gate_resume: false }                           // under the pause line, amber: up to it, then on it

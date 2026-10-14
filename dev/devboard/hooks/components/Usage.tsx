@@ -122,7 +122,7 @@ const backParts = (u: Week): Seg[][] => (gateOf(u).waits && u.gate_back ? [[grey
 // then wait about 8 h" in red (zigzag.ts turnOf; with no gap or the resume line off "held to the pause line", with the
 // gate off no turn), "┋ calendar catches up · if you use nothing more"
 function markParts(m: Mark, u: Week): Seg[][] {
-  if (m.kind === 'meet') return [[{ t: '┋ ', c: 'inactive' }, grey('calendar catches up')], [grey('if you use nothing more')]]
+  if (m.kind === 'meet') return [[{ t: '┋ ', b: true }, grey('calendar catches up')], [grey('if you use nothing more')]]
   const rate = u.series ? climbRate(u.series) : null
   const pace = rate != null ? "at this week's usual pace, " + rate.toFixed(1) + ' % an hour' : ''
   const turn = u.series ? turnOf(u.series, u) : null

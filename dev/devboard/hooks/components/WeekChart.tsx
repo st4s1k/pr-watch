@@ -25,14 +25,14 @@ export function dayRow(days: string[], width: number, starts: number[] = days.ma
   }).join('')
 }
 
-// The marks' times, a row each, the top one first: "Fri 12:50" in red over where the week runs out, "Fri 16:00" in grey
+// The marks' times, a row each, the top one first: "Fri 12:50" in red over where the week runs out, "Fri 16:00" in white
 // over where the calendar catches up, each centred on its line
 function timeLines(u: Usage & { series: WeekSeries }, width: number) {
   return timeRows(marksOf(u.series, u), width, CHART_ROWS).map((row, i) => {
     const segs: Seg[] = []
     let col = 0
     for (const p of row) {
-      segs.push({ t: ' '.repeat(p.start - col) }, p.mark.kind === 'out' ? { t: p.mark.time, c: 'error' } : { t: p.mark.time, c: 'inactive' })
+      segs.push({ t: ' '.repeat(p.start - col) }, p.mark.kind === 'out' ? { t: p.mark.time, c: 'error' } : { t: p.mark.time, b: true })
       col = p.end + 1
     }
     return <Line key={'u-times-' + i} width={width} segs={segs} />

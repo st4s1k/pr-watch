@@ -50,6 +50,11 @@ left today, middle block bars, right block bars and the chart. Build the right o
   12:50") on a row above the chart, centred on its line, the later one a row up when they would touch. The days start
   at this Mac's midnight, not the reset's hour. Under the gate, each mark's line ("┇ runs out · …" in red, "┋ calendar
   catches up · …"), a blank line before each, then "no pause from …" last.
+- No catch-up after the run-out (the maintainer, 2026-10-14, on the Bar view's "runs out Fri 21:10 · catches up Sat
+  01:10": "maybe don't show when it catches up if it is after it runs out"): when the week runs out first, the catch-up
+  is shown nowhere: no white line, ring, upright or time on the chart, no "┋ calendar catches up" line under the gate,
+  no "catches up …" in the Bar view's words. When it comes first, or the week does not run out, all stay as before.
+  One place decides it (`weekmarks.ts` marksOf), so every view follows.
 - The resume line (the maintainer, 2026-10-14: "the unpause line which will be below the pause line and configurable as
   well", then "5"; `specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
   (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py writes
@@ -106,8 +111,8 @@ estimate visually when my usage runs out and the segments would be more granular
 - Bar, its third pick (the maintainer, 2026-10-14: "I want to be able to switch between ghostty and regular view, if it
   is possible to display some of the new info we added to the usage on the linear view would be nice", then "yes"):
   the one-row bar, and under it, as under the bar in every other terminal, the chart's news in words: "runs out Fri
-  13:30 · catches up Fri 20:30 · builds run about 6 h, wait about 8 h", the run-out time red, the catch-up's white,
-  the rest giving by width (`WeekChart.tsx` barWords); none without the week's hours. While builds wait, the line under
+  20:30 · catches up Fri 13:30 · builds run about 6 h, wait about 8 h", the run-out time red, the catch-up's white
+  (none after the run-out, above), the rest giving by width (`WeekChart.tsx` barWords); none without the week's hours. While builds wait, the line under
   the gate says when they go on, and a row over the words too (below). A first try (dev/parked/bar-view.patch) showed "about NaN h" and put the gate's boxes
   a row too high: a helper named `h` hid JSX's own `h`, so the row was a bare string, which the box placing does not
   count. No .tsx file names anything `h` (`tests/test_jsxname.py`); the boxes are tested on their lines in every view.

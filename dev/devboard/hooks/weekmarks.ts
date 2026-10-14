@@ -3,7 +3,7 @@
 // the calendar line, indicating when the calendar will catch up with me"; then "put the time on the top of the vertical
 // lines", "if times are too close/overlap show the next one to the right higher"). Runs out: where the zig-zag reaches
 // 100 % (zigzag.ts: this week's usual pace, waiting at each pause). Catches up: where the calendar reaches the week used
-// now, if nothing more is used. Goes on: while builds wait now, where they go on again (where the zig-zag's first flat
+// now, if nothing more is used; not shown when it comes after the run-out (marksOf). Goes on: while builds wait now, where they go on again (where the zig-zag's first flat
 // part ends; the maintainer, 2026-10-14: "a time estimate of how long will it take"). Each time on a row above the
 // chart, centred on its line. The days start at midnight,
 // this Mac's, not at the reset's hour ("it's 1:28 Wed for me, not Tue"). x in % of the week's time, as weekchart.ts.
@@ -62,12 +62,15 @@ export function timeFrom(start: number, x: number, now: number) {
 }
 
 // The marks the chart draws, each with its time: where the week runs out, where the calendar catches up, where builds
-// go on; none when the week's start was not said
+// go on; none when the week's start was not said. No catch-up after the run-out: the chart, the card's legend and the
+// Bar view's words all leave it out (the maintainer, 2026-10-14, on "runs out Fri 21:10 · catches up Sat 01:10": "maybe
+// don't show when it catches up if it is after it runs out")
 export function marksOf(s: WeekSeries, u: Usage): Mark[] {
   const start = startOf(s)
   if (start == null) return []
   const out = runsOut(s, u)
-  const meet = catchesUp(s)
+  const up = catchesUp(s)
+  const meet = up != null && (out == null || up <= out) ? up : null
   const back = goesOn(s, u)
   return [...(out != null ? [{ kind: 'out' as const, x: out, time: timeAt(start, out) }] : []),
     ...(meet != null ? [{ kind: 'meet' as const, x: meet, time: timeAt(start, meet) }] : []),

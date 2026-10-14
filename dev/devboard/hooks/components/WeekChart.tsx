@@ -56,9 +56,10 @@ export const shownChart = (u: Usage, pick: Chart): Chart | null =>
   (!charted(u) ? null : pick === 'day' && dayOf(u.series, u) ? 'day' : pick === 'bar' ? 'bar' : 'week')
 
 // The chart's news in words under the one-row bar (the maintainer, 2026-10-14: "if it is possible to display some of
-// the new info we added to the usage on the linear view would be nice"): "runs out Fri 13:30 · catches up Fri 20:30 ·
+// the new info we added to the usage on the linear view would be nice"): "runs out Fri 20:30 · catches up Fri 13:30 ·
 // builds run about 6 h, wait about 8 h", each time in its mark's colour, the most needed first, the rest giving by
-// width; none without the week's hours. While builds wait, the row over it says when they go on (barWait)
+// width; no catch-up after the run-out (marksOf); none without the week's hours. While builds wait, the row over it
+// says when they go on (barWait)
 function barWords(u: Usage, width: number) {
   if (!u.series) return []
   const marks = marksOf(u.series, u)

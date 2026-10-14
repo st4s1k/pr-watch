@@ -52,14 +52,18 @@ left today, middle block bars, right block bars and the chart. Build the right o
   catches up · …"), a blank line before each, then "no pause from …" last.
 - The resume line (the maintainer, 2026-10-14: "the unpause line which will be below the pause line and configurable as
   well", then "5"; `specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
-  (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py --gate writes
-  state/gate-held.json while a wait holds; the board reads it): the week bounces between the two lines. Under the
+  (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py writes
+  state/gate-held.json while builds wait; the board reads it): the week bounces between the two lines. Under the
   gate's line, "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box: the gap under the pause points, up to them,
   and its own switch (the maintainer: "like 5% instead of 35% ... when I move the pause, resume moves with it", "I'd
   rather make it a toggle instead of setting it to 0"; gate.json `"resume": false`, the gap kept); off, "┇ resume
-  [off]  5 % ▲▼ · builds go on at the pause line". The pause box moves both lines, the gap kept. A wait starts as soon as the week is over the pause line, recorded by usage.py's
-  minute read too, not only when a build asks ("I thought it was supposed to unpause in 8 hours": the line was crossed
-  during a long build). The switch picks the
+  [off]  5 % ▲▼ · builds go on at the pause line". The pause box moves both lines, the gap kept. Whether builds wait
+  is worked out again at every look (usage.py --gate before a build, and its minute read for the board) from the
+  week's own course, the series' 15-minute points: walking them forward, a wait starts where the week is over the
+  pause line and ends where it is at or under the resume line, with gate.json as it is now (a pause moved below the use
+  waits until the resume line reaches it). Nothing is remembered between looks, so a crossing nobody saw still counts
+  (the maintainer, 2026-10-14: "I thought it was supposed to unpause in 8 hours": the line was crossed during a long
+  build; then "don't rely on crossing over event, it can be already crossed over"). The switch picks the
   mode ("disable that fit check when resume is on"): on, the two lines alone, no build cost counted (usage.py --gate
   ignores --cost and --running); off, the fit check under the pause line, and only then the Day view's room line:
   "next build fits · about 1.2 % · 35 min · under the pause line", "pause" in amber, its details giving by width. No vertical at the resume line's end: the week never runs down it

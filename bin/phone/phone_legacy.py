@@ -4,15 +4,17 @@ phone_access starts off, so the user turns Same Wi-Fi on knowingly.
 
 PR_WATCH_TAILSCALE: the tailscale command to run (the tests' fake one; a path that does not exist: not installed).
 """
+from __future__ import annotations
+
 import json
 import os
 import shutil
 import subprocess
 import sys
+from typing import Any, Dict, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import phone  # noqa: E402
+from phone import phone  # noqa: E402
 
 PLACES = ("/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale",
           "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
@@ -67,7 +69,7 @@ def remove_rule(rule, port):
     return "the old Tailscale serve rule removed" if not code else "the old Tailscale serve rule could not be removed"
 
 
-def clean_up(state_dir, port, raw):
+def clean_up(state_dir: str, port: int, raw: Dict[str, Any]) -> Tuple[Optional[str], bool]:
     """Returns (what it did or None, whether phone_access must go off). Runs its Tailscale part once: the old
     record goes after it."""
     rule, done = old_rule(state_dir), None

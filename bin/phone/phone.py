@@ -1,4 +1,4 @@
-"""Open the dashboard from your phone on the same Wi-Fi (config "phone_access").
+"""Open the dashboard from your phone on the same Wi-Fi (config "phone_access"): the network and the second listener.
 
 While the switch is on, the dashboard listens a second time: on this Mac's address in its local network (the Wi-Fi
 or Ethernet one, never a VPN's and never every interface at once), at the dashboard's port. It answers only devices
@@ -9,21 +9,23 @@ listener stops, back on that one it starts again.
 PR_WATCH_NETWORK: a JSON file that stands for this Mac's network (the tests): {"ip", "cidr", "interface", "kind",
 "gateway", "gateway_mac", "local_name", "firewall"}; {} or no "ip": no network. PR_WATCH_PHONE_CLIENTS: one more
 range let in (the tests' browser, which reaches only ::1).
-
-    phone.py off        phone access off (uninstall.sh): the running dashboard stops listening within a few seconds
 """
+from __future__ import annotations
+
 import ipaddress
 import json
 import os
 import re
 import socket
+import socketserver
 import subprocess
 import sys
 import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Callable, Dict, Optional, Set, Tuple, Type
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import prwatch  # noqa: E402
+from core.files import write_json  # noqa: E402
 
 RECORD = "phone.json"
 PRIVATE = [ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
@@ -38,7 +40,7 @@ def command(*args, timeout=5):
         return ""
 
 
-def plain(address):
+def plain(address: Any) -> str:
     """An address without its brackets or zone (fe80::1%en0), lower case."""
     return str(address or "").strip().strip("[]").split("%")[0].lower()
 
@@ -119,25 +121,26 @@ def recorded(state_dir):
 
 
 def remember(state_dir, network):
-    prwatch.write_json(os.path.join(state_dir, RECORD), {"network": dict(place(network), label=label(network))})
+    write_json(os.path.join(state_dir, RECORD), {"network": dict(place(network), label=label(network))})
 
 
-def forget(state_dir):
+def forget(state_dir: str) -> None:
     try:
         os.remove(os.path.join(state_dir, RECORD))
     except OSError:
         pass
 
 
-def allowed_client(address, cidr=None):
+def allowed_client(address: Any, cidr: Optional[str] = None) -> bool:
     """A device of this network: a private address, and in the network's own range when it is known (a VPN peer
     with another private range is refused)."""
     try:
         ip = ipaddress.ip_address(plain(address))
     except ValueError:
         return False
-    if getattr(ip, "ipv4_mapped", None):
-        ip = ip.ipv4_mapped
+    mapped = getattr(ip, "ipv4_mapped", None)          # IPv4 as an IPv6 socket shows it
+    if mapped:
+        ip = mapped
     extra = os.environ.get("PR_WATCH_PHONE_CLIENTS")
     if extra and ip.version == ipaddress.ip_network(extra).version and ip in ipaddress.ip_network(extra):
         return True
@@ -154,7 +157,7 @@ def url(ip, port, token):
     return f"http://{host}:{port}/?t={token}"
 
 
-def bind_address(ip, port):
+def bind_address(ip: str, port: int) -> Tuple[int, Any]:
     """(family, address) for a server socket on ip (an IPv6 link-local one with its zone)."""
     if ":" not in ip:
         return socket.AF_INET, (ip, port)
@@ -162,23 +165,39 @@ def bind_address(ip, port):
     return socket.AF_INET6, (address, port, 0, socket.if_nametoindex(zone) if zone else 0)
 
 
-class Listener:
-    """The second listener, on the local network's address. make(ip, port) builds its server (the dashboard's
-    Handler); reconcile() follows the switch and the network, on each turn and after a wake."""
+class PhoneServer(ThreadingHTTPServer):
+    """The listener's server on the local network's address, serving the dashboard's `handler`: its requests come
+    from the phone (the handler asks `lan`)."""
+    lan = True
+    phone_address: Tuple[str, int] = ("", 0)            # the address it was made for (Listener.reconcile)
 
-    def __init__(self, make):
-        self.make, self.server, self.lock = make, None, threading.Lock()
+    def __init__(self, ip: str, port: int, handler: Type[BaseHTTPRequestHandler]) -> None:
+        self.address_family, address = bind_address(ip, port)
+        super().__init__(address, handler)
+
+    def server_bind(self) -> None:                       # no name lookup of the address (a slow DNS would hold it)
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
+
+
+class Listener:
+    """The second listener, on the local network's address. make(ip, port) builds its server (a PhoneServer with the
+    dashboard's handler); reconcile() follows the switch and the network, on each turn and after a wake."""
+
+    def __init__(self, make: Callable[[str, int], PhoneServer]) -> None:
+        self.make, self.lock = make, threading.Lock()
+        self.server: Optional[PhoneServer] = None
         self.status, self.network, self.port = "off", {}, 0
 
-    def hosts(self):
+    def hosts(self) -> Set[str]:
         """The Host names the phone may use: the address and <name>.local."""
         network = self.network
         return {name for name in (plain(network.get("ip")), (network.get("local_name") or "").lower()) if name}
 
-    def cidr(self):
+    def cidr(self) -> Optional[str]:
         return self.network.get("cidr")
 
-    def reconcile(self, on, state_dir, port):
+    def reconcile(self, on: bool, state_dir: str, port: int) -> str:
         """Starts, keeps, moves or stops the listener. Returns its status: off, listening, no-network,
         other-network or port-taken."""
         with self.lock:
@@ -202,19 +221,19 @@ class Listener:
             self.status = status
             return status
 
-    def close(self):
+    def close(self) -> None:
         server, self.server = self.server, None
         if server:
             server.shutdown()
             server.server_close()
 
-    def stop(self):
+    def stop(self) -> None:
         with self.lock:
             self.close()
             self.status = "off"
 
 
-def state(on, listener, token):
+def state(on: bool, listener: Listener, token: str) -> Dict[str, Any]:
     """What Settings shows: {on, status, url, network, lines [{text, level}]}."""
     network, status = listener.network, listener.status if on else "off"
     answer = {"on": on, "status": status, "url": "", "network": label(network) if network else "", "lines": []}
@@ -234,25 +253,3 @@ def state(on, listener, token):
             "again every few seconds.", "bad")
     return answer
 
-
-def main():
-    if sys.argv[1:] != ["off"]:
-        sys.exit(__doc__)
-    config = prwatch.load(allow_missing=True)
-    forget(config["state_dir"])
-    broken = prwatch.config_broken()
-    if broken:                                          # uninstall goes on: every dashboard is stopped all the same
-        print(f"phone access: left as it is ({broken})")
-        return
-    if os.path.exists(prwatch.config_path()):
-        raw = prwatch.read_raw()
-        if raw.get("phone_access"):
-            raw["phone_access"] = False
-            prwatch.save_config(raw)
-            print("phone access: off")
-            return
-    print("phone access: was off")
-
-
-if __name__ == "__main__":
-    main()

@@ -73,8 +73,9 @@ Layout:
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
   headless Chrome of mock and side-by-side, `neutral.py` and `neutral-words.txt`, the neutral names side-by-side
   draws its mockup with (PR Watch's tracked files keep no real names: ticket keys, repos, teammates, the company,
-  the logins and names in PR Watch's `authors.json`; a picture inside the mockup is blurred), `realwords.py`, the
-  real words a finished picture still shows, read by `readwords.swift` (the Mac's own text reading, headless, in
+  the logins and names in PR Watch's `authors.json`; a picture inside the mockup is blurred; a real word counts
+  whole or as one part of a CamelCase name, as in "nxtBilling"), `realwords.py`, the real words a finished
+  picture still shows, read by `readwords.swift` (the Mac's own text reading, headless, in
   tiles of 1000 device px) and blurred by `blurboxes.swift`, each built once into `~/.cache/pr-watch-pictures/` by
   `swifttool.py`, `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
   `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background

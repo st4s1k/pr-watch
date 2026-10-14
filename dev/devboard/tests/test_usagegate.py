@@ -180,6 +180,26 @@ class Gate(UsageCase):
         self.reading(59, reset)
         self.assertEqual(self.gate(), (0, ""))                            # the pause line again
 
+    def test_a_wait_starts_when_the_week_crosses_the_pause_line_with_no_build_asking(self):
+        reset = self.now + 3.5 * DAY                                      # the calendar at 50 %
+        held = os.path.join(self.state, "gate-held.json")
+        self.rule(points=10, gap=5)                                       # pause at 60 %, go on again at 55 %
+        self.reading(59, reset)
+        self.run_usage()                                                  # the minute's read, as the dev board's
+        self.assertFalse(os.path.exists(held))
+        self.reading(61, reset)                                           # crossed during a build: no gate asked
+        self.run_usage()
+        self.assertTrue(os.path.exists(held))
+        self.reading(57, reset)                                           # under the pause line, over the resume line
+        self.assertEqual(self.gate()[0], 2)                               # the next build waits for the resume line
+        self.reading(55, reset)
+        self.run_usage()
+        self.assertFalse(os.path.exists(held))                            # back under it: the wait ends
+        self.rule(points=10, gap=5, on=False)
+        self.reading(61, reset)
+        self.run_usage()
+        self.assertFalse(os.path.exists(held))                            # the gate off holds nothing
+
     def test_the_resume_line_is_5_under_by_default_never_under_the_calendar_its_switch_and_a_wait_ends_with_the_gate_off(self):
         reset = self.now + 3.5 * DAY
         held = os.path.join(self.state, "gate-held.json")

@@ -277,6 +277,21 @@ def gate_line(points, rule, week_reset):
     return resume_points(points, rule) if held(week_reset) else points
 
 
+def watch(used, week_reset, now, points, rule):
+    """The plain run's look at the gate, each minute the dev board reads it: a wait starts as soon as the week is over
+    the pause line, not only when a build asks (the maintainer, 2026-10-14: "I thought it was supposed to unpause in 8
+    hours": the line was crossed during a long build, and the next build found it under again), and ends once the week
+    is under the resume line. Nothing without gate.json, with the gate off, or in the week's last 12 h."""
+    if not rule or rule.get("on") is False:
+        if rule:
+            hold(None, now, False)
+        return
+    waiting = held(week_reset)
+    g = gate(used, week_reset, now, resume_points(points, rule) if waiting else points)
+    if g["waits"] != waiting:
+        hold(week_reset, now, g["waits"])
+
+
 def gate(used, week_reset, now, points, need=0.0):
     """What the gate does now. The pace line runs from the week's start (or a refill) to its reset, 0 to 100 %; a
     build waits while the week used plus `need` (what the builds running still spend and its own cost, in %) is over
@@ -510,6 +525,7 @@ def main(argv):
     real = live(now)
     if real:
         used = live_week(real, now, rows)                # the gate's figure: its pace and times, the shown % whole
+        watch(used, real["week_reset"], now, points, rule)
         days_left = max((real["week_reset"] - now).total_seconds() / 86400, 0.01)
         in_win = (f"{real['window']:.0f} % of this 5 h window (resets {real['window_reset'].astimezone():%H:%M})"
                   if real["window_reset"] else "0 % of this 5 h window (none open)")
@@ -532,6 +548,7 @@ def main(argv):
         cal = json.load(open(CALIBRATION))
         kept = from_anchor(rows, cal, now)
         if kept:
+            watch(kept["week"], kept["week_reset"], now, points, rule)
             days_left = max((kept["week_reset"] - now).total_seconds() / 86400, 0.01)
             in_win = (f"≈ {kept['window']:.0f} % of this 5 h window (resets {kept['window_reset'].astimezone():%H:%M})"
                       if kept["window"] is not None else "the 5 h window of the last reading has ended")
@@ -543,6 +560,7 @@ def main(argv):
         week_reset, start, end = windows(rows, cal, now)
         week_pct = total(line_start(week_reset, now)) / cal["week_per_pct"]
         days_left = max((week_reset - now).total_seconds() / 86400, 0.01)
+        watch(week_pct, week_reset, now, points, rule)
         in_window = (f"≈ {total(start) / cal['window_per_pct']:.0f} % of this 5 h window (resets {end.astimezone():%H:%M})"
                   if start else "no 5 h window open")
         est = (f"  {in_window} · ≈ {week_pct:.0f} % of the week (resets {week_reset.astimezone():%a %d %H:%M}), "

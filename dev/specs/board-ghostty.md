@@ -57,7 +57,9 @@ left today, middle block bars, right block bars and the chart. Build the right o
   gate's line, "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box: the gap under the pause points, up to them,
   and its own switch (the maintainer: "like 5% instead of 35% ... when I move the pause, resume moves with it", "I'd
   rather make it a toggle instead of setting it to 0"; gate.json `"resume": false`, the gap kept); off, "┇ resume
-  [off]  5 % ▲▼ · builds go on at the pause line". The pause box moves both lines, the gap kept. The switch picks the
+  [off]  5 % ▲▼ · builds go on at the pause line". The pause box moves both lines, the gap kept. A wait starts as soon as the week is over the pause line, recorded by usage.py's
+  minute read too, not only when a build asks ("I thought it was supposed to unpause in 8 hours": the line was crossed
+  during a long build). The switch picks the
   mode ("disable that fit check when resume is on"): on, the two lines alone, no build cost counted (usage.py --gate
   ignores --cost and --running); off, the fit check under the pause line, and only then the Day view's room line:
   "next build fits · about 1.2 % · 35 min · under the pause line", "pause" in amber, its details giving by width. No vertical at the resume line's end: the week never runs down it
